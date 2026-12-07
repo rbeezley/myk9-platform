@@ -4,8 +4,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  baselineReport,
   checkGuides,
+  renderedCorpus,
   repoSourceRoots,
+  runGuides,
   type Allowlist,
 } from '../../../../../scripts/qa/guide-ui-strings';
 
@@ -51,6 +54,30 @@ describe('guide UI strings (fixture)', () => {
     expect(run('Dog **Maple Leaf** won.\n', { nonUi: ['Maple Leaf'], knownDrift: [] })).toEqual([]);
     const findings = run('Go to **Show Desk → Old Tab**.\n');
     expect(findings.map(f => f.text)).toEqual(['Old Tab']);
+  });
+
+  it('confirms a quote on a walked screen, and counts one found only in the source', () => {
+    writeFileSync(
+      join(dir, 'guides', 'fake-guide.md'),
+      'Open **Show Desk**, then **Needs attention**, then **Composed 5 label**.\n'
+    );
+    const record = JSON.stringify({
+      version: 1,
+      screens: [{ screen: 's', role: 'secretary', lines: ['Show Desk', 'Composed 5 label'] }],
+    });
+    const run2 = runGuides(join(dir, 'guides'), [join(dir, 'src')], none, renderedCorpus(record));
+    expect(run2.findings).toEqual([]);
+    expect(Object.values(run2.unwalked)).toEqual([1]);
+  });
+
+  it('fails a guide whose source-only quotes grow past the baseline, and notes a shrink', () => {
+    expect(baselineReport({ 'a.md': 3 }, { 'a.md': 2 }).problems).toHaveLength(1);
+    expect(baselineReport({ 'a.md': 3 }, {}).problems).toHaveLength(1);
+    expect(baselineReport({ 'a.md': 1 }, { 'a.md': 2 })).toMatchObject({
+      problems: [],
+      notes: [expect.stringContaining('Lower')],
+    });
+    expect(baselineReport({ 'a.md': 2 }, { 'a.md': 2 })).toEqual({ problems: [], notes: [] });
   });
 
   it('ignores outlines, headings echoed in text and code fences', () => {
@@ -187,11 +214,19 @@ describe('the published guides', () => {
     const allow = JSON.parse(
       readFileSync(join(repoRoot, 'scripts/qa/guide-ui-strings.allowlist.json'), 'utf8')
     ) as Allowlist;
-    const findings = checkGuides(
+    const rendered = renderedCorpus(
+      readFileSync(join(repoRoot, 'docs/user-guides/rendered-text.json'), 'utf8')
+    );
+    const run = runGuides(
       join(repoRoot, 'docs/user-guides'),
       repoSourceRoots(repoRoot),
-      allow
-    ).map(f => `${f.file.replace(repoRoot + '/', '')}:${f.line} "${f.text}"`);
+      allow,
+      rendered
+    );
+    const findings = [
+      ...run.findings.map(f => `${f.file.replace(repoRoot + '/', '')}:${f.line} "${f.text}"`),
+      ...baselineReport(run.unwalked, allow.unwalkedBaseline).problems,
+    ];
     expect(findings).toEqual([]);
   });
 });

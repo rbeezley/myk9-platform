@@ -25,9 +25,8 @@ export interface InsertResultLike {
   storedResolved?: boolean;
 }
 
-/** The `operator_alerts.page_kind` allowlist (MYK9-2402; payout_waiting MYK9-1960). The
- * latest migration's CHECK and page-operator's PAGE_KINDS hold the same list;
- * page-operator's test pins all three. */
+/** The `operator_alerts.page_kind` allowlist (MYK9-2402). The migration's CHECK and
+ * page-operator's PAGE_KINDS hold the same list; page-operator's test pins all three. */
 export const OPERATOR_PAGE_KINDS = [
   'dispute',
   'payout_failed',
@@ -36,7 +35,6 @@ export const OPERATOR_PAGE_KINDS = [
   'score_stuck',
   'short_download',
   'support_ticket',
-  'payout_waiting',
   'test',
 ] as const;
 

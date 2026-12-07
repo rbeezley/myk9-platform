@@ -288,7 +288,6 @@ const launchCriticalSqlTests = [
   'myk9_2402_operator_page_channel_test.sql',
   'myk9_2402_operator_page_lease_test.sql',
   'myk9_2402_report_show_day_problem_test.sql',
-  'myk9_1960_money_alert_pages_test.sql',
   'myk9_2017_refused_scores_test.sql',
   'myk9_2454_club_show_payout_figures_test.sql',
   'myk9_2539_site_admin_club_reconciliation_test.sql',

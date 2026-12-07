@@ -204,7 +204,6 @@ async function runPage(deps: PageOperatorDeps, alertId: string): Promise<PageOpe
     id: alert.id,
     kind: alert.page_kind,
     showName: audience.showName,
-    day: at.slice(0, 10),
   });
   const sent = await sendAll(deps, toSend, payload, {
     at,

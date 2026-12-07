@@ -123,18 +123,11 @@ describe('hashEndpoint', () => {
   });
 });
 
-/** The newest migration that (re)defines the allowlist CHECK (MYK9-2402, then MYK9-1960). */
 function migrationSql(): string {
   const migrations = fileURLToPath(new URL('../../migrations/', import.meta.url));
-  const file = readdirSync(migrations)
-    .filter(name => name.endsWith('.sql'))
-    .sort()
-    .reverse()
-    .find(name =>
-      readFileSync(`${migrations}${name}`, 'utf8').includes(
-        'ADD CONSTRAINT operator_alerts_page_kind_allowed'
-      )
-    );
+  const file = readdirSync(migrations).find(name =>
+    name.endsWith('_myk9_2402_operator_page_channel.sql')
+  );
   expect(file).toBeDefined();
   return readFileSync(`${migrations}${file}`, 'utf8');
 }

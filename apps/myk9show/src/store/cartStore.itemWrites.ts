@@ -13,6 +13,8 @@
 
 const revisions = new Map<string, number>();
 const inFlight = new Map<string, number>();
+/** Checks re-run each time a write finishes; each removes itself once satisfied. */
+const settleWaiters = new Set<() => void>();
 
 /** A line write on `cartId` starts. Returns the cart's writes now in flight. */
 export function startCartWrite(cartId: string): number {
@@ -27,7 +29,27 @@ export function finishCartWrite(cartId: string): number {
   const count = Math.max(0, (inFlight.get(cartId) ?? 0) - 1);
   if (count === 0) inFlight.delete(cartId);
   else inFlight.set(cartId, count);
+  for (const check of [...settleWaiters]) check();
   return count;
+}
+
+/**
+ * Resolves once at most `atMost` writes on `cartId` are in flight (MYK9-2862). A caller
+ * that has started its own write passes 1, so it waits for every write started before it:
+ * an add still inserting has no row on the server yet, so a removal that read the lines now
+ * would miss it. No timeout, on purpose: a write that never returns keeps checkout blocked
+ * (`pendingCartWrites`), and so does this wait, which is the safe way to fail.
+ */
+export function cartWritesSettled(cartId: string, atMost: number): Promise<void> {
+  return new Promise(resolve => {
+    const check = () => {
+      if (cartWritesInFlight(cartId) > atMost) return;
+      settleWaiters.delete(check);
+      resolve();
+    };
+    settleWaiters.add(check);
+    check();
+  });
 }
 
 /** The writes on `cartId` still in flight. */
@@ -49,4 +71,5 @@ export function isSettleCurrent(cartId: string, revision: number): boolean {
 export function resetCartWriteTracking(): void {
   revisions.clear();
   inFlight.clear();
+  for (const check of [...settleWaiters]) check();
 }

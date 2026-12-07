@@ -237,6 +237,8 @@ export interface CartState {
   ) => Promise<CartWithDetails | null>;
   addItem: (item: NewCartItem) => Promise<boolean>;
   removeItem: (itemId: string) => Promise<boolean>;
+  /** Delete every line of these dogs as one write, after earlier writes settle (MYK9-2862). */
+  removeDogLines: (dogIds: string[]) => Promise<boolean>;
   clearCart: () => Promise<boolean>;
   refreshCart: () => Promise<void>;
   abandonCart: () => Promise<boolean>;

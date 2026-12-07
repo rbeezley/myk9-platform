@@ -39,18 +39,21 @@ function stateFor(mode: string, ensureCart = vi.fn()) {
   } as unknown as RegistrationWizardState;
 }
 
-// The store's own removeItem, as the real one leaves the cart: the line is gone.
-const removeItem = vi.fn(async (itemId: string) => {
+// Stands in for the store's removeDogLines (pinned in cartStore.removeDogLines.test.ts),
+// leaving the cart as the real one does: the dog's lines are gone.
+const removeDogLines = vi.fn(async (dogIds: string[]) => {
   const cart = useCartStore.getState().cart!;
-  useCartStore.setState({ cart: { ...cart, items: cart.items.filter(i => i.id !== itemId) } });
+  useCartStore.setState({
+    cart: { ...cart, items: cart.items.filter(i => !dogIds.includes(i.dog_id)) },
+  });
   return true;
 });
 
 describe('handleDogSelectionChange and the held cart (MYK9-2862)', () => {
   beforeEach(() => {
     vi.mocked(notifications.error).mockClear();
-    removeItem.mockClear();
-    useCartStore.setState({ cart: heldCart(), isLoading: false, removeItem });
+    removeDogLines.mockClear();
+    useCartStore.setState({ cart: heldCart(), isLoading: false, removeDogLines });
   });
   afterEach(() => {
     useCartStore.setState({ cart: null });
@@ -59,8 +62,8 @@ describe('handleDogSelectionChange and the held cart (MYK9-2862)', () => {
   it("deselecting a dog removes its rows from the cart /cart pays from, and keeps the other dog's", async () => {
     await createWizardHandlers(stateFor('exhibitor')).handleDogSelectionChange(['bree']);
 
-    expect(removeItem).toHaveBeenCalledWith('row-ace');
-    expect(removeItem).toHaveBeenCalledTimes(1);
+    expect(removeDogLines).toHaveBeenCalledWith(['ace']);
+    expect(removeDogLines).toHaveBeenCalledTimes(1);
     expect(useCartStore.getState().cart!.items.map(i => i.dog_id)).toEqual(['bree']);
     expect(notifications.error).not.toHaveBeenCalled();
   });
@@ -77,11 +80,11 @@ describe('handleDogSelectionChange and the held cart (MYK9-2862)', () => {
     ]);
 
     expect(ensureCart).toHaveBeenCalledWith('show-1', 'exh-1');
-    expect(removeItem).toHaveBeenCalledWith('row-ace');
+    expect(removeDogLines).toHaveBeenCalledWith(['ace']);
   });
 
   it('tells the exhibitor when the rows could not be removed', async () => {
-    removeItem.mockResolvedValueOnce(false);
+    removeDogLines.mockResolvedValueOnce(false);
 
     await createWizardHandlers(stateFor('exhibitor')).handleDogSelectionChange(['bree']);
 
@@ -93,6 +96,6 @@ describe('handleDogSelectionChange and the held cart (MYK9-2862)', () => {
   it('leaves the cart alone on a staff surface, which keeps selections locally', async () => {
     await createWizardHandlers(stateFor('secretary_new')).handleDogSelectionChange(['bree']);
 
-    expect(removeItem).not.toHaveBeenCalled();
+    expect(removeDogLines).not.toHaveBeenCalled();
   });
 });

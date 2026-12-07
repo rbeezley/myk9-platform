@@ -73,7 +73,7 @@ vi.mock('@/store/cartStore', () => {
     // No held cart to open: an untick has no cart rows to take off (MYK9-2862).
     ensureCart: vi.fn(async () => ({ kind: 'failed', error: 'no cart in this test' })),
     addItem: vi.fn(),
-    removeItem: vi.fn(),
+    removeDogLines: vi.fn(),
     abandonCart: vi.fn(),
   };
   return {

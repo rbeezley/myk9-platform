@@ -54,6 +54,7 @@ import {
 import {
   cartRevision,
   cartWritesInFlight,
+  cartWritesSettled,
   finishCartWrite,
   isSettleCurrent,
   resetCartWriteTracking,
@@ -619,6 +620,46 @@ export const useCartStore = create<CartState>()(
               { cartId, dogId: item.dogId, classId: item.classId },
               ensureError(error)
             );
+            return false;
+          } finally {
+            await endLineWrite(cartId, guard);
+          }
+        },
+
+        // Every line of these dogs, as ONE write (MYK9-2862): checkout stays blocked
+        // (`pendingCartWrites`) from the start until the settle re-read, and an add
+        // started earlier is waited for, so its row cannot be missed and then billed.
+        removeDogLines: async (dogIds: string[]) => {
+          const guard = captureCartWriteGuard();
+          const write = guardedSet<CartState>(set, guard);
+          const { cart } = get();
+          if (!cart) {
+            write({ error: 'No active entry' });
+            return false;
+          }
+          if (dogIds.length === 0) return true;
+          const cartId = cart.id;
+          beginLineWrite(cartId);
+          try {
+            await cartWritesSettled(cartId, 1);
+            const { data, error } = await supabase
+              .from('entry_cart_items')
+              .delete()
+              .eq('cart_id', cartId)
+              .in('dog_id', dogIds)
+              .select('id');
+            if (error) throw error;
+            const dropped = new Set(dogIds);
+            updateCurrentCart(cartId, guard, current => ({
+              ...current,
+              items: current.items.filter(i => !dropped.has(i.dog_id)),
+              // The database severs an open Stripe page on any line change.
+              ...((data ?? []).length > 0 ? { stripe_checkout_session_id: null } : {}),
+            }));
+            return true;
+          } catch (error) {
+            write({ error: error instanceof Error ? error.message : 'Failed to remove dogs' });
+            logger.error('Failed to remove dog lines', 'cartStore', { cartId }, ensureError(error));
             return false;
           } finally {
             await endLineWrite(cartId, guard);

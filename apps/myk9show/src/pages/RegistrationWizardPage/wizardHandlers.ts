@@ -304,7 +304,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           return { cart, isLoading };
         },
         ensureCart,
-        removeItem: itemId => useCartStore.getState().removeItem(itemId),
+        removeDogLines: dogIds => useCartStore.getState().removeDogLines(dogIds),
       }
     ).catch((error: unknown) => {
       logger.error(

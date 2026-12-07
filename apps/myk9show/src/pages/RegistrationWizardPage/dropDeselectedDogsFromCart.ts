@@ -15,12 +15,16 @@ export interface DropDeselectedDogsDeps {
   currentCart: () => { cart: CartWithDetails | null; isLoading: boolean };
   /** The wizard's own opener: recovers this show's held cart (Step 2 runs it on Next). */
   ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
-  removeItem: (itemId: string) => Promise<boolean>;
+  /**
+   * Deletes every line of these dogs from the store's cart as one write, after any write
+   * already in flight (an add still inserting) has returned (`cartStore.removeDogLines`).
+   */
+  removeDogLines: (dogIds: string[]) => Promise<boolean>;
 }
 
 export type DropDeselectedDogsResult =
-  | { kind: 'done'; removed: number }
-  /** The cart could not be opened, or a row would not delete. `dogName` names one dog left. */
+  | { kind: 'done' }
+  /** The cart could not be opened, or the delete failed. `dogName` names one dog left. */
   | { kind: 'failed'; dogName: string | null };
 
 const isThisCart = (cart: CartWithDetails | null, showId: string, exhibitorId: string) =>
@@ -31,30 +35,24 @@ export async function dropDeselectedDogsFromCart(
   deps: DropDeselectedDogsDeps
 ): Promise<DropDeselectedDogsResult> {
   const { showId, exhibitorId, removedDogIds } = input;
-  if (removedDogIds.size === 0) return { kind: 'done', removed: 0 };
+  if (removedDogIds.size === 0) return { kind: 'done' };
 
   // A reload on Step 1 has an empty store (it is in memory only), so the held cart has to
-  // be opened before its rows can be seen. When the store already holds it, use it as is.
+  // be opened before it can be written. When the store already holds it, use it as is.
   const held = deps.currentCart();
-  let cart = !held.isLoading && isThisCart(held.cart, showId, exhibitorId) ? held.cart : null;
-  if (!cart) {
+  if (held.isLoading || !isThisCart(held.cart, showId, exhibitorId)) {
     const opened = await deps.ensureCart(showId, exhibitorId);
     if (opened.kind !== 'ready') return { kind: 'failed', dogName: null };
-    cart = opened.cart;
   }
+  // `removeDogLines` writes the STORE's cart, so that is the one that must be this show's.
+  const { cart } = deps.currentCart();
   if (!cart || !isThisCart(cart, showId, exhibitorId)) return { kind: 'failed', dogName: null };
 
-  const rows = cart.items.filter(item => item.dog_id && removedDogIds.has(item.dog_id));
-  let removed = 0;
-  // One at a time: `removeItem` computes the new line list from the cart it reads on entry,
-  // so overlapping removes would each put back the line the other just took out.
-  for (const row of rows) {
-    if (!(await deps.removeItem(row.id))) {
-      return { kind: 'failed', dogName: row.dog?.name ?? null };
-    }
-    removed += 1;
-  }
-  return { kind: 'done', removed };
+  // The server delete is by dog, not by the rows seen here: a line this list does not
+  // show yet (an add still in flight) goes too.
+  if (await deps.removeDogLines([...removedDogIds])) return { kind: 'done' };
+  const named = cart.items.find(item => removedDogIds.has(item.dog_id));
+  return { kind: 'failed', dogName: named?.dog?.name ?? null };
 }
 
 export function dropDeselectedDogFailedMessage(dogName: string | null): string {

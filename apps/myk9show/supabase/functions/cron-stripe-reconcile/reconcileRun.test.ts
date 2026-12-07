@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { runAlertAdmin } from '../_shared/alertAdminCore';
+import { DIGEST_MAX_LISTED, differenceDigest } from './reconcileAlerts';
 import { runReconcile, type ReconcileAlert, type ReconcileDeps } from './reconcileRun';
 import { createStripeReader, type Page, type ReconcileStripeClient } from './stripeReader';
 import type { OrderRow, PayoutRow } from './reconcileTypes';
@@ -87,6 +88,7 @@ function deps(
   return {
     stripe: createStripeReader(stripeClient(), false),
     mode: 'test',
+    email: vi.fn(async () => ({ sent: true })),
     now: NOW,
     logger: quiet,
     ...over,
@@ -119,7 +121,7 @@ describe('runReconcile', () => {
       expect.objectContaining({
         source: 'cron-stripe-reconcile',
         dedupeKey: 'stripe-reconcile-charge-pi_3',
-        skipEmailOnDuplicate: true,
+        skipEmail: true,
       })
     );
     expect(result).toMatchObject({
@@ -241,6 +243,7 @@ describe('runReconcile', () => {
     const { store: s } = store([order('pi_1'), order('pi_2')]);
     const openKeys = new Set<string>();
     const sendEmail = vi.fn(async () => ({ sent: true }));
+    const email = vi.fn(async () => ({ sent: true }));
     // alertAdmin's real orchestration over the partial unique index on open (source, dedupe_key).
     const alert: ReconcileAlert = (subject, _html, options) =>
       runAlertAdmin(subject, {
@@ -251,11 +254,106 @@ describe('runReconcile', () => {
           return { error: null };
         },
         sendEmail,
-        skipEmailOnDuplicate: options.skipEmailOnDuplicate,
+        skipEmail: 'skipEmail' in options,
       });
-    await runReconcile(deps({ store: s, alert }));
-    await runReconcile(deps({ store: s, alert, now: new Date('2026-11-30T03:30:00Z') }));
+    await runReconcile(deps({ store: s, alert, email }));
+    await runReconcile(deps({ store: s, alert, email, now: new Date('2026-11-30T03:30:00Z') }));
     expect([...openKeys]).toEqual(['cron-stripe-reconcile|stripe-reconcile-charge-pi_3']);
-    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(email).toHaveBeenCalledTimes(1);
+    expect(email).toHaveBeenCalledWith(
+      "Stripe check: a charge does not match the app's records",
+      expect.stringContaining('$70.00')
+    );
+  });
+
+  it('sends one summary email for the night, listing every new difference (MYK9-2850)', async () => {
+    const { store: s } = store([]); // pi_1, pi_2 and pi_3 have no order
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
+    const email = vi.fn(async () => ({ sent: true }));
+    await runReconcile(deps({ store: s, alert, email }));
+    expect(alert).toHaveBeenCalledTimes(3);
+    expect(email).toHaveBeenCalledTimes(1);
+    const [subject, html] = email.mock.calls[0] as unknown as [string, string];
+    expect(subject).toBe("Stripe check: 3 records differ from the app's records");
+    for (const pi of ['pi_1', 'pi_2', 'pi_3']) expect(html).toContain(pi);
+    expect(html.match(/Found by the nightly Stripe check/g)).toHaveLength(1);
+  });
+
+  it('leaves out of the email a difference already open, and keeps one whose row was not saved', async () => {
+    const { store: s } = store([]);
+    const alert = vi
+      .fn<ReconcileAlert>()
+      .mockResolvedValueOnce({ insertOutcome: 'deduped' })
+      .mockResolvedValueOnce({ insertOutcome: 'insert_failed' })
+      .mockResolvedValueOnce({ insertOutcome: 'inserted' });
+    const email = vi.fn(async () => ({ sent: true }));
+    await runReconcile(deps({ store: s, alert, email }));
+    const keys = alert.mock.calls.map(call => call[2].dedupeKey);
+    const [subject, html] = email.mock.calls[0] as unknown as [string, string];
+    expect(subject).toBe("Stripe check: 2 records differ from the app's records");
+    expect(html).not.toContain(keys[0]!.replace('stripe-reconcile-charge-', ''));
+    expect(html).toContain(keys[1]!.replace('stripe-reconcile-charge-', ''));
+    expect(html).toContain(keys[2]!.replace('stripe-reconcile-charge-', ''));
+  });
+
+  it('sends no email when every difference is already open, and none on a clean night', async () => {
+    const deduped = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'deduped' as const }));
+    const email = vi.fn(async () => ({ sent: true }));
+    await runReconcile(deps({ store: store([]).store, alert: deduped, email }));
+    const clean = store([order('pi_1'), order('pi_2'), order('pi_3', 7000)]).store;
+    await runReconcile(deps({ store: clean, alert: deduped, email }));
+    expect(email).not.toHaveBeenCalled();
+  });
+
+  it('a failed summary email is logged and the night still stores its warn result', async () => {
+    const { store: s, saved } = store([]);
+    const logger = { log: vi.fn(), error: vi.fn() };
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
+    const email = vi.fn(async () => {
+      throw new Error('Alert email failed (500)');
+    });
+    const result = await runReconcile(deps({ store: s, alert, email, logger }));
+    expect(result).toMatchObject({ status: 'warn', differences: 3, alerts_not_saved: 0 });
+    expect(saved).toEqual([result]);
+    expect(logger.error).toHaveBeenCalledWith(
+      'Stripe reconciliation summary email failed:',
+      'Alert email failed (500)'
+    );
+  });
+
+  it('the run-failure alert keeps emailing through alertAdmin, with no summary email', async () => {
+    const { store: s } = store([order('pi_1')]);
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
+    const email = vi.fn(async () => ({ sent: true }));
+    await runReconcile(
+      deps({
+        store: s,
+        alert,
+        email,
+        stripe: createStripeReader(stripeClient({ failRefunds: true }), false),
+      })
+    );
+    expect(alert.mock.calls[0]?.[2]).toMatchObject({ skipEmailOnDuplicate: true });
+    expect(alert.mock.calls[0]?.[2]).not.toHaveProperty('skipEmail');
+    expect(email).not.toHaveBeenCalled();
+  });
+});
+
+describe('differenceDigest', () => {
+  it(`lists at most ${DIGEST_MAX_LISTED} and points to System Health for the rest`, () => {
+    const many = Array.from({ length: DIGEST_MAX_LISTED + 3 }, (_, i) => ({
+      kind: 'transfer' as const,
+      id: `tr_${i}`,
+      problem: 'destination_unchecked',
+      summary: `Stripe transfer tr_${i} <b>x</b>`,
+      stripe: { ref: `tr_${i}`, amountCents: 3500, state: 'acct_1' },
+      app: { ref: `show_payouts p${i}`, amountCents: 3500, state: null },
+    }));
+    const digest = differenceDigest(many, 'test');
+    expect(digest?.html.match(/<li><p>/g)).toHaveLength(DIGEST_MAX_LISTED);
+    expect(digest?.html).toContain('3 more are listed on System Health.');
+    expect(digest?.html).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(differenceDigest([], 'test')).toBeNull();
   });
 });

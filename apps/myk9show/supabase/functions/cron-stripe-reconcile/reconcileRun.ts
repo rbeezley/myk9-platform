@@ -2,14 +2,15 @@
 // reader, the app store and alertAdmin in; the tests drive it with stubs.
 //
 // Money-safety: this run reads Stripe and the money tables. It writes only its own result
-// (record_stripe_reconciliation_result) and one operator alert per difference. It creates no
+// (record_stripe_reconciliation_result), one operator alert per difference and one summary
+// email for the night's new differences (MYK9-2850). It creates no
 // refund, transfer or payout and corrects nothing: a person reads the alert and decides.
 import type { AlertPageOptions, InsertOutcome } from '../_shared/alertAdminCore.ts';
 import { compareLedgers } from './compare.ts';
-import { differenceAlert, runFailureAlert } from './reconcileAlerts.ts';
+import { differenceAlert, differenceDigest, runFailureAlert } from './reconcileAlerts.ts';
 import type { AppStore } from './appStore.ts';
 import type { StripeReader } from './stripeReader.ts';
-import type { ReconcileCounts, ReconcileInput } from './reconcileTypes.ts';
+import type { Difference, ReconcileCounts, ReconcileInput } from './reconcileTypes.ts';
 
 export const MONITOR_SLUG = 'cron-stripe-reconcile';
 export const ALERT_SOURCE = 'cron-stripe-reconcile';
@@ -47,10 +48,13 @@ export type ReconcileAlert = (
     source: string;
     severity: 'error';
     dedupeKey: string;
-    skipEmailOnDuplicate: true;
     detail: Record<string, unknown>;
-  } & AlertPageOptions
+  } & ({ skipEmailOnDuplicate: true } | { skipEmail: true }) &
+    AlertPageOptions
 ) => Promise<{ insertOutcome: InsertOutcome }>;
+
+/** One operator email with no alert row (alertAdmin's sendAlertEmail). May throw. */
+export type ReconcileEmail = (subject: string, html: string) => Promise<unknown>;
 
 export interface ReconcileDeps {
   /** Null when STRIPE_SECRET_KEY is missing or not a live or test key. */
@@ -74,6 +78,7 @@ export interface ReconcileDeps {
     | 'alertedDisputeIds'
   >;
   alert: ReconcileAlert;
+  email: ReconcileEmail;
   now: Date;
   logger?: Pick<Console, 'log' | 'error'>;
 }
@@ -237,19 +242,33 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
     // marked urgent until one is newly stored; the rest are email and board only, so a
     // first night with many differences does not buzz once per row.
     let paged = false;
+    // MYK9-2850: rows are stored without email; the night's new differences share one email.
+    // A dedupe hit (open from an earlier night) is not new; a row that failed to save is
+    // still emailed, so the email is its only record.
+    const toEmail: Difference[] = [];
     for (const difference of outcome.differences) {
       const { subject, html, dedupeKey, detail } = differenceAlert(difference, deps.mode);
       const base = {
         source: ALERT_SOURCE,
         severity: 'error' as const,
         dedupeKey,
-        skipEmailOnDuplicate: true as const,
+        skipEmail: true as const,
         detail,
       };
       const page = paged ? {} : { urgent: true as const, pageKind: 'money_mismatch' as const };
       const saved = await raise(deps.alert, logger, subject, html, { ...base, ...page });
       if (saved === 'inserted') paged = true;
       if (!saved) alertsNotSaved++;
+      if (saved !== 'deduped') toEmail.push(difference);
+    }
+    const digest = differenceDigest(toEmail, deps.mode);
+    if (digest) {
+      try {
+        await deps.email(digest.subject, digest.html);
+      } catch (error) {
+        // The rows are on System Health; a failed email is logged, as alertAdmin does.
+        logger.error('Stripe reconciliation summary email failed:', message(error));
+      }
     }
     result = {
       status: outcome.differences.length > 0 ? 'warn' : 'ok',

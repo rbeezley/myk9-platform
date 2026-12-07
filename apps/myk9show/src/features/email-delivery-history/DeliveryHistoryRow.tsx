@@ -1,8 +1,9 @@
-import { AlertTriangle, CheckCircle2, Clock3, HelpCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ViewEmailButton } from './EmailContentDialog';
+import { StatusIcon } from './StatusIcon';
 import {
   getEmailDeliveryStatusPresentation,
+  formatAttemptTime,
   getExhibitorEmailAdvice,
   type EmailDeliveryHistoryRow,
 } from './readModel';
@@ -63,25 +64,4 @@ export function DeliveryHistoryRow({ row, forExhibitor, showRecipient }: Deliver
       </div>
     </article>
   );
-}
-
-function StatusIcon({ status }: { status: EmailDeliveryHistoryRow['status'] }) {
-  const Icon =
-    status === 'delivered'
-      ? CheckCircle2
-      : status === 'sent'
-        ? Clock3
-        : status === 'unavailable'
-          ? HelpCircle
-          : AlertTriangle;
-  return <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />;
-}
-
-function formatAttemptTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Time unavailable';
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
 }

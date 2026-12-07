@@ -52,24 +52,36 @@ describe('EmailDeliveryHistory', () => {
     );
   });
 
-  it('keeps the query isolated and supports cursor pagination', async () => {
+  it('loads every page of the show, then sorts needs-attention first and filters by status', async () => {
     mockFetch
       .mockResolvedValueOnce({
-        rows: [{ ...row, delivery_status: 'sent', id: 'attempt-1' }],
-        nextCursor: { createdAt: row.attempted_at, id: row.id },
+        rows: [{ ...row, delivery_status: 'delivered', id: 'attempt-1', recipient_name: 'Avery' }],
+        nextCursor: { createdAt: row.attempted_at, id: 'attempt-1' },
       })
-      .mockResolvedValueOnce({ rows: [{ ...row, id: 'attempt-2' }], nextCursor: null });
+      .mockResolvedValueOnce({
+        rows: [{ ...row, id: 'attempt-2', recipient_name: 'Blake' }],
+        nextCursor: null,
+      });
     const { user } = render(<EmailDeliveryHistory showId="show-1" />);
 
-    expect(await screen.findByText('Sent — awaiting delivery confirmation')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show more' }));
-    await waitFor(() => expect(screen.getAllByTestId('delivery-history-row')).toHaveLength(2));
+    const rows = await screen.findAllByRole('row');
+    // header + 2 rows; the failed email sorts above the delivered one
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent('Blake');
+    expect(rows[2]).toHaveTextContent('Avery');
     expect(mockFetch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         showId: 'show-1',
-        cursor: { createdAt: row.attempted_at, id: row.id },
+        cursor: { createdAt: row.attempted_at, id: 'attempt-1' },
       })
     );
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search recipient or email type' }),
+      'avery'
+    );
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
+    expect(screen.getByText('Avery (jamie@example.com)')).toBeInTheDocument();
   });
 
   it('uses plain-language empty and isolated error states', async () => {

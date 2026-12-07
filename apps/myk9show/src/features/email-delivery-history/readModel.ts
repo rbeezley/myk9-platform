@@ -210,3 +210,12 @@ function getEmailTypeLabel(sourceKind: string, lifecycleStepType: string | null)
       return 'Email';
   }
 }
+
+export function formatAttemptTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Time unavailable';
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}

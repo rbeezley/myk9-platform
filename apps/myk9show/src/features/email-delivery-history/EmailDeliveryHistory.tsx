@@ -1,31 +1,68 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
+import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
+import type { ListFilterField } from '@/components/list-toolkit';
+import { DataTable, filterByListSearch } from '@/components/ui/data-table';
 import { supabase } from '@/lib/supabase-client';
-import { DeliveryHistoryRow } from './DeliveryHistoryRow';
+import type { EmailDeliverySupabaseClient } from './api';
+import { fetchAllShowEmailDeliveryHistory } from './loadAllHistory';
+import { DEFAULT_HISTORY_SORTING, historyTableColumns } from './historyTableColumns';
 import {
-  fetchShowEmailDeliveryHistory,
-  type EmailDeliveryCursor,
-  type EmailDeliverySupabaseClient,
-} from './api';
-import { normalizeEmailDeliveryRow } from './readModel';
+  getEmailDeliveryStatusPresentation,
+  normalizeEmailDeliveryRow,
+  type EmailDeliveryHistoryRow,
+} from './readModel';
+
+const STATUS_OPTIONS = [
+  { value: 'failed', label: 'Needs attention' },
+  { value: 'sent', label: 'Sent — awaiting delivery confirmation' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'unavailable', label: 'Status unavailable' },
+];
+
+const statusGroup = (row: EmailDeliveryHistoryRow) =>
+  getEmailDeliveryStatusPresentation(row.status).kind;
 
 export function EmailDeliveryHistory({ showId }: { showId: string | null }) {
-  const historyQuery = useInfiniteQuery({
+  const historyQuery = useQuery({
     queryKey: ['show-email-delivery-history', showId],
-    queryFn: ({ pageParam }) =>
-      fetchShowEmailDeliveryHistory({
-        supabase: supabase as unknown as EmailDeliverySupabaseClient,
-        showId: showId as string,
-        cursor: pageParam,
-      }),
-    initialPageParam: null as EmailDeliveryCursor | null,
-    getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
+    queryFn: async () =>
+      (
+        await fetchAllShowEmailDeliveryHistory({
+          supabase: supabase as unknown as EmailDeliverySupabaseClient,
+          showId: showId as string,
+        })
+      ).map(normalizeEmailDeliveryRow),
     enabled: Boolean(showId),
     // Resend webhook updates are the delivery truth. Keep an open history
     // current without adding a second client-side status authority. Server-only,
     // secretary-only, while open: 60 s is current enough (MYK9-1368).
     refetchInterval: 60_000,
   });
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
+  const [type, setType] = useState<string | null>(null);
+
+  const rows = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
+  const typeOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    rows.forEach(row => counts.set(row.typeLabel, (counts.get(row.typeLabel) ?? 0) + 1));
+    return [...counts]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, count]) => ({
+        value: label,
+        label,
+        count,
+      }));
+  }, [rows]);
+  const visibleRows = useMemo(
+    () =>
+      filterByListSearch(rows, historyTableColumns, search).filter(
+        row => (!status || statusGroup(row) === status) && (!type || row.typeLabel === type)
+      ),
+    [rows, search, status, type]
+  );
 
   if (!showId) {
     return (
@@ -38,8 +75,35 @@ export function EmailDeliveryHistory({ showId }: { showId: string | null }) {
     );
   }
 
-  const rows =
-    historyQuery.data?.pages.flatMap(page => page.rows.map(normalizeEmailDeliveryRow)) ?? [];
+  const hasFilters = search.trim() !== '' || status !== null || type !== null;
+  const clearAll = () => {
+    setSearch('');
+    setStatus(null);
+    setType(null);
+  };
+  const fields: ListFilterField[] = [
+    {
+      key: 'status',
+      kind: 'options',
+      label: 'Status',
+      allLabel: 'All statuses',
+      options: STATUS_OPTIONS.map(option => ({
+        ...option,
+        count: rows.filter(row => statusGroup(row) === option.value).length,
+      })),
+      value: status,
+      onChange: setStatus,
+    },
+    {
+      key: 'type',
+      kind: 'options',
+      label: 'Email type',
+      allLabel: 'All types',
+      options: typeOptions,
+      value: type,
+      onChange: setType,
+    },
+  ];
 
   return (
     <section aria-labelledby="delivery-history-heading" className="rounded-lg border p-4">
@@ -64,23 +128,39 @@ export function EmailDeliveryHistory({ showId }: { showId: string | null }) {
       ) : rows.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">No show emails have been sent yet.</p>
       ) : (
-        <>
-          <div className="mt-4 space-y-3" role="list" aria-label="Email delivery attempts">
-            {rows.map(row => (
-              <DeliveryHistoryRow key={row.id} row={row} />
-            ))}
-          </div>
-          {historyQuery.hasNextPage ? (
-            <button
-              type="button"
-              className="mt-4 min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-muted"
-              onClick={() => void historyQuery.fetchNextPage()}
-              disabled={historyQuery.isFetchingNextPage}
-            >
-              {historyQuery.isFetchingNextPage ? 'Loading…' : 'Show more'}
-            </button>
-          ) : null}
-        </>
+        <div className="mt-4 space-y-3">
+          <ListFilterBar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search recipient or email type"
+            fields={fields}
+            onClearAll={clearAll}
+          />
+          <ListResultLine
+            shown={visibleRows.length}
+            total={rows.length}
+            noun={['email', 'emails']}
+            filtered={hasFilters}
+            onShowAll={clearAll}
+          />
+          <DataTable
+            tableId="emailDeliveryHistory"
+            scrollAreaLabel="Email delivery attempts"
+            columns={historyTableColumns}
+            data={visibleRows}
+            getRowId={row => row.id}
+            initialSorting={DEFAULT_HISTORY_SORTING}
+            pageSize={25}
+            noResultsMessage={
+              <div>
+                <p>No emails match your search or filters.</p>
+                <button type="button" className="mt-1 text-sm underline" onClick={clearAll}>
+                  Show all emails
+                </button>
+              </div>
+            }
+          />
+        </div>
       )}
     </section>
   );

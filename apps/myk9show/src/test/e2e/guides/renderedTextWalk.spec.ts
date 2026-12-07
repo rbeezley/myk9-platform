@@ -22,6 +22,7 @@ import {
  */
 
 const ROLE = 'secretary';
+const SHOW_PAGES = ['entries', 'reports', 'results', 'register'] as const;
 
 test.skip(
   process.env.MYK9_PLAYWRIGHT_REGRESSION_ENABLED !== 'true',
@@ -65,6 +66,12 @@ test('records the text the secretary screens render', async ({ page }) => {
       .trim();
     await tab.click();
     await capture(`show-tab: ${name || index}`);
+  }
+
+  // The show's own pages, each reached by address, so a label on any of them can be confirmed.
+  for (const page_ of SHOW_PAGES) {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/${page_}`);
+    await capture(`show-page: ${page_}`);
   }
 
   // The palette itself, then each task it lists.

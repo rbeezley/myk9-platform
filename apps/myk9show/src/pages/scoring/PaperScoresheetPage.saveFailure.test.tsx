@@ -121,7 +121,7 @@ describe('PaperScoresheetPage — saving (MYK9-1246)', () => {
     expect(screen.getAllByText('Willow').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Q' })).toHaveAttribute('data-selected', 'true');
     // MYK9-2854: a landed save says so, and a one-dog class has no Save & Next.
-    expect(toast.success).toHaveBeenCalledWith('Saved 101 Willow');
+    expect(toast.success).toHaveBeenCalledWith('Saved');
     expect(screen.queryByRole('button', { name: /save & next/i })).not.toBeInTheDocument();
   });
 

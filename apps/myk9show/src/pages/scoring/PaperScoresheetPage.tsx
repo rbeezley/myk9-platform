@@ -304,11 +304,6 @@ export function PaperScoresheetPage() {
       scoring.saveEntry(entryId, result, timeDigits, faults, reason)
     );
 
-  const announceSaved = (entryId: string) => {
-    const entry = entries.find(e => e.entryId === entryId);
-    toast.success(entry ? `Saved ${entry.armband} ${entry.callName}` : 'Saved');
-  };
-
   const handleSave = async (
     result: PaperResult,
     timeDigits: string,
@@ -318,7 +313,7 @@ export function PaperScoresheetPage() {
     const entryId = onScreenEntryId;
     if (!entryId) return;
     if (!(await trySave(entryId, result, timeDigits, faults, reason))) return;
-    announceSaved(entryId);
+    toast.success('Saved');
     await reloadEntries();
   };
 
@@ -331,7 +326,7 @@ export function PaperScoresheetPage() {
     const currentEntryId = onScreenEntryId;
     if (!currentEntryId) return;
     if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return;
-    announceSaved(currentEntryId);
+    toast.success('Saved');
     const fresh = await reloadEntries();
     if (!fresh) {
       pendingAdvanceRef.current = { from: currentEntryId, afterLoad: freshLoads };

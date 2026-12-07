@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test, type Page } from '@playwright/test';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
-import { signInAsSecretary } from '../helpers/testUsers';
+import { signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
@@ -21,7 +21,7 @@ import {
  * GUIDE_TEXT_OUT names a file, so the nightly suite never touches the repository.
  */
 
-const ROLE = 'secretary';
+let record: RenderedTextRecord = { version: 1, screens: [] };
 const SHOW_PAGES = ['entries', 'reports', 'results', 'register'] as const;
 
 test.skip(
@@ -30,6 +30,16 @@ test.skip(
 );
 
 test.setTimeout(480_000);
+test.describe.configure({ mode: 'serial' });
+
+function recorder(page: Page, role: string) {
+  return async (screen: string, scope?: string): Promise<string[]> => {
+    await settle(page);
+    const lines = await readScreenLines(page, scope);
+    record = upsertScreen(record, { screen, role, lines });
+    return lines;
+  };
+}
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -41,13 +51,7 @@ test('records the text the secretary screens render', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAsSecretary(page, '/', { reuseSession: false });
 
-  let record: RenderedTextRecord = { version: 1, screens: [] };
-  const capture = async (screen: string, scope?: string): Promise<string[]> => {
-    await settle(page);
-    const lines = await readScreenLines(page, scope);
-    record = upsertScreen(record, { screen, role: ROLE, lines });
-    return lines;
-  };
+  const capture = recorder(page, 'secretary');
 
   await page.goto('/secretary');
   await capture('secretary-home');
@@ -110,14 +114,51 @@ test('records the text the secretary screens render', async ({ page }) => {
     throw new Error(`Palette tasks not recorded: ${skipped.join(', ')}`);
   }
 
+  test.info().annotations.push({
+    type: 'screens',
+    description: record.screens.map(s => `${s.screen} (${s.lines.length})`).join(', '),
+  });
+  if (record.screens.length < 3) throw new Error(`Only ${record.screens.length} screens recorded`);
+});
+
+// Pages the exhibitor reaches from the menu, by address. Entries, My entries and Account redirect to the dashboard and profile, so they are not listed twice. Read-only, like the secretary walk.
+const EXHIBITOR_PAGES = [
+  '/exhibitor/dashboard',
+  '/exhibitor/payments',
+  '/exhibitor/profile',
+  '/exhibitor/analytics',
+  '/browse-shows',
+  '/dogs',
+  '/clubs',
+  '/cart',
+  '/preferences',
+  '/support',
+] as const;
+
+test('records the text the exhibitor screens render', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAsExhibitor(page, '/', { reuseSession: false });
+  const capture = recorder(page, 'exhibitor');
+  const missed: string[] = [];
+  for (const path of EXHIBITOR_PAGES) {
+    try {
+      await page.goto(path);
+      await capture(`exhibitor: ${path}`);
+    } catch {
+      missed.push(path);
+    }
+  }
+  await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/register`);
+  await capture('exhibitor: show register');
+  if (missed.length > 0) throw new Error(`Exhibitor pages not recorded: ${missed.join(', ')}`);
+});
+
+test('writes the record', () => {
   const out = process.env.GUIDE_TEXT_OUT;
   if (out) {
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(resolve(out), `${JSON.stringify(record, null, 2)}\n`);
   }
-  test.info().annotations.push({
-    type: 'screens',
-    description: record.screens.map(s => `${s.screen} (${s.lines.length})`).join(', '),
-  });
   if (record.screens.length < 3) throw new Error(`Only ${record.screens.length} screens recorded`);
 });

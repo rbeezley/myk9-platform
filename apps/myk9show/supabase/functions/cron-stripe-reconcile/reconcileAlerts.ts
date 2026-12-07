@@ -63,27 +63,38 @@ export function differenceAlert(difference: Difference, mode: string) {
   };
 }
 
-/** The most differences one summary email lists; the rest are on System Health. */
-export const DIGEST_MAX_LISTED = 25;
+/** A difference for the summary email; `saved` false when its alert row was not stored. */
+export interface DigestEntry {
+  difference: Difference;
+  saved: boolean;
+}
+
+const NOT_SAVED =
+  '<p><strong>This alert could not be saved, so it is not on System Health; this email ' +
+  'is its only record.</strong></p>';
+
+function entryBody({ difference, saved }: DigestEntry): string {
+  return differenceBody(difference) + (saved ? '' : NOT_SAVED);
+}
 
 /**
- * One email for the night's new differences (MYK9-2850). One difference reads as its own
- * alert did; several are numbered under one subject. Each still has its own alert row.
+ * One email for the night's new differences (MYK9-2850), listing every one. One difference
+ * reads as its own alert did; several are numbered under one subject.
  */
-export function differenceDigest(differences: Difference[], mode: string) {
-  if (differences.length === 0) return null;
-  if (differences.length === 1) {
-    const { subject, html } = differenceAlert(differences[0]!, mode);
-    return { subject, html };
+export function differenceDigest(entries: DigestEntry[], mode: string) {
+  if (entries.length === 0) return null;
+  if (entries.length === 1) {
+    const only = entries[0]!;
+    return {
+      subject: differenceSubject(only.difference),
+      html: entryBody(only) + footer(mode),
+    };
   }
-  const listed = differences.slice(0, DIGEST_MAX_LISTED);
-  const rest = differences.length - listed.length;
   return {
-    subject: `Stripe check: ${differences.length} records differ from the app's records`,
+    subject: `Stripe check: ${entries.length} records differ from the app's records`,
     html:
-      `<p>The nightly Stripe check found ${differences.length} new differences.</p>` +
-      `<ol>${listed.map(d => `<li>${differenceBody(d)}</li>`).join('')}</ol>` +
-      (rest > 0 ? `<p>${rest} more are listed on System Health.</p>` : '') +
+      `<p>The nightly Stripe check found ${entries.length} new differences.</p>` +
+      `<ol>${entries.map(e => `<li>${entryBody(e)}</li>`).join('')}</ol>` +
       footer(mode),
   };
 }

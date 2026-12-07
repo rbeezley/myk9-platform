@@ -7,10 +7,15 @@
 // refund, transfer or payout and corrects nothing: a person reads the alert and decides.
 import type { AlertPageOptions, InsertOutcome } from '../_shared/alertAdminCore.ts';
 import { compareLedgers } from './compare.ts';
-import { differenceAlert, differenceDigest, runFailureAlert } from './reconcileAlerts.ts';
+import {
+  differenceAlert,
+  differenceDigest,
+  runFailureAlert,
+  type DigestEntry,
+} from './reconcileAlerts.ts';
 import type { AppStore } from './appStore.ts';
 import type { StripeReader } from './stripeReader.ts';
-import type { Difference, ReconcileCounts, ReconcileInput } from './reconcileTypes.ts';
+import type { ReconcileCounts, ReconcileInput } from './reconcileTypes.ts';
 
 export const MONITOR_SLUG = 'cron-stripe-reconcile';
 export const ALERT_SOURCE = 'cron-stripe-reconcile';
@@ -244,8 +249,8 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
     let paged = false;
     // MYK9-2850: rows are stored without email; the night's new differences share one email.
     // A dedupe hit (open from an earlier night) is not new; a row that failed to save is
-    // still emailed, so the email is its only record.
-    const toEmail: Difference[] = [];
+    // still emailed, marked as not saved, so the email is its only record.
+    const toEmail: DigestEntry[] = [];
     for (const difference of outcome.differences) {
       const { subject, html, dedupeKey, detail } = differenceAlert(difference, deps.mode);
       const base = {
@@ -259,7 +264,7 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
       const saved = await raise(deps.alert, logger, subject, html, { ...base, ...page });
       if (saved === 'inserted') paged = true;
       if (!saved) alertsNotSaved++;
-      if (saved !== 'deduped') toEmail.push(difference);
+      if (saved !== 'deduped') toEmail.push({ difference, saved: saved === 'inserted' });
     }
     const digest = differenceDigest(toEmail, deps.mode);
     if (digest) {

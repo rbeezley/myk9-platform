@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { runAlertAdmin } from '../_shared/alertAdminCore';
-import { DIGEST_MAX_LISTED, differenceDigest } from './reconcileAlerts';
+import { differenceDigest } from './reconcileAlerts';
 import { runReconcile, type ReconcileAlert, type ReconcileDeps } from './reconcileRun';
 import { createStripeReader, type Page, type ReconcileStripeClient } from './stripeReader';
 import type { OrderRow, PayoutRow } from './reconcileTypes';
@@ -295,6 +295,8 @@ describe('runReconcile', () => {
     expect(html).not.toContain(keys[0]!.replace('stripe-reconcile-charge-', ''));
     expect(html).toContain(keys[1]!.replace('stripe-reconcile-charge-', ''));
     expect(html).toContain(keys[2]!.replace('stripe-reconcile-charge-', ''));
+    // Only the unsaved one is flagged: it is not on System Health.
+    expect(html.match(/could not be saved/g)).toHaveLength(1);
   });
 
   it('sends no email when every difference is already open, and none on a clean night', async () => {
@@ -341,19 +343,34 @@ describe('runReconcile', () => {
 });
 
 describe('differenceDigest', () => {
-  it(`lists at most ${DIGEST_MAX_LISTED} and points to System Health for the rest`, () => {
-    const many = Array.from({ length: DIGEST_MAX_LISTED + 3 }, (_, i) => ({
+  const entry = (i: number, saved = true) => ({
+    saved,
+    difference: {
       kind: 'transfer' as const,
       id: `tr_${i}`,
       problem: 'destination_unchecked',
       summary: `Stripe transfer tr_${i} <b>x</b>`,
       stripe: { ref: `tr_${i}`, amountCents: 3500, state: 'acct_1' },
       app: { ref: `show_payouts p${i}`, amountCents: 3500, state: null },
-    }));
+    },
+  });
+
+  it('lists every new difference, however many, and escapes the text', () => {
+    const many = Array.from({ length: 60 }, (_, i) => entry(i));
     const digest = differenceDigest(many, 'test');
-    expect(digest?.html.match(/<li><p>/g)).toHaveLength(DIGEST_MAX_LISTED);
-    expect(digest?.html).toContain('3 more are listed on System Health.');
+    expect(digest?.subject).toBe("Stripe check: 60 records differ from the app's records");
+    expect(digest?.html.match(/<li><p>/g)).toHaveLength(60);
+    expect(digest?.html).toContain('tr_59');
     expect(digest?.html).toContain('&lt;b&gt;x&lt;/b&gt;');
+    expect(digest?.html).not.toContain('could not be saved');
+  });
+
+  it('one difference keeps its own subject; an unsaved one says the email is its only record', () => {
+    const digest = differenceDigest([entry(1, false)], 'test');
+    expect(digest?.subject).toBe(
+      "Stripe check: a payout transfer does not match the app's records"
+    );
+    expect(digest?.html).toContain('not on System Health; this email is its only record');
     expect(differenceDigest([], 'test')).toBeNull();
   });
 });

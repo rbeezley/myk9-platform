@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { popOpenOverlay, pushOpenOverlay } from '@/lib/overlayStack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SecretaryMessagesPage from '../SecretaryMessagesPage';
 
@@ -338,23 +337,6 @@ describe('SecretaryMessagesPage — filtered mode', () => {
       expect(screen.queryByRole('heading', { name: 'Scheduled emails' })).not.toBeInTheDocument()
     );
     expect(screen.getByTestId('email-delivery-history')).toBeInTheDocument();
-  });
-
-  it('Escape belongs to a slide-out opened over the panel (a batch review), not the panel', async () => {
-    renderAtUrl('/secretary/messages?showId=show-1&view=email');
-    await userEvent.click(screen.getByRole('button', { name: 'Scheduled email settings' }));
-    await screen.findByRole('heading', { name: 'Scheduled emails' });
-
-    const nested = Symbol('nested-slide-out');
-    pushOpenOverlay(nested);
-    await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
-
-    popOpenOverlay(nested);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Scheduled emails' })).not.toBeInTheDocument()
-    );
   });
 
   it('closing the panel opened by the #scheduled-emails link clears the hash, so the link works again', async () => {

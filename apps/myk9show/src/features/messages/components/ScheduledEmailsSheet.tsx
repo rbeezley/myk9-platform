@@ -1,14 +1,7 @@
 import { CalendarClock } from 'lucide-react';
 import { ScheduledLifecycleEmailsPanel } from '@/features/lifecycle-emails';
 import { Button } from '@/components/ui/button';
-import { openOverlayCount } from '@/lib/overlayStack';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
 
 interface ScheduledEmailsSheetProps {
   showId: string;
@@ -21,6 +14,9 @@ interface ScheduledEmailsSheetProps {
  * page, so they stop taking up the room the delivery table needs. The same panel as before,
  * with the same switches; the `?section=scheduled` link and the `#scheduled-emails` recovery
  * link open it.
+ *
+ * It is the app's own SlideOverPanel, not a second kind of sheet: a batch review opens another
+ * SlideOverPanel over it, and they share one open-panel stack, so Escape closes only the topmost.
  */
 export function ScheduledEmailsSheet({ showId, open, onOpenChange }: ScheduledEmailsSheetProps) {
   return (
@@ -34,25 +30,16 @@ export function ScheduledEmailsSheet({ showId, open, onOpenChange }: ScheduledEm
         <CalendarClock className="mr-2 h-4 w-4" aria-hidden="true" />
         Scheduled email settings
       </Button>
-      <Sheet
+      <SlideOverPanel
         open={open}
-        // A batch review opens its own slide-out over this one. Escape belongs to that
-        // panel alone; closing this sheet underneath would drop the unsaved email edits.
-        onOpenChange={next => {
-          if (!next && openOverlayCount() > 0) return;
-          onOpenChange(next);
-        }}
+        onClose={() => onOpenChange(false)}
+        title="Scheduled email settings"
+        subtitle="Choose which emails go out on their own for this show."
+        size="md"
+        portal
       >
-        <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-lg">
-          <SheetHeader className="px-4 pt-6">
-            <SheetTitle>Scheduled email settings</SheetTitle>
-            <SheetDescription>
-              Choose which emails go out on their own for this show.
-            </SheetDescription>
-          </SheetHeader>
-          <ScheduledLifecycleEmailsPanel showId={showId} />
-        </SheetContent>
-      </Sheet>
+        <ScheduledLifecycleEmailsPanel showId={showId} />
+      </SlideOverPanel>
     </>
   );
 }

@@ -153,6 +153,9 @@ test('records the text the exhibitor screens render', async ({ page }) => {
 const HEARTLAND_CLUB = '/clubs/dededede-0000-0000-0000-000000000001';
 
 test('records the text the club admin screens render', async ({ page }) => {
+  // The club-admin account exists only where E2E_CLUB_ADMIN_PASSWORD is set (MYK9-137); the nightly
+  // suite does not pass it, so there this walk is skipped. Writing the record (GUIDE_TEXT_OUT) needs it.
+  test.skip(!process.env.E2E_CLUB_ADMIN_PASSWORD, 'Needs E2E_CLUB_ADMIN_PASSWORD');
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAsTestUser(page, 'CLUB_ADMIN');
@@ -218,7 +221,9 @@ test('records the text the club admin screens render', async ({ page }) => {
 });
 
 test('writes the record', () => {
-  // Written only when both walks filled the record: run on its own, this test finds nothing and fails.
+  const out = process.env.GUIDE_TEXT_OUT;
+  if (!out) return;
+  // Written only when every walk filled the record: run on its own, this test finds nothing and fails.
   const has = (role: string, screen: string) =>
     record.screens.some(s => s.role === role && s.screen === screen);
   const missing = [
@@ -237,9 +242,6 @@ test('writes the record', () => {
   ];
   if (missing.length > 0)
     throw new Error(`Record is incomplete, not written: ${missing.join(', ')}`);
-  const out = process.env.GUIDE_TEXT_OUT;
-  if (out) {
-    mkdirSync(dirname(resolve(out)), { recursive: true });
-    writeFileSync(resolve(out), `${JSON.stringify(record, null, 2)}\n`);
-  }
+  mkdirSync(dirname(resolve(out)), { recursive: true });
+  writeFileSync(resolve(out), `${JSON.stringify(record, null, 2)}\n`);
 });

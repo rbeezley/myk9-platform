@@ -63,7 +63,6 @@ export function ProfileSection() {
 
   return (
     <div className="space-y-6">
-      <AccountAccessRolesCard roleBadges={roleBadges} />
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Profile photo</CardTitle>
@@ -251,6 +250,8 @@ export function ProfileSection() {
       </Card>
 
       <ResultsPrivacySetting />
+
+      <AccountAccessRolesCard roleBadges={roleBadges} />
     </div>
   );
 }

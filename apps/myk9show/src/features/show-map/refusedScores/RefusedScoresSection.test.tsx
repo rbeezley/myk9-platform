@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const rpc = vi.fn();
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -103,5 +104,21 @@ describe('RefusedScoresSection (MYK9-2017)', () => {
     expect(
       await screen.findByText(/Could not check for scores refused on judges' devices/)
     ).toBeInTheDocument();
+  });
+
+  describe('offline', () => {
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it('says it could not check, never an empty list, when Show Desk opens offline', async () => {
+      onlineManager.setOnline(false);
+      rpc.mockRejectedValue(new TypeError('Failed to fetch'));
+      render(<RefusedScoresSection showId="show-1" isNationals={false} />);
+
+      expect(
+        await screen.findByText(/Could not check for scores refused on judges' devices/)
+      ).toBeInTheDocument();
+    });
   });
 });

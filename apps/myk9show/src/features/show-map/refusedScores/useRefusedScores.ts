@@ -22,6 +22,10 @@ export function useRefusedScores(showId: string, enabled: boolean) {
     queryKey: refusedScoresKey(showId),
     queryFn: () => readRefusedScores(showId),
     enabled,
+    // Offline must fail, never pause: a paused read leaves no error, and an empty card would
+    // claim nothing was refused (owner decision 2026-12-06, Codex round 4).
+    networkMode: 'always',
+    retry: false,
     refetchInterval: REFRESH_MS,
   });
 }

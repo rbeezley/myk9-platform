@@ -11,9 +11,12 @@
 --      definition); only the reminder branch gains the page_kind line.
 --   3. operator_alerts_payout_approval_reminder(): the daily reminder refreshes the
 --      payout's one open alert instead of inserting a second row, so the AFTER INSERT
---      page trigger never sees it. When the refreshing insert is urgent, the open row is
---      re-armed (pending, attempts 0, per-device outcomes and lease cleared) and queued
---      for page-operator, so each day's reminder pages once. If the queue call fails the
+--      page trigger never sees it. When the refreshing insert is urgent, no page is in
+--      flight and none reached a device in the last 20 hours, the open row is re-armed
+--      (pending, attempts 0, per-device outcomes and lease cleared) and queued for
+--      page-operator, so each day's reminder pages once. The 20 hours is the payout
+--      run's reminder interval: a same-day re-run (its email failed, so its claim was put
+--      back) refreshes the text and pages nothing. If the queue call fails the
 --      row stays pending and cron-health-check's sweep pages it. A non-urgent insert (the
 --      function before this change) refreshes as before and pages nothing.
 --      Copied from 20261126034519_myk9_2182_payout_approval_reminders.sql (the latest
@@ -105,6 +108,9 @@ DECLARE
   v_suffix text := substr(NEW.dedupe_key, length('payout-awaiting-approval-') + 1);
   v_status text;
   v_existing uuid;
+  v_urgent boolean;
+  v_page_state text;
+  v_paged_at timestamptz;
 BEGIN
   IF v_suffix !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     RETURN NEW;
@@ -121,7 +127,8 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  SELECT a.id INTO v_existing
+  SELECT a.id, a.urgent, a.page_state, a.paged_at
+    INTO v_existing, v_urgent, v_page_state, v_paged_at
     FROM public.operator_alerts a
    WHERE a.source = NEW.source
      AND a.dedupe_key = NEW.dedupe_key
@@ -129,10 +136,17 @@ BEGIN
      FOR UPDATE;
 
   IF v_existing IS NOT NULL THEN
-    IF NEW.urgent THEN
-      -- MYK9-1960: today's reminder pages once. Clearing page_detail sends to every
-      -- device again (a retry would skip the ones that took yesterday's page), and
-      -- clearing the lease makes a late result write from an older attempt a no-op.
+    -- MYK9-1960: today's reminder pages once. Re-armed only when no page is in flight and
+    -- none reached a device in the last 20 hours (the payout run's reminder interval): a
+    -- same-day re-run, after the reminder's email failed and its claim was put back,
+    -- refreshes the text and pages nothing.
+    IF NEW.urgent
+       AND NOT (v_urgent AND v_page_state = 'pending')
+       AND (v_paged_at IS NULL OR v_paged_at <= now() - interval '20 hours')
+    THEN
+      -- Clearing page_detail sends to every device again (a retry would skip the ones
+      -- that took yesterday's page), and clearing the lease makes a late result write
+      -- from an older attempt a no-op.
       UPDATE public.operator_alerts a
          SET title = NEW.title,
              detail = NEW.detail,

@@ -10,6 +10,7 @@
 --   4. The next day's urgent reminder refreshes the one open row, re-arms its page
 --      (pending, attempts 0, paged_at, page_detail and lease cleared) and posts once more;
 --      the sweep lists it as due a page.
+--      A same-day re-run (page in flight, or delivered under 20 hours ago) pages nothing.
 --   5. A non-urgent refresh (the function before MYK9-1960) changes no page column and
 --      posts nothing.
 --   6. An urgent refresh upgrades an open non-urgent reminder row.
@@ -98,13 +99,13 @@ LANGUAGE sql AS $$
     AND convert_from(q.body, 'UTF8')::jsonb ->> 'alert_id' = p_alert_id::text
 $$;
 
--- What page-operator writes after a page some device accepted, an hour ago.
-CREATE FUNCTION pg_temp.mark_paged(p_id uuid) RETURNS void
+-- What page-operator writes after a page some device accepted, p_ago before now.
+CREATE FUNCTION pg_temp.mark_paged(p_id uuid, p_ago interval DEFAULT interval '21 hours') RETURNS void
 LANGUAGE sql AS $$
   UPDATE public.operator_alerts
      SET page_state = 'paged',
          page_attempts = 1,
-         paged_at = now() - interval '1 hour',
+         paged_at = now() - p_ago,
          page_detail = jsonb_build_object('endpoints', jsonb_build_object(
            'h:x', jsonb_build_object('user', 'u', 'status', 'accepted', 'code', null, 'at', 'earlier'))),
          page_lease_token = gen_random_uuid(),
@@ -167,6 +168,21 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-1960: the sweep does not list the re-armed reminder';
   END IF;
   RAISE NOTICE 'PASS MYK9-1960 each day''s reminder pages once';
+
+  -- 4b. A same-day re-run (the email failed, so the claim was put back) pages nothing:
+  -- not while today's page is in flight, and not once it reached a device.
+  PERFORM pg_temp.remind(1960020, true, 'Day two, re-run while sending');
+  IF pg_temp.page_posts(v_first.id) <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-1960: a re-run re-armed a page still in flight';
+  END IF;
+  PERFORM pg_temp.mark_paged(v_first.id, interval '5 minutes');
+  PERFORM pg_temp.remind(1960020, true, 'Day two, re-run after the page');
+  v_alert := pg_temp.alert(1960020);
+  IF v_alert.title <> 'Day two, re-run after the page' OR v_alert.page_state <> 'paged'
+     OR v_alert.page_detail IS NULL OR pg_temp.page_posts(v_first.id) <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-1960: a same-day re-run re-armed a delivered page (%)', v_alert;
+  END IF;
+  RAISE NOTICE 'PASS MYK9-1960 a same-day re-run pages nothing';
 
   -- 5. A non-urgent refresh leaves the page alone and posts nothing.
   PERFORM pg_temp.mark_paged(v_first.id);

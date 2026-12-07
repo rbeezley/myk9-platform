@@ -275,7 +275,7 @@ export function useShowEntriesForUser(
   showId: string | undefined,
   canonicalSource?: CanonicalShowEntrySource
 ): UseShowEntriesForUserResult {
-  const { userWithRoles, isAdmin, isSecretary, hasRole } = useAuthContext();
+  const { userWithRoles, isAdmin, isSecretary, hasRole, personId } = useAuthContext();
   const {
     entries: storeEntries,
     isLoading,
@@ -287,7 +287,8 @@ export function useShowEntriesForUser(
   const { dogs } = useDogStoreCompat();
   const { shows } = useShowStoreCompat();
 
-  const databaseUserId = userWithRoles?.databaseUserId;
+  // Offline the people lookup behind `databaseUserId` never answers; the device-cached pairing does (MYK9-2819).
+  const databaseUserId = userWithRoles?.databaseUserId ?? personId ?? undefined;
   const currentShow = shows.find(show => show.id === showId);
   const showClubId = currentShow?.clubId;
   const showUsesDevice = currentShow?.usesDeviceScoring;

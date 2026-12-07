@@ -75,7 +75,7 @@ const ShowDetailsPage: React.FC = () => {
   const { hash } = useLocation();
   const managementSectionMatch = useMatch('/shows/:id/:section/*');
   const { endNavigation } = useNavigationPerformance();
-  const { user, loading: authLoading, userWithRoles, rbacLoading } = useAuthContext();
+  const { user, loading: authLoading, userWithRoles, rbacLoading, personId } = useAuthContext();
   const canReadEntryRows = isAccountSession(user);
   // MYK9-783: a guest's (passcode included) trials and classes come from
   // useShowLandingData, never the device store (what an earlier session saw).
@@ -214,7 +214,9 @@ const ShowDetailsPage: React.FC = () => {
   } = useSubmittedEntryProjection({
     entries: showEntries,
     dogs,
-    databaseUserId: userWithRoles?.databaseUserId,
+    // The people lookup behind `databaseUserId` is network-only; the device-cached pairing
+    // (`personId`) is what a cold offline boot still knows (MYK9-2819).
+    databaseUserId: userWithRoles?.databaseUserId ?? personId,
     isLoading: showEntriesLoading,
     isError: showEntriesIsError,
   });

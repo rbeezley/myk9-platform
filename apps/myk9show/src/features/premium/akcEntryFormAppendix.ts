@@ -1,6 +1,7 @@
 import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium } from '@/types/premium-types';
 import {
+  AKC_ENTRY_FORM_ROW_COUNT,
   akcEntryFormTrials,
   chunkTrialsForForm,
   fillAkcEntryFormForShow,
@@ -52,9 +53,14 @@ export async function appendAkcEntryForm(
   // cannot collide.
   const [firstChunk, ...moreChunks] = chunkTrialsForForm(akcEntryFormTrials(premium));
   await fillAkcEntryFormForShow(formDoc, premium, firstChunk ?? []);
-  for (const chunk of moreChunks) {
+  for (const [index, chunk] of moreChunks.entries()) {
     const extra = await PDFDocument.load(templateBytes);
-    await fillAkcEntryFormForShow(extra, premium, chunk);
+    await fillAkcEntryFormForShow(
+      extra,
+      premium,
+      chunk,
+      (index + 1) * AKC_ENTRY_FORM_ROW_COUNT + 1
+    );
     extra.getForm().flatten();
     const [page] = await formDoc.copyPages(extra, [0]);
     formDoc.addPage(page);

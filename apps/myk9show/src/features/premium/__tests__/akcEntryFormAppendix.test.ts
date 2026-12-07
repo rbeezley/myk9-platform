@@ -5,7 +5,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium, PremiumStyle } from '../../../types/premium-types';
 import { STYLE_TOKENS } from '../pdf/pdfStyles';
 import { ENTRY_GRID_ROWS } from '@/features/organization-forms/akcScentWorkEntryForm';
-import { akcEntryFormTrials, layoutRowLabel, wrapLabelText } from '../akcEntryFormFill';
+import { akcEntryFormTrials, layoutTrialKey, wrapLabelText } from '../akcEntryFormFill';
 
 const toBlobMock = vi.fn();
 vi.mock('@react-pdf/renderer', () => ({
@@ -209,31 +209,19 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     );
   });
 
-  it('fits every trial name and date inside the row label cell', async () => {
+  it('prints every trial name in full in the key, shrinking the type to fit', async () => {
     const font = await (await PDFDocument.create()).embedFont('Helvetica');
-    const names = [
-      'Saturday AM',
-      'Saturday PM',
-      'Saturday Morning Novice and Advanced Scent Work Trial 1',
-      'A'.repeat(120),
-      'W'.repeat(30),
+    const entries = [
+      '1 Saturday AM',
+      '2 Saturday PM',
+      '3 Saturday Morning Novice and Advanced Scent Work Trial 1',
+      '4 Saturday Morning Novice and Advanced Scent Work Trial 2',
     ];
-    for (const name of names) {
-      for (const date of ['Sat 5/8/27', 'Wed 12/30/26']) {
-        const { size, lines } = layoutRowLabel(name, date, font);
-        expect(lines.length * (size + 1)).toBeLessThanOrEqual(33);
-        for (const line of lines) {
-          expect(font.widthOfTextAtSize(line, size)).toBeLessThanOrEqual(34);
-        }
-      }
-    }
-    // A name that fits is never cut, so two trials on one day stay apart.
-    expect(layoutRowLabel('Saturday AM', 'Sat 5/8/27', font).lines.join(' ')).toContain(
-      'Saturday AM'
-    );
-    expect(layoutRowLabel('Saturday PM', 'Sat 5/8/27', font).lines.join(' ')).toContain(
-      'Saturday PM'
-    );
+    const { size, lines } = layoutTrialKey(entries, font, 24);
+    // Nothing is cut: the words of every entry are all there, and the lines fit the room.
+    expect(lines.join(' ').replace(/\s+/g, ' ')).toBe(entries.join('  ·  ').replace(/\s+/g, ' '));
+    expect(lines.length * (size + 1)).toBeLessThanOrEqual(24);
+    for (const line of lines) expect(font.widthOfTextAtSize(line, size)).toBeLessThanOrEqual(340);
   });
 
   it('puts the premium first and the entry form last', async () => {

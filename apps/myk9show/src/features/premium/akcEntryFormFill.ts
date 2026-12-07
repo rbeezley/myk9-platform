@@ -28,7 +28,10 @@ const LABEL_LEFT = 24;
 const LABEL_WIDTH = 40;
 const GRID_LEFT = 67;
 const GRID_RIGHT = 372;
-const INSTRUCTION_BOX = { left: 95, top: 306, width: 215, height: 23 };
+// The yellow instruction's band under the grid, down to the form's first box: the entry fee line
+// and the trial key take its place.
+const KEY_BOX = { left: 26, top: 306, width: 344, height: 34 };
+const KEY_SIZES = [6.5, 6, 5.5, 5, 4.5];
 
 const ELEMENTS: EntryGridElement[] = [
   'Container',
@@ -58,11 +61,8 @@ function parseTrialDate(value: string): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
-function shortDateLine(trial: PremiumTrial): string {
-  const date = parseTrialDate(trial.date);
-  if (!date) return trial.date;
-  const shortDate = `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
-  return `${WEEKDAYS[date.getUTCDay()].replace(',', '')} ${shortDate}`;
+function shortDate(date: Date): string {
+  return `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
 }
 
 /** Wraps `text` into lines no wider than `width`, breaking inside a word only when it alone is too wide. */
@@ -139,55 +139,47 @@ function dropCheckbox(doc: PDFDocument, page: PDFPage, name: string) {
   form.removeField(field);
 }
 
-const LABEL_SIZES = [6.5, 6, 5.5, 5, 4.5, 4];
-const LABEL_BOTTOM_MARGIN = 3;
-
-/**
- * Lays the trial's full name (wrapped, so two trials on one day stay apart) and its date into the
- * row's label cell: the largest type at which every line fits the cell's width and height. At the
- * smallest type a name still too long is cut at the last line that fits, with "..."; the premium's
- * schedule carries the full name.
- */
-export function layoutRowLabel(
-  name: string,
-  dateLine: string,
-  font: Pick<PDFFont, 'widthOfTextAtSize'>
-): { size: number; lines: string[] } {
-  const width = LABEL_WIDTH - 6;
-  const text = name.trim() || 'Trial';
-  for (const size of LABEL_SIZES) {
-    const lines = [...wrapLabelText(text, font, size, width), dateLine];
-    const fits =
-      lines.length * (size + 1) <= ROW_HEIGHT - LABEL_BOTTOM_MARGIN &&
-      font.widthOfTextAtSize(dateLine, size) <= width;
-    if (fits) return { size, lines };
-  }
-  const size = LABEL_SIZES[LABEL_SIZES.length - 1];
-  const room = Math.floor((ROW_HEIGHT - LABEL_BOTTOM_MARGIN) / (size + 1)) - 1;
-  const nameLines = wrapLabelText(text, font, size, width).slice(0, room);
-  let last = nameLines[room - 1] ?? '';
-  if (nameLines.length === room && wrapLabelText(text, font, size, width).length > room) {
-    while (last.length > 1 && font.widthOfTextAtSize(`${last}...`, size) > width) {
-      last = last.slice(0, -1);
-    }
-    nameLines[room - 1] = `${last}...`;
-  }
-  // A date wider than the cell at the smallest type loses its year rather than overrun the grid.
-  const dateFits = font.widthOfTextAtSize(dateLine, size) <= width;
-  return { size, lines: [...nameLines, dateFits ? dateLine : dateLine.replace(/\/\d+$/, '')] };
-}
-
-function drawRowLabel(page: PDFPage, font: PDFFont, trial: PremiumTrial, rowTop: number) {
-  const { size, lines } = layoutRowLabel(trial.name, shortDateLine(trial), font);
+/** "Trial 3", then the day and date, in the row's label cell. */
+function drawRowLabel(
+  page: PDFPage,
+  font: PDFFont,
+  trial: PremiumTrial,
+  number: number,
+  rowTop: number
+) {
+  const date = parseTrialDate(trial.date);
+  const lines = date
+    ? [`Trial ${number}`, WEEKDAYS[date.getUTCDay()], shortDate(date)]
+    : [`Trial ${number}`, trial.date];
   lines.forEach((line, i) => {
     page.drawText(line, {
       x: LABEL_LEFT + 2,
-      y: PAGE_HEIGHT - rowTop - 8 - i * (size + 1),
-      size,
+      y: PAGE_HEIGHT - rowTop - 9 - i * 10,
+      size: 8,
       font,
       color: grayscale(0),
     });
   });
+}
+
+/**
+ * The key to the row numbers: "1 Saturday AM · 2 Saturday PM", every name in full, in the largest
+ * type at which it fits the band under the grid.
+ */
+export function layoutTrialKey(
+  entries: string[],
+  font: Pick<PDFFont, 'widthOfTextAtSize'>,
+  room: number
+): { size: number; lines: string[] } {
+  const text = entries.join('  ·  ');
+  let size = KEY_SIZES[0];
+  let lines: string[] = [];
+  for (const candidate of KEY_SIZES) {
+    size = candidate;
+    lines = wrapLabelText(text, font, size, KEY_BOX.width - 4);
+    if (lines.length * (size + 1) <= room) break;
+  }
+  return { size, lines };
 }
 
 function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string | null {
@@ -207,7 +199,8 @@ function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string
 export async function fillAkcEntryFormForShow(
   formDoc: PDFDocument,
   premium: GeneratedPremium,
-  trials: PremiumTrial[]
+  trials: PremiumTrial[],
+  firstTrialNumber = 1
 ): Promise<void> {
   const page = formDoc.getPage(0);
   const font = await formDoc.embedFont(StandardFonts.Helvetica);
@@ -228,20 +221,37 @@ export async function fillAkcEntryFormForShow(
       return;
     }
 
-    drawRowLabel(page, font, trial, rowTop);
+    drawRowLabel(page, font, trial, firstTrialNumber + rowIndex, rowTop);
   });
 
-  const { left, top, width, height } = INSTRUCTION_BOX;
-  whiteOut(page, left, top, width, height);
+  const { left, top, width, height } = KEY_BOX;
+  // Wider than the text: the template's yellow highlight and its end marks run past the key.
+  whiteOut(page, 10, top - 1, 370, height + 1);
+  let y = top;
   const fee = entryFeeLine(premium, trials);
   if (fee) {
     page.drawText(fee, {
-      x: left + 4,
-      y: PAGE_HEIGHT - top - 14,
+      x: left,
+      y: PAGE_HEIGHT - y - 9,
       size: 8,
       font: boldFont,
       color: grayscale(0),
       maxWidth: width,
     });
+    y += 11;
   }
+  const key = layoutTrialKey(
+    trials.map((trial, i) => `${firstTrialNumber + i} ${trial.name.trim() || 'Trial'}`),
+    font,
+    top + height - y
+  );
+  key.lines.forEach((line, i) => {
+    page.drawText(line, {
+      x: left,
+      y: PAGE_HEIGHT - y - (key.size + 0.5) - i * (key.size + 1),
+      size: key.size,
+      font,
+      color: grayscale(0),
+    });
+  });
 }

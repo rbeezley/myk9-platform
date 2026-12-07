@@ -152,8 +152,8 @@
   "knownDrift": [],
   "unwalkedBaseline": {
     "docs/user-guides/club-admin-guide.md": 129,
-    "docs/user-guides/exhibitor-guide.md": 123,
+    "docs/user-guides/exhibitor-guide.md": 119,
     "docs/user-guides/judge-steward-quickstart.md": 60,
-    "docs/user-guides/secretary-guide.md": 292
+    "docs/user-guides/secretary-guide.md": 291
   }
 }

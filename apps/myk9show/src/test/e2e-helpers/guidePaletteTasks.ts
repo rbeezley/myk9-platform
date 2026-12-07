@@ -12,7 +12,10 @@ export interface PaletteTask {
 
 export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Edit show', expects: /^Editing details for /i },
-  { task: 'Add entry', expects: /step 1 of 4/i },
+  {
+    task: 'Add entry',
+    expects: /^Find the dog or its owner, or add them, then choose classes and payment\.$/i,
+  },
   { task: 'Add trial', expects: /Add another trial to continue setting up this show/i },
   { task: 'Add classes', expects: /total classes configured across/i },
   { task: 'Select classes', expects: /^Select every class in Trial/i },
@@ -28,7 +31,7 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Judge supplies', expects: /Set what each judge is handed/i },
   { task: 'Tasks and notes', expects: /Keep show-specific reminders together/i },
   { task: 'Incident log', expects: /Record incidents while details are fresh/i },
-  { task: 'Add show', expects: /\d+ items? remaining/i },
+  { task: 'Add show', expects: /^Step 1: Show Details$/i },
   { task: 'Add dog', expects: /^No registration number yet$/i },
   { task: 'Add person', expects: /^Add a person profile$/i },
   { task: 'Add club', expects: /^Brand color$/i },

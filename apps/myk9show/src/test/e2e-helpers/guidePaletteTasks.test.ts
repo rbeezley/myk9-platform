@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PALETTE_TASKS, opensExpectedPanel } from './guidePaletteTasks';
 
@@ -28,5 +30,21 @@ describe('palette tasks for the rendered-text walk', () => {
         'Select every class in Trial 1',
       ])
     ).toBe(false);
+  });
+});
+
+describe('each task check against the recorded destinations', () => {
+  const record = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../../../docs/user-guides/rendered-text.json'), 'utf8')
+  ) as { screens: { screen: string; lines: string[] }[] };
+  const recorded = (task: string) =>
+    record.screens.find(s => s.screen === `palette: ${task}`)?.lines ?? [];
+
+  it.each(PALETTE_TASKS)('$task matches its own panel and no other task’s', ({ task, expects }) => {
+    expect(opensExpectedPanel(recorded(task), expects)).toBe(true);
+    const wrong = PALETTE_TASKS.filter(
+      other => other.task !== task && opensExpectedPanel(recorded(other.task), expects)
+    ).map(other => other.task);
+    expect(wrong).toEqual([]);
   });
 });

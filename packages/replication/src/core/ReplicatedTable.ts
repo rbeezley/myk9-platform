@@ -70,6 +70,7 @@ import {
 } from './commitConflictChoice';
 import { adoptOwnerlessRowsWithQueuedWork } from './adoptOwnerlessRows';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
+import { readRowsReadonly } from './readRowsReadonly';
 import { changedColumnsPayload, type ChangedColumnsInput } from './changedColumns';
 import type { SyncDeleteAuthority } from './syncDeleteAuthority';
 import {
@@ -547,6 +548,16 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     if (!this.usesAccountOwnedRows()) return undefined;
     const current = await this.getCurrentAuthUserId();
     return row => current !== null && row.ownerAuthUserId === current;
+  }
+
+  /**
+   * Several stored rows by id, whoever owns them, in one readonly transaction and
+   * with no access-stat write: the sync download's lookup (MYK9-2578).
+   */
+  async getReplicatedRowsIncludingOtherAccounts(
+    ids: readonly string[]
+  ): Promise<Map<string, ReplicatedRow<T>>> {
+    return readRowsReadonly<T>(await this.init(), this.tableName, ids);
   }
 
   /**

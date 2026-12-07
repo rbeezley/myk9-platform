@@ -10,6 +10,8 @@ export interface EmailDeliveryHistoryPage {
   nextCursor: EmailDeliveryCursor | null;
 }
 
+export type EmailDeliveryRpcRowPage = EmailDeliveryHistoryPage;
+
 interface RpcResult<T> {
   data: T | null;
   error: { message?: string; code?: string } | null;

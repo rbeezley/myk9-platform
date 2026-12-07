@@ -120,11 +120,10 @@ test('records the text the secretary screens render', async ({ page }) => {
       skipped.push(task);
     }
   }
+  // A task that is renamed, gone or will not open fails the walk, so a record with a hole in it is
+  // never written over a complete one.
   if (skipped.length > 0) {
-    test
-      .info()
-      .annotations.push({ type: 'skipped palette tasks', description: skipped.join(', ') });
-    console.log(`Palette tasks not recorded: ${skipped.join(', ')}`);
+    throw new Error(`Palette tasks not recorded: ${skipped.join(', ')}`);
   }
 
   const out = process.env.GUIDE_TEXT_OUT;

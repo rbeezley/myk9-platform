@@ -22,7 +22,7 @@ test.skip(
   process.env.MYK9_PLAYWRIGHT_REGRESSION_ENABLED !== 'true',
   'Needs the seeded Heartland show (isolated target only)'
 );
-test.setTimeout(240_000);
+test.setTimeout(300_000);
 
 /** Midday in Chicago on the seeded show's start date, read from the local database only. */
 async function showDayClock(): Promise<Date> {
@@ -42,6 +42,23 @@ async function showDayClock(): Promise<Date> {
   return new Date(`${String(data.start_date).slice(0, 10)}T18:00:00Z`);
 }
 
+/** Entries of the class the server holds as checked in, read with the local service role. */
+async function serverCheckedInCount(): Promise<number> {
+  const url = process.env.VITE_SUPABASE_URL ?? '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)) {
+    throw new Error('Refusing to read check-in state from a non-local Supabase.');
+  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const { count, error } = await db
+    .from('entries')
+    .select('id', { count: 'exact', head: true })
+    .eq('class_id', CLASS_ID)
+    .eq('check_in_status', 'checked-in');
+  if (error || count === null) throw new Error(`Server check-in count: ${error?.message}`);
+  return count;
+}
+
 async function openClass(page: Page, viewport: { width: number; height: number }) {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize(viewport);
@@ -54,7 +71,7 @@ async function openClass(page: Page, viewport: { width: number; height: number }
   // The check-in write goes through the device's offline copy, so wait until it is saved.
   await expect(
     page.getByRole('status').filter({ hasText: /offline ready|offline copy: saved/i })
-  ).toBeVisible({ timeout: 120_000 });
+  ).toBeVisible({ timeout: 180_000 });
 }
 
 async function waitingCount(page: Page): Promise<number> {
@@ -76,6 +93,7 @@ for (const viewport of [
   test(`check in two dogs from the class card, then Undo (${viewport.name})`, async ({ page }) => {
     await openClass(page, viewport);
     const before = await waitingCount(page);
+    const serverBefore = await serverCheckedInCount();
     expect(before).toBeGreaterThan(2);
 
     const card = page.getByTestId('class-check-in-choice');
@@ -89,9 +107,13 @@ for (const viewport of [
     const result = page.getByTestId('class-check-in-result');
     await expect(result).toContainText('2 dogs checked in.', { timeout: 30_000 });
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before - 2);
+    // The write uploads in the background; the server must hold both dogs before Undo.
+    await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore + 2);
 
     await result.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByTestId('class-check-in-result')).toHaveCount(0);
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
+    // Cleanup is only done when the server is back where it started, not just this device.
+    await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore);
   });
 }

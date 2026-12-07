@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, renderHook, screen } from '@testing-library/react';
 import { useDefaultLayout } from 'react-resizable-panels';
 import { MasterDetailLayout } from '../MasterDetailLayout';
@@ -86,5 +86,50 @@ describe('readSavedListPercent', () => {
       JSON.stringify({ list: 'wide' })
     );
     expect(readSavedListPercent('shows')).toBeNull();
+  });
+});
+
+describe('MasterDetailLayout height', () => {
+  it('fills from its own top edge to the bottom of the viewport', () => {
+    mockViewportWidth(1600);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 200 } as DOMRect);
+    renderLayout(<Detail />);
+    // 900 viewport - 200 top - 32 shell bottom padding (the contract's fallback)
+    expect(screen.getByTestId('master-detail-layout')).toHaveStyle({ height: '668px' });
+    rect.mockRestore();
+  });
+
+  it('measures the top in document coordinates, so a scrolled page gets the same height', () => {
+    mockViewportWidth(1600);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 150 });
+    // Scrolled 150px: the split's viewport top is 50, so its document top is still 200.
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 50 } as DOMRect);
+    renderLayout(<Detail />);
+    expect(screen.getByTestId('master-detail-layout')).toHaveStyle({ height: '668px' });
+    rect.mockRestore();
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  });
+
+  it('keeps a caller-supplied height class and sets no inline height', () => {
+    mockViewportWidth(1600);
+    render(
+      <MasterDetailLayout
+        id="test"
+        listLabel="Test list"
+        detailLabel="Test detail"
+        list={<p>the list</p>}
+        detail={<Detail />}
+        heightClassName="h-[20rem]"
+      />
+    );
+    const el = screen.getByTestId('master-detail-layout');
+    expect(el).toHaveClass('h-[20rem]');
+    expect(el.style.height).toBe('');
   });
 });

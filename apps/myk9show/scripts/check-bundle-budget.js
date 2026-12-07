@@ -121,6 +121,7 @@ export const PDF_CHUNK_POLICY = {
     /^renderPacketPdf$/, // the app's jsPDF binding of the emergency packet renderer (MYK9-2582), dynamic
     /^pdfForm$/, // AcroForm filler: shared by officialPdfDownload and the Reports route
     /^akcScentWorkCertificationPage$/, // certification page builder, shared by Reports and the after-show packet
+    /^akcScentWorkEntryForm$/, // AKC entry form builder, shared by Reports and the premium's entry form (MYK9-1952); both reach it only through lazy PDF chunks
     /^officialPdfDownload$/, // Reports page official PDFs, dynamic
   ],
   // Known route-level static imports that are still open. RATCHET DOWN ONLY.

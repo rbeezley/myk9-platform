@@ -1,5 +1,12 @@
 import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium } from '@/types/premium-types';
+import {
+  AKC_ENTRY_FORM_ROW_COUNT,
+  addTrialKeyPages,
+  akcEntryFormTrials,
+  chunkTrialsForForm,
+  fillAkcEntryFormForShow,
+} from './akcEntryFormFill';
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 
 /**
@@ -16,10 +23,7 @@ import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/or
  * does not get it.
  */
 export function premiumHasAkcEntryForm(premium: GeneratedPremium): boolean {
-  // Stored trial types vary in spelling: `scent_work` (most rows), "Scent Work", "Scent Work Nationals".
-  return (
-    premium.org === 'AKC' && premium.trials.some(trial => /scent[\s_-]*work/i.test(trial.type))
-  );
+  return premium.org === 'AKC' && akcEntryFormTrials(premium).length > 0;
 }
 
 async function fetchAkcEntryFormTemplate(): Promise<Uint8Array> {
@@ -37,12 +41,35 @@ async function fetchAkcEntryFormTemplate(): Promise<Uint8Array> {
  */
 export async function appendAkcEntryForm(
   premiumPdf: Blob,
+  premium: GeneratedPremium,
   loadTemplate: () => Promise<Uint8Array> = fetchAkcEntryFormTemplate
 ): Promise<Blob> {
+  const templateBytes = await loadTemplate();
   const [premiumDoc, formDoc] = await Promise.all([
     PDFDocument.load(await premiumPdf.arrayBuffer()),
-    loadTemplate().then(bytes => PDFDocument.load(bytes)),
+    PDFDocument.load(templateBytes),
   ]);
+  // One copy of the form carries six trials. The first stays fillable (it is the template itself);
+  // a show with more trials gets a further copy per six, flattened so the copies' field names
+  // cannot collide.
+  const [firstChunk, ...moreChunks] = chunkTrialsForForm(akcEntryFormTrials(premium));
+  const chunkTrials = akcEntryFormTrials(premium);
+  let keyOverflowed = (await fillAkcEntryFormForShow(formDoc, premium, firstChunk ?? []))
+    .keyOverflowed;
+  for (const [index, chunk] of moreChunks.entries()) {
+    const extra = await PDFDocument.load(templateBytes);
+    const result = await fillAkcEntryFormForShow(
+      extra,
+      premium,
+      chunk,
+      (index + 1) * AKC_ENTRY_FORM_ROW_COUNT + 1
+    );
+    keyOverflowed = keyOverflowed || result.keyOverflowed;
+    extra.getForm().flatten();
+    const [page] = await formDoc.copyPages(extra, [0]);
+    formDoc.addPage(page);
+  }
+  if (keyOverflowed) await addTrialKeyPages(formDoc, chunkTrials);
   const premiumPages = await formDoc.copyPages(premiumDoc, premiumDoc.getPageIndices());
   premiumPages.forEach((page, index) => formDoc.insertPage(index, page));
   // The template is a tagged PDF whose structure tree covers only its own page. Kept, it would

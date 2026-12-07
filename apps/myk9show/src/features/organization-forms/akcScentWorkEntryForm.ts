@@ -9,14 +9,15 @@ import {
   getJuniorHandlerNumber,
 } from '@/features/registries/juniorHandlerPolicy';
 
-type EntryGridLevel = 'Novice' | 'Advanced' | 'Excellent' | 'Master';
-type EntryGridElement = 'Container' | 'Interior' | 'Exterior' | 'Buried' | 'Handler Discrimination';
+export type EntryGridLevel = 'Novice' | 'Advanced' | 'Excellent' | 'Master';
+export type EntryGridElement =
+  'Container' | 'Interior' | 'Exterior' | 'Buried' | 'Handler Discrimination';
 
-type EntryGridRow = Record<EntryGridElement, Record<EntryGridLevel, string>> & {
+export type EntryGridRow = Record<EntryGridElement, Record<EntryGridLevel, string>> & {
   Detective: string;
 };
 
-const ENTRY_GRID_ROWS: readonly EntryGridRow[] = [
+export const ENTRY_GRID_ROWS: readonly EntryGridRow[] = [
   {
     Container: {
       Novice: 'Novice A  B',

@@ -72,7 +72,7 @@ export async function renderPremiumPdf(
   const Template = PREMIUM_TEMPLATES[premium.org];
   try {
     const blob = await pdf(<Template premium={premium} inkSaver={inkSaver} />).toBlob();
-    return premiumHasAkcEntryForm(premium) ? await appendAkcEntryForm(blob) : blob;
+    return premiumHasAkcEntryForm(premium) ? await appendAkcEntryForm(blob, premium) : blob;
   } catch (err) {
     console.error('[premium-publish] PDF render failed', {
       showId,

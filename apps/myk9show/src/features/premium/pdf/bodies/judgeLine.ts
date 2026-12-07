@@ -17,8 +17,15 @@ export function judgeClassesLine(judge: JudgeFact): string | null {
   return judge.classes.length > 0 ? judge.classes.join(', ') : null;
 }
 
-/** The heading with the classes on a second line, for the bodies that give a judge a row. */
-export function judgeBlockText(judge: JudgeFact): string {
-  const classes = judgeClassesLine(judge);
+/**
+ * The heading with the classes on a second line, for the bodies that give a judge a row. A judge
+ * on every class the trial lists gets the heading alone: the trial's own class list follows it
+ * and would print the same line twice.
+ */
+export function judgeBlockText(judge: JudgeFact, trialClassLabels: readonly string[] = []): string {
+  const covers =
+    judge.classes.length === trialClassLabels.length &&
+    judge.classes.every(label => trialClassLabels.includes(label));
+  const classes = covers ? null : judgeClassesLine(judge);
   return classes ? `${judgeHeading(judge)}\n${classes}` : judgeHeading(judge);
 }

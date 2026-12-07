@@ -4,6 +4,8 @@ import { join } from 'path';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium, PremiumStyle } from '../../../types/premium-types';
 import { STYLE_TOKENS } from '../pdf/pdfStyles';
+import { ENTRY_GRID_ROWS } from '@/features/organization-forms/akcScentWorkEntryForm';
+import { akcEntryFormTrials, layoutTrialKey, wrapLabelText } from '../akcEntryFormFill';
 
 const toBlobMock = vi.fn();
 vi.mock('@react-pdf/renderer', () => ({
@@ -51,7 +53,18 @@ function makePremium(org: string, style: PremiumStyle, trialType = 'Scent Work')
   return {
     org: org as GeneratedPremium['org'],
     style,
-    trials: [{ type: trialType }],
+    show: { preEntryFee: 35, dayOfFee: 40 },
+    trials: [
+      {
+        name: 'Trial 1',
+        type: trialType,
+        date: '2027-05-07',
+        classes: [
+          { element: 'Container', level: 'Novice', section: null },
+          { element: 'Interior', level: 'Master', section: null },
+        ],
+      },
+    ],
   } as unknown as GeneratedPremium;
 }
 
@@ -69,7 +82,11 @@ beforeEach(async () => {
 
 describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => {
   it('appends the template pages after the last premium page', async () => {
-    const out = await appendAkcEntryForm(await fakePremiumBlob(), async () => TEMPLATE_BYTES);
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
     expect(await pageCount(out)).toBe(PREMIUM_PAGES + templatePages);
     expect(templatePages).toBeGreaterThan(0);
   });
@@ -100,10 +117,24 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     const templateFields = (await PDFDocument.load(TEMPLATE_BYTES)).getForm().getFields();
     expect(templateFields.length).toBeGreaterThan(0);
 
-    const out = await appendAkcEntryForm(await fakePremiumBlob(), async () => TEMPLATE_BYTES);
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
     const doc = await PDFDocument.load(await out.arrayBuffer());
     const form = doc.getForm();
-    expect(form.getFields().map(f => f.getName())).toEqual(templateFields.map(f => f.getName()));
+    // Exactly the unused trial rows' checkboxes (rows 2-6) are dropped; every other field stays.
+    const unusedRowFields = ENTRY_GRID_ROWS.slice(1).flatMap(row => [
+      row.Detective,
+      ...Object.values(row)
+        .filter((cell): cell is Record<string, string> => typeof cell === 'object')
+        .flatMap(levels => Object.values(levels)),
+    ]);
+    expect(unusedRowFields).toHaveLength(105);
+    expect(form.getFields().map(f => f.getName())).toEqual(
+      templateFields.map(f => f.getName()).filter(name => !unusedRowFields.includes(name))
+    );
 
     const textField = form.getFields().find(f => f.constructor.name === 'PDFTextField');
     if (!textField) throw new Error('template has no text field');
@@ -116,10 +147,104 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     const template = await PDFDocument.load(TEMPLATE_BYTES);
     expect(template.catalog.get(PDFName.of('StructTreeRoot'))).toBeDefined();
 
-    const out = await appendAkcEntryForm(await fakePremiumBlob(), async () => TEMPLATE_BYTES);
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
     const doc = await PDFDocument.load(await out.arrayBuffer());
     expect(doc.catalog.get(PDFName.of('StructTreeRoot'))).toBeUndefined();
     expect(doc.catalog.get(PDFName.of('MarkInfo'))).toBeUndefined();
+  });
+
+  it('keeps one row of checkboxes per trial and drops the rest', async () => {
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
+    const doc = await PDFDocument.load(await out.arrayBuffer());
+    const gridNames = doc
+      .getForm()
+      .getFields()
+      .map(f => f.getName())
+      .filter(n => /^(Novice|Advanced|Excellent|Master|Detect)/.test(n));
+    // One trial row: 5 elements x 4 levels, plus the Detective box.
+    expect(gridNames).toHaveLength(21);
+  });
+  it('gives a show with more than six trials a further form page per six', async () => {
+    const premium = makePremium('AKC', 'monogram');
+    premium.trials = Array.from({ length: 7 }, (_, i) => ({
+      ...premium.trials[0],
+      name: `Trial ${i + 1}`,
+    }));
+    expect(premiumHasAkcEntryForm(premium)).toBe(true);
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(out)).toBe(PREMIUM_PAGES + 2 * templatePages);
+  });
+
+  it('gives only the Scent Work trials of a mixed-sport AKC show a row', () => {
+    const premium = makePremium('AKC', 'monogram');
+    premium.trials = [
+      { ...premium.trials[0], name: 'Trial 1', type: 'Fast CAT' },
+      { ...premium.trials[0], name: 'Trial 2', type: 'scent_work' },
+    ];
+    expect(akcEntryFormTrials(premium).map(t => t.name)).toEqual(['Trial 2']);
+  });
+
+  it('wraps the full trial name into the label cell, so same-day trials stay apart', async () => {
+    const font = await (await PDFDocument.create()).embedFont('Helvetica');
+    const am = wrapLabelText('Saturday AM', font, 6.5, 34);
+    const pm = wrapLabelText('Saturday PM', font, 6.5, 34);
+    expect(am.join(' ')).toBe('Saturday AM');
+    expect(pm.join(' ')).toBe('Saturday PM');
+    expect(am).not.toEqual(pm);
+    // A word wider than the cell breaks inside it rather than being cut off.
+    expect(wrapLabelText('Supercalifragilistic', font, 6.5, 38).join('')).toBe(
+      'Supercalifragilistic'
+    );
+  });
+
+  it('prints every trial name in full in the key, shrinking the type to fit', async () => {
+    const font = await (await PDFDocument.create()).embedFont('Helvetica');
+    const entries = [
+      '1 Saturday AM',
+      '2 Saturday PM',
+      '3 Saturday Morning Novice and Advanced Scent Work Trial 1',
+      '4 Saturday Morning Novice and Advanced Scent Work Trial 2',
+    ];
+    const { size, lines } = layoutTrialKey(entries, font, 24);
+    // Nothing is cut: the words of every entry are all there, and the lines fit the room.
+    expect(lines.join(' ').replace(/\s+/g, ' ')).toBe(entries.join('  ·  ').replace(/\s+/g, ' '));
+    expect(lines.length * (size + 1)).toBeLessThanOrEqual(24);
+    for (const line of lines) expect(font.widthOfTextAtSize(line, size)).toBeLessThanOrEqual(340);
+  });
+
+  it('moves the trial key to its own page when six long names do not fit the form band', async () => {
+    const premium = makePremium('AKC', 'monogram');
+    const longName = 'Saturday Morning Novice and Advanced Scent Work Qualifying Trial';
+    premium.trials = Array.from({ length: 6 }, (_, i) => ({
+      ...premium.trials[0],
+      name: `${longName} ${longName} ${i + 1}`,
+    }));
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    // The premium, the form, and one key page.
+    expect(await pageCount(out)).toBe(PREMIUM_PAGES + templatePages + 1);
+    // Short names keep their key on the form: no extra page.
+    const short = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(short)).toBe(PREMIUM_PAGES + templatePages);
   });
 
   it('puts the premium first and the entry form last', async () => {
@@ -127,6 +252,7 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     for (let i = 0; i < PREMIUM_PAGES; i++) premium.addPage([500 + i, 700]);
     const out = await appendAkcEntryForm(
       new Blob([(await premium.save()) as BlobPart], { type: 'application/pdf' }),
+      makePremium('AKC', 'monogram'),
       async () => TEMPLATE_BYTES
     );
     const widths = (await PDFDocument.load(await out.arrayBuffer()))

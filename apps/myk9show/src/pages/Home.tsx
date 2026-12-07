@@ -5,6 +5,7 @@ import {
   LifecycleTimeline,
   TrustSection,
   ClubOverviewVideo,
+  ExhibitorExplainerVideo,
   PricingSection,
   FaqSection,
   LandingClose,
@@ -55,6 +56,7 @@ const Home: React.FC = () => {
       <LandingHero showSignUp={!signedIn} />
       <TrustSection />
       {audience === 'club' && <ClubOverviewVideo />}
+      {audience === 'exhibitor' && <ExhibitorExplainerVideo />}
       <LifecycleTimeline audience={audience} onAudienceChange={setAudience} />
       <PricingSection />
       <FaqSection />

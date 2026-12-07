@@ -104,3 +104,9 @@
     min-height: 44px;
   }
 }
+.landing-v2 .lc-video-frame video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}

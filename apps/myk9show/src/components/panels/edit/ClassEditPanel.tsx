@@ -64,9 +64,18 @@ export function resolveJudgeDisplay(
   return getJudgeNameById(assignedJudges, judgeId) ?? judgeName;
 }
 
-/** True when the form differs from what it opened with, so a Show-day-only Save sends no class patch. */
-function formChanged(formData: object, initialFormData: object): boolean {
-  return JSON.stringify(formData) !== JSON.stringify(initialFormData);
+/**
+ * True when the class patch the form would send differs from the one it opened with, so a
+ * Show-day-only Save sends no class patch (MYK9-2857). Compared as patches, not as raw form data:
+ * the schema's parsed output has its own key order and shape, so a raw compare always read as
+ * changed and sent the online-only class write, which fails offline.
+ */
+function patchChanged<T extends object>(
+  toPatch: (form: T) => object,
+  formData: T,
+  initialFormData: T
+): boolean {
+  return JSON.stringify(toPatch(formData)) !== JSON.stringify(toPatch(initialFormData));
 }
 
 type CapacitySourceLike = Parameters<typeof hasLoadedCapacity>[0];
@@ -323,7 +332,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
       const classData = formDataToTrialClass(formData);
       // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
       const judgeEdited = formData.judgeId !== initialFormData.judgeId;
-      if (onSave && (!showDay || formChanged(formData, initialFormData))) {
+      if (onSave && (!showDay || patchChanged(formDataToTrialClass, formData, initialFormData))) {
         await onSave(
           liveSettings ? withoutLiveSettings(classData, { keepJudge: judgeEdited }) : classData
         );
@@ -358,7 +367,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     const classData = formDataToClass(formData);
     // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
     const judgeEdited = formData.judgeId !== initialFormData.judgeId;
-    if (onSave && (!showDay || formChanged(formData, initialFormData))) {
+    if (onSave && (!showDay || patchChanged(formDataToClass, formData, initialFormData))) {
       await onSave(
         liveSettings ? withoutLiveSettings(classData, { keepJudge: judgeEdited }) : classData
       );

@@ -16,6 +16,8 @@ import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTarg
 import { computeShowDeskPendingSignals } from './showDeskPendingSignals';
 import { useShowDeskWaiting } from '@/features/waiting-for-you/useShowDeskWaiting';
 import { getTrialTimezone } from '@/features/registries';
+import { showIsNationals } from '@/features/registries/akcNationals';
+import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
 import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
@@ -266,6 +268,10 @@ export default function ShowDeskPanel({
           Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here
           on Show Desk.
         </div>
+      )}
+      {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
+      {canManageShow && (
+        <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
       )}
       {!publishListLast && publishList}
       {canManageShow && (

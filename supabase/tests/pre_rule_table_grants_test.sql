@@ -129,6 +129,9 @@ BEGIN
     -- write ringside_containment could switch off the conflict-storm breaker.
     ('ringside_containment','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('ringside_containment_audit','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    -- MYK9-2017: reached only through report_refused_score / list_open_refused_scores /
+    -- mark_refused_score_handled (SECURITY DEFINER); no client grant.
+    ('ringside_refused_scores','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('ringside_sessions','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('role_permissions','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('role_requests','SELECT,UPDATE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -265,7 +268,7 @@ BEGIN
       'performance_metrics','permission_audit_log','permissions','platform_settings',
       'platform_waitlist','premium_generation_attempts','premium_generations',
       'push_notification_queue','push_subscriptions','refund_request_attempts','refund_requests','registry_deadline_reminders','result_submissions',
-      'ringside_containment','ringside_containment_audit','ringside_sessions',
+      'ringside_containment','ringside_containment_audit','ringside_refused_scores','ringside_sessions',
       'role_permissions','role_requests','roles','rule_organizations','rule_sports','rulebooks',
       'rules','rules_feedback','rules_query_log','secretary_tasks','show_announcement_reads',
       'show_announcements','show_close_notes','show_committee_members','show_eve_nudge_log','show_incidents','show_judge_supplies','show_lifecycle_email_attempts',

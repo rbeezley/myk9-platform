@@ -151,10 +151,11 @@ export const mapClassEntryStatus = (
  * `cancelled`, `missing_info`) does not line up 1:1 with the canonical DB
  * `EntryStatus` union in `types/entry-lifecycle.ts`. This function bridges them.
  *
- * Known lossy mappings (no better DB value exists under the current schema):
- *   - WAITLIST returns 'submitted'. Waitlist membership is tracked separately
- *     in the `waitlist_entries` table; `entry_status` stays in its pre-decision
- *     state until the entry is promoted off the waitlist.
+ * WAITLIST returns 'waitlisted' (MYK9-2846): the secretary's Waitlist decision
+ * on an entry is stored on the entry. It is not a `waitlist_entries` row, which
+ * is an exhibitor waiting for a spot in a full class and has no entry yet.
+ *
+ * Known lossy mapping (no better DB value exists under the current schema):
  *   - MISSING_INFO returns 'submitted'. The database has no missing-information
  *     status, so the secretary command that requested it is not offered here.
  *
@@ -166,7 +167,7 @@ export const mapStatusToDb = (status: EntryStatus): CanonicalEntryStatus => {
     case EntryStatus.ACCEPTED:
       return 'confirmed';
     case EntryStatus.WAITLIST:
-      return 'submitted';
+      return 'waitlisted';
     case EntryStatus.REJECTED:
       return 'not_accepted';
     case EntryStatus.CANCELLED:

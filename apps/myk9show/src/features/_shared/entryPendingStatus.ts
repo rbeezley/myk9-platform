@@ -19,5 +19,6 @@ export function isPendingEntryStatus(raw: string | null | undefined): boolean {
   // The override only: `mapEntryStatus` also says PENDING for in-ring and absent dogs.
   const keptPendingByOverride =
     (kind === 'accepted' || kind === 'not_accepted') && mapEntryStatus(raw) === EntryStatus.PENDING;
-  return kind === 'pending' || keptPendingByOverride;
+  // A waitlisted entry (MYK9-2846) is not accepted either: listed, but not in line.
+  return kind === 'pending' || kind === 'waitlist' || keptPendingByOverride;
 }

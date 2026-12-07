@@ -10,18 +10,8 @@ import { requireShowEntriesSynced } from '@/services/database/entries/requireSho
 import { rowsOrThrow } from '@/services/database/_shared/readRows';
 import { showStructureCoverage } from '@/features/offline-readiness/showStructureScopes';
 import { refreshShowStructureForRead } from './refreshShowStructureForRead';
+import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 import { CAPACITY_UNREADABLE, STRUCTURE_NOT_LOADED } from './offlineLateEntryCopy';
-
-const CAPACITY_STATUSES = new Set([
-  'submitted',
-  'paid',
-  'confirmed',
-  'checked-in',
-  'competing',
-  'in-ring',
-  'pending-payment',
-  'move-up-requested',
-]);
 
 interface CapacityClass {
   id: string;
@@ -66,7 +56,9 @@ interface OfflineCapacityInput {
 
 function consumesCapacity(entry: CapacityEntry): boolean {
   if (entry.deletedAt || entry.deleted_at) return false;
-  return CAPACITY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? entry.status ?? '');
+  return SEAT_HOLDING_ENTRY_STATUSES.has(
+    entry.entryStatus ?? entry.entry_status ?? entry.status ?? ''
+  );
 }
 
 export function calculateOfflineCapacityOverrides({

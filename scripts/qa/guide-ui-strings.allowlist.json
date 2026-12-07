@@ -10,6 +10,7 @@
     "Pay $64.20",
     "For volunteers",
     "Watch before show day",
+    "Watch",
     "scored out of the total",
     "one combined list",
     "is sent automatically",
@@ -151,9 +152,9 @@
   ],
   "knownDrift": [],
   "unwalkedBaseline": {
-    "docs/user-guides/club-admin-guide.md": 229,
-    "docs/user-guides/exhibitor-guide.md": 105,
+    "docs/user-guides/club-admin-guide.md": 227,
+    "docs/user-guides/exhibitor-guide.md": 96,
     "docs/user-guides/judge-steward-quickstart.md": 108,
-    "docs/user-guides/secretary-guide.md": 291
+    "docs/user-guides/secretary-guide.md": 273
   }
 }

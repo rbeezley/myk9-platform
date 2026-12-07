@@ -135,6 +135,8 @@ _Step 4 — Receipt:_
 
 ### Waitlists are free
 
+> **Watch:** [How to join a waitlist (1 min 38 s)](https://youtu.be/0P69_JYFTTA)
+
 If a class is full and the show allows a waitlist, you can join it at no cost. You're never charged just for joining a waitlist. If a spot opens, you'll get an email and a push notification, and you pay only if you decide to claim the spot, before the deadline shown in the message. If you don't claim it, nothing is charged and the offer moves to the next dog.
 
 To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positions**, tap **Leave waitlist**, then confirm it in the dialog.

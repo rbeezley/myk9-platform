@@ -177,6 +177,24 @@ describe('runAlertAdmin', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
+  it('skipEmail stores the row and sends nothing, even when the insert fails (MYK9-2850)', async () => {
+    for (const error of [null, { message: 'db down' }]) {
+      const sendEmail = vi.fn();
+      const result = await runAlertAdmin('subject', {
+        insert: vi.fn().mockResolvedValue({ error }),
+        sendEmail,
+        skipEmail: true,
+      });
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        insertOutcome: error ? 'insert_failed' : 'inserted',
+        emailAttempted: false,
+        emailError: null,
+        emailSent: false,
+      });
+    }
+  });
+
   it('attempts email even when the insert fails (insert-fails-email-succeeds)', async () => {
     const insert = vi.fn().mockResolvedValue({ error: { message: 'db down' } });
     const sendEmail = vi.fn().mockResolvedValue(undefined);

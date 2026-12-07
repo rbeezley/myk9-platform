@@ -118,6 +118,9 @@ export function classifyInsertResult(result: InsertResultLike): InsertOutcome {
 export interface AlertDeliveryOptions {
   /** Opt in to suppressing email when an unresolved alert already exists. */
   skipEmailOnDuplicate?: boolean;
+  /** Store the row and send no email: the caller sends one summary email for many
+   * alerts itself (the nightly Stripe check, MYK9-2850). */
+  skipEmail?: boolean;
 }
 
 export interface RunAlertAdminDeps extends AlertDeliveryOptions {
@@ -185,7 +188,7 @@ export async function runAlertAdmin(
     };
   }
 
-  if (insertOutcome === 'deduped' && deps.skipEmailOnDuplicate) {
+  if (deps.skipEmail || (insertOutcome === 'deduped' && deps.skipEmailOnDuplicate)) {
     return { insertOutcome, emailAttempted: false, emailError: null, emailSent: false };
   }
 

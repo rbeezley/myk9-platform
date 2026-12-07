@@ -27,6 +27,7 @@ import {
   type InsertResultLike,
   type AlertDeliveryOptions,
   type AlertPageOptions,
+  type AlertEmailDeps,
 } from './alertAdminCore.ts';
 import {
   dedupeKeyPrefixPattern,
@@ -145,6 +146,23 @@ export async function resolveOperatorAlerts(
   }
 }
 
+const emailDeps: AlertEmailDeps = {
+  apiKey: resendApiKey,
+  to: alertEmail,
+  post: init => sendResendEmailWithRetry(init),
+  log: console.log,
+};
+
+/** One operator email with no operator_alerts row: a summary of alerts the caller already
+ * stored with `skipEmail` (MYK9-2850). Throws when the provider refuses it. */
+export async function sendAlertEmail(
+  subject: string,
+  html: string,
+  subjectPrefix: string = DEFAULT_ALERT_SUBJECT_PREFIX
+): Promise<{ sent: boolean }> {
+  return await sendAlertEmailWith(emailDeps, subject, html, subjectPrefix);
+}
+
 export async function alertAdmin(
   subject: string,
   html: string,
@@ -152,19 +170,9 @@ export async function alertAdmin(
 ): Promise<RunAlertAdminResult> {
   return await runAlertAdmin(subject, {
     insert: () => insertOperatorAlert(subject, html, opts),
-    sendEmail: () =>
-      sendAlertEmailWith(
-        {
-          apiKey: resendApiKey,
-          to: alertEmail,
-          post: init => sendResendEmailWithRetry(init),
-          log: console.log,
-        },
-        subject,
-        html,
-        opts.subjectPrefix ?? DEFAULT_ALERT_SUBJECT_PREFIX
-      ),
+    sendEmail: () => sendAlertEmail(subject, html, opts.subjectPrefix),
     skipEmailOnDuplicate: opts.skipEmailOnDuplicate,
+    skipEmail: opts.skipEmail,
     log: console.log,
     logError: console.error,
   });

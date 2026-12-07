@@ -58,17 +58,45 @@ function parseTrialDate(value: string): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
-/** The trial's own number ("Trial 2", "Saturday Trial 2"), so a cancelled Trial 1 leaves Trial 2. */
-export function trialLabel(trial: PremiumTrial): string {
-  const number = /trial\s*#?\s*(\d+)/i.exec(trial.name)?.[1];
-  return number ? `Trial ${number}` : trial.name.trim();
+function shortDateLine(trial: PremiumTrial): string {
+  const date = parseTrialDate(trial.date);
+  if (!date) return trial.date;
+  const shortDate = `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
+  return `${WEEKDAYS[date.getUTCDay()].replace(',', '')} ${shortDate}`;
 }
 
-function rowLabelLines(trial: PremiumTrial): string[] {
-  const date = parseTrialDate(trial.date);
-  if (!date) return [trialLabel(trial), trial.date];
-  const shortDate = `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
-  return [trialLabel(trial), WEEKDAYS[date.getUTCDay()], shortDate];
+/** Wraps `text` into lines no wider than `width`, breaking inside a word only when it alone is too wide. */
+export function wrapLabelText(
+  text: string,
+  font: Pick<PDFFont, 'widthOfTextAtSize'>,
+  size: number,
+  width: number
+): string[] {
+  const lines: string[] = [];
+  let line = '';
+  const push = (word: string) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, size) <= width) {
+      line = candidate;
+      return;
+    }
+    if (line) lines.push(line);
+    line = '';
+    if (font.widthOfTextAtSize(word, size) <= width) {
+      line = word;
+      return;
+    }
+    for (const char of word) {
+      if (line && font.widthOfTextAtSize(line + char, size) > width) {
+        lines.push(line);
+        line = '';
+      }
+      line += char;
+    }
+  };
+  text.split(/\s+/).filter(Boolean).forEach(push);
+  if (line) lines.push(line);
+  return lines;
 }
 
 /** Stored trial types vary in spelling: `scent_work` (most rows), "Scent Work", "Scent Work Nationals". */
@@ -111,20 +139,24 @@ function dropCheckbox(doc: PDFDocument, page: PDFPage, name: string) {
   form.removeField(field);
 }
 
-function drawRowLabel(page: PDFPage, font: PDFFont, lines: string[], rowTop: number) {
-  // A trial with no number in its name prints the name, shrunk to the cell and cut if still wide.
-  const fit = (text: string, size: number): string => {
-    let out = text;
-    while (out.length > 1 && font.widthOfTextAtSize(out, size) > LABEL_WIDTH - 2) {
-      out = out.slice(0, -1);
-    }
-    return out;
-  };
-  lines.forEach((line, i) => {
-    page.drawText(fit(line, 8), {
+/**
+ * The trial's full name (never cut short, so two trials on one day stay apart) wrapped into the
+ * row's label cell, then its day and date. Small type, shrunk once more for a long name.
+ */
+function drawRowLabel(page: PDFPage, font: PDFFont, trial: PremiumTrial, rowTop: number) {
+  const width = LABEL_WIDTH - 6;
+  let size = 6.5;
+  let nameLines = wrapLabelText(trial.name.trim() || 'Trial', font, size, width);
+  if (nameLines.length > 3) {
+    size = 5;
+    nameLines = wrapLabelText(trial.name.trim(), font, size, width);
+  }
+  const lineHeight = size + 1;
+  [...nameLines, shortDateLine(trial)].forEach((line, i) => {
+    page.drawText(line, {
       x: LABEL_LEFT + 2,
-      y: PAGE_HEIGHT - rowTop - 9 - i * 11,
-      size: 8,
+      y: PAGE_HEIGHT - rowTop - 8 - i * lineHeight,
+      size,
       font,
       color: grayscale(0),
     });
@@ -169,7 +201,7 @@ export async function fillAkcEntryFormForShow(
       return;
     }
 
-    drawRowLabel(page, font, rowLabelLines(trial), rowTop);
+    drawRowLabel(page, font, trial, rowTop);
   });
 
   const { left, top, width, height } = INSTRUCTION_BOX;

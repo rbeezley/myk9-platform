@@ -5,7 +5,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium, PremiumStyle } from '../../../types/premium-types';
 import { STYLE_TOKENS } from '../pdf/pdfStyles';
 import { ENTRY_GRID_ROWS } from '@/features/organization-forms/akcScentWorkEntryForm';
-import { akcEntryFormTrials, trialLabel } from '../akcEntryFormFill';
+import { akcEntryFormTrials, wrapLabelText } from '../akcEntryFormFill';
 
 const toBlobMock = vi.fn();
 vi.mock('@react-pdf/renderer', () => ({
@@ -196,10 +196,17 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     expect(akcEntryFormTrials(premium).map(t => t.name)).toEqual(['Trial 2']);
   });
 
-  it('labels a trial by its own number, not its place among the surviving trials', () => {
-    const [trial] = makePremium('AKC', 'monogram').trials;
-    expect(trialLabel({ ...trial, name: 'Saturday Trial 2' })).toBe('Trial 2');
-    expect(trialLabel({ ...trial, name: 'Spring Opener' })).toBe('Spring Opener');
+  it('wraps the full trial name into the label cell, so same-day trials stay apart', async () => {
+    const font = await (await PDFDocument.create()).embedFont('Helvetica');
+    const am = wrapLabelText('Saturday AM', font, 6.5, 34);
+    const pm = wrapLabelText('Saturday PM', font, 6.5, 34);
+    expect(am.join(' ')).toBe('Saturday AM');
+    expect(pm.join(' ')).toBe('Saturday PM');
+    expect(am).not.toEqual(pm);
+    // A word wider than the cell breaks inside it rather than being cut off.
+    expect(wrapLabelText('Supercalifragilistic', font, 6.5, 38).join('')).toBe(
+      'Supercalifragilistic'
+    );
   });
   it('puts the premium first and the entry form last', async () => {
     const premium = await PDFDocument.create();

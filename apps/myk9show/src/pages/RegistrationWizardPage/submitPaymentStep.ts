@@ -267,7 +267,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
           'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
         );
       }
-      const classSelections = waitlistJoin ? selectionsOfSelectedDogs(ctx) : ctx.classSelections;
+      const classSelections = selectionsOfSelectedDogs(ctx);
       const handoff = await submitRegistrationCartCheckout({
         showId: ctx.showId,
         ownerResolution: ctx.ownerResolution,
@@ -313,7 +313,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     if (ctx.isLateEntryMode && ctx.currentWorkflowMode !== 'exhibitor') {
       const offlineResult = await submitOfflineLateEntry({
         showId: ctx.showId,
-        classSelections: ctx.classSelections,
+        classSelections: selectionsOfSelectedDogs(ctx),
         handlerAssignments: ctx.handlerAssignments,
         classes: ctx.classes,
         paymentMethod: ctx.paymentMethod,
@@ -329,7 +329,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       ctx.setEntryOutcomes(offlineResult.entryOutcomes);
       ctx.setCreatedEntryOutcomes([]);
       ctx.discardDraftsWithoutFinalSave(
-        handledClasses(ctx.classSelections, offlineResult.entryOutcomes)
+        handledClasses(selectionsOfSelectedDogs(ctx), offlineResult.entryOutcomes)
       );
       ctx.setRegistrationNumber(buildOfflineLateEntryRegistrationNumber(offlineResult.entryIds));
       await ctx.cart.clearCart();
@@ -354,7 +354,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       ownerResolution: ctx.ownerResolution,
       paymentMethod: ctx.paymentMethod,
       paymentDetails: ctx.paymentDetails,
-      classSelections: ctx.classSelections,
+      classSelections: selectionsOfSelectedDogs(ctx),
       handlerAssignments: ctx.handlerAssignments,
       classes: ctx.classes,
       canAssignArmbands: ctx.canAssignArmbands,
@@ -385,7 +385,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ctx.setEntryOutcomes(submissionResult.entryOutcomes ?? []);
     ctx.setCreatedEntryOutcomes(submissionResult.createdEntryOutcomes ?? []);
     ctx.discardDraftsWithoutFinalSave(
-      handledClasses(ctx.classSelections, submissionResult.entryOutcomes)
+      handledClasses(selectionsOfSelectedDogs(ctx), submissionResult.entryOutcomes)
     );
     if (submissionResult.armbandAssignments.length > 0) {
       ctx.setArmbandAssignments(submissionResult.armbandAssignments);

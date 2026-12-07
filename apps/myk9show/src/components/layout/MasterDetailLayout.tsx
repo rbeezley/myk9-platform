@@ -3,6 +3,7 @@ import { useDefaultLayout } from 'react-resizable-panels';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import { APP_SHELL_CSS_VARS } from './appShellContract';
 import { EmbeddedDetailProvider } from './embeddedDetail';
 import { LIST_PANEL_IDS, layoutKey, layoutStorage } from './masterDetailStorage';
 
@@ -21,13 +22,25 @@ export interface MasterDetailListSize {
 const DEFAULT_LIST_SIZE: MasterDetailListSize = { default: '38%', min: '26%', max: '55%' };
 /** Floor so a short window still leaves a usable split (matches the old fixed `min-h-[32rem]`). */
 const MIN_SPLIT_HEIGHT_PX = 512;
-/** Page bottom padding left under the split, so it stops at the page edge instead of the glass. */
-const BOTTOM_GAP_PX = 16;
+/** The shell's own page-bottom padding (appShellContract), used when the CSS variable is unset. */
+const FALLBACK_BOTTOM_GAP_PX = 32;
+
+/** Resolves `--app-shell-page-bottom` (rem or px) to pixels, so the split leaves the shell's padding. */
+function readBottomGapPx(): number {
+  const root = document.documentElement;
+  const raw = getComputedStyle(root).getPropertyValue(APP_SHELL_CSS_VARS.pageBottom).trim();
+  const value = parseFloat(raw);
+  if (Number.isNaN(value)) return FALLBACK_BOTTOM_GAP_PX;
+  if (raw.endsWith('rem')) return value * (parseFloat(getComputedStyle(root).fontSize) || 16);
+  return raw.endsWith('px') ? value : FALLBACK_BOTTOM_GAP_PX;
+}
 
 /**
  * Height that runs from the split's own top edge to the bottom of the viewport. Measured, because
  * what sits above it (page title, toolbar, banners) differs per route; a fixed `calc(100dvh - Nrem)`
- * is right for one header and leaves a blank band for any other (MYK9-2867).
+ * is right for one header and leaves a blank band for any other (MYK9-2867). The top is taken in
+ * document coordinates (so a scrolled page measures the same as an unscrolled one) and the
+ * viewport bottom is the scroll-top-0 bottom.
  */
 function useFillViewportHeight(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -37,21 +50,29 @@ function useFillViewportHeight(enabled: boolean) {
     const measure = () => {
       const el = ref.current;
       if (!el) return;
-      const top = el.getBoundingClientRect().top;
+      const docTop = el.getBoundingClientRect().top + window.scrollY;
       const viewport = window.visualViewport?.height ?? window.innerHeight;
-      const next = Math.max(MIN_SPLIT_HEIGHT_PX, Math.round(viewport - top - BOTTOM_GAP_PX));
+      const next = Math.max(MIN_SPLIT_HEIGHT_PX, Math.round(viewport - docTop - readBottomGapPx()));
       setHeight(prev => (prev === next ? prev : next));
     };
     measure();
     window.addEventListener('resize', measure);
-    // Content above the split can change height (filters wrap, banners appear) without a resize.
-    const above = ref.current?.parentElement;
-    const observer =
-      above && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    if (above) observer?.observe(above);
+    // Content above the split can change height (filters wrap) and the shell can shift it (the PWA
+    // banner is dismissed, which moves `--app-top-inset`) without the split's parent resizing.
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    const mutations =
+      typeof MutationObserver !== 'undefined' ? new MutationObserver(measure) : null;
+    const parent = ref.current?.parentElement;
+    if (parent) observer?.observe(parent);
+    observer?.observe(document.body);
+    mutations?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'class'],
+    });
     return () => {
       window.removeEventListener('resize', measure);
       observer?.disconnect();
+      mutations?.disconnect();
     };
   }, [enabled]);
   return { ref, height };

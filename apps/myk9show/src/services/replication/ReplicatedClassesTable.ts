@@ -53,6 +53,7 @@ import {
   type ClassJudgeTarget,
 } from './classJudgePick';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
+import { rowWithSavedRule } from './classLocalRule';
 
 /**
  * Database row type from Supabase schema
@@ -501,6 +502,30 @@ export class ReplicatedClassesTable extends ReplicatedTable<ReplicatedClass> {
       this.hideCountBoundaryGeneration += 1;
       this.hideCountBoundaryActive = false;
     }
+  }
+
+  /**
+   * MYK9-2866: save a max-time rule that an online lookup found onto this device's copy of the
+   * class, so scoring and displays use the rulebook time on the next read without a sync. A
+   * local-only enrichment write: nothing is queued, no server row changes, and the row's dirty
+   * state is untouched. Returns whether the row changed.
+   */
+  async saveLocalTimeLimitRule(classId: string, rule: TimeLimitRule): Promise<boolean> {
+    const key = [this.getTableName(), String(classId)];
+    const saved = await this.runTransaction(
+      REPLICATION_STORES.REPLICATED_TABLES,
+      'readwrite',
+      async store => {
+        const next = rowWithSavedRule(
+          (await store.get(key)) as ReplicatedRow<ReplicatedClass> | undefined,
+          rule
+        );
+        if (next) await store.put!(next);
+        return !!next;
+      }
+    );
+    if (saved) this.notifyListeners();
+    return saved;
   }
 
   private async scrubCachedHideCounts(): Promise<void> {

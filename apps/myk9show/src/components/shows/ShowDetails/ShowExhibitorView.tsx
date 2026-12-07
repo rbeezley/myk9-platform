@@ -8,10 +8,12 @@ import { ShowHeader } from '@/components/shows/ShowDetails/ShowHeader';
 import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { QuickInfoCards } from '@/components/shows/overview/QuickInfoCards';
-import {
-  ShowDetailTabs,
-  type ShowDetailTabsProps,
-} from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
+import { PrimaryTabs } from '@/components/common/PrimaryTabs';
+import { TabsContent } from '@/components/ui/tabs';
+import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
+import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
+import { ShowResultsTab } from '@/components/results/ShowResultsTab';
 import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
@@ -46,7 +48,7 @@ export interface ShowExhibitorViewProps {
   /** True while the my-entries default-tab decision is still resolving. */
   isWaitingForEntryDefault: boolean;
   /** The fully-built tab props (shared with the management shell). */
-  tabs: ShowDetailTabsProps;
+  tabs: ShowPageTabsProps;
   /** Whether the hero's parent links may be followed (see `heroParentLink`). Safe default: no. */
   heroViewer?: HeroViewer;
 }
@@ -168,7 +170,33 @@ export function ShowExhibitorView({
           <LoadingSkeleton variant="cards" count={2} />
         </div>
       ) : (
-        <ShowDetailTabs {...tabs} />
+        <PrimaryTabs tabs={tabs.tabs} value={tabs.activeTab} onValueChange={tabs.onTabChange}>
+          <TabsContent value="details">
+            <ExhibitorDetailsTab
+              show={show}
+              isAuthenticated={tabs.isAuthenticated}
+              judges={tabs.judges}
+              classes={tabs.classes}
+              trials={tabs.trials}
+              trialStats={tabs.trialStats}
+              hasUserEntries={hasUserEntries}
+            />
+          </TabsContent>
+
+          {tabs.isAuthenticated && (
+            <TabsContent value="my-entries">
+              <MyEntriesTab
+                showId={show.id}
+                canonicalEntries={tabs.exhibitorEntryRows}
+                entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+              />
+            </TabsContent>
+          )}
+
+          <TabsContent value="results">
+            <ShowResultsTab showId={show.id} />
+          </TabsContent>
+        </PrimaryTabs>
       )}
     </PageShell>
   );

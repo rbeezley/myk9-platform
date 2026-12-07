@@ -30,7 +30,7 @@ import { ShowPublicLanding } from '@/components/shows/ShowDetails/ShowPublicLand
 import { ShowManagementShell } from '@/components/shows/ShowDetails/ShowManagementShell';
 import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorView';
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
-import { type ShowDetailTabsProps } from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
 import {
@@ -469,7 +469,7 @@ const ShowDetailsPage: React.FC = () => {
     ]
   );
 
-  // The secretary's six tabs. Built here because every badge reads data this
+  // The secretary's tabs. Built here because every badge reads data this
   // page already loaded -- the Entries badge in particular counts the SAME
   // `secretaryEntries` read the Entries tab renders from (MYK9-630 AC3).
   const sectionTabDefs: PrimaryTabDef[] = useMemo(
@@ -561,7 +561,7 @@ const ShowDetailsPage: React.FC = () => {
   }
 
   // The tab body is identical across both authed surfaces — build it once.
-  const tabsProps: ShowDetailTabsProps = {
+  const tabsProps: ShowPageTabsProps = {
     show: actualCurrentShow,
     tabs: tabDefs,
     activeTab,

@@ -2,7 +2,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ShowExhibitorView, type ShowExhibitorViewProps } from '../ShowExhibitorView';
-import type { ShowDetailTabsProps } from '../ShowDetailTabs';
+import type { ShowPageTabsProps } from '../showPageTabsProps';
+import { LayoutDashboard } from 'lucide-react';
 import type { Show } from '@/types/show-types';
 import type { EntryStatusInfo } from '@/utils/entryStatusUtils';
 
@@ -32,8 +33,28 @@ vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: (
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,
 }));
-vi.mock('../ShowDetailTabs', () => ({
-  ShowDetailTabs: () => <div data-testid="show-detail-tabs" />,
+vi.mock('@/components/shows/tabs/ExhibitorDetailsTab', () => ({
+  ExhibitorDetailsTab: ({
+    isAuthenticated,
+    hasUserEntries,
+  }: {
+    isAuthenticated: boolean;
+    hasUserEntries: boolean;
+  }) => (
+    <div
+      data-testid="details-tab"
+      data-authenticated={String(isAuthenticated)}
+      data-has-entries={String(hasUserEntries)}
+    >
+      details
+    </div>
+  ),
+}));
+vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
+  MyEntriesTab: () => <div data-testid="my-entries-tab">my entries</div>,
+}));
+vi.mock('@/components/results/ShowResultsTab', () => ({
+  ShowResultsTab: () => <div data-testid="results-tab">results</div>,
 }));
 
 function makeShow(): Show {
@@ -50,11 +71,11 @@ function makeEntryStatus(overrides: Partial<EntryStatusInfo> = {}): EntryStatusI
   };
 }
 
-function makeTabs(overrides: Partial<ShowDetailTabsProps> = {}): ShowDetailTabsProps {
+function makeTabs(overrides: Partial<ShowPageTabsProps> = {}): ShowPageTabsProps {
   return {
     show: makeShow(),
-    tabs: [],
-    activeTab: 'overview',
+    tabs: [{ id: 'details', label: 'Details', icon: LayoutDashboard }],
+    activeTab: 'details',
     onTabChange: vi.fn(),
     canManageShow: false,
     isAuthenticated: true,
@@ -158,7 +179,7 @@ describe('ShowExhibitorView', () => {
   });
 
   it('shows the "See classes" deep-link to the Details Classes section when the show has classes', () => {
-    const tabs = makeTabs({ classes: [{ id: 'c1' }] as ShowDetailTabsProps['classes'] });
+    const tabs = makeTabs({ classes: [{ id: 'c1' }] as ShowPageTabsProps['classes'] });
     renderView({ tabs });
     fireEvent.click(screen.getByRole('button', { name: /see classes/i }));
     expect(screen.getByTestId('location')).toHaveTextContent('?tab=details#classes');
@@ -220,17 +241,41 @@ describe('ShowExhibitorView', () => {
   it('renders the section Outlet (not the tabs) on a management-section URL', () => {
     renderView({ isManagementSection: true });
     expect(screen.getByTestId('outlet-child')).toBeInTheDocument();
-    expect(screen.queryByTestId('show-detail-tabs')).toBeNull();
+    expect(screen.queryByTestId('details-tab')).toBeNull();
   });
 
   it('renders a loading skeleton (not the tabs) while the default tab is resolving', () => {
     renderView({ isWaitingForEntryDefault: true });
     expect(screen.getByTestId('loading-skeleton')).toBeInTheDocument();
-    expect(screen.queryByTestId('show-detail-tabs')).toBeNull();
+    expect(screen.queryByTestId('details-tab')).toBeNull();
   });
 
   it('renders the shared tabs in the normal case', () => {
     renderView();
-    expect(screen.getByTestId('show-detail-tabs')).toBeInTheDocument();
+    expect(screen.getByTestId('details-tab')).toBeInTheDocument();
+  });
+
+  it('passes the audience and entry context to Details', () => {
+    renderView({
+      hasUserEntries: true,
+      tabs: makeTabs({ isAuthenticated: true }),
+    });
+    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-authenticated', 'true');
+    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-has-entries', 'true');
+  });
+
+  it('routes the My Entries tab to MyEntriesTab for a signed-in exhibitor', () => {
+    renderView({ tabs: makeTabs({ activeTab: 'my-entries' }) });
+    expect(screen.getByTestId('my-entries-tab')).toBeInTheDocument();
+  });
+
+  it('does not render My Entries for a signed-out visitor', () => {
+    renderView({ tabs: makeTabs({ activeTab: 'my-entries', isAuthenticated: false }) });
+    expect(screen.queryByTestId('my-entries-tab')).toBeNull();
+  });
+
+  it('has no Overview, Trials or Classes body any more', () => {
+    renderView({ tabs: makeTabs({ activeTab: 'trials' }) });
+    expect(screen.queryByTestId('details-tab')).toBeNull();
   });
 });

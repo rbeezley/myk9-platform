@@ -4,6 +4,8 @@ import { join } from 'path';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium, PremiumStyle } from '../../../types/premium-types';
 import { STYLE_TOKENS } from '../pdf/pdfStyles';
+import { ENTRY_GRID_ROWS } from '@/features/organization-forms/akcScentWorkEntryForm';
+import { akcEntryFormTrials, trialLabel } from '../akcEntryFormFill';
 
 const toBlobMock = vi.fn();
 vi.mock('@react-pdf/renderer', () => ({
@@ -54,6 +56,7 @@ function makePremium(org: string, style: PremiumStyle, trialType = 'Scent Work')
     show: { preEntryFee: 35, dayOfFee: 40 },
     trials: [
       {
+        name: 'Trial 1',
         type: trialType,
         date: '2027-05-07',
         classes: [
@@ -121,13 +124,17 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     );
     const doc = await PDFDocument.load(await out.arrayBuffer());
     const form = doc.getForm();
-    // Only the grid checkboxes for trial rows the show does not use are dropped.
-    const names = form.getFields().map(f => f.getName());
-    expect(names).toContain('AKCRegisteredName');
-    expect(names).toContain('Novice A  B'); // row 1, Container Novice: the show's trial
-    expect(names).toContain('Novice A  B_4'); // row 1, Buried Novice
-    expect(names).not.toContain('Novice A  B_6'); // row 2: the show has no second trial
-    expect(names.length).toBeLessThan(templateFields.length);
+    // Exactly the unused trial rows' checkboxes (rows 2-6) are dropped; every other field stays.
+    const unusedRowFields = ENTRY_GRID_ROWS.slice(1).flatMap(row => [
+      row.Detective,
+      ...Object.values(row)
+        .filter((cell): cell is Record<string, string> => typeof cell === 'object')
+        .flatMap(levels => Object.values(levels)),
+    ]);
+    expect(unusedRowFields).toHaveLength(105);
+    expect(form.getFields().map(f => f.getName())).toEqual(
+      templateFields.map(f => f.getName()).filter(name => !unusedRowFields.includes(name))
+    );
 
     const textField = form.getFields().find(f => f.constructor.name === 'PDFTextField');
     if (!textField) throw new Error('template has no text field');
@@ -165,12 +172,35 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     // One trial row: 5 elements x 4 levels, plus the Detective box.
     expect(gridNames).toHaveLength(21);
   });
-  it('leaves the form out of a premium with more trials than the form has rows', () => {
+  it('gives a show with more than six trials a further form page per six', async () => {
     const premium = makePremium('AKC', 'monogram');
-    premium.trials = Array.from({ length: 7 }, () => premium.trials[0]);
-    expect(premiumHasAkcEntryForm(premium)).toBe(false);
+    premium.trials = Array.from({ length: 7 }, (_, i) => ({
+      ...premium.trials[0],
+      name: `Trial ${i + 1}`,
+    }));
+    expect(premiumHasAkcEntryForm(premium)).toBe(true);
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(out)).toBe(PREMIUM_PAGES + 2 * templatePages);
   });
 
+  it('gives only the Scent Work trials of a mixed-sport AKC show a row', () => {
+    const premium = makePremium('AKC', 'monogram');
+    premium.trials = [
+      { ...premium.trials[0], name: 'Trial 1', type: 'Fast CAT' },
+      { ...premium.trials[0], name: 'Trial 2', type: 'scent_work' },
+    ];
+    expect(akcEntryFormTrials(premium).map(t => t.name)).toEqual(['Trial 2']);
+  });
+
+  it('labels a trial by its own number, not its place among the surviving trials', () => {
+    const [trial] = makePremium('AKC', 'monogram').trials;
+    expect(trialLabel({ ...trial, name: 'Saturday Trial 2' })).toBe('Trial 2');
+    expect(trialLabel({ ...trial, name: 'Spring Opener' })).toBe('Spring Opener');
+  });
   it('puts the premium first and the entry form last', async () => {
     const premium = await PDFDocument.create();
     for (let i = 0; i < PREMIUM_PAGES; i++) premium.addPage([500 + i, 700]);

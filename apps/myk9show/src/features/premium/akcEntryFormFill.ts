@@ -58,16 +58,39 @@ function parseTrialDate(value: string): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
-function rowLabelLines(trial: PremiumTrial, trialNumberOnDay: number): string[] {
-  const date = parseTrialDate(trial.date);
-  if (!date) return [`Trial ${trialNumberOnDay}`, trial.date];
-  const shortDate = `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
-  return [`Trial ${trialNumberOnDay}`, WEEKDAYS[date.getUTCDay()], shortDate];
+/** The trial's own number ("Trial 2", "Saturday Trial 2"), so a cancelled Trial 1 leaves Trial 2. */
+export function trialLabel(trial: PremiumTrial): string {
+  const number = /trial\s*#?\s*(\d+)/i.exec(trial.name)?.[1];
+  return number ? `Trial ${number}` : trial.name.trim();
 }
 
-/** Whether the template's six rows can carry every trial of this premium. */
-export function akcEntryFormFitsTrials(premium: GeneratedPremium): boolean {
-  return premium.trials.length >= 1 && premium.trials.length <= AKC_ENTRY_FORM_ROW_COUNT;
+function rowLabelLines(trial: PremiumTrial): string[] {
+  const date = parseTrialDate(trial.date);
+  if (!date) return [trialLabel(trial), trial.date];
+  const shortDate = `${date.getUTCMonth() + 1}/${date.getUTCDate()}/${String(date.getUTCFullYear()).slice(-2)}`;
+  return [trialLabel(trial), WEEKDAYS[date.getUTCDay()], shortDate];
+}
+
+/** Stored trial types vary in spelling: `scent_work` (most rows), "Scent Work", "Scent Work Nationals". */
+const SCENT_WORK = /scent[\s_-]*work/i;
+
+/**
+ * The trials the Scent Work form carries, in date order. A mixed-sport AKC show's other trials
+ * get no row: the form's classes are Scent Work's.
+ */
+export function akcEntryFormTrials(premium: GeneratedPremium): PremiumTrial[] {
+  return premium.trials
+    .filter(trial => SCENT_WORK.test(trial.type))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** One copy of the form carries six trials; more trials take another copy each. */
+export function chunkTrialsForForm(trials: PremiumTrial[]): PremiumTrial[][] {
+  const chunks: PremiumTrial[][] = [];
+  for (let i = 0; i < trials.length; i += AKC_ENTRY_FORM_ROW_COUNT) {
+    chunks.push(trials.slice(i, i + AKC_ENTRY_FORM_ROW_COUNT));
+  }
+  return chunks;
 }
 
 /** Blanks a checkbox and drops its field from the form. */
@@ -89,8 +112,16 @@ function dropCheckbox(doc: PDFDocument, page: PDFPage, name: string) {
 }
 
 function drawRowLabel(page: PDFPage, font: PDFFont, lines: string[], rowTop: number) {
+  // A trial with no number in its name prints the name, shrunk to the cell and cut if still wide.
+  const fit = (text: string, size: number): string => {
+    let out = text;
+    while (out.length > 1 && font.widthOfTextAtSize(out, size) > LABEL_WIDTH - 2) {
+      out = out.slice(0, -1);
+    }
+    return out;
+  };
   lines.forEach((line, i) => {
-    page.drawText(line, {
+    page.drawText(fit(line, 8), {
       x: LABEL_LEFT + 2,
       y: PAGE_HEIGHT - rowTop - 9 - i * 11,
       size: 8,
@@ -100,12 +131,12 @@ function drawRowLabel(page: PDFPage, font: PDFFont, lines: string[], rowTop: num
   });
 }
 
-function entryFeeLine(premium: GeneratedPremium): string | null {
+function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string | null {
   const pre = premium.show.preEntryFee ?? 0;
   const dayOf = printableDayOfFee(premium.show.dayOfFee);
   if (pre <= 0 && dayOf === null) return null;
   const parts = [pre > 0 ? `$${pre} pre-entry` : null, dayOf !== null ? `$${dayOf} day-of` : null];
-  const varies = premium.trials.some(t => t.classes.some(c => (c.entryFee ?? 0) > 0));
+  const varies = trials.some(t => t.classes.some(c => (c.entryFee ?? 0) > 0));
   const base = `Entry fee per class: ${parts.filter(Boolean).join(' · ')}`;
   return varies ? `${base} (some classes differ, see the premium list)` : base;
 }
@@ -116,14 +147,12 @@ function entryFeeLine(premium: GeneratedPremium): string | null {
  */
 export async function fillAkcEntryFormForShow(
   formDoc: PDFDocument,
-  premium: GeneratedPremium
+  premium: GeneratedPremium,
+  trials: PremiumTrial[]
 ): Promise<void> {
   const page = formDoc.getPage(0);
   const font = await formDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await formDoc.embedFont(StandardFonts.HelveticaBold);
-
-  const trials = [...premium.trials].sort((a, b) => a.date.localeCompare(b.date));
-  const seenPerDay = new Map<string, number>();
 
   ENTRY_GRID_ROWS.forEach((row, rowIndex) => {
     const rowTop = FIRST_ROW_TOP + rowIndex * ROW_PITCH - 1;
@@ -140,15 +169,12 @@ export async function fillAkcEntryFormForShow(
       return;
     }
 
-    const day = trial.date.slice(0, 10);
-    const numberOnDay = (seenPerDay.get(day) ?? 0) + 1;
-    seenPerDay.set(day, numberOnDay);
-    drawRowLabel(page, font, rowLabelLines(trial, numberOnDay), rowTop);
+    drawRowLabel(page, font, rowLabelLines(trial), rowTop);
   });
 
   const { left, top, width, height } = INSTRUCTION_BOX;
   whiteOut(page, left, top, width, height);
-  const fee = entryFeeLine(premium);
+  const fee = entryFeeLine(premium, trials);
   if (fee) {
     page.drawText(fee, {
       x: left + 4,

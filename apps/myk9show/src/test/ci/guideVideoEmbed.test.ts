@@ -82,7 +82,6 @@ describe('the guides carry each how-to video in its own section', () => {
     ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
     ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'lqv1wwdIDmM'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
-    ['exhibitor-guide.md', '## Section 4 — Enter a Show', 'J2gw-w8I2gE'],
     ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'fqcUTN1DS2I'],
     ['exhibitor-guide.md', '## Section 8 — View Your Results', 'QHuL0m1iJqw'],
     [
@@ -91,6 +90,10 @@ describe('the guides carry each how-to video in its own section', () => {
       'iDptdrYdkWk',
     ],
     ['club-admin-guide.md', '## Section 3 — Appoint a Show Secretary', 'BNQ7XEewrhw'],
+    ['club-admin-guide.md', '## Section 1 — Club Profile Setup', 'EyuKI7pVhwQ'],
+    ['club-admin-guide.md', '## Section 5 — Payout Timing and History', 'rVbhUuGNZTA'],
+    ['club-admin-guide.md', '## Section 7 — Club Members', 'reReXPD9smM'],
+    ['secretary-guide.md', '## 26 · Close out the show', 'U6u8_aCIte0'],
   ])('%s, "%s"', (file, heading, id) => {
     const html = embedGuideVideos(sectionOf(guide(file), heading));
     expect(html).toContain(`https://www.youtube-nocookie.com/embed/${id}`);
@@ -124,6 +127,20 @@ describe('the guides carry each how-to video in its own section', () => {
       expect(part.match(/youtu\.be\//g)).toHaveLength(1);
     }
     expect(section.slice(0, section.indexOf('\n### '))).toContain('youtu.be/1d6sVXNVDak');
+  });
+
+  // "Enter a Show" holds two videos: entering, and joining a waitlist under its own subheading.
+  it('exhibitor-guide.md, "## Section 4 — Enter a Show" holds the entry and waitlist videos', () => {
+    const section = sectionOf(guide('exhibitor-guide.md'), '## Section 4 — Enter a Show');
+    const split = section.indexOf('\n### Waitlists are free\n');
+    expect(split).toBeGreaterThan(-1);
+    const enter = section.slice(0, split);
+    const waitlist = section.slice(split);
+    expect(enter.match(/youtu\.be\//g)).toHaveLength(1);
+    expect(enter).toContain('youtu.be/J2gw-w8I2gE');
+    expect(waitlist.match(/youtu\.be\//g)).toHaveLength(1);
+    expect(waitlist).toContain('youtu.be/0P69_JYFTTA');
+    expect(embedGuideVideos(section).match(/<iframe /g)).toHaveLength(2);
   });
 
   // A video about show day cannot play at a ring with no internet, so its own Watch line says so.

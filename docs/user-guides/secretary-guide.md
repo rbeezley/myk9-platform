@@ -533,12 +533,14 @@ Each renders the registry's own instructions and layout.
 
 ## 26 · Close out the show
 
+> **Watch:** [How to close out the show (1 min 43 s)](https://youtu.be/U6u8_aCIte0)
+
 **Finish → Close the show.**
 
-1. Read the reconciliation — entries, day-of entries, collected at the show, waived, and pulled or no-show — and check the totals match what you took.
-2. Choose **Close the show** and confirm.
+1. Read the summary: the entries, the entries made during the show, the payments received, the entries not running (pulled, withdrawn, removed or absent), any paid entries waiting for a refund decision, and the incident log with how many incidents are reportable. Check the cash box against the payments.
+2. Choose **Close the show**, then confirm it in the dialog. The show reads **Completed**.
 
-> If the readiness check has concerns, the confirm button reads **Close anyway**. That's your decision to make, but read what it's flagging first — it's usually results not posted, pulls with no refund decision recorded, or reportable incidents.
+> If something is still open, the dialog lists it and its button reads **Close anyway**. That's your decision to make, but read the list first. It names, for example, unscored classes, results not posted or printed, no results submission recorded, refund decisions not made, money still owed, or reportable incidents.
 
 > **The show stays open until you do this.** Reading the summary is not closing the show.
 

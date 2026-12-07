@@ -51,6 +51,8 @@ These permissions apply only to your club. They do not give you access to anothe
 
 ## Section 1 — Club Profile Setup
 
+> **Watch:** [How to set up your club's profile (1 min 29 s)](https://youtu.be/EyuKI7pVhwQ)
+
 Your club profile holds the information that flows into every show your club hosts and every AKC results submission: club name, AKC/UKC/ASCA club numbers, mailing address, and contact information. Keeping this current saves corrections later.
 
 **Your club is already in the system** when you first sign in: it was created when you asked for it on the home page. You are here to review and update it, not create it from scratch. If your club is not in myK9Show yet, open the account menu, choose **Account**, then **Request additional access**, and under **Set up a new club** click **Add your club**. A club that is waiting for approval shows "Waiting for myK9Show approval" on its page.
@@ -187,6 +189,8 @@ For the full step-by-step treasurer walkthrough with screenshots, see [Club Trea
 
 ## Section 5 — Payout Timing and History
 
+> **Watch:** [Payouts: when they arrive and where to see them (1 min 19 s)](https://youtu.be/rVbhUuGNZTA)
+
 Entry fees are sent to your club's bank account within five business days of each show's last day. You do not need to request it. The Payments tab shows each show's payout as a sentence that says when.
 
 **When does the deposit arrive?**
@@ -253,6 +257,8 @@ Two things: Stripe's card processing, which myK9Show neither sets nor receives, 
 
 ## Section 7 — Club Members
 
+> **Watch:** [How to manage your club's members (1 min 42 s)](https://youtu.be/reReXPD9smM)
+
 The **Members** tab is one list of everyone with a part in your club: members, admins, show secretaries and officers. Each person who is a member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away admin access, show access and officer titles. A person who holds a role shows a badge beside their name (**Admin**, **Show secretary**, or an officer title such as **President**). A person with a role who is not a club member shows **Not a club member** and has no membership options in their menu.
 
 > **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show, plus anyone you have made an admin, secretary or officer. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
@@ -295,7 +301,7 @@ The person needs a myK9Show account first. To take access away, open their **⋮
 
 **Officers:**
 
-Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
+Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 

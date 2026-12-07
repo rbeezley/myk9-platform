@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   baselineReport,
   checkGuides,
+  guideRole,
   renderedCorpus,
   repoSourceRoots,
   runGuides,
@@ -71,6 +72,30 @@ describe('guide UI strings (fixture)', () => {
     // Found on the screen but in no source string: counted apart, so a stale record cannot hide a drop.
     expect(Object.values(run2.renderedOnly)).toEqual([1]);
     expect(baselineReport(run2.renderedOnly, {}, 'renderedOnly').problems).toHaveLength(1);
+  });
+
+  it('confirms a guide only from the screens its own role walked', () => {
+    const record = JSON.stringify({
+      version: 1,
+      screens: [
+        { screen: 'a', role: 'secretary', lines: ['Show Desk'] },
+        { screen: 'b', role: 'exhibitor', lines: ['My Dogs'] },
+      ],
+    });
+    expect(renderedCorpus(record, 'exhibitor')).toBe('my dogs');
+    expect(renderedCorpus(record, 'judge')).toBe('');
+    expect(renderedCorpus(record)).toContain('show desk');
+    expect(guideRole('docs/user-guides/exhibitor-guide.md')).toBe('exhibitor');
+    expect(guideRole('docs/user-guides/club-admin-guide.md')).toBe('club-admin');
+    expect(guideRole('docs/user-guides/other.md')).toBeUndefined();
+    writeFileSync(join(dir, 'guides', 'exhibitor-guide.md'), 'Open **Show Desk**.\n');
+    const forRole = (file: string) => {
+      const role = guideRole(file);
+      return role === undefined ? '' : renderedCorpus(record, role);
+    };
+    const run3 = runGuides(join(dir, 'guides'), [join(dir, 'src')], none, forRole);
+    // "Show Desk" is on a secretary screen only, so the exhibitor guide cannot count it as walked.
+    expect(run3.unwalked['docs/user-guides/exhibitor-guide.md']).toBe(1);
   });
 
   it('fails a guide whose source-only quotes grow past the baseline, and notes a shrink', () => {

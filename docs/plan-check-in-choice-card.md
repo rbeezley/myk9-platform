@@ -48,9 +48,11 @@ After either write: a quiet line, `3 dogs checked in`, with **Undo**. No confirm
 (`docs/INTENT.md`: no confirmation for routine actions). Offline, the same line reads "Saved on
 this device. It sends itself when you're back online." No error, no spinner.
 
-**[ADDED] How long Undo lasts.** Until the secretary selects another class, makes another check-in
-write from this card, or reloads. It is not timed: a timer that expires mid-reach is a show-day
-trap. The line is announced through the existing polite live region in `useClassCheckIn`.
+**[ADDED] How long Undo lasts.** [CORRECTED as built] Undo is not timed: a timer that expires
+mid-reach is a show-day trap. It re-reads each dog from the device's replica when pressed and puts
+back only dogs still checked in AND still editable under the desk's own rule
+(`deskStatusEditableFor`), so a dog scored or moved on since is left alone. Dogs that could not be
+read, or did not go back, stay offered for retry. The line is announced through the existing polite live region in `useClassCheckIn`.
 
 **[ADDED] The card does not add to "N issues".** The red dot and count on the class card
 (`attentionCount`) stay as they are. Dogs not yet checked in an hour before a class is normal, not
@@ -108,8 +110,11 @@ Adding a second line would have been the duplicate this phase set out to avoid.
   `canChangeCheckIn` and at least one waiting row is `deskEditable`. Locked rows are left out of
   both the count and the write, and said in one line ("2 can't be changed here").
 - "All N are here" and "Check in N dogs" call `setStatus(className, ids, 'checked-in')`.
-- The result line with Undo; Undo writes `'no-status'` to the applied ids only. A row ringside has
-  moved on since (in the ring, scored) is skipped by Undo and said so.
+- The result line with Undo; Undo writes `'no-status'` to the applied ids only, after re-reading
+  the replica (`readStoredCheckInFacts`) and applying `deskStatusEditableFor`. A dog ringside has
+  moved on since (in the ring, scored) is skipped.
+- [CORRECTED as built] "Not now" is kept per class in `checkInDismissalStore` (zustand), because
+  the entries table is rebuilt when a completed class is visited and component state was lost.
 - Value-sensitive, so assertion first: `expect(setStatus).toHaveBeenCalledWith('Container Novice A', [ids], 'checked-in')`
   red before the implementation, for all three of all / picked / undo.
 - Keep `FocusedClassEntries.tsx` (433 lines) under 500: the new component is its own file.

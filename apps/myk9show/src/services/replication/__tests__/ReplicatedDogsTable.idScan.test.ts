@@ -61,7 +61,7 @@ describe('ReplicatedDogsTable id scan cadence', () => {
       syncStatus: 'idle',
     } as never);
     vi.spyOn(table, 'getAllOrThrow').mockResolvedValue([{ id: 'dog-1', name: 'A' } as never]);
-    vi.spyOn(table, 'getReplicatedRowIncludingOtherAccounts').mockResolvedValue(null);
+    vi.spyOn(table, 'getReplicatedRowsIncludingOtherAccounts').mockResolvedValue(new Map());
     vi.spyOn(table, 'batchSet').mockResolvedValue();
     vi.spyOn(table, 'updateSyncMetadata').mockResolvedValue();
     pruned = vi.spyOn(

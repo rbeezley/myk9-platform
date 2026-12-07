@@ -303,6 +303,7 @@ async function runHealthSnapshot(
     { data: classResultsPush, error: classResultsPushError },
     platformSettingsRows,
     { data: stripeReconciliation, error: stripeReconciliationError },
+    { data: payoutRun, error: payoutRunError },
   ] = await Promise.all([
     supabase.rpc('system_health_probe', {
       p_include_expensive: mode === 'full',
@@ -320,6 +321,8 @@ async function runHealthSnapshot(
     ),
     // MYK9-1957: the nightly Stripe check's stored result. One row, every run.
     supabase.rpc('stripe_reconciliation_last_result'),
+    // MYK9-2845: the payout run's own start/finish record. One row, every run.
+    supabase.rpc('payout_run_last_result'),
   ]);
 
   const source = runToken ? `${DEFAULT_SOURCE}:manual:${runToken}` : DEFAULT_SOURCE;
@@ -363,6 +366,7 @@ async function runHealthSnapshot(
       stripe_reconciliation: stripeReconciliationError
         ? { error: stripeReconciliationError.message }
         : stripeReconciliation,
+      payout_run: payoutRunError ? { error: payoutRunError.message } : payoutRun,
     },
     {
       now: Date.now(),

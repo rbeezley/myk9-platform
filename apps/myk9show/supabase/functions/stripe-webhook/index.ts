@@ -58,6 +58,7 @@ import { createPayoutsDisabledDeps, notifyPayoutsTurnedOff } from './payoutsDisa
 import { createPayoutsReturnedDeps, resolvePayoutsReturned } from './payoutsReturnedNotice.ts';
 import { createResendSender } from '../_shared/clubMoneyEmails.ts';
 import { routePaidSession } from './paidSessionEntry.ts';
+import { alertDisputeCreated, createDisputeShowLookup } from './disputeAlert.ts';
 import { buildPaymentLinkOrder } from './paymentLinkOrder.ts';
 import {
   paidAtIsoFromEvent,
@@ -504,28 +505,9 @@ async function handleTerminalRefund(
   );
 }
 
-/**
- * Chargebacks pull platform funds while the payout cron would still pay the
- * club in full — silent platform loss without an operator signal (round-11
- * review). Alert-only for v1; dispute handling stays manual.
- */
+/** Chargeback opened: alert and page the operator once (disputeAlert.ts, MYK9-1960). */
 async function handleDisputeCreated(dispute: Stripe.Dispute) {
-  const intentId =
-    typeof dispute.payment_intent === 'string'
-      ? dispute.payment_intent
-      : (dispute.payment_intent?.id ?? 'unknown');
-  console.error(`CRITICAL: dispute ${dispute.id} created on ${intentId} (${dispute.amount}¢)`);
-  await alertAdmin(
-    'Chargeback opened against an entry payment',
-    `<p>Dispute <code>${dispute.id}</code> (${(dispute.amount / 100).toFixed(2)} USD,
-     reason: ${dispute.reason}) was opened on payment intent <code>${intentId}</code>.
-     Stripe has pulled the funds from the platform balance, but the show's payout
-     still counts these entries — if the dispute stands, mark the entries refunded
-     BEFORE the payout settles (end date + 3 days) or the club gets paid for a
-     charge the platform lost.</p>
-     <p>Respond in the Stripe dashboard: Payments → Disputes.</p>`,
-    { source: 'stripe-webhook', dedupeKey: `dispute-created-${dispute.id}` }
-  );
+  await alertDisputeCreated({ findShowId: createDisputeShowLookup(supabase), alertAdmin }, dispute);
 }
 
 /**

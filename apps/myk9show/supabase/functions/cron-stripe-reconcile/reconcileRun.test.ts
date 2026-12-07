@@ -183,6 +183,38 @@ describe('runReconcile', () => {
     expect(result).toMatchObject({ status: 'warn', differences: 2, alerts_not_saved: 1 });
   });
 
+  it('pages the phones once a night: the first newly stored difference only (MYK9-1960)', async () => {
+    const { store: s } = store([]); // pi_1, pi_2 and pi_3 have no order
+    const alert = vi
+      .fn<ReconcileAlert>()
+      .mockResolvedValueOnce({ insertOutcome: 'deduped' }) // open from an earlier night
+      .mockResolvedValueOnce({ insertOutcome: 'inserted' })
+      .mockResolvedValueOnce({ insertOutcome: 'inserted' });
+    await runReconcile(deps({ store: s, alert }));
+    const pages = alert.mock.calls.map(call => {
+      const { urgent, pageKind } = call[2];
+      return { urgent, pageKind };
+    });
+    expect(pages).toEqual([
+      { urgent: true, pageKind: 'money_mismatch' },
+      { urgent: true, pageKind: 'money_mismatch' },
+      { urgent: undefined, pageKind: undefined },
+    ]);
+  });
+
+  it('never pages for a night that could not finish (MYK9-1960)', async () => {
+    const { store: s } = store([order('pi_1')]);
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
+    await runReconcile(
+      deps({
+        store: s,
+        alert,
+        stripe: createStripeReader(stripeClient({ failRefunds: true }), false),
+      })
+    );
+    expect(alert.mock.calls[0]?.[2]).not.toHaveProperty('urgent');
+  });
+
   it('when the previous result cannot be read, the fail result leaves the stored refund ids alone', async () => {
     const { store: s, saved } = store([order('pi_1')]);
     const result = await runReconcile(

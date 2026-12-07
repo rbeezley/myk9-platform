@@ -8,6 +8,7 @@ import { SyncCacheWriter } from './syncCacheWriter';
 import { ABORTED_SYNC_MESSAGE, abortableWait } from './abortable';
 import { abortReason } from './mutation-utils';
 import { countCoveredRows, countServerBackedRows, getCoveredRemoteIds } from './replicaCoverage';
+import { createExistingRowReader } from './existingRowReader';
 import { WatermarkTracker, computeSince, planWatermark } from './syncWatermark';
 import { scopeReaders } from './syncScopeReads';
 import { checkShortReplica, recountRemoteRows, shortReplicaMessage } from './shortReplicaCheck';
@@ -223,14 +224,15 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
     // The max server `updated_at` observed this fetch, not the client clock, is the next watermark.
     const watermark = new WatermarkTracker();
 
-    for (const remote of remoteRows) {
-      const id = String(adapter.getRemoteId(remote));
+    const remoteIds = remoteRows.map(r => String(adapter.getRemoteId(r)));
+    const existingRowAt = createExistingRowReader(table, remoteIds);
+    for (const [index, remote] of remoteRows.entries()) {
+      const id = remoteIds[index]!;
       serverIds.add(id);
-
       watermark.observe(adapter.getRemoteUpdatedAt?.(remote));
 
       // Whoever owns it: another account's UNSENT row must be seen to be kept.
-      const existing = await table.getReplicatedRowIncludingOtherAccounts(id);
+      const existing = await existingRowAt(index);
       const ownRow = !accountOwned || existing?.ownerAuthUserId === syncingAuthUserId;
       if (existing?.isDirty && !ownRow) {
         skippedForeignUnsentRow = true;

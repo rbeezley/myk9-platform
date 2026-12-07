@@ -249,6 +249,32 @@ describe('page-operator lock-screen text', () => {
     );
   });
 
+  it.each([
+    ['dispute', 'A payment dispute needs a look'],
+    ['payout_failed', 'A club payout failed'],
+    ['money_mismatch', 'Money records do not match'],
+  ])(
+    'pages the urgent money kind %s with its kind and show only (MYK9-1960)',
+    async (kind, text) => {
+      const w = world({
+        alert: urgentAlert({ page_kind: kind, page_show_id: 'show-1' }),
+        shows: { 'show-1': 'Spring Scent Trial' },
+      });
+
+      const { record } = await page(w);
+
+      expect(record.sends[0].payload).toEqual({
+        title: 'myK9Show alert',
+        body: `${text} at Spring Scent Trial. Open myK9Show.`,
+        data: {
+          type: 'operator_page',
+          messageId: 'operator-page-alert-1',
+          actionUrl: '/admin/health',
+        },
+      });
+    }
+  );
+
   it('drops the show when it no longer exists', async () => {
     const w = world({ alert: urgentAlert({ page_kind: 'score_stuck', page_show_id: 'gone' }) });
 

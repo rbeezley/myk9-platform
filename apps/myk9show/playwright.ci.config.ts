@@ -96,6 +96,8 @@ const REGRESSION_SPECS = [
   // 1440x900 and the first one starts in the window's upper half. Read-only; needs the seeded
   // Heartland show, so it skips unless the isolated target is set.
   '**/secretary/showDeskEntriesAboveFold.spec.ts',
+  // MYK9-2829: the class card's check-in choices and Undo. Stateful (restores itself); isolated only.
+  '**/secretary/classCheckInChoice.spec.ts',
   '**/authentication-validation.spec.ts',
   '**/slice2-dog-workspace-evidence.spec.ts',
   // The former entities/entriesUI suite targets the deleted table/card
@@ -214,6 +216,9 @@ const REGRESSION_SPECS = [
   // decisions, Accept writes and Undo restores; Waitlist shows Undo. Stateful and local-only: stages the seed's
   // pending entries with the service role (refuses any non-local host) and restores them in afterAll.
   '**/secretary/reviewEntriesCard.spec.ts',
+  // MYK9-2844: Show Desk's waitlist-spot card (ask, Not now, confirm line, Send offer) on the
+  // same full-class fixture. Stateful and local-only; restores the fixture in afterAll.
+  '**/secretary/waitlistSpotChoiceCard.spec.ts',
   // MYK9-2760: the online handler-clash prompt through a real Stripe test-mode checkout. Two of
   // one owner's dogs in one class, a typed handler for the second, Pay on hosted Checkout, the real
   // checkout.session.completed delivered to the local stripe-webhook, and the fulfilled entry keeps

@@ -64,6 +64,13 @@ const facts = (over: Record<string, unknown> = {}) => ({
     retry_job: { scheduled: true, active: true, last_success_at: iso(0), last_status: 'succeeded' },
   },
   platform_settings_singleton: { count: 1 },
+  // MYK9-2845: the payout run's own record, started after payoutJob's dispatch.
+  payout_run: {
+    started_at: iso(2 * HOUR - MIN),
+    finished_at: iso(2 * HOUR - 2 * MIN),
+    outcome: 'ok',
+    detail: null,
+  },
   stripe_reconciliation: {
     scheduled_at: iso(48 * HOUR),
     finished_at: iso(HOUR),
@@ -97,9 +104,10 @@ describe('buildSnapshot — contract shape', () => {
     const snap = buildSnapshot(facts(), { now: NOW, runDurationMs: 42 });
 
     expect(snap.source).toBe('cron-health-check');
-    // warn, not ok: payout_cron is dispatch-only and cannot prove the payout run started, so
-    // its ceiling is Unverified (TICKET-2). A fully green board would be a lie.
+    // warn: this fixture carries no stray_published_shows rows, so that check is
+    // Unverified. payout_cron is proven green by the run's own record (MYK9-2845).
     expect(snap.overall_status).toBe('warn');
+    expect(find(snap, 'payout_cron').status).toBe('ok');
     expect(snap.run_duration_ms).toBe(42);
     // one entry per check; snake_case checked_at populated (board parser reads it)
     expect(snap.checks.map(c => c.key)).toEqual([
@@ -213,11 +221,11 @@ describe('buildSnapshot — contract shape', () => {
 });
 
 describe('payout_cron check (runbook 5.4)', () => {
-  // TICKET-2: this check observes the scheduler handoff, not the downstream payout
-  // result. Its best possible outcome is therefore Unverified (warn), and the outcome
-  // question for recorded attempts belongs to payout_ledger.
-  it('is Unverified — never ok — when the payout job merely dispatched', () => {
-    const snap = buildSnapshot(facts(), { now: NOW });
+  // TICKET-2: the scheduler handoff alone never reads ok. MYK9-2845: the run's own
+  // record can prove it started (payoutRunCheck.test.ts); without that record the
+  // check stays Unverified, and recorded attempts belong to payout_ledger.
+  it('is Unverified — never ok — when the payout job dispatched and the run record is unread', () => {
+    const snap = buildSnapshot(facts({ payout_run: undefined }), { now: NOW });
     const check = find(snap, 'payout_cron');
     expect(check.status).toBe('warn');
     expect(check.detail).toContain(PAYOUT_CRON_JOB);
@@ -372,6 +380,7 @@ describe('pg_cron success semantics (Codex PR #1125)', () => {
           payoutJob(),
           job({ jobname: 'heritage-confirmation-emails', dispatches_http: true }),
         ],
+        payout_run: undefined,
       }),
       { now: NOW }
     );
@@ -679,9 +688,9 @@ describe('ringside_conflicts — rate and containment context (TICKET-1)', () =>
   });
 });
 
-// TICKET-2. pg_cron reports 'succeeded' the moment net.http_post enqueues, so the
-// payout_cron check cannot prove the downstream payout run started. It stays
-// Unverified/amber, and a second check reads recorded attempts from the ledger.
+// TICKET-2. pg_cron reports 'succeeded' the moment net.http_post enqueues, so
+// payout_cron proves the run started only from the run's own record (MYK9-2845).
+// A second check reads recorded attempts from the ledger.
 describe('payout_ledger check (TICKET-2)', () => {
   const ledger = (over: Record<string, unknown> = {}) => ({
     total: 3,

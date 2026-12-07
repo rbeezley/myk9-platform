@@ -36,6 +36,7 @@ describe('a transfer request Stripe did not clearly answer', () => {
     const call = world.alertAdmin.mock.calls.find(
       c => c[0] === 'Payout outcome unknown: <i>Fall</i>'
     );
+    // Not a failure yet, so not paged (MYK9-1960): exact options, no urgent.
     expect(call?.[2]).toEqual({ dedupeKey: 'payout-outcome-unknown-show-1', severity: 'warn' });
     expect(call?.[1]).toContain('&lt;i&gt;Fall&lt;/i&gt;');
     expect(call?.[1]).toContain('socket hang up');
@@ -54,7 +55,13 @@ describe('a transfer request Stripe did not clearly answer', () => {
     expect(stamp?.values).toEqual({ status: 'failed', failure_reason: 'No such destination' });
     expect(world.summary.failed).toBe(1);
     expect(world.summary.uncertain_transfers).toBe(0);
-    expect(subjects(world)).toContain('Payout FAILED: Fall Trial');
+    // MYK9-1960: a real failure pages the phones; the lock screen gets the kind and show only.
+    expect(world.alertAdmin).toHaveBeenCalledWith('Payout FAILED: Fall Trial', expect.any(String), {
+      dedupeKey: 'payout-transfer-failed-show-1',
+      urgent: true,
+      pageKind: 'payout_failed',
+      pageShowId: 'show-1',
+    });
   });
 
   it('an insufficient balance stays the benign deferral', async () => {
@@ -69,6 +76,7 @@ describe('a transfer request Stripe did not clearly answer', () => {
       'insufficient_balance: Insufficient funds: balance_insufficient'
     );
     expect(world.summary.failed).toBe(1);
+    // Exact options: the benign deferral is email and board only, never a page (MYK9-1960).
     expect(world.alertAdmin).toHaveBeenCalledWith(
       'Payout deferred (benign): Fall Trial',
       expect.any(String),

@@ -46,7 +46,10 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           </View>
         )}
         <View style={s.pullQuoteCell}>
-          <Text style={s.pullQuoteValue}>{f.fees.paymentMethods.join(' · ') || '—'}</Text>
+          {/* Methods are words, not a figure: the display size wraps them over four lines. */}
+          <Text style={{ ...s.pullQuoteValue, fontSize: 12, lineHeight: 1.4, paddingTop: 8 }}>
+            {f.fees.paymentMethods.join(' · ') || '—'}
+          </Text>
           <Text style={s.pullQuoteLabel}>Accepted Payment</Text>
         </View>
       </View>
@@ -190,9 +193,11 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
         </>
       )}
 
-      {divider}
-
-      <Text style={s.sectionTitle}>Trials &amp; Judges</Text>
+      {/* Keep the divider and heading with the first trial: alone at a page bottom they orphan. */}
+      <View wrap={false} minPresenceAhead={120}>
+        {divider}
+        <Text style={s.sectionTitle}>Trials &amp; Judges</Text>
+      </View>
       {trials.map((trial, i) => (
         <View key={i} style={s.trialBlock}>
           <Text style={s.trialTitle}>{trial.name}</Text>
@@ -212,7 +217,7 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           {trial.judges.map((j, ji) => (
             <View key={ji} style={s.row}>
               <Text style={s.label}>{ji === 0 ? 'Judge' : ''}</Text>
-              <Text style={s.value}>{judgeBlockText(j)}</Text>
+              <Text style={s.value}>{judgeBlockText(j, trial.classLabels)}</Text>
             </View>
           ))}
           {trial.classLabels.length > 0 && (

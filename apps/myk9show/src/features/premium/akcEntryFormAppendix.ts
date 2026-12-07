@@ -1,5 +1,6 @@
 import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium } from '@/types/premium-types';
+import { akcEntryFormFitsTrials, fillAkcEntryFormForShow } from './akcEntryFormFill';
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 
 /**
@@ -18,7 +19,10 @@ import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/or
 export function premiumHasAkcEntryForm(premium: GeneratedPremium): boolean {
   // Stored trial types vary in spelling: `scent_work` (most rows), "Scent Work", "Scent Work Nationals".
   return (
-    premium.org === 'AKC' && premium.trials.some(trial => /scent[\s_-]*work/i.test(trial.type))
+    premium.org === 'AKC' &&
+    premium.trials.some(trial => /scent[\s_-]*work/i.test(trial.type)) &&
+    // The form has six trial rows; a premium with more leaves the form out rather than drop a trial.
+    akcEntryFormFitsTrials(premium)
   );
 }
 
@@ -37,12 +41,14 @@ async function fetchAkcEntryFormTemplate(): Promise<Uint8Array> {
  */
 export async function appendAkcEntryForm(
   premiumPdf: Blob,
+  premium: GeneratedPremium,
   loadTemplate: () => Promise<Uint8Array> = fetchAkcEntryFormTemplate
 ): Promise<Blob> {
   const [premiumDoc, formDoc] = await Promise.all([
     PDFDocument.load(await premiumPdf.arrayBuffer()),
     loadTemplate().then(bytes => PDFDocument.load(bytes)),
   ]);
+  await fillAkcEntryFormForShow(formDoc, premium);
   const premiumPages = await formDoc.copyPages(premiumDoc, premiumDoc.getPageIndices());
   premiumPages.forEach((page, index) => formDoc.insertPage(index, page));
   // The template is a tagged PDF whose structure tree covers only its own page. Kept, it would

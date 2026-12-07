@@ -17,6 +17,8 @@
  * `docs/user-guides/rendered-text.json`. A quote found there is confirmed against the screen. A quote
  * found only in the source is "unwalked": it passes, but its count per guide may not grow beyond
  * `unwalkedBaseline` in the allowlist, and the baseline should drop when the walk reaches more quotes.
+ * A quote found only in the record (not the source) is counted the same way against `renderedOnlyBaseline`,
+ * because a committed record can outlive a label the app dropped.
  * The source heuristic goes when every baseline is 0.
  *
  * Usage: tsx scripts/qa/guide-ui-strings.ts   (exit 1 on any unmatched span)
@@ -40,6 +42,11 @@ export interface Allowlist {
    * absent has a baseline of 0.
    */
   unwalkedBaseline?: Record<string, number>;
+  /**
+   * Per guide, how many quotes are in the rendered record but not in the source. A stale record
+   * can keep a label the app dropped, so growth fails like `unwalkedBaseline`. Absent means 0.
+   */
+  renderedOnlyBaseline?: Record<string, number>;
 }
 
 export interface DriftEntry {
@@ -219,6 +226,8 @@ const lineAt = (block: Block, offset: number): number => {
 export interface GuideStats {
   /** Quotes found in the source only, not in the rendered record. */
   unwalked: number;
+  /** Quotes found in the rendered record but not in the source. */
+  renderedOnly: number;
 }
 
 /** The normalized lines of the rendered-text record, one per line (empty when there is none). */
@@ -240,7 +249,7 @@ export function checkGuide(
   corpus: string,
   allow: Allowlist,
   rendered = '',
-  stats: GuideStats = { unwalked: 0 }
+  stats: GuideStats = { unwalked: 0, renderedOnly: 0 }
 ): Finding[] {
   const skip = new Set(allow.nonUi.map(normalize));
   const here = file.replace(/\\/g, '/');
@@ -264,9 +273,16 @@ export function checkGuide(
         for (const part of labelParts(m[1] ?? '')) {
           const key = normalize(part);
           if (skip.has(key) || headings.has(key)) continue;
-          if (rendered && corpusHas(rendered, key)) continue;
+          const inRendered = rendered !== '' && corpusHas(rendered, key);
           if (corpusHas(corpus, key)) {
-            stats.unwalked += 1;
+            // On a walked screen and in the source: confirmed. Source only: not walked yet.
+            if (!inRendered) stats.unwalked += 1;
+            continue;
+          }
+          if (inRendered) {
+            // The record is committed, so it can outlive a label the app dropped. Count it, so a
+            // quote that moves here from the source (a rename) trips the baseline.
+            stats.renderedOnly += 1;
             continue;
           }
           const left = budget.get(key) ?? 0;
@@ -286,6 +302,8 @@ export interface GuideRun {
   findings: Finding[];
   /** Repo-relative guide path to its unwalked quote count. */
   unwalked: Record<string, number>;
+  /** Repo-relative guide path to its rendered-only quote count. */
+  renderedOnly: Record<string, number>;
 }
 
 export function runGuides(
@@ -297,15 +315,17 @@ export function runGuides(
   const corpus = buildCorpus(sourceRoots);
   const findings: Finding[] = [];
   const unwalked: Record<string, number> = {};
+  const renderedOnly: Record<string, number> = {};
   for (const name of readdirSync(guideDir).sort()) {
     if (!name.endsWith('.md') || name.endsWith('-outline.md')) continue;
     if (!/-guide\.md$|quickstart\.md$/.test(name)) continue;
     const full = join(guideDir, name);
-    const stats: GuideStats = { unwalked: 0 };
+    const stats: GuideStats = { unwalked: 0, renderedOnly: 0 };
     findings.push(...checkGuide(full, readFileSync(full, 'utf8'), corpus, allow, rendered, stats));
     unwalked[`docs/user-guides/${name}`] = stats.unwalked;
+    renderedOnly[`docs/user-guides/${name}`] = stats.renderedOnly;
   }
-  return { findings, unwalked };
+  return { findings, unwalked, renderedOnly };
 }
 
 export function checkGuides(guideDir: string, sourceRoots: string[], allow: Allowlist): Finding[] {
@@ -318,19 +338,23 @@ export function checkGuides(guideDir: string, sourceRoots: string[], allow: Allo
  */
 export function baselineReport(
   unwalked: Record<string, number>,
-  baseline: Record<string, number> = {}
+  baseline: Record<string, number> = {},
+  kind: 'unwalked' | 'renderedOnly' = 'unwalked'
 ): { problems: string[]; notes: string[] } {
   const problems: string[] = [];
   const notes: string[] = [];
+  const field = kind === 'unwalked' ? 'unwalkedBaseline' : 'renderedOnlyBaseline';
   for (const [file, count] of Object.entries(unwalked).sort()) {
     const allowed = baseline[file] ?? 0;
     if (count > allowed) {
       problems.push(
-        `${file}: ${count} quotes are found only in the app's source, baseline ${allowed}. Walk the screen they are on (guides/renderedTextWalk.spec.ts and rendered-text.json), or fix the quote.`
+        kind === 'unwalked'
+          ? `${file}: ${count} quotes are found only in the app's source, baseline ${allowed}. Walk the screen they are on (guides/renderedTextWalk.spec.ts and rendered-text.json), or fix the quote.`
+          : `${file}: ${count} quotes are found only in rendered-text.json, not in the app's source, baseline ${allowed}. The record may be stale (a label the app dropped): re-run the walk, or fix the quote.`
       );
     } else if (count < allowed) {
       notes.push(
-        `${file}: only ${count} quotes are source-only, baseline ${allowed}. Lower unwalkedBaseline to ${count} in scripts/qa/guide-ui-strings.allowlist.json.`
+        `${file}: only ${count} quotes in this bucket, baseline ${allowed}. Lower ${field} to ${count} in scripts/qa/guide-ui-strings.allowlist.json.`
       );
     }
   }
@@ -358,7 +382,7 @@ function main(): void {
   const rendered = renderedCorpus(
     readFileSync(join(root, 'docs/user-guides/rendered-text.json'), 'utf8')
   );
-  const { findings, unwalked } = runGuides(
+  const { findings, unwalked, renderedOnly } = runGuides(
     join(root, 'docs/user-guides'),
     repoSourceRoots(root),
     allow,
@@ -367,7 +391,10 @@ function main(): void {
   for (const f of findings) {
     console.error(`${relative(root, f.file)}:${f.line}  "${f.text}" matches no string in the app`);
   }
-  const { problems, notes } = baselineReport(unwalked, allow.unwalkedBaseline);
+  const a = baselineReport(unwalked, allow.unwalkedBaseline);
+  const b = baselineReport(renderedOnly, allow.renderedOnlyBaseline, 'renderedOnly');
+  const problems = [...a.problems, ...b.problems];
+  const notes = [...a.notes, ...b.notes];
   for (const p of problems) console.error(p);
   for (const n of notes) console.log(`note: ${n}`);
   if (findings.length > 0) {

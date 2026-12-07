@@ -68,6 +68,9 @@ describe('guide UI strings (fixture)', () => {
     const run2 = runGuides(join(dir, 'guides'), [join(dir, 'src')], none, renderedCorpus(record));
     expect(run2.findings).toEqual([]);
     expect(Object.values(run2.unwalked)).toEqual([1]);
+    // Found on the screen but in no source string: counted apart, so a stale record cannot hide a drop.
+    expect(Object.values(run2.renderedOnly)).toEqual([1]);
+    expect(baselineReport(run2.renderedOnly, {}, 'renderedOnly').problems).toHaveLength(1);
   });
 
   it('fails a guide whose source-only quotes grow past the baseline, and notes a shrink', () => {
@@ -226,6 +229,7 @@ describe('the published guides', () => {
     const findings = [
       ...run.findings.map(f => `${f.file.replace(repoRoot + '/', '')}:${f.line} "${f.text}"`),
       ...baselineReport(run.unwalked, allow.unwalkedBaseline).problems,
+      ...baselineReport(run.renderedOnly, allow.renderedOnlyBaseline, 'renderedOnly').problems,
     ];
     expect(findings).toEqual([]);
   });

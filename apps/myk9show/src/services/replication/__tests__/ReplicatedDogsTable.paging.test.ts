@@ -154,7 +154,7 @@ describe('ReplicatedDogsTable sync over more than max_rows dogs', () => {
         }) as never
     );
     vi.spyOn(table, 'getAllOrThrow').mockImplementation(async () => [...stored.values()] as never);
-    vi.spyOn(table, 'getReplicatedRowIncludingOtherAccounts').mockResolvedValue(null);
+    vi.spyOn(table, 'getReplicatedRowsIncludingOtherAccounts').mockResolvedValue(new Map());
     vi.spyOn(table, 'batchSet').mockImplementation(async rows => {
       for (const row of rows as Array<{ id: string }>) stored.set(row.id, row);
     });

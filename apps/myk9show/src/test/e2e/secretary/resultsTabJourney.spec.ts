@@ -97,9 +97,13 @@ async function scoreFromPaper(page: Page, classId: string) {
     const time = page.getByLabel('Search Time');
     await expect(time).toBeVisible();
     await time.fill(dog === 'Willow' ? '4231' : '5107');
-    const saveNext = page.getByRole('button', { name: 'Save & Next' });
-    await expect(saveNext).toBeEnabled();
-    await saveNext.click();
+    // The last dog has no next dog, so only Save is offered (MYK9-2854).
+    const save = page.getByRole('button', {
+      name: dog === 'Cooper' ? 'Save' : 'Save & Next',
+      exact: true,
+    });
+    await expect(save).toBeEnabled();
+    await save.click();
     await expect(row).toContainText('Q', { timeout: 20_000 });
   }
   await expect(page.getByText('2 of 2 scored').first()).toBeVisible({ timeout: 20_000 });

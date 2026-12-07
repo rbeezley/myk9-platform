@@ -390,6 +390,25 @@ describe('EntryPanel', () => {
     expect(onSaveAndNext).toHaveBeenCalledWith('Q', expect.any(String), 0, undefined);
   });
 
+  it('hides Save & Next when no other dog is left to score (MYK9-2854)', async () => {
+    const onSave = vi.fn();
+    render(
+      <EntryPanel
+        entry={makeEntry()}
+        settings={DEFAULT_SESSION_SETTINGS}
+        onSave={onSave}
+        onSaveAndNext={vi.fn()}
+        onClose={vi.fn()}
+        isSaving={false}
+        hasNext={false}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Q$/i }));
+    expect(screen.queryByRole('button', { name: /save & next/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(onSave).toHaveBeenCalledWith('Q', expect.any(String), 0, undefined);
+  });
+
   describe('search time entry', () => {
     const renderQ = (props: Partial<React.ComponentProps<typeof EntryPanel>> = {}) => {
       const onSave = vi.fn();

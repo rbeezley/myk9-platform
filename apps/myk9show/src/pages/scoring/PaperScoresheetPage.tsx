@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { classScoringRules } from './classScoringRules';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Breadcrumb } from '@/components/common/Breadcrumb';
 import { ScoresheetLoadingSkeleton } from '@/components/scoring/ScoringLoadingSkeletons';
@@ -312,6 +313,7 @@ export function PaperScoresheetPage() {
     const entryId = onScreenEntryId;
     if (!entryId) return;
     if (!(await trySave(entryId, result, timeDigits, faults, reason))) return;
+    toast.success('Saved');
     await reloadEntries();
   };
 
@@ -324,6 +326,7 @@ export function PaperScoresheetPage() {
     const currentEntryId = onScreenEntryId;
     if (!currentEntryId) return;
     if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return;
+    toast.success('Saved');
     const fresh = await reloadEntries();
     if (!fresh) {
       pendingAdvanceRef.current = { from: currentEntryId, afterLoad: freshLoads };

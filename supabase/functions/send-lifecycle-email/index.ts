@@ -1,5 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { createLifecycleEmailRoute } from './lifecycle-email-route.ts';
@@ -20,5 +21,9 @@ handle<SendLifecycleEmailPayload>(
   // MYK9-2124 origin: the real SupabaseClient is wider than the route's narrow structural
   // client (its Query type is a hand-written subset), so adapt at this one boundary.
   ctx =>
-    route({ ...ctx, supabase: ctx.supabase as unknown as Parameters<typeof route>[0]['supabase'] })
+    route({
+      ...ctx,
+      supabase: ctx.supabase as unknown as Parameters<typeof route>[0]['supabase'],
+      callerClient: createCallerClient(ctx.req),
+    })
 );

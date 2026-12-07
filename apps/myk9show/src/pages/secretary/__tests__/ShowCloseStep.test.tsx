@@ -29,6 +29,9 @@ vi.mock('@/services/database/entries/scoreAudit', () => ({
 vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: async () => false,
 }));
+vi.mock('@/features/results-tab/useResultsTabData', () => ({
+  useResultsTabData: () => ({ rows: [] }),
+}));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { subscribe: () => () => {} },
 }));
@@ -156,7 +159,6 @@ describe('ShowCloseStep (Results step 3, MYK9-954)', () => {
           trialId: 'trial-1',
           entryCount: 2,
           scoredCount: 1,
-          pendingCount: 1,
         },
         {
           id: 'class-2',
@@ -164,7 +166,6 @@ describe('ShowCloseStep (Results step 3, MYK9-954)', () => {
           status: 'Scheduled',
           entryCount: 0,
           scoredCount: 0,
-          pendingCount: 0,
         },
       ],
       submissions: [{ status: 'sent', trial_id: 'trial-1' }],
@@ -186,7 +187,6 @@ describe('ShowCloseStep (Results step 3, MYK9-954)', () => {
         status: 'completed',
         entryCount: null,
         scoredCount: null,
-        pendingCount: null,
       },
       {
         id: 'class-2',
@@ -194,7 +194,6 @@ describe('ShowCloseStep (Results step 3, MYK9-954)', () => {
         status: 'Scheduled',
         entryCount: null,
         scoredCount: null,
-        pendingCount: null,
       },
     ]);
   });

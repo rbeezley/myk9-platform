@@ -11,6 +11,12 @@
  * unavailable (e.g. a legacy entry withdrawn before that column existed). NOT
  * updated_at — that is bumped on every write and would misjudge the cutoff.
  *
+ * MYK9-2441: the snapshot lives on the money root, but a moved-up dog's
+ * withdrawal is stamped on the destination row. `withdrawnEntryId` names that
+ * row, and its withdrawn_at is the one judged. stripe-refund-entry reads the
+ * same row (after checking it descends from the root), so the amount
+ * prefilled here is the amount the server will accept.
+ *
  * See docs/plan-refund-policy-withdrawal.md (Phase 4, D5).
  */
 
@@ -37,10 +43,17 @@ export interface WithdrawalRefundSuggestion {
 export function useWithdrawalRefundSuggestion(
   entryId: string | null | undefined,
   entryFeeCents: number,
-  enabled = true
+  enabled = true,
+  withdrawnEntryId?: string | null
 ) {
+  const readsOtherRow = !!withdrawnEntryId && withdrawnEntryId !== entryId;
   return useQuery<WithdrawalRefundSuggestion>({
-    queryKey: ['withdrawal-refund-suggestion', entryId, entryFeeCents],
+    queryKey: [
+      'withdrawal-refund-suggestion',
+      entryId,
+      readsOtherRow ? withdrawnEntryId : null,
+      entryFeeCents,
+    ],
     enabled: enabled && !!entryId,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -59,7 +72,17 @@ export function useWithdrawalRefundSuggestion(
       } | null;
       const timeZone = getTrialTimezone(trial);
 
-      const withdrawnAt = (row.withdrawn_at as string | null) ?? null;
+      let withdrawnAt = (row.withdrawn_at as string | null) ?? null;
+      if (readsOtherRow) {
+        const { data: withdrawnRow, error: withdrawnError } = await supabase
+          .from('entries')
+          .select('withdrawn_at')
+          .eq('id', withdrawnEntryId as string)
+          .single();
+        if (withdrawnError) throw withdrawnError;
+        withdrawnAt =
+          (withdrawnRow as { withdrawn_at?: string | null } | null)?.withdrawn_at ?? null;
+      }
       if (!withdrawnAt) {
         return {
           hasPolicy: snapshot !== null,

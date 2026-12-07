@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Award, Shield, ShieldAlert } from 'lucide-react';
+import { MapPin, Shield, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CoverImageUpload } from '@/components/ui/cover-image-upload';
 import { DetailHero, type HeroBadge } from '@/components/common/DetailHero';
@@ -49,11 +49,6 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
   } = useClubOfficials(club.id);
   const { data: registryNumbers } = useClubRegistryNumbers(club.id);
   const registryNumbersLabel = formatClubRegistryNumbers(registryNumbers);
-  const foundedYear = club.founded
-    ? club.founded instanceof Date
-      ? club.founded.getFullYear()
-      : new Date(club.founded).getFullYear()
-    : null;
 
   // Gradient fallback when no cover image — uses org-inspired dark gradient
   const gradientFallback = palette
@@ -147,15 +142,6 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
   // useClubDetailsState, MYK9-1314); outsiders get undefined. Only the Authorize/Revoke MENU
   // items above stay site-admin-only.
   const badges: HeroBadge[] = [
-    ...(club.clubType
-      ? [
-          {
-            label: `${club.clubType.charAt(0).toUpperCase()}${club.clubType.slice(1)} Club`,
-            variant: 'default' as const,
-            icon: <Award className="h-3 w-3" />,
-          },
-        ]
-      : []),
     ...(isClubAuthorized === false
       ? [
           {
@@ -220,7 +206,6 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
         banner={banner}
         cover={logo}
         coverClassName="w-16"
-        eyebrow={foundedYear ? `Founded ${foundedYear}` : undefined}
         name={club.name}
         headingLevel={1}
         badges={badges}

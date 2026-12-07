@@ -64,4 +64,34 @@ describe('a status write never waits for the entries re-read (MYK9-1812)', () =>
     expect(result.current.error).toBe("Couldn't check in Moss. Try again.");
     expect(onRefreshEntries).toHaveBeenCalledTimes(1);
   });
+
+  it('resolves to the ids it stored, and a caller can word the notice for a whole class (MYK9-2829)', async () => {
+    h.updateReplicatedCheckInStatus.mockImplementation(async (id: string) => {
+      if (id === 'e-2') throw new Error('boom');
+      return null;
+    });
+    const { result } = renderHook(() => useCheckInDeskActions());
+
+    let stored: readonly string[] = [];
+    await act(async () => {
+      stored = await result.current.setStatus(
+        'Container Novice A',
+        ['e-1', 'e-2', 'e-3'],
+        'checked-in'
+      );
+    });
+    expect(stored).toEqual(['e-1', 'e-3']);
+    expect(result.current.error).toBe('Checked in 2 of 3 for Container Novice A.');
+
+    h.updateReplicatedCheckInStatus.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.setStatus(
+        'Container Novice A',
+        ['e-1', 'e-3'],
+        'checked-in',
+        'Checked in 2 dogs.'
+      );
+    });
+    expect(result.current.notice).toBe('Checked in 2 dogs.');
+  });
 });

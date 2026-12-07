@@ -19,15 +19,24 @@
 
 import { checkInStateLabel } from '@myk9/ui/check-in-words';
 import { ordinal } from './ordinal';
+import {
+  armbandOrderKey,
+  compareRunOrder,
+  notRunningStateOf,
+  PULLED_STATUSES,
+  WAITING_STATUSES,
+} from '../../../../../supabase/functions/_shared/runOrder';
 
 /**
- * Numeric key for ORDERING only: an entry with no armband sorts ahead of
- * numbered ones. Never a display value or an identity -- render with
+ * Numeric key for ORDERING by armband alone (an armband column sort): an entry
+ * with no armband sorts ahead of numbered ones. Run order is `compareByRunOrder`,
+ * which puts such a dog last. Never a display value or an identity -- render with
  * `formatArmband`, and compare entries by `id`. (Lives here, not in
  * utils/armband, because this module must stay free of runtime imports.)
  */
-export function armbandSortKey(armband: number | null | undefined): number {
-  return armband ?? 0;
+export function armbandSortKey(armband: number | string | null | undefined): number {
+  // The leading digits, so an issued `12A` sorts beside 12 rather than as NaN (MYK9-2800).
+  return armbandOrderKey(armband) ?? 0;
 }
 
 /**
@@ -40,6 +49,12 @@ export function armbandSortKey(armband: number | null | undefined): number {
 export interface RunQueueEntry {
   id: string;
   armband: number | null;
+  /**
+   * The armband as issued (`12A`), when the host has it. The comparator orders by it, so a
+   * suffixed armband sorts beside its number and after it, as on paper and the TV board; the
+   * numeric `armband` alone would read `12A` as 12 or NaN (MYK9-2630).
+   */
+  armbandLabel?: string | null | undefined;
   exhibitorOrder?: number | null | undefined;
   isScored?: boolean | undefined;
   status?: string | undefined;
@@ -52,72 +67,38 @@ export interface RunQueueEntry {
    * check-in status says. It keeps its run number and its accounting row.
    */
   awaitingApproval?: boolean | undefined;
+  /**
+   * The shared run-order row's verdict (`toRunOrderRow`, MYK9-2630): in the running line, waiting
+   * or in the ring. When a host sets it, the queue reads it and `inRing` instead of re-reading the
+   * `status` word, which is then for display only. Hosts that leave it unset keep the word rule.
+   */
+  inLine?: boolean | undefined;
 }
 
 export function isInRingEntry(entry: RunQueueEntry): boolean {
   if (entry.awaitingApproval) return false;
+  if (entry.inLine !== undefined) return entry.inLine && entry.inRing === true;
   return entry.inRing === true || entry.status === 'in-ring';
 }
-
-/**
- * Statuses that mean "still to run": an ALLOWLIST (MYK9-992, MYK9-996). Three
- * rounds of review each found one more status that had to be denied (completed,
- * then withdrawn); a denylist grows one finding at a time, so membership is
- * decided here instead and anything unlisted -- including a status added
- * tomorrow -- is OUT of the queue until someone chooses to add it.
- *
- * Both host adapters feed `status` from two axes: the check-in axis
- * (`CHECKIN_STATUSES` in @myk9/core) and the registration lifecycle
- * (`ENTRY_LIFECYCLE_STATUS_VALUES`). Every value of both is decided in
- * `runQueue.test.ts`'s status table. `in-ring` and `competing` stay listed
- * because the in-ring dog is a queue row that `pendingByRunOrder` drops
- * separately (INTENT above). Mirrored in
- * supabase/functions/push-trigger-run-proximity.
- */
-const WAITING_STATUSES: ReadonlySet<string> = new Set([
-  // check-in axis
-  'no-status',
-  'checked-in',
-  'at-gate',
-  'come-to-gate',
-  'conflict',
-  'in-ring',
-  // lifecycle axis (pre-show rows stay; the host's run-list predicate decides
-  // whether they are on the class at all)
-  'draft',
-  'submitted',
-  'paid',
-  'confirmed',
-  'scheduled',
-  'pending-payment',
-  'promotion-expired',
-  'move-up-requested',
-  'competing',
-]);
 
 /** Entries still due to run: unscored with a status that means "still to run" (or none yet). */
 export function isInQueue(entry: RunQueueEntry): boolean {
   if (entry.isScored || entry.awaitingApproval) return false;
+  if (entry.inLine !== undefined) return entry.inLine;
   return entry.status == null || WAITING_STATUSES.has(entry.status);
 }
 
 /**
- * Run-order comparator (mirrors the `run` sort: exhibitorOrder, armband fallback).
- *
- * Equal keys break by armband, then id (MYK9-995). Nothing stops two runnable
- * dogs sharing a run order (`entries_class_run_order_idx` is not unique, and
- * live data has a class that does), and a stable sort then followed replica
- * order, which is arbitrary per device. The server's place in line
- * (`get_my_entry_queue_places`) applies the same tie-break.
+ * Run-order comparator: the shared `compareRunOrder` (run order, armband fallback, then armband,
+ * label and id as tie-breaks; MYK9-995, MYK9-2630). A dog with neither run order nor armband
+ * sorts last. The server's place in line (`get_my_entry_queue_places`) is brought into line with
+ * it in MYK9-2631.
  */
 export function compareByRunOrder(a: RunQueueEntry, b: RunQueueEntry): number {
-  const byKey =
-    (a.exhibitorOrder || armbandSortKey(a.armband)) -
-    (b.exhibitorOrder || armbandSortKey(b.armband));
-  if (byKey !== 0) return byKey;
-  const byArmband = armbandSortKey(a.armband) - armbandSortKey(b.armband);
-  if (byArmband !== 0) return byArmband;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  return compareRunOrder(
+    { id: a.id, runOrder: a.exhibitorOrder, armband: a.armbandLabel ?? a.armband },
+    { id: b.id, runOrder: b.exhibitorOrder, armband: b.armbandLabel ?? b.armband }
+  );
 }
 
 /** The dog currently in the ring, or null. First match wins. */
@@ -144,12 +125,6 @@ export function nextPendingCandidates<T extends RunQueueEntry>(
   if (limit <= 0) return [];
   return pendingByRunOrder(entries).slice(0, limit);
 }
-
-/**
- * Statuses that read "Pulled": the secretary or exhibitor took the dog out. A dog that moved
- * class or was marked absent is a different act and reads its own word (MYK9-1940).
- */
-const PULLED_STATUSES: ReadonlySet<string> = new Set(['pulled', 'scratched']);
 
 /**
  * Where one entry stands in its class, for display (MYK9-992).
@@ -315,11 +290,10 @@ export function notRunningReasonOf(
   lifecycleStatus: string | null | undefined,
   checkInStatus: string | null | undefined
 ): NotRunningReason | undefined {
-  if (lifecycleStatus === 'withdrawn') return 'withdrawn';
-  if (lifecycleStatus === 'absent') return 'absent';
+  const state = notRunningStateOf({ entryStatus: lifecycleStatus, checkInStatus });
+  if (state === 'withdrawn' || state === 'absent') return state;
   if (lifecycleStatus === 'moved') return 'moved';
-  if (lifecycleStatus === 'scratched' || checkInStatus === 'pulled') return 'pulled';
-  return undefined;
+  return state === 'pulled' ? 'pulled' : undefined;
 }
 
 /** The word for a dog that is not running; the judge's list and the exhibitor's rows share it. */

@@ -12,15 +12,13 @@ import {
   ClassStatusChoices,
   ExpectedStartControl,
   STATUS_LABEL,
-  useClassStatusChange,
 } from './ClassOperationalControls';
+import type { ClassStatusValue } from '@myk9/core';
+import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
+import { scheduledClockValue } from './cockpitTime';
 import { SCORING_COPY } from './classScoringModel';
 import { expectedStartValue } from './focusedClassTiming';
-import type {
-  FocusedClassModel,
-  SecretaryCockpitClass,
-  SecretaryCockpitTrial,
-} from './secretaryCockpitTypes';
+import type { FocusedClassModel, SecretaryCockpitClass } from './secretaryCockpitTypes';
 
 function Field({
   label,
@@ -39,64 +37,52 @@ function Field({
   );
 }
 
-/** Status: the badge for everyone; a manager opens the choices (and their confirmations) from it. */
+/** Status: the badge for everyone; a manager opens the choices from it. A pick is a draft until Save Changes. */
 function StatusField({
   focused,
   canManageShow,
+  lifecycle,
+  onSelect,
 }: {
   focused: FocusedClassModel;
   canManageShow: boolean;
+  lifecycle: SecretaryCockpitClass['lifecycle'];
+  onSelect: (status: ClassStatusValue) => void;
 }) {
-  const unentered =
-    focused.progress.value === null
-      ? null
-      : Math.max(0, focused.progress.value.total - focused.progress.value.completed);
-  const status = useClassStatusChange({
-    classId: focused.id,
-    className: focused.name,
-    unenteredScoreCount: unentered,
-  });
-  const lifecycle = focused.lifecycle.value;
-  if (!canManageShow) return <ClassStatusBadge lifecycle={lifecycle} />;
+  if (!canManageShow) return <ClassStatusBadge lifecycle={lifecycle ?? null} />;
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild nativeButton>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={status.isSaving}
-            aria-label={`Status: ${lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown'}. Change status of ${focused.name}`}
-            className="h-11 gap-1.5 px-1.5"
-          >
-            <ClassStatusBadge lifecycle={lifecycle} />
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
-          <ClassStatusChoices
-            label={lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown'}
-            onSelect={status.update}
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {status.confirmDialog}
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild nativeButton>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`Status: ${lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown'}. Change status of ${focused.name}`}
+          className="h-11 gap-1.5 px-1.5"
+        >
+          <ClassStatusBadge lifecycle={lifecycle ?? null} />
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-64">
+        <ClassStatusChoices
+          label={lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown'}
+          onSelect={onSelect}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 function ExpectedStartField({
-  focused,
   sourceClass,
-  trial,
   timeZone,
   canManageShow,
+  draft,
 }: {
-  focused: FocusedClassModel;
   sourceClass: SecretaryCockpitClass;
-  trial: SecretaryCockpitTrial;
   timeZone: string;
   canManageShow: boolean;
+  draft: ClassShowDayDraftApi;
 }) {
   const [editing, setEditing] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -107,8 +93,14 @@ function ExpectedStartField({
     wasEditing.current = editing;
   }, [editing]);
   const scheduledStart = sourceClass.scheduledStart ?? null;
-  const revisedExpectedStart = sourceClass.revisedExpectedStart ?? null;
-  const effective = expectedStartValue(sourceClass, timeZone);
+  const scheduledValue = scheduledClockValue(scheduledStart);
+  const stored = expectedStartValue(sourceClass, timeZone);
+  const pick = draft.draft.expectedStart;
+  // The time as it will stand after Save Changes, so the field reads the draft.
+  const effective =
+    pick?.kind === 'set' ? pick.clockTime : pick?.kind === 'revert' ? scheduledValue : stored;
+  const revised =
+    pick?.kind === 'set' || (pick === undefined && Boolean(sourceClass.revisedExpectedStart));
   return (
     <div className="space-y-0.5">
       {canManageShow && !editing ? (
@@ -124,16 +116,21 @@ function ExpectedStartField({
         </button>
       ) : (
         <ExpectedStartControl
-          classId={focused.id}
-          scheduledStart={scheduledStart}
-          revisedExpectedStart={revisedExpectedStart}
-          trialDate={trial.date}
-          timeZone={timeZone}
+          effective={effective}
+          canRevert={revised}
           canManageShow={canManageShow}
+          onSet={clockTime =>
+            draft.setExpectedStart(clockTime === stored ? undefined : { kind: 'set', clockTime })
+          }
+          onRevert={() =>
+            draft.setExpectedStart(
+              sourceClass.revisedExpectedStart ? { kind: 'revert' } : undefined
+            )
+          }
           {...(canManageShow && { editing, onEditingChange: setEditing })}
         />
       )}
-      {revisedExpectedStart && scheduledStart && (
+      {revised && scheduledStart && (
         <div className="text-xs text-muted-foreground">Scheduled {scheduledStart}</div>
       )}
     </div>
@@ -142,17 +139,17 @@ function ExpectedStartField({
 
 /**
  * The focused class's settings, shown in Edit class opened from Show Desk (MYK9-2379; they sat in
- * the pinned header under Class settings before, MYK9-1867). A manager edits each in place:
- * status through the same confirmed change the Actions menu used, expected start through the
- * existing editor. The Judge, Scoring and Stewards stay the cockpit's own controls (MYK9-1323,
+ * the pinned header under Class settings before, MYK9-1867). A manager edits each in place, as a
+ * draft that Save Changes writes (MYK9-2805): status (confirmed at Save), expected start through
+ * the existing editor. The Judge, Scoring and Stewards stay the cockpit's own controls (MYK9-1323,
  * MYK9-1971, MYK9-2328). Actual timing is the checklist's Class started step. Everyone else sees the values.
  */
 export function FocusedClassFields({
   focused,
   sourceClass,
-  trial,
   timeZone,
   canManageShow,
+  draft,
   judgeControl,
   scoringControl,
   stewardControl,
@@ -160,9 +157,9 @@ export function FocusedClassFields({
 }: {
   focused: FocusedClassModel;
   sourceClass: SecretaryCockpitClass;
-  trial: SecretaryCockpitTrial;
   timeZone: string;
   canManageShow: boolean;
+  draft: ClassShowDayDraftApi;
   judgeControl?: ReactNode;
   scoringControl?: ReactNode;
   /** The class's ring jobs from the volunteer list (MYK9-2328). Managers only. */
@@ -174,17 +171,21 @@ export function FocusedClassFields({
     <>
       <dl className="flex flex-wrap items-start gap-x-6 gap-y-2">
         <Field label="Status">
-          <StatusField focused={focused} canManageShow={canManageShow} />
+          <StatusField
+            focused={focused}
+            canManageShow={canManageShow}
+            lifecycle={draft.effectiveLifecycle}
+            onSelect={status => draft.setStatus(status === draft.storedStatus ? undefined : status)}
+          />
         </Field>
         {judgeControl && <Field label="Judge">{judgeControl}</Field>}
         {scoringControl && <Field label={SCORING_COPY.fieldLabel}>{scoringControl}</Field>}
         <Field label="Expected start">
           <ExpectedStartField
-            focused={focused}
             sourceClass={sourceClass}
-            trial={trial}
             timeZone={timeZone}
             canManageShow={canManageShow}
+            draft={draft}
           />
         </Field>
         {stewardControl && (

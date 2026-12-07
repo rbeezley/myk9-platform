@@ -14,7 +14,7 @@ const server = vi.hoisted(() => ({
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     auth: {
-      getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: 'secretary-1' } } } }),
+      getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: 'user-test' } } } }),
     },
     from: () => ({
       select: (columns: string, options?: { head?: boolean }) => {

@@ -30,7 +30,7 @@ import { verifyShowsGone } from './showScopeProof';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { invalidateVenuePinIfLocationChanged } from '@/features/maps/invalidateVenuePin';
 import type { Database } from '@/types/supabase';
-import { withStoredDays, withTypedDays } from './showCalendarDays';
+import { entryWindowTimeColumns, withStoredDays, withTypedDays } from './showCalendarDays';
 import { rowToShow } from './showRowMapping';
 import { SHOW_USES_FIELD_COLUMNS, showUsesColumns, withShowUsesDefaults } from './showUsesColumns';
 import { holdOwnedSwitches } from './showUsesOwnership';
@@ -103,6 +103,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       status: mapShowStatusToDb(show.status),
       entry_open_date: show.entryOpenDate || null,
       entry_close_date: show.entryCloseDate || null,
+      ...entryWindowTimeColumns(show),
       pre_entry_fee: show.preEntryFee ?? null,
       day_of_show_fee: show.dayOfShowFee ?? null,
       ...(show.juniorHandlerFee !== undefined ? { junior_handler_fee: show.juniorHandlerFee } : {}),

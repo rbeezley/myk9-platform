@@ -4,6 +4,11 @@
 
 import type { Show } from '@/types/show-types';
 import { toLocalDateOnly } from '@/utils/date-format';
+import {
+  entryPickDay,
+  withoutUneditedEntryWindow,
+  type EntryWindowFields,
+} from '@/features/_shared/entryWindowPick';
 import type { ShowInput } from '@/store/showStore';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
@@ -23,6 +28,9 @@ export interface WizardShowData {
   clubId: string;
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` as typed in the entry-period picker (MYK9-2679). */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: number;
   dayOfShowFee: number;
   juniorHandlerFee?: number | undefined;
@@ -194,6 +202,27 @@ export function createClassDataFromWizard(
 }
 
 /**
+ * What an edit-mode save writes over the existing show. Never `status`: the Review buttons carry
+ * a CREATE-time status ("Add Trials (Unpublished)") that would silently unpublish a live show.
+ * Never `style`: the draft does not carry it, so the backfilled default would reset the club's
+ * premium style. Never `onlineEntriesEnabled` (MYK9-979): RPC-owned and always on (MYK9-2164).
+ * The entry window only where the secretary changed it from `entryWindowAsOpened` (MYK9-2679),
+ * so an opening another device moved before this Save is not written back.
+ */
+export function wizardEditShowUpdates(
+  show: Show,
+  entryWindowAsOpened: EntryWindowFields | null
+): Omit<ShowInput, 'status' | 'style' | 'onlineEntriesEnabled'> {
+  const {
+    status: _status,
+    style: _style,
+    onlineEntriesEnabled: _onlineEntries,
+    ...updates
+  } = showToShowInput(show);
+  return withoutUneditedEntryWindow(updates, entryWindowAsOpened);
+}
+
+/**
  * Convert a Show object to ShowInput format
  */
 export function showToShowInput(show: Show): ShowInput {
@@ -210,8 +239,11 @@ export function showToShowInput(show: Show): ShowInput {
     status: show.status,
     events: show.events,
     source: show.source,
-    entryOpenDate: toLocalDateOnly(show.entryOpenDate),
-    entryCloseDate: toLocalDateOnly(show.entryCloseDate),
+    // MYK9-2679: the days as picked, never derived from a converted Date.
+    entryOpenDate: entryPickDay(show.entryOpenDate) ?? '',
+    entryCloseDate: entryPickDay(show.entryCloseDate) ?? '',
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee,
     dayOfShowFee: show.dayOfShowFee,
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
@@ -293,6 +325,8 @@ export function transformWizardDataToShow(
     source: 'myK9Show' as const,
     entryOpenDate: show.entryOpenDate,
     entryCloseDate: show.entryCloseDate,
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee.toString(),
     dayOfShowFee: show.dayOfShowFee.toString(),
     ...(juniorHandlerFee !== undefined ? { juniorHandlerFee: String(juniorHandlerFee) } : {}),

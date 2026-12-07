@@ -141,8 +141,20 @@ describe('requirementFactsFromShow venue (MYK9-2245)', () => {
       committee: [],
     }).venue;
 
-  it('is empty only when the location is blank', () => {
+  it('is empty only when the show has no venue at all', () => {
     expect(venueOf({ location: '  ' })).toBe('');
     expect(venueOf({})).toBe('Hall');
+  });
+
+  it('counts a venue held in the address columns, as the server prints it (MYK9-2635)', () => {
+    expect(
+      venueOf({
+        location: '',
+        venueName: 'Expo Hall',
+        city: 'Tulsa',
+        state: 'OK',
+        zipCode: '74101',
+      })
+    ).toBe('Expo Hall, Tulsa, OK 74101');
   });
 });

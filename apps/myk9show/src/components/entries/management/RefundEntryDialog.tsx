@@ -46,6 +46,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'The policy recorded at payment is not available. Enter the refund amount manually.',
   policy_snapshot_manual_review:
     'This policy needs manual review. Enter the refund amount before issuing the refund.',
+  withdrawn_entry_mismatch:
+    'This withdrawal could not be matched to the entry that was paid. Enter the refund amount manually.',
   money_operation_in_progress:
     'Another payout or refund is already running for this show. Try again in a moment.',
   money_lock_failed: 'We could not safely reserve this refund. Try again in a moment.',
@@ -161,10 +163,12 @@ export function RefundEntryDialog({
   // Suggested refund from the policy snapshotted at payment (Phase 3b) — advisory.
   // The snapshot lives on the row that holds the payment, the same row the
   // refund is issued against; a moved-up destination's snapshot is NULL (MYK9-2348).
+  // The withdrawal is stamped on the row the secretary opened (MYK9-2441).
   const { data: suggestion, isLoading: suggestionLoading } = useWithdrawalRefundSuggestion(
     entry?.moneyRootEntryId ?? entry?.id,
     feeCents,
-    open
+    open,
+    entry?.id
   );
   const prefilledRef = useRef(false);
 
@@ -286,6 +290,11 @@ export function RefundEntryDialog({
           amount_cents: amountCents,
           notes: notes.trim() || undefined,
           ...(usePolicySnapshot ? { use_policy_snapshot: true } : {}),
+          // MYK9-2441: the row whose withdrawal judged the suggestion; the server
+          // checks it descends from entry_id before reading its withdrawn_at.
+          ...(usePolicySnapshot && entry.moneyRootEntryId && entry.moneyRootEntryId !== entry.id
+            ? { withdrawn_entry_id: entry.id }
+            : {}),
         },
         // Sent as the account that just confirmed, never whoever is signed in by now.
         ...stepUpAuthHeaders(reauth.accessToken),

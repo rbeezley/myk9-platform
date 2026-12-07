@@ -18,7 +18,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./src/test/setup.ts', './src/test/untrackedMigrationsSetup.ts'],
     env: {
       VITE_SUPABASE_URL: 'https://test.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'eyJ0ZXN0IjoidGVzdCJ9.test-anon-key',
@@ -32,6 +32,7 @@ export default defineConfig({
       'api/*.test.ts',
       // Pure (Deno-free) helper modules colocated with edge functions
       'supabase/functions/_shared/*.test.ts',
+      'supabase/functions/_shared/http/*.test.ts',
       // MYK9-2170: the payout run's per-show flow with the transfer calls observed.
       'supabase/functions/cron-process-payouts/*.test.ts',
       // MYK9-2344: the plan-upgrade ownership check, scoped by Stripe mode.
@@ -50,11 +51,15 @@ export default defineConfig({
       '../../supabase/functions/_shared/showEveNudge.test.ts',
       '../../supabase/functions/_shared/roleValidity.test.ts',
       '../../supabase/functions/_shared/roleValidityCoverage.test.ts',
+      // MYK9-2633: the one show rule the four send functions ask.
+      '../../supabase/functions/_shared/showStaffAuthz.test.ts',
       '../../supabase/functions/_shared/userRolePerson.test.ts',
       // MYK9-1208: the root-tree copy of the step-up helper must match the app-tree copy.
       '../../supabase/functions/_shared/stepUpReauthParity.test.ts',
       // MYK9-1999: the judge and street address helper, and its parity with the app-tree copy.
       '../../supabase/functions/_shared/exhibitorEmailDetails.test.ts',
+      // MYK9-2635: the show's public facts.
+      '../../supabase/functions/_shared/showPublicFacts.test.ts',
       '../../supabase/functions/_shared/brandedEmail.test.ts',
       '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',
@@ -97,9 +102,15 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
+      // MYK9-2802: where a reply to an exhibitor email goes.
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-replyTo.test.ts',
+      '../../supabase/functions/_shared/secretaryReplyTo.test.ts',
+      '../../supabase/functions/_shared/resolveSecretaryEmail.test.ts',
+      '../../supabase/functions/_shared/resolveSecretaryName.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/push-trigger-support-message/supportEmail.test.ts',
+      '../../supabase/functions/push-trigger-support-message/supportPushTitle.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
       '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
       '../../supabase/functions/_shared/exhibitorRecipient.test.ts',

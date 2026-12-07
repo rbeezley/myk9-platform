@@ -1,6 +1,7 @@
 import { livePremiumClasses, livePremiumTrials, storedStartMinutes } from './liveTrials.ts';
 import type { PremiumNarratives } from './publishedNarratives.ts';
 import { comparePacketClassProgression } from '../_shared/trialPacket/renderer/packetClassOrder.ts';
+import { publicVenueLines } from '../_shared/showPublicFacts.ts';
 
 /**
  * MYK9-2055: "Show Hours" and "Trial Information" are built from the show's facts (dates, trials,
@@ -36,8 +37,10 @@ export interface NarrativeShowRow {
   end_date?: string | null;
   location?: string | null;
   venue_name?: string | null;
+  address?: string | null;
   city?: string | null;
   state?: string | null;
+  zip_code?: string | null;
   trials?: readonly NarrativeTrialRow[] | null;
 }
 
@@ -79,10 +82,9 @@ function clean(value: string | null | undefined): string {
   return (value ?? '').trim();
 }
 
+/** The venue on one line by the shared rule (MYK9-2635); '' when unknown, so no sentence says "at". */
 function venueText(show: NarrativeShowRow): string {
-  const place = [clean(show.city), clean(show.state)].filter(Boolean).join(', ');
-  const venueName = clean(show.venue_name) || clean(show.location);
-  return [venueName, place].filter(Boolean).join(', ');
+  return publicVenueLines(show).join(', ');
 }
 
 function trialLabel(trial: NarrativeTrialRow): string {

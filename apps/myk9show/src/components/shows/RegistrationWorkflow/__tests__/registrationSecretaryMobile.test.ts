@@ -11,19 +11,9 @@ import path from 'node:path';
 const dir = path.join(__dirname, '..');
 const read = (rel: string) => readFileSync(path.join(dir, rel), 'utf8');
 
-const secretaryPayment = read('PaymentStep/SecretaryPaymentManagement.tsx');
 const enhancedDog = read('DogSelectionStepEnhanced.tsx');
 const dogSearch = read('DogSearchInterface.tsx');
 const dogSearchFilters = read('DogSearchFilters.tsx');
-
-describe('secretary surfaces — dark-mode + grid-stacking guards', () => {
-  it('SecretaryPaymentManagement uses theme tokens and stacks its actions on mobile', () => {
-    expect(secretaryPayment).not.toContain('text-gray-600');
-    expect(secretaryPayment).not.toContain('bg-gray-50');
-    // MYK9-1822: one card, no tabs; the action grid stacks on mobile
-    expect(secretaryPayment).toContain('grid-cols-1 gap-3 sm:grid-cols-2');
-  });
-});
 
 describe('secretary surfaces — a11y + responsive guards', () => {
   it('the dense dog table scrolls horizontally instead of crushing columns', () => {

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSendLifecycleEmailHandler } from './lifecycle-email-handler';
 import { baseTables, makeSupabase, readyJob } from './lifecycle-email-handler.testUtils';
+import { SHOW_RULE_CASES, showRuleClient } from '../_shared/testing/showStaffRule';
 
 describe('send-lifecycle-email handler', () => {
   it('denies callers without a show role before Resend is called', async () => {
-    const { supabase } = makeSupabase(baseTables({ user_roles: [] }));
+    const { supabase } = makeSupabase(baseTables());
     const fetch = vi.fn();
     const handler = createSendLifecycleEmailHandler({
       fetch: fetch as unknown as typeof globalThis.fetch,
@@ -15,6 +16,7 @@ describe('send-lifecycle-email handler', () => {
       handler({
         body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
         user: { id: 'user-1' },
+        callerClient: showRuleClient(false),
         supabase,
       })
     ).rejects.toThrow('Forbidden: show official role required');
@@ -33,6 +35,7 @@ describe('send-lifecycle-email handler', () => {
       handler({
         body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toThrow('Email service not configured');
@@ -60,6 +63,7 @@ describe('send-lifecycle-email handler', () => {
         secretary_note: 'Reviewed note',
       },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -117,6 +121,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -152,6 +157,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -200,6 +206,7 @@ describe('send-lifecycle-email handler', () => {
         subject: 'Reviewed subject',
       },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -240,6 +247,7 @@ describe('send-lifecycle-email handler', () => {
         idempotency_key: 'idem-ready',
       },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -287,6 +295,7 @@ describe('send-lifecycle-email handler', () => {
           idempotency_key: 'idem-mismatch',
         },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toThrow('Lifecycle email enrollment does not match this entry');
@@ -318,6 +327,7 @@ describe('send-lifecycle-email handler', () => {
         correction_for_job_id: 'job-original',
       },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -359,6 +369,7 @@ describe('send-lifecycle-email handler', () => {
           idempotency_key: 'duplicate',
         },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toThrow('Lifecycle email is already saved for review');
@@ -386,6 +397,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1', 'job-2'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -413,6 +425,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-sent', 'job-failed'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -453,6 +466,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-failed'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -507,6 +521,7 @@ describe('send-lifecycle-email handler', () => {
     const result = await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1', 'job-2'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -563,6 +578,7 @@ describe('send-lifecycle-email handler', () => {
         body: 'The venue has changed. Please read the attached notice.',
       },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -573,5 +589,56 @@ describe('send-lifecycle-email handler', () => {
       'The venue has changed. Please read the attached notice.',
       'The venue has changed. Please read the attached notice.',
     ]);
+  });
+});
+
+// MYK9-2633: the handler asks the server's show rule about the payload's show and obeys it.
+describe("send-lifecycle-email asks the server's show rule", () => {
+  it.each(SHOW_RULE_CASES)('$who (allowed: $allowed)', async ({ allowed }) => {
+    const { supabase } = makeSupabase(baseTables());
+    const callerClient = showRuleClient(allowed);
+    const handler = createSendLifecycleEmailHandler({
+      fetch: vi.fn() as unknown as typeof globalThis.fetch,
+      resendApiKey: 'resend-key',
+    });
+
+    const result = handler({
+      body: { action: 'preview', show_id: 'show-1', job_ids: ['job-1'] },
+      user: { id: 'caller' },
+      callerClient,
+      supabase,
+    });
+
+    if (allowed) {
+      await expect(result).resolves.toBeDefined();
+    } else {
+      await expect(result).rejects.toMatchObject({
+        status: 403,
+        message: 'Forbidden: show official role required',
+      });
+    }
+    expect(callerClient.calls).toEqual([
+      { fn: 'can_manage_show', args: { check_show_id: 'show-1' } },
+    ]);
+  });
+
+  it('fails closed when the show rule cannot be checked', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { supabase } = makeSupabase(baseTables());
+    const fetch = vi.fn();
+    const handler = createSendLifecycleEmailHandler({
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      resendApiKey: 'resend-key',
+    });
+    await expect(
+      handler({
+        body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
+        user: { id: 'secretary-1' },
+        callerClient: showRuleClient({ error: { message: 'down' } }),
+        supabase,
+      })
+    ).rejects.toMatchObject({ status: 500, message: 'Failed to verify sender role' });
+    expect(fetch).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

@@ -101,6 +101,8 @@ export interface ShowMapEntryDisplay {
   elementTimeSeconds?: number | undefined;
   totalFaults?: number | undefined;
   finalPlacement?: number | undefined;
+  /** `placement_tie`: `'unresolved'` while a ribbon tie has no recorded coin flip (MYK9-2803). */
+  placementTie?: string | undefined;
 }
 
 export interface ShowMapDogEntryDisplay {
@@ -135,6 +137,8 @@ export interface ShowMapClassInput {
   judgeId?: string | undefined;
   /** MYK9-1030: when the judge's end-of-day sign-off was recorded for this class. */
   judgeSignedOffAt?: string | null | undefined;
+  /** `classes.results_released_at`: when the class was posted (MYK9-2763). */
+  resultsReleasedAt?: string | null | undefined;
   /** `classes.scores_on_paper` (MYK9-1969): true = paper, false = phone, null = follows the show. */
   scoresOnPaper?: boolean | null | undefined;
   time?: string | undefined;

@@ -12,6 +12,7 @@ export const PAGE_KINDS = [
   'score_stuck',
   'short_download',
   'support_ticket',
+  'payout_waiting',
   'test',
 ] as const;
 
@@ -27,6 +28,7 @@ const KIND_TEXT: Record<PageKind, string> = {
   score_stuck: 'A score is not saving',
   short_download: 'A device is missing show data',
   support_ticket: 'A show-day help request is waiting',
+  payout_waiting: 'A payout is waiting for your approval',
   test: 'Test alert',
 };
 
@@ -73,11 +75,26 @@ export function buildPagePayload(input: {
   }
 
   const what = isPageKind(input.kind) ? KIND_TEXT[input.kind] : 'Something needs a look';
-  const show = input.showName?.trim() ? ` at ${shortShowName(input.showName)}` : '';
+  const show = input.showName?.trim() ? ` for ${shortShowName(input.showName)}` : '';
+  const at = input.showName?.trim() ? ` at ${shortShowName(input.showName)}` : '';
+  if (input.kind === 'payout_waiting') {
+    // MYK9-2847: a daily reminder, not an emergency, so it reads as one and opens Payouts.
+    // Each day's page is its own operator_alerts row, so the tag (the row id) is new each
+    // day: one tag for every day would replace yesterday's notification without a sound.
+    return {
+      title: 'myK9Show reminder',
+      body: `${what}${show}. Open myK9Show.`,
+      data: {
+        type: 'operator_page',
+        messageId: `operator-page-${input.id}`,
+        actionUrl: '/admin/payouts',
+      },
+    };
+  }
   const reminder = input.mode === 'reminder';
   return {
     title: reminder ? 'myK9Show alert, still open' : 'myK9Show alert',
-    body: `${what}${show}. Open myK9Show.`,
+    body: `${what}${at}. Open myK9Show.`,
     data: {
       type: 'operator_page',
       messageId: reminder ? `operator-page-${input.id}-reminder` : `operator-page-${input.id}`,

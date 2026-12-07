@@ -139,8 +139,6 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
           logo: clubData.logo || '',
           coverImage: clubData.coverImage || '',
           accentColor: clubData.accentColor || '',
-          founded: clubData.founded instanceof Date ? clubData.founded : undefined,
-          clubType: clubData.clubType,
           upcomingShows: [],
           pastShows: [],
         };

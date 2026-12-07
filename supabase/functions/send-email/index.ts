@@ -1,14 +1,22 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertSendEmailAuthorization, assertSendEmailRateLimit } from './authz.ts';
 import { resolveDerivedRecipient } from './recipientResolution.ts';
-import { generateEntryDecisionEmail, type EntryDecisionData } from './entryDecisionEmail.ts';
+import { buildEntryDecisionEmail, type EntryDecisionData } from './entryDecisionEmail.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent } from '../_shared/emailLogContent.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
+
+import { resolveSecretaryName, type SecretaryNameClient } from '../_shared/resolveSecretaryName.ts';
 
 // Email sender configuration
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
@@ -17,7 +25,7 @@ type EmailData = EntryDecisionData;
 
 handle<EmailData>(
   { auth: 'jwt', origins: MYK9SHOW_ORIGINS },
-  async ({ body: data, user, supabase }) => {
+  async ({ req, body: data, user, supabase }) => {
     // Check for API key
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
     if (!resendApiKey) {
@@ -35,7 +43,12 @@ handle<EmailData>(
     }
 
     await assertSendEmailRateLimit({ supabase, userId: user.id });
-    const authzResult = await assertSendEmailAuthorization({ supabase, user, data });
+    const authzResult = await assertSendEmailAuthorization({
+      supabase,
+      callerClient: createCallerClient(req),
+      user,
+      data,
+    });
 
     // Generate email content based on type
     let subject: string;
@@ -43,8 +56,20 @@ handle<EmailData>(
 
     switch (data.type) {
       case 'entry_decision':
-        subject = `Entry Decisions - ${data.showName}`;
-        html = generateEntryDecisionEmail(data);
+        if (!authzResult || authzResult.type !== 'entry_decision') {
+          throw new HttpError(500, 'Failed to resolve email recipient');
+        }
+        // MYK9-2801: the show, its dates and the secretary's name come from the server.
+        ({ subject, html } = buildEntryDecisionEmail(data, {
+          name: authzResult.registration.show.name,
+          startDate: authzResult.registration.show.startDate,
+          endDate: authzResult.registration.show.endDate,
+          secretaryName: await resolveSecretaryName(
+            supabase as unknown as SecretaryNameClient,
+            authzResult.registration.show.id,
+            user.id
+          ),
+        }));
         break;
 
       default:
@@ -90,6 +115,14 @@ handle<EmailData>(
       subject,
       html,
       ...(cc ? { cc } : {}),
+      // MYK9-2802: a reply goes to the show's secretary, resolved from the show, not the body.
+      ...secretaryReplyTo(
+        await resolveSecretaryEmail(
+          supabase as unknown as SecretaryLookupClient,
+          authzResult.registration.show.id,
+          authzResult.registration.show.secretaryEmail
+        )
+      ),
     };
 
     // Send email via Resend

@@ -43,8 +43,8 @@ describe('run queue and placement model agree on who is waiting', () => {
     expect(buildClassPlacement(rows, []).model.waiting.map(r => r.id)).toEqual(['x', 'ref']);
   });
 
-  // MYK9-2391: a Pending (not yet approved) entry holds a run number but is not in line. The
-  // queue leaves it out; the placement model is deliberately unchanged and still places it.
+  // MYK9-2391, MYK9-2783: a Pending (not yet approved) entry holds a run number but is not in
+  // line. The queue and the placement model both leave it out, and the dogs around it agree.
   it.each(['pending', 'submitted', 'draft', 'paid', 'promotion-expired'])(
     'a %s entry between two running dogs is not in the queue, and the dogs around it still agree',
     entryStatus => {
@@ -77,10 +77,11 @@ describe('run queue and placement model agree on who is waiting', () => {
       expect(pendingReplicatedByRunOrder(rows).map(r => r.id)).toEqual(['a', 'b']);
       expect(nextPendingReplicated(rows, 1).map(r => r.id)).toEqual(['a']);
       expect(remainingReplicated(rows)).toBe(2);
-      // Placement keeps the Pending dog, in run order, with its own run number.
-      const waiting = buildClassPlacement(rows, []).model.waiting;
-      expect(waiting.map(r => r.id)).toEqual(['p', 'a', 'b']);
-      expect(waiting.find(r => r.id === 'p')?.runOrder).toBe(1);
+      const model = buildClassPlacement(rows, []).model;
+      expect(model.waiting.map(r => r.id)).toEqual(
+        pendingReplicatedByRunOrder(rows).map(r => r.id)
+      );
+      expect(model.inRing.concat(model.finished).map(r => r.id)).not.toContain('p');
     }
   );
 

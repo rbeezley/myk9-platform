@@ -20,6 +20,7 @@
 // - Each payout waiting for approval reminds the operator once a day, after
 //   the shows are worked, until it is approved or held (MYK9-2182,
 //   approvalReminders.ts). A reminder that could not be sent is counted and alerted.
+//   Each also pages every site admin's phone, at most once a day (MYK9-2847).
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
@@ -36,6 +37,8 @@ import { refuseUnknownKeyMode } from './payoutAlerts.ts';
 import type { PayoutAlertOptions } from './payoutTypes.ts';
 import { remindAwaitingApprovals, reportReminderFailures } from './approvalReminders.ts';
 import { createReminderStore } from './approvalReminderStore.ts';
+import { secretMatches } from '../_shared/http/secretMatches.ts';
+import { isScheduledRun, recordRunFinished, recordRunStarted } from './payoutRunRecord.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -82,37 +85,46 @@ function clubNoticeDeps(clubId: string, contactEmail: string | null | undefined)
 // staying insufficient for days) updates nothing on re-runs instead of
 // inserting a fresh unresolved row every day.
 function alertAdmin(subject: string, html: string, opts: PayoutAlertOptions = {}) {
-  return sharedAlertAdmin(subject, html, {
+  const base = {
     source: 'cron-process-payouts',
     dedupeKey: opts.dedupeKey,
     severity: opts.severity,
-  });
+  };
+  // MYK9-1960: an urgent alert keeps its page fields, so the trigger pages the phones.
+  return sharedAlertAdmin(
+    subject,
+    html,
+    opts.urgent
+      ? { ...base, urgent: true, pageKind: opts.pageKind, pageShowId: opts.pageShowId }
+      : base
+  );
 }
 
 // Constant-time secret check: hash both sides so the comparison cost is
 // independent of how many leading bytes match (SA-002).
-async function secretMatches(provided: string | null): Promise<boolean> {
-  if (!provided) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(provided)),
-    crypto.subtle.digest('SHA-256', enc.encode(cronSecret)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
-
 Deno.serve(async req => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
-  if (!(await secretMatches(req.headers.get('x-function-secret')))) {
+  if (!(await secretMatches(req.headers.get('x-function-secret'), cronSecret))) {
     return new Response('Forbidden', { status: 403 });
   }
 
+  // MYK9-2845: the health board reads the scheduled run's start and finish back.
+  const startedAt = isScheduledRun(req) ? await recordRunStarted(supabase) : null;
+  let response: Response;
+  try {
+    response = await runPayouts();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('cron-process-payouts error:', message);
+    response = Response.json({ error: message }, { status: 500 });
+  }
+  await recordRunFinished(supabase, startedAt, response);
+  return response;
+});
+
+async function runPayouts(): Promise<Response> {
   const summary = {
     eligible_shows: 0,
     completed: 0,
@@ -139,6 +151,9 @@ Deno.serve(async req => {
     // MYK9-2182: daily reminders for payouts waiting for approval.
     approval_reminders: 0,
     approval_reminder_errors: 0,
+    // MYK9-2847: phone pages queued for them, and pages that could not be queued.
+    approval_reminder_pages: 0,
+    approval_reminder_page_errors: 0,
   };
 
   if ((await refuseUnknownKeyMode({ alertAdmin }, stripeMode)) || !stripeSecret) {
@@ -195,6 +210,8 @@ Deno.serve(async req => {
     const reminders = await remindAwaitingApprovals(reminderDeps, Date.now());
     summary.approval_reminders = reminders.reminded;
     summary.approval_reminder_errors = reminders.failed + (reminders.listFailed ? 1 : 0);
+    summary.approval_reminder_pages = reminders.paged;
+    summary.approval_reminder_page_errors = reminders.pageFailed;
     if (reminders.deferred) {
       console.log('Payout approval reminders: batch limit reached; the rest go out next run');
     }
@@ -211,4 +228,4 @@ Deno.serve(async req => {
     console.error('cron-process-payouts error:', message);
     return Response.json({ error: message, ...summary }, { status: 500 });
   }
-});
+}

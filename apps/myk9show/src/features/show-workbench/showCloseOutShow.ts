@@ -4,7 +4,14 @@ import {
   type ScoreChangeRead,
   type WhatIsLeftInput,
 } from '@/features/show-closeout/whatIsLeft';
-import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
+import {
+  RELEASE_FAILED_TEXT,
+  RELEASE_LOADING_TEXT,
+  type CloseConcern,
+} from '@/features/show-closeout/closeConcerns';
+import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
+import { resultsRowToLeftClass } from '@/features/show-closeout/fromResultsRows';
+import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { closedOpenLinesFrom, type ClosedOpenLine } from './showCloseNotes';
 import type { ShowDayReconciliationEntry } from './showDayReconciliationSummary';
 import type { ShowIncidentSummary } from './showIncidents';
@@ -28,8 +35,6 @@ export interface CloseoutClassSummary {
   status?: string | null;
   entryCount?: number | null;
   scoredCount?: number | null;
-  /** Entries never accepted. Not scoring work, but still unresolved at close. */
-  pendingCount?: number | null;
 }
 
 export interface ResultSubmissionSummary {
@@ -56,6 +61,17 @@ export interface CloseoutReadinessInput {
   flaggedPulls?: WhatIsLeftInput['flaggedPulls'];
   /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). Absent: not listed. */
   paymentDue?: WhatIsLeftInput['paymentDue'];
+  /**
+   * The Results tab's rows (`useResultsTabData`): the release facts (posted, printed, judge's
+   * initials) the Finish list reads, so the close step lists the same lines (MYK9-2810). Absent:
+   * those lines are not checked.
+   */
+  resultsRows?: readonly ResultsClassRow[] | undefined;
+  /**
+   * The rows' combined read state. Anything but `ready` (absent counts as ready) means the rows
+   * are not evidence of anything: the release lines read unknown, never "nothing left".
+   */
+  resultsState?: ResultsTabReadState | undefined;
 }
 
 export interface CloseoutReadiness {
@@ -80,15 +96,28 @@ export function isShowClosedOut(status: string | null | undefined): boolean {
 export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutReadiness {
   // The concerns are the one calculation's, so this step cannot count a show differently from
   // the screens that count the same classes (MYK9-1945).
+  const releaseRead = input.resultsState ?? 'ready';
+  const rows = releaseRead === 'ready' ? (input.resultsRows ?? []) : [];
+  // A class the Finish list has a row for is mapped by the Finish list's own mapping, so the lines
+  // and counts are its by construction (MYK9-2810). A row can be "ready" and still not know a fact
+  // (no release record, print history unreadable): the counts stay the Finish list's and one
+  // `release-unknown` concern says they may be incomplete.
+  const rowById = new Map(rows.map(row => [row.id, row] as const));
+  const releaseFactsUnknown = rows.some(
+    row => row.phase === 'release-unknown' || row.paperworkAvailable === false
+  );
   const left = calculateWhatIsLeft({
-    classes: input.classes.map(cls => ({
-      id: cls.id,
-      trialId: cls.trialId,
-      status: cls.status,
-      expectedCount: cls.entryCount == null ? null : Number(cls.entryCount),
-      scoredCount: cls.scoredCount == null ? null : Number(cls.scoredCount),
-      pendingCount: cls.pendingCount,
-    })),
+    classes: input.classes.map(cls => {
+      const row = rowById.get(cls.id);
+      if (row) return resultsRowToLeftClass(row);
+      return {
+        id: cls.id,
+        trialId: cls.trialId,
+        status: cls.status,
+        expectedCount: cls.entryCount == null ? null : Number(cls.entryCount),
+        scoredCount: cls.scoredCount == null ? null : Number(cls.scoredCount),
+      };
+    }),
     trials: input.trials ?? [],
     entries: input.entries,
     incidents: input.incidents,
@@ -97,11 +126,25 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
     flaggedPulls: input.flaggedPulls,
     paymentDue: input.paymentDue,
   });
+  // Same shape as the flagged-pull and payment lines: a read that has not produced data lists
+  // its own "checking" or "could not check" concern and is recorded with no count (MYK9-2810).
+  const unknownText =
+    releaseRead === 'ready' && !releaseFactsUnknown
+      ? null
+      : releaseRead === 'loading'
+        ? RELEASE_LOADING_TEXT
+        : RELEASE_FAILED_TEXT;
+  const concernItems = unknownText
+    ? [...left.concernItems, { kind: 'release-unknown' as const, text: unknownText }]
+    : left.concernItems;
   return {
-    concerns: [...left.concerns],
-    concernItems: left.concernItems,
-    hasConcerns: left.concerns.length > 0,
-    openLines: closedOpenLinesFrom(left.lines),
+    concerns: unknownText ? [...left.concerns, unknownText] : [...left.concerns],
+    concernItems,
+    hasConcerns: concernItems.length > 0,
+    openLines: [
+      ...closedOpenLinesFrom(left.lines),
+      ...(unknownText ? [{ key: 'release-unknown', count: null }] : []),
+    ],
   };
 }
 

@@ -1,4 +1,4 @@
-import { formatVenueLines } from '../_shared/exhibitorEmailDetails.ts';
+import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { myShowsEntriesUrl } from './lifecycle-email-shared.ts';
 
 /**
@@ -18,6 +18,8 @@ export interface ShowChangedShow {
   name: string | null;
   status: string | null;
   deleted_at?: string | null;
+  /** Where an exhibitor's reply goes (MYK9-2802). */
+  secretary_email?: string | null;
   venue_name: string | null;
   /** The address the show wizard saves; the separate columns are the fallback. */
   location?: string | null;
@@ -90,7 +92,7 @@ export function renderShowChangedEmail(args: {
   const showName = clean(args.show.name) || 'your show';
   const firstName = clean(args.recipientName).split(/\s+/)[0] || 'there';
   const dates = dateLines(args.show);
-  const venue = formatVenueLines(args.show);
+  const venue = showPublicFacts(args.show, null).venue;
 
   const sections = [
     `Hi ${firstName},`,
@@ -98,7 +100,7 @@ export function renderShowChangedEmail(args: {
   ];
   if (dates.length > 0)
     sections.push(`${dates.length === 1 ? 'Date' : 'Dates'}:\n${dates.join('\n')}`);
-  if (venue) sections.push(`Venue:\n${venue}`);
+  sections.push(`Venue:\n${venue}`);
   sections.push(
     `Your entries: ${myShowsEntriesUrl(args.show.id)}`,
     'Please contact the show secretary with questions.'

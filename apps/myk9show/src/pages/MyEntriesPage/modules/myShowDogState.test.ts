@@ -248,6 +248,14 @@ describe('deriveDogChip', () => {
     return deriveDogChip(dog, { ...ctx, isShowCancelled: group.isShowCancelled });
   }
 
+  it('says an open wait-list offer needs payment, not that it is under review (MYK9-2816)', () => {
+    const chip = chipFor(
+      [makeClass({ entryStatus: EntryStatus.PENDING, isOpenWaitlistOffer: true })],
+      { entryStatus: EntryStatus.PENDING }
+    );
+    expect(chip).toEqual({ kind: 'status', label: 'Payment needed', status: 'pending' });
+  });
+
   it('reports a cancelled show above everything else', () => {
     expect(chipFor([makeClass({ checkInStatus: 'in-ring' })], { isShowCancelled: true })).toEqual({
       kind: 'cancelled',
@@ -340,6 +348,24 @@ describe('deriveDogChip', () => {
       chipFor([
         makeClass({ id: 'c1', resultStatus: 'absent' }),
         makeClass({ id: 'c2', classId: 'class-2', resultStatus: 'absent' }),
+      ])
+    ).toEqual({ kind: 'absent', label: 'Absent', status: 'absent' });
+  });
+
+  it('reports withdrawn, not absent, when every run is a WD result (MYK9-2770)', () => {
+    expect(
+      chipFor([
+        makeClass({ id: 'c1', resultStatus: 'withdrawn' }),
+        makeClass({ id: 'c2', classId: 'class-2', resultStatus: 'withdrawn' }),
+      ])
+    ).toMatchObject({ kind: 'status', label: 'Withdrawn' });
+  });
+
+  it('keeps Absent for a mix of absent and WD runs (MYK9-2770)', () => {
+    expect(
+      chipFor([
+        makeClass({ id: 'c1', resultStatus: 'absent' }),
+        makeClass({ id: 'c2', classId: 'class-2', resultStatus: 'withdrawn' }),
       ])
     ).toEqual({ kind: 'absent', label: 'Absent', status: 'absent' });
   });

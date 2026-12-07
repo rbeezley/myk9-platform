@@ -71,7 +71,6 @@ function renderActions(entries: EntryManagementEntry[]) {
       entries,
       setEntries: vi.fn(),
       selectedShowId: 'show-1',
-      selectedShow: { id: 'show-1', name: 'Fall Trial', start_date: '2026-12-05' },
       showTimeZone: 'America/Chicago',
       setError: vi.fn(),
       user: { id: 'secretary-1' },

@@ -51,7 +51,7 @@ export function isPullBlockedByResult(entry: {
 
 /** The plain note shown in place of Pull for a dog that already has a result. */
 export function pullBlockedByResultNote(dogName: string, className: string): string {
-  return `${dogName} already has a result in ${className}, so it can't be pulled. To change what happened, edit the result on Results.`;
+  return `${dogName} already has a result in ${className}, so it can't be pulled. To change what happened, fix the score in the class on Show Desk.`;
 }
 
 /**

@@ -28,6 +28,7 @@ import { AUTHENTICATED_TABLE_GRANTS } from '../../../supabase/functions/_shared/
 
 const REPO_ROOT = resolve(__dirname, '../../../../..');
 const MIGRATIONS_DIR = resolve(REPO_ROOT, 'supabase/migrations');
+
 const CONTRACT_SQL = resolve(REPO_ROOT, 'supabase/tests/pre_rule_table_grants_test.sql');
 
 /**

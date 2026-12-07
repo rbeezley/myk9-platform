@@ -1,16 +1,19 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DetailHero } from '@/components/common/DetailHero';
+import { badgeStyles } from '@/components/common/heroBadgeStyles';
+import { ShowHeader } from '@/components/shows/ShowDetails/ShowHeader';
+import { cn } from '@/lib/utils';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
-import { ShowDateBlock } from '@/components/shows/ShowDateBlock';
 import { QuickInfoCards } from '@/components/shows/overview/QuickInfoCards';
-import {
-  ShowDetailTabs,
-  type ShowDetailTabsProps,
-} from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
+import { PrimaryTabs } from '@/components/common/PrimaryTabs';
+import { TabsContent } from '@/components/ui/tabs';
+import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
+import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
+import { ShowResultsTab } from '@/components/results/ShowResultsTab';
 import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
@@ -45,14 +48,14 @@ export interface ShowExhibitorViewProps {
   /** True while the my-entries default-tab decision is still resolving. */
   isWaitingForEntryDefault: boolean;
   /** The fully-built tab props (shared with the management shell). */
-  tabs: ShowDetailTabsProps;
+  tabs: ShowPageTabsProps;
   /** Whether the hero's parent links may be followed (see `heroParentLink`). Safe default: no. */
   heroViewer?: HeroViewer;
 }
 
 /**
- * The authenticated, non-staff exhibitor surface: the show hero with the entry
- * CTAs plus the shared tabbed body. No management chrome (nav, publish row,
+ * The authenticated, non-staff exhibitor surface: the show header with the entry
+ * CTAs, the fee strip, plus the shared tabbed body. No management chrome (nav, publish row,
  * edit/delete) — that lives in ShowManagementShell.
  */
 export function ShowExhibitorView({
@@ -68,62 +71,64 @@ export function ShowExhibitorView({
   heroViewer = 'public',
 }: ShowExhibitorViewProps) {
   const hasClasses = tabs.classes.length > 0;
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  // "See classes" opens Details at its Classes section (phase 1b: Classes is no longer a tab).
+  const seeClasses = () => {
+    const params = new URLSearchParams(search);
+    params.set('tab', 'details');
+    navigate({ search: `?${params.toString()}`, hash: '#classes' }, { replace: true });
+  };
 
   return (
     <PageShell>
       <PageHeader breadcrumbs={breadcrumbs} title={show.name || 'Show Details'} omitTitle />
 
-      <DetailHero
-        cover={
-          show.startDate ? (
-            <ShowDateBlock startDate={show.startDate} endDate={show.endDate} />
-          ) : undefined
-        }
+      {/* ONE header for both roles (docs/plan-one-show-page.md, owner decision 2): the secretary's
+          ShowHeader, with the exhibitor's entry status and entry buttons in its slots. */}
+      <ShowHeader
+        wrapName
         name={show.name || 'Untitled Show'}
-        headingLevel={1}
+        organization={show.organization}
+        startDate={show.startDate}
+        endDate={show.endDate}
         parent={showHeroParent(show, { viewer: heroViewer })}
-        badges={[
-          ...(show.organization ? [{ label: show.organization, variant: 'default' as const }] : []),
-          {
-            label: entryStatus.label,
-            variant: ENTRY_STATUS_HERO_VARIANT[entryStatus.status],
-          },
-        ]}
-        metadata={[]}
-        closedMessage={!entryStatus.canEnter ? entryStatus.description : undefined}
-        secondaryActions={
-          <div className="flex flex-wrap items-center justify-end gap-3">
+        linkParent
+        entryCount={null}
+        status={
+          <span
+            data-testid="entry-status"
+            className={cn(
+              'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',
+              badgeStyles[ENTRY_STATUS_HERO_VARIANT[entryStatus.status]]
+            )}
+          >
+            {entryStatus.label}
+          </span>
+        }
+        controls={
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {/* INTENT: let an exhibitor confirm their dog fits the offered
                 classes/levels BEFORE committing to registration. Deep-links
-                the existing Classes tab — no new eligibility surface
+                the Classes section of Details, no new eligibility surface
                 (UX-P2-04). */}
             {hasClasses && (
               <Button
                 variant="outline"
                 size="sm"
                 className="min-h-[44px] sm:min-h-8"
-                onClick={() => tabs.onTabChange('classes')}
+                onClick={seeClasses}
               >
                 See classes
               </Button>
             )}
             {entryStatus.canEnter ? (
-              // Primary entry CTA: the shared Button (default = filled
-              // var(--primary)) so it honors the user's accent and the
-              // semantic focus ring, instead of a hardcoded Clay hex that
-              // broke under Grove/Dusk/Heather. Filled vs the outline
-              // siblings keeps it the dominant action.
+              // Primary entry CTA: filled so it stays the dominant action and honors the
+              // user's accent and the semantic focus ring.
               <Button size="sm" className="min-h-[44px] sm:min-h-8" onClick={onRegister}>
-                {/* UX walk 4.D — the label states what the tap does. "Manage
-                    Entry" was vague (and singular when they may hold several).
-                    "Add or Change Entries" replaced it, but the wizard is
-                    add-only: existing classes render disabled with no
-                    withdraw/move-up path. Audit row 11 (exhibitor-elderly-novice
-                    2026-07-23) flagged the promise as false. "Add Classes"
-                    replaced it but named the secretary's show-building
-                    gesture: picking classes creates an ENTRY, not a class.
-                    Rule and the "Enter This Show" exception:
-                    docs/reference/ui-vocabulary.md. */}
+                {/* The label states what the tap does. The wizard is add-only, so "Add Entry"
+                    (not "Manage Entry" or "Add Classes"); rule and the "Enter This Show"
+                    exception: docs/reference/ui-vocabulary.md. */}
                 {hasUserEntries ? 'Add Entry' : 'Enter This Show'}
               </Button>
             ) : hasUserEntries ? (
@@ -138,8 +143,15 @@ export function ShowExhibitorView({
             ) : null}
           </div>
         }
-        footer={<QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />}
       />
+      {!entryStatus.canEnter && (
+        <p data-testid="closed-message" className="mt-2 text-sm text-muted-foreground">
+          {entryStatus.description}
+        </p>
+      )}
+      <div className="mt-3 overflow-hidden rounded-xl border border-border/50 bg-muted/30">
+        <QuickInfoCards show={show} canManageShow={false} entryCount={catalogEntryCount} />
+      </div>
 
       {isManagementSection ? (
         // The `<Outlet/>` must exist here even though no manager renders this
@@ -158,7 +170,33 @@ export function ShowExhibitorView({
           <LoadingSkeleton variant="cards" count={2} />
         </div>
       ) : (
-        <ShowDetailTabs {...tabs} />
+        <PrimaryTabs tabs={tabs.tabs} value={tabs.activeTab} onValueChange={tabs.onTabChange}>
+          <TabsContent value="details">
+            <ExhibitorDetailsTab
+              show={show}
+              isAuthenticated={tabs.isAuthenticated}
+              judges={tabs.judges}
+              classes={tabs.classes}
+              trials={tabs.trials}
+              trialStats={tabs.trialStats}
+              hasUserEntries={hasUserEntries}
+            />
+          </TabsContent>
+
+          {tabs.isAuthenticated && (
+            <TabsContent value="my-entries">
+              <MyEntriesTab
+                showId={show.id}
+                canonicalEntries={tabs.exhibitorEntryRows}
+                entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
+              />
+            </TabsContent>
+          )}
+
+          <TabsContent value="results">
+            <ShowResultsTab showId={show.id} />
+          </TabsContent>
+        </PrimaryTabs>
       )}
     </PageShell>
   );

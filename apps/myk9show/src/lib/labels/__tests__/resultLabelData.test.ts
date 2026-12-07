@@ -169,4 +169,35 @@ describe('prepareResultLabelItems', () => {
       'Trial 1 — Interior Advanced',
     ]);
   });
+
+  describe('dogs that never ran (MYK9-2822)', () => {
+    const ran = entry({ id: 'ran', armband: '100', resultText: 'Q', finalPlacement: 1 });
+
+    it.each([
+      ['withdrawn', { entryStatus: 'withdrawn' }],
+      ['scratched', { entryStatus: 'scratched' }],
+      ['pulled', { checkInStatus: 'pulled' }],
+      ['a withdrawn result', { resultText: 'withdrawn', isScored: false }],
+    ])('prints no label for a %s entry', (_name, over) => {
+      const items = prepareResultLabelItems(
+        [ran, entry({ id: 'out', armband: '101', ...over })],
+        'armband',
+        ctx
+      );
+      expect(items.map(item => item.id)).toEqual(['ran']);
+    });
+
+    it.each([
+      ['NQ', { resultText: 'NQ' }],
+      ['absent', { resultText: 'Absent', entryStatus: 'absent' }],
+      ['excused', { resultText: 'Excused' }],
+    ])('still prints a label for an %s dog', (_name, over) => {
+      const items = prepareResultLabelItems(
+        [ran, entry({ id: 'other', armband: '101', ...over })],
+        'armband',
+        ctx
+      );
+      expect(items.map(item => item.id)).toEqual(['ran', 'other']);
+    });
+  });
 });

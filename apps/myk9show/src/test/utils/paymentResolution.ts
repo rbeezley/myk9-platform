@@ -14,6 +14,11 @@
 import type { PaymentMethodResolution } from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
 import { getEffectivePaymentMethod } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import type { PaymentMethod } from '@/types/show-registration-types';
+import type { Show } from '@/types/show-types';
+import type { GuardShow } from '@/components/rbac/showStaffPermissions';
+
+/** The show a test's staff permissions are checked against (MYK9-2634). */
+export const TEST_GUARD_SHOW: GuardShow = { id: 'show-under-test', clubId: 'club-under-test' };
 
 export function makePaymentResolution(
   overrides: Partial<PaymentMethodResolution> & { paymentMethod?: PaymentMethod | '' } = {}
@@ -38,7 +43,9 @@ export function makePaymentResolution(
     canUseDeskPaymentActions: false,
     canRecordDeskPayment: false,
     noEntryFeeSet: false,
-    show: undefined,
+    // A show is always resolved when staff controls render; its id and club are
+    // what every staff permission is checked against (MYK9-2634).
+    show: TEST_GUARD_SHOW as Show,
     ...rest,
   };
 }

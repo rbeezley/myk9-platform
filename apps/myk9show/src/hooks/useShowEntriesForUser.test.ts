@@ -128,6 +128,8 @@ interface SetMocksOptions {
   hasRole?: (role: UserRole) => boolean;
   isLoading?: boolean;
   error?: string | null;
+  /** The device-cached person id; `userId: undefined` models a cold offline boot. */
+  personId?: string | null;
 }
 
 function setMocks({
@@ -142,10 +144,12 @@ function setMocks({
   hasRole = vi.fn(() => false),
   isLoading = false,
   error = null,
+  personId = null,
 }: SetMocksOptions = {}) {
   vi.mocked(useAuthContext).mockReturnValue(
     fromPartial({
       userWithRoles: { databaseUserId: userId, scopes },
+      personId,
       isAdmin,
       isSecretary,
       hasRole,
@@ -245,6 +249,29 @@ describe('useShowEntriesForUser', () => {
     );
 
     expect(mergeCanonicalEntry(canonical, stored).lifecycleMissing).toBe(true);
+  });
+
+  // MYK9-2772: the held flag and the deletion travel with the canonical row, so a
+  // flag cached on the store row cannot outlive the server clearing it.
+  it('takes the held flag and deletion from the canonical row', () => {
+    const stored = fromAny<SyncableShowEntry, ReturnType<typeof makeEntry>>(
+      makeEntry({
+        awaitingRegistrationNumber: true,
+        deletedAt: '2026-12-01T00:00:00Z',
+      })
+    );
+    const canonical = fromAny<SyncableShowEntry, ReturnType<typeof makeEntry>>(makeEntry());
+
+    const merged = mergeCanonicalEntry(canonical, stored);
+    expect(merged.awaitingRegistrationNumber).toBeUndefined();
+    expect(merged.deletedAt).toBeUndefined();
+  });
+
+  it('keeps the exhibitor own entries on a cold offline boot, from the cached person id', () => {
+    // `databaseUserId` comes from a network-only people lookup (MYK9-2819).
+    setMocks({ userId: null as unknown as string, personId: USER_ID });
+    const { result } = renderHook(() => useShowEntriesForUser(SHOW_ID));
+    expect(result.current.allEntries).toHaveLength(1);
   });
 
   it('excludes entries from other shows', () => {

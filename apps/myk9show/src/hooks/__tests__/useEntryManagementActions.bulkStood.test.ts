@@ -58,7 +58,6 @@ function useActions(entries: EntryManagementEntry[]) {
     entries,
     setEntries: vi.fn(),
     selectedShowId: 'show-1',
-    selectedShow: null,
     setError: vi.fn(),
     user: { id: 'secretary-1' },
   });
@@ -95,7 +94,7 @@ describe('bulk status change: the decision stood (MYK9-1800)', () => {
     expect(onStood).not.toHaveBeenCalled();
     // The page's list has taken the change by the time the toast closes.
     view.rerender({ list: list.map(e => ({ ...e, entryStatus: EntryStatus.ACCEPTED })) });
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
     act(() => options.onDismiss?.());
 
     expect(onStood).toHaveBeenCalledTimes(1);
@@ -128,7 +127,7 @@ describe('bulk status change: the decision stood (MYK9-1800)', () => {
         entry('e2', { entryStatus: EntryStatus.REJECTED }),
       ],
     });
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
 
     expect(onStood).toHaveBeenCalledTimes(1);
     expect(onStood.mock.calls[0]?.[0]).toEqual([
@@ -141,7 +140,7 @@ describe('bulk status change: the decision stood (MYK9-1800)', () => {
     const { view, options } = await acceptAll([entry('e1'), entry('e2')], onStood);
 
     view.rerender({ list: [] });
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
 
     expect(onStood).toHaveBeenCalledTimes(1);
     expect(onStood.mock.calls[0]?.[0]).toEqual([

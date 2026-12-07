@@ -57,11 +57,21 @@ const REGRESSION_SPECS = [
   // MYK9-2494: combined A & B Ringside list after a section move, and after a move undone and made
   // again; disposable dog and Section B class, skips unless isolated.
   '**/show/atShowCombinedSectionMove.spec.ts',
+  // MYK9-2832: the exhibitor's Waiting queue on At Show drops a dog recorded absent, excused or
+  // disqualified while its result is withheld, online and offline, and a score reset offline puts
+  // it back. Disposable dogs in today's show-day class; skips unless isolated.
+  '**/isolated/exhibitorWaitingQueueFinished.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.
   '**/show/uplinkOutageQueue.spec.ts',
+  // MYK9-2747: a failed-write notice survives in-app page changes until Discard, and Discard removes
+  // only its own write. The spec's route refuses every ringside_update_entry call, so no entry write
+  // reaches a database; skips unless isolated.
+  '**/show/failedWriteNoticePageChange.spec.ts',
   '**/show/stewardOfficeWrites.spec.ts',
+  // MYK9-2415: walks the secretary screens and records the text they render; read-only, skips unless isolated.
+  '**/guides/renderedTextWalk.spec.ts',
   '**/registration/fullClassCheckoutRefused.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it
@@ -86,6 +96,8 @@ const REGRESSION_SPECS = [
   // 1440x900 and the first one starts in the window's upper half. Read-only; needs the seeded
   // Heartland show, so it skips unless the isolated target is set.
   '**/secretary/showDeskEntriesAboveFold.spec.ts',
+  // MYK9-2829: the class card's check-in choices and Undo. Stateful (restores itself); isolated only.
+  '**/secretary/classCheckInChoice.spec.ts',
   '**/authentication-validation.spec.ts',
   '**/slice2-dog-workspace-evidence.spec.ts',
   // The former entities/entriesUI suite targets the deleted table/card
@@ -110,6 +122,10 @@ const REGRESSION_SPECS = [
   // field inset, tab-strip fit and completion-check size of the Add Dog slide-out at
   // 320/375/768/1440 (MYK9-1121). jsdom cannot compute layout.
   '**/addDogPanelGeometry.spec.ts',
+  // Secretary-authed, writes nothing: the Edit Show deep links `editFocus=own-premium` and
+  // `editFocus=entry-dates` leave their control visible above the footer on a phone and a
+  // laptop (MYK9-2836, MYK9-2837, MYK9-2851). jsdom cannot compute layout.
+  '**/editFocusScroll.spec.ts',
   // Secretary-authed, writes nothing: the registration wizard's pinned header stays at most a
   // quarter of the viewport and a focused control is never under it, at 375/768/1024/1440
   // (MYK9-1138). jsdom cannot measure layout.
@@ -199,6 +215,21 @@ const REGRESSION_SPECS = [
   // dedupe). Stateful and local-only: it calls the real cron-waitlist-expiration function on the
   // isolated target's edge runtime and restores the seed's full-class fixture in afterAll.
   '**/secretary/waitlistJourney.spec.ts',
+  // MYK9-2843: the Needs attention "Review entries" card answered in place (Accept, Waitlist, Decline,
+  // Open entry) at laptop and phone widths: Decline hidden on a paid form, offline disables the
+  // decisions, Accept writes and Undo restores; Waitlist shows Undo. Stateful and local-only: stages the seed's
+  // pending entries with the service role (refuses any non-local host) and restores them in afterAll.
+  '**/secretary/reviewEntriesCard.spec.ts',
+  // MYK9-2844: Show Desk's waitlist-spot card (ask, Not now, confirm line, Send offer) on the
+  // same full-class fixture. Stateful and local-only; restores the fixture in afterAll.
+  '**/secretary/waitlistSpotChoiceCard.spec.ts',
+  // MYK9-2760: the online handler-clash prompt through a real Stripe test-mode checkout. Two of
+  // one owner's dogs in one class, a typed handler for the second, Pay on hosted Checkout, the real
+  // checkout.session.completed delivered to the local stripe-webhook, and the fulfilled entry keeps
+  // the typed name. Stateful and local-only: skips without MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true
+  // or STRIPE_TEST_SECRET_KEY, service-role access refuses any non-local host, and the journey's
+  // entries are removed in afterAll.
+  '**/registration/handlerClashCheckout.spec.ts',
   // MYK9-1162: number-first Add Dog (an existing dog found by its number, a no-number dog entered
   // as a held entry listed under Registration number needed, kept off the run sheet, released by
   // adding its number) and the exhibitor's phone-width "number belongs to another owner" message.
@@ -296,6 +327,8 @@ const PR_SMOKE_SPECS = [
   '**/my-entries-page-ui.spec.ts',
   // MYK9-2496: hermetic geometry of the results prompt block at 390 and 1366 (MYK9-2386).
   '**/myEntriesResultsPrompt.geometry.spec.ts',
+  // MYK9-2766: hermetic. Career → Past Results with a scored class not posted yet shows the waiting line, no crash.
+  '**/exhibitor/pastResultsUnposted.spec.ts',
   '**/sign-in-fits-one-screen.spec.ts',
   // Hermetic print geometry for Avery label sheets, Margins Default/None (MYK9-1771).
   '**/labels-print-geometry.spec.ts',

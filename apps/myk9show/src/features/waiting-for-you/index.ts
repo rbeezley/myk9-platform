@@ -19,3 +19,4 @@ export {
 export { toSpotClass } from './spotClass';
 export { findRunOutOffers, type RunOutOfferEntry } from './runOutOffers';
 export type { WaitingList } from './types';
+export { offerWaitlistSpot } from './offerWaitlistSpot';

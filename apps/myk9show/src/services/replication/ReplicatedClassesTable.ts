@@ -44,7 +44,7 @@ import type { JudgeNameParts } from '@/services/database/_shared/judgeNamesByCla
 import { resolveClassJudgeFields } from '@/services/database/_shared/classJudgeFields';
 import { CLASS_AUTHENTICATED_COLUMN_SELECT } from '@/services/database/classes/reads';
 import type { Database } from '@/types/supabase';
-import { buildRingsideClassRpc } from './ringsideClassRpc';
+import { buildRingsideClassRpc, RINGSIDE_CLASS_RPC_KEYS } from './ringsideClassRpc';
 import {
   SET_CLASS_JUDGE_RPC,
   discardSupersededPicks,
@@ -148,9 +148,9 @@ export interface ReplicatedClass {
   /**
    * Server-stamped when a late expected entry reopens a closed class. Drives the
    * show-map class-level attention reason. Written back via toSupabaseRow ONLY when
-   * a mutation explicitly sets it — a secretary Mark Complete clears it (null); it
-   * is otherwise stripped so unrelated edits never echo the stale server value (see
-   * SERVER_OWNED_CLASS_COLUMNS). Also cleared server-side on legitimate completion.
+   * a mutation explicitly sets it — a secretary Mark Complete clears it (null); an
+   * unrelated edit leaves it out (MYK9-2636), so it never echoes the stale server
+   * value. Also cleared server-side on legitimate completion.
    */
   reopenedAfterCloseoutAt?: string | null | undefined;
 
@@ -335,8 +335,11 @@ function ringPhaseToRow(cls: Pick<ReplicatedClass, 'ringPhase' | 'ringPhaseTime'
  * `reopened_after_closeout_at`. `rowToClass` reads all four back as always-defined
  * (NOT NULL / `?? false` / `?? null`), so a full merged row re-emits stale local
  * values on every unrelated `updateClass`, clobbering server-derived state until
- * the next inbound sync heals it. Each is written ONLY when the caller explicitly
- * included its source key in the update (see stripUnsetServerOwnedKeys).
+ * the next inbound sync heals it. Since MYK9-2636 `updateClass` sends only the columns its
+ * edit changes (the replication core's `writeAndQueueUpdate`), so this list no longer guards
+ * what an edit sends. It now serves the rebase path only: `rebuildUpdatePayload` leaves these
+ * out so a queued deliberate change (a manual Mark Complete) keeps its queued value, and a
+ * queue written before explicit keys existed drains without them.
  *
  * `ring_phase` / `ring_phase_time` (MYK9-1513) join them: the server clears the phase when
  * the class leaves in_progress (trg_classes_clear_ring_phase), so an unrelated edit must not
@@ -345,11 +348,11 @@ function ringPhaseToRow(cls: Pick<ReplicatedClass, 'ringPhase' | 'ringPhaseTime'
  * `num_hides` joins them for the mirror-image reason: it is baked in at creation
  * from the sport rule, not server-derived, but a row cached before `hideCount`
  * existed reads back as `undefined`, and incremental sync never refetches an
- * unchanged class to heal it. Emitting `num_hides: null` on an unrelated edit
- * would clear a correct hide count — and the write's own `updated_at` bump would
- * then propagate the loss back on the next sync. INSERTs are unaffected (they do
- * not strip), so a newly created class still writes its explicit null instead of
- * silently taking the column's DEFAULT 1.
+ * unchanged class to heal it. Emitting `num_hides: null` on an unrelated edit or
+ * its rebase would clear a correct hide count — and the write's own `updated_at`
+ * bump would then propagate the loss back on the next sync. INSERTs send the whole
+ * row, so a newly created class still writes its explicit null instead of silently
+ * taking the column's DEFAULT 1.
  */
 const SERVER_OWNED_CLASS_COLUMNS: ReadonlyArray<readonly [string, keyof ReplicatedClass]> = [
   ['status', 'classStatus'],
@@ -429,27 +432,6 @@ function foldClassStatus(status: string): string {
 const LEGACY_OMITTED_CLASS_KEYS_SERVER_WINS: readonly string[] = SERVER_OWNED_CLASS_COLUMNS.map(
   ([dbKey]) => dbKey
 );
-
-/**
- * Remove server-owned DB keys from a queued UPDATE payload unless the mutation's
- * caller explicitly set the corresponding source key. `toSupabaseRow` emits
- * `status` unconditionally (INSERT paths need it) and the others whenever the
- * merged row has a defined value — stripping the unset ones is what makes the
- * write intent-aware, so an unrelated edit never re-asserts server-derived state.
- */
-export function stripUnsetServerOwnedKeys(
-  payload: Record<string, unknown>,
-  updates: Partial<ReplicatedClass>
-): Record<string, unknown> {
-  const provided = Object.keys(updates);
-  const next = { ...payload };
-  for (const [dbKey, sourceKey] of SERVER_OWNED_CLASS_COLUMNS) {
-    if (!provided.includes(sourceKey)) {
-      delete next[dbKey];
-    }
-  }
-  return next;
-}
 
 // Carry visibility enrichment fields through fetchRemoteRows → toLocalRow.
 // toLocalRow is synchronous so the async resolveVisibilityForClassRows call
@@ -631,16 +613,15 @@ export class ReplicatedClassesTable extends ReplicatedTable<ReplicatedClass> {
       distraction_count: cls.distractionCount ?? null,
       num_hides: cls.hideCount ?? null,
       // `status` is emitted unconditionally so INSERT paths always seed a value.
-      // For UPDATEs, updateClass strips it (and the other server-owned keys) via
-      // stripUnsetServerOwnedKeys unless the mutation explicitly set classStatus.
+      // An UPDATE sends it only when the edit set or changed classStatus (MYK9-2636).
       status: this.mapClassStatusToDb(cls.classStatus),
       // Only write these when explicitly set — omitting avoids stale local state
       // silently reverting a finalized class during an unrelated mutation.
       // status_source rides the same payload as the manual Mark Complete/Started
       // status change so the override marker syncs offline-first.
       // reopened_after_closeout_at is server-stamped; it is emitted here only so a
-      // manual Mark Complete can CLEAR it (set null), and stripped on any UPDATE
-      // that didn't explicitly set it (see SERVER_OWNED_CLASS_COLUMNS).
+      // manual Mark Complete can CLEAR it (set null); an UPDATE that did not set it
+      // leaves it out (MYK9-2636).
       ...(cls.statusSource !== undefined && { status_source: cls.statusSource }),
       ...(cls.reopenedAfterCloseoutAt !== undefined && {
         reopened_after_closeout_at: cls.reopenedAfterCloseoutAt,
@@ -1060,20 +1041,26 @@ export class ReplicatedClassesTable extends ReplicatedTable<ReplicatedClass> {
       updatedClass.timeLimitSetAt = null;
     }
 
-    // Intent-aware: the merged row always carries defined server-owned values, so
-    // strip the ones this mutation didn't explicitly set before queueing — see
-    // stripUnsetServerOwnedKeys. Prevents an unrelated edit from re-uploading a
-    // stale local status / status_source and clobbering server-derived state.
-    const payload = stripUnsetServerOwnedKeys(this.toSupabaseRow(updatedClass), updates);
+    // MYK9-2636: the merged row carries this device's copy of every column, server-owned ones
+    // (status, status_source, ring phase...) included. The core sends only what this edit
+    // changes, so an unrelated edit never re-uploads a stale value over server-derived state.
     // A ringside-only write (status / start time / max time) goes through
     // ringside_update_class, which admits the class's judge; classes_update RLS
     // would deny it (MYK9-1096, MYK9-1086). Anything else stays direct.
-    const rpc = buildRingsideClassRpc(Object.keys(updates), payload);
-    const { mutationId } = await this.writeAndQueue(classId, updatedClass, {
-      operation: 'UPDATE',
-      payload,
-      rpc: rpc ?? undefined,
-    });
+    const { mutationId } = await this.writeAndQueueUpdate(
+      classId,
+      {
+        before: currentClass,
+        updates,
+        after: updatedClass,
+        toRow: cls => this.toSupabaseRow(cls),
+        // The mapper folds any unknown status into 'upcoming', so no probe reveals that
+        // classStatus writes `status`. Naming each ringside key's column also keeps the
+        // payload carrying every column buildRingsideClassRpc routes on.
+        keyColumns: RINGSIDE_CLASS_RPC_KEYS,
+      },
+      { rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined }
+    );
     if (affectsClassEnrichment(updates)) invalidateClassEnrichment();
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Updated class ${classId}`);

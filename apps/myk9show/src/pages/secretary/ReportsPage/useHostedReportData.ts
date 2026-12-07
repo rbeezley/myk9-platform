@@ -48,6 +48,8 @@ import {
   type HospitalityTrialRef,
 } from '@/features/lunch-orders/useHospitalityPlan';
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
+import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
+import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 import type { ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
@@ -64,6 +66,9 @@ export const WAITLIST_REPORT_IDS = new Set(['waitlist-report']);
 /** Report ids whose component needs the Hospitality plan days passed in (MYK9-1695). */
 export const HOSPITALITY_REPORT_IDS = new Set(['hospitality-plan']);
 
+/** Report ids whose component needs the show's per-form money passed in (MYK9-2710). */
+export const FORM_MONEY_REPORT_IDS = new Set(['financial-report']);
+
 /** Report ids whose component prints the show's named chairman / secretary (MYK9-1386). */
 export const OFFICIALS_REPORT_IDS = new Set(['trial-chairman-report', 'trial-secretary-report']);
 
@@ -76,6 +81,8 @@ export interface HostedReportDataOptions {
   classIds?: readonly string[] | undefined;
   /** The show's trials; those sharing a date are one hospitality day. */
   trials?: readonly HospitalityTrialRef[] | undefined;
+  /** The report's own entry rows; a change re-reads the Financial Report's money (MYK9-2710). */
+  sourceEntries?: unknown;
 }
 
 export interface HostedReportData {
@@ -83,6 +90,7 @@ export interface HostedReportData {
   judgeSupplies?: ReportAsyncData<unknown[]>;
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
+  formMoney?: ReportAsyncData<FormMoneyRead>;
   officials?: TrialOfficials;
   /**
    * Readiness of the hosted reads the selected report needs; `ready` when it
@@ -105,6 +113,7 @@ export function useHostedReportData({
   dogId,
   classIds,
   trials,
+  sourceEntries,
 }: HostedReportDataOptions): HostedReportData {
   const queryClient = useQueryClient();
   const needsEntryForm = ENTRY_FORM_REPORT_IDS.has(reportType) && Boolean(showId);
@@ -147,6 +156,12 @@ export function useHostedReportData({
   const needsHospitality = HOSPITALITY_REPORT_IDS.has(reportType) && Boolean(showId);
   const hospitalityQuery = useHospitalityPlan(showId, trials ?? [], needsHospitality);
 
+  const formMoneyRead = useFormMoneyReport(
+    showId,
+    FORM_MONEY_REPORT_IDS.has(reportType),
+    sourceEntries
+  );
+
   // One trial's report: 'all' (trialId undefined) prints no officials, so it reads none.
   const needsOfficials =
     OFFICIALS_REPORT_IDS.has(reportType) && Boolean(showId) && Boolean(trialId);
@@ -168,6 +183,7 @@ export function useHostedReportData({
       : []),
     ...(needsWaitlist ? [readinessOf(waitlistQuery)] : []),
     ...(needsHospitality ? [hospitalityQuery.readiness] : []),
+    ...formMoneyRead.readiness,
     // MYK9-1386: a failed or offline officials read prints the form's blank
     // lines (what it always did), so it settles rather than blocking Print;
     // only an in-flight read does, so the names are not printed late.
@@ -234,6 +250,7 @@ export function useHostedReportData({
 
   return {
     ...(entryFormData ? { entryFormData } : {}),
+    ...formMoneyRead.hosted,
     ...(judgeSupplies ? { judgeSupplies } : {}),
     ...(waitlist ? { waitlist } : {}),
     ...(hospitalityPlan ? { hospitalityPlan } : {}),
@@ -249,6 +266,7 @@ export function useHostedReportData({
       }
       if (needsOfficials) void officialsQuery.refetch();
       if (needsHospitality) hospitalityQuery.refetch();
+      formMoneyRead.refetch();
       if (needsWaitlist) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.showWaitlistReport(showId ?? ''),

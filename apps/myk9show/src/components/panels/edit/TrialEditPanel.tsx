@@ -28,7 +28,7 @@ import { parseLocalDateString } from '@/utils/dateLocal';
 import { clockOnDateToIso, hasTrialTime, isoToClock } from '@/components/trials/trialDateTime';
 import { getTrialTimezone } from '@/features/registries';
 import { format } from 'date-fns';
-import { trialEditTypeOptions } from './trialEditTypeOptions';
+import { trialEditTypeOptions, storedTrialNumberForEdit } from './trialEditTypeOptions';
 import { useTrialOpenBaseline, withoutUntouchedLiveFields } from './trialEditBaseline';
 import { usePanelValidationNavigation, type FieldLocation } from './usePanelValidationNavigation';
 
@@ -148,7 +148,7 @@ const trialToFormData = (trial: Partial<Trial>): TrialEditFormData => {
     showId: trial.showId || '',
     showName: trial.showName || '',
     trialDate: trial.trialDate || '',
-    trialNumber: trial.trialNumber || '',
+    trialNumber: storedTrialNumberForEdit(trial.trialNumber),
     status: trial.status || 'Upcoming',
     plannedStartTime: trial.plannedStartTime || '',
     timeStarted: isoToClock(trial.timeStarted, timeZone),
@@ -363,7 +363,7 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
                     value={form.data.trialNumber}
                     onChange={handleInputChange('trialNumber')}
                     onBlur={() => form.touchField('trialNumber')}
-                    placeholder="1"
+                    placeholder="Set trial number"
                     className={cn(trialNumberError && 'border-destructive')}
                     {...form.getFieldProps('trialNumber')}
                   />

@@ -21,7 +21,6 @@ import type {
   NewCartItem,
   EntryCartInsert,
   EntryCartItemInsert,
-  EntryCartItem,
   WaitlistEntryResult,
   CheckoutResult,
 } from './cartStore.types';
@@ -29,7 +28,7 @@ import type {
 import {
   CART_EXPIRATION_MINUTES,
   EXPIRATION_WARNING_MINUTES,
-  calculateCartTotals,
+  CART_ITEM_SELECT,
   CART_SHOW_SELECT,
 } from './cartStore.helpers';
 import { findRecoverableEntries, loadCartItemsByCartId } from './cartStore.recovery';
@@ -46,7 +45,20 @@ import {
   isActiveCartUniqueViolation,
   resetEnsureCartInFlight,
 } from './cartStore.ensureCart';
-import { captureCartWriteGuard, guardedSet, invalidateCartWrites } from './cartStore.session';
+import {
+  captureCartWriteGuard,
+  guardedSet,
+  invalidateCartWrites,
+  type CartWriteGuard,
+} from './cartStore.session';
+import {
+  cartRevision,
+  cartWritesInFlight,
+  finishCartWrite,
+  isSettleCurrent,
+  resetCartWriteTracking,
+  startCartWrite,
+} from './cartStore.itemWrites';
 import { recoverCartHold, type RecoverableCartRow } from './cartStore.recoverHold';
 import { findRecoverableCart } from './cartStore.pickCart';
 import { mergeDroppedItems } from './cartStore.classClosure';
@@ -69,6 +81,58 @@ export type {
 const CLOSED_CART_STATUSES = new Set(['fulfilling', 'submitted', 'refund_pending', 'abandoned']);
 
 const recoveryCartInFlight = new Map<string, Promise<CartWithDetails | null>>();
+
+/** Mirror the current cart's in-flight line writes into the store, for Pay. */
+function publishPendingWrites(cartId: string, count: number): void {
+  if (useCartStore.getState().cart?.id === cartId) {
+    useCartStore.setState({ pendingCartWrites: count });
+  }
+}
+
+/**
+ * Apply one write's own change to the CURRENT cart, never to a copy read before
+ * the write's await (MYK9-2340). Dropped once the account changed or the store
+ * holds another cart.
+ */
+function updateCurrentCart(
+  cartId: string,
+  guard: CartWriteGuard,
+  change: (current: CartWithDetails) => CartWithDetails
+): void {
+  if (!guard()) return;
+  useCartStore.setState(state =>
+    state.cart?.id === cartId
+      ? { cart: change(state.cart), lastSyncedAt: new Date().toISOString() }
+      : {}
+  );
+}
+
+function beginLineWrite(cartId: string): void {
+  publishPendingWrites(cartId, startCartWrite(cartId));
+}
+
+/**
+ * A line write returned. When it was the cart's last one in flight, re-read the
+ * cart's lines once and adopt them, unless a newer write started meanwhile (its
+ * own settle reads again) or the account or cart changed. This is what makes the
+ * list the server's after a failed write, a duplicate add, or another tab.
+ */
+async function endLineWrite(cartId: string, guard: CartWriteGuard): Promise<void> {
+  const remaining = finishCartWrite(cartId);
+  publishPendingWrites(cartId, remaining);
+  if (remaining > 0) return;
+  const revision = cartRevision(cartId);
+  let items: CartItemWithDetails[];
+  try {
+    items = await loadCartItemsByCartId(cartId);
+  } catch (error) {
+    logger.warn('Cart settle re-read failed', 'cartStore', { cartId }, ensureError(error));
+    return;
+  }
+  if (!isSettleCurrent(cartId, revision)) return;
+  updateCurrentCart(cartId, guard, current => ({ ...current, items }));
+}
+
 export const useCartStore = create<CartState>()(
   devtools(
     persist(
@@ -80,6 +144,7 @@ export const useCartStore = create<CartState>()(
         error: null,
         lastSyncedAt: null,
         expirationWarning: false,
+        pendingCartWrites: 0,
         droppedClosedClassItems: [],
         paymentLinkFacts: null,
 
@@ -115,9 +180,7 @@ export const useCartStore = create<CartState>()(
 
             const { data: itemsData, error: itemsError } = await supabase
               .from('entry_cart_items')
-              .select(
-                `*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)`
-              )
+              .select(CART_ITEM_SELECT)
               .eq('cart_id', cartData.id);
 
             if (itemsError) {
@@ -136,13 +199,10 @@ export const useCartStore = create<CartState>()(
               items: (itemsData || []) as CartItemWithDetails[],
             });
             const items = closure.items;
-            const { subtotal, platformFee, total } = calculateCartTotals(items);
 
+            // The row's totals are the database's (MYK9-2340); the screen sums the lines.
             const cartWithDetails: CartWithDetails = {
               ...cartData,
-              subtotal_cents: subtotal,
-              platform_fee_cents: platformFee,
-              total_cents: total,
               items,
               show: cartData.show as CartWithDetails['show'],
             };
@@ -345,14 +405,10 @@ export const useCartStore = create<CartState>()(
           }
           items = closure.items;
 
-          const { subtotal, platformFee, total } = calculateCartTotals(items);
           const cartWithDetails: CartWithDetails = {
             ...cartData,
             expires_at: recoveredExpiresAt,
             stripe_checkout_session_id: recoveredSessionId ?? cartData.stripe_checkout_session_id,
-            subtotal_cents: subtotal,
-            platform_fee_cents: platformFee,
-            total_cents: total,
             items,
             show: cartData.show as CartWithDetails['show'],
           };
@@ -422,9 +478,6 @@ export const useCartStore = create<CartState>()(
               exhibitor_id: exhibitorId,
               status: 'active',
               expires_at: expiresAt,
-              subtotal_cents: 0,
-              platform_fee_cents: 0,
-              total_cents: 0,
             };
 
             const { data: cartData, error: cartError } = await supabase
@@ -480,7 +533,10 @@ export const useCartStore = create<CartState>()(
           }
         },
 
-        // Add item to cart
+        // Add item to cart. MYK9-2340: writes only the line; the database derives
+        // the cart's totals and moves its version. The new line is applied to the
+        // CURRENT store state, never to a copy read before the await, so two fast
+        // clicks both land; the settle re-read then makes the list the server's.
         addItem: async (item: NewCartItem) => {
           const guard = captureCartWriteGuard();
           const write = guardedSet<CartState>(set, guard);
@@ -491,7 +547,8 @@ export const useCartStore = create<CartState>()(
             // before the cart finished loading looked to the exhibitor like a
             // failed add and to us like nothing at all (MYK9-542).
             logger.warn('addItem called with no active cart; the click was dropped', 'cartStore', {
-              item,
+              dogId: item.dogId,
+              classId: item.classId,
               loadInitiated: get().loadInitiated,
               isLoading: get().isLoading,
             });
@@ -499,12 +556,15 @@ export const useCartStore = create<CartState>()(
             return false;
           }
 
+          const cartId = cart.id;
+          beginLineWrite(cartId);
           try {
             const itemInsert: EntryCartItemInsert = {
-              cart_id: cart.id,
+              cart_id: cartId,
               dog_id: item.dogId,
               class_id: item.classId,
               handler_id: item.handlerId || null,
+              handler_name: item.handlerName?.trim() || null,
               entry_fee_cents: item.entryFeeCents,
               ...(item.juniorFeeDeclared ? { junior_fee_declared: true } : {}),
               jump_height: item.jumpHeight || null,
@@ -514,103 +574,58 @@ export const useCartStore = create<CartState>()(
             const { data: newItem, error: insertError } = await supabase
               .from('entry_cart_items')
               .insert(itemInsert)
-              .select(
-                `*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)`
-              )
+              .select(CART_ITEM_SELECT)
               .single();
 
             if (insertError) {
               // 23505 on entry_cart_items_unique_dog_class_idx means this cart
-              // ALREADY holds this (dog, class): the row is in the DB and the
-              // locally-held list had fallen short of it. That is not a failure
-              // to add -- the exhibitor's intent is already satisfied. Refresh
-              // the list from the DB so local truth matches, and report success
-              // (MYK9-530). This needs only a SELECT, which the same FOR ALL
-              // policy that allowed the read already grants.
+              // ALREADY holds this (dog, class): the exhibitor's intent is already
+              // satisfied, and the settle re-read below brings the row into the
+              // list (MYK9-530).
               if (insertError.code === '23505') {
                 logger.warn(
-                  'Cart item already present; refreshing cart from DB',
+                  'Cart item already present; the settle re-read refreshes the list',
                   'cartStore',
-                  { cartId: cart.id, item },
+                  { cartId, dogId: item.dogId, classId: item.classId },
                   insertError
                 );
-                const refreshedItems = await loadCartItemsByCartId(cart.id);
-                const refreshedTotals = calculateCartTotals(refreshedItems);
-                write({
-                  cart: {
-                    ...cart,
-                    items: refreshedItems,
-                    subtotal_cents: refreshedTotals.subtotal,
-                    platform_fee_cents: refreshedTotals.platformFee,
-                    total_cents: refreshedTotals.total,
-                  },
-                  lastSyncedAt: new Date().toISOString(),
-                });
                 return true;
               }
               logger.error(
                 'Error adding cart item',
                 'cartStore',
-                { cartId: cart.id, item },
+                { cartId, dogId: item.dogId, classId: item.classId },
                 insertError
               );
               throw insertError;
             }
 
-            const updatedItems = [...cart.items, newItem as CartItemWithDetails];
-            const { subtotal, platformFee, total } = calculateCartTotals(updatedItems);
-
-            const { error: updateError } = await supabase
-              .from('entry_carts')
-              .update({
-                subtotal_cents: subtotal,
-                platform_fee_cents: platformFee,
-                total_cents: total,
-                // Sever the checkout-session link: an abandoned-but-open Stripe
-                // page must not be able to pay for a cart that has since
-                // changed. The webhook rejects sessions the cart no longer
-                // points at (sessionCartGuard, Codex round-3 P1).
-                stripe_checkout_session_id: null,
-              })
-              .eq('id', cart.id);
-
-            // The item row is in the DB whatever the totals write did, so commit
-            // it locally BEFORE deciding what a totals failure means. Throwing
-            // first left the local list one row short of the DB, and the next
-            // click on that chip then collided on the unique index (MYK9-530).
-            // The stored totals are a cache; loadCart recomputes them from items.
-            write({
-              cart: {
-                ...cart,
-                items: updatedItems,
-                subtotal_cents: subtotal,
-                platform_fee_cents: platformFee,
-                total_cents: total,
-                stripe_checkout_session_id: null,
-              },
-              lastSyncedAt: new Date().toISOString(),
-            });
-
-            if (updateError) {
-              logger.error(
-                'Error updating cart totals',
-                'cartStore',
-                { cartId: cart.id },
-                updateError
-              );
-              throw updateError;
-            }
-
+            const added = newItem as CartItemWithDetails;
+            updateCurrentCart(cartId, guard, current => ({
+              ...current,
+              items: current.items.some(i => i.id === added.id)
+                ? current.items
+                : [...current.items, added],
+              // The database severed any open Stripe page with this insert.
+              stripe_checkout_session_id: null,
+            }));
             return true;
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to add item';
             write({ error: message });
-            logger.error('Failed to add cart item', 'cartStore', { item }, ensureError(error));
+            logger.error(
+              'Failed to add cart item',
+              'cartStore',
+              { cartId, dogId: item.dogId, classId: item.classId },
+              ensureError(error)
+            );
             return false;
+          } finally {
+            await endLineWrite(cartId, guard);
           }
         },
 
-        // Remove item from cart
+        // Remove item from cart (MYK9-2340: the line only; see addItem).
         removeItem: async (itemId: string) => {
           const guard = captureCartWriteGuard();
           const write = guardedSet<CartState>(set, guard);
@@ -620,6 +635,8 @@ export const useCartStore = create<CartState>()(
             return false;
           }
 
+          const cartId = cart.id;
+          beginLineWrite(cartId);
           try {
             const { error: deleteError } = await supabase
               .from('entry_cart_items')
@@ -631,155 +648,19 @@ export const useCartStore = create<CartState>()(
               throw deleteError;
             }
 
-            const updatedItems = cart.items.filter(i => i.id !== itemId);
-            const { subtotal, platformFee, total } = calculateCartTotals(updatedItems);
-
-            const { error: updateError } = await supabase
-              .from('entry_carts')
-              .update({
-                subtotal_cents: subtotal,
-                platform_fee_cents: platformFee,
-                total_cents: total,
-                // Sever the checkout-session link: an abandoned-but-open Stripe
-                // page must not be able to pay for a cart that has since
-                // changed. The webhook rejects sessions the cart no longer
-                // points at (sessionCartGuard, Codex round-3 P1).
-                stripe_checkout_session_id: null,
-              })
-              .eq('id', cart.id);
-
-            // The DELETE has already committed, so the row is gone from the DB
-            // whatever the totals write did: commit the local removal BEFORE
-            // deciding what a totals failure means, exactly as `addItem` now
-            // does. Throwing first left the local list holding a row that no
-            // longer exists, and the next click on that chip took the REMOVE
-            // branch and deleted nothing (MYK9-530 review, P3-a). The stored
-            // totals are a cache; loadCart recomputes them from items.
-            write({
-              cart: {
-                ...cart,
-                items: updatedItems,
-                subtotal_cents: subtotal,
-                platform_fee_cents: platformFee,
-                total_cents: total,
-                stripe_checkout_session_id: null,
-              },
-              lastSyncedAt: new Date().toISOString(),
-            });
-
-            if (updateError) {
-              logger.error(
-                'Error updating cart totals',
-                'cartStore',
-                { cartId: cart.id },
-                updateError
-              );
-              throw updateError;
-            }
-
+            updateCurrentCart(cartId, guard, current => ({
+              ...current,
+              items: current.items.filter(i => i.id !== itemId),
+              stripe_checkout_session_id: null,
+            }));
             return true;
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to remove item';
             write({ error: message });
             logger.error('Failed to remove cart item', 'cartStore', { itemId }, ensureError(error));
             return false;
-          }
-        },
-
-        // Update item in cart
-        updateItem: async (itemId: string, updates: Partial<NewCartItem>) => {
-          const guard = captureCartWriteGuard();
-          const write = guardedSet<CartState>(set, guard);
-          const { cart } = get();
-          if (!cart) {
-            write({ error: 'No active entry' });
-            return false;
-          }
-
-          try {
-            const updateData: Partial<EntryCartItem> = {};
-            if (updates.handlerId !== undefined) updateData.handler_id = updates.handlerId || null;
-            if (updates.jumpHeight !== undefined)
-              updateData.jump_height = updates.jumpHeight || null;
-            if (updates.specialRequests !== undefined)
-              updateData.special_requests = updates.specialRequests || null;
-            if (updates.entryFeeCents !== undefined)
-              updateData.entry_fee_cents = updates.entryFeeCents;
-
-            const { error: updateError } = await supabase
-              .from('entry_cart_items')
-              .update(updateData)
-              .eq('id', itemId);
-
-            if (updateError) {
-              logger.error(
-                'Error updating cart item',
-                'cartStore',
-                { itemId, updates },
-                updateError
-              );
-              throw updateError;
-            }
-
-            const updatedItems = cart.items.map(i =>
-              i.id === itemId ? { ...i, ...updateData } : i
-            );
-
-            // Sever the session on ANY item change (round-19 P2): handler,
-            // jump height, and special requests are all stamped on the entry
-            // via buildEntryInsert — an old Stripe page must not lock in
-            // values the user changed after checkout started. Fee changes also
-            // require a totals refresh.
-            const totals =
-              updates.entryFeeCents !== undefined ? calculateCartTotals(updatedItems) : null;
-
-            const { error: cartUpdateError } = await supabase
-              .from('entry_carts')
-              .update({
-                stripe_checkout_session_id: null,
-                ...(totals !== null && {
-                  subtotal_cents: totals.subtotal,
-                  platform_fee_cents: totals.platformFee,
-                  total_cents: totals.total,
-                }),
-              })
-              .eq('id', cart.id);
-
-            if (cartUpdateError) {
-              logger.error(
-                'Error updating cart',
-                'cartStore',
-                { cartId: cart.id },
-                cartUpdateError
-              );
-              throw cartUpdateError;
-            }
-
-            write({
-              cart: {
-                ...cart,
-                items: updatedItems,
-                stripe_checkout_session_id: null,
-                ...(totals !== null && {
-                  subtotal_cents: totals.subtotal,
-                  platform_fee_cents: totals.platformFee,
-                  total_cents: totals.total,
-                }),
-              },
-              lastSyncedAt: new Date().toISOString(),
-            });
-
-            return true;
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to update item';
-            write({ error: message });
-            logger.error(
-              'Failed to update cart item',
-              'cartStore',
-              { itemId, updates },
-              ensureError(error)
-            );
-            return false;
+          } finally {
+            await endLineWrite(cartId, guard);
           }
         },
 
@@ -793,6 +674,9 @@ export const useCartStore = create<CartState>()(
             return false;
           }
 
+          // Bumps the revision, so a settle re-read already pending for an
+          // earlier click cannot put the cleared lines back (MYK9-2340).
+          beginLineWrite(cart.id);
           try {
             // MYK9-975: an open Checkout page can still be paid after this. The
             // webhook refunds a late payment only on a cart that is abandoned
@@ -826,9 +710,10 @@ export const useCartStore = create<CartState>()(
               // one-active-cart race. That cart stays in the store (it is what
               // the exhibitor really has) but Clear Cart did not clear it, so
               // report failure: callers append to a cleared cart.
-              return fresh !== null && fresh.items.length === 0 && (fresh.total_cents ?? 0) === 0;
+              return fresh !== null && fresh.items.length === 0;
             }
 
+            // The database derives the totals and severs any page with the delete.
             const { error: deleteError } = await supabase
               .from('entry_cart_items')
               .delete()
@@ -844,46 +729,19 @@ export const useCartStore = create<CartState>()(
               throw deleteError;
             }
 
-            const { error: updateError } = await supabase
-              .from('entry_carts')
-              .update({
-                subtotal_cents: 0,
-                platform_fee_cents: 0,
-                total_cents: 0,
-                // Sever the checkout-session link (see addItem) — paying an
-                // abandoned session after Clear Cart must not claim the empty
-                // cart (Codex round-4 P1).
-                stripe_checkout_session_id: null,
-              })
-              .eq('id', cart.id);
-
-            if (updateError) {
-              logger.warn(
-                'Error updating cart totals',
-                'cartStore',
-                { cartId: cart.id },
-                updateError
-              );
-            }
-
-            write({
-              cart: {
-                ...cart,
-                items: [],
-                subtotal_cents: 0,
-                platform_fee_cents: 0,
-                total_cents: 0,
-                stripe_checkout_session_id: null,
-              },
-              lastSyncedAt: new Date().toISOString(),
-            });
-
+            updateCurrentCart(cart.id, guard, current => ({
+              ...current,
+              items: [],
+              stripe_checkout_session_id: null,
+            }));
             return true;
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to clear your entry';
             write({ error: message });
             logger.error('Failed to clear cart', 'cartStore', {}, ensureError(error));
             return false;
+          } finally {
+            await endLineWrite(cart.id, guard);
           }
         },
 
@@ -928,9 +786,8 @@ export const useCartStore = create<CartState>()(
         },
 
         // Computed getters
-        getTotalEntryFees: () => get().cart?.subtotal_cents || 0,
-        getPlatformFee: () => get().cart?.platform_fee_cents || 0,
-        getTotalAmount: () => get().cart?.total_cents || 0,
+        getTotalEntryFees: () =>
+          (get().cart?.items ?? []).reduce((sum, line) => sum + (line.entry_fee_cents || 0), 0),
         getItemCount: () => get().cart?.items.length || 0,
 
         getTimeUntilExpiration: () => {
@@ -971,12 +828,16 @@ export const useCartStore = create<CartState>()(
                   p_exhibitor_id: string;
                   p_dog_id: string;
                   p_handler_id?: string;
+                  p_handler_name?: string;
                 } = {
                   p_class_id: item.class_id,
                   p_exhibitor_id: exhibitorId,
                   p_dog_id: item.dog_id,
                 };
                 if (item.handler_id) rpcArgs.p_handler_id = item.handler_id;
+                // MYK9-2753: the typed handler name rides the wait list to the offered entry.
+                const handlerName = item.handler_name?.trim();
+                if (handlerName) rpcArgs.p_handler_name = handlerName;
                 const { data, error: rpcError } = await supabase.rpc('add_to_waitlist', rpcArgs);
 
                 if (rpcError) {
@@ -1019,6 +880,7 @@ export const useCartStore = create<CartState>()(
           // openers, so a user signing back in starts fresh rather than joining
           // an opener whose writes are now dropped.
           invalidateCartWrites();
+          resetCartWriteTracking();
           resetEnsureCartInFlight();
           recoveryCartInFlight.clear();
           // `partialize` derives the persisted recovery ids from `cart`, so
@@ -1031,6 +893,7 @@ export const useCartStore = create<CartState>()(
             error: null,
             lastSyncedAt: null,
             expirationWarning: false,
+            pendingCartWrites: 0,
             droppedClosedClassItems: [],
             paymentLinkFacts: null,
           });
@@ -1055,6 +918,16 @@ export const useCartStore = create<CartState>()(
   )
 );
 
+// MYK9-2340, Codex round 1 on #4972: the Pay latch counts the CURRENT cart's
+// writes. When the store moves to another cart (a clear that retires a cart
+// with a Stripe session opens a new one), re-read the count for the new cart,
+// or a write still finishing on the old one would hold Pay disabled.
+useCartStore.subscribe((state, previous) => {
+  if (state.cart?.id === previous.cart?.id) return;
+  const pending = state.cart ? cartWritesInFlight(state.cart.id) : 0;
+  if (state.pendingCartWrites !== pending) useCartStore.setState({ pendingCartWrites: pending });
+});
+
 // The persisted cart must not outlive the account that built it (MYK9-651).
 onAccountBoundary(() => useCartStore.getState().reset());
 
@@ -1064,7 +937,6 @@ const EMPTY_ITEMS: CartItemWithDetails[] = [];
 // Selector hooks for common patterns
 export const useCartItems = () => useCartStore(state => state.cart?.items ?? EMPTY_ITEMS);
 export const useCartItemCount = () => useCartStore(state => state.getItemCount());
-export const useCartTotal = () => useCartStore(state => state.getTotalAmount());
 export const useCartExpiration = () => {
   const expiresAt = useCartStore(state => state.cart?.expires_at ?? null);
   const timeRemaining = useCartStore(state => state.getTimeUntilExpiration());

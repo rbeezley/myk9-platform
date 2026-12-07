@@ -81,7 +81,7 @@ describe('class_entry_availability parity', () => {
 
     // Positive controls: the extraction found the lists it compares.
     expect(evaluateRest).toEqual([]);
-    expect(evaluateList).toHaveLength(8);
+    expect(evaluateList).toHaveLength(9);
     expect(judgeDayLists).toHaveLength(1);
     expect(availabilityLists).toHaveLength(1);
 
@@ -198,7 +198,7 @@ describe('class_entry_availability parity', () => {
     // Positive control: the latest constraint, and a list that parsed.
     expect(check.file >= '20260924094300').toBe(true);
     expect(check.values).toContain('pending-payment');
-    expect(check.values).not.toContain('waitlisted');
+    expect(check.values).toContain('waitlisted'); // MYK9-2846
     for (const status of SEAT_HOLDING_ENTRY_STATUSES) {
       expect(check.values).toContain(status);
     }

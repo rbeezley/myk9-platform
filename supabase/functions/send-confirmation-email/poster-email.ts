@@ -272,7 +272,7 @@ export function buildPosterHtml(data: PosterEmailData): string {
   <!-- FOOTER -->
   <tr>
     <td bgcolor="${PO_INK}" style="padding:36px 32px;background:${PO_INK};color:${PO_CREAM};">
-      <div style="font-family:${PO_DISPLAY};font-size:24px;letter-spacing:-0.03em;color:${PO_CREAM};margin-bottom:6px;">${esc((data.clubName || 'Kennel Club').toUpperCase())}.</div>
+      <div style="font-family:${PO_DISPLAY};font-size:24px;letter-spacing:-0.03em;color:${PO_CREAM};margin-bottom:6px;">${esc(data.clubName.toUpperCase())}.</div>
       <div style="font-family:${PO_MONO};font-size:11px;letter-spacing:0.04em;color:rgba(243,237,224,0.65);margin-bottom:24px;">${esc(data.memberClubLanguage)}</div>
       <div style="font-family:${PO_MONO};font-size:10px;letter-spacing:0.04em;color:rgba(243,237,224,0.5);padding-top:18px;border-top:1px solid rgba(243,237,224,0.18);line-height:1.7;">
         You received this confirmation because you submitted an entry.<br/>

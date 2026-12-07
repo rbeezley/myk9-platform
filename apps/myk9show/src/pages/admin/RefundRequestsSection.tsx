@@ -43,6 +43,7 @@ import {
   type RefundRequest,
 } from '@/features/admin-system-health/refundRequestsPresentation';
 import {
+  refundFollowUpText,
   refundQueueState,
   refundReasonText,
   resolveRefundRowNames,
@@ -54,6 +55,7 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
   const [isOpen, setIsOpen] = useState(false);
   const amount = formatRefundAmount(request.amountCents);
   const failure = request.status === 'failed' ? failedRowCopy(request.lastFailure) : null;
+  const followUp = refundFollowUpText(request);
   const resolveIsPrimary = failure?.primaryAction === 'resolve';
 
   async function approve() {
@@ -85,6 +87,7 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
         {names.exhibitor}
       </p>
       <p className="text-sm">{refundReasonText(request)}</p>
+      {followUp && <p className="text-sm font-medium">{followUp}</p>}
       {/* awaiting_stripe includes an approval whose Stripe call answered
           ambiguously, so the refund may not exist: never "with Stripe". */}
       {request.status === 'awaiting_stripe' && (

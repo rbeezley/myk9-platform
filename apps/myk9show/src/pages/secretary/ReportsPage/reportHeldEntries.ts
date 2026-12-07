@@ -1,3 +1,4 @@
+import { hasHeldFlag } from '../../../../../../supabase/functions/_shared/runOrder';
 import { isHeldEntry, type ServerHeldFlag } from '@/features/dogs/identity';
 import type { ReportDbEntry } from '@/lib/reports/types';
 
@@ -12,7 +13,7 @@ export function omitHeldEntries<T extends { awaitingRegistrationNumber?: boolean
   entries: T[],
   omit: boolean | undefined
 ): T[] {
-  return omit ? entries.filter(entry => entry.awaitingRegistrationNumber !== true) : entries;
+  return omit ? entries.filter(entry => !hasHeldFlag(entry)) : entries;
 }
 
 /**

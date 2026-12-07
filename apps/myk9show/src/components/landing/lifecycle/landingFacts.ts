@@ -2,9 +2,9 @@
 // Every sentence has a KEEP row in docs/qa/landing-lifecycle-evidence.md ("Trust bar, pricing
 // and FAQ"). BANNED_COPY is enforced in landingFacts.test.ts and on the rendered page.
 //
-// The service fee is never written as a number here. `{fee}` is replaced with the live rate
-// read from platform_settings (see feePhrase), the same read /fees makes, so a site admin
-// changing the rate cannot leave this page quoting a fee nobody is charged.
+// INTENT: the service fee is never named as a rate or amount here, and the page never says
+// check or cash entries carry no fee (owner, 2026-12-04, MYK9-2765). The exact rate lives on
+// /fees and at checkout, which this page links to.
 
 type TrustItem = { lead: string; text: string };
 
@@ -21,26 +21,11 @@ export const TRUST_ITEMS: readonly TrustItem[] = [
   },
 ];
 
-/** "a 7% service fee" once the live rate is read; "a service fee" until then, never a guess. */
-export function feePhrase(feeLabel: string | null): string {
-  return feeLabel ? `a ${feeLabel} service fee` : 'a service fee';
-}
-
-/** The exhibitor card's headline: "7% service fee", or "A service fee" until the rate is read. */
-export function feeHeadline(feeLabel: string | null): string {
-  return feeLabel ? `${feeLabel} service fee` : 'A service fee';
-}
-
-export function withFee(text: string, feeLabel: string | null): string {
-  return text.split('{fee}').join(feePhrase(feeLabel));
-}
-
-// The owner's confirmed wording (2026-11-16), with the figure read live.
+// The owner's confirmed wording (2026-12-04).
 export const PRICING_LEDE =
-  'Free for clubs, and the club keeps the full entry fee. Exhibitors pay {fee} when they enter online. It covers card processing and keeps myK9Show running.';
+  'Free for clubs, and the club keeps the full entry fee. Exhibitors pay a small service fee when they enter online. It covers card processing and keeps myK9Show running.';
 
-/** `price: null` is the service fee, read live (feeHeadline). */
-type PricingCard = { who: string; price: string | null; points: readonly string[] };
+type PricingCard = { who: string; price: string; points: readonly string[] };
 
 export const PRICING_CARDS: readonly PricingCard[] = [
   {
@@ -53,10 +38,10 @@ export const PRICING_CARDS: readonly PricingCard[] = [
   },
   {
     who: 'For exhibitors',
-    price: null,
+    price: 'A small service fee',
     points: [
-      'Added when you pay by card, and shown before you pay.',
-      'Entries paid by check or cash have no service fee.',
+      'Shown before you pay, never added later.',
+      'Enter and pay in one step, with no forms to mail.',
       'An account is free.',
     ],
   },
@@ -85,7 +70,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     q: 'What does it cost?',
     a: [
-      'Nothing for the club. Exhibitors pay {fee} when they pay by card. Entries paid by check or cash have no service fee.',
+      'Nothing for the club. Exhibitors pay a small service fee when they enter online, shown before they pay.',
     ],
   },
   {

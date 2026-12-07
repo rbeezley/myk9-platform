@@ -233,8 +233,8 @@ export interface FilterPanelProps {
  * directly — only through `SortableEntryCard`.
  */
 export interface DogCardProps {
-  /** `null` renders "—", never "0". */
-  armband: number | null;
+  /** The armband as issued (`12A`); `null` renders "—", never "0". */
+  armband: number | string | null;
   callName: string;
   breed: string;
   handler: string;
@@ -548,8 +548,9 @@ export interface EntryListDrag {
 }
 
 export interface EntryListFavorites {
-  favoriteArmbands: ReadonlySet<number>;
-  onToggleFavoriteArmband: (armband: number) => void;
+  /** Armbands as issued (`12`, `12A`). */
+  favoriteArmbands: ReadonlySet<string>;
+  onToggleFavoriteArmband: (armband: string) => void;
 }
 
 // Ownership annotations ("these entries are YOURS") + per-entry queue position.

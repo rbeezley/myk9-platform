@@ -280,6 +280,7 @@ describe('CartPage split checkout wiring', () => {
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
       showId: 'show-1',
       splitCheckoutId: storedSummary.correlationId,
+      expectedItemIds: ['item-open'],
     });
   });
 
@@ -460,7 +461,10 @@ describe('CartPage split checkout wiring', () => {
     await waitFor(() =>
       expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set())
     );
-    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', { showId: 'show-1' });
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
+      showId: 'show-1',
+      expectedItemIds: ['item-open', 'item-full'],
+    });
     expect(sessionStorage.getItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT)).toBeNull();
   });
 

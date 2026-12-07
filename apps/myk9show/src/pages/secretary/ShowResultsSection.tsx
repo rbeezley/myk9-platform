@@ -41,7 +41,7 @@ export default function ShowResultsSection() {
       {isFinishStep ? (
         <div className="mt-4 space-y-4">
           {/* One back link: to where the secretary came from (Overview, via returnTo) when there
-              is one, otherwise to the class list (MYK9-1263). */}
+              is one, otherwise to Finish (MYK9-1263). */}
           {resolveShowDeskReturn(searchParams.get('returnTo'), showId) ? (
             <ShowDeskReturnLink showId={showId} />
           ) : (
@@ -50,7 +50,7 @@ export default function ShowResultsSection() {
               className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              All classes
+              Back to Finish
             </Link>
           )}
           {step === 'submit' ? <ResultsSubmissionPage /> : <ShowCloseStep />}
@@ -62,7 +62,7 @@ export default function ShowResultsSection() {
             className="inline-flex min-h-12 items-center gap-2 px-3"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Results
+            Back to Finish
           </Link>
           <h1 className="text-xl font-semibold">Show Stats</h1>
           {isOnline ? (

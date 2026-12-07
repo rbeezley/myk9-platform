@@ -53,7 +53,7 @@ export function hasLocalEntryForShowToday(input: {
   if (show.id !== showId || show.deletedAt) return false;
   if (!show.startDate || !show.endDate) return false;
   const today = calendarDateInTimeZone(now, getEntryWindowTimezone(trials));
-  if (today < show.startDate || today > show.endDate) return false;
+  if (today < show.startDate.slice(0, 10) || today > show.endDate.slice(0, 10)) return false;
 
   // Like the RPC, a soft-deleted dog admits nobody: not its owner or co-owner,
   // and not the handler of an entry for it.

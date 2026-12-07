@@ -31,6 +31,8 @@ const OUT_OF_QUEUE = new Set<string>([
   'absent',
   'moved',
   'not_accepted',
+  // The secretary's Waitlist decision (MYK9-2846): not in line until accepted.
+  'waitlisted',
 ]);
 
 describe('run queue membership decides every known status', () => {

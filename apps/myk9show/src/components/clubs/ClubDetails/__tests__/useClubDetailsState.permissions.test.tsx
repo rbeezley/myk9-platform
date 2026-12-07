@@ -227,7 +227,7 @@ describe('useClubDetailsState registers Edit club for the header Actions menu (M
       [clubScope(UserRole.SECRETARY, CLUB_A)]
     );
     renderState();
-    expect(registeredPageActions()).toEqual(['Add Show for this club']);
+    expect(registeredPageActions()).toEqual(['Add show for this club']);
   });
 });
 

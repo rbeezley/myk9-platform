@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromAny } from '@total-typescript/shoehorn';
-import { computeDayTrialNumber } from '../dayTrialNumber';
+import { computeDayTrialNumber, parseExplicitTrialNumber } from '../dayTrialNumber';
 import type { DbTrial } from '@/types/database-mappings';
 
 function makeTrial(overrides: Partial<DbTrial> & { id: string; date: string }): DbTrial {
@@ -182,5 +182,16 @@ describe('computeDayTrialNumber (MYK9-827)', () => {
       expect(computeDayTrialNumber(tiedTwo, allTrials)).toBeUndefined();
       expect(computeDayTrialNumber(clearlyLast, allTrials)).toBe(3);
     });
+  });
+});
+
+// MYK9-2824: the add-trial numbering reads held numbers through this, so a legacy AKC event
+// number (2026123401) or a name never counts as a sequence number.
+describe('parseExplicitTrialNumber', () => {
+  it('accepts a small whole number and refuses names and event numbers', () => {
+    expect(parseExplicitTrialNumber(' 2 ')).toBe(2);
+    expect(parseExplicitTrialNumber('2026123401')).toBeUndefined();
+    expect(parseExplicitTrialNumber('Sunday Trial 1')).toBeUndefined();
+    expect(parseExplicitTrialNumber(null)).toBeUndefined();
   });
 });

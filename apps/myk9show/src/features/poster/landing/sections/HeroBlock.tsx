@@ -135,7 +135,7 @@ export function HeroBlock({
               color: posterColors.ink,
             }}
           >
-            {(clubName || 'Kennel Club').toUpperCase()}
+            {clubName.toUpperCase()}
             <span style={{ color: posterColors.red }}>.</span>
           </div>
           {licenseLabel && (

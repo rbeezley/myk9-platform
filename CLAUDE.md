@@ -168,13 +168,19 @@ Single-context — root `CONTEXT.md` + `docs/adr/`, extended with `docs/INTENT.m
 
 ## Self Learning
 
-When I correct you or you catch yourself making a mistake, before continuing, add the lesson as a one-line rule under LESSONS so it never happens again. Its narrative section in `docs/lessons/README.md` carries one `**Guard:**` line: the program that catches the trap, a filed `MYK9-<n>` issue to build that check, or `human-only: <why>`; `lessonGuards.test.ts` fails without it.
+When I correct you or you catch yourself making a mistake, before continuing, guard the lesson in this order:
+
+1. **Build the check** in the same change when it is small: a test or lint in required CI, or an unavoidable hook. The program is the guard; the narrative in `docs/lessons/README.md` names it, and no LESSONS line is added.
+2. Otherwise **file the check** as a Linear issue, add a one-line rule under LESSONS, and make its Guard `MYK9-<n> (check not built yet)`. Retire the line when the check lands.
+3. **`human-only: <why>`** only when no check is possible, with a LESSONS line. The why names the check considered and why it fails, as `tsc-solution-tsconfig`'s does: the hook rule for it was dropped as too fragile to parse from a command line.
+
+Every narrative a LESSONS or skill pointer names carries one `**Guard:**` line; `lessonGuards.test.ts` fails without it.
 
 A LESSON may be **retired** once the trap is structurally impossible — a guard, test, lint rule, or type now catches it, or the code path no longer exists. Delete the line and cite the PR that made it unreachable in the commit message. LESSONS is for traps only a human could have known about; anything a check already enforces is noise.
 
 ## LESSONS
 
-One to three lines per lesson: the rule, the mechanism, and a pointer to the incident in [`docs/lessons/README.md`](docs/lessons/README.md). A lesson whose trap is now caught by a program is a one-line pointer at that program. `apps/myk9show/src/test/ci/instructionFileBudget.test.ts` enforces the shape and the word ceilings; the budget and retirement rules are [`docs/lessons/README.md`](docs/lessons/README.md) § Budget.
+One to three lines per lesson: the rule, the mechanism, and a pointer to the incident in [`docs/lessons/README.md`](docs/lessons/README.md). `apps/myk9show/src/test/ci/instructionFileBudget.test.ts` enforces the shape and the word ceilings; the budget and retirement rules are [`docs/lessons/README.md`](docs/lessons/README.md) § Budget.
 
 Domain lessons load with the skill that does the work: SQL and migrations in `db-push`, deploys in `deploy`, tests and commits in `commit`, browser walks in `playwright-cli`, review and merge in `ship-pr` (each skill's `## Lessons`). The lessons below apply everywhere.
 

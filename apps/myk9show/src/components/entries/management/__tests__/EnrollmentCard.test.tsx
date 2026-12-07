@@ -6,6 +6,12 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import type { EntryManagementEntry, EntryClass } from '@/types/entry-management-types';
 
+// MYK9-2791: these tests exercise the money menu as someone who may record payments; the
+// role matrix is in EnrollmentCard.paymentRight.test.tsx.
+vi.mock('@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment', () => ({
+  useCanRecordDeskPayment: () => true,
+}));
+
 vi.mock('@/components/common/CheckInStatusIndicator', () => ({
   CheckInStatusIndicator: ({ status }: { status: string }) => (
     <span data-testid="checkin-status">{status}</span>
@@ -589,7 +595,7 @@ describe('EnrollmentCard decision email history (MYK9-1800)', () => {
         }}
       />
     );
-    expect(screen.getByText(/Decision emailed/)).toBeInTheDocument();
+    expect(screen.getByText(/Emailed /)).toBeInTheDocument();
     expect(screen.queryByText('No decision email sent yet')).not.toBeInTheDocument();
   });
 });

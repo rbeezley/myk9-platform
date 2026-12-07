@@ -19,7 +19,19 @@
 export interface ProximityEntryRow {
   id: string;
   dog_id: string;
-  armband: number | null;
+  /** `entries.armband` is text in the database; `dog_favorites.armband` is text too (MYK9-2820). */
+  armband: string | null;
+}
+
+/**
+ * Entry armband text as `dog_favorites.armband` stores it: the issued label (`12`, `12A`), trimmed,
+ * nothing else, so a favorite and its entry always compare equal. Null for a missing or empty armband.
+ * Mirrors `normalizeFavoriteArmband` in the app, so a favorite and an entry always compare equal.
+ */
+export function parseEntryArmband(armband: string | number | null | undefined): string | null {
+  if (armband === null || armband === undefined) return null;
+  const text = String(armband).trim();
+  return text || null;
 }
 
 /** One row of `entry_queue_places_for_classes`. `place` is 1-based. */
@@ -31,7 +43,10 @@ export interface QueuePlaceRow {
 export interface PendingEntry {
   entryId: string;
   dogId: string;
-  armband: number | null;
+  /** The entry's armband text, kept as displayed for alert copy. */
+  armband: string | null;
+  /** Form for matching `dog_favorites.armband`; null when the entry has no armband. */
+  favoriteArmband: string | null;
   /** The server's place minus one: 0 = next to run. */
   dogsAhead: number;
 }
@@ -70,6 +85,7 @@ export function pendingFromPlaces(
       entryId: entry.id,
       dogId: entry.dog_id,
       armband: entry.armband,
+      favoriteArmband: parseEntryArmband(entry.armband),
       dogsAhead: place - 1,
     });
   }
@@ -84,7 +100,7 @@ export function buildProximityPayload(input: {
   dogName: string;
   className: string;
   dogsAhead: number;
-  armband: number | null;
+  armband: string | number | null;
   ringNumber?: number | null;
 }): {
   type: 'your_turn';
@@ -127,7 +143,7 @@ export interface WatcherRow {
   /** Dogs this account owns / handles. */
   dogIds: ReadonlySet<string>;
   /** Armbands this account favorited at this show. */
-  favoriteArmbands: ReadonlySet<number>;
+  favoriteArmbands: ReadonlySet<string>;
   /** Per-user threshold from notification_preferences.lead_dogs. */
   leadDogs: number;
 }
@@ -192,7 +208,7 @@ export function resolveRecipients(
 
       const watched =
         watcher.dogIds.has(entry.dogId) ||
-        (entry.armband !== null && watcher.favoriteArmbands.has(entry.armband));
+        (entry.favoriteArmband !== null && watcher.favoriteArmbands.has(entry.favoriteArmband));
       if (!watched) continue;
 
       seen.add(entry.entryId);

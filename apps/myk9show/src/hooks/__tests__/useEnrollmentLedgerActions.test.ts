@@ -103,6 +103,25 @@ describe('applyRecordedEnrollmentPayment', () => {
     expect(ownRefund.paymentStatus).toBe(PaymentStatus.REFUNDED);
     expect(waived.paymentStatus).toBe(PaymentStatus.WAIVED);
   });
+
+  // MYK9-2806 (Codex 4877 r3): a class refund takes its fee out of what the form owes, so the
+  // form's total on screen is the server's, never the stale one the page loaded.
+  it("takes the form's total and card money from the server's answer", () => {
+    const next = applyRecordedEnrollmentPayment(
+      entry({ enrollmentTotalAmount: 6000, enrollmentCardCoveredCents: 500 }),
+      { ...PAID_IN_FULL, total_amount: 3000, card_covered_cents: '0' }
+    );
+    expect(next.enrollmentTotalAmount).toBe(3000);
+    expect(next.enrollmentCardCoveredCents).toBe(0);
+  });
+
+  it('keeps the loaded total when an older server sends none', () => {
+    const next = applyRecordedEnrollmentPayment(
+      entry({ enrollmentTotalAmount: 6000 }),
+      PAID_IN_FULL
+    );
+    expect(next.enrollmentTotalAmount).toBe(6000);
+  });
 });
 
 describe('useEnrollmentLedgerActions', () => {

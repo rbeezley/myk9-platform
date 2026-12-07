@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { formatTimeForDisplay } from '@myk9/core';
+import { formatTimeForDisplay, UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import type { Entry } from '../../stores/entryStore';
 import { getPlacementText, normalizeResultText } from './sortableEntryCardUtils';
 import { getRibbonColor } from './ribbonColors';
@@ -46,7 +46,8 @@ export const CompletedResult: React.FC<{
   const qualified = code === 'Q';
   const showQual = entry.showQualification !== false;
   const placement = entry.placement ?? 0;
-  const showPlace = qualified && entry.showPlacement !== false && placement > 0;
+  const tied = qualified && entry.showPlacement !== false && entry.placementTied === true;
+  const showPlace = !tied && qualified && entry.showPlacement !== false && placement > 0;
   const faults = entry.faultCount ?? 0;
   const reason = showQual && !qualified ? reasonFor(entry, code, showReason) : null;
   // NQ keeps its code next to the reason; EX / ABS / WD would only repeat it.
@@ -57,7 +58,16 @@ export const CompletedResult: React.FC<{
   const hasElement = formattedElement !== '' && !/^0+:0+(\.0+)?$/.test(formattedElement);
 
   let badge: React.ReactNode = null;
-  if (showPlace) {
+  if (tied) {
+    badge = (
+      <span
+        data-testid="placement-tie"
+        className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900"
+      >
+        {UNRESOLVED_TIE_LABEL}
+      </span>
+    );
+  } else if (showPlace) {
     const ribbon = getRibbonColor(registry, placement);
     badge = (
       <span

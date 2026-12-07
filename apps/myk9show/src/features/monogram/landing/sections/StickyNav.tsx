@@ -65,7 +65,7 @@ export function StickyNav({
             color: monogramColors.ink,
           }}
         >
-          {clubName || 'Kennel Club'}
+          {clubName}
         </span>
       </div>
       {canEnterOnline ? (

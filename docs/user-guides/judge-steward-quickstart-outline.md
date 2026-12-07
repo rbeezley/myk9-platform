@@ -34,7 +34,7 @@ The final `judge-steward-quickstart.md` should be:
 - Numbered steps only — no prose paragraphs
 - Bold all UI elements
 - No technical terms (no "passcode grant", no "replication", no "RLS")
-- Specific answer to "what do I do if I lose signal?"
+- Specific answer to "what do I do if I lose the internet?"
 
 ---
 
@@ -50,15 +50,15 @@ The final `judge-steward-quickstart.md` should be:
 
 **Path B — Show passcode (for ringside volunteers, guest judges, stewards):**
 
-1. Get the show passcode or QR code from the trial secretary before the show starts.
+1. Get the show passcode from the trial secretary before the show starts. (The QR code on the access-code slip is the exhibitor code, so it does not open scoring.)
 2. Open myK9Show in your browser.
 3. Enter the show passcode when prompted.
 4. You are in — no account needed.
 
 **How the secretary gets the passcode:**
-Show page → Actions menu → Show day → **Access codes** → share the QR code or the plaintext passcode.
+Show page, **Show Desk** tab → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code). If **Access codes** is the only row missing, **Judges score on devices** is off: turn it on in **Edit show → Venue & policies → This show uses…**. If the whole **Show day** group is missing, Show Desk has not loaded yet (for example, opened offline): reconnect and retry before changing any switch.
 
-**Screenshots:** SmartSignInPage showing passcode entry; the Access codes panel (Actions → Show day → Access codes).
+**Screenshots:** SmartSignInPage showing passcode entry; the Access codes panel (Actions → Access codes).
 
 **Stability note:** Passcode path is stable (golden path § 6.10). The show access codes card requires the flag to be enabled.
 
@@ -123,14 +123,14 @@ Show page → Actions menu → Show day → **Access codes** → share the QR co
 
 ## Section 5 — Offline Expectations
 
-**What happens when signal is lost at the venue:**
+**What happens when the internet is lost at the venue:**
 
 - The app continues to work — scoring, favoriting, and viewing the run order all work offline.
-- Changes are saved locally and sync to the server automatically when signal returns.
+- Changes are saved locally and sync to the server automatically when the internet comes back.
 - An **Offline** banner appears at the top — this is expected at most show venues.
 - Do not refresh the page while offline — the local data is safe as long as you stay in the app.
 
-**What if data does not appear after signal returns:**
+**What if data does not appear after the internet comes back:**
 
 - Tap the sync indicator or reload the page once you have a solid connection.
 - If entries are still missing after reconnecting, contact the trial secretary.
@@ -139,13 +139,13 @@ Show page → Actions menu → Show day → **Access codes** → share the QR co
 
 ## Section 6 — When Things Go Wrong
 
-| Symptom                                         | What to do                                                                                      |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| "I can't find my class"                         | Check with the secretary — the class may not have been published yet                            |
-| "The passcode doesn't work"                     | Ask the secretary for the current code (they regenerate from Actions › Show day › Access codes) |
-| "My scores aren't showing up for the secretary" | Check the offline banner — scores sync when connection restores                                 |
-| "The timer reset itself"                        | Restart timing; scores are saved manually (tap Save), not auto-saved                            |
-| "The app is completely unresponsive"            | Close and reopen the browser tab; if you used the QR code, scan it again                        |
+| Symptom                                         | What to do                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| "I can't find my class"                         | Check with the secretary — the class may not have been published yet                 |
+| "The passcode doesn't work"                     | Ask the secretary for the current code (they regenerate from Actions › Access codes) |
+| "My scores aren't showing up for the secretary" | Check the offline banner — scores sync when connection restores                      |
+| "The timer reset itself"                        | Restart timing; scores are saved manually (tap Save), not auto-saved                 |
+| "The app is completely unresponsive"            | Close and reopen the browser tab, then type the show passcode again                  |
 
 ---
 
@@ -154,13 +154,13 @@ Show page → Actions menu → Show day → **Access codes** → share the QR co
 - Role intent: `docs/INTENT.md` § Judge, Steward
 - At-show route shape: `project_atshow_route_shape.md` in memory
 - Secretary golden path § Part 6 — full at-show walkthrough
-- Secretary-side: Access codes, from the show page's Actions menu (Show day)
+- Secretary-side: Access codes, from **Actions** on the show page (under Show day)
 
 ## QA-Draft Friction Findings
 
 | Finding                                                                                     | Section | Backlog action                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | ~~`unified_ringside_enabled` is DEV-only~~                                                  | All     | Resolved 2026-06-23 — flag removed; surface open to all shows (see [`../archive/plan-remove-unified-ringside-flag.md`](../archive/plan-remove-unified-ringside-flag.md)) |
-| No nav link to `/at-show/:showId` — entry is only via ShowTodayBanner or direct link        | § 1     | Describe passcode/QR path as the primary access for non-staff                                                                                                            |
+| No nav link to `/at-show/:showId` — entry is only via ShowTodayBanner or direct link        | § 1     | Describe the passcode path as the primary access for non-staff                                                                                                           |
 | Timer reset behavior is unclear — scores are only saved on explicit Save, not on timer stop | § 4     | Confirm save behavior during live walk; add to quickstart explicitly                                                                                                     |
 | Combined A/B section URL shape (`/:classIdA/:classIdB`) needs confirmation                  | § 3     | Verify routing during live walk before publishing                                                                                                                        |

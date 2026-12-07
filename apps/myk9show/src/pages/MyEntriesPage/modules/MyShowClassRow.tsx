@@ -39,6 +39,7 @@ import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
 import type { DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
+import { findOwningDog, toDogEntryView } from './myEntryDogView';
 
 /**
  * Kinds of a class the dog has yet to run: the running order means something for these only. A
@@ -123,6 +124,16 @@ export interface MyShowClassRowProps {
 
 const NO_CLASS_IDS: ReadonlySet<string> = new Set();
 
+/**
+ * The order seen as the dog that owns this class row: the check-in dialog, its Pull toast and
+ * the result card name that dog and its armband. The order's own `dogName` / `armband` mirror
+ * its FIRST dog, so a second dog's card read the first dog's number (MYK9-2776).
+ */
+function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | undefined {
+  const dog = order ? findOwningDog(order, classRowId) : undefined;
+  return order && dog ? toDogEntryView(order, dog) : order;
+}
+
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   cls,
   judgeName,
@@ -143,6 +154,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
 }) => {
   const [requirementsOpen, setRequirementsOpen] = useState(false);
   const state = classRowDisplay(cls, checkInContext);
+  const dogOrder = asDogOrder(order, cls.id);
   const word = state.word;
 
   const when = [
@@ -169,6 +181,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
     isShowClosedOut: Boolean(order?.isShowClosedOut),
     unresolved: Boolean(cls.unresolved),
     hasShowId: showId !== '',
+    isOpenWaitlistOffer: Boolean(cls.isOpenWaitlistOffer),
   });
   const canChange = canChangeClass({
     kind: state.kind,
@@ -229,11 +242,11 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
             {refundNoteText(refundNote)}
           </span>
         )}
-        {CHANGEABLE.has(state.kind) && order && (
+        {CHANGEABLE.has(state.kind) && dogOrder && (
           <>
             <button
               type="button"
-              onClick={() => onOpenCheckIn(order, cls)}
+              onClick={() => onOpenCheckIn(dogOrder, cls)}
               aria-label={`Change ${dogName}'s check-in for ${cls.name}`}
               className={LINK_CLASS}
             >
@@ -356,9 +369,9 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
    * yet must not be spoiled by the row beside it.
    */
   function renderResult() {
-    const resultModel = order
+    const resultModel = dogOrder
       ? buildResultCardModel({
-          entry: { ...order, dogName, classes: [cls] },
+          entry: { ...dogOrder, classes: [cls] },
           classEntry: cls,
           visibility: buildResultCardVisibility(cls),
         })

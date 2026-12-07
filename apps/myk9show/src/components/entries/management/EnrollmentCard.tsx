@@ -33,6 +33,7 @@ import {
 import { EnrollmentFullPaymentDialog } from './EnrollmentFullPaymentDialog';
 import { EnrollmentPartialPaymentDialog } from './EnrollmentPartialPaymentDialog';
 import { EnrollmentRefundDialog } from './EnrollmentRefundDialog';
+import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
@@ -75,6 +76,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   const ownControls = useEnrollmentDialogControls(group, paymentLedger);
   const {
     enrollmentId,
+    canRecordPayment,
     totalDollars,
     paidDollars,
     refundableDollars,
@@ -271,7 +273,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                   read like a real card refund; their status follows Stripe via the
                   per-entry Withdrawn → refund flow. A desk entry gets its form from the
                   server when it syncs (MYK9-1930); until then it says so. */}
-              {!group.enrollmentId ? (
+              {!group.enrollmentId || !canRecordPayment ? (
                 <>
                   {getPaymentStatusBadge(group.paymentStatus)}
                   {awaitingFormOnDevice && (
@@ -374,6 +376,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
             </div>
           </div>
         </div>
+        <EntryFormClassRefunds entries={group.entries} />
       </CardHeader>
 
       <EnrollmentCommunicationSection

@@ -33,6 +33,8 @@ export const OWNER_WITHDRAWABLE_ENTRY_STATUSES: readonly string[] = [
   // An unpaid exhibitor waiting on a secretary decision must still be able to
   // withdraw.
   'move-up-requested',
+  // The secretary's Waitlist decision (MYK9-2846): still undecided, so still withdrawable.
+  'waitlisted',
 ];
 
 /**

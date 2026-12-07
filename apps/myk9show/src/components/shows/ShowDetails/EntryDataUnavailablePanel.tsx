@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
  * Shown in place of any entry-derived body while the manager's entry read is
  * loading or has failed, so the surface never renders a confident zero.
  *
- * Extracted from `ShowDetailTabs` when Setup became its own page (MYK9-630
+ * Extracted from the exhibitor tab body when Setup became its own page (MYK9-630
  * phase 2): the Trials / Classes / Show Map views moved out of the tab strip
  * and still need the same guard, and a second copy of it would be a second
  * thing to keep in step.

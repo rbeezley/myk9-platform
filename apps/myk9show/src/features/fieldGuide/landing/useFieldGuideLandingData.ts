@@ -23,7 +23,12 @@ export function useFieldGuideLandingData(
   const shared = useLandingShowData(show, currentTrial, allTrials);
 
   return useMemo(() => {
-    const showCode = deriveShowCode(shared.clubName, shared.showName, shared.trialStartDate);
+    // MYK9-2635: no club letters from the "the host club" fallback.
+    const showCode = deriveShowCode(
+      shared.clubKnown === false ? '' : shared.clubName,
+      shared.showName,
+      shared.trialStartDate
+    );
     const judges: FieldGuideJudge[] = shared.judges.map(judge => {
       const trials = (judge.trialNumbers ?? []).map(n => pad2(n));
       return {

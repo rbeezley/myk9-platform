@@ -1,5 +1,6 @@
 import {
   classifyEntryRemoval,
+  hasNoDeskDecision,
   isExhibitorRemoval,
   refundDecisionUnknownRemoval,
   refundToDecideRemoval,
@@ -8,8 +9,6 @@ import {
 } from '@/features/payments/pullReconciliation';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PaymentStatus } from '@/types/show-registration-types';
-import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
-import { resolvePaymentChannel } from '@/features/payments/paymentChannel';
 import type { WaitingList } from './types';
 
 /** One paid entry that is no longer running, waiting for a person to decide its refund. */
@@ -81,34 +80,25 @@ export function findEntryRefundsToDecide(
   return collect(entries, entryRefundInput);
 }
 
-const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.PAID_ONLINE,
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-]);
-
-const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-]);
-
 /**
- * MYK9-2683: the entry was paid at the desk (check or cash) and nothing has been refunded on it or
- * its form. There is no card payment to refund or deny, so it is not a refund to decide.
- * A check or cash settlement says so itself; a generic `paid` (shown as `PAID_ONLINE`) falls back
- * to the method recorded at signup. Which of check or cash is not named: the signup method and the
- * settlement can differ, and the desk row needs only "not a card".
+ * MYK9-2683 / MYK9-2736: a removed class paid at the desk that Pulls may refund or deny. The
+ * server decides (`record_entry_desk_refund`); this mirrors its checks on the entry's OWN
+ * columns, the ones the server reads, and never guesses from the signup method or the form's
+ * status: the entry's own status is `paid`, nothing is refunded on it, it is not comped, no
+ * "No refund" is recorded, and the server's card verdict (`entries.card_paid`) does not say card.
+ * A sibling's refund turns the form Partial Refund but leaves this entry's own `paid` alone, so
+ * the class keeps its desk actions. A class paid by a group payment, marked paid by the secretary
+ * or waived has no desk money of its own and no action, so it is not listed (Codex 4933 r2).
+ * Anything the device cannot see, the server refuses by name.
+ * It is not a refund to decide (no card payment), so it is listed on Pulls but never counted.
  */
 export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  if (entryRefundInput(entry).payment_status !== 'paid') return false;
   if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
-  const status = getEffectivePaymentStatus(entry);
-  if (!PAID_STATUSES.has(status)) return false;
-  if (DESK_SETTLED_STATUSES.has(status)) return true;
-  const channel = resolvePaymentChannel({
-    paymentMethod: entry.paymentMethod,
-    paymentStatus: status,
-  });
-  return channel === 'check' || channel === 'cash';
+  if (entry.comped === true) return false;
+  if (entry.refundDecision) return false;
+  if (hasNoDeskDecision(entry.paymentMethod)) return false;
+  return entry.cardPaid !== true;
 }
 
 /**
@@ -119,7 +109,8 @@ export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
  *
  * MYK9-2683: and every removal paid at the desk with nothing refunded yet, whatever its kind, so a
  * check-paid dog removed by the secretary is on the list beside the card-paid ones. It is not
- * counted: its refund is recorded on the entry form, not decided here.
+ * counted. Once its refund or "No refund" is recorded, a secretary removal or no-show leaves the
+ * list; a pull or withdrawal stays, showing the decision (MYK9-2736, owner decision 4).
  */
 export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   const input = entryRefundInput(entry);

@@ -16,6 +16,8 @@ export interface CloseoutStatusInput {
   reconNeedsReview: boolean;
   removals: EntryRemovalCounts;
   refundReviewCount: number;
+  /** Entries waiting for the secretary's review (`entry_status` pending or paid, MYK9-2752). */
+  waitingReviewCount?: number | undefined;
   /**
    * Dogs flagged pulled at the show, not confirmed at the Check-in desk (MYK9-2145). `null` = the
    * flags could not be checked (MYK9-2180); `undefined` = not read yet.
@@ -26,6 +28,11 @@ export interface CloseoutStatusInput {
    * `undefined` = not read yet, or the caller does not look.
    */
   paymentDueFormCount?: number | null | undefined;
+  /**
+   * Lines the close card below lists as still open (`buildCloseoutReadiness().concerns`). The chip
+   * never says "Ready to close" over them (MYK9-1945).
+   */
+  openLineCount?: number | undefined;
   hasEntries: boolean;
   incidents: IncidentState;
 }
@@ -36,9 +43,14 @@ export interface CloseoutStatusInput {
 // halves are clean. Pure so the chip wording is unit-tested without a DOM.
 export function summarizeCloseoutStatus(input: CloseoutStatusInput): CloseoutStatus {
   const segments: string[] = [];
+  // MYK9-2752: entries awaiting the secretary's review, the number Show Desk and the Finish list say.
+  if ((input.waitingReviewCount ?? 0) > 0) {
+    segments.push(`${input.waitingReviewCount} waiting for review`);
+  }
   if (input.reconNeedsReview) {
+    // "refund review" so it is never read as the entry review above.
     segments.push(
-      `${describeEntryRemovals(input.removals) || '0 removed'} · ${input.refundReviewCount} review`
+      `${describeEntryRemovals(input.removals) || '0 removed'} · ${input.refundReviewCount} refund review`
     );
   }
   if (input.flaggedPullDogCount === null) {
@@ -61,6 +73,13 @@ export function summarizeCloseoutStatus(input: CloseoutStatusInput): CloseoutSta
   }
   if (input.incidents.state === 'error') {
     return { label: 'Check incidents', color: 'amber' };
+  }
+  const openLines = input.openLineCount ?? 0;
+  if (openLines > 0) {
+    return {
+      label: `${openLines} ${openLines === 1 ? 'thing' : 'things'} to check below`,
+      color: 'amber',
+    };
   }
   if (input.incidents.state === 'loading') {
     return { label: 'Checking incidents', color: 'stone' };

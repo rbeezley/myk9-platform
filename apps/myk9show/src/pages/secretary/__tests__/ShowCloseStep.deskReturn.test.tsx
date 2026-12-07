@@ -25,6 +25,9 @@ vi.mock('@/services/database/entries', () => ({
 vi.mock('@/hooks/queries/useRefreshShowEntriesOnOpen', () => ({
   useRefreshShowEntriesOnOpen: () => undefined,
 }));
+vi.mock('@/features/results-tab/useResultsTabData', () => ({
+  useResultsTabData: () => ({ rows: [] }),
+}));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { subscribe: () => () => {} },
   replicatedShowsTable: { updateShow: vi.fn() },
@@ -127,9 +130,7 @@ describe('ShowCloseStep after a pull is confirmed at the Check-in desk', () => {
     ).toBeInTheDocument();
     expect(within(back).queryByText(FLAG_TEXT)).not.toBeInTheDocument();
     expect(
-      within(within(back).getByRole('group', { name: 'Pulled or withdrawn entries' })).getByText(
-        '1'
-      )
+      within(within(back).getByRole('group', { name: 'Entries not running' })).getByText('1')
     ).toBeInTheDocument();
     const action = screen.getByRole('region', { name: 'Close the show' });
     expect(

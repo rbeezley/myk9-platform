@@ -52,7 +52,9 @@ export function useEntryFormCheckIn(
     error,
     scheduleFailed: readFailed,
     retrySchedule: () => void retry(),
-    checkIn: (personName, entryIds) => setStatus(personName, entryIds, 'checked-in'),
+    checkIn: async (personName, entryIds) => {
+      await setStatus(personName, entryIds, 'checked-in');
+    },
   };
 }
 

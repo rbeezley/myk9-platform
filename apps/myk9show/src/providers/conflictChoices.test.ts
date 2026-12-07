@@ -6,7 +6,9 @@ import {
   type ConflictChoiceTable,
 } from './conflictChoices';
 
-/** MYK9-1993: what each answer to the conflict notice does, and in what order. */
+/** MYK9-1993 / MYK9-2357: what each answer to the conflict notice does, and in what order. */
+
+const SHOWN = { localVersion: 3, detectedAt: 10, remoteServerVersion: 7 };
 
 function makeFakes(resolved = true) {
   const calls: string[] = [];
@@ -21,61 +23,67 @@ function makeFakes(resolved = true) {
       calls.push('send');
       return [];
     }),
-    discardPendingMutationsForRow: vi.fn(async () => {
-      calls.push('discard queued');
-    }),
   } as unknown as ConflictChoiceQueue;
   return { table, queue, calls };
 }
 
 describe('Keep my change', () => {
-  it('sends the kept write as soon as the conflict is cleared, and nothing more', async () => {
+  it('answers the prompt that was shown, then sends the kept write', async () => {
     const { table, queue, calls } = makeFakes();
 
-    await keepMyChange(table, queue, 'classes', 'c1');
+    expect(await keepMyChange(table, queue, 'classes', 'c1', SHOWN)).toBe(true);
 
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'keep-local', {
+      expected: SHOWN,
+    });
     expect(queue.sendRowNow).toHaveBeenCalledWith('classes', 'c1');
     expect(calls).toEqual(['resolve keep-local', 'send']);
-    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
   });
 
-  it('sends nothing when the conflict was already resolved somewhere else', async () => {
+  it('sends nothing when the row changed since the prompt was shown', async () => {
     const { table, queue } = makeFakes(false);
 
-    await keepMyChange(table, queue, 'classes', 'c1');
+    expect(await keepMyChange(table, queue, 'classes', 'c1', SHOWN)).toBe(false);
 
     expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
-});
 
-describe('Keep my change failing (MYK9-2337)', () => {
-  it('rejects without sending when the row could not be released, so the choice can be asked again', async () => {
+  it('a failed send does not undo the saved choice', async () => {
+    const { table, queue } = makeFakes();
+    vi.mocked(queue.sendRowNow).mockRejectedValueOnce(new Error('offline'));
+
+    await expect(keepMyChange(table, queue, 'classes', 'c1', SHOWN)).resolves.toBe(true);
+  });
+
+  it('rejects without sending when the choice could not be saved', async () => {
     const { table, queue } = makeFakes();
     vi.mocked(table.resolveReplicationConflict).mockRejectedValueOnce(
       new Error('queue unavailable')
     );
 
-    await expect(keepMyChange(table, queue, 'classes', 'c1')).rejects.toThrow('queue unavailable');
+    await expect(keepMyChange(table, queue, 'classes', 'c1', SHOWN)).rejects.toThrow(
+      'queue unavailable'
+    );
     expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
 });
 
 describe('Keep the other change', () => {
-  it('drops the queued write before the row leaves the conflict', async () => {
+  it('answers the prompt that was shown in one step, sending nothing', async () => {
     const { table, queue, calls } = makeFakes();
 
-    await keepOtherChange(table, queue, 'classes', 'c1');
+    expect(await keepOtherChange(table, 'c1', SHOWN)).toBe(true);
 
-    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
-    expect(calls).toEqual(['discard queued', 'resolve take-remote']);
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'take-remote', {
+      expected: SHOWN,
+    });
+    expect(calls).toEqual(['resolve take-remote']);
     expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
 
-  it('keeps the conflict open when the queued write could not be dropped', async () => {
-    const { table, queue } = makeFakes();
-    vi.mocked(queue.discardPendingMutationsForRow).mockRejectedValueOnce(new Error('signed out'));
+  it('reports a refused choice', async () => {
+    const { table } = makeFakes(false);
 
-    await expect(keepOtherChange(table, queue, 'classes', 'c1')).rejects.toThrow('signed out');
-    expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+    expect(await keepOtherChange(table, 'c1', SHOWN)).toBe(false);
   });
 });

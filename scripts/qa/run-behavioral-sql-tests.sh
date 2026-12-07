@@ -72,6 +72,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1634_submission_status_test.sql"
   "$TEST_DIR/myk9_1637_card_money_received_test.sql"
   "$TEST_DIR/myk9_1961_refunded_fee_not_owed_test.sql"
+  "$TEST_DIR/myk9_2710_financial_report_forms_test.sql"
   "$TEST_DIR/myk9_1966_desk_addon_onto_held_money_test.sql"
   "$TEST_DIR/myk9_2520_desk_payment_refusal_test.sql"
   "$TEST_DIR/myk9_1930_late_entry_gets_form_test.sql"
@@ -100,6 +101,7 @@ TEST_FILES=(
   "$TEST_DIR/club_members_own_row_test.sql"
   "$TEST_DIR/myk9_2045_club_officers_typed_name_test.sql"
   "$TEST_DIR/myk9_2064_event_committee_test.sql"
+  "$TEST_DIR/myk9_2650_replace_show_committee_test.sql"
   "$TEST_DIR/myk9_2067_show_judges_city_test.sql"
   "$TEST_DIR/entries_manager_policy_hashable_test.sql"
   "$TEST_DIR/entry_requires_dog_registration_test.sql"
@@ -215,6 +217,11 @@ TEST_FILES=(
   "$TEST_DIR/myk9_980_move_up_pending_and_reentry_test.sql"
   "$TEST_DIR/myk9_1265_change_class_check_in_test.sql"
   "$TEST_DIR/myk9_964_replayable_cart_fulfillment_test.sql"
+  "$TEST_DIR/myk9_2672_online_entry_handler_name_test.sql"
+  "$TEST_DIR/myk9_2753_waitlist_handler_name_test.sql"
+  "$TEST_DIR/myk9_2632_show_operator_rule_test.sql"
+  "$TEST_DIR/myk9_2789_refuse_unrecordable_desk_money_test.sql"
+  "$TEST_DIR/myk9_2790_free_entry_waived_test.sql"
   "$TEST_DIR/myk9_1012_hold_spots_at_pay_test.sql"
   "$TEST_DIR/myk9_1020_judge_day_in_ring_test.sql"
   "$TEST_DIR/myk9_1005_manager_judge_day_capacity_test.sql"
@@ -248,6 +255,8 @@ TEST_FILES=(
   "$TEST_DIR/myk9_719_scratch_requested_retired_test.sql"
   "$TEST_DIR/update_own_entry_jump_height_test.sql"
   "$TEST_DIR/myk9_995_my_entry_queue_places_test.sql"
+  "$TEST_DIR/myk9_2631_run_order_sql_readers_test.sql"
+  "$TEST_DIR/myk9_2770_withdrawn_result_settles_test.sql"
   "$TEST_DIR/myk9_1969_place_in_line_claim_state_test.sql"
   "$TEST_DIR/myk9_1963_entry_receipt_marker_test.sql"
   "$TEST_DIR/myk9_2088_confirmation_claim_lease_test.sql"
@@ -258,6 +267,7 @@ TEST_FILES=(
   "$TEST_DIR/update_entry_handler_for_entry_management_test.sql"
   "$TEST_DIR/seed_demo_paid_stray_guard_test.sql"
   "$TEST_DIR/seed_demo_paid_stray_guard_scopes_test.sql"
+  "$TEST_DIR/seed_demo_cascade_children_test.sql"
   "$TEST_DIR/myk9_731_restore_show_day_fixture_test.sql"
   "$TEST_DIR/myk9_731_restore_show_day_fixture_containment_test.sql"
   "$TEST_DIR/myk9_1162_registry_identity_taken_test.sql"
@@ -275,6 +285,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2126_entry_changed_email_jobs_test.sql"
   "$TEST_DIR/myk9_2127_show_cancelled_email_jobs_test.sql"
   "$TEST_DIR/myk9_2161_substitute_judge_emails_test.sql"
+  "$TEST_DIR/myk9_2347_email_job_lease_guard_test.sql"
   "$TEST_DIR/myk9_2160_show_changed_pending_payment_test.sql"
   "$TEST_DIR/myk9_2490_show_changed_location_test.sql"
   "$TEST_DIR/myk9_2170_payout_brake_test.sql"
@@ -282,12 +293,17 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2182_payout_approval_reminders_test.sql"
   "$TEST_DIR/myk9_2402_operator_page_channel_test.sql"
   "$TEST_DIR/myk9_2402_operator_page_lease_test.sql"
+  "$TEST_DIR/myk9_2402_report_show_day_problem_test.sql"
+  "$TEST_DIR/myk9_2847_payout_waiting_page_test.sql"
+  "$TEST_DIR/myk9_2017_refused_scores_test.sql"
   "$TEST_DIR/myk9_2454_club_show_payout_figures_test.sql"
   "$TEST_DIR/myk9_2539_site_admin_club_reconciliation_test.sql"
   "$TEST_DIR/myk9_2131_show_dates_from_trials_test.sql"
   "$TEST_DIR/myk9_2099_refund_decision_removed_absent_test.sql"
   "$TEST_DIR/myk9_2001_pull_out_money_emails_test.sql"
   "$TEST_DIR/myk9_2249_refund_denied_email_test.sql"
+  "$TEST_DIR/myk9_2736_desk_no_refund_test.sql"
+  "$TEST_DIR/myk9_2806_desk_refund_one_class_test.sql"
   "$TEST_DIR/myk9_2120_class_time_limit_set_at_test.sql"
   "$TEST_DIR/myk9_2378_no_duplicate_classes_in_trial_test.sql"
   "$TEST_DIR/myk9_2608_missing_expiry_notice_test.sql"
@@ -310,14 +326,21 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1975_junior_fee_limit_test.sql"
   "$TEST_DIR/myk9_1931_class_fee_wins_test.sql"
   "$TEST_DIR/myk9_2455_heal_cart_fees_test.sql"
+  "$TEST_DIR/myk9_2340_cart_totals_from_items_test.sql"
   "$TEST_DIR/myk9_2541_stripe_fee_backfill_test.sql"
   "$TEST_DIR/myk9_2559_person_sign_in_status_test.sql"
   "$TEST_DIR/myk9_1957_stripe_nightly_reconcile_test.sql"
   "$TEST_DIR/myk9_2432_result_submission_withdraw_test.sql"
+  "$TEST_DIR/myk9_2497_duplicate_subscription_refund_test.sql"
   "$TEST_DIR/golden_replay_trial_27835_test.sql"
   "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
+  "$TEST_DIR/myk9_2633_send_functions_show_rule_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_switch_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_on_test.sql"
+  "$TEST_DIR/myk9_2786_entry_is_finished_test.sql"
+  "$TEST_DIR/myk9_2333_volunteer_rows_same_show_test.sql"
+  "$TEST_DIR/myk9_2845_payout_run_record_test.sql"
+  "$TEST_DIR/myk9_2846_waitlisted_entry_status_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 
@@ -375,6 +398,17 @@ elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
 else
   MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
     bash "$REPO_ROOT/scripts/qa/club-admin-recheck-concurrency.sh"
+fi
+
+# MYK9-2340: two sessions inserting into one cart in a forced lock order; both must land and
+# count in the derived subtotal (no deadlock, no lost line). Same gating as the harnesses above.
+if [ "$FILTERED" = "1" ]; then
+  echo "SKIP: cart-totals concurrency harness (named test files only)"
+elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
+  echo "SKIP: local cart-totals concurrency harness (source-contract test mode)"
+else
+  MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
+    bash "$REPO_ROOT/scripts/qa/cart-totals-concurrency.sh"
 fi
 
 echo "BEHAVIORAL SQL TESTS PASSED (${#TEST_FILES[@]} files)"

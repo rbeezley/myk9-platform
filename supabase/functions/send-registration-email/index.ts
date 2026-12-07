@@ -14,8 +14,13 @@ import { resolveShowManager } from './managerAuthz.ts';
 import { formatUsShowDateRange } from './dateFormat.ts';
 import { buildRegistrationEmailHtml, payAtShowMethod } from './registrationEmailHtml.ts';
 import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrationEntries.ts';
+import { showPublicFacts } from '../_shared/showPublicFacts.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 import {
-  formatVenueLines,
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
+import {
   JUDGE_ASSIGNMENT_NAME_SELECT,
   judgeNamesByClass,
   myShowsUrl,
@@ -201,15 +206,18 @@ handle<SendRegistrationEmailPayload>(
       const payAtShow = submission
         ? submission.payAtShow
         : payAtShowMethod(registration.payment_method, registration.payment_status);
-      let clubName: string | undefined;
+      // The club is read only for a check, the one line that names it.
+      let club: { name: string | null } | null = null;
       if (payAtShow === 'check' && show?.club_id) {
-        const { data: club } = await supabase
+        const { data } = await supabase
           .from('clubs')
           .select('name')
           .eq('id', show.club_id)
           .maybeSingle();
-        clubName = club?.name ?? undefined;
+        club = data ?? null;
       }
+      // MYK9-2635: the club and venue every public surface prints.
+      const facts = showPublicFacts(show, club);
       // MYK9-1999: each class's confirmed judge. A failed read names no judge rather than
       // holding the receipt.
       const classIds = [
@@ -234,7 +242,7 @@ handle<SendRegistrationEmailPayload>(
         confirmationNumber: registration.confirmation_number || null,
         showName: show?.name || 'Dog Show',
         showDates: formatUsShowDateRange(show?.start_date, show?.end_date),
-        showLocation: formatVenueLines(show) ?? '',
+        showLocation: facts.venue,
         entries: mapRegistrationEntries(
           entries as unknown as Parameters<typeof mapRegistrationEntries>[0],
           judgeNamesByClass(judgeRows)
@@ -244,7 +252,7 @@ handle<SendRegistrationEmailPayload>(
         total: submission ? submission.totalCents : registration.total_amount || 0,
         paymentMethod: registration.payment_method || 'Payment on file',
         entriesUrl: myShowsUrl(Deno.env.get('SITE_URL')),
-        clubName,
+        clubName: facts.clubName,
         payAtShow,
       });
 
@@ -255,11 +263,19 @@ handle<SendRegistrationEmailPayload>(
         subject: string;
         html: string;
         cc?: string[];
+        reply_to?: string;
       } = {
         from: FROM_EMAIL,
         to: recipientEmail,
         subject: `Entry received - ${show?.name || 'myK9Show'}`,
         html,
+        ...secretaryReplyTo(
+          await resolveSecretaryEmail(
+            supabase as unknown as SecretaryLookupClient,
+            registration.show_id,
+            show?.secretary_email
+          )
+        ),
       };
 
       if (secretaryCc.length > 0) {

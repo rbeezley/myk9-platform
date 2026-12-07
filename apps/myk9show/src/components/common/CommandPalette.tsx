@@ -1,29 +1,14 @@
-import { useState, useMemo, startTransition } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Command } from 'cmdk';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import {
-  Search,
-  Dog,
-  Users,
-  Calendar,
-  Building,
-  Clock,
-  ArrowRight,
-  LayoutDashboard,
-} from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
-import { useNavigate } from 'react-router-dom';
-import { useAuthContext } from '@/hooks/useAuthContext';
-import { useRecentSearches } from '@/hooks/useRecentSearches';
-import { PERMISSIONS, UserRole } from '@/types/auth-types';
-import { useCommandMenuCommands } from '@/features/command-menu/useCommandMenuCommands';
-import { ACTION_ICONS } from '@/features/actions/actionIcons';
-import {
-  adaptCommandMenuCommand,
-  type CommandAction,
-} from '@/features/command-menu/commandPaletteAdapter';
-import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
-import { useCommandPaletteData } from './useCommandPaletteData';
+import { isApplePlatform } from './shortcutKeyLabels';
+import { cn } from '@/lib/utils';
+import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/launcherModel';
+import { useLauncherRows } from './launcher/useLauncherRows';
+import { LauncherBrowse, LauncherGroup } from './launcher/LauncherBrowse';
+import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -35,403 +20,245 @@ interface CommandPaletteProps {
   onShowShortcuts?: () => void;
 }
 
-const MAX_DATA_RESULTS = 5;
+/** cmdk's own item-select event: the path its Enter and clicks take to select a row. */
+const CMDK_ITEM_SELECT = 'cmdk-item-select';
 
-const groupHeadingClass =
-  '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
+/**
+ * Enter and Space belong to a focused button (Close, All shortcuts): kept from cmdk, which would
+ * choose the selected row instead, and from the type-to-search redirect below.
+ */
+const keepActivationKeys = (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+};
 
-const itemClass =
-  'flex items-center px-2 py-2 text-sm rounded-sm cursor-pointer hover:bg-muted aria-selected:bg-muted text-foreground';
+/** Literal classes, so Tailwind sees each one. Index is the column count. */
+const DESKTOP_WIDTH = ['sm:max-w-md', 'sm:max-w-md', 'sm:max-w-3xl', 'sm:max-w-5xl'] as const;
 
-/** Spreadable `{ shortcut }` for a `CommandAction`, or `{}` when the
- * given command has no registered shortcut in `appShortcuts.ts` — kept as a
- * spread (rather than `shortcut: string | undefined`) because
- * `exactOptionalPropertyTypes` forbids assigning `undefined` to an optional
- * property. */
-function shortcutProp(commandId: string): { shortcut: string } | Record<string, never> {
-  const keys = getShortcutKeysForCommand(commandId);
-  return keys ? { shortcut: keys } : {};
-}
-
-function ShortcutBadge({ keys }: { keys: string }) {
-  return (
-    <div className="flex items-center gap-0.5 ml-auto">
-      {keys.split(' ').map((key, i) => (
-        <Kbd key={i}>{key}</Kbd>
-      ))}
-    </div>
-  );
-}
-
+/**
+ * The one launcher (MYK9-2754, MYK9-2764): the header's one Actions trigger and Ctrl K open this
+ * panel with the cursor in its search field. Before typing it lists the page's actions from the
+ * action registry in columns that follow the content, with Create new along the bottom. Typing
+ * collapses the columns into one ranked list that keeps its headings: rows whose label starts with
+ * the query first, then actions, places (Go to), and dogs, people, shows and clubs. Everything it
+ * lists is already on the device, so it opens and filters offline.
+ *
+ * On a phone it is a bottom sheet in one column, with a drag handle. The × always closes; Esc
+ * clears a typed query first, then closes.
+ */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandPaletteProps) {
   const [search, setSearch] = useState('');
-  const navigate = useNavigate();
-  const { userWithRoles, hasPermission } = useAuthContext();
+  const [selected, setSelected] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const { addSearch, getSuggestions } = useRecentSearches({ context: 'command-palette' });
-  const {
-    navigationCommands: contextualNavCommands,
-    actionCommands: registryActionCommands,
-    createActions,
-  } = useCommandMenuCommands();
-
-  const roles = userWithRoles?.roles ?? [];
-  // The same audience the old header "Open Show Management" item had: /secretary/dashboard is
-  // gated on SECRETARY or SITE_ADMIN.
-  const isShowManagementStaff =
-    roles.includes(UserRole.SECRETARY) || roles.includes(UserRole.SITE_ADMIN);
-  const canBrowsePeople =
-    hasPermission(PERMISSIONS.USER_READ) ||
-    roles.includes(UserRole.SECRETARY) ||
-    roles.includes(UserRole.SITE_ADMIN);
-
-  // Clear search when dialog closes
+  // Clear the query when the launcher closes, so it always reopens on the page's actions.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (!open) {
       setSearch('');
+      setSelected('');
     }
   }
 
-  const navigationCommands: CommandAction[] = useMemo(
-    () => [
-      {
-        id: 'nav-dogs',
-        title: 'Dogs',
-        subtitle: 'View all dogs',
-        icon: <Dog className="h-4 w-4" />,
-        action: () =>
-          startTransition(() => {
-            navigate('/dogs');
-            onOpenChange(false);
-          }),
-        keywords: ['dogs', 'pets', 'animals'],
-        category: 'navigation' as const,
-        ...shortcutProp('nav-dogs'),
-      },
-      {
-        id: 'nav-people',
-        title: 'Users',
-        subtitle: 'View all people',
-        icon: <Users className="h-4 w-4" />,
-        action: () =>
-          startTransition(() => {
-            navigate('/people');
-            onOpenChange(false);
-          }),
-        keywords: ['people', 'contacts', 'owners'],
-        category: 'navigation' as const,
-        ...shortcutProp('nav-people'),
-      },
-      {
-        id: 'nav-shows',
-        title: 'Shows',
-        subtitle: 'View all shows',
-        icon: <Calendar className="h-4 w-4" />,
-        action: () =>
-          startTransition(() => {
-            navigate('/shows');
-            onOpenChange(false);
-          }),
-        keywords: ['shows', 'events', 'competitions'],
-        category: 'navigation' as const,
-        ...shortcutProp('nav-shows'),
-      },
-      {
-        id: 'nav-clubs',
-        title: 'Clubs',
-        subtitle: 'View all clubs',
-        icon: <Building className="h-4 w-4" />,
-        action: () =>
-          startTransition(() => {
-            navigate('/clubs');
-            onOpenChange(false);
-          }),
-        keywords: ['clubs', 'organizations'],
-        category: 'navigation' as const,
-        ...shortcutProp('nav-clubs'),
-      },
-      {
-        // Left the header Actions menu (CRUD standard decision 6): it is a place, not an action.
-        id: 'nav-show-management',
-        title: 'Home',
-        subtitle: 'Your shows as secretary',
-        icon: <LayoutDashboard className="h-4 w-4" />,
-        action: () =>
-          startTransition(() => {
-            navigate('/secretary/dashboard');
-            onOpenChange(false);
-          }),
-        keywords: ['secretary', 'dashboard', 'manage', 'show management', 'my shows'],
-        category: 'navigation' as const,
-      },
-    ],
-    [navigate, onOpenChange]
-  );
-
-  const visibleNavigationCommands = useMemo(
+  const close = () => onOpenChange(false);
+  const { groups: rowGroups, results } = useLauncherRows(search, onOpenChange);
+  // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
+  const movingOnly = useRef(false);
+  const groups = useMemo(
     () =>
-      navigationCommands.filter(
-        command =>
-          (command.id !== 'nav-people' || canBrowsePeople) &&
-          (command.id !== 'nav-show-management' || isShowManagementStaff)
-      ),
-    [canBrowsePeople, isShowManagementStaff, navigationCommands]
+      rowGroups.map(group => ({
+        ...group,
+        rows: group.rows.map(row => {
+          const { select } = row;
+          if (!select) return row;
+          return {
+            ...row,
+            select: () => {
+              if (!movingOnly.current) select();
+            },
+          };
+        }),
+      })),
+    [rowGroups]
   );
+  const layout = useMemo(() => launcherLayout(groups, group => group.rows.length), [groups]);
+  const typing = search.trim() !== '';
+  const drag = useSheetDragDismiss(close);
 
-  const allDataCommands = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange);
-
-  // When searching, filter data commands client-side and take top results.
-  // cmdk also filters, but we limit the rendered count for performance.
-  const dataCommands = useMemo(() => {
-    if (!search.trim()) return allDataCommands.slice(0, MAX_DATA_RESULTS);
-
-    const term = search.toLowerCase();
-    const scored = allDataCommands
-      .map(cmd => {
-        const haystack = [cmd.title, cmd.subtitle, ...(cmd.keywords || [])].join(' ').toLowerCase();
-        if (!haystack.includes(term)) return null;
-        // Prefer title matches over keyword/subtitle matches
-        const score = cmd.title.toLowerCase().includes(term) ? 2 : 1;
-        return { cmd, score };
-      })
-      .filter(Boolean) as Array<{ cmd: CommandAction; score: number }>;
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, MAX_DATA_RESULTS).map(s => s.cmd);
-  }, [allDataCommands, search]);
-
-  // The header Actions menu's Create group, so both doors offer the same creates behind the
-  // same gates (CRUD standard decision 6). Palette ids keep their `add-*` form, which the
-  // keyboard-shortcut badges are keyed by.
-  const actionCommands: CommandAction[] = useMemo(
-    () =>
-      createActions.flatMap(action => {
-        // A greyed item has no palette row to carry its reason (useCommandMenuCommands).
-        if (action.disabledReason) return [];
-        const { href, run } = action;
-        if (href === undefined && !run) return [];
-        const id = action.id.replace(/^create-/, 'add-');
-        const Icon = ACTION_ICONS[action.icon];
-        return [
-          {
-            id,
-            title: action.label,
-            icon: <Icon className="h-4 w-4" />,
-            action: () =>
-              startTransition(() => {
-                if (href !== undefined) navigate(href);
-                else run?.();
-                onOpenChange(false);
-              }),
-            keywords: [...(action.aliases ?? [])],
-            category: 'actions' as const,
-            ...shortcutProp(id),
-          },
-        ];
-      }),
-    [createActions, navigate, onOpenChange]
+  // What the arrow keys can land on: rows that can be chosen, by column.
+  const selectable = (rows: { id: string; select?: unknown }[]) =>
+    rows.filter(row => row.select).map(row => row.id);
+  const columnValues = useMemo(
+    () => layout.columns.map(column => selectable(column.flatMap(group => group.rows))),
+    [layout]
   );
+  const createValues = useMemo(() => selectable(layout.create?.rows ?? []), [layout]);
 
-  // Contextual "current show" navigation (task 2.1/2.3) — only present when an
-  // owner surface has registered a command-menu context (commandMenuContextStore).
-  const contextualCommands: CommandAction[] = useMemo(
-    () =>
-      // The action registry's list first (MYK9-630: the palette and the header
-      // Actions menu render ONE list), then the filtered Entry Management
-      // presets an owner surface registered.
-      [...registryActionCommands, ...contextualNavCommands].map(command =>
-        adaptCommandMenuCommand(
-          command,
-          navigate,
-          onOpenChange,
-          <ArrowRight className="h-4 w-4" />,
-          'navigation'
-        )
-      ),
-    [registryActionCommands, contextualNavCommands, navigate, onOpenChange]
-  );
+  // Selects a row the way cmdk's own Up and Down do, so aria-activedescendant follows it, without
+  // choosing it; then scrolls it into view (cmdk's select event leaves the scroll to the caller).
+  const moveSelection = (value: string) => {
+    const items = listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [];
+    const item = Array.from(items).find(element => element.getAttribute('data-value') === value);
+    if (!item) return;
+    movingOnly.current = true;
+    try {
+      item.dispatchEvent(new Event(CMDK_ITEM_SELECT));
+    } finally {
+      movingOnly.current = false;
+    }
+    item.scrollIntoView({ block: 'nearest' });
+  };
 
-  const allCommands = useMemo(
-    () => [...visibleNavigationCommands, ...contextualCommands, ...dataCommands, ...actionCommands],
-    [visibleNavigationCommands, contextualCommands, dataCommands, actionCommands]
-  );
-
-  const handleSelect = (commandId: string) => {
-    const command = allCommands.find(cmd => cmd.id === commandId);
-    if (command) {
-      if (search.trim()) {
-        addSearch(search.trim(), {
-          resultCount: 1,
-          filters: { selectedCommand: command.title },
-        });
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const launcherModifier = isApplePlatform() ? event.metaKey : event.ctrlKey;
+    if (launcherModifier && event.key.toLowerCase() === 'k') {
+      // Ctrl K / ⌘K in an open launcher moves the cursor to the search field and keeps the
+      // selection (cmdk would otherwise read Ctrl K as "previous row").
+      event.preventDefault();
+      inputRef.current?.focus();
+      return;
+    }
+    if (event.key === 'Escape' && search) {
+      // Stops here, before the dialog's own Escape (a document listener) closes the launcher.
+      event.preventDefault();
+      event.stopPropagation();
+      setSearch('');
+      inputRef.current?.focus();
+      return;
+    }
+    if (!typing && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const next = launcherArrowTarget(
+        columnValues,
+        createValues,
+        selected,
+        event.key === 'ArrowLeft' ? -1 : 1
+      );
+      if (next) {
+        event.preventDefault();
+        moveSelection(next);
       }
-      command.action();
+      return;
+    }
+    // Browse view, focus on the list: a typed character starts a search.
+    const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (printable && event.target !== inputRef.current) {
+      event.preventDefault();
+      setSearch(current => current + event.key);
+      inputRef.current?.focus();
     }
   };
 
-  const recentSuggestions = search.trim() ? [] : getSuggestions('', 3);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0 bg-background border border-border">
-        <Command className="rounded-lg border-none shadow-none bg-background">
-          <div className="flex items-center border-b border-border px-3" cmdk-input-wrapper="">
-            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+      <DialogContent
+        showCloseButton={false}
+        initialFocus={inputRef}
+        data-testid="launcher"
+        style={drag.offset > 0 ? { transform: `translateY(${drag.offset}px)` } : undefined}
+        className={cn(
+          'grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden border border-border bg-background p-0',
+          'max-h-[85dvh] sm:max-h-[calc(100dvh-4rem)]',
+          // A phone gets a bottom sheet; from sm up it is the centred panel.
+          'max-w-none max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:translate-x-0 max-sm:translate-y-0',
+          'rounded-t-2xl sm:rounded-lg',
+          DESKTOP_WIDTH[layout.columns.length] ?? 'sm:max-w-5xl'
+        )}
+      >
+        <DialogTitle className="sr-only">Search and actions</DialogTitle>
+        <Command
+          shouldFilter={false}
+          disablePointerSelection
+          // cmdk's Ctrl N/J/P/K row movement takes the Mac text-editing keys (Ctrl K deletes to the
+          // end of the line); the arrows already move rows on every platform.
+          vimBindings={false}
+          value={selected}
+          onValueChange={setSelected}
+          onKeyDown={handleKeyDown}
+          label="Search and actions"
+          className="flex min-h-0 flex-col bg-background"
+        >
+          <div
+            className="flex touch-none justify-center pb-1 pt-2 sm:hidden"
+            data-testid="launcher-drag-handle"
+            aria-hidden="true"
+            {...drag.handleProps}
+          >
+            <span className="h-1.5 w-10 rounded-full bg-muted-foreground/40" />
+          </div>
+          <div className="flex items-center gap-2 border-b border-border pl-3 pr-1">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <Command.Input
+              ref={inputRef}
               placeholder="Search dogs, people, shows, clubs, or type a command..."
               value={search}
               onValueChange={setSearch}
-              className="flex h-11 w-full rounded-md bg-background py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 text-foreground"
+              className="flex h-12 w-full min-w-0 bg-background py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
+            <DialogClose
+              aria-label="Close"
+              onKeyDown={keepActivationKeys}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </DialogClose>
           </div>
-          <Command.List className="max-h-96 overflow-y-auto p-2 bg-background">
-            <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
-              No results found.
-            </Command.Empty>
-
-            {/* Recent Searches */}
-            {!search.trim() && recentSuggestions.length > 0 && (
-              <Command.Group heading="Recent Searches" className={groupHeadingClass}>
-                {recentSuggestions.map(recent => (
-                  <Command.Item
-                    key={recent.id}
-                    value={recent.query}
-                    onSelect={() => setSearch(recent.query)}
-                    className="flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer rounded-md hover:bg-muted text-foreground"
-                  >
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    <div className="flex-1">
-                      <div>{recent.query}</div>
-                      {recent.metadata?.selectedCommand && (
-                        <div className="text-xs text-muted-foreground">
-                          → {recent.metadata.selectedCommand}
-                        </div>
-                      )}
-                    </div>
-                  </Command.Item>
-                ))}
-              </Command.Group>
+          <Command.List
+            ref={listRef}
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-y-auto bg-background p-2 outline-none"
+          >
+            {typing ? (
+              <>
+                <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
+                  No results found.
+                </Command.Empty>
+                {results.length > 0 && (
+                  <div data-testid="launcher-results">
+                    {results.map(group => (
+                      <LauncherGroup
+                        key={group.id}
+                        group={group}
+                        testIdPrefix="launcher-result-group"
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : layout.columns.length === 0 && !layout.create ? (
+              <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+                Type to search dogs, people, shows and clubs.
+              </p>
+            ) : (
+              <LauncherBrowse layout={layout} />
             )}
-
-            {/* Navigation */}
-            <Command.Group heading="Navigation" className={groupHeadingClass}>
-              {visibleNavigationCommands.map(command => (
-                <Command.Item
-                  key={command.id}
-                  value={`${command.title} ${command.subtitle} ${command.keywords?.join(' ')}`}
-                  onSelect={() => handleSelect(command.id)}
-                  className={itemClass}
-                >
-                  <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    {command.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-foreground">{command.title}</div>
-                    {command.subtitle && (
-                      <div className="text-xs text-muted-foreground">{command.subtitle}</div>
-                    )}
-                  </div>
-                  {command.shortcut && <ShortcutBadge keys={command.shortcut} />}
-                </Command.Item>
-              ))}
-            </Command.Group>
-
-            {/* Current show — contextual navigation from a registered command-menu
-                context (task 2.1/2.3). Absent when no owner surface has registered. */}
-            {contextualCommands.length > 0 && (
-              <Command.Group heading="Current show" className={groupHeadingClass}>
-                {contextualCommands.map(command => (
-                  <Command.Item
-                    key={command.id}
-                    value={`${command.title} ${command.subtitle} ${command.keywords?.join(' ')}`}
-                    onSelect={() => handleSelect(command.id)}
-                    className={itemClass}
-                  >
-                    <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                      {command.icon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-foreground">{command.title}</div>
-                      {command.subtitle && (
-                        <div className="text-xs text-muted-foreground">{command.subtitle}</div>
-                      )}
-                    </div>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-            )}
-
-            {/* Go to (data) */}
-            {dataCommands.length > 0 && (
-              <Command.Group heading="Go to" className={groupHeadingClass}>
-                {dataCommands.map(command => (
-                  <Command.Item
-                    key={command.id}
-                    value={`${command.title} ${command.subtitle} ${command.keywords?.join(' ')}`}
-                    onSelect={() => handleSelect(command.id)}
-                    className={itemClass}
-                  >
-                    <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                      {command.icon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-foreground">{command.title}</div>
-                      {command.subtitle && (
-                        <div className="text-xs text-muted-foreground">{command.subtitle}</div>
-                      )}
-                    </div>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-            )}
-
-            {/* Actions */}
-            <Command.Group heading="Actions" className={groupHeadingClass}>
-              {actionCommands.map(command => (
-                <Command.Item
-                  key={command.id}
-                  value={`${command.title} ${command.keywords?.join(' ')}`}
-                  onSelect={() => handleSelect(command.id)}
-                  className={itemClass}
-                >
-                  <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    {command.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-foreground">{command.title}</div>
-                  </div>
-                  {command.shortcut && <ShortcutBadge keys={command.shortcut} />}
-                </Command.Item>
-              ))}
-            </Command.Group>
           </Command.List>
 
-          {/* Footer with keyboard hints */}
-          <div className="flex items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          {/* Footer with keyboard hints; a phone has no keyboard to hint at. */}
+          <div className="hidden items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground sm:flex">
             <span className="flex items-center gap-1">
-              <Kbd size="sm">↑↓</Kbd>
+              <Kbd size="lg">↑↓←→</Kbd>
               Navigate
             </span>
             <span className="flex items-center gap-1">
-              <Kbd size="sm">↵</Kbd>
+              <Kbd size="lg">↵</Kbd>
               Select
             </span>
             <span className="flex items-center gap-1">
-              <Kbd size="sm">esc</Kbd>
-              Close
+              <Kbd size="lg">esc</Kbd>
+              {search ? 'Clear' : 'Close'}
             </span>
             {onShowShortcuts && (
               <button
                 type="button"
+                onKeyDown={keepActivationKeys}
                 onClick={() => {
                   onOpenChange(false);
                   onShowShortcuts();
                 }}
                 className="ml-auto flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Kbd size="sm">?</Kbd>
+                <Kbd size="lg">?</Kbd>
                 All shortcuts
               </button>
             )}

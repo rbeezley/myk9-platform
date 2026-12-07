@@ -2,6 +2,8 @@
 
 Keep this page open in its own tab, or on a tablet, while you work.
 
+Watch first: [How the mock show test works (4 min 15 s)](https://youtu.be/fq2WyLGooLQ)
+
 This sheet is the same script the Mock show test page in the app shows. The app is the place to tick steps and write notes. The test `mockShowSheet.test.ts` fails if the two differ, so edit both together.
 
 ## Three rules

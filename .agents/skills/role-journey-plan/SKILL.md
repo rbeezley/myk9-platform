@@ -20,6 +20,8 @@ one, and wait.
 
 ## 2. Map it in code
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`.
+
 Delegate the reading to a search agent and keep the conclusion. Ask for, in journey order: the
 route, the file, every field and which are required, the exact wording the person reads, each
 `// INTENT:` comment, and a count of screens and required inputs from start to end. Ask for

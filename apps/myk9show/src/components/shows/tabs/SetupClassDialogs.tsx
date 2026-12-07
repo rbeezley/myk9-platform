@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { ClassEditPanel } from '@/components/panels/edit/ClassEditPanel';
 import { classDeleteDetail } from '@/features/delete';
 import { formatClassTitle } from '@/components/classes/ClassDetailsMain.helpers';
-import type { CurrentClassJudge } from '@/components/panels/edit/ClassEditPanel.types';
+import type {
+  CurrentClassJudge,
+  ShowDayDraftHandle,
+} from '@/components/panels/edit/ClassEditPanel.types';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import type { SetupClassAction } from './setupClassSnapshot';
 import { useClassEditActions } from '@/hooks/useClassEditActions';
@@ -13,8 +16,9 @@ interface SetupClassDialogsProps {
   showId: string;
   pending: SetupClassAction;
   onClose: () => void;
-  /** Show Desk's live-saving class settings, shown in the panel (MYK9-2379). */
+  /** Show Desk's class settings, shown in the panel (MYK9-2379), and the draft Save Changes writes. */
   liveSettings?: ReactNode;
+  showDay?: ShowDayDraftHandle | undefined;
   /** The live settings hold the Judge control, so the panel's own Judge field stays hidden. */
   liveJudge?: boolean;
   /** The class's judge and status now; the snapshot is as old as the panel. */
@@ -35,6 +39,7 @@ export function SetupClassDialogs({
   pending,
   onClose,
   liveSettings,
+  showDay,
   liveJudge = false,
   currentJudge,
 }: SetupClassDialogsProps) {
@@ -76,6 +81,7 @@ export function SetupClassDialogs({
       initialClassData={currentClass}
       showId={showId}
       liveSettings={liveSettings}
+      showDay={showDay}
       liveJudge={liveJudge}
       currentJudge={currentJudge}
       onDelete={{ kind: 'class', objectLabel: 'class', targets: [target] }}

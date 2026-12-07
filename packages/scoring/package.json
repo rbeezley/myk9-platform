@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@myk9/test-utils": "workspace:*",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "^5.1.2",
     "react": "^19.3.1",
     "tsup": "^8.5.1",

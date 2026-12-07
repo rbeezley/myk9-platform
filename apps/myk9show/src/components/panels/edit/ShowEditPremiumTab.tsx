@@ -16,6 +16,7 @@ import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { usePremiumFacts } from '@/features/premium/usePremiumFacts';
 import { usePremiumDraftCache } from '@/features/premium/premiumDraftCache';
 import { hasUnsavedNarrativeInputs } from '@/features/premium/premiumNarrativeInputs';
@@ -27,6 +28,7 @@ import {
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowAscaFactsCard } from './ShowAscaFactsCard';
 import { ascaFactsFromForm } from './ShowEditPanel.helpers';
+import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 interface ShowEditPremiumTabProps {
   data: ShowEditFormData;
@@ -285,9 +287,22 @@ function buildLocalPremiumDraft(
       name: data.name,
       startDate: data.startDate,
       endDate: data.endDate,
-      venue: data.location,
+      // MYK9-2635: the venue line by the shared rule; null when none, as the server sends it.
+      venue:
+        publicVenueLines({
+          location: data.location,
+          venue_name: data.savedVenue?.venueName,
+          address: data.savedVenue?.address,
+          city: data.savedVenue?.city,
+          state: data.savedVenue?.state,
+          zip_code: data.savedVenue?.zipCode,
+        }).join(', ') || null,
       entryOpenDate: data.entryOpenDate || null,
       entryCloseDate: data.entryCloseDate || null,
+      entryOpenTime: data.entryOpenTime || null,
+      entryCloseTime: data.entryCloseTime || null,
+      // MYK9-2679: the zone the times print in, the first trial's (getTrialTimezone), as the server.
+      entryWindowTimeZone: getEntryWindowTimezone(data.trials),
       preEntryFee: currencyToNumber(data.preEntryFee),
       dayOfFee: currencyToNumber(data.dayOfShowFee),
       acceptChecks: Boolean(data.acceptCheckPayments),

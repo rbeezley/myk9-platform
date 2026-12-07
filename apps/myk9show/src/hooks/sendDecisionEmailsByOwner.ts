@@ -6,7 +6,7 @@ import { resolveSecretaryCc } from '@/services/notifications/ccSecretary';
 import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 
-const SEND_FAILED = 'Entry decision is saved. The email did not send yet.';
+const SEND_FAILED = 'The change is saved. The email did not send yet.';
 
 /** The server refused because this page is out of date (MYK9-2506): it says what to do. */
 async function isStaleRequest(err: unknown): Promise<boolean> {
@@ -72,7 +72,6 @@ export async function sendDecisionEmailsByOwner(args: {
   registrationId: string;
   registrationEntries: EntryManagementEntry[];
   showId: string;
-  show: { name?: string | null; start_date?: string | null } | null;
   message?: string | undefined;
   amountDue?: number | undefined;
 }): Promise<void> {
@@ -95,7 +94,7 @@ export async function sendDecisionEmailsByOwner(args: {
   try {
     cc = await secretaryCc(args.showId);
   } catch (err) {
-    logger.warn('Failed to send decision email', 'pages', {}, err as Error);
+    logger.warn('Failed to send exhibitor email', 'pages', {}, err as Error);
     toast.error(SEND_FAILED);
     return;
   }
@@ -107,8 +106,6 @@ export async function sendDecisionEmailsByOwner(args: {
           type: 'entry_decision',
           to: owner.email,
           exhibitorName: owner.name ?? '',
-          showName: args.show?.name ?? 'the show',
-          showDate: args.show?.start_date ?? '',
           registrationId: args.registrationId,
           ...(args.message ? { message: args.message } : {}),
           ...(amountDue !== undefined ? { amountDue } : {}),
@@ -123,12 +120,12 @@ export async function sendDecisionEmailsByOwner(args: {
         },
       });
       if (error) throw error;
-      toast.success(`Decision email sent to ${owner.email}`);
+      toast.success(`Email sent to ${owner.email}`);
     } catch (err) {
-      logger.warn('Failed to send decision email', 'pages', {}, err as Error);
+      logger.warn('Failed to send exhibitor email', 'pages', {}, err as Error);
       toast.error(
         (await isStaleRequest(err))
-          ? `Entry decision is saved, but no email went to ${owner.email}: this page is out of date. Restart the app and send the email again.`
+          ? `The change is saved, but no email went to ${owner.email}: this page is out of date. Restart the app and send the email again.`
           : SEND_FAILED
       );
     }

@@ -131,8 +131,8 @@ describe('UserDetailsView — removed people', () => {
     // panel's footer button, never a menu item.
     expect(registeredPageActions()).toEqual([
       'Edit person',
-      'Change Photo',
-      'Send Invitation',
+      'Change photo',
+      'Send invitation',
       'Suspend account',
     ]);
     expect(screen.queryByRole('button', { name: /more actions/i })).not.toBeInTheDocument();

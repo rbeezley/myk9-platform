@@ -22,11 +22,11 @@ import { useCockpitRailWidth } from './useCockpitRailWidth';
 import { pruneCockpitFilters, hasActiveCockpitFilters } from './cockpitClassFilters';
 import { CarriedClassNotice } from '@/components/shows/ShowDetails/CarriedClassNotice';
 import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
+import { FinishClassSetNotice } from './FinishClassSetNotice';
 import { CockpitAttentionStrip } from './CockpitAttentionStrip';
 import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import { useFocusedClassSetupActions } from './FocusedClassSetupActions';
 import { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
-import { FocusedClassSettings } from './FocusedClassSettings';
 import { isJudgeChangeLocked } from './focusedClassJudgeModel';
 import { CockpitResultsHandoff } from './CockpitResultsHandoff';
 import { isEveryClassComplete } from './resultsHandoff';
@@ -268,8 +268,11 @@ export function SecretaryCockpit({
       judges: [],
       elements: [],
       levels: [],
+      classIds: [],
     });
   };
+
+  const classSetCount = state.classIds?.length ?? 0;
 
   return (
     <div className="space-y-5" data-testid="secretary-cockpit">
@@ -278,6 +281,8 @@ export function SecretaryCockpit({
       {!panelLifted && attentionStrip}
 
       {isEveryClassComplete(snapshot.classes) && <CockpitResultsHandoff showId={snapshot.showId} />}
+
+      {classSetCount > 0 && <FinishClassSetNotice count={classSetCount} />}
 
       {model.focusUnavailable && (
         <CarriedClassNotice name={model.focusUnavailable.name ?? undefined} />
@@ -382,18 +387,17 @@ export function SecretaryCockpit({
         classDialogs(
           // The class settings sit in Edit class, not the pinned header (MYK9-2379). The Judge is
           // one control: the live one while the class has not started, the panel's own after.
-          model.focusedClass && sourceClass && trial && pendingClassId === sourceClass.id ? (
-            <FocusedClassSettings
-              showId={snapshot.showId}
-              focused={model.focusedClass}
-              sourceClass={sourceClass}
-              trial={trial}
-              timeZone={snapshot.timeZone}
-              classes={snapshot.classes}
-              judges={judges}
-              showJudge={!isJudgeChangeLocked(model.focusedClass)}
-            />
-          ) : undefined,
+          model.focusedClass && sourceClass && trial && pendingClassId === sourceClass.id
+            ? {
+                focused: model.focusedClass,
+                sourceClass,
+                trial,
+                timeZone: snapshot.timeZone,
+                classes: snapshot.classes,
+                judges,
+                showJudge: !isJudgeChangeLocked(model.focusedClass),
+              }
+            : undefined,
           model.focusedClass !== null &&
             pendingClassId === model.focusedClass.id &&
             !isJudgeChangeLocked(model.focusedClass),

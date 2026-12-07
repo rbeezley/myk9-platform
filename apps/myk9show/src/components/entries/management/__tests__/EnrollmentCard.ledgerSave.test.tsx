@@ -12,6 +12,12 @@ import type {
 
 type LedgerRecord = EnrollmentLedgerControls['record'];
 
+// MYK9-2791: these tests exercise the money menu as someone who may record payments; the
+// role matrix is in EnrollmentCard.paymentRight.test.tsx.
+vi.mock('@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment', () => ({
+  useCanRecordDeskPayment: () => true,
+}));
+
 vi.mock('@/components/common/CheckInStatusIndicator', () => ({
   CheckInStatusIndicator: () => null,
 }));

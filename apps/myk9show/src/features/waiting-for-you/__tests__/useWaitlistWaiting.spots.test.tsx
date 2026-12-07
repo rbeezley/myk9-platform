@@ -108,7 +108,7 @@ describe('useWaitlistWaiting: spots to offer', () => {
     await waitFor(() => expect(result.current?.openSpots[0]?.nextDogName).toBe('Call d1'));
     expect(result.current).toMatchObject({
       count: 1,
-      openSpots: [{ classId: 'c1', className: 'Container Novice A' }],
+      openSpots: [{ classId: 'c1', className: 'Container Novice A', nextEntryId: 'w1' }],
     });
   });
 
@@ -228,8 +228,22 @@ describe('buildWaitingSignals: spot wording', () => {
           count: 2,
           runOut: [],
           openSpots: [
-            { classId: 'c1', className: 'A', nextDogName: 'Scout' },
-            { classId: 'c2', className: 'B', nextDogName: null },
+            {
+              classId: 'c1',
+              className: 'A',
+              trialId: null,
+              nextDogName: 'Scout',
+              nextEntryId: 'w1',
+              nextJoinedVia: 'online',
+            },
+            {
+              classId: 'c2',
+              className: 'B',
+              trialId: null,
+              nextDogName: null,
+              nextEntryId: null,
+              nextJoinedVia: null,
+            },
           ],
         },
       },

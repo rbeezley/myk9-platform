@@ -1,0 +1,273 @@
+# Codex daily commit review — 2026-12-04
+
+## Window and baseline
+
+All 251 frozen commits were reviewed. Zero remain unreviewed. The window starts at the November 28 cursor, `03af148797a9e18a8c88100f74f556ca1694f43c` (09:29:20 UTC, exclusive), and ends at `d54fb85381ab423cd665377c0328e706df9d0e0e` on December 4 at 04:30:48 UTC (inclusive). Coverage is contiguous with the preceding report. Report path `docs/qa/codex-daily-commit-review-2026-12-04.md`.
+
+## Review and verification
+
+283 focused tests passed across 24 files using isolated sources from the frozen target. Checks included checkout timing, payment-link locking, fee differences, club approval rows, judge-record delivery, entry-window ordering and premium requirements. The TypeScript parser reported no syntax diagnostics for changed TypeScript files. Browser journeys, applied SQL, load behavior and external services received source review only.
+
+## P3 / Low
+
+**NCR-2026-12-04-01 · New · The documentation index renders plan rows as nested quotations.** PR #4580 introduced a stray branch name and seven levels of quotation in `docs/README.md`. At line 114 the plan table ends. Contributors browsing the index at any viewport see quoted pipe-delimited text where the plan table and subsequent sections should continue. At the target and at publication preflight base `4c7a02d6febe79ef4272ba3f59d1ba4d1a06d4f5`, reading the index with `git show <sha>:docs/README.md | rg -c '^> > >'` returns 98. The introducing commit’s parent has normal rows.
+
+Documentation defect. Source: codex. Detecting task `nightly-commit-review`. First and last observed December 5, 2026, one run. Confidence high. Documentation maintainer unassigned. Restore the intended tables and headings while retaining subsequent edits. Closure requires comparing destinations and sections against the earlier index and later changes, verifying the branch name and stray prefixes are gone, and inspecting rendered Markdown around List Toolkit and the subsequent sections. [Baseline evidence](https://github.com/rbeezley/myk9-platform/blob/d54fb85381ab423cd665377c0328e706df9d0e0e/docs/README.md#L114) · [Introducing PR](https://github.com/rbeezley/myk9-platform/pull/4580) · [MYK9-2787](https://linear.app/myk9-platform/issue/MYK9-2787)
+
+## Counts and references
+
+New 1, unchanged 0, resolved 0, duplicate 0, rejected 0, blocked 0. Linear filing completed for MYK9-2787. Historical MYK9-406 covered missing plan metadata and index links. No remediation PR or fix was created by the reviewer. In-window follow-ups included removing the problematic Edit Show status choices and excluding completed shows from bulk cancellation. Browser closure proof for these prior findings was outside the focused test runs. [MYK9-406](https://linear.app/myk9-platform/issue/MYK9-406) · [Edit Show PR #4621](https://github.com/rbeezley/myk9-platform/pull/4621) · [Bulk cancellation PR #4635](https://github.com/rbeezley/myk9-platform/pull/4635)
+
+## Commit coverage ledger
+
+- `682f3080020433510c9c33f6a3b3f59a85993454` — Matched the 76-commit November 28 report endpoint and timestamp to the daily cursor row and this run’s exclusive starting SHA.
+- `3f684fc75ec3f1175fcb270d907e7eb076b0ca8d` — Checked score entry navigation, podium and coin-flip controls against assigned and missing armband accessibility assertions.
+- `902f1bd6aee971465e780f0a5c12e7449c6809aa` — Checked the active plan index and scope of the proposed nightly Stripe reconciliation.
+- `080d6c1a2df6420928724f713ceca8250144d9e9` — Traced subscription-only expiry, failure recheck and refusal before creating a replacement checkout. Reviewed the non-subscription exclusion assertion.
+- `4720a9789d6ebb03ddde27ea486a3f0d2daa4f41` — Checked both section-move journeys, the live-row count assertion and CI suite registration.
+- `d01bd0022652c322609675626c02fb31e0b6d10b` — Checked that the signup trigger drops before its functions and SQL checks exercise request_new_club and signup without a request.
+- `465ad33384ba6b7e6479fc6f24f482043cd7e8de` — Compared pending request/club joins and club-only rows with the approval handler, admin link, revoke-only action and cap test.
+- `48e4007de507ab14dae55f0a572bd788a1c03567` — Checked the single-show-page plan registration, owner decisions and verification boundary.
+- `8efbf5495541e4a6d31bd8f4bb485ead7e356023` — Checked remaining close-out work is mapped to existing issues and explicit owner decisions.
+- `637454d1961f45468d4efe56d32ceff6837cfaa4` — Inspected deletion of the redundant Worktrees section from CLAUDE.md.
+- `20329415beefc608795ed653894f2d0c14012052` — Checked optional club deletion disclosure, server-success/device-cleanup failure and shared waiting count.
+- `f683a9e3fbdcb6c2ad9d18b748d4ab1a42330ad8` — Traced the nightly fee backfill through order selection, checkout-session fallback, authenticated POST and alert resolution.
+- `e7701a3a6bc03e72b7be2445c3be8c7e290976b2` — Checked forced full sync and foreign cached row guards against pending, failed and concurrently changed local rows.
+- `e027618a1d4858a8a968ed81eccc876fd79c6cae` — Checked prefix escaping, unresolved-row filter and payout/refund event handlers for alert closure.
+- `a42eb504d27fff563ce5633b1f1faffb698d01a2` — Matched confirmation_message to confirmationMessage and inspected empty-field save/read assertions.
+- `9f867b34dc07bc7a9e0598291111c7a199191bbb` — Checked signed-out return to the club form, account-derived contact and legacy draft cleanup.
+- `89a618cca4c0b67861109bbbf447aee879e81595` — Checked guide-only fallback and account-money/destructive-action handoff rules against support tests.
+- `2fd23033791a5cfbc56a807a8f909215321b84ca` — Checked send-button gating, edge club lookup and test-club refusal before email delivery.
+- `bfe5e066a3f983ad3a9eacf4866e91d1bb37c9fe` — Traced both show switches from replicated fields into the class-change sheet and inspected close-day coverage.
+- `19ddba0e9bd0f612b33bb9030442e4d63bbfe31e` — Checked progress restoration, failure display and step assertions against the mock-show script.
+- `1d845dff048ae5f9df249556a73d72e3ac9a9c53` — Checked role source loading, view counts, row-specific menu actions and retry paths in the unified membership list.
+- `669782725a542b0a3a689237a8f991b0f62049f3` — Checked the one-person charge handoff prompt and regression assertion removing the blanket ban.
+- `2eeb2f45e4a8882624123edb232412d301a58da6` — Compared archived foreign-row healing design with the earlier implementation and retained dirty-row requirements.
+- `28eabce4009b75b2da5e214764d707146eaea156` — Checked guide block selection plan for unknown IDs, duplicate IDs and model prose exclusion.
+- `a6853a60476b0d65c6a0b2b5d5f3d120e605f76a` — Compared fee retry design with the implementation’s order lookup and transactional alert closure.
+- `6c791d26f4691d23caabd547456403bea5b6e87d` — Checked appointment dialog inputs, role notices and retry coverage after removing member sub-tabs.
+- `eed9420065efce0b8ffa24a14c835a64a62b90f7` — Checked planned judge-assignment policy optimization against its role-equivalence and timing proof requirements.
+- `8d233af82fdd4b89cbc8f12398461d963916a1eb` — Checked tree-match skip against latest-run selection, missing-job fallback and draft/smoke assertions.
+- `23993576ee805f5445d13eb6cd5933cf97292db0` — Checked server guide block rendering, marker parsing and handoff on unstructured output.
+- `45f2fa09d273adf177f1cb54a28dad84106add4a` — Checked judge assignment visibility branches, set-returning show helpers and behavioral SQL registration.
+- `ec2bfeae726040a1715ffb847d2c4122149ecc99` — Checked archive status and removal from active index after the judge policy change.
+- `408ba6f21323eda165449b32fbbf1f7cf4273e5b` — Compared run matching by head SHA, repository and branch against empty pull_requests and missing-head-ref cases.
+- `89dd84c43c8455ea96f6402d14247fcf4828257c` — Checked entry/class quote keys, parallel RPC inputs, junior-fee branch and unavailable-quote display.
+- `20a13b58edf3af2687740710720c4b94f6bae7a0` — Checked the 30-second timeout is scoped to the mock-show access suite.
+- `5950be9f58fb183d150247f9015fc80626d5f74b` — Matched generated class-change and fee-backfill RPC arguments with the preceding SQL changes.
+- `df6d62c30ba8037ede5eb0df3cb6d8ba2bd02afe` — Checked support prompt removals and assertions that the general handoff rule remains.
+- `4247770195b1605af584033f67a90ec01b363d6b` — Verified completed guide-block plan status and active-index removal.
+- `f9fac03b246c9cca7fe1287c1b926de582395155` — Checked C-03 and C-06 asset replacements against the Members shot list. Visual appearance unverified.
+- `e9f93c27ebc18b8bec977bdf5cd8f2712f788ce5` — Compared day-of fee, check-in, waitlist, withdrawn dog and scoring instructions across script and sheet.
+- `ee2c125171c89a097bdd5f9653f0d065916aa1b9` — Reviewed operator push plan for recipient lookup, deduplication, retry ceiling and show-specific authorization.
+- `27a4128d8c40f2b0a9e06a9898ea15828be5c913` — Checked packet query preservation and no-packet URL assertions.
+- `cd2c1f4211c4362dbd393b41b0a70dfba124e935` — Checked first duplicate wins, next-array order and per-trial map reuse against prior find semantics.
+- `01951f288bff7e8d7050f030c7dd29a5797aa9e6` — Checked completed-show staff writes, score readback and SQL runner registration.
+- `bb87a7072243ce56845c11c80105ac329e612426` — Checked per-entry fingerprint, unrelated notifications and backoff when a save remains unconfirmed.
+- `72c8899e73637e360586c9de120799cee7b9a732` — Checked payment-due form counting, unknown-money propagation and summary conditions.
+- `c5c52066b11c40da6b76ee4d7f80e987b72b11c8` — Checked signal throttling, per-device delay, hidden-tab invalidation and subscription cleanup.
+- `9b3d30336e05e49200517a51f74d7ef442ab9408` — Checked restore-only admin access, missing actor names, failed counts and parent-deleted refusal.
+- `5e6156644467633d7056ac071a716e82d3948179` — Checked ticket and role-request routing, failed-query rows and show-day priority ordering.
+- `2614b1e96c6cb12a74940247f55c48147d446e11` — Verified Playwright registration and accept, undo and decline journeys in source.
+- `2afb9fe8b6494654c479238faabb041e827d022b` — Checked admin RPC denial, live-club/show filters and behavioral SQL registration.
+- `cd5fa73a989f6707c83067bf5c8ad23ab7f30e34` — Compared club bank setup authorization with site-admin read-only rendering and backend-error tests.
+- `9bd2dd069308426d23652d5b7ca917677c68a364` — Reviewed read-only Stripe pagination, previous snapshot preservation, discrepancy alerts and stale health check.
+- `85d1c2b8ba5b4c1da36adbb1551bee3851dfe317` — Checked platform, club and show authorization branches, invalid scope handling and SQL controls.
+- `0367fbadd4305a98ac5ad6cad910520c0bada166` — Checked low-priority admin route presets and idle chunk-load assertion.
+- `61092d5ae426759f85eadb690b3fb3584a9b9d9e` — Checked deferred PDF build, loading/error state and bundle-marker regression coverage.
+- `0d69e22e236536ecc1577ca4bd3e0f58f7d7f754` — Checked viewport observer cleanup, lazy form recovery and withholding fee figures until loaded.
+- `be87778479195718275147c265587164c5cb336a` — Checked judge_record inclusion, authenticated show scope, unlogged attempts and composite cursor.
+- `b7ad29d134ccfd0e8c9dc4ec114a3096736bee01` — Checked results email plan distinguishes existing queued jobs from automatic release, eligibility and stale-panel refusal.
+- `978397b6011375b1c50c4ac0af95444879975cba` — Checked Payouts ownership, alert deduplication by refund request and test-mode verification scope.
+- `ab8d46606d00fbff2a592307767ff008e1681825` — Checked dog-owner recipient mapping and refusal of mixed-owner email batches.
+- `dea6b8fc8c355dade5cada3d70c4ab452a434507` — Matched generated no-argument readiness RPC and returned fields to the club-list consumer.
+- `2b9c5718e586d9d32539da1b0c54731a9b9e6ab5` — Checked shrinkable state column and 35-percent cap for longer text beside class names.
+- `2361096caee021811938c5288b91591488912163` — Checked CSS transition, reduced-motion listener and separate router chunk budget assertions.
+- `718945907cb073dd0f867a6b68376ac0c985d1b4` — Checked manual-only Undo eligibility, reason persistence, withdrawal filtering and history retention.
+- `0541c20ca1575cb517c8c686e7d72e7c50070c16` — Confirmed PR 4580 turns index rows into blockquotes, persisting at target and local origin/main. Filed MYK9-2787.
+- `613c8659369b0b17c2ee28b51cace20e94a8a2c8` — Checked recipient eligibility, automatic-job manual refusal, prior failed sends and completed-show delay handling.
+- `718e512254c1eec1d005622f491f3e48609f5980` — Checked site-admin-only readiness reads, blocker ordering and ordinary-role call suppression.
+- `a61b3b9badd2afda78d96e1a7709582842dee72b` — Checked operator paging leases, per-endpoint retries, active grant expiry and failed lookup handling.
+- `f63ed92cbf0f73e92b6dbe7a557b902da54c3980` — Reviewed read-only role console plan, permission flag, member counts and dev-route verification.
+- `883a94a33ad106a9a24cfd44081e2d1b0f659dd3` — Reviewed person sign-in plan for admin-only RPC, separate invite actions, backend ordering and offline state.
+- `13a52f1e622416114a85ef64e089460c92c29c05` — Checked administrative read denial for expired grants and SQL controls for active roles.
+- `55f30ce1201bd5b52b898e9df71171250805e30d` — Checked shared outbound endpoint restriction, host-only diagnostic and sender coverage assertion.
+- `b665f109494eb232c1c89d7658f80b931a19bd58` — Compared page-state columns with generated types and selected operator-alert fields.
+- `769949627cbf5f30d681f1fe136893b0874ea61c` — Checked five runbook sections, health state meanings and operational verification steps.
+- `04eb0c693cf2299e5341106b0e2661a8c7beb09e` — Checked two-trial close-out walk limits writes to dedicated entries and requires row readbacks.
+- `ebfad710bf919b4c89ccc25b5c756366ccf68e93` — Checked allowlisted runbook URL/anchor mapping against the five health checks.
+- `86290ac74dbf40bd8e1f4f823653f5706dc0351a` — Checked admin-only sign-in status RPC, typed nullable fields and anonymous execute denial proof.
+- `011b935d5106cbdb522177a8f26e37bd0954ac6a` — Checked parsed show/person detail targets and behavior for unparseable health details.
+- `316867bb9c9b551f0eb6d0f40136d3bf18b48a4a` — Checked indexed scoped sync, error propagation and cleanup race coverage.
+- `33bcaabdefd16bd77233be24570bca0f665895f2` — Verified single rescheduled cron job uses a strict 30-day cutoff inside a transaction.
+- `f2025a74b46aaa4eea90cfe1b2923ec0dcd55f21` — Checked job-specific alert prefixes, missed-notice deduplication and closure on the next successful run.
+- `eaa04f1395fa3a961151be8b36c94da3e5fa1ffc` — Compared index predicates, reconnect behavior and verification requirements in the replication plan.
+- `b62857edf32dd0ba672ec5db22eaf88512d42b14` — Checked failed-write action serialization, remaining-id readback and failure/offline toast behavior.
+- `f58aea9b0c7a96ac68c956bee42fcb7eded3ac2e` — Checked loading, unavailable, confirmed and no-account states against role-gated sign-in data.
+- `a10711dce9bf1c66bbb274d1bd8fae91717941cd` — Checked unavailable manual status choices and saved-field mappings against persistence assertions for MYK9-2537 and MYK9-2565.
+- `f49a20b24df78af3d7b0adc6ec98a9ad0694ba2c` — Checked held-only, filtered and populated class distinctions and the registration-needed deep link.
+- `a969d1f0c5222f82d17d3c5e4490f25091d37258` — Checked per-show lock acquisition/refusal, existing-session recheck and lock release.
+- `9dedd5826049544e4dfc7c03d22ce8e27298527a` — Checked add versus edit registration decisions, blank number case and missing-trial fallback.
+- `4fe17b91458ac964df1799cb2e5213f5cbf02354` — Checked show-level limit normalization and display alongside venue/club facts across public styles.
+- `1d182893b83d99f14ce5a5bd8d4e487178b20c81` — Checked club/event facts and conditional rendering of dates across premium covers.
+- `5f7c05c354639afbe1fb62ea013608122db05f4c` — Compared roster limit text with shared formatter for zero-limit shows.
+- `bf731d96164d4988ab5362945f222672e206d265` — Checked missing-recipient status, translated failure reasons and retained resend for a corrected address.
+- `d16f2f7e56bcf9d09d4fe0d429630f5f21ff401c` — Checked refund/payout presentation, pagination, empty/error states and Waiting for you anchor.
+- `c71be200b1af8e78a155c687b6163b4ea0d6daba` — Checked batched lookup of person and club names plus fallback when records are missing.
+- `37ef0944103a7747d1d5955474343b9e5fb5460f` — Checked emailed reset response, stale step-up refusal, forced-send idempotency and recent-send window.
+- `0d7d62b9c51387de859a405822a955a69805960a` — Checked role editing flag at grid and action entry points and dev-only debug route.
+- `c747acf8c0a22bc310d17ae4fea662a3a389f5a7` — Checked placements must appear for both named dogs before the release walk continues.
+- `620eb31881277118b937004169938d6290a456e1` — Checked inactive rows keep action cell width while omitting the revoke trigger.
+- `1ab739f5a693a17e86b3ccc884721818d7407940` — Checked alert target selection, refund deduplication freshness and fallback Resolve action.
+- `177d2dcaff79f67831894de9f82bb7512696e721` — Checked owner resolution from dog or entry when the replica lacks dog details, with mail-in fallback.
+- `4a43b4862a712d14f217ed96a2a0553f605c65aa` — Checked all-clear suppression for stale, errored or paused financial figures and open refund sources.
+- `41462102cb1509be8c164abc141b07a108cbc43a` — Checked member count consistency, empty-permission display and read-only versus edit mode controls.
+- `b91002444aab3648c40428b87381536575a03dc4` — Checked plain-language alert details and treatment of unprovable health checks in totals.
+- `e6474a49df4e273c1eef3aaf4d316511dbe9985c` — Checked two-owner payload isolation, omitted shared amount due and single-owner positive control.
+- `69a53af925ddbe9d22285151e6052ba0673fe1a1` — Checked tsup successful builds regenerate ringside CSS through build:css.
+- `4bde9ed3386a9e1e1fb51f3558d1d14aa298d4b2` — Checked armband suffix matcher in the exhibitor show layout test.
+- `0a900269277ffeb406b07745457ae36465c81885` — Checked mixed/all-closed bulk cancellation, skipped-show notice and partial failures.
+- `dfb57840e9070f852768e815a58af716c13e5076` — Checked deleted-club decline-only state, current registration numbers and offline fallback.
+- `b022a146a7602643ac76a56f73fc3f15b855f7c5` — Checked bounded grid tracks, role-title wrapping and 400px tab overflow coverage.
+- `d1f89a37100f36b0fdff89db96aaadc3aded5266` — Checked closed-show advice for both class-change doors and precedence of already-run/cancelled reasons.
+- `5e7dbed048ba5e02f36e5f37bd4c9762f0ac08ea` — Checked invited_at output, site-admin guard and grant restoration on RPC recreation.
+- `b118f6ce5eda83d8a656e5f3947909a2434c8b72` — Checked answered request fields, missing requester and paused/offline reads.
+- `b5992d013d7742e64c34fcd5b0b36e9c40ede781` — Checked stubbed refund approval journey counts screens and clicks and cancellation sends nothing.
+- `6beefe8e08b106a82e8e5830c097292e411544d1` — Checked menu actions across account states, sender response messaging and step-up refusal handling.
+- `a0c3272da14cb0a5aa3fa79c4820a84ddee75bc7` — Checked receipt relatedId filtering, recipient display and continued pagination after empty filtered pages.
+- `73c9ae79b6de2eaf98348f4a22e35c1e58069935` — Inspected archive rename of sign-in plan and its follow-up metadata change.
+- `eac52bcb0d93080886df3a9def01431b25678ce4` — Checked completed sign-in plan marker and removal of its active index row.
+- `f06891f41f364d59641237a3b886e502cbff1557` — Checked orchestration lesson holds migration PRs for the operator before deployment.
+- `94ce6d63d5a534c1a913df4f1a3258d987ddd93e` — Checked removal of the duplicated SC2318 Vitest scan and scope of the deleted test.
+- `cd07d32a10f2d4b84c206cbae849d326c8806658` — Checked deploy URL extraction, inert output, line truncation and nonzero exit propagation.
+- `771adc2503c9ea0421bb0b80374efb142986b154` — Checked addition of a single owner-confirmed test club and list definition.
+- `2feafc33f615c278a9d88dba834738a6400a61a0` — Checked removal of the deleted test club and same-session cleanup guidance.
+- `dc44407056e6914d5b17bc61a82a89305179b627` — Checked proposed consolidation phases against rule-specific verification and owner decisions.
+- `469ccb509b5b724c318a3629f03842106983f5d2` — Checked plan registry and phase issue references were added together.
+- `3d03dde64b0cff417d6136fe5bda7542e6be533e` — Checked the named practice club addition is confined to the standing approvals list.
+- `04f857115e237e270e7593fc70d684cfe13cc76a` — Checked no-device diagnostics distinguish subscriptions found from allowed endpoints without logging endpoint URLs.
+- `eff4255da467374800761ba1d52db93382e89600` — Checked MK015 copy asks for review before releasing again and the mutation test references the new refusal.
+- `08fa0150d60420320d67bb2bc53c3c1463f30b4a` — Compared deterministic facts fingerprint, removal of generated timestamp and conditional publishing logic.
+- `a6a1c6141541ecf21d8f2aaf199978b6749d0ff1` — Checked signed-in replica lookup, per-club query invalidation and missing-club fallback.
+- `2bb79b7694b551a1a0635915e15db57709b3362c` — Checked staged personnel edits, partial save handling and new-chair/old-chair assertions.
+- `877f5a3964dfccc56dbb4f14787afdfa7c02d498` — Checked readiness checklist moved to Show Desk and About links to it, including registry-specific behavior.
+- `b119b15d76e3f964fcd37e55678b696ee5904e2a` — Checked Add Dog navigation, optional date, owner search and validation before lookup.
+- `d06d644c42bc7d5424f2bb853a3f2b0df5638bb5` — Checked first-run exemption plus account-only guard for authenticated versus passcode sessions.
+- `56b957037dd54211ce4eb12ae0015800aae50367` — Checked duplicate identity normalization, advisory transaction lock, undelete path and narrow demo-row correction.
+- `58b85f1f453f2bdfe4806706c299d2d9ba99fd52` — Checked fee-line gating for zero rates, pending rates and single rendering per public template.
+- `36c49072e451b8c3318d36f4520b6db7e624068d` — Checked closed-show write guard and permitted reject/removed transitions against secretary and exhibitor paths.
+- `87e69ff78c2ef0249d8d17acef85f6c2b184be9e` — Checked refund alerts consistently name Waiting for you and preserve manual approval after queuing.
+- `28ea032dbaeec891448fe3268b3d5dc09e3d421d` — Checked expiry sweep batch, per-cycle matching, mail-in exclusion, retries and read error behavior.
+- `be08fb472c3e19996716b6639ef6a55a366827e0` — Checked show-club scope on desk payment controls and database refusal for missing recording rights.
+- `aa81a239b54800d10e24e71a0797bb2bd7300d76` — Checked positive finite day-of fee predicate and omissions in printed and on-screen premium.
+- `3119cb7fd23ee8c55e651ab3e76e1696728633ba` — Checked six-second retry timeout, timer cleanup and busy-control recovery on a stalled lookup.
+- `d0c16a6c663d6b95178d10f01d30a9f9f1b19955` — Checked deleted entry/class parent resolution and stale count response suppression after restore.
+- `1131a017c0d10c2d9ae4b3ce59fe62e806a2fc98` — Checked migration detection for added files, exit 4, unreadable PR fallback and updated standing rules.
+- `1a3045f83199ecbfed7dfca861b3eb83cc40ce0e` — Checked shared email frame, escaped sender text and byte-identical deploy-tree assertion.
+- `9e5b42440f383a5e0e239b9ca4988d572deb84c4` — Checked payment recording right across saved drafts, online submission and offline late entry, including unknown role state.
+- `89a6ab3b452bc5d8a023e26b1f9920b66707ac4e` — Checked assertion diff handles renamed/deleted tests and feeds each harness review prompt.
+- `07ae1a4785e541bc24e937fe04feb79e68cdc782` — Checked shell-shape scanner handling of tied variables, quoted operators and heredoc bodies in both hooks.
+- `403cfeb2fd41ea225d20bb0d6117a66206dfa204` — Checked shared receipt layout and card/check totals, discounts, service fee and pending refund assertions.
+- `ae48e788f2ee938f3a60ba0a7302cfcc819bce91` — Checked ticket subject escaping and removal of duplicate support-reply send path.
+- `90a9598faebfc413cc74a279a5f400bac2c6950e` — Checked deployed-bundle probe handles source uniqueness, chunk read failures and URL deduplication.
+- `bbb8cf23ffd01b78a33c5a4007fec8e2c572b011` — Checked cold-read retry is bounded to two presses with a visible request-card assertion.
+- `17b31746fa4e91f4d58e0979b34b61aebf0bcc0f` — Checked optional escaped preview text, no-preview fallback and padding placement in email HTML.
+- `bfbebece130f32266460eb8c9beb544b26e3fd5b` — Checked destructive locator scan covers alias chains, walk scripts and scoped alternative locators.
+- `f7fa0974041a1ee01b3982cf400d3640dab437f7` — Checked draft validation shows inline errors before submission while delaying footer layout shift.
+- `1a666bb80a2efb0069ab797144cdfe9559b90754` — Checked first read, bounded sync wait, reread on success and terminal error card.
+- `c3ba3189be07dd4b133bf97a1944558966774e81` — Checked server-provided places are matched by entry and missing/error places suppress proximity sends.
+- `7592dd2382f8fd172878634f9811b209e36e262a` — Reviewed show-zone instant plan, same-day windows, close-minute semantics and boundary-time test cases.
+- `d44d6014bab24ced3e663ddd01bc1043ac0fafdc` — Checked waitlist-only detection, zero-fee copy and confirm labels without a selected payment method.
+- `3ce1d564af2716c6d2547a1dfaac4cd6c10ba239` — Checked server opening/closing rules, time-only publish validation and behavioral SQL registration.
+- `a6fde52b0cd6f26e8c7eb7767ffc6e67f28f6141` — Checked local-day mail-in release comparison inside judge-day capacity calculation and grants.
+- `905f40478be6e4ebc7757c80fbe48980c8a9cbcb` — Checked regenerated entry-window types and revised JSON result casts in health mappers.
+- `bb26091022b21c5e5c197b1043feaf3e9209e108` — Checked checkout gate inputs, Postgres time seconds, date-less sides and show-zone offsets.
+- `d9dba806843eae4cc2abf0847f2626de1cca0537` — Checked dated premium facts, optional clock fields and legacy snapshots lacking times.
+- `af49bb6d4fbdd32a7cbf9227e6cbb3d333265e83` — Checked role-specific email guide edits and regenerated document asset inclusions.
+- `161fa7dc2a307c37d9be40d91b83621842391ee5` — Checked refund step-up precedes mutation, cancellation makes no refund and the five-minute window is shared.
+- `7989cf4eb6fea181e6f1c8181cdfdc4b42c84993` — Checked withdrawn class refund attribution, partial amounts and missing-date handling.
+- `51f1b5f5bd7439b858d303e0fc4d92d61b2860dc` — Checked entry-window propagation to public styles, countdown memoization and DST assertions.
+- `bce5794ad61d8debb145238e1020d0a4cc422534` — Checked release-state headings, unknown-release fallback and suppression of missing/zero times.
+- `2b08a7d9ea58f37d6a49770d6868395f45b6ab6b` — Checked bounded class-name input, escaped list ordering and UTC formatting of date-only judge records.
+- `a7c48a66f0bab9037e1c98e79c23fadae3017671` — Checked wizard submit guards and Amount Due timer against opening and closing boundary cases.
+- `0d9207c28d577a61067f3b976f0eaefda045d25c` — Checked saving status precedence, offline hint and retention of stale warning for real score changes.
+- `c7fc1489b69abf6bf2fd25cabd1ff685f0723a39` — Checked public results-only route, private-entry display restrictions and staff-only export control.
+- `88e79291e25ca56eb60091f9f9bd59eb6d5d1c66` — Checked waitlist claimant identity, unknown-price omission, session matching and receipt-after-recording guard.
+- `513d2e3df0513fa8d0ca68c951e68ed5c3d742ad` — Checked first-trial timezone propagation into change eligibility, cart gate and refund timing suggestion.
+- `57d89d7d9ef1aca1f5217db4d15c6fb4cfed5c8f` — Compared mock-show step and paper sheet against the Financial Report payment-method breakdown.
+- `2726bc213e734b242403ca607a6c4e9a3fe904c3` — Checked saved-grant expiry plan covers cache hydration, conservative downgrade and refresh after expiry.
+- `e4f43de34ab603ee6be71f06a99ace5bf3bf98f0` — Checked waitlist-only checkout route, mixed-cart controls, dog duplication checks and availability reread.
+- `8ce375c2049112ea6f2103f6fdd28cd500b96fe9` — Checked money-bearing removed entries remain in printed totals without increasing live dog counts.
+- `d991f3a44e4a15e803a2e98e147bfbb423fa9879` — Checked earliest-grant expiration, cold boot and cached permission invalidation assertions.
+- `3fa56b50ce2cbad87f70343b94a9de8ba02db8cc` — Checked guide video placements, source assets and judge scoring/fix-a-score section assertions.
+- `228a0419a5b37695efe5a01054de71515d1fd5be` — Checked client posted-only visibility and database release predicate, default timing and SQL privacy assertions.
+- `5e9bafdb51c6bb38a1c1fd0fc451962c7b44fea3` — Checked preliminary/final propagation through results surfaces and unposted-but-initialled negative control.
+- `65dda1b908e271f7eab7fe3f8ac11043e27d67cc` — Checked Premium launch switch plan covers absent settings, rollback and previously open checkout sessions.
+- `5fcc8326de0c0e838f2293555930813e7822e8fd` — Checked six guide embeds against guide assets and subsection-specific scoring assertions.
+- `6101c7f46b5fa0e9ddb0f27be2ee24f1a1be56ec` — Checked deletion of timing controls, retained privacy/check-in controls and server-unreachable state.
+- `b726f5a60350a3a0289240e59dcae4bc6c5dc9f2` — Checked exact-coordinate grouping, pin name/status and removal of unsupported browse filters.
+- `5f61079684a846f8e361bca963d2b9cde179020c` — Checked cold class/timing reads defer the max-time prompt and Cancel can reopen it.
+- `5c9d6d178a4488cf25b5cdf9feba28684df73b5b` — Checked absent versus settled-elsewhere entries and empty-class initials rules.
+- `7573dc8f9477de75539c9b75f5bdc8fe1b425c66` — Checked queued/refused class counts, review links and removal once sent.
+- `a4c52576e5c5058c67d0f20aa934a8c175e450f2` — Compared report tallies with shared AKC entry classification for absent, withdrawn and pulled dogs.
+- `1cc712f514ec8e454286a9e966110d10a1107aa5` — Checked repeat completion preserves first actual_end_time and reopen permits a new finish.
+- `c6ae349c6c36ceb82010139399de99cecc8ffc48` — Checked desk-paid removals list, method-based fallback and reason display for blocked full refund.
+- `044b828c6a45d1c1a84e5d00648238f5d4f338a6` — Checked Post wording in primary and retry actions, Hide behavior and guide assets.
+- `6dd612e63e8cefa4334580e984226cf74a05d9c7` — Checked phone reflow across three style sheets, calendar callback removal and 390px coverage.
+- `d0951a8dd8d4140952a2032960f7c3ab1c149bcc` — Checked exclusion of untouched pending entries from AKC export while preserving checked-in unscored blockers.
+- `bdc70518220fb97ab22039b1fdfe52a2c9cd048d` — Checked handler attribution, entry ID deep link and clearing only resolved clashes.
+- `024e4bd4816e7e6f66db2bd0a72721ead7a4bd0b` — Checked account-switch path, unsent-work behavior and notice suppression on direct public visits.
+- `ab64477b91aa63c3bb605f32a2218cb59144f7f7` — Checked per-show handler preference and protection of manual selections during late reads.
+- `b4ceb5ef9c648aea4e94544a70823bf6d1a90576` — Checked live-entry predicate at report counts, schedules and dog form filtering.
+- `66fa00df4c34a087007e8c31e1ec40fd8009584e` — Checked recent delivery attempt selection, suppressed send display and legacy response fallback.
+- `e35f5d732b6e8e00482846e6ec01d741b687e96a` — Checked parked ledger rewrite, payer-grouping scope and unavailable-money behavior in the report plan.
+- `f897db96b446231a734b1004a95382cc31e53d40` — Checked default wizard trial label follows rename only when the number remains untouched.
+- `a3b8375fc8f1a3fcb12c13a5809ef1e70666f569` — Checked registry switch clears stale AKC output and disables file actions until read completes.
+- `b94ab4abb73f6f10df7f2ce08d10dcc6c99005ea` — Checked release gate before building stored competition results and pending-only callout rendering.
+- `2101ef68194a5207654da2bdd8d8439687b2695a` — Checked ABS catalog outcome blanks stale placements for absent or pulled dogs.
+- `ed5d891738986a634c85b5ef9ae6e62129a675fc` — Checked persistent decision notices survive navigation while timed/page-specific notifications clear.
+- `2a23bfc995f594031351829ef6190c748475fbbf` — Checked shared-handler information has open=false and cannot hold closeout open.
+- `f0400d07cfa850b7eb9ab53eccd4a32f45193523` — Checked Details label retains about route id and anchor behavior across navigation and guides.
+- `2afb53fbf991763b095d9e957d75af2eed6b10b3` — Checked withdrawn/pulled/moved exclusions at both paperwork and per-day label generation.
+- `af4dfede24256f3841d79b3d5fed2611a94df37b` — Checked balance strip distinguishes entry fees from checkout service fee and uses amount-free CTA.
+- `5182f4bd3953a6491ff0ac9a937f6d88663b1e56` — Checked narrow-screen input layout, Clear and Use max time behavior, and keyboard order.
+- `4a84542eb1f8e1265f01dad737233d5638098efd` — Checked form-level debt groups moved entries, counts a partial form once and handles unknown money.
+- `ba870ae979f5f5b5fdfde6bfc126f66ee4d214d1` — Checked recognized withdrawal reason and notes through dialog, bulk handler and database update payload.
+- `f80a607a300a600e6621c1de5ab739c5c6cd2b29` — Checked planned class controls, shared reads, Finish routing and print/link verification phases.
+- `6035aeef87b146020f897fdc529049d3db9fb5c6` — Checked payer grouping preserves financial totals, handles unknown payer and keeps class metadata.
+- `9cdde72737fad6d0627bfc46e7a025a6d3b22b8b` — Checked per-judge grouping, trial-only report guard and explicit no-trials state.
+- `56d8ce0b20d57b97df613910083ca580398ba582` — Checked scoped responsive CTA heading variable, closed text case and phone spec registration.
+- `855b99986af12d2713d905f807c437ba482f656f` — Checked shared Post/Hide/Check hook pending-score guards, failure messaging and offline refusal.
+- `27b5ef148d6b88b6eb38e92bd69c24c8cce86f91` — Checked labels withhold printing while reads settle, overlay offline pulls and distinguish cached/error states.
+- `b352ea1cb1a1b95f85d0fae15a6c9a2ab33bd9bb` — Checked payer name comes from hydrated person and UKC section labels use structured class fields.
+- `f9fd4f4c9257e272c32db7c343a83bcf75a8ed98` — Checked unresolved move-up amount is withheld while a separately due sibling remains actionable.
+- `e4e4d44d04ad0e16049dd6ae970652dcb4cc6180` — Checked iframe empty marker lifecycle and Print distinguishes no eligible entries from still building.
+- `243ecb632c28541244f434be62d11d9ef2cc5b89` — Compared withdrawal reason replica plan with selected view column and remaining online refund metadata.
+- `b622811c23b39766d23e7ac8503423c822d8a062` — Checked local reason code precedence, immediate offline withdrawal and unknown refund decision on read failure.
+- `da37da653f6aaaf2e4969653b1d35387754d7143` — Checked finished-class desk controls, preserved filters, post-in-flight disable and stale-data retry.
+- `ddf118d07b0cfc0f0ad8633005f1e61674b3f6ce` — Checked four role-guide embeds, corresponding generated assets and guide embed test changes.
+- `325cadfc86f4c81687af296732968322e23e132a` — Checked default-off premium switch, own-person or admin scope and checkout behavior for missing/malformed settings.
+- `091f841a00c8087515f3442ae5211e8d29f70ca5` — Matched generated premium_included nullability/default optionality and premium RPC arguments.
+- `b253d1506ab2f21e02738e846e3b24808f207597` — Checked judge/day grouping, incomplete-class hold, print close and send-status polling.
+- `5eeb232de81ab37db55a7c3528c8ddd697ee318f` — Checked waitlist vacancy and acceptance instructions agree between practice script and test sheet.
+- `99ea4630850b9c7a30ae9b868c734c2dd34438e1` — Checked signed-off timestamp is both permitted and required by anonymous grant inventory tests.
+- `d1ca56529895ecbfd1d8ca9d60212c16238fe6c4` — Checked first-failure follow-up scheduling, timer cleanup and repeated-failure toast per table.
+- `432c8d992526cd20ff88076187bf15028dd525aa` — Checked secretary email video appears in the guide, embed test and generated document asset.
+- `1ec7b1c4fe9a5ca1e680c089df14c0d90d849de7` — Checked focused class section is retained in print title and narrow headers wrap.
+- `15bb2a646a0962ff11fd30422a920caebf1b5a1a` — Checked Finish routes class work into scoped Show Desk links and handles unknown day.
+- `6de0f42b58088fcbe9699759e022dc4c8a4ccee8` — Checked live-trial local day, conflict alert dedupe and operator-only support push title.
+- `bab0ffd910f4403b0472ea7cc4351a75a1577a28` — Checked pending review uses matching entry bucket for Finish and close concerns, independent of refund totals.
+- `945862b2f47bebf040bd666883d8459d30f63daa` — Checked deleted/kept/no-created-club branches and escaping in denial email copy.
+- `49bb9c36b0c6ede5e8780def24d3f3642ca68761` — Checked load verdict rejects incomparable shapes, measures saturation and requires quiet teardown before reseed. No load generated.
+- `d80b5c5d881e052a28bcd348127f293afbee62eb` — Checked typed handler survives cart snapshot and fulfillment, owner choice remains distinct and logs use IDs only.
+- `87484ca7c0e75850908ec1efe4790ef55b94451d` — Checked numeric favorite comparison rejects nonnumeric/out-of-range armbands while preserving displayed text.
+- `5314407ce55e248b916b4dbebae1af39fb50ddf1` — Checked deleted trial fallback through show ID and search coverage for every deleted entity group.
+- `b7dbf47013145f7233056b72a2234b3801064b5d` — Checked toast-count observer and wait before navigation in both page-change test setups.
+- `d65fe13acceecc83a19ce0d4722f3493d7c8950c` — Checked mailto composition encodes recipient parts and the subject, with missing-address fallback.
+- `6d54c36eb3837ba7bc5488ca246cf312fb14d6ba` — Verified the replacement at apps/docs/public/logo.png decodes as a 256-by-256 RGBA PNG.
+- `a8f7e5127d0d70cab83cfa3db659223962070c65` — Checked About build label, matching mock-show appVersion and removal of dark-mode logo filters.
+- `af3e056235adf2f1205c416adeba95c1d9ab5f1e` — Checked waitlist typed-name propagation from client to RPC, blank-name omission and owner placeholder handling.
+- `f0b32b84428f4366276e11ebe29a0cf78ad80c88` — Checked launcher routes and groups across Actions/keyboard modes, search ordering and mobile panel positioning.
+- `b4fcbe1a53384fac5608e1672117644226c31d35` — Checked AKC-only officer lookup and missing-versus-unavailable behavior. Frozen snapshot premium requirements suites passed.
+- `a30370eb80f72b1baec7085d987de913f2d1187d` — Verified this commit only documents the 45-day fixture and the exhibitor show-day access gate in the combined-section walk.
+- `d54fb85381ab423cd665377c0328e706df9d0e0e` — Checked wizard draft migration, zone-aware order, same-day editing and preservation of untouched fields. Across this frozen review 283 focused tests passed in 24 files on isolated target sources. Browser, applied SQL, load and external services were not exercised.

@@ -3,12 +3,15 @@ import type { ReplicatedShow } from '@/services/replication/ReplicatedShowsTable
 import type { ReplicatedTrial } from '@/services/replication/ReplicatedTrialsTable';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { toLocalDateOnly } from '@/utils/date-format';
+import { entryPickDay } from '@/features/_shared/entryWindowPick';
+import { normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
 import { requireShowClubId } from '@/services/database/shows/requireShowClub';
 import { deriveRegistryId, resolveBrowserTrialTimezone } from '@/features/registries';
 import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import type { JudgeDetailsMap, ShowStatus } from './show-creation-wizard-types';
 import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTime';
+import { dayTrialNumbers, wizardStartMinutes } from './newTrialNumbering';
 import { normalizeWizardClassSelections } from './classConfigurationValidation';
 import { assertJuniorHandlerFee, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
 import {
@@ -30,6 +33,9 @@ export interface ShowRpcPayload {
   club_id: string;
   entry_open_date: string | null;
   entry_close_date: string | null;
+  /** `HH:MM` as typed (MYK9-2679); null takes the column default (00:00 / 23:59). */
+  entry_open_time: string | null;
+  entry_close_time: string | null;
   pre_entry_fee: number | null;
   day_of_show_fee: number | null;
   /** Omitted when unset, so an unmigrated create_show_with_children ignores it. */
@@ -148,6 +154,11 @@ export function buildCreateShowPayload(
   const showId = crypto.randomUUID();
   const dbStatus = mapShowStatus(status);
   const showStyle = normalizeShowStyle(show.style);
+  // MYK9-2679: the entry window as picked, the day and the `HH:MM` time apart (entryWindowPick).
+  const entryOpenDay = entryPickDay(show.entryOpenDate);
+  const entryCloseDay = entryPickDay(show.entryCloseDate);
+  const entryOpenTime = entryOpenDay ? normalizeEntryTime(show.entryOpenTime, '') || null : null;
+  const entryCloseTime = entryCloseDay ? normalizeEntryTime(show.entryCloseTime, '') || null : null;
 
   const trialIdMap: Record<string, string> = {};
   // Registry is show-wide (scoping §7) — derive once from the show's organization.
@@ -156,17 +167,22 @@ export function buildCreateShowPayload(
   // the whole show (MYK9-831). Falls back to the browser's zone for a draft
   // saved before that field existed, rather than the RPC's own NY default.
   const timezone = show.timezone || resolveBrowserTrialTimezone();
+  const dayNumbers = dayTrialNumbers(
+    trials.map(t => ({ date: t.trialDate, startMinutes: wizardStartMinutes(t) })),
+    new Map()
+  );
   const trialPayloads: TrialRpcPayload[] = trials.map((wizardTrial, index) => {
     const trialId = crypto.randomUUID();
     trialIdMap[wizardTrial.id] = trialId;
     const trialName = trialView.effectiveNamesByTrialId.get(wizardTrial.id) ?? `Trial ${index + 1}`;
+    const trialDate = requireTrialDate(wizardTrial, trialName);
     return {
       registry_id: registryId,
       timezone,
       id: trialId,
       name: trialName,
-      date: requireTrialDate(wizardTrial, trialName),
-      trial_number: trialName,
+      date: trialDate,
+      trial_number: dayNumbers[index]!,
       status: 'upcoming',
       trial_type: wizardTrial.trialType || show.organization || null,
       planned_start_time: plannedStartTimeForSave(wizardTrial, trialName),
@@ -227,8 +243,10 @@ export function buildCreateShowPayload(
     longitude: show.longitude ?? null,
     status: dbStatus,
     clubId,
-    entryOpenDate: show.entryOpenDate || undefined,
-    entryCloseDate: show.entryCloseDate || undefined,
+    entryOpenDate: entryOpenDay ?? undefined,
+    entryCloseDate: entryCloseDay ?? undefined,
+    entryOpenTime: entryOpenTime ?? undefined,
+    entryCloseTime: entryCloseTime ?? undefined,
     preEntryFee: show.preEntryFee ?? undefined,
     dayOfShowFee: show.dayOfShowFee ?? undefined,
     ...(juniorHandlerFee !== undefined ? { juniorHandlerFee } : {}),
@@ -308,8 +326,12 @@ export function buildCreateShowPayload(
         longitude: show.longitude ?? null,
         status: dbStatus,
         club_id: clubId,
-        entry_open_date: show.entryOpenDate ? toLocalDateOnly(show.entryOpenDate) : null,
-        entry_close_date: show.entryCloseDate ? toLocalDateOnly(show.entryCloseDate) : null,
+        // MYK9-2679: the day clicked and the time typed, as picked. Never derived from a
+        // converted Date: a 5:00 PM close in Los Angeles is midnight UTC the next day.
+        entry_open_date: entryOpenDay,
+        entry_close_date: entryCloseDay,
+        entry_open_time: entryOpenTime,
+        entry_close_time: entryCloseTime,
         pre_entry_fee: show.preEntryFee ?? null,
         day_of_show_fee: show.dayOfShowFee ?? null,
         ...(juniorHandlerFee !== undefined ? { junior_handler_fee: juniorHandlerFee } : {}),

@@ -249,6 +249,51 @@ describe('page-operator lock-screen text', () => {
     );
   });
 
+  it('words the daily payout reminder as a reminder, and links Payouts (MYK9-2847)', async () => {
+    const w = world({
+      alert: urgentAlert({ page_kind: 'payout_waiting', page_show_id: 'show-1' }),
+      shows: { 'show-1': 'Spring Scent Trial' },
+    });
+
+    const { record } = await page(w);
+
+    expect(record.sends[0].payload).toEqual({
+      title: 'myK9Show reminder',
+      body: 'A payout is waiting for your approval for Spring Scent Trial. Open myK9Show.',
+      data: {
+        type: 'operator_page',
+        messageId: 'operator-page-alert-1',
+        actionUrl: '/admin/payouts',
+      },
+    });
+  });
+
+  it.each([
+    ['dispute', 'A payment dispute needs a look'],
+    ['payout_failed', 'A club payout failed'],
+    ['money_mismatch', 'Money records do not match'],
+  ])(
+    'pages the urgent money kind %s with its kind and show only (MYK9-1960)',
+    async (kind, text) => {
+      const w = world({
+        alert: urgentAlert({ page_kind: kind, page_show_id: 'show-1' }),
+        shows: { 'show-1': 'Spring Scent Trial' },
+      });
+
+      const { record } = await page(w);
+
+      expect(record.sends[0].payload).toEqual({
+        title: 'myK9Show alert',
+        body: `${text} at Spring Scent Trial. Open myK9Show.`,
+        data: {
+          type: 'operator_page',
+          messageId: 'operator-page-alert-1',
+          actionUrl: '/admin/health',
+        },
+      });
+    }
+  );
+
   it('drops the show when it no longer exists', async () => {
     const w = world({ alert: urgentAlert({ page_kind: 'score_stuck', page_show_id: 'gone' }) });
 
@@ -285,6 +330,15 @@ describe('page-operator reminder mode', () => {
     expect(w.alert?.reminded_at).toBe(NOW.toISOString());
     expect(w.alert?.page_attempts).toBe(1);
     expect(storedDetail(w).reminder).toMatchObject({ accepted: 2, at: NOW.toISOString() });
+  });
+
+  it('sends no "still open" reminder for the daily payout reminder (MYK9-2847)', async () => {
+    const w = world({ alert: { ...pagedLongAgo(), page_kind: 'payout_waiting' } });
+
+    const { result, record } = await page(w, 'reminder');
+
+    expect(result).toEqual({ mode: 'reminder', skipped: 'not_due' });
+    expect(record.sends).toEqual([]);
   });
 
   it('never sends a second reminder', async () => {

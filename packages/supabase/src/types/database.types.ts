@@ -802,6 +802,7 @@ export type Database = {
           error_message: string | null
           existing_entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           jump_height: string | null
           junior_fee_declared: boolean
           line_amount_cents: number
@@ -823,6 +824,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents: number
@@ -843,6 +845,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents?: number
@@ -2046,7 +2049,7 @@ export type Database = {
       }
       dog_favorites: {
         Row: {
-          armband: number
+          armband: string
           created_at: string
           id: string
           show_id: string
@@ -2054,14 +2057,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          armband: number
+          armband: string
           created_at?: string
           id?: string
           show_id: string
           user_id: string
         }
         Update: {
-          armband?: number
+          armband?: string
           created_at?: string
           id?: string
           show_id?: string
@@ -3175,6 +3178,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           id: string
           jump_height: string | null
           junior_fee_declared: boolean
@@ -3189,6 +3193,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean
@@ -3202,6 +3207,7 @@ export type Database = {
           entry_fee_cents?: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean
@@ -5242,6 +5248,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -5251,6 +5258,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string
@@ -5264,6 +5272,7 @@ export type Database = {
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
           page_kind?: string | null
@@ -5273,6 +5282,7 @@ export type Database = {
           page_state?: string | null
           paged_at?: string | null
           reminded_at?: string | null
+          reminder_attempts?: number
           resolved_at?: string | null
           resolved_by?: string | null
           severity: string
@@ -5285,6 +5295,7 @@ export type Database = {
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
           page_kind?: string | null
@@ -5294,6 +5305,7 @@ export type Database = {
           page_state?: string | null
           paged_at?: string | null
           reminded_at?: string | null
+          reminder_attempts?: number
           resolved_at?: string | null
           resolved_by?: string | null
           severity?: string
@@ -6348,6 +6360,7 @@ export type Database = {
           status: string
           stripe_checkout_session_id: string
           stripe_payment_intent_id: string
+          stripe_subscription_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -6368,6 +6381,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id: string
           stripe_payment_intent_id: string
+          stripe_subscription_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -6387,6 +6401,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string
           stripe_payment_intent_id?: string
+          stripe_subscription_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -8209,6 +8224,7 @@ export type Database = {
           rendered_body: string | null
           rendered_secretary_note: string | null
           rendered_subject: string | null
+          retry_at: string | null
           secretary_note: string | null
           sent_at: string | null
           show_id: string
@@ -8248,6 +8264,7 @@ export type Database = {
           rendered_body?: string | null
           rendered_secretary_note?: string | null
           rendered_subject?: string | null
+          retry_at?: string | null
           secretary_note?: string | null
           sent_at?: string | null
           show_id: string
@@ -8286,6 +8303,7 @@ export type Database = {
           rendered_body?: string | null
           rendered_secretary_note?: string | null
           rendered_subject?: string | null
+          retry_at?: string | null
           secretary_note?: string | null
           sent_at?: string | null
           show_id?: string
@@ -8955,6 +8973,7 @@ export type Database = {
           created_at: string
           enrollment_id: string | null
           entry_id: string | null
+          for_entry_id: string | null
           id: string
           kind: string
           method: string
@@ -8971,6 +8990,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind: string
           method: string
@@ -8986,6 +9006,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind?: string
           method?: string
@@ -9055,6 +9076,62 @@ export type Database = {
           {
             foreignKeyName: "show_payments_entry_id_fkey"
             columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_stats_summary"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_entry_with_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_fastest_times"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_myk9q_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_own_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
             isOneToOne: false
             referencedRelation: "view_stats_summary"
             referencedColumns: ["entry_id"]
@@ -12116,6 +12193,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null
@@ -12134,6 +12212,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -12151,6 +12230,7 @@ export type Database = {
           dog_id?: string
           exhibitor_id?: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -12468,6 +12548,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -12793,6 +12874,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -13888,6 +13970,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id?: string
+          p_handler_name?: string
           p_joined_via?: string
         }
         Returns: {
@@ -13896,6 +13979,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null
@@ -14364,6 +14448,7 @@ export type Database = {
           p_entry_fee: number
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_jump_height: string
           p_junior_fee_declared?: boolean
           p_payment_intent_id: string
@@ -14609,6 +14694,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_submission_source: string
         }
         Returns: {
@@ -14726,6 +14812,7 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: { Args: { p_show_id: string }; Returns: Json }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -15650,6 +15737,7 @@ export type Database = {
         Returns: boolean
       }
       is_show_official: { Args: { check_show_id: string }; Returns: boolean }
+      is_show_operator: { Args: { check_show_id: string }; Returns: boolean }
       is_show_secretary:
         | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { check_show_id: string }; Returns: boolean }
@@ -15717,6 +15805,23 @@ export type Database = {
           secret_name: string
         }[]
       }
+      list_open_refused_scores: {
+        Args: { p_show_id: string }
+        Returns: {
+          armband: string
+          class_id: string
+          class_name: string
+          dog_call_name: string
+          entry_id: string
+          failure_kind: string
+          fields: Json
+          id: string
+          reason: string
+          reported_at: string
+          reporter_name: string
+          reporter_role: string
+        }[]
+      }
       list_retryable_waitlist_notification_events: {
         Args: { p_limit?: number }
         Returns: {
@@ -15775,6 +15880,10 @@ export type Database = {
       mark_enrollment_paid_online: {
         Args: { p_enrollment_id: string }
         Returns: Json
+      }
+      mark_refused_score_handled: {
+        Args: { p_report_id: string }
+        Returns: number
       }
       merge_user_preferences: {
         Args: {
@@ -15889,6 +15998,23 @@ export type Database = {
           p_storage_path: string
         }
         Returns: Json
+      }
+      queue_duplicate_subscription_refund: {
+        Args: {
+          p_amount_cents: number
+          p_detail?: Json
+          p_payment_intent_id: string
+          p_session_id: string
+          p_subscription_id: string
+        }
+        Returns: {
+          amount_cents: number
+          outcome: string
+          refund_request_id: string
+          request_status: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string
+        }[]
       }
       queue_entry_changed_email: {
         Args: { p_entry_id: string; p_events: Json; p_prior_handler_id: string }
@@ -16047,6 +16173,16 @@ export type Database = {
         }
         Returns: Json
       }
+      record_entry_desk_refund: {
+        Args: {
+          p_amount: number
+          p_entry_id: string
+          p_method: string
+          p_note?: string
+          p_received_on?: string
+        }
+        Returns: Json
+      }
       record_login_attempt: {
         Args: {
           p_ip_address: string
@@ -16155,6 +16291,10 @@ export type Database = {
         Args: { p_organization: string; p_registration_number: string }
         Returns: boolean
       }
+      release_refused_auto_email_job: {
+        Args: { p_attempt_id: string; p_job_id: string; p_retry_at: string }
+        Returns: string
+      }
       release_sms_proximity_send: {
         Args: { p_auth_user_id: string; p_entry_id: string }
         Returns: boolean
@@ -16170,6 +16310,24 @@ export type Database = {
       replace_role_permission_codes: {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
+      }
+      replace_show_committee: {
+        Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
+        Returns: number
+      }
+      report_refused_score: {
+        Args: {
+          p_entry_id: string
+          p_failure_kind?: string
+          p_fields: Json
+          p_mutation_id: string
+          p_reason?: string
+        }
+        Returns: string
+      }
+      report_show_day_problem: {
+        Args: { p_kind: string; p_show_id?: string }
+        Returns: string
       }
       request_access_request_email_dispatch: {
         Args: { p_base_url: string; p_secret: string }
@@ -16253,6 +16411,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -16262,6 +16421,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string
@@ -16722,7 +16882,7 @@ export type Database = {
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {
-          armband: number
+          armband: string
           breed: string
           call_name: string
           check_in_status: string

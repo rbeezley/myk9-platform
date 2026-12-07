@@ -69,6 +69,7 @@ describe('keep-local merges with the table compare policy (MYK9-1378)', () => {
       getPendingMutationsForRow: async () => [],
       getFailedMutations: async () => [],
       reconcilePendingMutationsForRow: async () => 0,
+      resolveLocalQueueOwner: async () => 'user-a',
       rowRefetchers: { register: () => () => {} },
     } as unknown as MutationManager);
   });

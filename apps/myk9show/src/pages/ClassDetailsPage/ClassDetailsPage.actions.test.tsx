@@ -76,8 +76,8 @@ vi.mock('@/features/delete/DeleteObjectDialog', () => ({
 }));
 
 vi.mock('@/components/classes/ClassRequirementsPanel', () => ({
-  ClassRequirementsPanel: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="requirements-panel" /> : null,
+  ClassRequirementsPanel: ({ open, classId }: { open: boolean; classId?: string }) =>
+    open ? <div data-testid="requirements-panel" data-class-id={classId ?? ''} /> : null,
 }));
 
 vi.mock('@/components/ui/dropdown-menu', () => ({
@@ -306,7 +306,7 @@ describe('ClassDetailsPage header actions', () => {
   it('offers every class action in the header Actions menu, and no ⋮ on the page (decision 6)', () => {
     renderClassDetailsPage();
 
-    expect(registeredPageActions()).toEqual(['Edit class', 'Manage Entries', 'Print score sheets']);
+    expect(registeredPageActions()).toEqual(['Edit class', 'Manage entries', 'Print score sheets']);
     // No lifecycle duplicates: the show's own surfaces own those.
     expect(registeredPageActions().join()).not.toMatch(/mark in progress|mark completed/i);
     // "Show home" was navigation the breadcrumb already carries.
@@ -336,7 +336,7 @@ describe('ClassDetailsPage header actions', () => {
     renderClassDetailsPage();
 
     expect(screen.queryByRole('button', { name: /manage entries/i })).not.toBeInTheDocument();
-    runPageAction('Manage Entries');
+    runPageAction('Manage entries');
 
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/shows/show-1/entries?trial=trial-1&class=class-1&queue=all'
@@ -396,6 +396,8 @@ describe('ClassDetailsPage header actions', () => {
       // a header action, so an exhibitor gets no header Actions button for it.
       await user.click(screen.getByRole('button', { name: /requirements/i }));
       expect(screen.getByTestId('requirements-panel')).toBeInTheDocument();
+      // A signed-in account's Requirements read the class from this device (MYK9-2429).
+      expect(screen.getByTestId('requirements-panel')).toHaveAttribute('data-class-id', 'class-1');
       expect(usePageEditTargetStore.getState().target).toBeNull();
       expect(screen.queryByRole('button', { name: /manage entries/i })).not.toBeInTheDocument();
     });
@@ -570,5 +572,29 @@ describe('ClassDetailsPage for a signed-out guest', () => {
     expect(screen.getByRole('heading', { name: /class not found/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /back to show/i }));
     expect(screen.getByTestId('location')).toHaveTextContent('/shows/show-1');
+  });
+
+  // MYK9-2429: a guest's Requirements never read this device's class replica, which may hold a
+  // previous account's saved time.
+  it.each([
+    ['signed out', null],
+    ['a passcode session', { id: 'anon-1', is_anonymous: true }],
+  ])('keeps Requirements off the device replica when %s', async (_label, sessionUser) => {
+    mockUseAuthContext.mockReturnValue({
+      user: sessionUser,
+      hasRole: () => false,
+      userWithRoles: null,
+    });
+    mockGuestRead('ready');
+    mockUseClassDetailsData.mockReturnValue({
+      ...mockUseClassDetailsData(),
+      classes: [currentClass],
+      currentClass,
+      trialClasses: [currentClass],
+    });
+    const { user } = renderClassDetailsPage();
+
+    await user.click(screen.getByRole('button', { name: /requirements/i }));
+    expect(screen.getByTestId('requirements-panel')).toHaveAttribute('data-class-id', '');
   });
 });

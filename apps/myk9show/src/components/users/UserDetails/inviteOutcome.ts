@@ -54,7 +54,7 @@ export function resetNotSentMessage(
     case 'not_found':
       return 'This person no longer exists. No password reset was sent.';
     case 'no_account':
-      return 'This person has no account to reset. Use Send Invitation instead.';
+      return 'This person has no account to reset. Use Send invitation instead.';
     default:
       return null;
   }

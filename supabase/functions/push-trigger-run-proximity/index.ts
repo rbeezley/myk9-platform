@@ -109,7 +109,7 @@ handle<WebhookPayload>(
       pending
     );
     const dogNameByDogId = new Map<string, string>();
-    const entryById = new Map<string, { dogId: string; armband: number | null }>();
+    const entryById = new Map<string, { dogId: string; armband: string | null }>();
 
     for (const raw of entryRows) {
       const entry = raw as unknown as WatchableEntryRow;
@@ -120,9 +120,9 @@ handle<WebhookPayload>(
     // Favorites are keyed by (user, show, armband) — the at-show mirror that
     // lets a non-owner watch a dog. Only armbands still in this queue matter.
     const queueArmbands = pending
-      .map(p => p.armband)
-      .filter((armband): armband is number => armband !== null);
-    const favoriteArmbandsByAuthUser = new Map<string, Set<number>>();
+      .map(p => p.favoriteArmband)
+      .filter((armband): armband is string => armband !== null);
+    const favoriteArmbandsByAuthUser = new Map<string, Set<string>>();
 
     if (queueArmbands.length > 0) {
       const { data: favorites, error: favoritesError } = await supabase
@@ -136,8 +136,8 @@ handle<WebhookPayload>(
         console.error('push-trigger-run-proximity: favorites query failed', favoritesError.message);
       } else {
         for (const favorite of favorites ?? []) {
-          const row = favorite as { user_id: string; armband: number };
-          const armbands = favoriteArmbandsByAuthUser.get(row.user_id) ?? new Set<number>();
+          const row = favorite as { user_id: string; armband: string };
+          const armbands = favoriteArmbandsByAuthUser.get(row.user_id) ?? new Set<string>();
           armbands.add(row.armband);
           favoriteArmbandsByAuthUser.set(row.user_id, armbands);
         }
@@ -184,7 +184,7 @@ handle<WebhookPayload>(
       watchers.push({
         authUserId,
         dogIds: dogIdsByAuthUser.get(authUserId) ?? new Set<string>(),
-        favoriteArmbands: favoriteArmbandsByAuthUser.get(authUserId) ?? new Set<number>(),
+        favoriteArmbands: favoriteArmbandsByAuthUser.get(authUserId) ?? new Set<string>(),
         leadDogs: channels.leadDogs,
       });
     }

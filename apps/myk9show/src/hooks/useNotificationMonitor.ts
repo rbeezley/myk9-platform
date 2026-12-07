@@ -63,7 +63,7 @@ interface NotificationSnapshot {
 
 /** What the monitor last saw of one class, to tell a change from a state. */
 interface ObservedClass {
-  finalized: boolean;
+  released: boolean;
   inProgress: boolean;
   entryIds: ReadonlySet<string>;
   inRingEntryId: string | null;
@@ -347,7 +347,7 @@ export function useNotificationMonitor(): void {
       for (const [classId, classRow] of classLookup) {
         const entries = entriesByClass.get(classId) ?? [];
         nextObserved.set(classId, {
-          finalized: Boolean(classRow.is_scoring_finalized),
+          released: Boolean(classRow.results_released_at),
           inProgress: classRow.status === 'In Progress',
           entryIds: new Set(entries.map(entry => entry.id)),
           inRingEntryId: entries.find(entry => entry.checkInStatus === 'in-ring')?.id ?? null,
@@ -398,7 +398,7 @@ export function useNotificationMonitor(): void {
           }
         }
 
-        if (now.finalized && !before.finalized && userEntries.length > 0) {
+        if (now.released && !before.released && userEntries.length > 0) {
           const results = buildResultsPostedPayload({
             dogName: userEntries
               .map(entry => nextDogNames.get(entry.dogId) ?? 'Your dog')

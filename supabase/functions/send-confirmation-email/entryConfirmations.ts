@@ -25,7 +25,8 @@
 // The quiet period: an entry is gathered only once it has gone CONFIRMATION_QUIET_MS without a
 // change, so an Accept the secretary undoes (or keeps editing) is not emailed.
 
-import { formatVenueLines, myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
+import { myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
+import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { entryOwnerId } from '../_shared/exhibitorRecipient.ts';
 import type { HeritageEmailData, RunRow } from './heritage-email.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
@@ -67,6 +68,8 @@ export interface ConfirmationShow {
   id: string;
   name: string;
   status: string | null;
+  /** Where an exhibitor's reply goes (MYK9-2802). */
+  secretary_email?: string | null;
   start_date: string;
   end_date: string;
   /** The address as the secretary typed it; the only address field the show wizard fills. */
@@ -79,6 +82,8 @@ export interface ConfirmationShow {
   latitude: number | null;
   longitude: number | null;
   organization: string | null;
+  /** The club's record (R2-a): the name every exhibitor email prints. Null when unreadable. */
+  clubs?: { name: string | null } | Array<{ name: string | null }> | null;
   confirmation_message: string | null;
   style?: string | null;
   brand_color?: string | null;
@@ -338,16 +343,20 @@ export function buildConfirmationEmailData(args: {
   keyed.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
   const runs = keyed.map(item => item.run);
 
-  const venue = formatVenueLines(show);
+  // MYK9-2635: the same club and venue the public page, the premium and the calendar print.
+  const club = Array.isArray(show.clubs) ? (show.clubs[0] ?? null) : (show.clubs ?? null);
+  const facts = showPublicFacts(show, club);
+  const venue = facts.venue;
   const only = severalDogs ? null : dogs[0];
   const totalFees = args.entries.reduce((sum, entry) => sum + Number(entry.entry_fee ?? 0), 0);
   const salutation =
     [args.recipient?.firstName, args.recipient?.lastName].filter(Boolean).join(' ') || 'Exhibitor';
 
   return {
-    venueMap: buildVenueMapAssets(show.latitude, show.longitude, venue),
-    // The org name is the real club identity; legacy rows without one fall back to the show name.
-    clubName: show.organization ?? show.name,
+    // No map for "Venue to be announced": the map links the venue it names.
+    venueMap: buildVenueMapAssets(show.latitude, show.longitude, facts.venueKnown ? venue : null),
+    // The club's record, never `organization`: that column is the registry ("AKC").
+    clubName: facts.clubName,
     clubEstablished: null,
     clubCity: [show.city, show.state].filter(Boolean).join(', ') || null,
     showTitle: show.name,

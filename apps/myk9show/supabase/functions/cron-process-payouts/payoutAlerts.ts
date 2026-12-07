@@ -66,10 +66,14 @@ export async function alertReconciled(
   ledgerCents: number | null,
   facts: string[]
 ) {
-  const ledger =
-    ledgerCents !== null && ledgerCents !== transfer.amount
-      ? `<p>The payout record said ${formatDollars(ledgerCents)}; it now shows Stripe's amount.</p>`
-      : '';
+  const amountDiffers = ledgerCents !== null && ledgerCents !== transfer.amount;
+  const ledger = amountDiffers
+    ? `<p>The payout record said ${formatDollars(ledgerCents)}; it now shows Stripe's amount.</p>`
+    : '';
+  // MYK9-1960: Stripe confirmed something the record did not say (another amount, a
+  // reversal, another account, a second transfer). The record is corrected here, so the
+  // nightly check will not see it again: page the phones. A plain reconcile stays email only.
+  const discrepancy = amountDiffers || facts.length > 0;
   await deps.alertAdmin(
     `Payout reconciled with Stripe: ${show.name}`,
     `<p>Stripe already has ${transferLine(transfer)} for
@@ -78,7 +82,15 @@ export async function alertReconciled(
      ${facts.map(fact => `<p>${fact}</p>`).join('')}
      <p>Check the transfer in the Stripe dashboard. If a refund was issued after it was sent,
      the club was overpaid: recover the difference with a transfer reversal.</p>`,
-    { dedupeKey: `payout-reconciled-${show.id}`, severity: 'warn' }
+    discrepancy
+      ? {
+          dedupeKey: `payout-reconciled-${show.id}`,
+          severity: 'warn',
+          urgent: true,
+          pageKind: 'money_mismatch',
+          pageShowId: show.id,
+        }
+      : { dedupeKey: `payout-reconciled-${show.id}`, severity: 'warn' }
   );
 }
 

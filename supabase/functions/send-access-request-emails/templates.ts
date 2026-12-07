@@ -187,6 +187,21 @@ function approvedCopy(record: AccessRequestRecord): { subject: string; body: str
   };
 }
 
+/** What the decline did to the requester's account, so the email never contradicts it. */
+function deniedOutcome(record: AccessRequestRecord): string {
+  if (record.kind === 'new_club' && record.clubDeleted) {
+    return paragraph(
+      `<strong>${escapeHtml(record.clubName)}</strong> has been removed from myK9Show, and your access to it has ended. Anything you started building for it is no longer available.`
+    );
+  }
+  if (record.kind === 'new_club' && record.clubCreatedOnRequest) {
+    return paragraph(
+      `The club is still on your account, but you cannot publish shows for <strong>${escapeHtml(record.clubName)}</strong> until it is approved.`
+    );
+  }
+  return paragraph('Nothing else on your account has changed.');
+}
+
 /** The decision, sent to the requester. The reviewer's note is included when one exists. */
 export function decisionEmail(
   record: AccessRequestRecord,
@@ -234,7 +249,7 @@ export function decisionEmail(
           `${reviewer} reviewed your request for ${askedFor(record)}${target} and did not approve it.`
         ) +
         explanation +
-        paragraph('Nothing else on your account has changed.'),
+        deniedOutcome(record),
       openSite(siteUrl)
     ),
   };

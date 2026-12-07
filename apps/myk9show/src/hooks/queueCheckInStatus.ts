@@ -1,4 +1,4 @@
-import { isAwaitingApproval, isRunnableEntry } from '@/features/_shared/entryAccounting';
+import { toRunOrderRow } from '../../../../supabase/functions/_shared/runOrder';
 import type { ShowEntry } from '@/store/entry-store-types';
 
 /** One row of the notification snapshot's entry read. */
@@ -16,26 +16,34 @@ export interface NotificationEntryRow {
   entry_status?: string | null;
   is_in_ring?: boolean | null;
   deleted_at?: string | null;
+  /** The server's held verdict (MYK9-1162): waiting for a registration number, no place in line. */
+  awaiting_registration_number?: boolean | null;
+  /** The server's finished verdict (MYK9-2786): done, with the result possibly withheld. */
+  is_finished?: boolean | null;
 }
 
 /**
- * The check-in status the shared run queue reads (MYK9-1941). Whether the dog
- * still runs is `isRunnableEntry`'s call, the same predicate behind the
- * ringside run list, so a withdrawn, moved, pulled, scored or deleted row is
- * `pulled` here and never counted ahead, as is a Pending row (MYK9-2412). Only a runnable row
- * can be in the ring.
+ * The check-in status the shared run queue reads (MYK9-1941), from the shared run-order row
+ * (`toRunOrderRow`, MYK9-2630): a row out of line (withdrawn, moved, pulled, scored, held, deleted
+ * or Pending, MYK9-2412) is `pulled` here and never counted ahead. Only a row in line can be in the
+ * ring.
  */
 export function queueCheckInStatus(
   row: NotificationEntryRow
 ): ShowEntry['checkInStatus'] | undefined {
-  const fields = {
-    deleted_at: row.deleted_at,
-    entry_status: row.entry_status ?? undefined,
-    check_in_status: row.check_in_status ?? undefined,
-    is_scored: row.is_scored ?? undefined,
-    result_status: row.result_status ?? undefined,
-  };
-  if (!isRunnableEntry(fields) || isAwaitingApproval(fields)) return 'pulled';
-  if (row.is_in_ring) return 'in-ring';
+  const queue = toRunOrderRow({
+    id: row.id,
+    entryStatus: row.entry_status,
+    // NULL is the column default, as the replicated mapper and the server read it (MYK9-995).
+    checkInStatus: row.check_in_status ?? 'no-status',
+    resultStatus: row.result_status,
+    isScored: row.is_scored,
+    isInRing: row.is_in_ring,
+    deleted: row.deleted_at != null,
+    held: row.awaiting_registration_number,
+    finished: row.is_finished,
+  });
+  if (!queue.inLine) return 'pulled';
+  if (queue.inRing) return 'in-ring';
   return (row.check_in_status as ShowEntry['checkInStatus']) ?? undefined;
 }

@@ -42,6 +42,22 @@ describe('buildClassChecklist', () => {
     ]);
   });
 
+  it('reads Preliminary results until the class is posted and initialled, then Results (MYK9-2763)', () => {
+    const label = (extra: Partial<ClassChecklistInput>) =>
+      buildClassChecklist({ ...NOT_STARTED, ...extra }).find(item => item.id === 'results-sheet')
+        ?.label;
+    expect(label({})).toBe('Preliminary results');
+    expect(label({ resultsReleasedAt: '2026-12-04T10:00:00Z' })).toBe('Preliminary results');
+    expect(label({ judgeSignedOffAt: '2026-12-04T11:00:00Z' })).toBe('Preliminary results');
+    expect(
+      label({ resultsReleasedAt: '2026-12-04T10:00:00Z', judgeSignedOffAt: '2026-12-04T11:00:00Z' })
+    ).toBe('Results');
+    // Undo of the initials clears judge_signed_off_at.
+    expect(label({ resultsReleasedAt: '2026-12-04T10:00:00Z', judgeSignedOffAt: null })).toBe(
+      'Preliminary results'
+    );
+  });
+
   it('leaves armband labels out of the checklist', () => {
     const items = buildClassChecklist(NOT_STARTED);
     expect(items.map(item => item.paperwork?.reportId)).not.toContain('armband-labels');
@@ -200,10 +216,10 @@ describe('buildClassChecklist', () => {
         wrapUpStatus: wrapUpStatus as never,
       }).find(item => item.id === 'judge-signature')?.detail;
     expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE)).toBe(
-      "Recorded on Results, once for the judge's day"
+      "Recorded on Finish, once for the judge's day"
     );
     expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.JUDGE_SIGN_OFF_AT_END_OF_DAY)).toBe(
-      'Judge initials at end of day, on Results'
+      'Judge initials at end of day, on Finish'
     );
   });
 

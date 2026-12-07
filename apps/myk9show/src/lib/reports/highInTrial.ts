@@ -90,6 +90,7 @@ export const HIT_PARTICIPATING_STATUSES: ReadonlySet<string> = new Set([
   'competing',
   'completed',
   'move-up-requested',
+  'waitlisted', // undecided, like 'submitted' (MYK9-2846)
 ]);
 
 export interface HighInTrialElementScore<E extends string = HitElement> {

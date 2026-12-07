@@ -1,8 +1,6 @@
 import React from 'react';
-import { Badge } from '@/components/ui/badge';
 import { MapPin, Users, Calendar } from 'lucide-react';
 import { getClubInitials } from '@/components/clubs/ClubDetails/utils';
-import { CLUB_TYPES } from '@/types/club-types';
 import type { Club } from '@/types/club-types';
 import { ClubNeedsLines } from './ClubNeedsLines';
 import type { ClubNeed } from './clubNeeds';
@@ -15,11 +13,6 @@ interface ClubsGridViewProps {
   clubNeeds?: Map<string, ClubNeed[]>;
 }
 
-function getClubTypeLabel(clubType: string | undefined): string | null {
-  if (!clubType) return null;
-  return CLUB_TYPES.find(t => t.value === clubType)?.label || clubType;
-}
-
 export const ClubsGridView: React.FC<ClubsGridViewProps> = ({
   clubs,
   clubShowCounts,
@@ -30,7 +23,6 @@ export const ClubsGridView: React.FC<ClubsGridViewProps> = ({
       {clubs.map(club => {
         const upcomingCount = clubShowCounts.get(club.id) || 0;
         const memberCount = club.memberIds?.length || 0;
-        const typeLabel = getClubTypeLabel(club.clubType);
         const location = [club.address?.city, club.address?.state].filter(Boolean).join(', ');
 
         return (
@@ -46,13 +38,6 @@ export const ClubsGridView: React.FC<ClubsGridViewProps> = ({
                 alt={club.name}
                 shape="square"
               />
-            }
-            badges={
-              typeLabel ? (
-                <Badge variant="secondary" className="text-xs">
-                  {typeLabel}
-                </Badge>
-              ) : undefined
             }
           >
             <div className="flex flex-wrap gap-x-4 gap-y-1">

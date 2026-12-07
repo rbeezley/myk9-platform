@@ -67,6 +67,14 @@ export interface RecordedEnrollmentPayment {
   refund_notes: string | null;
   refunded_at: string | null;
   /**
+   * MYK9-2806: the form's `total_amount` (integer CENTS) after the write. A class refund takes
+   * its fee out of what the form owes (MYK9-1961), so the screen's balance follows the server.
+   * Absent from a server that predates it.
+   */
+  total_amount?: number | string | null;
+  /** MYK9-2806: the form's `card_covered_cents` after the write; absent from an older server. */
+  card_covered_cents?: number | string | null;
+  /**
    * MYK9-773 (migration 20260926024300): every entry of the enrollment as the
    * cascade left it. The server decides which refunded entries follow a
    * payment or reset (those the enrollment refunded, never an entry's own

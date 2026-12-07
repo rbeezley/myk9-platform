@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useTrialStore } from '@/store/trialStore';
-import { makeHandlerKey } from '@/types/show-registration-types';
+import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import { getDogDisplayName } from '@/types/dog-types';
 import {
@@ -111,7 +111,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
     const dog = dogs.find(d => d.id === clash.subjectDogId);
     return {
       handlerId: dog?.ownerId ?? '',
-      handlerName: dog?.ownerName || 'Owner',
+      handlerName: dog?.ownerName || OWNER_HANDLER_FALLBACK_LABEL,
       isOwner: true,
     };
   };

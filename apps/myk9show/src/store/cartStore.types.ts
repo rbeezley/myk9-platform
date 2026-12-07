@@ -115,6 +115,11 @@ export interface NewCartItem {
   dogId: string;
   classId: string;
   handlerId?: string | undefined;
+  /**
+   * MYK9-2672: the handler's NAME: what the exhibitor typed, or the owner's name when the owner
+   * handles. Fulfillment writes it to entries.handler. A typed name has no handlerId.
+   */
+  handlerName?: string | undefined;
   jumpHeight?: string | undefined;
   specialRequests?: string | undefined;
   entryFeeCents: number;
@@ -184,6 +189,13 @@ export interface CartState {
   expirationWarning: boolean;
 
   /**
+   * Line writes (add, remove, clear) on the current cart whose database call has
+   * not returned yet (MYK9-2340). Pay is disabled while this is above zero, so
+   * the lines Pay sends as the ones on screen are the lines the server has.
+   */
+  pendingCartWrites: number;
+
+  /**
    * Lines the server removed from a loaded cart (MYK9-656). Accumulates across
    * loads and is persisted until dismissed: the lines are already gone, so a
    * reload must not also lose the explanation.
@@ -225,7 +237,6 @@ export interface CartState {
   ) => Promise<CartWithDetails | null>;
   addItem: (item: NewCartItem) => Promise<boolean>;
   removeItem: (itemId: string) => Promise<boolean>;
-  updateItem: (itemId: string, updates: Partial<NewCartItem>) => Promise<boolean>;
   clearCart: () => Promise<boolean>;
   refreshCart: () => Promise<void>;
   abandonCart: () => Promise<boolean>;
@@ -240,9 +251,8 @@ export interface CartState {
   ) => Promise<CheckoutResult | null>;
 
   // Computed getters
+  /** The sum of the lines' entry fees. Fee and total are computed with the live rate where shown. */
   getTotalEntryFees: () => number;
-  getPlatformFee: () => number;
-  getTotalAmount: () => number;
   getItemCount: () => number;
   getTimeUntilExpiration: () => number | null;
   isExpired: () => boolean;

@@ -15,9 +15,16 @@ import {
   resolveWithdrawalRefundCents,
   type WithdrawalPolicy,
 } from '../_shared/withdrawalPolicy.ts';
+import {
+  resolveWithdrawalAnchor,
+  WITHDRAWAL_ANCHOR_COLUMNS,
+  type WithdrawalAnchorRow,
+} from '../_shared/withdrawalAnchor.ts';
 import { acquireShowMoneyLock } from '../_shared/showMoneyLock.ts';
 import { decideRefundStampGuard, entryHasRefundStamp } from '../_shared/entryRefundStampGuard.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { corsResponse, readJsonBody } from '../_shared/http/requestHelpers.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -33,52 +40,24 @@ const stripe = new Stripe(stripeSecret, {
   appInfo: { name: 'myK9Show', version: '1.0.0' },
 });
 
-// CORS configuration — same origins as the other stripe functions
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  };
-}
-
-function corsResponse(
-  corsHeaders: Record<string, string>,
-  body: string | object | null,
-  status = 200
-) {
-  if (status === 204) {
-    return new Response(null, { status, headers: corsHeaders });
-  }
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
 interface RefundRequest {
   entry_id: string;
   /** Omitted = full refund of the entry fee. */
   amount_cents?: number;
   /** True = derive the amount from entries.withdrawal_policy_snapshot. */
   use_policy_snapshot?: boolean;
+  /**
+   * MYK9-2441: the row that was withdrawn, when it is not `entry_id`. A moved-up
+   * dog's withdrawal is stamped on the destination while the payment sits on the
+   * root. Read only with `use_policy_snapshot`, and only after it is shown to
+   * descend from `entry_id`.
+   */
+  withdrawn_entry_id?: string;
   notes?: string;
 }
 
 Deno.serve(async req => {
-  const corsHeaders = getCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(req, MYK9SHOW_ORIGINS);
 
   try {
     if (req.method === 'OPTIONS') {
@@ -103,10 +82,15 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: 'Authentication failed' }, 401);
     }
 
-    const body: RefundRequest = await req.json();
+    const parsed = await readJsonBody<RefundRequest>(req, corsHeaders);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.body;
     const { entry_id, amount_cents, notes } = body;
     if (!entry_id) {
       return corsResponse(corsHeaders, { error: 'Missing required parameter: entry_id' }, 400);
+    }
+    if (body.withdrawn_entry_id !== undefined && typeof body.withdrawn_entry_id !== 'string') {
+      return corsResponse(corsHeaders, { error: 'Invalid parameter: withdrawn_entry_id' }, 400);
     }
 
     // entries carry show_id directly (denormalized alongside class_id/trial_id).
@@ -204,10 +188,30 @@ Deno.serve(async req => {
       const rawTrial = entry.trial as
         { timezone?: string | null } | { timezone?: string | null }[] | null;
       const trial = Array.isArray(rawTrial) ? rawTrial[0] : rawTrial;
-      if (!entry.withdrawn_at) {
+      const anchor = await resolveWithdrawalAnchor({
+        moneyRootId: entry_id,
+        rootWithdrawnAt: (entry.withdrawn_at as string | null) ?? null,
+        withdrawnEntryId: body.withdrawn_entry_id,
+        fetchRow: async id => {
+          const { data, error } = await supabase
+            .from('entries')
+            .select(WITHDRAWAL_ANCHOR_COLUMNS)
+            .eq('id', id)
+            .maybeSingle();
+          return { data: (data as WithdrawalAnchorRow | null) ?? null, error };
+        },
+      });
+      if (!anchor.ok) {
+        if (anchor.error === 'withdrawn_entry_lookup_failed') {
+          console.error(`Withdrawn-entry lookup failed for refund of entry ${entry_id}`);
+          return corsResponse(corsHeaders, { error: 'refund_failed' }, 500);
+        }
+        return corsResponse(corsHeaders, { error: anchor.error }, 422);
+      }
+      if (!anchor.withdrawnAt) {
         return corsResponse(corsHeaders, { error: 'policy_snapshot_manual_review' }, 422);
       }
-      const withdrawnAt = new Date(entry.withdrawn_at as string);
+      const withdrawnAt = new Date(anchor.withdrawnAt);
       if (Number.isNaN(withdrawnAt.getTime())) {
         return corsResponse(corsHeaders, { error: 'policy_snapshot_manual_review' }, 422);
       }

@@ -64,6 +64,20 @@ export function resolveJudgeDisplay(
   return getJudgeNameById(assignedJudges, judgeId) ?? judgeName;
 }
 
+/**
+ * True when the class patch the form would send differs from the one it opened with, so a
+ * Show-day-only Save sends no class patch (MYK9-2857). Compared as patches, not as raw form data:
+ * the schema's parsed output has its own key order and shape, so a raw compare always read as
+ * changed and sent the online-only class write, which fails offline.
+ */
+function patchChanged<T extends object>(
+  toPatch: (form: T) => object,
+  formData: T,
+  initialFormData: T
+): boolean {
+  return JSON.stringify(toPatch(formData)) !== JSON.stringify(toPatch(initialFormData));
+}
+
 type CapacitySourceLike = Parameters<typeof hasLoadedCapacity>[0];
 
 // Simple mode form for TrialClass
@@ -263,6 +277,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
   mode = 'full',
   onDelete,
   liveSettings,
+  showDay,
   liveJudge = false,
   currentJudge,
 }) => {
@@ -286,6 +301,9 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     cancelLabel: 'Cancel',
     onDelete,
     successMessage: savedMessage(className, 'Class'),
+    // MYK9-2805: the Show day draft is unsaved work too; it enables Save and asks before Cancel.
+    forceHasChanges: showDay?.dirty ?? false,
+    hasUntrackedInput: showDay?.dirty ?? false,
   };
 
   const capacityLoaded = hasLoadedCapacity(initialClassData as CapacitySourceLike);
@@ -310,14 +328,16 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     const initialFormData = trialClassToFormData(initialRecord);
 
     const handleSave = async (formData: TrialClassEditFormData) => {
+      await showDay?.confirm();
       const classData = formDataToTrialClass(formData);
-      // The live settings saved themselves: only a judge picked in this form is still unsaved.
+      // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
       const judgeEdited = formData.judgeId !== initialFormData.judgeId;
-      if (onSave) {
+      if (onSave && (!showDay || patchChanged(formDataToTrialClass, formData, initialFormData))) {
         await onSave(
           liveSettings ? withoutLiveSettings(classData, { keepJudge: judgeEdited }) : classData
         );
       }
+      await showDay?.save();
     };
 
     return (
@@ -343,14 +363,16 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
   const initialFormData = classToFormData(initialRecord);
 
   const handleSave = async (formData: ClassEditFormData) => {
+    await showDay?.confirm();
     const classData = formDataToClass(formData);
-    // The live settings saved themselves: only a judge picked in this form is still unsaved.
+    // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
     const judgeEdited = formData.judgeId !== initialFormData.judgeId;
-    if (onSave) {
+    if (onSave && (!showDay || patchChanged(formDataToClass, formData, initialFormData))) {
       await onSave(
         liveSettings ? withoutLiveSettings(classData, { keepJudge: judgeEdited }) : classData
       );
     }
+    await showDay?.save();
   };
 
   return (

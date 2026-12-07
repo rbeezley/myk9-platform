@@ -31,6 +31,13 @@ import type {
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { isCheckInStatus, type CheckInStatus } from '@myk9/core';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
+import {
+  hasHeldFlag,
+  isFinishedEntry,
+  type FinishedFlagFields,
+  type HeldFlagFields,
+  type ResultStatusFields,
+} from '../../../../supabase/functions/_shared/runOrder';
 import { compareClassSchedule } from '@/features/_shared/classScheduleOrder';
 
 export interface EnrichedShowEntry {
@@ -183,6 +190,13 @@ export function normalizeCanonicalEntry(row: SubmittedEntryDbRow): SyncableShowE
     // The stand-in above is not a stated Pending: the queue leaves a missing status runnable (MYK9-2391).
     ...(stringValue(row.entry_status) === undefined ? { lifecycleMissing: true as const } : {}),
     ...(checkInStatus ? { checkInStatus } : {}),
+    // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
+    ...(hasHeldFlag(row as HeldFlagFields) ? { awaitingRegistrationNumber: true as const } : {}),
+    // MYK9-2786: done in this class, readable while the result is withheld.
+    ...(isFinishedEntry(row as FinishedFlagFields & ResultStatusFields & { is_scored?: boolean })
+      ? { isFinished: true as const }
+      : {}),
+    ...(stringValue(row.deleted_at) ? { deletedAt: stringValue(row.deleted_at) } : {}),
     registrationData: {
       submittedAt,
       handler: stringValue(row.handler) ?? '',
@@ -216,6 +230,13 @@ export function mergeCanonicalEntry(
     // Travels with the status, including undefined: a cached flag must not outlive the row
     // that set it (MYK9-2391).
     lifecycleMissing: canonical.lifecycleMissing,
+    // The canonical read decides these too, including undefined: a held or finished flag or a
+    // deletion cached on the store row must not outlive the server clearing it (MYK9-2772,
+    // MYK9-2786).
+    awaitingRegistrationNumber: canonical.awaitingRegistrationNumber,
+    isFinished: canonical.isFinished,
+    deletedAt: canonical.deletedAt,
+    deleted_at: canonical.deletedAt,
     // Replace the complete released result, including undefined when withheld.
     // Merging fields would retain stale local times or placements.
     competitionData: canonical.competitionData,
@@ -254,7 +275,7 @@ export function useShowEntriesForUser(
   showId: string | undefined,
   canonicalSource?: CanonicalShowEntrySource
 ): UseShowEntriesForUserResult {
-  const { userWithRoles, isAdmin, isSecretary, hasRole } = useAuthContext();
+  const { userWithRoles, isAdmin, isSecretary, hasRole, personId } = useAuthContext();
   const {
     entries: storeEntries,
     isLoading,
@@ -266,7 +287,8 @@ export function useShowEntriesForUser(
   const { dogs } = useDogStoreCompat();
   const { shows } = useShowStoreCompat();
 
-  const databaseUserId = userWithRoles?.databaseUserId;
+  // Offline the people lookup behind `databaseUserId` never answers; the device-cached pairing does (MYK9-2819).
+  const databaseUserId = userWithRoles?.databaseUserId ?? personId ?? undefined;
   const currentShow = shows.find(show => show.id === showId);
   const showClubId = currentShow?.clubId;
   const showUsesDevice = currentShow?.usesDeviceScoring;

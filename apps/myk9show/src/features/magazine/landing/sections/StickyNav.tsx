@@ -102,7 +102,7 @@ export function StickyNav({
           fontFamily: 'var(--mz-display)',
         }}
       >
-        {clubName || 'Kennel Club'}
+        {clubName}
       </span>
 
       <div className="hidden items-center gap-6 lg:flex">

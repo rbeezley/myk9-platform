@@ -1,9 +1,10 @@
+import { format } from 'date-fns';
 import { storeClockTime } from '@myk9/core';
 
 const LEGACY_GENERATED_NAME =
   /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Trial [1-9]\d*$/;
 
-export const WIZARD_STORE_VERSION = 4;
+export const WIZARD_STORE_VERSION = 5;
 
 /** Legacy inputs were formatted as local wall-clock ISO, never as UTC instants. */
 function recoverSchedule(trial: Record<string, unknown>): Record<string, unknown> {
@@ -51,7 +52,40 @@ export function migrateWizardState(persistedState: unknown, version: number): un
     return persistedState;
   }
   const state = persistedState as Record<string, unknown>;
-  return withOnlineEntriesOn(version < 2 ? migrateTrialNamesAndSchedule(state, version) : state);
+  const migrated = withOnlineEntriesOn(
+    version < 2 ? migrateTrialNamesAndSchedule(state, version) : state
+  );
+  return version < 5 ? withPickedEntryWindow(migrated) : migrated;
+}
+
+const PICKED_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * v5 (MYK9-2679): a wizard draft held each end of the entry window as the picker's instant
+ * (`toISOString()`), so a 5:00 PM close picked in Los Angeles on Aug 20 reads
+ * 2026-08-21T00:00:00.000Z. The picker now keeps the day and the `HH:MM` time apart, read in
+ * this device's zone, where they were picked. Only a new-show draft's time was picked: an edit
+ * draft held its show's stored day at local midnight, so it keeps the day and no time (the
+ * server's whole-day default). A database row's midnight-UTC day is never read here.
+ */
+function withPickedEntryWindow(state: Record<string, unknown>): Record<string, unknown> {
+  if (!state.show || typeof state.show !== 'object') return state;
+  const show = { ...(state.show as Record<string, unknown>) };
+  const picked = !Array.isArray(state.editBaselineJudgeIds);
+  let changed = false;
+  for (const [dayField, timeField] of [
+    ['entryOpenDate', 'entryOpenTime'],
+    ['entryCloseDate', 'entryCloseTime'],
+  ] as const) {
+    const value = show[dayField];
+    if (typeof value !== 'string' || !value.trim() || PICKED_DAY.test(value.trim())) continue;
+    const instant = new Date(value);
+    if (Number.isNaN(instant.getTime())) continue;
+    show[dayField] = format(instant, 'yyyy-MM-dd');
+    changed = true;
+    if (picked && typeof show[timeField] !== 'string') show[timeField] = format(instant, 'HH:mm');
+  }
+  return changed ? { ...state, show } : state;
 }
 
 /** Convert persisted generated labels to derived defaults and retain custom names as overrides. */

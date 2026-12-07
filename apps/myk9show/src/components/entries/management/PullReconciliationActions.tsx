@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import {
   REFUND_DECISION_APP_UPDATED_MESSAGE,
@@ -10,9 +9,10 @@ import {
   isRefundDecisionRpcMissing,
 } from '@/features/payments/denyPullRefundDecision';
 import { getSuggestedPullRefundDecision } from '@/features/payments/pullReconciliation';
-import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { isStripeRefundable } from './refundEligibility';
+import { RefundReasonForm } from './RefundReasonForm';
+import { DeskPullActions } from './DeskPullActions';
 
 interface PullReconciliationActionsProps {
   entry: EntryManagementEntry;
@@ -33,18 +33,13 @@ export function PullReconciliationActions({
     return <Badge variant="secondary">Refund issued</Badge>;
   }
 
-  if (!isStripeRefundable(entry)) {
-    // MYK9-2683: paid by check or cash, so nothing goes through Stripe. No link to the entry
-    // form: its refund is form-wide and marks every desk-paid class on the form refunded, not
-    // just this one. A per-class desk refund or no-refund record needs its own write path.
-    if (isDeskPaidUnrefunded(entry)) {
-      return (
-        <span className="text-sm text-muted-foreground">
-          Paid at the desk, so there is no card refund to issue here
-        </span>
-      );
-    }
-    return <span className="text-sm text-muted-foreground">No online payment</span>;
+  // MYK9-2683 / 2736: paid by check or cash, so nothing goes through Stripe. The desk row
+  // records a refund or "No refund" for this one class (never the form-wide refund).
+  // MYK9-2806 (Codex 4933 r2): the signup method says how the exhibitor meant to pay, not how the
+  // class was paid. A card signup the secretary settled by check has no card payment to refund,
+  // so the Stripe controls need the server's card verdict (`entries.card_paid`) as well.
+  if (!isStripeRefundable(entry) || entry.cardPaid !== true) {
+    return <DeskPullActions entry={entry} onResolved={onResolved} />;
   }
 
   // MYK9-2099: the saved decision was not read, so this refund may already be denied. Neither
@@ -123,45 +118,15 @@ export function PullReconciliationActions({
         </Button>
       )}
       {isAskingReason && entry.refundDecision !== 'denied' && (
-        // MYK9-2249: the reason is required; the owner and handler are emailed it.
-        <div className="flex w-full flex-col gap-2">
-          <label htmlFor={`deny-reason-${entry.id}`} className="text-sm font-medium">
-            Why is there no refund?
-          </label>
-          <Textarea
-            id={`deny-reason-${entry.id}`}
-            value={reason}
-            onChange={event => setReason(event.target.value)}
-            maxLength={500}
-            rows={3}
-            disabled={isDenying}
-            aria-describedby={`deny-reason-help-${entry.id}`}
-          />
-          <p id={`deny-reason-help-${entry.id}`} className="text-xs text-muted-foreground">
-            The owner and handler get an email with this reason. Do not include card details.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              className="min-h-11"
-              disabled={isDenying || reason.trim() === ''}
-              onClick={() => void denyRefund()}
-            >
-              Save denial
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              disabled={isDenying}
-              onClick={() => setIsAskingReason(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <RefundReasonForm
+          entryId={entry.id}
+          reason={reason}
+          onReasonChange={setReason}
+          saving={isDenying}
+          saveLabel="Save denial"
+          onSave={() => void denyRefund()}
+          onCancel={() => setIsAskingReason(false)}
+        />
       )}
     </div>
   );

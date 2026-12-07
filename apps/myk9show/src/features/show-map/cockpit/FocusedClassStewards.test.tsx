@@ -1,6 +1,31 @@
-import { render, screen, within } from '@/test/utils/testUtils';
+import { beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import type { ClassAssignment, Volunteer } from '@/types/volunteer';
 import { FocusedClassStewards } from './FocusedClassStewards';
+import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
+
+const writes = vi.hoisted(() => ({
+  assign: vi.fn(async () => undefined),
+  unassign: vi.fn(async () => undefined),
+}));
+const online = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/networkUtils', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/networkUtils')>()),
+  useOnlineStatus: () => online.value,
+}));
+vi.mock('@/hooks/queries/volunteerQueries', () => ({
+  useAssignToClass: () => ({ mutateAsync: writes.assign }),
+  useUnassignFromClass: () => ({ mutateAsync: writes.unassign }),
+}));
+
+/** The stewards as Edit class shows them: a draft held above, Save Changes writes it (MYK9-2805). */
+function renderStewards() {
+  return render(
+    <ShowDayHarness settings={harnessSettings()}>
+      {draft => <FocusedClassStewards showId="show-1" classId="class-1" draft={draft} />}
+    </ShowDayHarness>
+  );
+}
 
 const stewards = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock('@/hooks/queries/useClassStewards', () => ({
@@ -40,12 +65,23 @@ function ready(assignments: ClassAssignment[], conflictMap = new Map<string, Set
     assignments,
     assignmentsByClass: byClass,
     conflictMap,
-    onAssign: vi.fn(),
-    onUnassign: vi.fn(),
   };
 }
 
 describe('FocusedClassStewards (MYK9-2328)', () => {
+  beforeEach(() => {
+    writes.assign.mockClear();
+    writes.unassign.mockClear();
+    online.value = true;
+  });
+
+  it('says before Save that stewards need a connection while offline', () => {
+    ready([]);
+    online.value = false;
+    renderStewards();
+    expect(screen.getByText(/Stewards need a connection to save/)).toBeInTheDocument();
+  });
+
   it('lists the four ring jobs with only this class’s people', () => {
     ready([
       assignment({}),
@@ -56,7 +92,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
         volunteerName: 'Tom Kennedy',
       }),
     ]);
-    render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    renderStewards();
 
     for (const role of ['Table Steward', 'Gate Steward', 'Timer', 'Ring Steward']) {
       expect(screen.getByRole('button', { name: `Assign ${role}` })).toBeInTheDocument();
@@ -68,7 +104,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
 
   it('says when the class has no steward, and links to the whole volunteer list', () => {
     ready([]);
-    render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    renderStewards();
     expect(screen.getByText('No steward yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All volunteers' })).toHaveAttribute(
       'href',
@@ -76,23 +112,53 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
     );
   });
 
-  it('removes a steward through the shared assignment', async () => {
+  it('takes a steward off the chips at once, and off the class only at Save', async () => {
     ready([assignment({})]);
-    const { user } = render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    const { user } = renderStewards();
     await user.click(screen.getByRole('button', { name: 'Remove Sarah Miller' }));
-    expect(stewards.current.onUnassign).toHaveBeenCalledWith('a-1');
+    expect(screen.queryByText('Sarah M.')).not.toBeInTheDocument();
+    expect(writes.unassign).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(writes.unassign).toHaveBeenCalledWith('a-1'));
+  });
+
+  it('adds a steward to the chips at once, and to the class only at Save', async () => {
+    ready([]);
+    const { user } = renderStewards();
+    await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
+    await user.click(screen.getAllByTestId('volunteer-option')[0]!);
+    expect(screen.getByText('Sarah M.')).toBeInTheDocument();
+    expect(writes.assign).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(writes.assign).toHaveBeenCalledWith({
+        volunteerId: 'vol-1',
+        classId: 'class-1',
+        roleName: 'Timer',
+      })
+    );
+  });
+
+  it('writes nothing for a steward added and then removed in the same draft', async () => {
+    ready([]);
+    const { user } = renderStewards();
+    await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
+    await user.click(screen.getAllByTestId('volunteer-option')[0]!);
+    await user.click(screen.getByRole('button', { name: 'Remove Sarah Miller' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(writes.assign).not.toHaveBeenCalled();
   });
 
   it('warns on a steward who handles a dog in this class', () => {
     ready([assignment({})], new Map([['vol-1', new Set(['class-1'])]]));
-    render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    renderStewards();
     expect(screen.getByTestId('volunteer-chip').querySelector('[title*="onflict"]')).not.toBeNull();
   });
 
   it('sends the secretary to the Volunteers page when the show has no volunteers', () => {
     ready([]);
     stewards.current = { ...stewards.current, volunteers: [] };
-    render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    renderStewards();
     expect(screen.getByRole('link', { name: 'Add them on the Volunteers page' })).toHaveAttribute(
       'href',
       '/secretary/volunteers?showId=show-1'
@@ -102,7 +168,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
 
   it('says why the list is missing when it cannot load', () => {
     stewards.current = { status: 'unavailable', conflictMap: new Map() };
-    render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+    renderStewards();
     expect(
       screen.getByText("We couldn't load the stewards. Try again when you're back online.")
     ).toBeInTheDocument();
@@ -112,7 +178,7 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
     it('blocks person-linked volunteers while the check loads, but not walk-ups', async () => {
       ready([]);
       stewards.current = { ...stewards.current, conflictsStatus: 'loading' };
-      const { user } = render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+      const { user } = renderStewards();
       await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
       expect(screen.getByText('Checking entries…')).toBeInTheDocument();
       const options = screen.getAllByTestId('volunteer-option');
@@ -120,13 +186,13 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
       expect(options[0]).toBeDisabled();
       expect(options[1]).toBeEnabled();
       await user.click(options[0]!);
-      expect(stewards.current.onAssign).not.toHaveBeenCalled();
+      expect(screen.queryByText('Sarah M.')).not.toBeInTheDocument();
     });
 
     it('blocks person-linked volunteers when the check failed', async () => {
       ready([]);
       stewards.current = { ...stewards.current, conflictsStatus: 'unavailable' };
-      const { user } = render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+      const { user } = renderStewards();
       await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
       expect(
         screen.getByText("We couldn't check which volunteers handle a dog in this class.")
@@ -136,21 +202,21 @@ describe('FocusedClassStewards (MYK9-2328)', () => {
 
     it('allows a volunteer who handles a dog here, with the conflict mark', async () => {
       ready([], new Map([['vol-1', new Set(['class-1'])]]));
-      const { user } = render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+      const { user } = renderStewards();
       await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
       const option = screen.getAllByTestId('volunteer-option')[0]!;
       expect(option.querySelector('[title*="onflict"]')).not.toBeNull();
       await user.click(option);
-      expect(stewards.current.onAssign).toHaveBeenCalledWith('vol-1', 'class-1', 'Timer');
+      expect(screen.getByText('Sarah M.')).toBeInTheDocument();
     });
 
     it('assigns a clear volunteer once the check is ready', async () => {
       ready([]);
-      const { user } = render(<FocusedClassStewards showId="show-1" classId="class-1" />);
+      const { user } = renderStewards();
       await user.click(screen.getByRole('button', { name: 'Assign Timer' }));
       expect(screen.queryByText('Checking entries…')).not.toBeInTheDocument();
       await user.click(screen.getAllByTestId('volunteer-option')[0]!);
-      expect(stewards.current.onAssign).toHaveBeenCalledWith('vol-1', 'class-1', 'Timer');
+      expect(screen.getByText('Sarah M.')).toBeInTheDocument();
     });
   });
 });

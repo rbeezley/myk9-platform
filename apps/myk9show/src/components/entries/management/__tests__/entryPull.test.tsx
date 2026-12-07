@@ -198,7 +198,7 @@ describe('Pull is offered only where it works (MYK9-1990)', () => {
 describe('A dog with a result is not pulled (MYK9-1990)', () => {
   const scored = { ...entry, isScored: true };
   const note =
-    "Hazel already has a result in Novice A, so it can't be pulled. To change what happened, edit the result on Results.";
+    "Hazel already has a result in Novice A, so it can't be pulled. To change what happened, fix the score in the class on Show Desk.";
 
   it('the row menu shows the note and a disabled Pull that does nothing', async () => {
     const user = userEvent.setup();

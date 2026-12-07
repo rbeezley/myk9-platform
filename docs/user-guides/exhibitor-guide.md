@@ -73,7 +73,7 @@ If this is your first time, you'll need an account before entering a show.
 Before entering a show, your dog needs a profile in your account.
 
 1. Go to **My Dogs** in the navigation.
-2. Open **Actions** → **Add Dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.
+2. Open **Actions** at the top of the page and choose **Add dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.
 3. Choose the **Registration Organization**, type the **Registration Number**, and click **Find dog**. If the dog is already in myK9Show, you are offered that dog instead of a second copy. If the number belongs to a dog you cannot see, you are told it is already registered to another dog. Contact the show secretary.
 4. Otherwise, fill in the **Registered Name** and **Registered Breed** (the other registration fields are optional), then click **Save and continue**.
 
@@ -131,9 +131,11 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then **Actions → Add Entry** for the show to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then the show's **Actions → Add entry** to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
+
+> **Watch:** [How to join a waitlist (1 min 38 s)](https://youtu.be/0P69_JYFTTA)
 
 If a class is full and the show allows a waitlist, you can join it at no cost. You're never charged just for joining a waitlist. If a spot opens, you'll get an email and a push notification, and you pay only if you decide to claim the spot, before the deadline shown in the message. If you don't claim it, nothing is charged and the offer moves to the next dog.
 
@@ -152,7 +154,7 @@ Go to **My Shows** in the navigation to see all your entries. The page is one co
 ![E-09: My Shows — entry with Pending review status](../screenshots/E-09.png)
 ![E-10: My Shows — entry with Accepted status](../screenshots/E-10.png)
 
-Each show has an **Actions** menu (on a phone, the **…** button): **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
+Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from the search bar at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
 **Status meanings:**
 
@@ -172,7 +174,7 @@ When your entry is accepted, you get a confirmation email, if the show sends ema
 
 ## Section 6 — See Your Place in the Run Order
 
-> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs a signal.
+> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs an internet connection.
 
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
 
@@ -181,9 +183,9 @@ On show day, a **Go to show day** button appears. Tap it, then **See all classes
 1. Go to **My Shows**.
 2. Open the show's **Actions** menu → **View show page**.
 3. Choose **My Entries**. Tap a class to open it.
-4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number.
+4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number. Once a dog has a result in that class, that dog moves out of the box into its own result card, which shows whether it qualified and, when recorded, its search time and placement. A dog still waiting stays in the box.
 
-![E-12: Class detail — the "Your dogs in this class" box with each dog's armband number](../screenshots/E-12.png)
+![E-12: Class detail — after the class, the dog's result card with Qualified, search time, faults and placement](../screenshots/E-12.png)
 
 **Armband numbers** are assigned for you when the secretary accepts your entry, with no extra step on their side. Until then an entry has no armband.
 
@@ -227,9 +229,9 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 > **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
 
-After the class is scored and the secretary posts results, they appear on your class row. A result reads **preliminary** until the judge initials it.
+After the class is scored and the secretary posts results, the class row on My Shows shows it. For a qualifying result, the row first shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result that did not qualify shows on the row straight away, with no button. A result reads **preliminary** until the judge initials it.
 
-![E-16: My Shows — entry card showing a Q result badge and search time on the class row](../screenshots/E-16.png)
+![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 
 Each scored class shows:
 
@@ -237,7 +239,7 @@ Each scored class shows:
 - Your placement (1st, 2nd, 3rd, …)
 - Your search time
 
-A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
+To see the whole class, open the class from the show page's **Results** tab.
 
 After a class's results are posted and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
@@ -287,7 +289,7 @@ To print a receipt, use the **Receipt** link on the row — it opens **My Shows*
 
 1. Go to **My Dogs** in the navigation.
 2. Click a dog's name → the detail page opens.
-3. Open the **Actions** menu at the top → **Edit dog** → update any field → click **Save Changes**.
+3. Open **Actions** at the top of the page and choose **Edit dog** → update any field → click **Save Changes**.
 
 Fields you can update include call name, breed, sex, date of birth, color, height, weight, microchip number, and the AKC or UKC registration. The dog's registered name and registration number live in its registration, which is edited from the same panel.
 
@@ -335,7 +337,7 @@ Every email comes from myK9Show. The subjects below use an example show, Prairie
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | _Entry received - Prairie Spring Trials_                                               | You sent your entries. For a card payment, once the payment goes through. A mail-in entry the secretary keys in sends one too. | Keep it: it is your receipt, with your confirmation number. The secretary still reviews each entry. See [Track your entry](#section-5--track-your-entry). |
 | _Entry accepted - Prairie Spring Trials_ or _Entry waitlisted - Prairie Spring Trials_ | The secretary sent you a decision. The secretary can change the wording before sending.                                        | Read it. A waitlisted dog moves up only if a spot opens.                                                                                                  |
-| _Entry Decisions - Prairie Spring Trials_                                              | The secretary emailed you the decision on each dog and class, sometimes with a note or an amount due                           | If it asks for something or shows an amount due, open **My Shows** and do it there.                                                                       |
+| _A message from Jordan Ellis, Prairie Spring Trials_                                   | The secretary wrote to you by name, with a note and your dogs and classes, sometimes with an amount due                        | If it asks for something or shows an amount due, open **My Shows** and do it there.                                                                       |
 | _Correction for Juniper - Prairie Spring Trials_                                       | A decision you were already emailed has changed                                                                                | The correction is the one that counts.                                                                                                                    |
 | _Your entry to Prairie Spring Trials is accepted_                                      | Shortly after the secretary accepts your entries. One email per show; with several entries it says _entries_.                  | Nothing to do. It lists your dogs and classes, with directions to the show.                                                                               |
 | _Registration number needed for Juniper - Prairie Spring Trials_                       | You entered a dog with no registration number. The entry is held until it has one.                                             | Add the number to the dog (see [Manage your dog's profile](#section-11--manage-your-dogs-profile)), or send it to the secretary.                          |
@@ -404,9 +406,9 @@ All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-10-28 
 | E-09    | § 5     | My Shows — Pending entry card                                 | captured 2026-10-28 (MYK9-1462) |
 | E-10    | § 5     | My Shows — Accepted entry card                                | captured 2026-10-28 (MYK9-1462) |
 | E-11    | § 5     | My Shows — show card                                          | captured 2026-10-28 (MYK9-1462) |
-| E-12    | § 6     | Class detail — run order with armband number                  | captured 2026-10-28 (MYK9-1462) |
+| E-12    | § 6     | Class detail — the dog's result card after the class          | captured 2026-10-28 (MYK9-1462) |
 | E-13    | § 7     | Show Today banner                                             | captured 2026-10-28 (MYK9-1462) |
 | E-14    | § 7     | Entry card — "Not Checked In" status pill                     | captured 2026-10-28 (MYK9-1462) |
 | E-15    | § 7     | Entry card — Checked In state                                 | captured 2026-10-28 (MYK9-1462) |
-| E-16    | § 8     | Entry card — Q result badge                                   | captured 2026-10-28 (MYK9-1462) |
+| E-16    | § 8     | Entry card — class row with the result and Result card        | captured 2026-10-28 (MYK9-1462) |
 | E-17    | § 8     | Class results page                                            | captured 2026-06-19             |

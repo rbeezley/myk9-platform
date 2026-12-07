@@ -1,15 +1,13 @@
-diff --git a/packages/ringside/src/pages/EntryList/runQueue.ts b/packages/ringside/src/pages/EntryList/runQueue.ts
-index 9682486ab..6e49dcb99 100644
---- a/packages/ringside/src/pages/EntryList/runQueue.ts
-+++ b/packages/ringside/src/pages/EntryList/runQueue.ts
-@@ -102,8 +102,8 @@ export function isInQueue(entry: RunQueueEntry): boolean {
-  */
- export function compareByRunOrder(a: RunQueueEntry, b: RunQueueEntry): number {
-   const byKey =
--    (a.exhibitorOrder || armbandSortKey(a.armband)) -
--    (b.exhibitorOrder || armbandSortKey(b.armband));
-+    (b.exhibitorOrder || armbandSortKey(b.armband)) -
-+    (a.exhibitorOrder || armbandSortKey(a.armband));
+diff --git a/supabase/functions/_shared/runOrder.ts b/supabase/functions/_shared/runOrder.ts
+index 57b2ef4ae..5275e1060 100644
+--- a/supabase/functions/_shared/runOrder.ts
++++ b/supabase/functions/_shared/runOrder.ts
+@@ -204,7 +204,7 @@ function compareKeys(a: number | null, b: number | null): number {
+ export function compareRunOrder(a: RunOrderSortable, b: RunOrderSortable): number {
+   const armbandA = armbandOrderKey(a.armband);
+   const armbandB = armbandOrderKey(b.armband);
+-  const byKey = compareKeys(a.runOrder || armbandA, b.runOrder || armbandB);
++  const byKey = compareKeys(b.runOrder || armbandB, a.runOrder || armbandA);
    if (byKey !== 0) return byKey;
-   const byArmband = armbandSortKey(a.armband) - armbandSortKey(b.armband);
+   const byArmband = compareKeys(armbandA, armbandB);
    if (byArmband !== 0) return byArmband;

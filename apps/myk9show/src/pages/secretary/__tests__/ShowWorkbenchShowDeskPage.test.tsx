@@ -7,7 +7,7 @@ import { ShowWorkbenchShowDeskPage } from '@/pages/secretary/ShowWorkbenchShowDe
 import type { ReactNode } from 'react';
 import { queryKeys } from '@/lib/queryClient';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
-import { HeaderActions } from '@/components/layout/HeaderActions';
+import { ActionsLauncher } from '@/test/utils/actionsLauncher';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 
 const getEntriesForShowMock = vi.hoisted(() => vi.fn());
@@ -233,6 +233,11 @@ vi.mock('@/features/show-workbench/SelfCheckinTool', () => ({
   SelfCheckinTool: ({ showId }: { showId: string }) => (
     <div data-testid="self-checkin-tool">Self check-in for {showId}</div>
   ),
+}));
+
+// The launcher's record search reads the replicas; this file is about the Show Desk rows.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
 }));
 
 vi.mock('@/hooks/useShowManageScope', () => ({
@@ -715,7 +720,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={['/shows/show-1/show-day']}>
-            <HeaderActions />
+            <ActionsLauncher />
             <Routes>
               <Route path="/shows/:id/show-day" element={<ShowWorkbenchShowDeskPage />} />
             </Routes>
@@ -724,14 +729,14 @@ describe('ShowWorkbenchShowDeskPage', () => {
       );
       await screen.findByTestId('show-desk-panel');
       await userEvent.click(await screen.findByTestId('header-actions-trigger'));
-      await screen.findByTestId('header-action-show-tool-tasks-notes');
+      await screen.findByTestId('launcher-action-show-tool-tasks-notes');
     }
 
     const rowBadges = () =>
       ['tasks-notes', 'incident-log'].map(id => {
-        const row = screen.getByTestId(`header-action-show-tool-${id}`);
+        const row = screen.getByTestId(`launcher-action-show-tool-${id}`);
         return (
-          within(row).queryByTestId(`header-action-show-tool-${id}-badge`)?.textContent ?? null
+          within(row).queryByTestId(`launcher-action-show-tool-${id}-badge`)?.textContent ?? null
         );
       });
 
@@ -773,7 +778,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
       await waitFor(() =>
         expect(screen.getByTestId('header-actions-badge')).toHaveAttribute('data-tone', 'routine')
       );
-      expect(screen.getByTestId('header-action-show-tool-tasks-notes-badge')).not.toHaveClass(
+      expect(screen.getByTestId('launcher-action-show-tool-tasks-notes-badge')).not.toHaveClass(
         'bg-destructive'
       );
     });

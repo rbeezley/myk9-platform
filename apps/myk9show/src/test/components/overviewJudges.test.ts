@@ -95,4 +95,44 @@ describe('overview judge resolution', () => {
       ]).map(judge => judge.judgeName)
     ).toEqual(['Cynthia Beagles', 'Marcus Whitfield']);
   });
+
+  it('carries class assignments onto a roster-only judge (MYK9-2825)', () => {
+    const result = resolveOverviewJudgesWithRoster(
+      [],
+      [{ id: 'person-1', name: 'Richard Beezley' }],
+      [
+        { id: 'class-1', judgeName: 'Richard Beezley' },
+        { id: 'class-2', judgeName: 'Richard Beezley' },
+        { id: 'class-3', judgeName: null },
+      ]
+    );
+
+    expect(result).toEqual([
+      {
+        judgeId: 'person-1',
+        judgeName: 'Richard Beezley',
+        assignedDate: '',
+        assignedClasses: ['class-1', 'class-2'],
+      },
+    ]);
+  });
+
+  it('keeps two same-named judges apart by judge id (MYK9-2825)', () => {
+    const result = resolveOverviewJudgesWithRoster(
+      [],
+      [
+        { id: 'person-1', name: 'Pat Lee' },
+        { id: 'person-2', name: 'Pat Lee' },
+      ],
+      [
+        { id: 'class-1', judgeName: 'Pat Lee', judgeId: 'person-1' },
+        { id: 'class-2', judgeName: 'Pat Lee', judgeId: 'person-2' },
+      ]
+    );
+
+    expect(result.map(j => [j.judgeId, j.assignedClasses])).toEqual([
+      ['person-1', ['class-1']],
+      ['person-2', ['class-2']],
+    ]);
+  });
 });

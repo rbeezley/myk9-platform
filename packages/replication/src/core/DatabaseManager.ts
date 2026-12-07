@@ -41,6 +41,15 @@ export const REPLICATION_STORES = {
 } as const;
 
 /**
+ * Stores the queue and sync workflow read or write. `prefetch_cache` is created
+ * on upgrade but nothing uses it, so a database missing only that store still
+ * opens and uploads its queued scores (MYK9-2435).
+ */
+const REQUIRED_STORES: readonly string[] = Object.values(REPLICATION_STORES).filter(
+  store => store !== REPLICATION_STORES.PREFETCH_CACHE
+);
+
+/**
  * The offline database at this version lacks stores this build needs. It is
  * never deleted automatically: it may still hold the only copy of queued
  * scores (MYK9-2360). Clearing site data is the manual fix.
@@ -311,9 +320,7 @@ export class DatabaseManager {
       },
     }).then(db => {
       this.logger.log(`[DatabaseManager] openDB() promise resolved!`);
-      const missing = Object.values(REPLICATION_STORES).filter(
-        store => !db.objectStoreNames.contains(store)
-      );
+      const missing = REQUIRED_STORES.filter(store => !db.objectStoreNames.contains(store));
       if (missing.length > 0) {
         db.close();
         throw new DamagedDatabaseError(missing);
@@ -530,9 +537,11 @@ export class DatabaseManager {
   /**
    * Record a getAll/init failure. Trips circuit breaker after threshold.
    */
-  recordFailure(): void {
+  recordFailure(error?: unknown): void {
     // A stale schema is not a failing database; never count it toward recover().
     if (getStaleSchemaLatch()) return;
+    // A damaged database cannot be repaired by reopening it (MYK9-2435).
+    if (error instanceof DamagedDatabaseError) return;
     this.consecutiveFailures++;
     this.logger.warn(
       `[DatabaseManager] Failure recorded (${this.consecutiveFailures}/${CIRCUIT_BREAKER_THRESHOLD})`
@@ -609,7 +618,8 @@ export class DatabaseManager {
     this.circuitOpen = false;
     this.isRecovering = false;
 
-    if (typeof window !== 'undefined') {
+    // Tell the app its data is back only when the reopen worked (MYK9-2435).
+    if (sharedDB && typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('replication:recovery', { detail: { reason: 'circuit-breaker' } })
       );

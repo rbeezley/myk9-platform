@@ -32,7 +32,7 @@ describe('buildClubPageActions (CRUD standard decision 6)', () => {
   });
 
   it('offers Change Photo only to a viewer who may edit the branding', () => {
-    expect(labels({ canEditBranding: true })).toEqual(['Change Photo']);
+    expect(labels({ canEditBranding: true })).toEqual(['Change photo']);
     expect(labels({ canEditBranding: false })).toEqual([]);
   });
 
@@ -54,7 +54,7 @@ describe('buildClubPageActions (CRUD standard decision 6)', () => {
     const actions = buildClubPageActions(
       input({ canAuthorizeClub: true, isClubAuthorized: true, onRequestRevoke })
     );
-    expect(actions.map(action => action.label)).toEqual(['Revoke Authorization']);
+    expect(actions.map(action => action.label)).toEqual(['Revoke authorization']);
     actions[0]?.run();
     expect(onRequestRevoke).toHaveBeenCalledTimes(1);
   });
@@ -80,7 +80,7 @@ describe('buildClubPageActions (CRUD standard decision 6)', () => {
   it('offers Add Show for this club to a viewer who may create its shows, and it opens the wizard', () => {
     const onAddShow = vi.fn();
     const actions = buildClubPageActions(input({ canAddShow: true, onAddShow }));
-    expect(actions.map(action => action.label)).toEqual(['Add Show for this club']);
+    expect(actions.map(action => action.label)).toEqual(['Add show for this club']);
     actions[0]?.run();
     expect(onAddShow).toHaveBeenCalledTimes(1);
     expect(labels({ canAddShow: false })).toEqual([]);
@@ -88,8 +88,8 @@ describe('buildClubPageActions (CRUD standard decision 6)', () => {
 
   it('orders Add Show, then the photo, then the authorization item', () => {
     expect(labels({ canAddShow: true, canEditBranding: true, canAuthorizeClub: true })).toEqual([
-      'Add Show for this club',
-      'Change Photo',
+      'Add show for this club',
+      'Change photo',
       'Approve in Onboarding',
     ]);
   });

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { differenceInDays } from 'date-fns';
 import { showDateRangeStatus, toLocalDate } from '@/utils/date-format';
 import type { Show } from '@/types/show-types';
+import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
 import { useCurrentDateKey } from '@/features/_shared/hooks/useCurrentDateKey';
 
 export type ShowPhase = 'today' | 'upcoming' | 'draft' | 'past';
@@ -13,6 +14,8 @@ export interface AttentionItem {
   text: string;
   /** Route to navigate to when clicked */
   href: string;
+  /** The in-place card that answers this item where it is shown (MYK9-2833); `href` stays its fallback. */
+  choice?: 'review-entries';
 }
 
 export interface MyShowsBuckets {
@@ -88,7 +91,8 @@ function buildAttentionItems(
           showName: show.name,
           kind: daysToClose <= 7 ? 'urgent' : 'info',
           text: `Entries close in ${daysToClose} day${daysToClose === 1 ? '' : 's'}`,
-          href: setupHref,
+          // MYK9-2837: straight to the closing date, where the date checks and change email apply.
+          href: getShowEntryDatesHref(show.id),
         });
       }
     }

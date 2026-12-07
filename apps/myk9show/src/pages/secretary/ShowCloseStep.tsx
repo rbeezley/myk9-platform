@@ -1,13 +1,19 @@
+import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { ShowCloseoutSummary } from '@/features/show-workbench/ShowCloseoutSummary';
 import { CloseOutShowAction } from '@/features/show-workbench/CloseOutShowAction';
+import {
+  buildCloseoutReadiness,
+  isShowClosedOut,
+} from '@/features/show-workbench/showCloseOutShow';
 import { ShowDeskEntriesUnavailable } from './ShowDeskEntriesUnavailable';
 import { ShowDeskEntriesFailed } from './ShowDeskEntriesFailed';
 import {
   ShowDeskScheduleRefreshWarning,
   ShowDeskScheduleUnavailable,
 } from './ShowDeskScheduleReadState';
+import { useResultsTabData } from '@/features/results-tab/useResultsTabData';
 import { useShowCloseoutInputs } from './useShowCloseoutInputs';
 
 /**
@@ -21,7 +27,43 @@ export default function ShowCloseStep() {
   const params = useParams<{ showId?: string; id?: string }>();
   const inputs = useShowCloseoutInputs(params.showId ?? params.id);
   const { flaggedPulls } = inputs;
+  // The Finish list's own rows (posted, printed, initials), so this step lists the same lines
+  // (MYK9-2810).
+  const results = useResultsTabData(params.showId ?? params.id ?? '');
   const { show, schedule } = inputs;
+  // The chip above the close card counts the same lines the card lists, so it never says "Ready to
+  // close" over them (MYK9-1945). A closed show has no lines left to warn about.
+  const { classes, trials, entries, incidents, submissions, scoreChanges, paymentDue } = inputs;
+  const openLineCount = useMemo(
+    () =>
+      show && isShowClosedOut(show.status)
+        ? 0
+        : buildCloseoutReadiness({
+            classes,
+            trials,
+            entries,
+            incidents,
+            submissions,
+            scoreChanges,
+            flaggedPulls,
+            paymentDue,
+            resultsRows: results.rows,
+            resultsState: results.readState,
+          }).concerns.length,
+    [
+      classes,
+      entries,
+      flaggedPulls,
+      incidents,
+      paymentDue,
+      results.readState,
+      results.rows,
+      scoreChanges,
+      show,
+      submissions,
+      trials,
+    ]
+  );
   const retrySchedule = () => void schedule.retry();
 
   if (inputs.showLoading || !show || inputs.entriesLoading) {
@@ -64,6 +106,7 @@ export default function ShowCloseStep() {
         deskWindow={inputs.deskWindow}
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
+        openLineCount={openLineCount}
       />
       <CloseOutShowAction
         show={{ id: show.id, status: show.status }}
@@ -75,6 +118,8 @@ export default function ShowCloseStep() {
         scoreChanges={inputs.scoreChanges}
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
+        resultsRows={results.rows}
+        resultsState={results.readState}
       />
     </div>
   );

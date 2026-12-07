@@ -2,11 +2,18 @@ import type { ShowFeeInfo } from '@/components/shows/RegistrationWorkflow/Paymen
 import { getShowEntryFee } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import type { NewCartItem } from '@/store/cartStore';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
-import { makeHandlerKey } from '@/types/show-registration-types';
+import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 
 interface ClassLike {
   id: string;
   entryFee?: number | undefined;
+}
+
+export function realHandlerName(handler: HandlerInfo | undefined): string | undefined {
+  const name = handler?.handlerName?.trim();
+  if (!name) return undefined;
+  if (handler?.handlerId && name === OWNER_HANDLER_FALLBACK_LABEL) return undefined;
+  return name;
 }
 
 export function registrationToCartItems(
@@ -32,7 +39,10 @@ export function registrationToCartItems(
       items.push({
         dogId: selection.dogId,
         classId: selectedClass.classId,
-        handlerId: handler?.handlerId,
+        // MYK9-2672: the owner's name when the owner handles, the typed name otherwise (no id).
+        // The UI fallback label is not a name: with an id, fulfillment looks the person up.
+        handlerId: handler?.handlerId || undefined,
+        ...(realHandlerName(handler) ? { handlerName: realHandlerName(handler) } : {}),
         jumpHeight: selectedClass.jumpHeight,
         entryFeeCents: Math.round(fee * 100),
         ...(juniorFeeDeclared ? { juniorFeeDeclared: true } : {}),

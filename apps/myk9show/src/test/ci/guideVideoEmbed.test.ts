@@ -65,12 +65,12 @@ describe('the guides carry each how-to video in its own section', () => {
 
   it.each([
     ['judge-steward-quickstart.md', '## See the run order', 'kIvEBQluTQY'],
-    ['judge-steward-quickstart.md', '## When the signal drops', 'ObID-sB29v4'],
+    ['judge-steward-quickstart.md', '## When the internet drops', 'ObID-sB29v4'],
     ['secretary-guide.md', '## 1 · Create a show, its trials, and its classes', 'IAltmLZVG9A'],
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 18 · Check dogs in', 'mKj5PIHfAmY'],
-    ['secretary-guide.md', '## 23 · Post results to exhibitors', 'INYaO2cTmgw'],
+    ['secretary-guide.md', '## 23 · Post results to exhibitors', '54jdeJxkvvI'],
     ['secretary-guide.md', '## 7 · Manage the waitlist', 'Lq2SBubcHnE'],
     ['secretary-guide.md', '## 8 · Handle pulls, withdrawals and refunds', '6CsxLHkM_xo'],
     ['secretary-guide.md', "## 19 · Change a dog's class", '40USxxUrKqw'],
@@ -82,7 +82,6 @@ describe('the guides carry each how-to video in its own section', () => {
     ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
     ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'lqv1wwdIDmM'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
-    ['exhibitor-guide.md', '## Section 4 — Enter a Show', 'J2gw-w8I2gE'],
     ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'fqcUTN1DS2I'],
     ['exhibitor-guide.md', '## Section 8 — View Your Results', 'QHuL0m1iJqw'],
     [
@@ -91,6 +90,10 @@ describe('the guides carry each how-to video in its own section', () => {
       'iDptdrYdkWk',
     ],
     ['club-admin-guide.md', '## Section 3 — Appoint a Show Secretary', 'BNQ7XEewrhw'],
+    ['club-admin-guide.md', '## Section 1 — Club Profile Setup', 'EyuKI7pVhwQ'],
+    ['club-admin-guide.md', '## Section 5 — Payout Timing and History', 'rVbhUuGNZTA'],
+    ['club-admin-guide.md', '## Section 7 — Club Members', 'reReXPD9smM'],
+    ['secretary-guide.md', '## 26 · Close out the show', 'U6u8_aCIte0'],
   ])('%s, "%s"', (file, heading, id) => {
     const html = embedGuideVideos(sectionOf(guide(file), heading));
     expect(html).toContain(`https://www.youtube-nocookie.com/embed/${id}`);
@@ -126,7 +129,21 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(section.slice(0, section.indexOf('\n### '))).toContain('youtu.be/1d6sVXNVDak');
   });
 
-  // A video about show day cannot play at a ring with no signal, so its own Watch line says so.
+  // "Enter a Show" holds two videos: entering, and joining a waitlist under its own subheading.
+  it('exhibitor-guide.md, "## Section 4 — Enter a Show" holds the entry and waitlist videos', () => {
+    const section = sectionOf(guide('exhibitor-guide.md'), '## Section 4 — Enter a Show');
+    const split = section.indexOf('\n### Waitlists are free\n');
+    expect(split).toBeGreaterThan(-1);
+    const enter = section.slice(0, split);
+    const waitlist = section.slice(split);
+    expect(enter.match(/youtu\.be\//g)).toHaveLength(1);
+    expect(enter).toContain('youtu.be/J2gw-w8I2gE');
+    expect(waitlist.match(/youtu\.be\//g)).toHaveLength(1);
+    expect(waitlist).toContain('youtu.be/0P69_JYFTTA');
+    expect(embedGuideVideos(section).match(/<iframe /g)).toHaveLength(2);
+  });
+
+  // A video about show day cannot play at a ring with no internet, so its own Watch line says so.
   it.each([
     ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
     ['judge-steward-quickstart.md', 'CsHZN1TiX-A'],
@@ -137,7 +154,7 @@ describe('the guides carry each how-to video in its own section', () => {
       .split('\n')
       .find(l => l.includes(`youtu.be/${id}`));
     expect(line).toMatch(/^> \*\*Watch before show day:\*\*/);
-    expect(line).toContain('The video needs a signal.');
+    expect(line).toContain('The video needs an internet connection.');
   });
 
   // MYK9-2374: each role's overview video sits above its guide's first section.
@@ -145,7 +162,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', 'BsFynPKdU7o'],
     ['judge-steward-quickstart.md', 'ArI51_l_2pg'],
     ['exhibitor-guide.md', 'oPArgY21hw4'],
-    ['club-admin-guide.md', 'bAQBMxBGSkw'],
+    ['club-admin-guide.md', 'dW_Qd-ETZQg'],
   ])('%s opens with its overview video', (file, id) => {
     const markdown = guide(file);
     const top = markdown.slice(0, markdown.indexOf('\n## '));
@@ -181,6 +198,8 @@ describe('the guides carry each how-to video in its own section', () => {
   it('tells a judge the scoring video is for before show day', () => {
     const section = sectionOf(guide('judge-steward-quickstart.md'), '## Score a dog');
     expect(section).toContain('**Watch before show day:**');
-    expect(section).toContain('The video needs a signal. Scoring at the ring does not.');
+    expect(section).toContain(
+      'The video needs an internet connection. Scoring at the ring does not.'
+    );
   });
 });

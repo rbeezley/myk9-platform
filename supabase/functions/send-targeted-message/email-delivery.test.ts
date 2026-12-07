@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createShowMessageEmailSender, writeEmailLog } from './emailDelivery';
 import { createSendTargetedMessageHandler } from './targeted-message-handler';
 import { resolveEmailAudience, type EntryRecipientSource } from './targeting';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 type SettledResult = { data: unknown; error: unknown };
 
@@ -53,15 +54,19 @@ const ENTRIES = [
   },
 ];
 
-function makeSupabase(entries: unknown[] = ENTRIES) {
+function makeSupabase(
+  entries: unknown[] = ENTRIES,
+  secretaryEmail: string | null = 'sec@club.org',
+  officials: unknown[] = []
+) {
   const insertedEmailLog: unknown[][] = [];
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'shows')
-        return chain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
-      if (table === 'user_roles') {
-        return chain({ data: [{ club_id: 'c', roles: { name: 'secretary' } }] });
-      }
+        return chain({
+          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: secretaryEmail },
+        });
+      if (table === 'show_officials') return chain({ data: officials });
       if (table === 'entries') return chain({ data: entries });
       if (table === 'show_message_threads') {
         return chain({
@@ -159,12 +164,14 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Venue changed', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
     expect(sendShowMessageEmails).toHaveBeenCalledWith({
       showId: 'show-1',
       showName: 'Fall Trial',
+      secretaryEmail: 'sec@club.org',
       body: 'Venue changed',
       messageId: 'msg-1',
       recipients: [{ email: 'ann@example.com', name: 'Ann Smith' }],
@@ -197,6 +204,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -240,6 +248,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -262,6 +271,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi' },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -281,6 +291,7 @@ describe('send-targeted-message email delivery', () => {
       handler({
         body: { show_id: 'show-1', target_type: 'all_show', send_email: true },
         user: { id: 'sender-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 400 });
@@ -299,6 +310,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', send_email: true, dry_run: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -325,6 +337,7 @@ describe('send-targeted-message email delivery', () => {
         dry_run: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -352,6 +365,7 @@ describe('send-targeted-message email delivery', () => {
         email_only: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -366,6 +380,7 @@ describe('createShowMessageEmailSender', () => {
   const args = {
     showId: 'show-1',
     showName: 'Fall <Trial>',
+    secretaryEmail: null as string | null,
     body: 'Venue changed',
     messageId: 'msg-1',
     recipients: [
@@ -379,6 +394,77 @@ describe('createShowMessageEmailSender', () => {
       JSON.stringify({ data: Array.from({ length: n }, (_, i) => ({ id: `${prefix}-${i}` })) }),
       { status: 200 }
     );
+
+  it('hands the sender the show secretary email read server-side (MYK9-2802)', async () => {
+    const { supabase } = makeSupabase(ENTRIES, 'sec@club.org');
+    const sendShowMessageEmails = emailSenderStub();
+    const handler = createSendTargetedMessageHandler({
+      sendPasscodePushes: noPush,
+      sendShowMessageEmails,
+    });
+
+    await handler({
+      body: {
+        show_id: 'show-1',
+        target_type: 'all_show',
+        body: 'Venue changed',
+        send_email: true,
+      },
+      user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
+      supabase,
+    });
+
+    expect(sendShowMessageEmails).toHaveBeenCalledWith(
+      expect.objectContaining({ secretaryEmail: 'sec@club.org' })
+    );
+  });
+
+  it('falls back to the named secretary when the show column is empty (MYK9-2802)', async () => {
+    const named = [
+      { show_id: 'show-1', created_at: '2026-01-02', people: { email: 'late@club.org' } },
+      { show_id: 'show-1', created_at: '2026-01-01', people: { email: 'first@club.org' } },
+    ];
+    const { supabase } = makeSupabase(ENTRIES, null, named);
+    const sendShowMessageEmails = emailSenderStub();
+    const handler = createSendTargetedMessageHandler({
+      sendPasscodePushes: noPush,
+      sendShowMessageEmails,
+    });
+
+    await handler({
+      body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
+      user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
+      supabase,
+    });
+
+    expect(sendShowMessageEmails).toHaveBeenCalledWith(
+      expect.objectContaining({ secretaryEmail: 'first@club.org' })
+    );
+  });
+
+  it('sets reply_to to the show secretary on every email, and nothing without one (MYK9-2802)', async () => {
+    const withSecretary = vi.fn().mockResolvedValueOnce(batchOk(2, 'resend'));
+    await createShowMessageEmailSender({ apiKey: 'key', fetchImpl: withSecretary })({
+      ...args,
+      secretaryEmail: 'sec@club.org',
+    });
+    const sent = JSON.parse(withSecretary.mock.calls[0][1].body);
+    expect(sent.map((email: { reply_to?: string }) => email.reply_to)).toEqual([
+      'sec@club.org',
+      'sec@club.org',
+    ]);
+
+    const without = vi.fn().mockResolvedValueOnce(batchOk(2, 'resend'));
+    await createShowMessageEmailSender({ apiKey: 'key', fetchImpl: without })({
+      ...args,
+      secretaryEmail: null,
+    });
+    for (const email of JSON.parse(without.mock.calls[0][1].body)) {
+      expect(email).not.toHaveProperty('reply_to');
+    }
+  });
 
   it('posts one escaped batch and maps returned ids to recipients', async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(batchOk(2, 'resend'));

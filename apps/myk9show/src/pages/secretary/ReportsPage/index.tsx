@@ -135,6 +135,7 @@ export default function ReportsPage() {
     dogId: dogId !== 'all' ? dogId : undefined,
     classIds: reportClassIds,
     trials: hospitalityTrials,
+    sourceEntries: entries,
   });
   const printReadiness = resolvePrintReadiness(dataState, hosted.hostedState);
   // During a paused/loading or cold-replica report-trials query, retain the

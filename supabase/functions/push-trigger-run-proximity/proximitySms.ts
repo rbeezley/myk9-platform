@@ -85,7 +85,7 @@ export function decideChannels(
 export interface ProximityAlertContext {
   dogName: string;
   className: string;
-  armband: number | null;
+  armband: string | number | null;
 }
 
 export interface ProximityDispatchPorts {

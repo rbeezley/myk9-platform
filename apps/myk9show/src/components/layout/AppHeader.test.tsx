@@ -54,7 +54,11 @@ vi.mock('@/hooks/useKeyboardShortcuts', () => ({
 vi.mock('@/components/layout/HeaderActions', () => ({
   // Covered by AppHeader.headerActions.test.tsx; stubbed here so this file's
   // narrow useAuthContext mock does not have to carry RBAC.
-  HeaderActions: () => null,
+  HeaderActions: ({ onOpen }: { onOpen: () => void }) => (
+    <button type="button" onClick={onOpen}>
+      Launcher trigger
+    </button>
+  ),
 }));
 
 vi.mock('@/components/notifications/NotificationBell', () => ({
@@ -82,20 +86,18 @@ beforeEach(() => {
 });
 
 describe('AppHeader phone-width header consolidation', () => {
-  // #1521 ("fix(nav): keep theme control in header") originally asserted the
-  // theme button was NOT hidden at any width. Reversed deliberately: with four
-  // icon buttons on a phone the myK9Show wordmark got 75px of the 114px it
-  // needs and truncated to "myK9S…" at every phone width. Theme now follows the
-  // same split AskQ already used — desktop icon, labeled item in the account
-  // menu below md. Geometry pinned by header-wordmark-fits.spec.ts.
-  it('consolidates both theme and AskQ into the account menu below md', () => {
+  // #1521 ("fix(nav): keep theme control in header") originally kept a theme
+  // icon in the signed-in header. MYK9-2764 (owner, 2026-12-04) removed it at
+  // every width: Light mode / Dark mode lives in the account menu. AskQ keeps a
+  // labelled Help button from md up; the account menu covers phone widths.
+  it('has no theme icon at any width, and a labelled Help button from md up', () => {
     render(<AppHeader />);
 
-    const themeButton = screen.getByRole('button', { name: /switch to dark mode/i });
-    expect(themeButton).toHaveClass('hidden', 'md:flex');
+    expect(screen.queryByRole('button', { name: /switch to (dark|light) mode/i })).toBeNull();
 
-    const askQButton = screen.getByRole('button', { name: /ask for help/i });
-    expect(askQButton).toHaveClass('hidden', 'md:flex');
+    const help = screen.getByRole('button', { name: 'Help' });
+    expect(help).toHaveClass('hidden', 'md:flex');
+    expect(help).toHaveTextContent(/^Help$/);
   });
 
   it('keeps the account trigger in the header on mobile but hides it on desktop', () => {
@@ -143,30 +145,21 @@ describe('AppHeader onboarding shell', () => {
 
     expect(screen.getByText('myK9Show')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /account menu/i })).not.toHaveClass('md:hidden');
-    expect(screen.queryByRole('button', { name: /search/i })).not.toBeInTheDocument();
-    expect(screen.queryByText('Search...')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /launcher trigger/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /shopping cart/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /notifications/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /switch to dark mode/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /ask for help/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
   });
 });
 
 describe('AppHeader command palette pointer opening (task 3.2)', () => {
-  it('opens the command palette on a pointer click of the desktop search trigger', () => {
+  it('opens the command palette on a pointer click of the one launcher trigger', () => {
     render(<AppHeader />);
 
     expect(screen.queryByText('Palette open')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Search...'));
-
-    expect(screen.getByText('Palette open')).toBeInTheDocument();
-  });
-
-  it('opens the command palette on a pointer click of the mobile search button', () => {
-    render(<AppHeader />);
-
-    fireEvent.click(screen.getByLabelText('Search', { exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Launcher trigger' }));
 
     expect(screen.getByText('Palette open')).toBeInTheDocument();
   });

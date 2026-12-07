@@ -49,7 +49,9 @@ export function show(overrides: Partial<ConfirmationShow> = {}): ConfirmationSho
     zip_code: '62701',
     latitude: null,
     longitude: null,
-    organization: 'Heartland Kennel Club',
+    // The registry, as production stores it; the club's name comes from its record (MYK9-2635).
+    organization: 'AKC',
+    clubs: { name: 'Heartland Kennel Club' },
     confirmation_message: 'Park in the north lot.',
     style: 'heritage',
     trials: [
@@ -169,7 +171,7 @@ export function makeDeps(args: {
   const people: Record<string, ConfirmationRecipient> = args.people ?? {
     'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
   };
-  const sends: Array<{ to: string; subject: string; html: string; idempotencyKey: string }> = [];
+  const sends: Parameters<EntryConfirmationDeps['send']>[0][] = [];
   // What the provider has accepted, by Idempotency-Key: a repeat of a key is not a second delivery.
   const deliveries = new Map<string, string>();
   const logs: ConfirmationLogRow[] = [];

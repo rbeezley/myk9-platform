@@ -6,7 +6,7 @@ import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
-import { type TrialStats } from '@/components/shows/tabs/TrialsTab';
+import { type TrialStats } from '@/components/shows/tabs/trialStats';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
@@ -30,12 +30,13 @@ import { ShowPublicLanding } from '@/components/shows/ShowDetails/ShowPublicLand
 import { ShowManagementShell } from '@/components/shows/ShowDetails/ShowManagementShell';
 import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorView';
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
-import { type ShowDetailTabsProps } from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
 import {
   buildShowDetailTabDefs,
   buildShowManagementTabDefs,
+  allowedExhibitorTabIds,
   resolveResultsTabCount,
 } from './ShowDetailsPage.tabDefs';
 import { useShowResults } from '@/hooks/queries/useShowResults';
@@ -51,7 +52,8 @@ import { ShowPresenceProvider } from '@/features/show-presence/ShowPresenceProvi
 import {
   SHOW_MANAGEMENT_SECTIONS,
   LEGACY_SHOW_SECTION_REDIRECTS,
-  LEGACY_SHOW_TAB_PARAM_REDIRECTS,
+  resolveLegacyTabTarget,
+  EXHIBITOR_RETIRED_TAB_TARGETS,
 } from '@/routes/showManagementSections';
 import { useSubmittedEntryProjection } from '@/features/exhibitor-entry/useSubmittedEntryProjection';
 import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
@@ -73,7 +75,7 @@ const ShowDetailsPage: React.FC = () => {
   const { hash } = useLocation();
   const managementSectionMatch = useMatch('/shows/:id/:section/*');
   const { endNavigation } = useNavigationPerformance();
-  const { user, loading: authLoading, userWithRoles, rbacLoading } = useAuthContext();
+  const { user, loading: authLoading, userWithRoles, rbacLoading, personId } = useAuthContext();
   const canReadEntryRows = isAccountSession(user);
   // MYK9-783: a guest's (passcode included) trials and classes come from
   // useShowLandingData, never the device store (what an earlier session saw).
@@ -212,7 +214,9 @@ const ShowDetailsPage: React.FC = () => {
   } = useSubmittedEntryProjection({
     entries: showEntries,
     dogs,
-    databaseUserId: userWithRoles?.databaseUserId,
+    // The people lookup behind `databaseUserId` is network-only; the device-cached pairing
+    // (`personId`) is what a cold offline boot still knows (MYK9-2819).
+    databaseUserId: userWithRoles?.databaseUserId ?? personId,
     isLoading: showEntriesLoading,
     isError: showEntriesIsError,
   });
@@ -279,14 +283,11 @@ const ShowDetailsPage: React.FC = () => {
   // 1 added one and round 2 found it unreachable: `viewerRolesUnresolved` is
   // exactly what makes the audience `'pending'`, and the page early-returns a
   // skeleton on `'pending'` before a tab is ever built. One gate, one place.
-  const allowedTabs = useMemo(() => {
-    if (!isAuthenticated) return ['overview', 'trials', 'classes', 'results'];
-    return ['overview', 'trials', 'my-entries', 'classes', 'results'];
-  }, [isAuthenticated]);
+  const allowedTabs = useMemo(() => allowedExhibitorTabIds(isAuthenticated), [isAuthenticated]);
   const defaultTab =
     isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault && hasUserEntries
       ? 'my-entries'
-      : 'overview';
+      : 'details';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
 
   // Entries each class is still expected to run, counted once (O(entries)) with the
@@ -403,8 +404,8 @@ const ShowDetailsPage: React.FC = () => {
   // Exhibitors keep their `?tab=` strip untouched — the guard is
   // `audience === 'management'`, which is also false under `?preview=public`.
   const legacyTabTarget =
-    audience === 'management' && !activeManagementSection && requestedTab
-      ? LEGACY_SHOW_TAB_PARAM_REDIRECTS[requestedTab]
+    audience === 'management' && !activeManagementSection
+      ? resolveLegacyTabTarget('manager', requestedTab)
       : undefined;
   useEffect(() => {
     if (!id || !legacyTabTarget) return;
@@ -422,6 +423,22 @@ const ShowDetailsPage: React.FC = () => {
       { replace: true }
     );
   }, [hash, id, legacyTabTarget, navigate, searchParams]);
+
+  // The exhibitor's retired `?tab=overview|trials|classes` land on Details (and
+  // its `#trials` / `#classes` section) instead of silently opening the default tab.
+  const retiredExhibitorTarget =
+    audience === 'exhibitor' && requestedTab
+      ? EXHIBITOR_RETIRED_TAB_TARGETS[requestedTab]
+      : undefined;
+  useEffect(() => {
+    if (!retiredExhibitorTarget) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', retiredExhibitorTarget.tab);
+    navigate(
+      { search: `?${nextParams.toString()}`, hash: retiredExhibitorTarget.hash ?? hash },
+      { replace: true }
+    );
+  }, [hash, navigate, retiredExhibitorTarget, searchParams]);
 
   function handleRegisterForShow(): void {
     if (showId) {
@@ -442,23 +459,19 @@ const ShowDetailsPage: React.FC = () => {
     () =>
       buildShowDetailTabDefs({
         isAuthenticated,
-        trialCount: effectiveTrials.length,
-        classCount: effectiveShowClasses.length,
         submittedEntryHistoryCount: submittedEntryProjection.historyCount,
         submittedEntryProjectionIsReady: submittedEntryProjection.isReady,
         resultsCount,
       }),
     [
       isAuthenticated,
-      effectiveTrials.length,
-      effectiveShowClasses.length,
       submittedEntryProjection.historyCount,
       submittedEntryProjection.isReady,
       resultsCount,
     ]
   );
 
-  // The secretary's six tabs. Built here because every badge reads data this
+  // The secretary's tabs. Built here because every badge reads data this
   // page already loaded -- the Entries badge in particular counts the SAME
   // `secretaryEntries` read the Entries tab renders from (MYK9-630 AC3).
   const sectionTabDefs: PrimaryTabDef[] = useMemo(
@@ -550,7 +563,7 @@ const ShowDetailsPage: React.FC = () => {
   }
 
   // The tab body is identical across both authed surfaces — build it once.
-  const tabsProps: ShowDetailTabsProps = {
+  const tabsProps: ShowPageTabsProps = {
     show: actualCurrentShow,
     tabs: tabDefs,
     activeTab,

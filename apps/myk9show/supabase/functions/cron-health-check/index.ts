@@ -28,8 +28,14 @@ import {
 } from '../_shared/systemHealthChecks.ts';
 import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
-import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
+import {
+  LISTED_SHOWS_DEMO_FILTER,
+  LISTED_SHOWS_SELECT,
+  PUBLIC_LISTING_STATUSES,
+  readListedShows,
+} from '../_shared/strayShowChecks.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { liveTrialDateToday, runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
 import {
   LIVE_CLUB_SHOW_STATUSES,
@@ -37,6 +43,7 @@ import {
   type ScaleCounts,
 } from '../_shared/scaleLimitsAlert.ts';
 import { runOperatorPageSweep, type DuePage } from '../_shared/operatorPageSweep.ts';
+import { secretMatches } from '../_shared/http/secretMatches.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -52,22 +59,6 @@ const sentryCronClient = createSentryCronClient(Sentry, {
   dsn: Deno.env.get('SENTRY_DSN'),
   environment: Deno.env.get('SENTRY_ENVIRONMENT'),
 });
-
-// Constant-time secret check: hash both sides so the comparison cost is
-// independent of how many leading bytes match (SA-002, same as the payout cron).
-async function secretMatches(provided: string | null): Promise<boolean> {
-  if (!provided) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(provided)),
-    crypto.subtle.digest('SHA-256', enc.encode(cronSecret)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
 
 /** Previous snapshot's ringside conflict counter AND the time it was taken. The
  * timestamp is what lets the check report a rate rather than a bare delta — a
@@ -127,9 +118,10 @@ async function fetchListedShows(mode: HealthCheckRunMode): Promise<unknown> {
   return readListedShows((from, to) =>
     supabase
       .from('shows')
-      .select('id, name, location')
+      .select(LISTED_SHOWS_SELECT)
       .in('status', [...PUBLIC_LISTING_STATUSES])
       .is('deleted_at', null)
+      .eq(LISTED_SHOWS_DEMO_FILTER.column, LISTED_SHOWS_DEMO_FILTER.value)
       .order('id', { ascending: true })
       .range(from, to)
   );
@@ -233,14 +225,68 @@ async function runOperatorPages(): Promise<void> {
         },
         body: JSON.stringify({ alert_id: alertId, mode }),
       });
-      await res.body?.cancel();
-      return { ok: res.ok };
+      // The worker's answer says whether a device accepted the reminder; a body that does
+      // not parse counts as not reminded.
+      if (!res.ok) {
+        await res.body?.cancel();
+        return { ok: false, reminded: false };
+      }
+      const answer = (await res.json().catch(() => null)) as { reminded?: unknown } | null;
+      return { ok: true, reminded: answer?.reminded === true };
     },
     now: Date.now,
     logError: console.error,
   });
   if (outcome.retried || outcome.reminded || outcome.failedCalls || outcome.deferred) {
     console.log('Operator page sweep:', JSON.stringify(outcome));
+  }
+}
+
+/** MYK9-2402: page the owner when ringside conflicts are over threshold during a live show,
+ * once per show day (the owner resolves it by hand). Every run (continuous too). Never throws. */
+async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
+  const outcome = await runRingsideConflictAlert(checks, {
+    liveShowDateToday: async () => {
+      // Trials dated within a day either side of today (UTC) cover every time zone's
+      // "today"; anyLiveTrialToday then settles it in each trial's own zone and status.
+      // shows.status is never in_progress, so the trial is the signal.
+      const day = 86_400_000;
+      const now = Date.now();
+      const lo = new Date(now - day).toISOString().slice(0, 10);
+      const hi = new Date(now + day).toISOString().slice(0, 10);
+      return liveTrialDateToday(
+        (from, to) =>
+          supabase
+            .from('trials')
+            .select('id, date, timezone, status, shows!inner(id)')
+            .is('deleted_at', null)
+            .gte('date', lo)
+            .lte('date', hi)
+            .in('status', ['upcoming', 'in_progress'])
+            .is('shows.deleted_at', null)
+            .not('shows.status', 'in', '(draft,cancelled,completed)')
+            .order('id', { ascending: true })
+            .range(from, to),
+        now
+      );
+    },
+    alertExists: async (source, dedupeKey) => {
+      // Any row for this show day, resolved or not: a manual Resolve must not re-page.
+      const { count, error } = await supabase
+        .from('operator_alerts')
+        .select('id', { count: 'exact', head: true })
+        .eq('source', source)
+        .eq('dedupe_key', dedupeKey);
+      return error ? { error: error.message } : (count ?? 0) > 0;
+    },
+    raiseAlert: async (subject, html, opts) => {
+      const { insertOutcome } = await alertAdmin(subject, html, opts);
+      return { insertOutcome };
+    },
+  });
+  if (outcome.status === 'error') console.error('Ringside conflict page failed:', outcome.message);
+  else if (outcome.status === 'raised') {
+    console.log('Ringside conflict page:', outcome.status);
   }
 }
 
@@ -257,6 +303,7 @@ async function runHealthSnapshot(
     { data: classResultsPush, error: classResultsPushError },
     platformSettingsRows,
     { data: stripeReconciliation, error: stripeReconciliationError },
+    { data: payoutRun, error: payoutRunError },
   ] = await Promise.all([
     supabase.rpc('system_health_probe', {
       p_include_expensive: mode === 'full',
@@ -274,6 +321,8 @@ async function runHealthSnapshot(
     ),
     // MYK9-1957: the nightly Stripe check's stored result. One row, every run.
     supabase.rpc('stripe_reconciliation_last_result'),
+    // MYK9-2845: the payout run's own start/finish record. One row, every run.
+    supabase.rpc('payout_run_last_result'),
   ]);
 
   const source = runToken ? `${DEFAULT_SOURCE}:manual:${runToken}` : DEFAULT_SOURCE;
@@ -317,6 +366,7 @@ async function runHealthSnapshot(
       stripe_reconciliation: stripeReconciliationError
         ? { error: stripeReconciliationError.message }
         : stripeReconciliation,
+      payout_run: payoutRunError ? { error: payoutRunError.message } : payoutRun,
     },
     {
       now: Date.now(),
@@ -329,6 +379,7 @@ async function runHealthSnapshot(
     }
   );
   await insertSnapshot(snapshot, mode);
+  await runRingsideConflictPage(snapshot.checks);
   if (mode === 'full') await runScaleLimits();
 
   console.log(
@@ -351,7 +402,7 @@ Deno.serve(async req => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
-  if (!(await secretMatches(req.headers.get('x-function-secret')))) {
+  if (!(await secretMatches(req.headers.get('x-function-secret'), cronSecret))) {
     return new Response('Forbidden', { status: 403 });
   }
 

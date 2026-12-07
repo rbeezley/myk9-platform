@@ -12,6 +12,7 @@ function renderJudge(judgeName: string | null, assignedJudgeId: string | null) {
       classLabel="Container Novice"
       judgeName={judgeName}
       assignedJudgeId={assignedJudgeId}
+      selectedJudgeId={assignedJudgeId}
       availableJudges={[]}
       judgeListStatus="ready"
       lockReason="Locked once the class starts."

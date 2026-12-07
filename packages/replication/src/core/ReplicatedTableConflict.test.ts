@@ -4,7 +4,6 @@ import {
   applyConflictSnapshot,
   buildRemoteReplacementRow,
   clearConflictSnapshot,
-  getConflictSnapshots,
 } from './ReplicatedTableConflict';
 
 interface TestEntity {
@@ -147,16 +146,5 @@ describe('ReplicatedTable conflict row helpers', () => {
       isDirty: false,
       syncStatus: 'synced',
     });
-  });
-
-  it('returns only persisted conflict snapshots', () => {
-    const conflict = snapshot({ rowId: 'entry-1' });
-    const rows = [
-      row({ id: 'entry-1', syncStatus: 'conflict', conflict }),
-      row({ id: 'entry-2', syncStatus: 'pending', conflict: snapshot({ rowId: 'entry-2' }) }),
-      row({ id: 'entry-3', syncStatus: 'conflict', conflict: undefined }),
-    ];
-
-    expect(getConflictSnapshots(rows)).toEqual([conflict]);
   });
 });

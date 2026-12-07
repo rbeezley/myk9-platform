@@ -17,6 +17,10 @@ import {
 //   scoring completed, check-in completed (all -> scored), check-in in-ring,
 //   is_in_ring (-> in the ring), pulled and non-runnable lifecycle states
 //   (-> pulled). A leftover ring_entry_time alone is not in the ring (MYK9-1889).
+//   A Pending (not yet approved) entry is not in line either (MYK9-2391): it is
+//   in none of the three lists, so neither a preset nor a hand move gives it a
+//   new number (MYK9-2783). It keeps the run number it holds, which counts
+//   toward `baseRunOrder` like any other dog that is not renumbered.
 //
 // Dogs that ran or are in the ring are shown read-only and their run_order is
 // NEVER written. A write renumbers the waiting dogs only, consecutively from
@@ -35,6 +39,8 @@ export interface PlacementInput {
   /** Queue status: 'pulled', 'in-ring', or any other check-in state. */
   status?: string | undefined;
   inRing: boolean;
+  /** Not yet approved (Pending, MYK9-2391): never waiting, never renumbered. */
+  awaitingApproval: boolean;
   /**
    * The dog was pulled on the day (check-in 'pulled'). Display only: `status`
    * is the queue's exclusion axis and also reads 'pulled' for scored dogs.
@@ -53,7 +59,7 @@ export interface RunOrderPlacementModel {
   /** Dogs still to run, in the order the run queue serves them. */
   waiting: PlacementRow[];
   inRing: PlacementRow[];
-  /** On the run list but not waiting and not in the ring: ran, or pulled. */
+  /** On the run list but not waiting, not in the ring and not Pending: ran, or pulled. */
   finished: PlacementRow[];
   /** Highest run_order held by any dog that is not waiting, or 0. */
   baseRunOrder: number;
@@ -75,10 +81,13 @@ function toQueueRow(input: PlacementInput): QueueRow {
   return {
     id: input.id,
     armband: Number.isNaN(armband) ? null : armband,
+    // The issued label orders the queue, so 12A sorts beside 12 as Show Desk shows it (MYK9-2630).
+    armbandLabel: input.armband ?? null,
     exhibitorOrder: input.runOrder,
     isScored: input.isScored,
     status: input.status,
     inRing: input.inRing,
+    awaitingApproval: input.awaitingApproval,
     input,
   };
 }
@@ -106,7 +115,7 @@ export function buildRunOrderPlacementModel(
       .sort(compareByRunOrder)
       .map(toRow),
     finished: queue
-      .filter(row => !isInQueue(row))
+      .filter(row => !isInQueue(row) && !row.awaitingApproval)
       .sort(compareByRunOrder)
       .map(toRow),
     baseRunOrder,

@@ -4,7 +4,7 @@
  *
  * TWO strips live here, for two different audiences:
  * - `buildShowDetailTabDefs` — the public / exhibitor `?tab=` strip.
- * - `buildShowManagementTabDefs` — the manager's ONE row of six tabs, each of
+ * - `buildShowManagementTabDefs` — the manager's ONE row of tabs, each of
  *   which is a real page (MYK9-630 phase 2). A manager has no `?tab=` strip at
  *   all, so the manager-only Entries and Show Map tabs are gone from the first
  *   builder. Phase 3 removed the last of them: club admins are managers now,
@@ -17,17 +17,14 @@
  * `view_public_entry_results` so unreleased placements never arrive (MYK9-419).
  */
 
-import {
-  LayoutDashboard,
-  Trophy,
-  ListChecks,
-  ClipboardList,
-  Medal,
-  FileText,
-  Info,
-} from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Medal, FileText, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
+import {
+  EXHIBITOR_SHOW_TABS,
+  MANAGER_SHOW_TABS,
+  type ExhibitorTabId,
+  type ShowTabId,
+} from '@/routes/showManagementSections';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import type { ClassResult } from '@/hooks/queries/useShowResults';
 
@@ -64,10 +61,24 @@ const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
   about: Info,
 };
 
+const EXHIBITOR_TAB_ICONS: Record<ExhibitorTabId, LucideIcon> = {
+  'my-entries': ClipboardList,
+  results: Medal,
+  details: Info,
+};
+
+/**
+ * The exhibitor's `?tab=` ids a viewer may open, from the one audience-annotated
+ * tab list (`SHOW_TABS`). `useUrlTab` falls back to the default for any other.
+ */
+export function allowedExhibitorTabIds(isAuthenticated: boolean): ExhibitorTabId[] {
+  return EXHIBITOR_SHOW_TABS.filter(tab => isAuthenticated || !tab.requiresSignIn).map(
+    tab => tab.id
+  );
+}
+
 export interface ShowDetailTabDefsInput {
   isAuthenticated: boolean;
-  trialCount: number;
-  classCount: number;
   submittedEntryHistoryCount: number;
   submittedEntryProjectionIsReady: boolean;
   /** `undefined` while the results read is unresolved — the badge is omitted. */
@@ -75,29 +86,27 @@ export interface ShowDetailTabDefsInput {
 }
 
 export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTabDef[] {
-  return [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'trials', label: 'Trials', icon: Trophy, count: input.trialCount },
-    ...(input.isAuthenticated
-      ? [
-          {
-            id: 'my-entries',
-            label: 'My Entries',
-            icon: ClipboardList,
+  return EXHIBITOR_SHOW_TABS.filter(tab => input.isAuthenticated || !tab.requiresSignIn).map(
+    (tab): PrimaryTabDef => {
+      const base = { id: tab.id, label: tab.label, icon: EXHIBITOR_TAB_ICONS[tab.id] };
+      switch (tab.id) {
+        case 'my-entries':
+          return {
+            ...base,
             ...(input.submittedEntryProjectionIsReady
               ? { count: input.submittedEntryHistoryCount }
               : {}),
-          },
-        ]
-      : []),
-    { id: 'classes', label: 'Classes', icon: ListChecks, count: input.classCount },
-    {
-      id: 'results',
-      label: 'Results',
-      icon: Medal,
-      ...(input.resultsCount === undefined ? {} : { count: input.resultsCount }),
-    },
-  ];
+          };
+        case 'results':
+          return {
+            ...base,
+            ...(input.resultsCount === undefined ? {} : { count: input.resultsCount }),
+          };
+        default:
+          return base;
+      }
+    }
+  );
 }
 
 export interface ShowManagementTabDefsInput {
@@ -110,14 +119,14 @@ export interface ShowManagementTabDefsInput {
 }
 
 /**
- * The secretary's six tabs. Badges keep the sources they had: Entries counts
+ * The secretary's tabs. Badges keep the sources they had: Entries counts
  * the manager entry read the page already performed (so the badge and the body
  * below it cannot disagree — MYK9-630 AC3), Results counts released result
  * groups. Setup carries no badge: it absorbs three views with three different
  * counts, and those counts live on its own segmented control.
  */
 export function buildShowManagementTabDefs(input: ShowManagementTabDefsInput): PrimaryTabDef[] {
-  return SHOW_TABS.map(tab => {
+  return MANAGER_SHOW_TABS.map(tab => {
     if (tab.id === 'entries') {
       return {
         id: tab.id,

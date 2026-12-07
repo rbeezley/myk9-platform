@@ -338,32 +338,6 @@ vi.mock('@/components/common/PageShell', () => ({
 vi.mock('@/components/common/PageHeader', () => ({
   PageHeader: () => <div data-testid="page-header" />,
 }));
-vi.mock('@/components/common/DetailHero', () => ({
-  DetailHero: ({
-    name,
-    headerActions,
-    primaryAction,
-    secondaryActions,
-    closedMessage,
-    footer,
-  }: {
-    name: string;
-    headerActions?: React.ReactNode;
-    primaryAction?: { label: string; onClick: () => void };
-    secondaryActions?: React.ReactNode;
-    closedMessage?: string;
-    footer?: React.ReactNode;
-  }) => (
-    <div data-testid="detail-hero">
-      {name}
-      {closedMessage && <div>{closedMessage}</div>}
-      <div data-testid="hero-header-actions">{headerActions}</div>
-      {primaryAction && <button data-testid="hero-action">{primaryAction.label}</button>}
-      <div data-testid="hero-secondary-actions">{secondaryActions}</div>
-      <div data-testid="hero-footer">{footer}</div>
-    </div>
-  ),
-}));
 vi.mock('@/components/common/NotFoundState', () => ({
   NotFoundState: () => <div data-testid="not-found">Show Not Found</div>,
 }));
@@ -525,23 +499,41 @@ describe('ShowDetailsPage', () => {
     showEditPanelMock.impl = () => null;
   });
 
-  it('renders DetailHero with show name', () => {
+  it('renders the show header with the show name', () => {
     seedOwnedEntry();
     renderPage();
     expect(screen.getByText('Bluegrass Classic')).toBeInTheDocument();
   });
 
-  it('renders exhibitor tabs: Overview, Trials, My Entries, Classes, Results', () => {
+  it('renders exhibitor tabs: My Entries, Results, Details', () => {
     seedOwnedEntry();
     renderPage();
-    expect(screen.getByRole('tab', { name: /Overview/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Trials/ })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
+    ).toEqual(['My Entries', 'Results', 'Details']);
+    expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Trials/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Classes/ })).toBeNull();
     expect(screen.getByRole('tab', { name: /My Entries/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Classes/ })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /My Stats/ })).toBeNull();
     expect(screen.getByRole('tab', { name: /Results/ })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Show Map/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: /^Entry Forms$/ })).toBeNull();
+  });
+
+  it.each([
+    ['overview', '?tab=details'],
+    ['trials', '?tab=details#trials'],
+    ['classes', '?tab=details#classes'],
+  ])('sends a retired exhibitor ?tab=%s link to Details', async (retired, landed) => {
+    // jsdom has no scrollIntoView; Details scrolls to `#trials` / `#classes`.
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    seedOwnedEntry();
+    renderPage('show-1', '', `?tab=${retired}`);
+    await waitFor(() =>
+      expect(screen.getByTestId('page-location')).toHaveTextContent(`/shows/show-1${landed}`)
+    );
+    expect(screen.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('defaults to My Entries tab when user has entries', () => {
@@ -554,7 +546,7 @@ describe('ShowDetailsPage', () => {
   it('holds the exhibitor tabs while entry defaulting is loading', () => {
     mockShowEntriesLoading = true;
     renderPage();
-    expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Details/ })).toBeNull();
     expect(document.querySelector('[class*="animate-pulse"]')).toBeInTheDocument();
   });
 
@@ -609,6 +601,28 @@ describe('ShowDetailsPage', () => {
         class_id: 'class-1',
         entry_status: 'confirmed',
         dog: { owner: { id: 'person-1' } },
+      },
+    ];
+
+    renderPage();
+
+    expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('1');
+    expect(screen.queryByTestId('monogram-landing')).toBeNull();
+  });
+
+  it('keeps My Entries on a cold offline boot, where only the device-cached person id is known', () => {
+    // The people lookup behind `databaseUserId` is network-only; offline it never answers, but
+    // the cached pairing (`personId`) does. Keying ownership on the lookup alone dropped an
+    // exhibitor with a full replica onto the public landing (MYK9-2819).
+    mockAuthContext.userWithRoles = { scopes: [] };
+    mockDogs = [{ id: 'dog-1', ownerId: 'person-1' }];
+    mockShowEntries = [
+      {
+        id: 'entry-1',
+        show_id: 'show-1',
+        dog_id: 'dog-1',
+        class_id: 'class-1',
+        entry_status: 'confirmed',
       },
     ];
 
@@ -761,7 +775,7 @@ describe('ShowDetailsPage', () => {
     // A management URL is the one place a guest meets the tabbed body (the
     // route then sends them back); the server returns this show no classes.
     renderPage('show-1', '/entries');
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
   });
 
@@ -798,7 +812,7 @@ describe('ShowDetailsPage', () => {
       'trial-stale': [{ id: 'class-stale', element: 'Container', level: 'Novice' }],
     };
     renderPage('show-1', '/entries');
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
   });
 
@@ -836,7 +850,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.getByTestId('monogram-landing')).toBeInTheDocument();
-    expect(screen.queryByTestId('detail-hero')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('show-header')).not.toBeInTheDocument();
   });
 
   it('surfaces a "See classes" deep-link in the hero when the show has classes (UX-P2-04)', () => {
@@ -854,7 +868,7 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    const secondary = screen.getByTestId('hero-secondary-actions');
+    const secondary = screen.getByTestId('show-header');
     expect(within(secondary).getByRole('button', { name: /see classes/i })).toBeInTheDocument();
     // Still alongside the primary entry action — the deep-link is additive.
     expect(within(secondary).getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
@@ -946,10 +960,10 @@ describe('ShowDetailsPage', () => {
 
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
-    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Results', 'Submit Results']) {
+    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Finish', 'Submit Results']) {
       expect(screen.queryByRole('link', { name: label })).toBeNull();
     }
   });
@@ -1051,10 +1065,12 @@ describe('ShowDetailsPage', () => {
     expect(await screen.findAllByText("Couldn't load entry counts.")).toHaveLength(1);
     // The Entries tab carries the one-line header, not the hero with its quick-info cards; with the
     // counts unavailable it names no count at all, so there is no false zero either.
-    expect(screen.queryByTestId('hero-footer')).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+ entr(y|ies)$/)).not.toBeInTheDocument();
     expect(screen.queryByText('Total Entries0')).not.toBeInTheDocument();
     expect(screen.queryByTestId('show-map-tab')).not.toBeInTheDocument();
+    // The exhibitor's fee strip (QuickInfoCards) never shows on the secretary's Entry Forms page.
+    expect(screen.queryByText('Payment Methods')).not.toBeInTheDocument();
+    expect(screen.queryByText('Entry Fee')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^Entry Forms$/ })).toBeInTheDocument();
   });
 
@@ -1140,7 +1156,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.queryByTestId('headline-landing')).toBeNull();
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
   });
 
   it('renders the tabbed UI for an authenticated exhibitor with entries on a default-style show', () => {
@@ -1154,7 +1170,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.queryByTestId('monogram-landing')).toBeNull();
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
   });
 
   it('leaves the saved toast to the edit panel so a save confirms once', async () => {
@@ -1439,7 +1455,7 @@ describe('ShowDetailsPage', () => {
     it('gets the five-tab management strip, like a secretary', () => {
       renderPage();
 
-      for (const label of [/^Show Desk/, /^Entry Forms/, /^Results/, /^Reports/, /^Details/]) {
+      for (const label of [/^Show Desk/, /^Entry Forms/, /^Finish/, /^Reports/, /^Details/]) {
         expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
       }
     });
@@ -1477,7 +1493,7 @@ describe('ShowDetailsPage', () => {
       // this fixture has no entries, the audience resolves to 'public', no tab
       // strip is built, and a bare absence check stays green while the rule it
       // guards is broken (REV-2341 lens P, P6).
-      expect(screen.getByRole('tab', { name: /^Results/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Finish/ })).toBeInTheDocument();
 
       expect(screen.queryByRole('tab', { name: /^My Entries/ })).toBeNull();
       expect(screen.queryByRole('tab', { name: /^Trials/ })).toBeNull();
@@ -1672,7 +1688,7 @@ describe('ShowDetailsPage', () => {
       ];
 
       try {
-        renderPage('show-1', '', '?tab=classes');
+        renderPage('show-1', '', '?tab=details');
 
         await screen.findAllByText('Exterior');
         const row = document.querySelector<HTMLElement>('tr[data-row-id="class-ext"]');

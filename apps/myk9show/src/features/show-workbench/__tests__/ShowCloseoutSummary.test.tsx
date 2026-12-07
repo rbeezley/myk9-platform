@@ -29,7 +29,7 @@ describe('summarizeCloseoutStatus', () => {
         hasEntries: true,
         incidents: { state: 'ready', reportableCount: 2 },
       })
-    ).toEqual({ label: '1 pulled · 1 review · 2 reportable', color: 'amber' });
+    ).toEqual({ label: '1 pulled · 1 refund review · 2 reportable', color: 'amber' });
   });
 
   it('reports an unconfirmed incident load as amber', () => {
@@ -66,6 +66,24 @@ describe('summarizeCloseoutStatus', () => {
         incidents: { state: 'ready', reportableCount: 0 },
       })
     ).toEqual({ label: 'Ready to close', color: 'stone' });
+  });
+
+  it('is not "Ready to close" while the close card lists lines still open (MYK9-1945)', () => {
+    const clean = {
+      reconNeedsReview: false,
+      removals: { pulled: 0, withdrawn: 0, removed: 0, absent: 0 },
+      refundReviewCount: 0,
+      hasEntries: true,
+      incidents: { state: 'ready', reportableCount: 0 },
+    } as const;
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 2 })).toEqual({
+      label: '2 things to check below',
+      color: 'amber',
+    });
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 1 }).label).toBe(
+      '1 thing to check below'
+    );
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 0 }).label).toBe('Ready to close');
   });
 
   it('signals nothing to reconcile when there are no entries', () => {
@@ -132,7 +150,9 @@ describe('ShowCloseoutSummary', () => {
 
     expect(screen.getByRole('heading', { name: 'Before you close the show' })).toBeInTheDocument();
     // The reconciliation half alone drives the rolled-up chip here (no incidents).
-    expect(await screen.findByText('1 pulled · 1 review')).toBeInTheDocument();
+    expect(
+      await screen.findByText('1 waiting for review · 1 pulled · 1 refund review')
+    ).toBeInTheDocument();
     const payments = screen.getByRole('group', { name: 'Payments received during the show' });
     expect(await within(payments).findByText('1 payment during the show')).toBeInTheDocument();
     expect(
@@ -141,7 +161,7 @@ describe('ShowCloseoutSummary', () => {
     expect(mockListShowPayments).toHaveBeenCalledWith('show-1');
     expect(within(payments).getByText('$35.00')).toBeInTheDocument();
     expect(
-      within(screen.getByRole('group', { name: 'Pulled or withdrawn entries' })).getByText('1')
+      within(screen.getByRole('group', { name: 'Entries not running' })).getByText('1')
     ).toBeInTheDocument();
     expect(
       within(screen.getByRole('group', { name: 'Manual refund review' })).getByText(
@@ -183,7 +203,7 @@ describe('ShowCloseoutSummary', () => {
       '/shows/show-1/entries?tab=exceptions&exception=check-in'
     );
     expect(
-      within(screen.getByRole('group', { name: 'Pulled or withdrawn entries' })).getByText('0')
+      within(screen.getByRole('group', { name: 'Entries not running' })).getByText('0')
     ).toBeInTheDocument();
     expect(
       within(screen.getByRole('group', { name: 'Manual refund review' })).getByText('0')

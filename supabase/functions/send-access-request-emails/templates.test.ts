@@ -23,6 +23,7 @@ function record(overrides: Partial<AccessRequestRecord> = {}): AccessRequestReco
     requesterNote: null,
     reviewerNote: null,
     clubCreatedOnRequest: true,
+    clubDeleted: false,
     ...overrides,
   };
 }
@@ -185,6 +186,43 @@ describe('decisionEmail', () => {
 
     expect(newClub.html).toContain('contact myK9Show support');
     expect(club.html).toContain('did not include a reason');
+  });
+
+  it('says the club was removed and access ended when the decline deleted it', () => {
+    const email = decisionEmail(
+      record({ status: 'denied', reviewerNote: 'fake club', clubDeleted: true }),
+      'denied',
+      SITE
+    );
+
+    expect(email.html).toContain('has been removed from myK9Show');
+    expect(email.html).toContain('your access to it has ended');
+    expect(email.html).not.toContain('Nothing else on your account has changed');
+  });
+
+  it('says the club is kept but cannot publish when the decline kept it', () => {
+    const email = decisionEmail(record({ status: 'denied' }), 'denied', SITE);
+
+    expect(email.html).toContain('The club is still on your account');
+    expect(email.html).toContain('cannot publish shows');
+    expect(email.html).not.toContain('has been removed');
+    expect(email.html).not.toContain('Nothing else on your account has changed');
+  });
+
+  it('keeps the plain line for requests that never made a club', () => {
+    const legacy = decisionEmail(
+      record({ status: 'denied', clubCreatedOnRequest: false }),
+      'denied',
+      SITE
+    );
+    const membership = decisionEmail(
+      record({ kind: 'membership', clubId: 'club-1', status: 'denied' }),
+      'denied',
+      SITE
+    );
+
+    expect(legacy.html).toContain('Nothing else on your account has changed');
+    expect(membership.html).toContain('Nothing else on your account has changed');
   });
 
   it('includes a note on an approval too', () => {

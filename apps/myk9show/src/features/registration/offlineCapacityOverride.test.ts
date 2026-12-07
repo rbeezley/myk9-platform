@@ -35,6 +35,20 @@ describe('calculateOfflineCapacityOverrides', () => {
     expect(overrides['dog-1|class-1']).toBe(true);
   });
 
+  // MYK9-2846: a waitlisted entry keeps its spot, offline as on the server.
+  it('counts a waitlisted entry as holding its spot', () => {
+    const overrides = calculateOfflineCapacityOverrides({
+      selections: [{ key: 'dog-1|class-1', classId: 'class-1' }],
+      classes: [{ ...classes[0], maxEntries: 1 }],
+      trials,
+      assignments: [],
+      entries: [{ classId: 'class-1', entryStatus: 'waitlisted' }],
+      defaultJudgeDayCapacity: 125,
+    });
+
+    expect(overrides['dog-1|class-1']).toBe(true);
+  });
+
   it('marks a class with room overridden when its shared judge-day is full', () => {
     const overrides = calculateOfflineCapacityOverrides({
       selections: [{ key: 'dog-1|class-1', classId: 'class-1' }],

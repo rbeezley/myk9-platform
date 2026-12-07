@@ -1,9 +1,11 @@
+import { withClassRefundAttribution } from '@/features/payments/classRefundAttribution';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { logger } from '@/services/LoggingService';
 import { getSecretaryShows, getShowById } from '@/services/database/shows';
+import { listClassRefundEntryIds } from '@/services/database/show-payments';
 import {
   getEntriesForShow,
   SECRETARY_ENTRIES_READ_ERROR,
@@ -282,7 +284,11 @@ interface EntryManagementShowRow {
  * Custom hook for managing entry data loading
  * Extracted from EntryManagementPage.tsx as part of DEBT-002 refactoring
  */
-export function useEntryManagementData(initialShowId?: string): UseEntryManagementDataReturn {
+export function useEntryManagementData(
+  initialShowId?: string,
+  /** False for a card that reads a show in the background: it must not become the Entries page's remembered show. */
+  { rememberShow = true }: { rememberShow?: boolean } = {}
+): UseEntryManagementDataReturn {
   const { user, hasRole } = useAuthContext();
   const { status: syncStatus, triggerSync } = useReplicationSync();
   const entriesSyncStatusRef = useRef(syncStatus.tablesStatus.entries);
@@ -393,15 +399,25 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
       // MYK9-639: resolve each run's money root ONCE, here, so every predicate,
       // badge, gate and total downstream reads the fee and payment the exhibitor
       // actually made rather than the money-neutral row a move-up created.
-      const transformedEntries: EntryManagementEntry[] = withEntryManagementMoneyRoots(
-        ((data || []) as SecretaryEntry[]).map(entry =>
-          mapSecretaryEntryToEntryManagementEntry(
-            entry,
-            entryCloseDate,
-            entryCloseTime,
-            entryWindowTimeZone
+      // MYK9-2806: which classes a one-class desk refund named. Online, like the form money it
+      // sits beside; unread, a class refund shows as refunded on its form, which is still true.
+      const classRefundedIds = await listClassRefundEntryIds(showId).catch((err: unknown) => {
+        logger.warn('Could not read class refunds', 'secretary', {}, err as Error);
+        return new Set<string>();
+      });
+      if (superseded()) return;
+      const transformedEntries: EntryManagementEntry[] = withClassRefundAttribution(
+        withEntryManagementMoneyRoots(
+          ((data || []) as SecretaryEntry[]).map(entry =>
+            mapSecretaryEntryToEntryManagementEntry(
+              entry,
+              entryCloseDate,
+              entryCloseTime,
+              entryWindowTimeZone
+            )
           )
-        )
+        ),
+        classRefundedIds
       );
 
       setEntries(transformedEntries);
@@ -498,10 +514,10 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
 
   // Persist selection to localStorage so sidebar navigation remembers it
   useEffect(() => {
-    if (selectedShowId) {
+    if (rememberShow && selectedShowId) {
       localStorage.setItem(LAST_SHOW_KEY, selectedShowId);
     }
-  }, [selectedShowId]);
+  }, [rememberShow, selectedShowId]);
 
   // Load entries when show changes
   useEffect(() => {

@@ -94,7 +94,7 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
    * the edit panel's footer. It also carries Add classes, High in Trial (AKC awards it) and the
    * registry's Trial report, from `registryId`, so the heading keeps only the menu (MYK9-1727).
    */
-  // Memoized on what it renders: TrialsTab's table builds its actions column from this, and a
+  // Memoized on what it renders: the show home's trial headings build their actions from this, and a
   // new function each render replaced the column and closed an open menu on any parent render
   // (Codex review of #2691).
   const actionLocked = hydratingTrialId !== null || pendingTrialAction !== null;

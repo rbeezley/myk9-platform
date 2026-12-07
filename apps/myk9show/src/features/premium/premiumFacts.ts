@@ -13,6 +13,10 @@
 import { stripPlaceholderNarrative } from './premiumNarratives';
 import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
+import {
+  publicClubName,
+  VENUE_TO_BE_ANNOUNCED,
+} from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 import {
   buildCommitteeFacts,
@@ -134,7 +138,8 @@ export const PREMIUM_FACT_CATALOG: readonly PremiumFactDefinition[] = [
     requiredBy: ['AKC'],
   },
   // MYK9-2045: the club's Officers list (Club admin > Officers), the one list the premium prints.
-  { id: 'officers', label: 'Club officers', source: 'club', requiredBy: [] },
+  // MYK9-2576: AKC Ch. 3 §15 lists "the officers of the event-giving club", so the checklist asks.
+  { id: 'officers', label: 'Club officers', source: 'club', requiredBy: ['AKC'] },
   // MYK9-2064: the club's Event Committee (Club admin > Officers > Committee), which a show may
   // change for itself. AKC needs at least five names; MYK9-2053's checklist reads minimumBy.
   {
@@ -420,9 +425,9 @@ export function buildPremiumFacts(
     showName: show.name,
     dateRange,
     clubName: club.name,
-    club: club.name ?? 'Host Club',
-    monogram: buildMonogram(club.name ?? 'Host Club'),
-    venue: (show.venue ?? '').trim(),
+    club: publicClubName(club),
+    monogram: buildMonogram(club.name?.trim() || show.name),
+    venue: show.venue?.trim() || VENUE_TO_BE_ANNOUNCED,
     startDate: show.startDate,
     fees: {
       preEntry: show.preEntryFee,

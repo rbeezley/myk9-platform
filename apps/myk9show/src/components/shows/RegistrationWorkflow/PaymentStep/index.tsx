@@ -8,7 +8,6 @@ import { NO_ENTRY_FEE_MESSAGE, parseJuniorHandlerFee } from './utils';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { PaymentMethodSelector } from './PaymentMethodSelector';
 import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
-import { SecretaryPaymentManagement } from './SecretaryPaymentManagement';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import type { PaymentStepProps } from './types';
@@ -16,7 +15,7 @@ import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
 
 /**
  * Top-level PaymentStep component that composes the sub-components for
- * registration fee summary, payment method selection, secretary management, and payment summary.
+ * registration fee summary, payment method selection, and payment summary.
  */
 export const PaymentStep: React.FC<PaymentStepProps> = ({
   selectedDogs,
@@ -222,6 +221,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
           allowDeskPayment={canRecordDeskPayment}
+          show={show}
           formHeldCents={formHeldCents}
         />
       ) : waitlistOnly ? null : (
@@ -237,6 +237,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
           allowDeskPayment={canRecordDeskPayment}
+          show={show}
         />
       )}
 
@@ -248,16 +249,6 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           dogs={selectedDogs.flatMap(dogId => dogs.filter(dog => dog.id === dogId))}
           declaration={juniorDeclaration}
           organization={show?.organization}
-        />
-      )}
-
-      {/* Secretary desk actions. No money on it, so it needs no resolved zone;
-          its paid and free shortcuts call the list's own handler (MYK9-1822). */}
-      {canUseDeskPaymentActions && !staffWorkflow && !waitlistOnly && (
-        <SecretaryPaymentManagement
-          paymentMethod={effectivePaymentMethod}
-          onPaymentMethodChange={handlePaymentMethodSelect}
-          allowDeskPayment={canRecordDeskPayment}
         />
       )}
 

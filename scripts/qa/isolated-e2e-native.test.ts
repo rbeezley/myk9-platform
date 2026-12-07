@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,6 +18,9 @@ import {
   stackDestroyArgs,
 } from './isolated-e2e-native';
 import { localSupabaseEnvironmentFromStatus } from './isolated-e2e-lifecycle';
+
+/** Real `supabase stack destroy --help` output, captured from CLI 3.2.0 and 3.4.0. */
+const FIXTURES = join(import.meta.dirname, 'fixtures', 'supabase-cli');
 
 const local = {
   apiUrl: 'http://127.0.0.1:54321',
@@ -56,11 +59,23 @@ describe('native stack commands', () => {
     ]);
   });
 
-  it('destroys by a 12 character id prefix', () => {
-    expect(stackDestroyArgs('a'.repeat(64))).toEqual([
+  it('destroys by id prefix with --stack-id on a CLI that offers it (3.2 and older)', () => {
+    const help = readFileSync(join(FIXTURES, 'stack-destroy-help-3.2.0.txt'), 'utf8');
+    expect(stackDestroyArgs('a'.repeat(64), help)).toEqual([
       'stack',
       'destroy',
       '--stack-id',
+      'a'.repeat(12),
+      '--yes',
+    ]);
+  });
+
+  it('destroys by id prefix with --stack on a CLI without --stack-id (3.3 and newer)', () => {
+    const help = readFileSync(join(FIXTURES, 'stack-destroy-help-3.4.0.txt'), 'utf8');
+    expect(stackDestroyArgs('a'.repeat(64), help)).toEqual([
+      'stack',
+      'destroy',
+      '--stack',
       'a'.repeat(12),
       '--yes',
     ]);

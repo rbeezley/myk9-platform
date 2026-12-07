@@ -132,10 +132,10 @@ describe('cartStore.createCart', () => {
       show_id: SHOW_ID,
       exhibitor_id: EXHIBITOR_ID,
       status: 'active',
-      subtotal_cents: 0,
-      platform_fee_cents: 0,
-      total_cents: 0,
     });
+    // MYK9-2340: a new cart carries no totals; the database owns them.
+    expect(insert?.insertPayload).not.toHaveProperty('subtotal_cents');
+    expect(insert?.insertPayload).not.toHaveProperty('total_cents');
     // The hold is a real future timestamp, not an inherited or absent one.
     const expiresAt = new Date(insert?.insertPayload?.expires_at as string).getTime();
     expect(expiresAt).toBeGreaterThan(before);

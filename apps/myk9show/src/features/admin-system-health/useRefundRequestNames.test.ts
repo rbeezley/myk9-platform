@@ -42,6 +42,7 @@ function request(overrides: Partial<RefundRequest>): RefundRequest {
     showId: 'show-1',
     cartId: null,
     paymentLinkId: null,
+    subscriptionId: null,
     ...overrides,
   };
 }

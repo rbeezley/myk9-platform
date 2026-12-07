@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { registrationToEntries } from './registrationToEntries';
 
 describe('registrationToEntries', () => {
+  const run = (handler: { handlerId: string; handlerName: string; isOwner: boolean }) =>
+    registrationToEntries(
+      'show-1',
+      [{ dogId: 'dog-1', trialId: 'trial-1', selectedClasses: [{ classId: 'class-1' }] }],
+      { 'dog-1|class-1': handler },
+      [{ id: 'class-1', entryFee: 25 }]
+    )[0]?.registrationData;
+
+  it('never forwards the Owner placeholder as a handler name, and keeps the id', () => {
+    const data = run({ handlerId: 'owner-1', handlerName: 'Owner', isOwner: true });
+    expect(data?.handler).toBe('');
+    expect(data?.handlerId).toBe('owner-1');
+  });
+
+  it('passes a typed real name through', () => {
+    expect(run({ handlerId: 'owner-1', handlerName: ' Pat Real ', isOwner: true })?.handler).toBe(
+      'Pat Real'
+    );
+  });
+
   it('preserves handler id and display name for on-behalf entries', () => {
     const entries = registrationToEntries(
       'show-1',

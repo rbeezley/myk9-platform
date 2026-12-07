@@ -29,6 +29,28 @@ export async function updateReplicatedCheckInStatus(
   });
 }
 
+/** What the replica holds for one entry right now, for deciding whether a status may still change. */
+export interface StoredCheckInFacts {
+  checkInStatus: CheckInStatus;
+  entryStatus: string | null | undefined;
+  isScored: boolean | null | undefined;
+}
+
+/**
+ * The replicated entry's check-in status and the facts the Check-in desk's rule reads, or null when
+ * the row is not in the replica. Read at the moment of an Undo so it never acts on a screen that
+ * has not caught up (MYK9-2829).
+ */
+export async function readStoredCheckInFacts(entryId: string): Promise<StoredCheckInFacts | null> {
+  const entry = await replicatedEntriesTable.getEntryById(entryId);
+  if (!entry) return null;
+  return {
+    checkInStatus: (entry.checkInStatus ?? entry.check_in_status ?? 'no-status') as CheckInStatus,
+    entryStatus: entry.entryStatus ?? entry.entry_status,
+    isScored: entry.isScored ?? entry.is_scored,
+  };
+}
+
 /** What a write expects to replace; the RPC refuses it when the row has moved on (MYK9-1911). */
 export interface ExpectedCheckIn {
   status: CheckInStatus;

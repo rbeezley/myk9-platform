@@ -34,6 +34,20 @@ describe('hasLocalEntryForShowToday', () => {
     expect(run()).toBe(true);
   });
 
+  // MYK9-2841: shows.start_date and end_date are timestamptz, so the replica holds a full
+  // timestamp, and the show-local date "2026-10-22" sorts BEFORE "2026-10-22T00:00:00+00:00".
+  it('admits on the first and the last day when the dates are stored as timestamps (MYK9-2841)', () => {
+    const show = {
+      ...SHOW,
+      startDate: '2026-10-22T00:00:00+00:00',
+      endDate: '2026-10-24T00:00:00+00:00',
+    };
+    expect(run({ show, now: new Date('2026-10-22T12:00:00Z') })).toBe(true);
+    expect(run({ show, now: new Date('2026-10-24T12:00:00Z') })).toBe(true);
+    expect(run({ show, now: new Date('2026-10-21T12:00:00Z') })).toBe(false);
+    expect(run({ show, now: new Date('2026-10-25T12:00:00Z') })).toBe(false);
+  });
+
   it('matches an entry for a dog the person owns', () => {
     expect(
       run({

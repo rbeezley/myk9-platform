@@ -1,3 +1,4 @@
+import { isUnresolvedTie } from '@myk9/core';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 /**
  * Phase 1a data-dependency adapter — myK9Show replication → ringside.
@@ -11,7 +12,8 @@ import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
  * Post id-migration (#424): ringside `Entry.id`/`classId`/`actualClassId` and
  * `ClassInfo.trialId`/`actualClassId` are now `string` (UUID-native), so
  * myK9Show's string UUIDs pass straight through — NO parseInt. Only `armband`
- * and `placement` are genuine `number` targets and coerce via `Number(...)`.
+ * and `placement` are genuine `number` targets; a suffixed armband (`12A`) has
+ * no number and travels as `armbandLabel` (MYK9-2800).
  *
  * Field mapping is the VERIFIED data-transform spec in
  * docs/plans/phase-1-execution-package.md (Tables 1 & 2), citing both schemas.
@@ -178,6 +180,13 @@ function buildClassName(cls: ReplicatedClass | null): string {
   });
 }
 
+/** The armband as a number when it is a plain number (`12`); otherwise null (`12A`, blank). */
+function numericArmband(armband: string | number | null | undefined): number | null {
+  if (armband == null) return null;
+  const text = String(armband).trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
 /**
  * Transform a myK9Show `ReplicatedEntry` (+ its class for header fields) into a
  * ringside `Entry`. See data-transform spec Table 1.
@@ -192,7 +201,7 @@ export function transformEntry(
   movedToClassName?: string
 ): Entry {
   const checkinStatus = re.checkInStatus ?? re.check_in_status;
-  const { status, inRing, notRunning, notRunningReason, awaitingApproval } =
+  const { status, inRing, inLine, lineClosed, notRunning, notRunningReason, awaitingApproval } =
     ringsideEntryRingState(re);
   const finalPlacement = re.finalPlacement ?? re.final_placement;
   const searchTimeSeconds = re.searchTimeSeconds ?? re.search_time_seconds;
@@ -215,9 +224,11 @@ export function transformEntry(
     classId: re.classId ?? re.class_id ?? '',
     actualClassId: re.classId ?? re.class_id ?? '',
 
-    // Competitor number — genuinely numeric; coerce from the string source.
-    // A missing armband stays null (never 0): ringside renders it as "—".
-    armband: re.armband != null ? Number(re.armband) : null,
+    // Competitor number. A missing armband stays null (never 0): ringside renders it as "—".
+    // A suffixed one (`12A`) has no number, so it is null here too, never NaN (MYK9-2800).
+    armband: numericArmband(re.armband),
+    // The issued label orders the queue (`12A` beside 12, MYK9-2630) and is what the card shows.
+    ...(re.armband != null ? { armbandLabel: String(re.armband) } : {}),
 
     callName: re.dogCallName ?? re.dog_call_name ?? '',
     breed: re.dogBreed ?? re.dog_breed ?? '',
@@ -228,6 +239,9 @@ export function transformEntry(
     // Deprecated compat fields.
     // The shared in-ring rule (MYK9-1892), never ring_entry_time: atShowEntryRingState.ts.
     inRing,
+    // The queue reads the shared line verdict, not the status word (MYK9-2630).
+    inLine,
+    ...(lineClosed ? { lineClosed: true } : {}),
     checkedIn: checkinStatus === 'checked-in',
     // Pending: no place in line, so the queue leaves the dog out of "Up next" and dogs-ahead (MYK9-2391).
     ...(awaitingApproval ? { awaitingApproval: true } : {}),
@@ -257,6 +271,8 @@ export function transformEntry(
     ...(elementTimeSeconds != null && { elementTime: String(elementTimeSeconds) }),
     ...(faultCount != null && { faultCount }),
     ...(finalPlacement != null && { placement: Number(finalPlacement) }),
+    // MYK9-2803: an unresolved ribbon tie has no decided order until the flip is recorded.
+    ...(isUnresolvedTie(re.placementTie ?? re.placement_tie) && { placementTied: true }),
     ...(totalPoints != null && { totalPoints }),
     ...(scoredAt != null && { scoredAt }),
     // ring_entry_time is passed through as a TIMESTAMP only (ringside derives the class's actual

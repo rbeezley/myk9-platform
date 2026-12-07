@@ -12,6 +12,7 @@ import {
   MOCK_SHOW_RULES,
   MOCK_SHOW_STAGES,
   MOCK_SHOW_TASKS,
+  MOCK_SHOW_VIDEO,
 } from './mockShowSheet';
 
 const sheet = readFileSync(
@@ -52,6 +53,9 @@ const stepLine = (step: { id: string; text: string; shouldSee?: string }) =>
 describe('mock show script data matches docs/operations/mock-show-test-sheet.md', () => {
   it('has the same top line, three rules, intro, and lists before stage 1', () => {
     expect(sheet).toContain(`\n${MOCK_SHOW_KEEP_OPEN}\n`);
+    expect(sheet).toContain(
+      `\n${MOCK_SHOW_VIDEO.lead} [${MOCK_SHOW_VIDEO.label}](${MOCK_SHOW_VIDEO.href})\n`
+    );
     expect(MOCK_SHOW_RULES).toHaveLength(3);
     expect([...MOCK_SHOW_RULES]).toEqual(numbered(section('Three rules')));
     expect([...MOCK_SHOW_HOW_IT_WORKS]).toEqual(bullets(section('How this works')));

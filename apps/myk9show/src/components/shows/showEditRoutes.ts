@@ -36,11 +36,49 @@ export function normalizeShowEditTab(raw: string | null | undefined): ShowEditTa
     : DEFAULT_SHOW_EDIT_TAB;
 }
 
-/** Open the show's Edit panel on a given tab. */
-export function getShowEditHref(showId: string, tab: ShowEditTab = DEFAULT_SHOW_EDIT_TAB): string {
+/**
+ * Query param naming the one control the Edit panel should scroll to once it opens (MYK9-2836,
+ * MYK9-2837). Like `editTab` it is a one-shot instruction the shell reads and strips.
+ */
+export const SHOW_EDIT_FOCUS_PARAM = 'editFocus';
+
+/** Controls the Edit panel can be deep-linked to, each mapped to the element id it lives on. */
+export const SHOW_EDIT_FOCUS_TARGETS = {
+  /** Basic Info: the Entry Period control (when entries open and close). */
+  'entry-dates': 'show-entry-period',
+  /** Venue & policies: the "We publish our own premium list" switch. */
+  'own-premium': 'show-uses-row-publishesOwnPremium',
+} as const;
+
+export type ShowEditFocus = keyof typeof SHOW_EDIT_FOCUS_TARGETS;
+
+/** Read the requested focus target, ignoring anything unrecognised (the value comes from a URL). */
+export function normalizeShowEditFocus(raw: string | null | undefined): ShowEditFocus | null {
+  return raw && Object.prototype.hasOwnProperty.call(SHOW_EDIT_FOCUS_TARGETS, raw)
+    ? (raw as ShowEditFocus)
+    : null;
+}
+
+/** Open the show's Edit panel on a given tab, optionally scrolled to one control. */
+export function getShowEditHref(
+  showId: string,
+  tab: ShowEditTab = DEFAULT_SHOW_EDIT_TAB,
+  focus?: ShowEditFocus
+): string {
   const params = new URLSearchParams({ edit: 'true' });
   if (tab !== DEFAULT_SHOW_EDIT_TAB) params.set(SHOW_EDIT_TAB_PARAM, tab);
+  if (focus) params.set(SHOW_EDIT_FOCUS_PARAM, focus);
   return `/shows/${showId}?${params.toString()}`;
+}
+
+/** Show settings at when entries open and close. */
+export function getShowEntryDatesHref(showId: string): string {
+  return getShowEditHref(showId, 'basic', 'entry-dates');
+}
+
+/** Show settings at the "We publish our own premium list" switch. */
+export function getShowOwnPremiumHref(showId: string): string {
+  return getShowEditHref(showId, 'venue', 'own-premium');
 }
 
 /** The one place that owns which judges a show has. */

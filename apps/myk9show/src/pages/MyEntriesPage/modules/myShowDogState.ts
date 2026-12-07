@@ -23,12 +23,14 @@ import {
   trialDayState,
   type DayCheckInContext,
 } from './dayCheckIn';
+import { isOpenOfferOnly } from './ownEntryVisibility';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { getEntryStatusBadgeLabel, getStatusBadgeValue } from './myEntriesUtils';
 import { getPartiallyScoredState, isSettledWithoutScore } from './myEntriesStats.helpers';
 import { checkInStateLabel } from '@myk9/ui';
 import { dominantStatus, dominantStatusKind } from './groupEntriesByOrder';
 import {
+  isExpectedClass,
   isLiveByLifecycle,
   isSettledByOutcome,
   settledLifecycleKind,
@@ -184,6 +186,9 @@ export function deriveClassRowState(cls: MyShowClass, ctx: DayCheckInContext): C
 
 /* ------------------------------------------------------------------ chip -- */
 
+/** The exhibitor wording for `pending-payment` (`entryPresentation.ts`), for an offer with no wait-list card. */
+export const OFFER_PAYMENT_NEEDED_LABEL = 'Payment needed';
+
 export type DogChipKind =
   | 'cancelled'
   | 'pulled'
@@ -279,7 +284,13 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
 
   // Settled without a score (every run absent/excused) is NOT "Scored" — there
   // is no result to show — so it gets its own chip before the scored check.
-  if (isSettledWithoutScore(dog)) return { kind: 'absent', label: 'Absent', status: 'absent' };
+  if (isSettledWithoutScore(dog)) {
+    // A dog withdrawn in the ring (a WD result on every run) reads Withdrawn, as its
+    // rows do, not Absent. A mix of absent and WD runs stays Absent (MYK9-2770).
+    const expected = live.filter(isExpectedClass);
+    if (expected.length > 0 && expected.every(isWithdrawnResult)) return withdrawnChip(ctx);
+    return { kind: 'absent', label: 'Absent', status: 'absent' };
+  }
 
   // Every run settled AND at least one genuinely scored. Requiring `isScored`
   // on every row would drop a dog whose day finished with one result and one
@@ -294,6 +305,13 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
   // status here, which put "Accepted" over rows that all read withdrawn
   // (MYK9-621), so the chip speaks for the settled rows instead.
   if (live.length === 0 && dog.classes.length > 0) return settledChip(dog.classes, ctx);
+
+  // An open wait-list offer holds the seat at `pending-payment`: nobody is
+  // reviewing it, the exhibitor owes money (MYK9-2816). Its wait-list card is
+  // not always on the page, so the chip says so itself.
+  if (isOpenOfferOnly(dog.classes)) {
+    return { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' };
+  }
 
   return {
     kind: 'status',
@@ -320,6 +338,19 @@ function entryStatusLabel(
   return (
     badgeLabel ?? getEntryStatusStateLabel(dog.entryStatus ?? EntryStatus.PENDING, 'exhibitor')
   );
+}
+
+function isWithdrawnResult(cls: MyShowClass): boolean {
+  return cls.resultStatus?.trim().toLowerCase() === 'withdrawn';
+}
+
+function withdrawnChip(ctx: DogChipContext): DogChipState {
+  const settled = { entryStatus: EntryStatus.CANCELLED, entryStatusKind: 'withdrawn' as const };
+  return {
+    kind: 'status',
+    label: entryStatusLabel(settled, ctx),
+    status: getStatusBadgeValue(settled.entryStatus, settled.entryStatusKind),
+  };
 }
 
 /**

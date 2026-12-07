@@ -55,7 +55,7 @@ export function FieldGuideFooter({
               marginBottom: 6,
             }}
           >
-            {clubName || 'Kennel Club'}
+            {clubName}
           </div>
           <p
             style={{
@@ -200,7 +200,7 @@ export function FieldGuideFooter({
         }}
       >
         <span>
-          © {new Date().getFullYear()} {clubName || 'KENNEL CLUB'}
+          © {new Date().getFullYear()} {clubName}
         </span>
         <span>
           {showCode} · {licenseLanguage}

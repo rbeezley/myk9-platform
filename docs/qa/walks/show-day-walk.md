@@ -67,12 +67,16 @@ This runs against SHARED STAGING. The walk makes exactly these writes, and no ot
 3. **Scoring that entry**, by the judge: one online score, then one offline edit.
 4. **Teardown** of that entry (below).
 
+**The secretary-to-exhibitor scoring handoff is not walked here (MYK9-2509).** The only scores this walk writes are the ones in the list above (one online score and one offline edit of the walk's own entry, torn down after). Do not score or complete any other class or seeded entry, and do not run the secretary handoff (Show Desk's **Score this class**, return by the scoresheet's own back control, post the class) on shared staging: it is proven by `apps/myk9show/src/test/e2e/verification/twoBrowserHandoff.spec.ts` on the isolated stack with disposable entries.
+
 It never touches the seeded Willow or Cooper entries, never completes or releases the class (that would place the seeded entries too), never sends a message or announcement, never takes a payment, and writes no SQL beyond the one restore call: every other write goes through the UI, and the MCP connection is for reading.
 
 - **Anchor every destructive click to the row that owns it** — the row holding Ranger's armband and name, never `.last()` or an index into a list whose length you did not assert. Scope every confirm click to `[role="dialog"]`, assert the dialog appeared before looking inside it, and assert the count you expect afterwards (LESSONS `confirm-click-destructive`).
 - **Teardown runs on ANY exit**, including a run that stops half way. Remove the walk's entry through the secretary's own controls: delete it if the UI offers delete for an unpaid mail-in entry, otherwise pull it. The UI refuses delete for a scored entry, so after a full walk the expected path is Pull. If the UI refuses both for a scored entry, that refusal is a finding to judge on its merits, and the entry is declared residue with its id. It sits on a seeded dog, so the next reseed's dog delete removes it, and with no payment on it the reseed's money guard lets it go. Assert afterwards, in SQL, that no other entry in today's class changed (`check_in_status`, `is_scored`, `run_order` of Willow and Cooper equal their values at the start).
 
 ## What to walk
+
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`. Start there before working out where something lives.
 
 **Cancelled class hand-off (MYK9-1847).** Separately from the shared-staging chain below, use an isolated test environment and a disposable class with an entry. Confirm its deployed build includes the fix. Cancel it on Show Desk; on a phone as judge and exhibitor, verify the ringside list and class card say Cancelled, and scoring and check-in cannot be performed, including an already-open scoresheet. Restore the original status and verify the normal card and actions return. Record each role and result. Never cancel the shared fixture; if an isolated environment or fixture is unavailable, record this check as blocked, not passed.
 

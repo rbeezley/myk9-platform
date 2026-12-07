@@ -101,9 +101,11 @@ function paidOnlineUnrefundedRemoval(entry: RefundToDecideInput): EntryRemovalKi
  * - Saved decisions not read: not counted here, but by `refundDecisionUnknownRemoval`, so no
  *   screen presents a denied refund as one to decide.
  *
- * `set_entry_refund_decision` admits exactly these rows
- * (supabase/migrations/20261117152900_myk9_2099_refund_decision_removed_absent.sql). Change both
- * together. Money is never refunded here; a person decides each row.
+ * `set_entry_refund_decision` admits these rows
+ * (supabase/migrations/20261117152900_myk9_2099_refund_decision_removed_absent.sql) and, since
+ * MYK9-2736, a desk-paid removal too ("No refund" on Pulls). Only the card rows are counted: a
+ * desk row is listed (`isDeskPaidUnrefunded`), never counted. Money is never refunded here; a
+ * person decides each row.
  */
 export function refundToDecideRemoval(entry: RefundToDecideInput): EntryRemovalKind | null {
   if (entry.refund_decision_unknown || entry.refund_decision) return null;
@@ -189,4 +191,19 @@ export function describeEntryRemovals(counts: EntryRemovalCounts): string {
     .filter(kind => counts[kind] > 0)
     .map(kind => `${counts[kind]} ${REMOVAL_LABELS[kind]}`)
     .join(', ');
+}
+
+/**
+ * Codex 4877 r4 / MYK9-2806: a class paid by a group payment, marked paid by the secretary or
+ * waived has no card, check or cash payment of its own behind it, so the desk can record neither a
+ * refund nor "No refund" for it (the server refuses both). Pulls shows it with a note instead.
+ */
+const NO_DESK_DECISION_METHODS: ReadonlySet<string> = new Set([
+  'group_payment',
+  'secretary_paid',
+  'waived',
+]);
+
+export function hasNoDeskDecision(paymentMethod: string | null | undefined): boolean {
+  return NO_DESK_DECISION_METHODS.has((paymentMethod ?? '').toLowerCase());
 }

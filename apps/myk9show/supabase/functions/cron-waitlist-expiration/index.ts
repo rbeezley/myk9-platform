@@ -33,6 +33,8 @@ import {
   processHalfwayReminders,
   retryWaitlistNotificationEvents,
 } from '../_shared/waitlistNotificationDispatch.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { secretMatches } from '../_shared/http/secretMatches.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -52,44 +54,11 @@ const sentryCronClient = createSentryCronClient(Sentry, {
   environment: Deno.env.get('SENTRY_ENVIRONMENT'),
 });
 
-// CORS configuration - restrict to known app domains
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  };
-}
-
-async function secretMatches(provided: string | null): Promise<boolean> {
-  if (!provided || !cronSecret) return false;
-
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(provided)),
-    crypto.subtle.digest('SHA-256', enc.encode(cronSecret)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
+// The cron caller sends only these headers; keep the preflight answer to them.
+const CRON_ALLOWED_HEADERS = ['Content-Type', 'Authorization'];
 
 Deno.serve(async req => {
-  const corsHeaders = getCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(req, MYK9SHOW_ORIGINS, CRON_ALLOWED_HEADERS);
 
   // Handle CORS
   if (req.method === 'OPTIONS') {
@@ -100,7 +69,7 @@ Deno.serve(async req => {
   const authHeader = req.headers.get('Authorization');
   const providedSecret = authHeader?.replace('Bearer ', '') ?? null;
 
-  if (!(await secretMatches(providedSecret))) {
+  if (!(await secretMatches(providedSecret, cronSecret))) {
     console.error('Unauthorized cron request');
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,

@@ -58,7 +58,9 @@ function rehome(url: unknown): unknown {
 const PAYMENT_LINK_ALLOW_HEADERS = 'authorization, x-client-info, apikey, content-type';
 
 /**
- * See (1) above. Install on the exhibitor's page before "Complete payment".
+ * See (1) above. Install on the exhibitor's page before "Complete payment". The online entry's
+ * cart Pay calls `stripe-checkout` instead (MYK9-2760), whose return-URL allow-list and CORS
+ * headers have the same shape, so the same rewrite serves it when `functionName` names it.
  *
  * The call still comes from the preview origin, which the function's `getCorsHeaders()` also does
  * not list (it answers `Access-Control-Allow-Origin: https://myk9show.com`), so the browser could
@@ -66,8 +68,11 @@ const PAYMENT_LINK_ALLOW_HEADERS = 'authorization, x-client-info, apikey, conten
  * from the test runner (`route.fetch`, which no CORS policy applies to), and hands the function's
  * real response back with the page's origin allowed. Status and body are the function's own.
  */
-export async function routeStripeReturnThroughAllowedOrigin(page: Page): Promise<void> {
-  await page.route('**/functions/v1/stripe-payment-link', async route => {
+export async function routeStripeReturnThroughAllowedOrigin(
+  page: Page,
+  functionName: 'stripe-payment-link' | 'stripe-checkout' = 'stripe-payment-link'
+): Promise<void> {
+  await page.route(`**/functions/v1/${functionName}`, async route => {
     const request = route.request();
     const headers = await request.allHeaders();
     const origin = headers.origin ?? new URL(page.url()).origin;
@@ -268,9 +273,22 @@ async function fillIfShown(
 /** Pays the hosted Checkout page the browser is on, then waits for Stripe's success redirect. */
 export async function payOnStripeCheckout(page: Page): Promise<string> {
   await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-  const email = await checkoutLocator(page, 'the Email field', EMAIL);
-  await expect(email).toBeVisible({ timeout: 30_000 });
-  await email.fill(`waitlist-journey-${Date.now()}@example.com`);
+  // A session created for a Stripe customer (the cart's `stripe-checkout` sets `customer`, whose
+  // email is the exhibitor's) shows that email as read-only text, not a textbox (MYK9-2760). So
+  // the page counts as loaded once it shows an Email field OR the card form, and the email is
+  // typed only when Checkout asks for an editable one.
+  const loaded = await checkoutLocator(page, 'the Email field or the card form', root =>
+    EMAIL(root)
+      .or(CARD_NUMBER(root))
+      .or(root.getByRole('button', { name: CARD_NAME }))
+      .or(root.getByRole('radio', { name: CARD_NAME }))
+      .first()
+  );
+  await expect(loaded).toBeAttached({ timeout: 30_000 });
+  const email = await findInCheckout(page, EMAIL, 1_000);
+  if (email && (await email.isVisible()) && (await email.isEditable())) {
+    await email.fill(`waitlist-journey-${Date.now()}@example.com`);
+  }
 
   // With dynamic payment methods the card form sits behind an accordion item. Its trigger is a
   // visually hidden button named "Pay with card" (older layouts: "Card"), so the click is

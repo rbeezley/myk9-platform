@@ -17,6 +17,11 @@
 import { brandedEmailButton } from './brandedEmail.ts';
 import { judgeLine, RECEIPT_ARMBAND_NOTE } from './exhibitorEmailDetails.ts';
 
+/**
+ * The missing-venue wording, the same as showPublicFacts' VENUE_TO_BE_ANNOUNCED (MYK9-2635). This
+ * file has a byte-identical copy in the other function tree, so it imports nothing; a test pins it.
+ */
+export const RECEIPT_VENUE_TO_BE_ANNOUNCED = 'Venue to be announced';
 export interface EntryReceiptEntry {
   dogName: string;
   className: string;
@@ -36,7 +41,7 @@ export interface EntryReceiptBodyData {
   confirmationNumber: string | null;
   showName: string;
   showDates: string;
-  /** The venue name and street address, one per line; empty when the show has neither. */
+  /** The venue name and street address, one per line; empty prints "Venue to be announced". */
   showLocation?: string | undefined;
   entries: EntryReceiptEntry[];
   /** True for a card receipt: "your paid entries" rather than "your entry". */
@@ -142,9 +147,10 @@ export function buildEntryReceiptBody(data: EntryReceiptBodyData): string {
     ? `<p style="${MUTED} margin-top: 4px;">${escapeHtml(data.paymentLine)}</p>`
     : '';
   const needsArmband = data.entries.some(e => !e.armband);
-  const location = data.showLocation
-    ? `<p style="margin: 2px 0 0; ${MUTED}">${escapeHtml(data.showLocation).replace(/\n/g, '<br>')}</p>`
-    : '';
+  // MYK9-2635: a show with no venue yet says so on every receipt, card or pay at the show.
+  const location = `<p style="margin: 2px 0 0; ${MUTED}">${escapeHtml(
+    data.showLocation?.trim() || RECEIPT_VENUE_TO_BE_ANNOUNCED
+  ).replace(/\n/g, '<br>')}</p>`;
 
   return `${confirmationSection}
       <p style="color: #1a1a1e; font-size: 16px;">Hi ${escapeHtml(data.firstName)}, we have your ${data.paid ? 'paid entries' : 'entry'} for ${escapeHtml(data.showName)}.</p>

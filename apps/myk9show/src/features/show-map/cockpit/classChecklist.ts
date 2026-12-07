@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import { judgeSignOffWording } from '../judgeSignOff';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { CockpitLifecycle, SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
@@ -41,6 +42,10 @@ export interface ClassChecklistInput {
   paperwork: readonly SecretaryCockpitPaperwork[];
   /** The show's registry; selects initials (AKC) or signature wording. */
   registryId?: string | null | undefined;
+  /** `classes.results_released_at`: when the class was posted. */
+  resultsReleasedAt?: string | null | undefined;
+  /** `classes.judge_signed_off_at`: when the judge's initials were recorded (null after Undo). */
+  judgeSignedOffAt?: string | null | undefined;
 }
 
 const PRINT_STATE: Record<SecretaryCockpitPaperwork['state'], ClassChecklistState> = {
@@ -82,7 +87,7 @@ function printItem(
  * Where the judge's initials are recorded. Named on the step, because the step has no button of its
  * own (MYK9-2693, decision 2). PR 3 renames Results to Finish.
  */
-const INITIALS_PLACE = 'on Results';
+const INITIALS_PLACE = 'on Finish';
 export const SIGNATURE_DUE_DETAIL = `Recorded ${INITIALS_PLACE}, once for the judge's day`;
 
 /**
@@ -115,6 +120,18 @@ function signatureStatus(input: ClassChecklistInput, entriesKnown: boolean): Cla
   return { ...base, state: 'unknown' };
 }
 
+/**
+ * MYK9-2763: the same rule the printed sheet follows (`isResultFinal`), so the step, the print
+ * dialog and the card never say "Preliminary" about a sheet that reads "Results".
+ */
+export function resultsSheetLabel(
+  input: Pick<ClassChecklistInput, 'resultsReleasedAt' | 'judgeSignedOffAt'>
+): string {
+  return isResultFinal(input.resultsReleasedAt, input.judgeSignedOffAt)
+    ? 'Results'
+    : 'Preliminary results';
+}
+
 export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistItem[] {
   if (input.lifecycle === 'cancelled') return [];
 
@@ -141,7 +158,7 @@ export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistI
     printItem('scoresheet', 'Score sheets', input.paperwork, countsKnown),
     { id: 'class-started', label: 'Class started', state: started },
     scoring,
-    printItem('results-sheet', 'Preliminary results', input.paperwork, countsKnown),
+    printItem('results-sheet', resultsSheetLabel(input), input.paperwork, countsKnown),
     printItem('result-labels', 'Result labels', input.paperwork, countsKnown),
     signatureStatus(input, countsKnown),
   ];

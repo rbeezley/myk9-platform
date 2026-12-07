@@ -87,7 +87,12 @@ function SwitchRow({
 }) {
   const describedBy = `${id}-desc`;
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+    // The row, not the switch, is what a deep link scrolls to: Base UI puts the switch's id on a
+    // hidden 1x1 input at the top-left of the page, which is nowhere near the visible control.
+    <div
+      id={`${id.replace('show-uses-', 'show-uses-row-')}`}
+      className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+    >
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
         <p id={describedBy} className="text-xs text-muted-foreground">

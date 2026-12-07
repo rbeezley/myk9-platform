@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Trophy, X } from 'lucide-react';
 import { isResultFinal } from '@myk9/core';
 import type { Entry } from '../../../stores/entryStore';
+import { issuedArmband } from '../../../utils/armband';
 import type { ClassInfo } from '../types';
 import { claimClassCompletionCelebration } from './classCompletionStorage';
 
@@ -128,7 +129,11 @@ export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProp
   const placedEntries = entries
     .filter(
       (entry): entry is Entry & { placement: PodiumPlacement } =>
-        entry.isScored && isQualified(entry) && isPodiumPlacement(entry.placement)
+        entry.isScored &&
+        isQualified(entry) &&
+        // An unresolved ribbon tie has no decided order to stand on a podium (MYK9-2803).
+        !entry.placementTied &&
+        isPodiumPlacement(entry.placement)
     )
     .sort((a, b) => a.placement - b.placement);
 
@@ -177,8 +182,10 @@ export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProp
                       {entry.handler}
                     </p>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{entry.breed}</p>
-                    {entry.armband != null && (
-                      <p className="mt-2 text-sm font-semibold text-foreground">#{entry.armband}</p>
+                    {issuedArmband(entry) != null && (
+                      <p className="mt-2 text-sm font-semibold text-foreground">
+                        #{issuedArmband(entry)}
+                      </p>
                     )}
                   </div>
                   <div

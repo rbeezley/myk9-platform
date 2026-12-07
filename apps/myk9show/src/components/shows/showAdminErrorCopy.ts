@@ -24,13 +24,13 @@ export const SHOW_ADMIN_COPY = {
 } as const;
 
 /**
- * A closed show is reopened from its Results tab; the bulk bar leaves it as it is (MYK9-2526).
+ * A closed show is reopened from its Finish tab; the bulk bar leaves it as it is (MYK9-2526).
  * `will` is for the confirm dialog, before anything has happened; `was` is for the toast after.
  */
 export function closedShowsSkipped(count: number, tense: 'will' | 'was' = 'was'): string {
   const one = count === 1;
   const verb = tense === 'will' ? 'will be' : one ? 'was' : 'were';
-  return `${count} closed ${one ? 'show' : 'shows'} ${verb} left as ${one ? 'it is' : 'they are'}. Reopen a closed show with Reopen show on its Results tab first.`;
+  return `${count} closed ${one ? 'show' : 'shows'} ${verb} left as ${one ? 'it is' : 'they are'}. Reopen a closed show with Reopen show on its Finish tab first.`;
 }
 
 /** Some, not all, of the selected shows were refused. */

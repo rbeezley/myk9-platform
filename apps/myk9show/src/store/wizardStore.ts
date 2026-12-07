@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_PREMIUM_STYLE, type PremiumStyle } from '@/types/premium-types';
 import { resolveBrowserTrialTimezone } from '@/features/registries';
+import type { EntryWindowFields } from '@/features/_shared/entryWindowPick';
 import { defaultTrialType } from './wizardStore.trialType';
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
@@ -39,6 +40,8 @@ export interface WizardState {
    * is not "removed". Null outside edit mode (a new show only adds).
    */
   editBaselineJudgeIds: string[] | null;
+  /** Edit mode only: the entry window the draft was built from; the save writes what differs. */
+  editBaselineEntryWindow: EntryWindowFields | null;
   /**
    * Transient (never persisted): how many trial dates the last realignment
    * moved, shown once on the trial step and cleared when the user leaves it or
@@ -63,8 +66,12 @@ export interface WizardState {
     latitude: number | null;
     longitude: number | null;
     clubId: string;
-    entryOpenDate: string; // ISO datetime string
-    entryCloseDate: string; // ISO datetime string
+    /** The entry window's days, `YYYY-MM-DD` as picked (a draft saved before MYK9-2679 may hold the picker's ISO instant). */
+    entryOpenDate: string;
+    entryCloseDate: string;
+    /** The times typed for them, `HH:MM` (MYK9-2679); unset means the server's whole-day default. */
+    entryOpenTime?: string | undefined;
+    entryCloseTime?: string | undefined;
     preEntryFee: number;
     dayOfShowFee: number;
     /** Optional so drafts persisted before slice A2 still load. */
@@ -185,6 +192,7 @@ const initialState: WizardState = {
   cloneGeneration: 0,
   suggestedShowName: null,
   editBaselineJudgeIds: null,
+  editBaselineEntryWindow: null,
   trialsMovedCount: 0,
   parkedCreateDraft: null,
   parkedSuggestedShowName: null,

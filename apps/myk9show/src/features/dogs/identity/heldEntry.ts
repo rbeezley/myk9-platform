@@ -1,3 +1,7 @@
+import {
+  hasHeldFlag,
+  type HeldFlagFields,
+} from '../../../../../../supabase/functions/_shared/runOrder';
 import { isOnClassRunList, type EntryAccountingFields } from '@/features/_shared/entryAccounting';
 
 /** The class and trial facts the conformation-puppy carve-out reads. */
@@ -31,10 +35,7 @@ export function isConformationPuppyClass({
 }
 
 /** The server's held verdict, as an entry row carries it (either casing). */
-export interface ServerHeldFlag {
-  awaitingRegistrationNumber?: boolean | null | undefined;
-  awaiting_registration_number?: boolean | null | undefined;
-}
+export type ServerHeldFlag = HeldFlagFields;
 
 /**
  * Is this entry awaiting a registration number (MYK9-1162)?
@@ -53,5 +54,5 @@ export interface ServerHeldFlag {
  */
 export function isHeldEntry(entry: EntryAccountingFields & ServerHeldFlag): boolean {
   if (!isOnClassRunList(entry)) return false;
-  return (entry.awaitingRegistrationNumber ?? entry.awaiting_registration_number) === true;
+  return hasHeldFlag(entry);
 }

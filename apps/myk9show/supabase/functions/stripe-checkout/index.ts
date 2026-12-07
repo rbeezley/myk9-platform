@@ -29,11 +29,8 @@ import { showOnlineEntryRefusal } from '../_shared/showOnlineEntryGate.ts';
 import { clubPayoutsRefusal, type ClubAccountLookup } from '../_shared/clubPayoutsGate.ts';
 import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
 import { entryWindowRefusal, type ShowEntryWindowFields } from './entryWindowGate.ts';
-import {
-  cartOwnerAddressRefusal,
-  type OwnerAddressGateLine,
-} from '../_shared/cartOwnerAddressGate.ts';
-import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { cartSnapshotRefusal, checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { parseExpectedItemIds } from '../_shared/expectedCartItems.ts';
 import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
 import { decideSubscriptionCheckout } from './premiumIncludedGate.ts';
 import { formatStatementDescriptorSuffix } from '../_shared/statementDescriptor.ts';
@@ -66,6 +63,8 @@ import {
 import { CHECKOUT_FAILED_MESSAGE, parseCheckoutBody } from './checkoutRequest.ts';
 import { feeHealResponse, healDriftedCart } from './cartFeeHeal.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { corsResponse } from '../_shared/http/requestHelpers.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -87,43 +86,6 @@ const stripeLivemode = requireStripeLivemode(stripeSecret);
 
 const RECOVERED_CART_EXPIRATION_MINUTES = 30;
 
-// CORS configuration - restrict to known app domains
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  };
-}
-
-// CORS response helper
-function corsResponse(
-  corsHeaders: Record<string, string>,
-  body: string | object | null,
-  status = 200
-) {
-  if (status === 204) {
-    return new Response(null, { status, headers: corsHeaders });
-  }
-
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
 // Request types
 interface SubscriptionCheckoutRequest {
   mode: 'subscription';
@@ -135,6 +97,8 @@ interface SubscriptionCheckoutRequest {
 interface EntryCheckoutRequest {
   mode: 'entry';
   cart_id: string;
+  /** MYK9-2340: the line ids on screen at Pay (absent from an older app). */
+  expected_item_ids?: unknown;
   success_url: string;
   cancel_url: string;
 }
@@ -154,14 +118,14 @@ const VALID_PRICE_IDS = new Set(
 /** Validate that a URL starts with one of our allowed origins (prevents open redirect) */
 function isAllowedRedirectUrl(url: string): boolean {
   try {
-    return ALLOWED_ORIGINS.includes(new URL(url).origin);
+    return MYK9SHOW_ORIGINS.includes(new URL(url).origin);
   } catch {
     return false;
   }
 }
 
 Deno.serve(async req => {
-  const corsHeaders = getCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(req, MYK9SHOW_ORIGINS);
 
   try {
     if (req.method === 'OPTIONS') {
@@ -301,6 +265,10 @@ async function handleEntryCheckout(
   if (!cart_id) {
     return corsResponse(corsHeaders, { error: 'Missing cart_id for entry checkout' }, 400);
   }
+  const expected = parseExpectedItemIds(request.expected_item_ids);
+  if (!expected.ok) {
+    return corsResponse(corsHeaders, { error: expected.error }, 400);
+  }
 
   // Fetch cart with items and verify ownership
   const { data: owned, error: ownedError } = await loadCheckoutCart(cart_id);
@@ -319,9 +287,11 @@ async function handleEntryCheckout(
   // would be a charge with no entry (MYK9-963). This early check only saves a
   // lease round trip; the AUTHORITATIVE gate is on the leased snapshot below
   // (checkoutLeasedCart), which is the cart that is priced and paid.
-  const addressRefusal = cartOwnerAddressRefusal(owned.items as OwnerAddressGateLine[]);
-  if (addressRefusal) {
-    return corsResponse(corsHeaders, addressRefusal, 422);
+  // MYK9-2340: a cart that differs from the screen is refused first, so a
+  // stale tab reloads instead of seeing an address error for an unseen line.
+  const earlyRefusal = cartSnapshotRefusal(owned.items, expected.ids);
+  if (earlyRefusal) {
+    return corsResponse(corsHeaders, earlyRefusal.body, earlyRefusal.status);
   }
 
   // MYK9-1012: one checkout per cart at a time. Everything below (retiring or
@@ -348,6 +318,7 @@ async function handleEntryCheckout(
     // changed. The owner-address gate judges THIS snapshot (Codex round 2).
     return await checkoutLeasedCart<CheckoutCart>({
       reload: () => loadCheckoutCart(cart_id),
+      expectedItemIds: expected.ids,
       proceed: cart =>
         checkoutUnderLease(corsHeaders, cart, lease, customerId, successUrl, cancelUrl),
       respond: (body, status) => corsResponse(corsHeaders, body, status),

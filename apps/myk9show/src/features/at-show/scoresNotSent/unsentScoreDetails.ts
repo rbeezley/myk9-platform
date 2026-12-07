@@ -7,6 +7,10 @@
  * Every saved score field the write carries is shown, in the read-back's own words (the result
  * words from `resultLabel`, the area and total time rows from `timeRows`), so the list and the
  * judge's read-back can never disagree. `SCORE_FIELD_ROWS` is the one table for the rest.
+ *
+ * MYK9-2813: finds, finish-call errors and points are Nationals-only. The regular scoresheet's
+ * write carries them as 0, so they show only when the show is a Nationals show
+ * (`showIsNationals`); a club trial's row shows what a club trial records.
  */
 import { resultLabel, timeRows } from '@myk9/scoring-ui';
 import { formatSecondsAsMSSCC } from '@/lib/format/searchTime';
@@ -24,13 +28,16 @@ const RESULT_CODES: Record<string, string> = {
   withdrawn: 'Withdrawn',
 };
 
-/** Count fields, in the order the judge writes them down. Shown whenever the write carries them. */
-const SCORE_FIELD_ROWS: ReadonlyArray<{ field: string; label: string }> = [
-  { field: 'total_correct_finds', label: 'Correct finds' },
-  { field: 'total_incorrect_finds', label: 'Incorrect finds' },
-  { field: 'total_faults', label: 'Faults' },
-  { field: 'no_finish_count', label: 'Finish-call errors' },
-  { field: 'points_earned', label: 'Points' },
+/**
+ * Count fields, in the order the judge writes them down. Shown whenever the write carries them,
+ * except a `nationalsOnly` row, which shows only on a Nationals show.
+ */
+const SCORE_FIELD_ROWS: ReadonlyArray<{ field: string; label: string; nationalsOnly: boolean }> = [
+  { field: 'total_correct_finds', label: 'Correct finds', nationalsOnly: true },
+  { field: 'total_incorrect_finds', label: 'Incorrect finds', nationalsOnly: true },
+  { field: 'total_faults', label: 'Faults', nationalsOnly: false },
+  { field: 'no_finish_count', label: 'Finish-call errors', nationalsOnly: true },
+  { field: 'points_earned', label: 'Points', nationalsOnly: true },
 ];
 
 const AREA_TIME_FIELDS = [
@@ -51,7 +58,7 @@ export interface UnsentScoreRow {
   /** "100 Willow". */
   dogLabel: string;
   className: string | null;
-  /** Every saved score field: result, times (each area and the total), finds, faults, points. */
+  /** Every saved score field: result, times (each area and the total), faults, and on a Nationals show finds and points. */
   scoreRows: ScoreDetailRow[];
   /** The rows as one line, for the removal question: "Result Qualified · Time 0:04.35 · …". */
   scoreText: string;
@@ -70,7 +77,10 @@ function seconds(value: unknown): string | null {
   return typeof value === 'number' && value > 0 ? formatSecondsAsMSSCC(value) : null;
 }
 
-export function describeScoreFields(fields: Record<string, unknown>): {
+export function describeScoreFields(
+  fields: Record<string, unknown>,
+  isNationals: boolean
+): {
   scoreRows: ScoreDetailRow[];
   scoreReason: string | null;
 } {
@@ -92,7 +102,8 @@ export function describeScoreFields(fields: Record<string, unknown>): {
   }
   const element = seconds(fields.element_time_seconds);
   if (element) rows.push({ label: 'Element time', value: element });
-  for (const { field, label } of SCORE_FIELD_ROWS) {
+  for (const { field, label, nationalsOnly } of SCORE_FIELD_ROWS) {
+    if (nationalsOnly && !isNationals) continue;
     const value = fields[field];
     if (typeof value === 'number') rows.push({ label, value: String(value) });
   }
@@ -114,8 +125,15 @@ export function dogLabelOf(entry: ReplicatedEntry | undefined): string {
   return [armband, name].filter(Boolean).join(' ') || 'This dog';
 }
 
-export function toUnsentScoreRow(score: UnsentScore, className: string | null): UnsentScoreRow {
-  const { scoreRows, scoreReason } = describeScoreFields(score.mutation.rpc?.fields ?? {});
+export function toUnsentScoreRow(
+  score: UnsentScore,
+  className: string | null,
+  isNationals: boolean
+): UnsentScoreRow {
+  const { scoreRows, scoreReason } = describeScoreFields(
+    score.mutation.rpc?.fields ?? {},
+    isNationals
+  );
   return {
     entryId: score.entryId,
     dogLabel: dogLabelOf(score.entry),

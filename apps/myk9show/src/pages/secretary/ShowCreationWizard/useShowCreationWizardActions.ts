@@ -3,6 +3,13 @@
  * Handles save, create, and publish operations
  */
 
+import {
+  dayTrialNumbers,
+  fallbackTrialName,
+  nextDisplayOrder,
+  wizardStartMinutes,
+} from './newTrialNumbering';
+import { parseExplicitTrialNumber } from '../ReportsPage/dayTrialNumber';
 import { useCallback, useRef } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRouteGuard';
@@ -28,6 +35,7 @@ import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import {
   createClassDataFromWizard,
   showToShowInput,
+  wizardEditShowUpdates,
   transformWizardDataToShow,
 } from './showCreationWizardTransformers';
 import { grantShowOfficials, officialsDeferredOfflineMessage } from './grantShowOfficials';
@@ -151,23 +159,45 @@ export function useShowCreationWizardActions({
       // Create trials sequentially — parallel Promise.all would leave a
       // partially-populated trialIdMap if one insert fails, causing classes
       // for the failed trial to be silently dropped with no trialId.
+      // MYK9-2824: number from the show's existing trials, not from 1, so an added trial
+      // lists after them and never ties the first trial's display_order.
+      const showTrials = existingTrials.filter(t => t.showId === showId);
+      const orderBase = nextDisplayOrder(showTrials.map(t => t.order)) - 1;
+      const takenNames = new Set(showTrials.flatMap(t => (t.name ? [t.name] : [])));
+      const heldNumbers = new Map<string, number[]>();
+      for (const t of showTrials) {
+        const held = parseExplicitTrialNumber(t.trialNumber) ?? 0;
+        heldNumbers.set(t.trialDate, [...(heldNumbers.get(t.trialDate) ?? []), held]);
+      }
+      // A day's trials that hold no number still count, so the new one lands after them all.
+      for (const [date, held] of heldNumbers) {
+        heldNumbers.set(date, [...held, held.length]);
+      }
+      const dayNumbers = dayTrialNumbers(
+        trialsToAdd.map(t => ({ date: t.trialDate, startMinutes: wizardStartMinutes(t) })),
+        heldNumbers
+      );
+
       for (const [index, wizardTrial] of trialsToAdd.entries()) {
         const trialName =
-          trialView.effectiveNamesByTrialId.get(wizardTrial.id) ?? `Trial ${index + 1}`;
+          trialView.effectiveNamesByTrialId.get(wizardTrial.id) ??
+          fallbackTrialName(showTrials.length + index + 1, takenNames);
+        const trialDate = requireTrialDate(wizardTrial, trialName);
+        takenNames.add(trialName);
         const newTrial: TrialInput = {
           showId,
           showName,
           name: trialName,
           registryId,
           timezone,
-          trialDate: requireTrialDate(wizardTrial, trialName),
-          trialNumber: trialName,
+          trialDate,
+          trialNumber: dayNumbers[index]!,
           status: 'Upcoming',
           eventNumber: wizardTrial.eventNumber || '',
           type: trialName,
           trialType: wizardTrial.trialType || showOrganization,
           plannedStartTime: plannedStartTimeForSave(wizardTrial, trialName),
-          order: String(index + 1),
+          order: String(orderBase + index + 1),
         };
         const savedTrial = await addTrialToStore(newTrial, user?.id || 'unknown');
         trialIdMap[wizardTrial.id] = savedTrial.id;
@@ -325,21 +355,11 @@ export function useShowCreationWizardActions({
         // Save to show store and get the real DB UUID back
         let savedShow: Show;
         if (editMode?.showId) {
-          // Never send `status` in edit mode: the Review buttons carry a
-          // CREATE-time status ("Add Trials (Unpublished)"), which would
-          // silently unpublish a live show whose entries are already open.
-          // `style` goes the same way as `status`: the draft doesn't carry it,
-          // so ensureShowDefaults backfills the DEFAULT and the write would
-          // reset a club's chosen premium style on the first "Add Trials".
-          // `onlineEntriesEnabled` likewise (MYK9-979): the column is RPC-owned and always on
-          // (MYK9-2164), so it is never written from a draft that may only hold a guess.
-          const {
-            status: _wizardStatus,
-            style: _wizardStyle,
-            onlineEntriesEnabled: _wizardOnlineEntries,
-            ...editUpdates
-          } = showToShowInput(wizardShow);
-          const updated = await updateShow(editMode.showId, editUpdates);
+          // Never status, style or online entries; the entry window only where it was edited.
+          const updated = await updateShow(
+            editMode.showId,
+            wizardEditShowUpdates(wizardShow, useWizardStore.getState().editBaselineEntryWindow)
+          );
           // null = show absent from the store (the cold-store case the wizard
           // now gates). Falling back to `wizardShow` toasted "saved
           // successfully" for a write that never happened.

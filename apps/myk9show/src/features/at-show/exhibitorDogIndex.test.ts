@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildExhibitorDogs, type ShowDogLimitedRow } from './exhibitorDogIndex';
 
 const row = (over: Partial<ShowDogLimitedRow> = {}): ShowDogLimitedRow => ({
-  armband: 101,
+  armband: '101',
   call_name: 'Zip',
   breed: 'Beagle',
   handler_name: 'Amy',
@@ -15,6 +15,16 @@ const row = (over: Partial<ShowDogLimitedRow> = {}): ShowDogLimitedRow => ({
 });
 
 describe('buildExhibitorDogs', () => {
+  it('keeps the armband as issued so a favorite matches the entry list key (MYK9-2821)', () => {
+    const dogs = buildExhibitorDogs([
+      row({ armband: '12A', call_name: 'Late' }),
+      row({ armband: '007', call_name: 'Padded' }),
+      row({ armband: '12', call_name: 'Plain' }),
+    ]);
+    expect(dogs.map(d => d.armband)).toEqual(['12A', '007', '12']);
+    expect(dogs.map(d => d.key)).toEqual(['armband:12A', 'armband:007', 'armband:12']);
+  });
+
   it("groups a dog's classes under its armband and carries run order and status", () => {
     const dogs = buildExhibitorDogs([
       row(),
@@ -23,7 +33,7 @@ describe('buildExhibitorDogs', () => {
         class_name: 'Interior Novice',
         check_in_status: null,
       }),
-      row({ armband: 102, call_name: 'Bo' }),
+      row({ armband: '102', call_name: 'Bo' }),
     ]);
     expect(dogs).toHaveLength(2);
     const zip = dogs[0]!;
@@ -32,7 +42,7 @@ describe('buildExhibitorDogs', () => {
       dogName: 'Zip',
       breed: 'Beagle',
       handler: 'Amy',
-      armband: 101,
+      armband: '101',
     });
     expect(zip.entries.map(e => [e.className, e.checkInStatus])).toEqual([
       ['Container Novice', 'checked-in'],

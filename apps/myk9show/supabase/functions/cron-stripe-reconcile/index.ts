@@ -14,13 +14,14 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
 import * as Sentry from 'npm:@sentry/deno@10.62.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
-import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { alertAdmin, sendAlertEmail } from '../_shared/alertAdmin.ts';
 import { runWithBestEffortCronCheckIn } from '../_shared/sentryCronCheckIn.ts';
 import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
 import { stripeKeyMode } from '../_shared/stripeMode.ts';
 import { createAppStore } from './appStore.ts';
 import { MONITOR_SLUG, runReconcile } from './reconcileRun.ts';
 import { createStripeReader } from './stripeReader.ts';
+import { secretMatches } from '../_shared/http/secretMatches.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -43,23 +44,9 @@ class ReconcileFailed extends Error {}
 
 // Constant-time secret check: hash both sides so the comparison cost does not depend on
 // how many leading bytes match (same as cron-health-check).
-async function secretMatches(provided: string | null): Promise<boolean> {
-  if (!provided || !cronSecret) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(provided)),
-    crypto.subtle.digest('SHA-256', enc.encode(cronSecret)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
-
 Deno.serve(async req => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  if (!(await secretMatches(req.headers.get('x-function-secret')))) {
+  if (!(await secretMatches(req.headers.get('x-function-secret'), cronSecret))) {
     return new Response('Forbidden', { status: 403 });
   }
 
@@ -70,6 +57,7 @@ Deno.serve(async req => {
       mode,
       store: createAppStore(supabase),
       alert: (subject, html, options) => alertAdmin(subject, html, options),
+      email: (subject, html) => sendAlertEmail(subject, html),
       now: new Date(),
     });
 

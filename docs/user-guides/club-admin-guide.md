@@ -7,7 +7,7 @@
 
 > **Note:** This is a QA-draft guide — written against the live app as a testing instrument. Ready screenshots are embedded; shots marked `blocked:` in the checklist below require specific seed data or conditions before they can be captured. Do not publish to customers until status is `verified`.
 
-> **Watch:** [Run your trials without the paperwork (2 min 28 s)](https://youtu.be/bAQBMxBGSkw)
+> **Watch:** [Run your trials without the retyping (2 min 28 s)](https://youtu.be/dW_Qd-ETZQg)
 
 ---
 
@@ -51,20 +51,24 @@ These permissions apply only to your club. They do not give you access to anothe
 
 ## Section 1 — Club Profile Setup
 
+> **Watch:** [How to set up your club's profile (1 min 29 s)](https://youtu.be/EyuKI7pVhwQ)
+
 Your club profile holds the information that flows into every show your club hosts and every AKC results submission: club name, AKC/UKC/ASCA club numbers, mailing address, and contact information. Keeping this current saves corrections later.
 
 **Your club is already in the system** when you first sign in: it was created when you asked for it on the home page. You are here to review and update it, not create it from scratch. If your club is not in myK9Show yet, open the account menu, choose **Account**, then **Request additional access**, and under **Set up a new club** click **Add your club**. A club that is waiting for approval shows "Waiting for myK9Show approval" on its page.
 
 1. Sign in with your Club Admin account.
 2. In the sidebar, open **My Club**. Your club's page opens.
-3. Open the **Actions** menu at the top → **Edit club**. The panel has three tabs: **Basic Info**, **Contact** and **Premium**.
+3. Open **Actions** at the top of the page and choose **Edit club**. The panel has three tabs: **Basic Info**, **Contact** and **Premium**.
 4. Review each field:
-   - **Club Name** (as it appears on AKC paperwork), **Description**, **Club Type** and **Founded** on **Basic Info**
+   - **Club Logo**, **Club Name** (as it appears on AKC paperwork), **Description** and **Brand Color** on **Basic Info**
    - **AKC club number**, **UKC club number** and **ASCA club number** on **Basic Info** (enter at least one; these need an internet connection)
    - **Email Address**, **Phone Number**, **Website**, **Street Address**, **City**, **State/Province**, **ZIP Code** and **Country** on **Contact**
 5. Update any field that is out of date → click **Save Changes**. If the club numbers cannot be saved, the panel tells you which part was saved and stays open so you can try again.
 
-![Edit Club panel — Basic Info tab with club name, description and club type](../screenshots/C-01.png)
+**Withdrawal Refund Policy.** At the bottom of **Basic Info** is your club's default refund policy for withdrawn entries. Every show your club hosts uses it unless the show sets its own. Choose what the club keeps after a show's full-refund cutoff (a flat office fee or a percentage of the entry fee), enter the amount, and add notes if you like. Exhibitors see the policy before they pay. This block has its own **Save policy** button: **Save Changes** does not save it. Leave the amount blank and withdrawals after the cutoff go to manual review.
+
+![Edit Club panel — Basic Info tab with club name and description](../screenshots/C-01.png)
 
 Changes take effect immediately on all future shows. Existing shows that have already been submitted to AKC are not retroactively changed.
 
@@ -72,7 +76,7 @@ Changes take effect immediately on all future shows. Existing shows that have al
 
 ## Section 2 — Your Club's Shows
 
-The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions** → **Add Show for this club**.
+The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions → Add show for this club**.
 
 1. In the sidebar, open **My Club**, then **Our Shows**. (**Browse** opens every show you can see, with tabs for Shows and Dogs.) Your club's page also lists them under **Upcoming Shows** and **Past Shows**.
 2. Each show card displays the show name, dates, and entry status.
@@ -91,26 +95,29 @@ The **Shows** page lists every show your club is hosting or has hosted. To start
 
 Publish is refused until every line is gone, and the refusal names what is missing. The list goes away when the show is published.
 
-**You manage your club's shows.** Opening one of your club's shows gives you the same four tabs a secretary gets, and each tab is a real page with its own address, not a panel:
+**You manage your club's shows.** Opening one of your club's shows gives you the same five tabs a secretary gets, and each tab is a real page with its own address, not a panel:
 
-| Tab             | What you can do there                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**    | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add Trial, Select classes and the show tools are in the header **Actions** menu |
-| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                    |
-| **Results**     | Review and post results, submit them to the registry, then close the show                                                                                                             |
-| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                             |
+| Tab             | What you can do there                                                                                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Show Desk**   | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add trial, Select classes and the show tools are under **Actions** in the top bar. Called Overview before November 2026 |
+| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                                                            |
+| **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                                                        |
+| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                                                                     |
+| **Details**     | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here                                                          |
 
-The **Actions** menu in the top bar has **Edit show**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
+**Actions** in the top bar has **Edit show**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
 
 **Three jobs stay with the trial secretary:**
 
-- **Typing in entries on someone's behalf.** **Add entry** (Actions menu) and **Add late entry** (Entry Forms → More) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
-- **Entering scores from paper.** **Enter results from scoresheet**, on the Overview class panel, is greyed out for the same reason. Scoring belongs to the judge and the secretary; you can read every score on the Results tab.
-- **Volunteer scheduling.** **Open volunteer scheduling** in the show's Actions menu (Show logistics → Volunteers) is greyed out for the same reason; the scheduling page itself is the secretary's.
+- **Typing in entries on someone's behalf.** **Add entry** and **Add late entry** (both under **Actions**) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
+- **Entering scores from paper.** **Score this class**, in the class's **⋯** menu on **Show Desk**, is greyed out for the same reason. Scoring belongs to the judge and the secretary; once a class is complete you can read its scores on **Show Desk**: click the class and they show under its checklist.
+- **Volunteer scheduling.** **Volunteers** under **Actions**, which goes straight to volunteer scheduling, is greyed out for the same reason; the scheduling page itself is the secretary's. A new show has no **Volunteers** row at all until volunteer tracking is switched on (below).
 
 If you follow a link into one of those pages anyway, you land on a page that says **"Trial secretary access only"** and explains why, with a way back — not a dead end.
 
 If your club needs any of those done, ask your secretary — or grant secretary access to the person who will do them (see [Section 3](#section-3--appoint-a-show-secretary)).
+
+The show tools are listed under **Actions** on **Show Desk**; on **Entry Forms**, **Actions** lists the entry lists instead. One show tool missing from **Actions** on **Show Desk** is switched off for that show, not withheld from you. If every show tool is missing (no **Show day** or **Show logistics** group at all), Show Desk has not loaded, which happens when the show is opened offline before its schedule was ever loaded on this device: reconnect, and the tools come back once the schedule loads (if Show Desk shows **Try schedule again**, choose it). In **Actions → Edit show → Venue & policies**, the **This show uses…** switches decide which show tools appear: **Exhibitor self check-in** shows **Self check-in**, **Judges score on devices** shows **Access codes**, and **Volunteer tracking** shows **Volunteers**. A new show starts with the first two on and volunteer tracking off. Nothing is deleted when a switch is off.
 
 ---
 
@@ -182,6 +189,8 @@ For the full step-by-step treasurer walkthrough with screenshots, see [Club Trea
 
 ## Section 5 — Payout Timing and History
 
+> **Watch:** [Payouts: when they arrive and where to see them (1 min 19 s)](https://youtu.be/rVbhUuGNZTA)
+
 Entry fees are sent to your club's bank account within five business days of each show's last day. You do not need to request it. The Payments tab shows each show's payout as a sentence that says when.
 
 **When does the deposit arrive?**
@@ -248,6 +257,8 @@ Two things: Stripe's card processing, which myK9Show neither sets nor receives, 
 
 ## Section 7 — Club Members
 
+> **Watch:** [How to manage your club's members (1 min 42 s)](https://youtu.be/reReXPD9smM)
+
 The **Members** tab is one list of everyone with a part in your club: members, admins, show secretaries and officers. Each person who is a member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away admin access, show access and officer titles. A person who holds a role shows a badge beside their name (**Admin**, **Show secretary**, or an officer title such as **President**). A person with a role who is not a club member shows **Not a club member** and has no membership options in their menu.
 
 > **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show, plus anyone you have made an admin, secretary or officer. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
@@ -290,7 +301,7 @@ The person needs a myK9Show account first. To take access away, open their **⋮
 
 **Officers:**
 
-Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
+Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 
@@ -328,10 +339,10 @@ Every active admin of the club gets these, and so does the club's own email addr
 
 ### Show day and support
 
-| Subject                                                               | When it comes                                                                                         | What to do                                                                                               |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or signal fail on the day. |
-| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                            |
+| Subject                                                               | When it comes                                                                                         | What to do                                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or the internet fail on the day. |
+| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                                  |
 
 ---
 

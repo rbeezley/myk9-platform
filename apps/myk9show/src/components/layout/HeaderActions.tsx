@@ -1,149 +1,96 @@
-import { Fragment } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { isApplePlatform } from '@/components/common/shortcutKeyLabels';
 import { useCurrentActions } from '@/features/actions/useCurrentActions';
-import { ACTION_ICONS } from '@/features/actions/actionIcons';
 import { headerShowsActions } from '@/features/actions/actionGroups';
-import type { AppAction } from '@/features/actions/actionRegistry';
 import { ActionableBadge } from '@/features/actions/ActionableBadge';
-import { Badge } from '@/components/ui/badge';
 
-/**
- * The one Actions menu, in the app header left of the notifications bell, the
- * same spot on every page and at 375px (Richard, 2026-09-17: "one place to
- * go... always visible").
- *
- * It renders whatever `useCurrentActions` resolves for the current route, so
- * every page's action list is registry data rather than page-owned chrome. An
- * empty list HIDES the button -- a permanently disabled control would be a
- * promise the app cannot keep. So does a list whose only item is Add Dog
- * (`headerShowsActions`): on a phone that button cost an exhibitor's wordmark its room.
- *
- * The list renders as labelled sections in a fixed order -- this object, the show it sits
- * in, the lists on screen, Create -- each item with its icon (CRUD standard decision 6), so
- * the viewer can tell what an item applies to.
- *
- * The trigger always carries the written label "Actions", at every width (MYK9-1729: the
- * icon-only "..." below `sm` told a first-time secretary nothing about what it held). From `sm`
- * the chevron joins it. Below `sm` it is the compact form (14px label, tight padding, no chevron)
- * so the brand wordmark still keeps the room it needs at 360-414px
- * (`src/test/e2e/header-wordmark-fits.spec.ts` measures it).
- *
- * The trigger is the solid primary fill, the shared `default` button variant
- * (owner decision 2026-10-20, MYK9-1268): a grey outline did not stand out, and
- * most of what a secretary can do on a page lives here, including Add Dog,
- * Person and Club (MYK9-1267).
- */
-export function HeaderActions() {
-  const { groups, showToolsAttention } = useCurrentActions();
-  const { pathname } = useLocation();
-
-  if (!headerShowsActions(groups, pathname === '/dogs' || pathname.startsWith('/dogs/')))
-    return null;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="default"
-          size="touch"
-          className="relative min-w-11 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm"
-          data-testid="header-actions-trigger"
-        >
-          <span>Actions</span>
-          <ChevronDown className="hidden sm:block" aria-hidden="true" />
-          {showToolsAttention && (
-            // Pinned to the corner so it adds no width: the compact trigger has no room to
-            // give the wordmark back (header-wordmark-fits.spec.ts).
-            <ActionableBadge
-              {...showToolsAttention}
-              className="absolute -right-1 top-0 h-5 min-w-5 justify-center px-1 py-0 text-xs"
-              data-testid="header-actions-badge"
-            />
-          )}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        {groups.map((group, index) => (
-          <Fragment key={group.id}>
-            {index > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuGroup data-testid={`header-action-group-${group.id}`}>
-              <DropdownMenuLabel className="truncate text-xs font-normal text-muted-foreground">
-                {group.heading}
-              </DropdownMenuLabel>
-              {group.actions.map(action => (
-                <ActionItem key={action.id} action={action} />
-              ))}
-            </DropdownMenuGroup>
-          </Fragment>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+interface HeaderActionsProps {
+  /** Opens the launcher (`CommandPalette`) with the cursor in its search field. */
+  onOpen: () => void;
+  /** Whether the launcher is open, for `aria-expanded`. */
+  open?: boolean;
+  /** The launcher's key hint: "Ctrl K", or "⌘K" on a Mac (MYK9-2755). */
+  shortcutHint: string;
 }
 
-/** One menu row: its icon, then its label; a greyed row also carries its reason. */
-function ActionItem({ action }: { action: AppAction }) {
-  const Icon = ACTION_ICONS[action.icon];
-  const icon = <Icon className="text-muted-foreground" aria-hidden="true" />;
-  // 44px rows (docs/INTENT.md touch targets); the shared menu default is 36px.
-  const tone = cn('min-h-11', action.destructive && 'text-destructive focus:text-destructive');
-  const testId = `header-action-${action.id}`;
+/**
+ * The header's one launcher trigger (MYK9-2764, owner's option C, 2026-12-04): the Search box and
+ * the Actions button it replaces opened the same launcher (MYK9-2754), so they are one control.
+ *
+ * From `md` up it is shaped like a search field: the terracotta "Actions" label, the hint "search
+ * dogs, people, or pick a task", and the Ctrl K hint. Below `md` it is the solid Actions button with
+ * a magnifier, left of the bell. One DOM at every width; only CSS changes, so the brand wordmark
+ * keeps the room `src/test/e2e/header-wordmark-fits.spec.ts` measures at 360-414px.
+ *
+ * The label "Actions" (MYK9-1729) is there only when the page has actions. With none, or with only
+ * Add dog off the Dogs pages (`headerShowsActions`, owner decision 2026-10-08), the trigger still
+ * searches but does not promise actions: the bar loses its label and the phone button is a quiet
+ * magnifier named "Search".
+ */
+export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActionsProps) {
+  const { groups, showToolsAttention } = useCurrentActions();
+  const { pathname } = useLocation();
+  const hasActions = headerShowsActions(
+    groups,
+    pathname === '/dogs' || pathname.startsWith('/dogs/')
+  );
 
-  if (action.disabledReason) {
-    return (
-      <DropdownMenuItem
-        disabled
-        data-testid={testId}
-        title={action.disabledReason}
-        className={tone}
-      >
-        {icon}
-        <span className="flex flex-col">
-          <span>{action.label}</span>
-          <span className="text-xs text-muted-foreground">{action.disabledReason}</span>
-        </span>
-      </DropdownMenuItem>
-    );
-  }
-  if (action.href !== undefined) {
-    return (
-      <DropdownMenuItem asChild className={tone}>
-        <Link to={action.href} data-testid={testId}>
-          {icon}
-          <span className="min-w-0 flex-1 truncate">{action.label}</span>
-          {action.badge && (
-            <Badge
-              variant={action.badgeTone === 'routine' ? 'secondary' : 'destructive'}
-              className="shrink-0"
-              data-testid={`${testId}-badge`}
-            >
-              {action.badge}
-            </Badge>
-          )}
-        </Link>
-      </DropdownMenuItem>
-    );
-  }
-  // A side effect, not a destination. `useCurrentActions` bound the callback; a registry item
-  // with neither `href` nor `run` is a bug, so it renders nothing rather than a dead row.
-  if (!action.run) return null;
   return (
-    <DropdownMenuItem onClick={action.run} data-testid={testId} className={tone}>
-      {icon}
-      {action.label}
-    </DropdownMenuItem>
+    <Button
+      type="button"
+      variant={hasActions ? 'default' : 'ghost'}
+      size="touch"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-keyshortcuts={isApplePlatform() ? 'Meta+K' : 'Control+K'}
+      className={cn(
+        // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
+        'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',
+        // The search-field shape from md up: a quiet field, the label carries the colour.
+        'md:w-[min(32rem,45vw)] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
+        !hasActions && 'px-2 md:pl-3'
+      )}
+      data-testid="header-actions-trigger"
+    >
+      <Search className={cn('h-4 w-4 shrink-0', hasActions && 'md:hidden')} aria-hidden="true" />
+      {/* The name comes from the content, so the attention badge's words join it. The bar looks
+          like a search field, so the name says "search" too (WCAG 2.5.3): one sr-only text node
+          after the visible label, which is hidden from the name (two spans would join without a
+          space) and stays the first child for header-wordmark-fits.spec.ts. The hint and key
+          hint are aria-hidden: the dialog's own search field says what to type. */}
+      {hasActions && (
+        <span
+          className="md:flex md:h-8 md:items-center md:rounded-md md:bg-primary md:px-3 md:font-semibold md:text-primary-foreground"
+          aria-hidden="true"
+        >
+          Actions
+        </span>
+      )}
+      <span className="sr-only">{hasActions ? 'Actions and search' : 'Search'}</span>
+      <span className="hidden flex-1 truncate text-left font-normal md:inline" aria-hidden="true">
+        {hasActions
+          ? 'search dogs, people, or pick a task'
+          : 'search dogs, people, shows and clubs'}
+      </span>
+      <kbd
+        className="hidden items-center rounded border bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground md:inline-flex"
+        aria-hidden="true"
+      >
+        {shortcutHint}
+      </kbd>
+      {hasActions && showToolsAttention && (
+        // Pinned to the corner so it adds no width: the compact trigger has no room to
+        // give the wordmark back (header-wordmark-fits.spec.ts).
+        <ActionableBadge
+          {...showToolsAttention}
+          className="absolute -right-1 top-0 h-5 min-w-5 justify-center px-1 py-0 text-xs"
+          data-testid="header-actions-badge"
+        />
+      )}
+    </Button>
   );
 }

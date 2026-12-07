@@ -43,7 +43,8 @@ function show(overrides: Partial<ConfirmationShow> = {}): ConfirmationShow {
     zip_code: '62701',
     latitude: null,
     longitude: null,
-    organization: 'Heartland Kennel Club',
+    organization: 'AKC',
+    clubs: { name: 'Heartland Kennel Club' },
     confirmation_message: 'Park in the north lot.',
     style: 'heritage',
     trials: [
@@ -112,7 +113,7 @@ function makeDeps(args: {
     'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
     'owner-bo': { email: 'bo@example.com', firstName: 'Bo', lastName: 'Peep' },
   };
-  const sends: Array<{ to: string; subject: string; html: string; idempotencyKey: string }> = [];
+  const sends: Parameters<EntryReminderDeps['send']>[0][] = [];
   const logs: ReminderLogRow[] = [];
   let messageSeq = 0;
   const deps: EntryReminderDeps = {
@@ -198,6 +199,19 @@ beforeEach(() => {
 });
 
 describe('runEntryReminders (MYK9-2113)', () => {
+  it("hands the send the show's secretary email, so a reply reaches her (MYK9-2802)", async () => {
+    const withSecretary = makeDeps({
+      shows: [show({ secretary_email: 'sec@club.org' })],
+      entries: [entry()],
+    });
+    await runEntryReminders(withSecretary.deps);
+    expect(withSecretary.sends[0].secretaryEmail).toBe('sec@club.org');
+
+    const without = makeDeps({ shows: [show()], entries: [entry()] });
+    await runEntryReminders(without.deps);
+    expect(without.sends[0].secretaryEmail).toBeNull();
+  });
+
   it('sends one reminder per exhibitor per show, however many dogs and classes', async () => {
     const entries = [
       entry({ dog_id: 'dog-vesper', armband: '101' }),

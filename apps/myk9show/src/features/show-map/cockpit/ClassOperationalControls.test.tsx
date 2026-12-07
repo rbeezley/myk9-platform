@@ -1,16 +1,9 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { toast } from 'sonner';
 
 import { render } from '@/test/utils/testUtils';
-import { setRevisedExpectedStart } from '@/services/show-day/classTimingMutations';
 
 import { ClassStatusBadge, ExpectedStartControl } from './ClassOperationalControls';
-
-vi.mock('@/services/show-day/classTimingMutations', () => ({
-  setRevisedExpectedStart: vi.fn(async () => undefined),
-}));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe('ClassStatusBadge', () => {
   it('reads as a plain status badge with no menu or button', () => {
@@ -28,61 +21,53 @@ describe('ClassStatusBadge', () => {
   });
 });
 
-describe('ExpectedStartControl revert to scheduled time', () => {
+describe('ExpectedStartControl', () => {
+  const editing = {
+    effective: '10:30',
+    canRevert: true,
+    canManageShow: true,
+    editing: true,
+    onEditingChange: vi.fn(),
+    onSet: vi.fn(),
+    onRevert: vi.fn(),
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('clears the revised start and confirms with a toast', async () => {
-    const { user } = render(
-      <ExpectedStartControl
-        classId="class-1"
-        scheduledStart="10:00 AM"
-        revisedExpectedStart="2026-08-01T15:30:00.000Z"
-        trialDate="2026-08-01"
-        timeZone="America/Chicago"
-        canManageShow
-        editing
-        onEditingChange={vi.fn()}
-      />
-    );
+  it('hands the revert to the draft and closes the editor, writing nothing itself', async () => {
+    const { user } = render(<ExpectedStartControl {...editing} />);
 
     await user.click(screen.getByRole('button', { name: 'Use scheduled time' }));
 
-    expect(setRevisedExpectedStart).toHaveBeenCalledWith('class-1', null);
-    expect(toast.success).toHaveBeenCalledWith('Reverted to the scheduled time.');
+    expect(editing.onRevert).toHaveBeenCalledTimes(1);
+    expect(editing.onEditingChange).toHaveBeenCalledWith(false);
   });
 
-  it('reports an error toast when the revert fails', async () => {
-    vi.mocked(setRevisedExpectedStart).mockRejectedValueOnce(new Error('offline'));
+  it('offers no way back to the scheduled time while none is revised', () => {
+    render(<ExpectedStartControl {...editing} canRevert={false} />);
 
-    const { user } = render(
-      <ExpectedStartControl
-        classId="class-1"
-        scheduledStart="10:00 AM"
-        revisedExpectedStart="2026-08-01T15:30:00.000Z"
-        trialDate="2026-08-01"
-        timeZone="America/Chicago"
-        canManageShow
-        editing
-        onEditingChange={vi.fn()}
-      />
-    );
+    expect(screen.queryByRole('button', { name: 'Use scheduled time' })).toBeNull();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Use scheduled time' }));
+  it('hands the time to the draft with the check mark', async () => {
+    const { user } = render(<ExpectedStartControl {...editing} />);
 
-    expect(toast.error).toHaveBeenCalledWith('Could not revert to the scheduled time.');
+    await user.click(screen.getByRole('button', { name: 'Use this expected start' }));
+
+    expect(editing.onSet).toHaveBeenCalledWith('10:30');
+    expect(editing.onEditingChange).toHaveBeenCalledWith(false);
   });
 });
 
 describe('ExpectedStartControl read-only', () => {
   const base = {
-    classId: 'class-1',
-    scheduledStart: null,
-    revisedExpectedStart: null,
-    trialDate: '2026-08-01',
-    timeZone: 'America/Chicago',
+    effective: '',
+    canRevert: false,
     canManageShow: false,
+    onSet: vi.fn(),
+    onRevert: vi.fn(),
   };
 
   it('reads as the fact "Not set" with no button when no time is set', () => {
@@ -94,7 +79,7 @@ describe('ExpectedStartControl read-only', () => {
   });
 
   it('still shows a set time', () => {
-    render(<ExpectedStartControl {...base} scheduledStart="10:00 AM" />);
+    render(<ExpectedStartControl {...base} effective="10:00" />);
 
     expect(screen.getByText(/^10:00/)).toBeInTheDocument();
     expect(screen.queryByText('Not set')).toBeNull();

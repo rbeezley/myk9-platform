@@ -282,11 +282,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
           ensureCart: ctx.cart.ensureCart,
           addItem: ctx.cart.addItem,
           abandonCart: ctx.cart.abandonCart,
-          startCheckout: () =>
+          startCheckout: filled =>
             startWizardCardCheckout({
               showId: ctx.showId,
               exhibitorProfileId: ctx.exhibitorProfileId,
               getCart: ctx.cart.getCart,
+              filled,
               checkoutWithWaitlist: ctx.cart.checkoutWithWaitlist,
               removeItem: ctx.cart.removeItem,
               nothingPayableExpected: waitlistJoin,

@@ -108,9 +108,24 @@ export function getEntryStatusKind(raw: string | null | undefined): EntryStatusK
       return 'moved';
     case 'move-up-requested':
       return 'move_up_requested';
+    case 'waitlisted': // the secretary's Waitlist decision (MYK9-2846)
+      return 'waitlist';
     default:
       return 'unknown';
   }
+}
+
+/**
+ * An open wait-list offer's entry row (MYK9-2811). `promote_waitlist_entry`
+ * creates it at `pending-payment` to hold the seat while the exhibitor decides;
+ * nothing has been paid and nobody is reviewing it. The exhibitor's wait-list
+ * card already shows the offer with its claim deadline, Complete payment and
+ * Decline, so an exhibitor surface that also lists the row as an entry says the
+ * same thing twice, and wrongly ("Paid", "Pending review"). Payment moves the
+ * row off this status, and it then reads as an ordinary entry.
+ */
+export function isOpenWaitlistOfferEntry(raw: string | null | undefined): boolean {
+  return raw === 'pending-payment';
 }
 
 /**

@@ -3,6 +3,7 @@ import type { PacketArmband } from '@/features/emergency-trial-packet/armband';
 import type { ReportEntry } from '@/lib/reports/types';
 import { sortByPlacement, sortByArmband, formatReportTime } from '@/lib/reports/reportUtils';
 import { savedTimeText } from '@/lib/reports/savedTime';
+import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 
 // Placements at/above this sentinel are status codes (NQ/Absent/Excused), not
 // real placements, so they must not print as a "Place: 9996" on a label.
@@ -46,7 +47,20 @@ function formatPlacement(entry: ReportEntry): string | null {
 }
 
 /**
- * Map scored entries to fixed-shape label items for the result-label sheet.
+ * MYK9-2822: a withdrawn, scratched or pulled dog never ran, so it gets no result label.
+ * Dogs that ran without a placement (NQ, absent result, excused) still do. The Results Sheet
+ * deliberately lists withdrawn dogs (AKC accounts for them), so only labels use this rule.
+ */
+export function entryGetsResultLabel(
+  entry: Pick<ReportEntry, 'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'>
+): boolean {
+  if (entry.checkInStatus?.trim().toLowerCase() === 'pulled') return false;
+  return reportEntryOutcome(entry) !== 'withdrawn';
+}
+
+/**
+ * Map entries to fixed-shape label items for the result-label sheet, leaving out dogs that
+ * never ran (`entryGetsResultLabel`).
  * Per-entry class/trial context is preferred (works for all-scope printing);
  * the context fallbacks cover single-class scope where entries omit it.
  */
@@ -55,7 +69,8 @@ export function prepareResultLabelItems(
   sortOrder: string,
   ctx: ResultLabelContext
 ): ResultLabelItem[] {
-  const sorted = sortOrder === 'armband' ? sortByArmband(entries) : sortByPlacement(entries);
+  const labelled = entries.filter(entryGetsResultLabel);
+  const sorted = sortOrder === 'armband' ? sortByArmband(labelled) : sortByPlacement(labelled);
 
   return sorted.map(entry => {
     const placement = formatPlacement(entry);

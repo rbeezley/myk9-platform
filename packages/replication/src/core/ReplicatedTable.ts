@@ -45,12 +45,7 @@ import {
 import { ReplicatedTableBatchManager } from './ReplicatedTableBatch';
 import { ReplicatedTableQueryManager, type RowVisibility } from './ReplicatedTableQuery';
 import { RowLockRegistry } from './RowLockRegistry';
-import {
-  applyConflictSnapshot,
-  buildRemoteReplacementRow,
-  clearConflictSnapshot,
-  getConflictSnapshots,
-} from './ReplicatedTableConflict';
+import { applyConflictSnapshot, buildRemoteReplacementRow } from './ReplicatedTableConflict';
 import {
   buildReconciledDirtyRow,
   buildReplicatedRowForSet,
@@ -67,7 +62,16 @@ import type { ScopeStampDirective } from './scopeStamp';
 import { isConflictSurfacingEnabled } from '../conflictConfig';
 import { evictCleanCacheRows, withQuotaEviction } from '../quota-eviction';
 import { putRowAndMutation, type QueuedWrite } from './putRowAndMutation';
+import {
+  commitConflictChoice,
+  conflictPromptFor,
+  promptTokenOf,
+  type ConflictPromptToken,
+} from './commitConflictChoice';
+import { adoptOwnerlessRowsWithQueuedWork } from './adoptOwnerlessRows';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
+import { readRowsReadonly } from './readRowsReadonly';
+import { changedColumnsPayload, type ChangedColumnsInput } from './changedColumns';
 import type { SyncDeleteAuthority } from './syncDeleteAuthority';
 import {
   composeRetrySetOptions,
@@ -547,6 +551,16 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   }
 
   /**
+   * Several stored rows by id, whoever owns them, in one readonly transaction and
+   * with no access-stat write: the sync download's lookup (MYK9-2578).
+   */
+  async getReplicatedRowsIncludingOtherAccounts(
+    ids: readonly string[]
+  ): Promise<Map<string, ReplicatedRow<T>>> {
+    return readRowsReadonly<T>(await this.init(), this.tableName, ids);
+  }
+
+  /**
    * The stored row whoever owns it. For the sync engine and the cache's own
    * bookkeeping only (dirty detection, conflict code): a reader that returned
    * this would hand one account another's rows.
@@ -736,6 +750,30 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   }
 
   /**
+   * An edit's UPDATE, narrowed in the core (MYK9-2636): the queued payload carries the
+   * columns the caller's `updates` keys write, plus any column whose value differs from
+   * the device's copy (`before`), plus `id` and `updated_at`. Nothing else, so a column
+   * another device or a server trigger moved is never sent back at this device's stale
+   * value, with no per-table deny-list to keep up. `rpc` routes on the narrowed payload.
+   */
+  protected writeAndQueueUpdate(
+    id: string,
+    change: ChangedColumnsInput<T>,
+    queue?: {
+      dependsOn?: string[] | undefined;
+      rpc?: ((payload: Record<string, unknown>) => PendingMutation['rpc'] | undefined) | undefined;
+    }
+  ): Promise<WriteAndQueueResult> {
+    const payload = changedColumnsPayload(change);
+    return this.writeAndQueue(id, change.after, {
+      operation: 'UPDATE',
+      payload,
+      dependsOn: queue?.dependsOn,
+      rpc: queue?.rpc?.(payload),
+    });
+  }
+
+  /**
    * One logical row write, wrapped so a storage-quota abort triggers eviction
    * + one retry rather than escaping as an unhandled "AbortError:
    * QuotaExceededError". The cold-insert decision (MYK9-575) belongs to the
@@ -755,7 +793,11 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     queued?: QueuedWrite
   ): Promise<{ result: ReplicatedSetResult; revision: number | undefined }> {
     const attempt: SetAttempt = { rowExisted: false };
-    const ownerAuthUserId = await this.rowOwnerFor();
+    // A queued edit's row belongs to the account its mutation was stamped with,
+    // not whoever is signed in when the row is written: another tab can switch
+    // accounts in between, and the edit's upload is held for its author
+    // (MYK9-2168, Codex round 2).
+    const ownerAuthUserId = await this.rowOwnerFor(queued?.mutation.authUserId);
     const result = await withQuotaEviction(
       () =>
         this.setOnce(
@@ -893,6 +935,12 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     );
 
     this.notifyListeners();
+    // MYK9-2357: an edit to a row held in conflict raises its prompt again with the edit on the
+    // local side, so the open notice never offers a choice about a value that is gone.
+    const prompt = isDirty ? conflictPromptFor(row) : null;
+    if (prompt && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('replication:conflict', { detail: prompt }));
+    }
     return { written: true };
   }
 
@@ -921,66 +969,6 @@ export abstract class ReplicatedTable<T extends { id: string }> {
 
     this.notifyListeners();
     return true;
-  }
-
-  /** Resolve a conflict by keeping the local edit.
-   *  Clears the conflict snapshot, resets syncStatus to 'pending', and refreshes
-   *  queued mutation OCC state so the local mutation uploads on the next upload
-   *  pass (`mutationManager.sendRowNow` runs one at once, MYK9-1993).
-   *
-   *  @param newServerVersion - The remote row's server version from the conflict
-   *    snapshot. Pass this so the next upload uses the correct OCC precondition
-   *    (the server has moved to this version) rather than the stale snapshot that
-   *    caused the original rejection. */
-  async clearConflict(
-    id: string,
-    newServerVersion?: number,
-    options?: {
-      mergedData?: T;
-      newBaseData?: T;
-      rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
-    }
-  ): Promise<void> {
-    const db = await this.init();
-    const normalizedId = String(id);
-    const key = [this.tableName, normalizedId];
-    const build = (existingRow: ReplicatedRow<T> | undefined): ReplicatedRow<T> | undefined => {
-      const clearedRow = clearConflictSnapshot(existingRow, newServerVersion);
-      if (!clearedRow) return undefined;
-      const nextRow: ReplicatedRow<T> = {
-        ...clearedRow,
-        data: options?.mergedData
-          ? ({ ...options.mergedData, id: normalizedId } as T)
-          : clearedRow.data,
-        ...(options?.newBaseData ? { baseData: options.newBaseData } : {}),
-      };
-      if (options?.newBaseData) {
-        if (newServerVersion === undefined) delete nextRow.baseServerVersion;
-        else nextRow.baseServerVersion = newServerVersion;
-      }
-      return nextRow;
-    };
-
-    const planned = build(
-      (await db.get(REPLICATION_STORES.REPLICATED_TABLES, key)) as ReplicatedRow<T> | undefined
-    );
-    if (!planned) return;
-
-    // MYK9-2337: sort the queued change out FIRST. If this throws, the stored row still
-    // holds syncStatus 'conflict' and row.conflict, so the person can choose again.
-    // Reconciling is forward-only, so a retry after a later failure is safe.
-    if (newServerVersion !== undefined) {
-      const rebuiltData =
-        options?.rebuildUpdatePayload?.(planned.data) ?? this.rebuildUpdatePayload(planned.data);
-      await this.reconcileQueuedMutations(normalizedId, newServerVersion, rebuiltData);
-    }
-
-    const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
-    const nextRow = build((await tx.store.get(key)) as ReplicatedRow<T> | undefined);
-    if (nextRow) await tx.store.put(nextRow);
-    await tx.done;
-
-    this.notifyListeners();
   }
 
   async replaceFromRemote(id: string, remoteData: T, remoteServerVersion?: number): Promise<void> {
@@ -1271,55 +1259,74 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     const rows = ((await index.getAll(this.tableName)) as ReplicatedRow<T>[]).filter(
       row => !visible || visible(row as ReplicatedRow<never>)
     );
-    return getConflictSnapshots(rows);
+    // The current local side, so a reopened prompt answers for the row as it is now (MYK9-2357).
+    return rows
+      .map(row => conflictPromptFor(row))
+      .filter((prompt): prompt is ReplicationConflictSnapshot<T> => prompt !== null);
   }
 
   /**
-   * Resolve a persisted conflict in one call, reading all required params from
-   * the stored conflict snapshot so callers only need the rowId + choice.
+   * Answer a conflict prompt (MYK9-2357). The row check, the queue rewrite and the release are
+   * ONE IndexedDB transaction (`commitConflictChoice`), so a ringside edit or a replacement
+   * conflict landing while the person chose is never overwritten, and a refused choice leaves
+   * the queue exactly as it was.
    *
-   * - 'keep-local': clears the conflict, resets syncStatus → 'pending'.  The
-   *   existing local mutation re-uploads with an updated OCC precondition. Nothing
-   *   here sends it: callers follow with `mutationManager.sendRowNow` (MYK9-1993),
-   *   or it waits for the next upload pass.
-   * - 'take-remote': replaces local data with the remote version, marks the row
-   *   synced.  Callers should call `mutationManager.discardPendingMutationsForRow`
-   *   FIRST: once the row is released, an upload pass would send the old value.
+   * - 'keep-local': the row keeps the local side (with what the server settled, MYK9-2010) and
+   *   its queued writes rebase onto the conflict's server version. Nothing here sends them:
+   *   callers follow with `mutationManager.sendRowNow` (MYK9-1993).
+   * - 'take-remote': the queued writes are deleted and the row takes the server copy.
    *
-   * Returns false and is a no-op when the row has no persisted conflict snapshot
-   * (e.g. already resolved or row doesn't exist).
+   * @param options.expected the prompt the person answered (`promptTokenOf`). Without it, the
+   *   row as read when the call starts is the prompt.
+   * @returns false, having changed nothing, when the row is no longer in conflict or no longer
+   *   matches the prompt: show the current prompt again.
    */
   async resolveReplicationConflict(
     id: string,
     resolution: ReplicationConflictResolution,
-    options?: { rebuildUpdatePayload?: (local: T) => Record<string, unknown> }
-  ): Promise<boolean> {
-    const row = await this.getReplicatedRow(id);
-    const snapshot = row?.conflict;
-    if (!snapshot) return false;
-
-    if (resolution === 'keep-local') {
-      const merged = this.mergeServerFields(snapshot.baseData, row.data, snapshot.remoteData);
-      // MYK9-2010: keeping my side of the collision keeps the server's side of what was settled
-      // before it (a pull), in the row and in the writes still queued.
-      const serverWon = snapshot.serverWonFields ?? [];
-      for (const field of serverWon) {
-        (merged as Record<string, unknown>)[field] = (
-          snapshot.remoteData as Record<string, unknown>
-        )[field];
-      }
-      if (serverWon.length > 0) {
-        await this.mutationManager?.dropQueuedFieldsForRow?.(this.tableName, id, serverWon);
-      }
-      await this.clearConflict(id, snapshot.remoteServerVersion, {
-        mergedData: merged,
-        newBaseData: snapshot.remoteData,
-        rebuildUpdatePayload: options?.rebuildUpdatePayload,
-      });
-    } else {
-      await this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion);
+    options?: {
+      expected?: ConflictPromptToken;
+      rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
     }
-    return true;
+  ): Promise<boolean> {
+    const normalizedId = String(id);
+    // Everything that is not IndexedDB is settled BEFORE the transaction opens.
+    const visible = await this.visibleRows();
+    const queueOwner = this.mutationManager
+      ? await this.mutationManager.resolveLocalQueueOwner()
+      : null;
+    let expected = options?.expected;
+    if (!expected) {
+      const prompt = conflictPromptFor(await this.getReplicatedRowIncludingOtherAccounts(id));
+      if (!prompt) return false;
+      expected = promptTokenOf(prompt);
+    }
+    const db = await this.init();
+    const committed = await commitConflictChoice<T>({
+      db,
+      tableName: this.tableName,
+      rowId: normalizedId,
+      choice: resolution,
+      expected,
+      queueOwner,
+      canSee: row => !visible || visible(row as ReplicatedRow<never>),
+      mergeKept: (row, conflict) => {
+        const merged = this.mergeServerFields(conflict.baseData, row.data, conflict.remoteData);
+        // MYK9-2010: keeping my side of the collision keeps the server's side of what was
+        // settled before it (a pull).
+        for (const field of conflict.serverWonFields ?? []) {
+          (merged as Record<string, unknown>)[field] = (
+            conflict.remoteData as Record<string, unknown>
+          )[field];
+        }
+        return merged;
+      },
+      rebuildUpdatePayload: kept =>
+        options?.rebuildUpdatePayload?.(kept) ?? this.rebuildUpdatePayload(kept),
+      legacyOmittedKeysServerWins: this.getLegacyOmittedKeysServerWins() ?? [],
+    });
+    if (committed) this.notifyListeners();
+    return committed;
   }
 
   /**
@@ -1598,6 +1605,25 @@ export abstract class ReplicatedTable<T extends { id: string }> {
 
   protected async notifyListeners(): Promise<void> {
     return this.cacheManager.notifyListeners();
+  }
+
+  /**
+   * Recover OWNERLESS rows this account has unsent work on, after the table
+   * starts keeping owners (see {@link adoptOwnerlessRowsWithQueuedWork}). Safe to
+   * call on every sync: a row already owned is never touched. A no-op on a table
+   * that keeps no owners, with no manager, or with no settled account.
+   */
+  async adoptOwnerlessRowsWithQueuedWork(): Promise<number> {
+    if (!this.usesAccountOwnedRows()) return 0;
+    const owner = await this.getCurrentAuthUserId();
+    if (owner === null) return 0;
+    const adopted = await adoptOwnerlessRowsWithQueuedWork(
+      await this.init(),
+      this.tableName,
+      owner
+    );
+    if (adopted > 0) await this.notifyListeners();
+    return adopted;
   }
 
   /**

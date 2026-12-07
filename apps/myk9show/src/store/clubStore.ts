@@ -10,6 +10,12 @@ import { replicatedClubsTable, type ReplicatedClub } from '@/services/replicatio
 import type { Club } from '@/types/club-types';
 import { logger } from '@/services/LoggingService';
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
+import { supabase } from '@/services/database/supabaseClient';
+import {
+  isNetworkClassAuthError,
+  resolveGetSessionUser,
+  resolveSessionUser,
+} from '@/hooks/authSessionUser';
 
 export type ClubReadinessStatus = 'loading' | 'fresh' | 'offline' | 'unavailable';
 
@@ -18,8 +24,18 @@ export interface ClubReadinessResult {
   clubs: Club[];
 }
 
-let clubSessionIsFresh = false;
-let clubSyncInFlight: Promise<{ success: boolean }> | null = null;
+/**
+ * The clubs replica keeps rows per account (MYK9-2168), but this store holds a
+ * copy of them in memory, and so do its freshness flag and its in-flight sync.
+ * Each account change starts a new epoch: the list is emptied before any render
+ * can show it to the new account, a read or sync started in an older epoch
+ * publishes nothing, and "fresh" only ever means fresh for the current epoch.
+ */
+let clubAccountEpoch = 0;
+/** The account the current epoch belongs to; undefined until auth first answers. */
+let clubAccountId: string | null | undefined;
+let clubFreshEpoch: number | null = null;
+let clubSyncInFlight: { epoch: number; promise: Promise<{ success: boolean }> } | null = null;
 
 function isOnline(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine;
@@ -28,7 +44,7 @@ function isOnline(): boolean {
 /**
  * Convert ReplicatedClub to app Club type
  */
-function replicatedToClub(rc: ReplicatedClub): Club {
+export function replicatedToClub(rc: ReplicatedClub): Club {
   // Parse address if it's a combined string
   const addressParts = rc.address?.split(', ') || [];
 
@@ -68,7 +84,7 @@ function replicatedToClub(rc: ReplicatedClub): Club {
 /**
  * Convert app Club type to ReplicatedClub
  */
-function clubToReplicated(club: Club): ReplicatedClub {
+export function clubToReplicated(club: Club): ReplicatedClub {
   const fullAddress = `${club.address.street}, ${club.address.city}, ${club.address.state} ${club.address.zipCode}, ${club.address.country}`;
 
   return {
@@ -115,7 +131,8 @@ export interface ClubStoreState {
   clubReadiness: ClubReadinessStatus;
 
   // Actions
-  loadClubs: () => Promise<void>;
+  /** Resolves true when it published this account's clubs, false otherwise. */
+  loadClubs: () => Promise<boolean>;
   syncClubs: () => Promise<void>;
   ensureClubsReady: (options?: {
     requestedClubId?: string | undefined;
@@ -153,8 +170,16 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
       set({ isLoading: true, error: null });
     }
 
+    const epoch = clubAccountEpoch;
     try {
-      const replicatedClubs = await replicatedClubsTable.getAllClubs();
+      // Read for the account this store shows clubs to, named explicitly: the
+      // replica's own notion of "signed in" follows the device-wide persisted
+      // session, which another tab can move first (MYK9-2168, Codex round 3).
+      const account = await resolveClubViewer();
+      const replicatedClubs =
+        account === null ? [] : await replicatedClubsTable.getAllClubs(account);
+      // Read for an account that has since signed out: publish nothing.
+      if (epoch !== clubAccountEpoch) return false;
       const clubs = replicatedClubs.map(replicatedToClub);
 
       set({
@@ -162,10 +187,14 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
         isLoading: false,
         error: null,
       });
+      return true;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to load clubs';
       logger.error('Failed to load clubs', 'clubs', {}, error as Error);
       set({ error: errorMessage, isLoading: false });
+      // A list that could not be read is not fresh, whatever an earlier read said.
+      if (epoch === clubAccountEpoch && clubFreshEpoch === epoch) clubFreshEpoch = null;
+      return false;
     }
   },
 
@@ -215,7 +244,7 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     // way through the payment-setup checklist unmounted the card and reset
     // showChecklist to false, which presents as "the button did nothing"
     // (QA-CLUB-PAYMENTS-041). The `await` below guarantees React renders the dip,
-    // and the fast path at `clubSessionIsFresh` returns 'fresh' immediately after
+    // and the fast path at `clubFreshEpoch` returns 'fresh' immediately after
     // — so the flap happened even when no work was needed.
     //
     // Mirrors what loadClubs already does with `isLoading`: a background refresh
@@ -230,8 +259,9 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     // above with no timer behind it, so a local read that never returns (a
     // blocked IndexedDB) or a sync call that throws before a promise exists
     // used to strand every club-context page on "Checking your club access".
+    let readSucceeded: boolean;
     try {
-      await withTimeout(get().loadClubs(), DEFAULT_TIMEOUT_MS, 'Saved club read');
+      readSucceeded = await withTimeout(get().loadClubs(), DEFAULT_TIMEOUT_MS, 'Saved club read');
     } catch {
       logger.warn('Saved club read unavailable', 'clubs');
       set({ clubReadiness: 'unavailable' });
@@ -239,6 +269,12 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     }
 
     const cachedClubs = get().clubs;
+    // Known signed out: a signed-out reader sees no rows, and a sync with no
+    // account is refused, so settle here instead of logging a failed refresh.
+    if (clubAccountId === null) {
+      set({ clubs: [], clubReadiness: 'unavailable' });
+      return { status: 'unavailable', clubs: [] };
+    }
     if (!isOnline()) {
       const status = cachedClubs.length > 0 ? 'offline' : 'unavailable';
       set({ clubReadiness: status });
@@ -247,39 +283,60 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
 
     const requestedClubIsMissing =
       requestedClubId !== undefined && !cachedClubs.some(club => club.id === requestedClubId);
-    if (!force && clubSessionIsFresh && !requestedClubIsMissing) {
+    const epoch = clubAccountEpoch;
+    // Fresh only on this epoch's good read: a failed read just now falls through
+    // to a refresh rather than reporting an unread list as current.
+    if (!force && readSucceeded && clubFreshEpoch === epoch && !requestedClubIsMissing) {
       set({ clubReadiness: 'fresh' });
       return { status: 'fresh', clubs: cachedClubs };
     }
 
-    if (!clubSyncInFlight) {
+    // A sync started for an earlier account writes rows only that account can
+    // read; this account starts its own.
+    if (clubSyncInFlight?.epoch !== epoch) {
       // Promise.resolve().then wraps a synchronous throw from sync() as a
       // rejection, so the .catch below always settles the session.
-      clubSyncInFlight = Promise.resolve()
-        .then(() => replicatedClubsTable.sync())
-        .then(async result => {
-          if (result.success) {
-            await get().loadClubs();
-            clubSessionIsFresh = true;
-          } else {
-            clubSessionIsFresh = false;
+      const inFlight = {
+        epoch,
+        promise: Promise.resolve()
+          .then(() => replicatedClubsTable.sync())
+          .then(async result => {
+            if (result.success) {
+              // Fresh only once this account's clubs are actually on screen: a
+              // failed local read after a good download is not a usable list.
+              const published = await get().loadClubs();
+              if (!published) {
+                logger.warn('Club data reload failed after refresh', 'clubs');
+                return { success: false };
+              }
+              if (epoch === clubAccountEpoch) clubFreshEpoch = epoch;
+            } else {
+              if (clubFreshEpoch === epoch) clubFreshEpoch = null;
+              logger.warn('Club data refresh failed', 'clubs');
+            }
+            return { success: result.success };
+          })
+          .catch(() => {
+            if (clubFreshEpoch === epoch) clubFreshEpoch = null;
             logger.warn('Club data refresh failed', 'clubs');
-          }
-          return { success: result.success };
-        })
-        .catch(() => {
-          clubSessionIsFresh = false;
-          logger.warn('Club data refresh failed', 'clubs');
-          return { success: false };
-        })
-        .finally(() => {
-          clubSyncInFlight = null;
-        });
+            return { success: false };
+          })
+          .finally(() => {
+            if (clubSyncInFlight === inFlight) clubSyncInFlight = null;
+          }),
+      };
+      clubSyncInFlight = inFlight;
     }
+    const syncForThisAccount = clubSyncInFlight.promise;
 
     try {
-      const result = await withTimeout(clubSyncInFlight, DEFAULT_TIMEOUT_MS, 'Club data refresh');
+      const result = await withTimeout(syncForThisAccount, DEFAULT_TIMEOUT_MS, 'Club data refresh');
       const clubs = get().clubs;
+      if (epoch !== clubAccountEpoch) {
+        // The account changed while this waited: its answer is not the new
+        // account's, so this caller waits for the new account's own refresh.
+        return get().ensureClubsReady({ requestedClubId, force });
+      }
       if (result.success) {
         set({ clubReadiness: 'fresh' });
         return { status: 'fresh', clubs };
@@ -287,6 +344,7 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
       set({ clubReadiness: 'unavailable' });
       return { status: 'unavailable', clubs };
     } catch {
+      if (epoch !== clubAccountEpoch) return get().ensureClubsReady({ requestedClubId, force });
       // Keep cached clubs visible, but do not let stale cache validate a
       // club-admin scope after a failed freshness check.
       const clubs = get().clubs;
@@ -345,20 +403,19 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
    * Subscribe to real-time changes from the replicated table
    * Returns unsubscribe function
    */
+  // A change notice re-reads through loadClubs, whose epoch fence drops a read
+  // that straddles an account change; the rows a notice carries were read for
+  // whichever account was signed in when it was raised.
   subscribeToChanges: () => {
-    return replicatedClubsTable.subscribe(replicatedClubs => {
-      const clubs = replicatedClubs.map(replicatedToClub);
-      set({ clubs });
+    return replicatedClubsTable.subscribe(() => {
+      void get().loadClubs();
     });
   },
 
   initializeSubscription: () => {
     if (get()._unsubscribe) return;
 
-    const unsubscribe = replicatedClubsTable.subscribe(replicatedClubs => {
-      const clubs = replicatedClubs.map(replicatedToClub);
-      set({ clubs });
-    });
+    const unsubscribe = get().subscribeToChanges();
 
     set({ _unsubscribe: unsubscribe });
     get().loadClubs();
@@ -373,9 +430,71 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
   },
 }));
 
-/** Reset the session marker between isolated tests and browser sessions. */
-export function resetClubReadinessForTests(): void {
-  clubSessionIsFresh = false;
+/**
+ * Whom this store shows clubs to: the account its auth notifications last named,
+ * or, before the first one arrives, the session as AuthContext reads it at boot
+ * (only SIGNED_OUT ends a session, MYK9-1992). Null is signed out or unresolved:
+ * no clubs are shown for it.
+ */
+async function resolveClubViewer(): Promise<string | null> {
+  if (clubAccountId !== undefined) return clubAccountId;
+  // The same boot identity useAuth renders (MYK9-1992): a network-class failure
+  // keeps the persisted user, a definitive auth error is nobody.
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    return resolveGetSessionUser(data.session, error)?.id ?? null;
+  } catch (error) {
+    return isNetworkClassAuthError(error)
+      ? (resolveSessionUser('GET_SESSION', null)?.id ?? null)
+      : null;
+  }
+}
+
+/**
+ * A new signed-in account (or none). Runs synchronously inside Supabase's auth
+ * notification, before React renders the new identity, so no render hands the
+ * previous account's clubs to the next one (MYK9-2168).
+ */
+export function handleClubAccountChange(userId: string | null): void {
+  // The first notification starts an epoch too: a read begun at boot, before
+  // anyone was named, publishes nothing once the viewer is known (Codex round 4).
+  if (clubAccountId !== undefined && clubAccountId === userId) return;
+  clubAccountId = userId;
+  clubAccountEpoch += 1;
+  clubFreshEpoch = null;
+  // Every sign-in downloads the whole list, the first notification of a page load
+  // included (an OAuth return is a fresh page): what an account may see can change
+  // while it is away, and a membership grant moves no updated_at. Clubs are a small
+  // table, so one full read per sign-in is cheaper than tracking who was here last.
+  if (userId !== null) replicatedClubsTable.requestFullSync();
+  if (userId === null) {
+    // Signed out: nobody's clubs to show and no account to sync for.
+    useClubStore.setState({ clubs: [], clubReadiness: 'unavailable', error: null });
+    return;
+  }
+  useClubStore.setState({ clubs: [], clubReadiness: 'loading', error: null });
+  // Deferred: the refresh reads the session, and a Supabase call made inside an
+  // auth notification can wait on the lock that notification holds.
+  setTimeout(() => void useClubStore.getState().ensureClubsReady(), 0);
+}
+
+// The same identity AuthContext renders: only SIGNED_OUT ends a session, and a
+// null session on any other event (an offline refresh) keeps the persisted user
+// (MYK9-1992), so an offline token refresh never empties the list. Optional
+// chaining: a test that mocks the client without auth events loads this module.
+supabase.auth?.onAuthStateChange?.((event, session) => {
+  handleClubAccountChange(resolveSessionUser(event, session)?.id ?? null);
+});
+
+/**
+ * Reset the session marker between isolated tests and browser sessions.
+ * `viewer` starts the store as if auth had already named that account (or
+ * signed-out `null`); omitted, no notification has arrived yet.
+ */
+export function resetClubReadinessForTests(viewer?: string | null): void {
+  clubAccountEpoch += 1;
+  clubAccountId = viewer;
+  clubFreshEpoch = null;
   clubSyncInFlight = null;
   useClubStore.setState({ clubReadiness: 'loading' });
 }

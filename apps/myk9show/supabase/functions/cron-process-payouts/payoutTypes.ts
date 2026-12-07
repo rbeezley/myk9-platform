@@ -2,6 +2,7 @@
 // and hands to processShow and the Stripe reconciliation.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
+import type { AlertPageOptions } from '../_shared/alertAdminCore.ts';
 import type { ShowMoneyLock } from '../_shared/showMoneyLock.ts';
 import type { ClubNoticeDeps } from '../_shared/payoutClubNotices.ts';
 
@@ -41,11 +42,12 @@ export interface StripeTransfers {
   };
 }
 
-export interface PayoutAlertOptions {
+/** `urgent` pages every site admin's phone (MYK9-1960; AlertPageOptions, MYK9-2402). */
+export type PayoutAlertOptions = {
   dedupeKey?: string;
   /** operator_alerts severity (the shared alertAdmin's AlertSeverity); defaults to 'error'. */
   severity?: 'info' | 'warn' | 'error';
-}
+} & AlertPageOptions;
 
 export interface ProcessShowDeps {
   supabase: SupabaseClient;

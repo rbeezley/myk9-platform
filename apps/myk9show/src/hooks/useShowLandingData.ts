@@ -11,7 +11,7 @@ import {
 } from '@/pages/ShowDetailsPage.publicClasses';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
-import type { TrialStats } from '@/components/shows/tabs/TrialsTab';
+import type { TrialStats } from '@/components/shows/tabs/trialStats';
 
 /**
  * Anon / cold-store fallback data layer for the public show surface.

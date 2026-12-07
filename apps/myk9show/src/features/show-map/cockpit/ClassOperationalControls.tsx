@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Clock3, X } from 'lucide-react';
 import { CLASS_STATUS, isUnresolvedClockTime, type ClassStatusValue } from '@myk9/core';
 import { ClockTimeInput } from '@myk9/scoring-ui';
-import { toast } from 'sonner';
 
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -12,14 +11,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { applyManualClassStatus } from '@/services/show-day/classStatusMutations';
-import { setRevisedExpectedStart } from '@/services/show-day/classTimingMutations';
 import { cn } from '@/lib/utils';
 
-import { clockTimeToInstant, instantToClockTime, scheduledClockValue } from './cockpitTime';
 import type { CockpitLifecycle } from './secretaryCockpitTypes';
 
-const STATUS_OPTIONS: readonly { value: ClassStatusValue; label: string }[] = [
+export const STATUS_OPTIONS: readonly { value: ClassStatusValue; label: string }[] = [
   { value: CLASS_STATUS.SCHEDULED, label: 'Not started' },
   { value: CLASS_STATUS.IN_PROGRESS, label: 'In progress' },
   { value: CLASS_STATUS.COMPLETED, label: 'Complete' },
@@ -36,92 +32,97 @@ export const STATUS_LABEL: Record<CockpitLifecycle, string> = {
   cancelled: 'Cancelled',
 };
 
+/** What the secretary must confirm before a status is written, or null when it needs no question. */
+export function statusConfirmation(
+  status: ClassStatusValue,
+  {
+    unenteredScoreCount,
+    className,
+  }: {
+    /**
+     * How many scores are still unentered, or `null` when that is UNKNOWN because the entries read
+     * did not succeed. Null must not collapse to 0: this guard exists to stop a class being marked
+     * complete over unentered paper scores, and skipping the confirmation when the count is
+     * unknowable turns "I don't know whether scores are outstanding" into "there are none".
+     */
+    unenteredScoreCount: number | null;
+    /** Named in the Cancelled question; "this class" when the caller has no name. */
+    className?: string | undefined;
+  }
+): {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  destructive: boolean;
+} | null {
+  const scoresUnknown = unenteredScoreCount === null;
+  const outstanding = unenteredScoreCount ?? 0;
+  if (status === CLASS_STATUS.COMPLETED && (scoresUnknown || outstanding > 0)) {
+    return {
+      title: 'Mark this Class complete?',
+      description: scoresUnknown
+        ? 'Entry data is unavailable, so we cannot tell whether paper scores still need entry. Mark this Class complete anyway?'
+        : `${outstanding} paper ${outstanding === 1 ? 'score still needs' : 'scores still need'} entry. Mark this Class complete anyway?`,
+      confirmLabel: 'Mark complete',
+      cancelLabel: 'Cancel',
+      destructive: false,
+    };
+  }
+  // Cancelled tells ringside and exhibitors the class is off, so it asks first.
+  if (status === CLASS_STATUS.CANCELLED) {
+    return {
+      title: 'Cancel this class?',
+      description: `${className || 'This class'} will show as cancelled on the show schedule and will stop taking entries. Ringside shows the class as Cancelled and stops scoring and check-in. You can change the status back later.`,
+      confirmLabel: 'Cancel class',
+      cancelLabel: 'Keep class',
+      destructive: true,
+    };
+  }
+  return null;
+}
+
 /**
- * The one status-change path: the "Complete over unentered scores" and "Cancel this class" confirmations, and the write.
- * The class header's Actions menu uses it too, rendering `confirmDialog` outside the menu so the
- * confirmation outlives the menu closing.
+ * The status confirmations as a question the Save can wait on (MYK9-2805): Edit class holds the
+ * chosen status as a draft and asks at Save, just before the write, so a status the secretary
+ * changed their mind about is never asked about.
  */
-export function useClassStatusChange({
-  classId,
-  className,
-  unenteredScoreCount = 0,
-}: {
-  classId: string;
-  /** Named in the Cancelled question; "this class" when the caller has no name. */
-  className?: string | undefined;
-  /**
-   * How many scores are still unentered, or `null` when that is UNKNOWN because the entries read
-   * did not succeed. Null must not collapse to 0: this guard exists to stop a class being marked
-   * complete over unentered paper scores, and skipping the confirmation when the count is
-   * unknowable turns "I don't know whether scores are outstanding" into "there are none".
-   */
-  unenteredScoreCount?: number | null;
-}) {
-  const [isSaving, setIsSaving] = useState(false);
-  const [pending, setPending] = useState<
-    { kind: 'complete'; warning: string } | { kind: 'cancel' } | null
-  >(null);
-  // `pending` outlives `confirmOpen` so the copy holds steady while the popup fades out.
-  const [confirmOpen, setConfirmOpen] = useState(false);
+export function useAskStatusConfirmation() {
+  const [open, setOpen] = useState(false);
+  // Kept after closing so the copy holds steady while the popup fades out.
+  const [copy, setCopy] = useState<NonNullable<ReturnType<typeof statusConfirmation>> | null>(null);
+  const resolver = useRef<((confirmed: boolean) => void) | null>(null);
 
-  const applyStatus = async (status: ClassStatusValue) => {
-    setIsSaving(true);
-    try {
-      await applyManualClassStatus(classId, status);
-      toast.success(
-        `Class status changed to ${STATUS_OPTIONS.find(option => option.value === status)?.label}.`
-      );
-    } catch {
-      toast.error('Class status could not be changed.');
-    } finally {
-      setIsSaving(false);
-    }
+  const settle = (confirmed: boolean) => {
+    resolver.current?.(confirmed);
+    resolver.current = null;
+    setOpen(false);
   };
 
-  const update = (status: ClassStatusValue) => {
-    const scoresUnknown = unenteredScoreCount === null;
-    const outstanding = unenteredScoreCount ?? 0;
-    if (status === CLASS_STATUS.COMPLETED && (scoresUnknown || outstanding > 0)) {
-      setPending({
-        kind: 'complete',
-        warning: scoresUnknown
-          ? 'Entry data is unavailable, so we cannot tell whether paper scores still need entry. Mark this Class complete anyway?'
-          : `${outstanding} paper ${outstanding === 1 ? 'score still needs' : 'scores still need'} entry. Mark this Class complete anyway?`,
-      });
-      setConfirmOpen(true);
-      return;
-    }
-    // Cancelled tells ringside and exhibitors the class is off, so it asks first.
-    if (status === CLASS_STATUS.CANCELLED) {
-      setPending({ kind: 'cancel' });
-      setConfirmOpen(true);
-      return;
-    }
-    void applyStatus(status);
-  };
+  const ask = (question: NonNullable<ReturnType<typeof statusConfirmation>>) =>
+    new Promise<boolean>(resolve => {
+      resolver.current?.(false);
+      resolver.current = resolve;
+      setCopy(question);
+      setOpen(true);
+    });
 
-  const confirmDialog = (
+  const dialog = (
     <ConfirmDialog
-      open={confirmOpen}
-      onOpenChange={setConfirmOpen}
-      title={pending?.kind === 'cancel' ? 'Cancel this class?' : 'Mark this Class complete?'}
-      description={
-        pending?.kind === 'cancel'
-          ? `${className || 'This class'} will show as cancelled on the show schedule and will stop taking entries. Ringside shows the class as Cancelled and stops scoring and check-in. You can change the status back later.`
-          : pending?.warning
-      }
-      confirmLabel={pending?.kind === 'cancel' ? 'Cancel class' : 'Mark complete'}
-      cancelLabel={pending?.kind === 'cancel' ? 'Keep class' : 'Cancel'}
-      destructive={pending?.kind === 'cancel'}
-      onConfirm={() =>
-        void applyStatus(
-          pending?.kind === 'cancel' ? CLASS_STATUS.CANCELLED : CLASS_STATUS.COMPLETED
-        )
-      }
+      open={open}
+      onOpenChange={next => {
+        if (!next) settle(false);
+      }}
+      title={copy?.title ?? ''}
+      description={copy?.description}
+      confirmLabel={copy?.confirmLabel ?? 'Confirm'}
+      cancelLabel={copy?.cancelLabel ?? 'Cancel'}
+      destructive={copy?.destructive ?? false}
+      onConfirm={() => settle(true)}
     />
   );
 
-  return { update, isSaving, confirmDialog };
+  return { ask, dialog };
 }
 
 /** The status choices (help text, routine statuses, then Cancelled), for the Actions menu's status submenu. */
@@ -182,35 +183,37 @@ export function ClassStatusBadge({ lifecycle }: { lifecycle: CockpitLifecycle | 
   );
 }
 
+/**
+ * The expected-start editor inside Edit class (MYK9-2805). Its check mark and "Use scheduled time"
+ * set the class's draft; nothing is written until Save Changes.
+ */
 export function ExpectedStartControl({
-  classId,
-  scheduledStart,
-  revisedExpectedStart,
-  trialDate,
-  timeZone,
+  effective,
+  canRevert,
   canManageShow,
   editing,
   onEditingChange,
+  onSet,
+  onRevert,
 }: {
-  classId: string;
-  scheduledStart: string | null;
-  revisedExpectedStart: string | null;
-  trialDate: string;
-  timeZone: string;
+  /** The time the class is set to start now, draft included, as HH:MM; '' when none. */
+  effective: string;
+  /** A revised time (saved or in the draft) is in force, so "Use scheduled time" means something. */
+  canRevert: boolean;
   canManageShow: boolean;
   /**
-   * Controlled by the class header's inline Expected start field, which opens this editor in
-   * place. Without `onEditingChange` (or without `canManageShow`) this renders the read-only value.
+   * Controlled by the Expected start field, which opens this editor in place. Without
+   * `onEditingChange` (or without `canManageShow`) this renders the read-only value.
    */
   editing?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  onSet: (clockTime: string) => void;
+  onRevert: () => void;
 }) {
-  const effective =
-    instantToClockTime(revisedExpectedStart, timeZone) || scheduledClockValue(scheduledStart);
-  const [value, setValue] = useState(effective);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => setValue(effective), [effective]);
+  // What is typed in the editor; null follows the time the class has now.
+  const [typed, setTyped] = useState<string | null>(null);
+  const value = typed ?? effective;
+  const setValue = setTyped;
 
   if (onEditingChange !== undefined && !editing) return null;
   if (!canManageShow && !effective) {
@@ -233,31 +236,11 @@ export function ExpectedStartControl({
 
   const unresolved = isUnresolvedClockTime(value);
 
-  const save = async () => {
+  const apply = () => {
     if (!value || unresolved) return;
-    setIsSaving(true);
-    try {
-      await setRevisedExpectedStart(classId, clockTimeToInstant(trialDate, value, timeZone));
-      setIsEditing(false);
-      toast.success('Expected start updated. The scheduled time was preserved.');
-    } catch {
-      toast.error('Expected start could not be updated.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const revertToScheduled = async () => {
-    setIsSaving(true);
-    try {
-      await setRevisedExpectedStart(classId, null);
-      setIsEditing(false);
-      toast.success('Reverted to the scheduled time.');
-    } catch {
-      toast.error('Could not revert to the scheduled time.');
-    } finally {
-      setIsSaving(false);
-    }
+    onSet(value);
+    setTyped(null);
+    setIsEditing(false);
   };
 
   return (
@@ -268,18 +251,20 @@ export function ExpectedStartControl({
           storage="hhmm"
           onChange={setValue}
           ariaLabel="Revised expected start"
-          onSubmit={() => void save()}
-          onCancel={() => setIsEditing(false)}
-          disabled={isSaving}
+          onSubmit={apply}
+          onCancel={() => {
+            setTyped(null);
+            setIsEditing(false);
+          }}
         />
         <div className="flex shrink-0 items-start gap-2" data-testid="clock-time-actions">
           <Button
             type="button"
             size="icon"
             variant="ghost"
-            onClick={() => void save()}
-            disabled={!value || unresolved || isSaving}
-            aria-label="Save expected start"
+            onClick={apply}
+            disabled={!value || unresolved}
+            aria-label="Use this expected start"
             className="h-11 w-11"
           >
             <Check className="h-4 w-4" />
@@ -288,8 +273,10 @@ export function ExpectedStartControl({
             type="button"
             size="icon"
             variant="ghost"
-            onClick={() => setIsEditing(false)}
-            disabled={isSaving}
+            onClick={() => {
+              setTyped(null);
+              setIsEditing(false);
+            }}
             aria-label="Cancel expected start edit"
             className="h-11 w-11"
           >
@@ -297,12 +284,15 @@ export function ExpectedStartControl({
           </Button>
         </div>
       </div>
-      {revisedExpectedStart && (
+      {canRevert && (
         <button
           type="button"
-          disabled={isSaving}
-          className="min-h-11 text-xs text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
-          onClick={() => void revertToScheduled()}
+          className="min-h-11 text-xs text-muted-foreground underline-offset-4 hover:underline"
+          onClick={() => {
+            onRevert();
+            setTyped(null);
+            setIsEditing(false);
+          }}
         >
           Use scheduled time
         </button>

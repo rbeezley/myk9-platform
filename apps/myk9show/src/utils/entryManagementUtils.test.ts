@@ -33,8 +33,8 @@ describe('mapEntryStatus', () => {
     expect(mapEntryStatus('pending')).toBe(EntryStatus.PENDING);
   });
 
-  it("does not read 'waitlisted', a status entries can never hold, as WAITLIST (MYK9-754)", () => {
-    expect(mapEntryStatus('waitlisted')).toBe(EntryStatus.PENDING);
+  it("reads 'waitlisted', the secretary's stored Waitlist decision, as WAITLIST (MYK9-2846)", () => {
+    expect(mapEntryStatus('waitlisted')).toBe(EntryStatus.WAITLIST);
   });
 
   it("maps 'rejected' to REJECTED", () => {

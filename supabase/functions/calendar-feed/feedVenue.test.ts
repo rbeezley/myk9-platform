@@ -14,10 +14,10 @@ describe('feedVenue', () => {
     );
   });
 
-  it('falls back to the separate columns, and is null with nothing', () => {
+  it('falls back to the separate columns, then to "Venue to be announced" (MYK9-2635)', () => {
     expect(feedVenue({ venue_name: 'Barn', address: '2 Rd', city: 'Lima', state: 'OH' })).toBe(
       'Barn, 2 Rd, Lima, OH'
     );
-    expect(feedVenue({ location: null })).toBeNull();
+    expect(feedVenue({ location: null })).toBe('Venue to be announced');
   });
 });

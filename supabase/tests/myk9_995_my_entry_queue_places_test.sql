@@ -344,10 +344,10 @@ begin
 
   create temp table listed on commit drop as
     select * from jsonb_to_recordset(listing)
-      as t(armband integer, class_name text, run_position integer);
+      as t(armband text, class_name text, run_position integer);
 
   select count(*) into n_checked
-    from listed l join fixture f on f.armband = l.armband::text and f.class = right(l.class_name, 1);
+    from listed l join fixture f on btrim(f.armband) = l.armband and f.class = right(l.class_name, 1);
   if n_checked < 10 then
     raise exception 'FAIL run_position: only % fixture rows joined the listing', n_checked;
   end if;
@@ -356,7 +356,7 @@ begin
       coalesce(f.expected::text, 'null'), coalesce(l.run_position::text, 'null')), '; ')
     into bad
     from listed l
-    join fixture f on f.armband = l.armband::text and f.class = right(l.class_name, 1)
+    join fixture f on btrim(f.armband) = l.armband and f.class = right(l.class_name, 1)
    where l.run_position is distinct from f.expected;
   if bad is not null then
     raise exception 'FAIL run_position parity: %', bad;
@@ -364,9 +364,9 @@ begin
 
   -- The stranger's dog 303 (class B, run order 3) is 2nd: the owner's b2 (run order 2)
   -- is ahead of it and the in-ring 301 is outside the waiting queue.
-  if (select l.run_position from listed l where l.armband = 303) is distinct from 2 then
+  if (select l.run_position from listed l where l.armband = '303') is distinct from 2 then
     raise exception 'FAIL run_position: stranger dog 303 expected 2, got %',
-      (select l.run_position from listed l where l.armband = 303);
+      (select l.run_position from listed l where l.armband = '303');
   end if;
   raise notice 'PASS show_dogs_limited_view run_position matches the shared fixture';
 end;

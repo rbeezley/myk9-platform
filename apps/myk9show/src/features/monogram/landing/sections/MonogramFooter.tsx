@@ -51,7 +51,7 @@ export function MonogramFooter({
             marginBottom: 8,
           }}
         >
-          {clubName || 'Kennel Club'}
+          {clubName}
         </div>
         <p
           style={{

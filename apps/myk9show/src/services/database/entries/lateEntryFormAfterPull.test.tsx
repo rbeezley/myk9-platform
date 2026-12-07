@@ -10,6 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 
+// MYK9-2791: this walk is the money menu as someone who may record payments; the role matrix is
+// in EntryFocusedRegistration.paymentRight.test.tsx.
+vi.mock('@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment', () => ({
+  useCanRecordDeskPayment: () => true,
+}));
+
 const mocks = vi.hoisted(() => ({
   entries: [] as Record<string, unknown>[],
   rows: {} as Record<string, Record<string, unknown>[]>,

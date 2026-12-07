@@ -18,10 +18,9 @@ import { useClubStore } from '@/store/clubStore';
 import { useUserStore } from '@/store/userStore';
 import { useJudgesWithQualifications } from '@/hooks/queries/useJudgesWithQualifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { UserRole } from '@/types/auth-types';
+import { PEOPLE_ROUTE_ROLES } from '@/routes/peopleRouteRoles';
 import { isQualifiedForOrganization, judgeDisplayName } from '@/features/judges/qualifiedJudges';
 import { ShowOfficialsEditor } from './ShowOfficialsEditor';
-import { toLocalDateOnly } from '@/utils/date-format';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowEditBasicInfoTab } from './ShowEditBasicInfoTab';
@@ -97,16 +96,6 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
     [form]
   );
 
-  // Persist date pickers as local YYYY-MM-DD so the round-trip through the
-  // DATE-typed columns doesn't roll the day forward in west-of-UTC zones.
-  const handleDateChange = useCallback(
-    (field: keyof ShowEditFormData) => (date: Date | undefined) => {
-      form?.setValue(field, date ? toLocalDateOnly(date.toISOString()) : '');
-      form?.touchField(field);
-    },
-    [form]
-  );
-
   // Handle checkbox changes
   const handleCheckboxChange = useCallback(
     (field: keyof ShowEditFormData) => (checked: boolean) => {
@@ -164,9 +153,11 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
 
   // Assignments the list above cannot show (judge no longer qualified for this org).
   // They still count toward "N judge(s) assigned", so they must stay visible and removable.
-  // Same roles as the /people/:id route guard; others would land on an access-denied page.
+  // The link opens a judge's record, which belongs to no show: it reads the
+  // /people/:id route's own admission list, so it shows exactly when the route
+  // admits (MYK9-2634; a show-scoped check here would disagree with the route).
   const { hasRole } = useAuthContext();
-  const canOpenPeople = hasRole(UserRole.SECRETARY) || hasRole(UserRole.SITE_ADMIN);
+  const canOpenPeople = PEOPLE_ROUTE_ROLES.some(role => hasRole(role));
 
   // Only meaningful once the qualification read has succeeded: while loading, or
   // after a failed read, `judges` is empty and would wrongly flag every judge.
@@ -264,7 +255,6 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           clubs={clubs}
           handleInputChange={handleInputChange}
           handleSelectChange={handleSelectChange}
-          handleDateChange={handleDateChange}
           initialStatus={initialStatus}
           onEditTrial={onEditTrial}
         />

@@ -59,7 +59,6 @@ async function acceptOnShowA(onStood: (entry: EntryManagementEntry) => void) {
         entries: list,
         setEntries: vi.fn(),
         selectedShowId: showId,
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       }),
@@ -85,7 +84,7 @@ describe('single status change: the decision stood (MYK9-1974)', () => {
     const { view, options } = await acceptOnShowA(onStood);
 
     view.rerender({ list: [entry({ id: 'b-entry', showId: 'show-b' })], showId: 'show-b' });
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
     act(() => options.onDismiss?.());
 
     expect(onStood).toHaveBeenCalledTimes(1);
@@ -104,7 +103,7 @@ describe('single status change: the decision stood (MYK9-1974)', () => {
     const waitlistedSince = entry({ entryStatus: EntryStatus.WAITLIST });
 
     view.rerender({ list: [waitlistedSince], showId: 'show-a' });
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
 
     expect(onStood).toHaveBeenCalledTimes(1);
     expect(onStood).toHaveBeenCalledWith(waitlistedSince);
@@ -116,7 +115,7 @@ describe('single status change: the decision stood (MYK9-1974)', () => {
 
     view.rerender({ list: [], showId: 'show-b' });
     act(() => options.action?.onClick());
-    act(() => options.onAutoClose?.());
+    act(() => options.onDismiss?.());
     act(() => options.onDismiss?.());
 
     expect(onStood).not.toHaveBeenCalled();

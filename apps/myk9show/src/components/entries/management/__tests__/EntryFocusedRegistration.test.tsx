@@ -11,6 +11,12 @@ import {
 } from '../showRegistrationProjection';
 import { EntryFocusedRegistration } from '../EntryFocusedRegistration';
 
+// MYK9-2791: these tests exercise the money menu as someone who may record payments; the
+// role matrix is in EnrollmentCard.paymentRight.test.tsx.
+vi.mock('@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment', () => ({
+  useCanRecordDeskPayment: () => true,
+}));
+
 const targetedSend = vi.hoisted(() => ({ allowed: true }));
 vi.mock('@/features/messages/hooks/useCanSendTargetedShowMessages', () => ({
   useCanSendTargetedShowMessages: () => targetedSend.allowed,

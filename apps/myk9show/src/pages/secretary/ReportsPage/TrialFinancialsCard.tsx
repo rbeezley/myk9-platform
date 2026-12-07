@@ -11,11 +11,18 @@ interface TrialFinancialsCardProps {
 }
 
 /**
- * MYK9-1320: one trial's money, in the After phase beside the Financial Report. This is the view
- * the trial page's Financials tab was, the same FinancialSummary on the same trial id, so the
- * figures cannot drift. With no trial picked it asks for one rather than repeating the show-wide
- * Financial Report.
+ * MYK9-1320: one trial's entries and fees, in the After phase beside the Financial Report. This
+ * is the view the trial page's Financials tab was, the same FinancialSummary on the same trial
+ * id, so the figures cannot drift. With no trial picked it asks for one rather than repeating
+ * the show-wide Financial Report.
+ *
+ * MYK9-2710: payments and refunds are recorded on the entry form, which can cover more than
+ * one trial, so no trial's money is printed here (owner, 2026-12-05): the card says where the
+ * money is.
  */
+export const TRIAL_MONEY_NOTE =
+  'Payments and refunds are kept per entry form, not per trial. The Financial Report shows what was collected, refunded and is still owed.';
+
 export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinancialsCardProps) {
   // A trial id that is not in the list (still loading, or stale) counts as none picked.
   const picked = trials.find(t => t.id === trialId);
@@ -30,8 +37,7 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
       <CardContent className="space-y-4">
         {!picked && (
           <p className="text-sm text-muted-foreground">
-            Pick a trial to see its entries, fees and payments. For the whole show, use the
-            Financial Report.
+            Pick a trial to see its entries and fees. For the whole show, use the Financial Report.
           </p>
         )}
         {/* Stays after a pick: another trial is one tap away, without leaving Reports. */}
@@ -50,6 +56,7 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
             </Button>
           ))}
         </div>
+        {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
         {picked && <FinancialSummary trialId={picked.id} />}
       </CardContent>
     </Card>

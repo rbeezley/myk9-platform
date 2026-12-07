@@ -108,6 +108,10 @@ test('canonical queue positions and state-only controls agree across roles (MYK9
             await expect(secRow.getByTestId('class-entry-result')).toContainText('Q');
             await expect(ringRow.getByText('Q', { exact: true })).toBeVisible();
             await expect(ownRow.getByText('Completed', { exact: true })).toBeVisible();
+            // The class is scored but not posted: MYK9-2709 holds the result back (MYK9-2808).
+            await expect(ownRow.getByTestId('at-show-my-entry-withheld')).toHaveText(
+              'Results not posted yet'
+            );
           } else
             await expect(ringRow.getByTestId('check-in-button')).toHaveAttribute(
               'aria-label',
@@ -116,9 +120,11 @@ test('canonical queue positions and state-only controls agree across roles (MYK9
           const terminal = ['in-ring', 'pulled', 'completed'].includes(scenario.name);
           if (terminal) {
             await expect(ownRow.getByTestId('at-show-my-entry-place')).toHaveCount(0);
+            // Place-in-line phrases only; "Results not posted yet" is the posting rule, not a
+            // queue position (MYK9-2709, MYK9-2808).
             for (const entryRow of [secRow, ringRow, ownRow])
               await expect(entryRow).not.toContainText(
-                /\b(?:[0-9]+(?:st|nd|rd|th) up|Next up|position pending|not posted)\b/i
+                /\b(?:[0-9]+(?:st|nd|rd|th) up|Next up|position pending|running order not posted)\b/i
               );
           } else
             await expect(ownRow.getByTestId('at-show-my-entry-place')).toContainText(
@@ -332,11 +338,13 @@ test('expired token after 61 real minutes offline still queues and uploads the s
     try {
       const ownRow = exhibitor.page.getByTestId(`at-show-my-entry-${f.willowId}`);
       await expect(ownRow).toBeVisible();
-      await expect(ownRow.getByRole('group', { name: 'Result', exact: true })).toContainText(/Q/);
-      // Times read m:ss.cc since MYK9-1503 (#3449); the judge typed 01:01.23.
-      await expect(ownRow.getByRole('group', { name: 'Result', exact: true })).toContainText(
-        '1:01.23'
+      // The class is not posted, so the exhibitor sees the score withheld, not Q or the time
+      // (MYK9-2709, MYK9-2808). The secretary's Show Desk still shows the uploaded Q below.
+      await expect(ownRow.getByTestId('at-show-my-entry-withheld')).toHaveText(
+        'Results not posted yet'
       );
+      await expect(ownRow.getByRole('group', { name: 'Result', exact: true })).toHaveCount(0);
+      await expect(ownRow).not.toContainText('1:01.23');
       await expect(
         secretaryRow(secretary.page, 'Willow').getByTestId('class-entry-result')
       ).toContainText('Q');

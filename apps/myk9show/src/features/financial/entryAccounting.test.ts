@@ -3,7 +3,6 @@ import {
   buildEntryAccountingLine,
   calculateEntryAccounting,
   dollarsToCents,
-  sumEntryAccountingLines,
 } from './entryAccounting';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
@@ -54,7 +53,6 @@ describe('buildEntryAccountingLine', () => {
       outstandingCents: 0,
       waivedCents: 0,
       netRetainedCents: 4500,
-      includedInPrintableReport: true,
       countsAsEntry: true,
     });
   });
@@ -71,11 +69,10 @@ describe('buildEntryAccountingLine', () => {
     );
     expect(line.collectedCents).toBe(4000);
     expect(line.netRetainedCents).toBe(4000);
-    expect(line.includedInPrintableReport).toBe(true);
     expect(line.countsAsEntry).toBe(false);
   });
 
-  it('leaves an unpaid withdrawn entry off the printable report', () => {
+  it('does not count an unpaid withdrawn entry as an entry', () => {
     const line = buildEntryAccountingLine(
       entry({
         id: 'unpaid-withdrawn',
@@ -83,7 +80,6 @@ describe('buildEntryAccountingLine', () => {
         paymentStatus: PaymentStatus.PENDING,
       })
     );
-    expect(line.includedInPrintableReport).toBe(false);
     expect(line.countsAsEntry).toBe(false);
   });
 
@@ -125,28 +121,7 @@ describe('calculateEntryAccounting', () => {
     expect(projection.totals.entryCount).toBe(2);
     expect(projection.totals.collectedCents).toBe(9000);
 
-    // The printable report carries all $90 but counts one entry (MYK9-2708).
-    expect(projection.printableReportTotals.entryCount).toBe(1);
-    expect(projection.printableReportTotals.collectedCents).toBe(9000);
-  });
-
-  it('printable subset line-sum equals the delegated printable totals', () => {
-    const entries = [
-      entry({ id: 'a', entryFee: 50, paymentStatus: PaymentStatus.PAID_BY_CHECK }),
-      entry({ id: 'scratched', entryStatus: 'scratched', entryFee: 30 }),
-      entry({
-        id: 'b',
-        entryFee: 45,
-        discountAmount: 5,
-        paymentStatus: PaymentStatus.PAID_BY_CASH,
-      }),
-    ];
-    const projection = calculateEntryAccounting(entries);
-    const includedSum = sumEntryAccountingLines(
-      projection.lines.filter(line => line.includedInPrintableReport)
-    );
-    expect(includedSum.collectedCents).toBe(projection.printableReportTotals.collectedCents);
-    expect(includedSum.grossCents).toBe(projection.printableReportTotals.grossCents);
-    expect(includedSum.netRetainedCents).toBe(projection.printableReportTotals.netRetainedCents);
+    // The paid withdrawal keeps its money but is not an entry (MYK9-2708).
+    expect(projection.lines.filter(line => line.countsAsEntry)).toHaveLength(1);
   });
 });

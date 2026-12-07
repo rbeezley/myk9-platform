@@ -28,13 +28,19 @@ import {
 } from '@/features/show-workbench/showDayReconciliationSummary';
 import type { ShowIncidentSummary } from '@/features/show-workbench/showIncidents';
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
-import { matchesResultsStatusFilter } from '@/features/results-tab/resultsNextAction';
-import type { ResultsStatusFilterId } from '@/features/results-tab/resultsNextAction';
 import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submissionTimes';
-import { buildCloseConcerns, flaggedPullsLine, type CloseConcern } from './closeConcerns';
+import {
+  buildCloseConcerns,
+  flaggedPullsLine,
+  judgeSignOffConcern,
+  pendingReviewLine,
+  type CloseConcern,
+} from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
 import { paymentDueLine, type PaymentDueRead } from './paymentDue';
+import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
+import { isCancelledClass as isCancelled, readUnreleased } from './unreleasedLine';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
 
@@ -48,8 +54,6 @@ export interface WhatIsLeftClass {
   expectedCount: number | null;
   /** Of `expectedCount`, those accounted for. `null` = could not be read. */
   scoredCount: number | null;
-  /** Entries never accepted. */
-  pendingCount?: number | null | undefined;
   /** `results_released_at`. `undefined` = this caller does not track release. */
   releasedAt?: string | null | undefined;
   /** The Results tab's phase for the class. `undefined` = this caller has no print or sign-off facts. */
@@ -165,8 +169,7 @@ export interface WhatIsLeftLine {
 export interface WhatIsLeft {
   unknownCountClassIds: readonly string[];
   unscoredClassIds: readonly string[];
-  pendingReviewClassIds: readonly string[];
-  /** Not cancelled, with a dog to release, and not released. */
+  /** Not cancelled, with a dog to release, and known not released (MYK9-2817). */
   unreleasedClassIds: readonly string[];
   /** Released, paperwork not printed (`phase === 'released'`). */
   toPrintClassIds: readonly string[];
@@ -212,10 +215,6 @@ function ids(classes: readonly WhatIsLeftClass[]): string[] {
   return classes.map(cls => cls.id);
 }
 
-function isCancelled(cls: WhatIsLeftClass): boolean {
-  return cls.phase === 'cancelled' || isCancelledStatus(cls.status);
-}
-
 /** The Results finish row's rule, unchanged: every class that ran is released and initialed. */
 function isReleasedAndInitialed(classes: readonly WhatIsLeftClass[]): boolean {
   const withPhase = classes.filter(cls => cls.phase !== undefined);
@@ -239,8 +238,12 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const { classes } = input;
 
   // A class whose counts could not be READ is not a class with nothing outstanding.
+  // A cancelled class did not run, whatever its counts say (MYK9-2817): the row's phase says so.
   const unknown = classes.filter(
-    cls => (cls.expectedCount == null || cls.scoredCount == null) && needsCascade(cls.status)
+    cls =>
+      (cls.expectedCount == null || cls.scoredCount == null) &&
+      needsCascade(cls.status) &&
+      !isCancelled(cls)
   );
   const unscored = classes.filter(
     cls =>
@@ -248,19 +251,13 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       cls.scoredCount != null &&
       Number(cls.expectedCount) > 0 &&
       Number(cls.scoredCount) < Number(cls.expectedCount) &&
-      needsCascade(cls.status)
+      needsCascade(cls.status) &&
+      !isCancelled(cls)
   );
-  // A pending entry is out of the scoring count (#2712) but is not resolved.
-  const pendingReview = classes.filter(
-    cls => Number(cls.pendingCount ?? 0) > 0 && needsCascade(cls.status)
-  );
-  const unreleased = classes.filter(
-    cls =>
-      cls.releasedAt !== undefined &&
-      !isCancelled(cls) &&
-      cls.expectedCount !== 0 &&
-      !cls.releasedAt
-  );
+  // A pending entry is out of the scoring count (#2712) but is not resolved. One rule, Show Desk's
+  // (MYK9-2752): counted over the show's entries, not summed per class.
+  const waitingReview = countRawEntryManagementPendingBucket(input.entries);
+  const { unreleased, line: unreleasedLine } = readUnreleased(classes);
   const phased = classes.filter(cls => cls.phase !== undefined);
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
@@ -312,15 +309,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     open: unscored.length > 0,
     closeConcern: `${plural(unscored.length, 'class still has', 'classes still have')} unscored entries.`,
   });
-  lines.push({
-    key: 'pending-review',
-    kind: 'pending-review',
-    label: `${plural(pendingReview.length, 'class', 'classes')} with entries waiting for review`,
-    count: pendingReview.length,
-    classIds: ids(pendingReview),
-    open: pendingReview.length > 0,
-    closeConcern: `${plural(pendingReview.length, 'class still has', 'classes still have')} entries waiting for review.`,
-  });
+  lines.push(pendingReviewLine(waitingReview));
   // MYK9-2031: the marked catalog names the handler when it differs from the owner (AKC Scent Work
   // regulations ch. 3 sec. 36). MYK9-2733: one handler may really run two dogs, so this is
   // information to check, never work left: `open` is false and there is no `closeConcern`.
@@ -336,14 +325,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     ...(clashes?.entryIds ? { entryIds: clashes.entryIds } : {}),
     open: clashes ? false : null,
   });
-  lines.push({
-    key: 'unreleased',
-    kind: 'unreleased',
-    label: `${plural(unreleased.length, 'class', 'classes')} to post`,
-    count: unreleased.length,
-    classIds: ids(unreleased),
-    open: classes.some(cls => cls.releasedAt !== undefined) ? unreleased.length > 0 : null,
-  });
+  lines.push(unreleasedLine);
   lines.push({
     key: 'to-print',
     kind: 'to-print',
@@ -351,6 +333,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     count: toPrint.length,
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
+    ...(toPrint.length > 0
+      ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
+      : {}),
   });
 
   for (const registryId of registryIds) {
@@ -370,6 +355,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
           classIds: ids(classesOfRegistry),
           open: phased.length > 0 ? classesOfRegistry.length > 0 : null,
           registryId,
+          ...(classesOfRegistry.length > 0
+            ? { closeConcern: judgeSignOffConcern(registryId, classesOfRegistry.length) }
+            : {}),
         });
       } else {
         const sentAt =
@@ -471,7 +459,6 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   return {
     unknownCountClassIds: ids(unknown),
     unscoredClassIds: ids(unscored),
-    pendingReviewClassIds: ids(pendingReview),
     unreleasedClassIds: ids(unreleased),
     toPrintClassIds: ids(toPrint),
     needsInitialsClassIds: ids(needsInitials),
@@ -488,12 +475,4 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     concerns: concernItems.map(item => item.text),
     concernItems,
   };
-}
-
-/** The Results tab's status-filter chip counts: classes whose phase the filter lists. */
-export function countClassesForFilter(left: WhatIsLeft, filter: ResultsStatusFilterId): number {
-  return PHASES.reduce(
-    (sum, phase) => sum + (matchesResultsStatusFilter(phase, filter) ? left.phaseCounts[phase] : 0),
-    0
-  );
 }

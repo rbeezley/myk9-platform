@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
@@ -11,6 +11,7 @@ import { usePremiumPublishStore } from '@/features/premium/useGenerateAndPublish
 import { resetPremiumPublishCoordinatorForTests } from '@/features/premium/premiumPublishCoordinator';
 import { ADD_ENTRY_NO_SHOW_REASON } from '@/features/actions/createActions';
 import { useShowStore } from '@/store/showStore';
+import { launcherRowLabels } from '@/test/utils/actionsLauncher';
 
 const viewer = vi.hoisted(() => ({
   canManage: true,
@@ -84,8 +85,10 @@ vi.mock('@/components/notifications/NotificationBell', () => ({
   NotificationBell: () => <button type="button">Notifications</button>,
 }));
 
-vi.mock('@/components/common/CommandPalette', () => ({
-  CommandPalette: () => null,
+// The REAL launcher renders (MYK9-2754: the Actions button opens it); only its record search,
+// which reads the dog, people, show and club replicas, is stubbed.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
 }));
 
 vi.mock('@/components/common/KeyboardShortcutsOverlay', () => ({
@@ -206,11 +209,17 @@ afterEach(() => {
   });
 });
 
-describe('AppHeader Actions menu — secretary on a show route', () => {
+/** Click the header's Actions button and return the launcher it opens. */
+async function openActions(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: /^actions and search$/i }));
+  return screen.findByTestId('launcher');
+}
+
+describe('AppHeader Actions button — secretary on a show route', () => {
   it('renders one labelled Actions button immediately left of the notifications bell', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions$/i });
+    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     const bell = screen.getByRole('button', { name: /notifications/i });
@@ -218,110 +227,191 @@ describe('AppHeader Actions menu — secretary on a show route', () => {
     expect(trigger.compareDocumentPosition(bell) & 4).toBeTruthy();
   });
 
-  it('opens on click and lists the decided actions in group order', async () => {
+  it('opens the launcher on the decided actions, in group order, and no dropdown menu', async () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions$/i });
-    await user.click(trigger);
+    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
+    const launcher = await openActions(user);
 
-    const menu = await screen.findByRole('menu');
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
-    const labels = within(menu)
-      .getAllByRole('menuitem')
-      .map(item => item.textContent?.trim());
-
-    // Item order (MYK9-928): Edit, Add, then navigation, then status; then the Create
-    // section, which is on every page (CRUD standard decision 6).
-    expect(labels).toEqual([
+    expect(screen.queryByRole('menu')).toBeNull();
+    // Item order (MYK9-928): Edit, Add, then navigation, then status; then Create new, which
+    // is on every page (CRUD standard decision 6).
+    expect(launcherRowLabels(launcher)).toEqual([
       'Edit show',
       'Add entry',
-      'Add Trial',
+      'Add trial',
       'Add classes',
       'Select classes',
       'Close the show',
-      'Add Show',
-      'Add Dog',
-      'Add Person',
-      'Add Club',
+      'Add show',
+      'Add dog',
+      'Add person',
+      'Add club',
     ]);
   });
 
-  it('heads each section, divides only between sections, and gives every item an icon', async () => {
+  it('heads each group, and gives every row an icon', async () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-
-    const show = within(menu).getByTestId('header-action-group-show');
-    const create = within(menu).getByTestId('header-action-group-create');
-    expect(within(show).getAllByRole('menuitem')[0]).toHaveTextContent('Edit show');
-    expect(within(create).getByText('Create')).toBeInTheDocument();
-    expect(
-      within(create)
-        .getAllByRole('menuitem')
-        .map(item => item.textContent)
-    ).toEqual(['Add Show', 'Add Dog', 'Add Person', 'Add Club']);
-    // Two sections, so exactly one divider.
-    expect(within(menu).getAllByRole('separator')).toHaveLength(1);
-    for (const item of within(menu).getAllByRole('menuitem')) {
-      expect(item.querySelector('svg'), item.textContent ?? '').not.toBeNull();
+    const launcher = await openActions(user);
+    const show = within(launcher).getByTestId('header-action-group-show');
+    const create = within(launcher).getByTestId('header-action-group-create');
+    expect(launcherRowLabels(show)[0]).toBe('Edit show');
+    expect(within(create).getByText('Create new')).toBeInTheDocument();
+    expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
+    for (const row of within(launcher).getAllByRole('option')) {
+      expect(row.querySelector('svg'), row.textContent ?? '').not.toBeNull();
     }
   });
 
-  it('links each item at the canonical route', async () => {
+  it.each([
+    ['show-add-new-trial', '/secretary/create-show/wizard', '?showId=show-1&mode=add-trials'],
+    ['show-add-mail-in-entry', '/secretary/register/show-1', ''],
+  ])('takes %s to its canonical route', async (testId, pathname, search) => {
     const user = userEvent.setup();
-    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
-
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-
-    expect(within(menu).getByText('Add entry').closest('a')).toHaveAttribute(
-      'href',
-      '/secretary/register/show-1'
+    render(
+      <>
+        <AppHeader />
+        <LocationProbe />
+      </>,
+      { initialRoute: SHOW_ROUTE }
     );
-    expect(within(menu).getByText('Add Trial').closest('a')).toHaveAttribute(
-      'href',
-      '/secretary/create-show/wizard?showId=show-1&mode=add-trials'
-    );
+
+    await openActions(user);
+    await user.click(screen.getByTestId(`launcher-action-${testId}`));
+    await waitFor(() => expect(screen.getByTestId('probe-pathname')).toHaveTextContent(pathname));
+    expect(screen.getByTestId('probe-search').textContent).toBe(search);
+    expect(screen.queryByTestId('launcher')).toBeNull();
   });
 });
 
-describe('AppHeader Actions menu — a club admin who cannot add mail-in entries', () => {
+describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MYK9-2764)', () => {
+  it('has exactly one launcher trigger: no separate Search box or Search button', () => {
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    expect(screen.getAllByTestId('header-actions-trigger')).toHaveLength(1);
+    // The one button whose name holds "search" is the trigger itself (WCAG 2.5.3 label-in-name).
+    expect(screen.getAllByRole('button', { name: /search/i })).toEqual([
+      screen.getByTestId('header-actions-trigger'),
+    ]);
+    expect(screen.queryByText('Search...')).toBeNull();
+  });
+
+  it('shows the Actions label, the hint and the magnifier in the one trigger', () => {
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('Actions')).toBeInTheDocument();
+    expect(within(trigger).getByText('search dogs, people, or pick a task')).toBeInTheDocument();
+    // The magnifier is the phone form's icon; CSS hides it from md up, where the bar is the cue.
+    expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
+  });
+
+  it("opens it from the trigger on the page's actions, with the cursor in the search field", async () => {
+    const user = userEvent.setup();
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const launcher = await openActions(user);
+
+    await waitFor(() =>
+      expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
+    );
+    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
+    // Typing filters straight away.
+    await user.keyboard('close');
+    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))).toEqual([
+      'Close the show',
+    ]);
+  });
+
+  it('hints "Ctrl K" on Windows (MYK9-2755)', () => {
+    vi.stubGlobal('navigator', {
+      ...window.navigator,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0',
+      maxTouchPoints: 0,
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('Ctrl K')).toBeInTheDocument();
+    expect(within(trigger).queryByText('⌘K')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Control+K');
+  });
+
+  it('hints "⌘K" on a Mac', () => {
+    vi.stubGlobal('navigator', {
+      ...window.navigator,
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605',
+      maxTouchPoints: 0,
+    });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('⌘K')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Meta+K');
+  });
+});
+
+describe('AppHeader Actions launcher — a club admin who cannot add mail-in entries', () => {
   it('greys mail-in entry and names the reason in the row', async () => {
     viewer.canOperate = false;
     const user = userEvent.setup();
-    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+    render(
+      <>
+        <AppHeader />
+        <LocationProbe />
+      </>,
+      { initialRoute: SHOW_ROUTE }
+    );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
+    const launcher = await openActions(user);
 
-    const item = within(menu).getByTestId('header-action-show-add-mail-in-entry');
-    expect(item).toHaveAttribute('data-disabled');
+    const item = within(launcher).getByTestId('launcher-action-show-add-mail-in-entry');
+    expect(item).toHaveAttribute('data-disabled', 'true');
     expect(item).toHaveTextContent('Trial secretary access only');
     // Only the secretary's choice went away (MYK9-1242): the club admin keeps the own-dog path.
-    expect(within(menu).getByText('Add entry for my dog').closest('a')).toHaveAttribute(
-      'href',
-      '/shows/show-1/register'
+    await user.click(within(launcher).getByText('Add entry for my dog'));
+    await waitFor(() =>
+      expect(screen.getByTestId('probe-pathname')).toHaveTextContent('/shows/show-1/register')
     );
   });
 });
 
-describe('AppHeader Actions menu — exhibitor on the same route', () => {
-  it('hides the button for an exhibitor whose only item would be Add Dog (owner, 2026-10-08)', () => {
+describe('AppHeader Actions button — exhibitor on the same route', () => {
+  it('drops the Actions label for an exhibitor whose only item would be Add dog (owner, 2026-10-08)', async () => {
     viewer.canManage = false;
     viewer.canOperate = false;
     viewer.isStaff = false;
     viewer.dogCreateOnly = true;
+    const user = userEvent.setup();
 
     render(<AppHeader />, { initialRoute: '/exhibitor/entries' });
 
-    expect(screen.queryByTestId('header-actions-trigger')).toBeNull();
+    // The one trigger still searches (MYK9-2764); it just promises no actions.
+    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Search' });
+    expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
+    expect(within(trigger).queryByText('Actions')).toBeNull();
+    expect(trigger.querySelector('svg.lucide-search')).not.toHaveClass('md:hidden');
+
+    await user.click(trigger);
+    const launcher = await screen.findByTestId('launcher');
+    await waitFor(() =>
+      expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
+    );
   });
 
   it.each(['/dogs', '/dogs/d1'])(
-    'keeps the button for an Add Dog-only exhibitor on %s, where it is the only door (MYK9-1267)',
+    'keeps the button for an Add dog-only exhibitor on %s, where it is the only door (MYK9-1267)',
     async path => {
       viewer.canManage = false;
       viewer.canOperate = false;
@@ -330,18 +420,13 @@ describe('AppHeader Actions menu — exhibitor on the same route', () => {
       const user = userEvent.setup();
 
       render(<AppHeader />, { initialRoute: path });
-      await user.click(screen.getByTestId('header-actions-trigger'));
-      const menu = await screen.findByRole('menu');
+      const launcher = await openActions(user);
 
-      expect(
-        within(menu)
-          .getAllByRole('menuitem')
-          .map(item => item.textContent?.trim())
-      ).toEqual(['Add Dog']);
+      expect(launcherRowLabels(launcher)).toEqual(['Add dog']);
     }
   );
 
-  it('shows it to that exhibitor on their own dog page, where Edit dog joins Add Dog', async () => {
+  it('shows it to that exhibitor on their own dog page, where Edit dog joins Add dog', async () => {
     viewer.canManage = false;
     viewer.canOperate = false;
     viewer.isStaff = false;
@@ -353,18 +438,15 @@ describe('AppHeader Actions menu — exhibitor on the same route', () => {
     const user = userEvent.setup();
 
     render(<AppHeader />, { initialRoute: '/dogs/d1' });
-    await user.click(screen.getByTestId('header-actions-trigger'));
-    const menu = await screen.findByRole('menu');
+    const launcher = await openActions(user);
 
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map(item => item.textContent)
-    ).toEqual(['Edit dog', 'Add Dog']);
+    expect(launcherRowLabels(launcher)).toEqual(['Edit dog', 'Add dog']);
+    // One short group: a single narrow column.
+    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '1');
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it("runs a page's other action from the menu, and greys one with its reason", async () => {
+  it("runs a page's other action from the launcher, and greys one with its reason", async () => {
     const changePhoto = vi.fn();
     usePageEditTargetStore.setState({
       target: {
@@ -373,7 +455,7 @@ describe('AppHeader Actions menu — exhibitor on the same route', () => {
         run: vi.fn(),
         title: 'Alex Whitfield',
         extras: [
-          { id: 'photo', label: 'Change Photo', icon: 'photo', run: changePhoto },
+          { id: 'photo', label: 'Change photo', icon: 'photo', run: changePhoto },
           {
             id: 'status',
             label: 'Suspend account',
@@ -388,64 +470,63 @@ describe('AppHeader Actions menu — exhibitor on the same route', () => {
     const user = userEvent.setup();
 
     render(<AppHeader />, { initialRoute: '/people/p1' });
-    await user.click(screen.getByTestId('header-actions-trigger'));
-    const menu = await screen.findByRole('menu');
-    const page = within(menu).getByTestId('header-action-group-page');
+    const launcher = await openActions(user);
+    const page = within(launcher).getByTestId('header-action-group-page');
 
     expect(within(page).getByText('Alex Whitfield')).toBeInTheDocument();
-    expect(within(page).getByTestId('header-action-person-status')).toHaveAttribute(
-      'data-disabled'
-    );
-    expect(within(page).getByTestId('header-action-person-status')).toHaveTextContent(
-      'You cannot suspend your own account'
-    );
-    await user.click(within(page).getByRole('menuitem', { name: 'Change Photo' }));
+    const status = within(page).getByTestId('launcher-action-person-status');
+    expect(status).toHaveAttribute('data-disabled', 'true');
+    expect(status).toHaveTextContent('You cannot suspend your own account');
+    await user.click(within(page).getByRole('option', { name: 'Change photo' }));
     expect(changePhoto).toHaveBeenCalledTimes(1);
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it('hides the button entirely rather than offering a disabled one', () => {
+  it('offers no Actions button rather than a disabled one', () => {
     viewer.canManage = false;
     viewer.canOperate = false;
     viewer.isStaff = false;
 
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    expect(screen.queryByRole('button', { name: /^actions$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
     expect(screen.queryByText('Add entry')).toBeNull();
     expect(screen.queryByText('Open Show Day')).toBeNull();
   });
 });
 
-describe('AppHeader Actions menu — off a show route', () => {
-  it('offers a secretary the Create section, and no Show Management link', async () => {
+describe('AppHeader Actions launcher — off a show route', () => {
+  it('offers a secretary Create new, and no Show Management link', async () => {
     const user = userEvent.setup();
-    // The shows replica has been read and holds no live show (Add Entry waits for that read).
+    // The shows replica has been read and holds no live show (Add entry waits for that read).
     const prior = useShowStore.getState();
     useShowStore.setState({ shows: [], hasLoaded: true });
     onTestFinished(() => useShowStore.setState({ shows: prior.shows, hasLoaded: prior.hasLoaded }));
-    render(<AppHeader />, { initialRoute: '/dogs' });
-
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-
-    expect(within(menu).getByText('Create')).toBeInTheDocument();
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map(item => item.textContent?.trim())
-    ).toEqual([
-      'Add Show',
-      // MYK9-1490: greyed with its reason, as this secretary has no live show to key for.
-      `Add Entry${ADD_ENTRY_NO_SHOW_REASON}`,
-      'Add Dog',
-      'Add Person',
-      'Add Club',
-    ]);
-    expect(within(menu).getByText('Add Club').closest('a')).toHaveAttribute(
-      'href',
-      '/clubs?create=true'
+    render(
+      <>
+        <AppHeader />
+        <LocationProbe />
+      </>,
+      { initialRoute: '/dogs' }
     );
+
+    const launcher = await openActions(user);
+
+    expect(within(launcher).getByText('Create new')).toBeInTheDocument();
+    expect(launcherRowLabels(launcher)).toEqual([
+      'Add show',
+      'Add entry',
+      'Add dog',
+      'Add person',
+      'Add club',
+    ]);
+    // MYK9-1490: greyed with its reason, as this secretary has no live show to key for.
+    expect(within(launcher).getByTestId('launcher-action-create-entry')).toHaveTextContent(
+      ADD_ENTRY_NO_SHOW_REASON
+    );
+    await user.click(within(launcher).getByText('Add club'));
+    await waitFor(() => expect(screen.getByTestId('probe-pathname')).toHaveTextContent('/clubs'));
+    expect(screen.getByTestId('probe-search')).toHaveTextContent('?create=true');
   });
 });
 
@@ -488,8 +569,10 @@ describe('AppHeader Actions trigger — the wordmark has to fit beside it', () =
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
-    expect(visibleText(trigger)).toBe('Actions');
-    expect(screen.getByRole('button', { name: /^actions$/i })).toBe(trigger);
+    // The label leads; the hint and key hint after it are CSS-hidden below md (MYK9-2764).
+    expect(visibleText(trigger)).toMatch(/^Actions/);
+    expect(within(trigger).getByText('Actions')).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBe(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // The "more" glyph that gave a first-time secretary no clue is gone.
     expect(trigger.querySelector('svg.lucide-ellipsis')).toBeNull();
@@ -504,7 +587,7 @@ function solidFillClasses(): string[] {
     .filter(token => !outline.has(token));
 }
 
-describe('AppHeader Actions menu trigger style (MYK9-1268)', () => {
+describe('AppHeader Actions trigger style (MYK9-1268)', () => {
   it('uses the solid primary variant, not the outline', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
@@ -523,19 +606,18 @@ describe('AppHeader Actions menu trigger style (MYK9-1268)', () => {
   });
 });
 
-describe('AppHeader Actions menu — the two items that are not plain destinations', () => {
+describe('AppHeader Actions launcher — the two items that are not plain destinations', () => {
   it('has no premium publish row: the details-panel card is the one verb (MYK9-1298)', async () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SECTION_ROUTE });
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-    // Positive control: the menu is open and still lists the show's own items.
-    expect(within(menu).getByTestId('header-action-show-settings')).toBeInTheDocument();
+    const launcher = await openActions(user);
+    // Positive control: the launcher is open and still lists the show's own items.
+    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
     expect(
-      within(menu).queryByTestId('header-action-show-generate-publish-premium')
+      within(launcher).queryByTestId('launcher-action-show-generate-publish-premium')
     ).not.toBeInTheDocument();
-    expect(within(menu).queryByText(/publish premium/i)).not.toBeInTheDocument();
+    expect(within(launcher).queryByText(/publish premium/i)).not.toBeInTheDocument();
   });
 
   it('opens the edit panel over the current section, without leaving it (MYK9-736)', async () => {
@@ -548,12 +630,10 @@ describe('AppHeader Actions menu — the two items that are not plain destinatio
       { initialRoute: ENTRY_MANAGEMENT_ROUTE }
     );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-    const editLink = within(menu).getByTestId('header-action-show-settings');
-    expect(editLink).toHaveTextContent('Edit show');
-    expect(editLink).toHaveAttribute('href', '/shows/show-1/entries?edit=true');
-    await user.click(editLink);
+    const launcher = await openActions(user);
+    const editRow = within(launcher).getByTestId('launcher-action-show-settings');
+    expect(editRow).toHaveTextContent('Edit show');
+    await user.click(editRow);
 
     await waitFor(() => expect(screen.getByTestId('probe-search')).toHaveTextContent('?edit=true'));
     expect(screen.getByTestId('probe-pathname')).toHaveTextContent('/shows/show-1/entries');
@@ -572,26 +652,21 @@ describe('AppHeader Actions menu — the two items that are not plain destinatio
       { initialRoute: `${ENTRY_MANAGEMENT_ROUTE}?queue=needs-review&q=rex` }
     );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-    const editLink = within(menu).getByTestId('header-action-show-settings');
-    expect(editLink).toHaveAttribute(
-      'href',
-      '/shows/show-1/entries?queue=needs-review&q=rex&edit=true'
-    );
-    await user.click(editLink);
+    const launcher = await openActions(user);
+    fireEvent.click(within(launcher).getByTestId('launcher-action-show-settings'));
 
     await waitFor(() =>
       expect(screen.getByTestId('probe-search')).toHaveTextContent(
         '?queue=needs-review&q=rex&edit=true'
       )
     );
+    expect(screen.getByTestId('probe-pathname')).toHaveTextContent('/shows/show-1/entries');
   });
 });
 
 /**
- * A detail page registering its Edit (MYK9-928), end to end through the REAL header menu:
- * the page is what the old Edit button was, and the menu is where its item now lives.
+ * A detail page registering its Edit (MYK9-928), end to end through the REAL launcher:
+ * the page is what the old Edit button was, and the launcher is where its item now lives.
  */
 function TrialPageStub({ run, enabled = true }: { run: () => void; enabled?: boolean }) {
   usePageEditAction({
@@ -603,14 +678,14 @@ function TrialPageStub({ run, enabled = true }: { run: () => void; enabled?: boo
   return <p>Trial page</p>;
 }
 
-describe('AppHeader Actions menu — a detail page registers its Edit (MYK9-928)', () => {
+describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-928)', () => {
   const TRIAL_ROUTE = '/shows/show-1/trials/t1';
 
   beforeEach(() => {
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it('lists the trial section first, then the show section, then Create', async () => {
+  it('lists the trial group first, then the show group, as two columns, then Create new', async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -620,18 +695,17 @@ describe('AppHeader Actions menu — a detail page registers its Edit (MYK9-928)
       { initialRoute: TRIAL_ROUTE }
     );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
-    const labels = within(menu)
-      .getAllByRole('menuitem')
-      .map(item => item.textContent?.trim());
+    const launcher = await openActions(user);
 
-    expect(labels.slice(0, 3)).toEqual(['Edit trial', 'Add classes', 'Edit show']);
+    expect(launcherRowLabels(launcher).slice(0, 3)).toEqual([
+      'Edit trial',
+      'Add classes',
+      'Edit show',
+    ]);
     expect(
-      within(within(menu).getByTestId('header-action-group-page')).getAllByRole('menuitem')
+      launcherRowLabels(within(launcher).getByTestId('header-action-group-page'))
     ).toHaveLength(2);
-    // Three sections (trial, show, Create), so two dividers.
-    expect(within(menu).getAllByRole('separator')).toHaveLength(2);
+    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '2');
   });
 
   it('runs the page Edit when the item is chosen', async () => {
@@ -645,8 +719,8 @@ describe('AppHeader Actions menu — a detail page registers its Edit (MYK9-928)
       { initialRoute: TRIAL_ROUTE }
     );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit trial' }));
+    await openActions(user);
+    await user.click(await screen.findByRole('option', { name: 'Edit trial' }));
 
     expect(run).toHaveBeenCalledTimes(1);
   });
@@ -661,11 +735,10 @@ describe('AppHeader Actions menu — a detail page registers its Edit (MYK9-928)
       { initialRoute: TRIAL_ROUTE }
     );
 
-    await user.click(screen.getByRole('button', { name: /^actions$/i }));
-    const menu = await screen.findByRole('menu');
+    const launcher = await openActions(user);
 
-    expect(within(menu).queryByRole('menuitem', { name: 'Edit trial' })).not.toBeInTheDocument();
+    expect(within(launcher).queryByRole('option', { name: 'Edit trial' })).not.toBeInTheDocument();
     // Positive control: the show's own list is still there.
-    expect(within(menu).getByRole('menuitem', { name: 'Edit show' })).toBeInTheDocument();
+    expect(within(launcher).getByRole('option', { name: 'Edit show' })).toBeInTheDocument();
   });
 });

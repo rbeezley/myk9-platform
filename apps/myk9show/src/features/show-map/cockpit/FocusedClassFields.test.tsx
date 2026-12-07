@@ -9,11 +9,8 @@ import { setRevisedExpectedStart } from '@/services/show-day/classTimingMutation
 
 import { STATUS_TIMING_HELP } from './ClassOperationalControls';
 import { FocusedClassFields } from './FocusedClassFields';
-import type {
-  FocusedClassModel,
-  SecretaryCockpitClass,
-  SecretaryCockpitTrial,
-} from './secretaryCockpitTypes';
+import type { FocusedClassModel, SecretaryCockpitClass } from './secretaryCockpitTypes';
+import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
 
 vi.mock('@/services/show-day/classStatusMutations', () => ({
   applyManualClassStatus: vi.fn(async () => undefined),
@@ -23,23 +20,6 @@ vi.mock('@/services/show-day/classTimingMutations', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const trial: SecretaryCockpitTrial = { id: 'trial-1', date: '2026-07-20', number: '1', order: 0 };
-
-const baseFocused = {
-  id: 'class-1',
-  name: 'Container Novice',
-  lifecycle: { evidence: 'recorded', value: 'not-started' },
-  progress: { evidence: 'computed', value: { completed: 0, total: 8 } },
-  actualStart: { evidence: 'unknown', value: null },
-  actualFinish: { evidence: 'unknown', value: null },
-} as unknown as FocusedClassModel;
-
-const baseSource = {
-  id: 'class-1',
-  scheduledStart: '9:00 AM',
-  lifecycle: 'not-started',
-} as unknown as SecretaryCockpitClass;
-
 function renderFields(
   props: {
     focused?: Partial<FocusedClassModel>;
@@ -48,17 +28,28 @@ function renderFields(
     judgeControl?: React.ReactNode;
   } = {}
 ) {
+  const settings = harnessSettings({
+    ...(props.focused && { focused: props.focused }),
+    ...(props.source && { source: props.source }),
+  });
   render(
-    <FocusedClassFields
-      focused={{ ...baseFocused, ...props.focused }}
-      sourceClass={{ ...baseSource, ...props.source }}
-      trial={trial}
-      timeZone="America/Chicago"
-      canManageShow={props.canManageShow ?? true}
-      judgeControl={props.judgeControl}
-    />
+    <ShowDayHarness settings={settings}>
+      {draft => (
+        <FocusedClassFields
+          focused={settings.focused}
+          sourceClass={settings.sourceClass}
+          timeZone="America/Chicago"
+          canManageShow={props.canManageShow ?? true}
+          draft={draft}
+          judgeControl={props.judgeControl}
+        />
+      )}
+    </ShowDayHarness>
   );
 }
+
+const save = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
 // A submenu parks pointer-events: none on its parent while open, which user-event would refuse.
 const statusUser = () => userEvent.setup({ pointerEventsCheck: 0 });
@@ -112,13 +103,33 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     }
   );
 
-  it('applies a routine status change straight away', async () => {
+  it('holds a routine status change as a draft and writes it at Save', async () => {
     renderFields();
     const user = statusUser();
     await openStatus(user);
     await user.click(await screen.findByRole('menuitem', { name: 'In progress' }));
 
-    expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS);
+    // The field reads the draft, and nothing is written yet.
+    expect(
+      screen.getByRole('button', { name: /^Status: In progress\. Change status/ })
+    ).toBeInTheDocument();
+    expect(applyManualClassStatus).not.toHaveBeenCalled();
+    await save(user);
+    await waitFor(() =>
+      expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS)
+    );
+  });
+
+  it('writes nothing for a status picked and then put back to what is stored', async () => {
+    renderFields();
+    const user = statusUser();
+    await openStatus(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'In progress' }));
+    await openStatus(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Not started' }));
+    await save(user);
+
+    expect(applyManualClassStatus).not.toHaveBeenCalled();
   });
 
   it('explains the timing, and keeps Cancelled apart from the routine statuses', async () => {
@@ -134,7 +145,7 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     ).toBeInTheDocument();
   });
 
-  it('confirms Complete over unentered scores, and writes only once confirmed', async () => {
+  it('confirms Complete over unentered scores at Save, and writes only once confirmed', async () => {
     renderFields({
       focused: {
         lifecycle: { evidence: 'recorded', value: 'in-progress' },
@@ -144,6 +155,8 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     const user = statusUser();
     await openStatus(user);
     await user.click(await screen.findByRole('menuitem', { name: 'Complete' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await save(user);
 
     const dialog = await screen.findByRole('alertdialog');
     expect(
@@ -151,7 +164,9 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     ).toBeInTheDocument();
     expect(applyManualClassStatus).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Mark complete' }));
-    expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.COMPLETED);
+    await waitFor(() =>
+      expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.COMPLETED)
+    );
   });
 
   it('writes nothing when the Complete confirmation is cancelled', async () => {
@@ -164,6 +179,7 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     const user = statusUser();
     await openStatus(user);
     await user.click(await screen.findByRole('menuitem', { name: 'Complete' }));
+    await save(user);
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/^Entry data is unavailable/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -177,23 +193,45 @@ describe('FocusedClassFields (MYK9-1867)', () => {
     const user = statusUser();
     await openStatus(user);
     await user.click(await screen.findByRole('menuitem', { name: 'Cancelled' }));
+    await save(user);
 
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Cancel this class?')).toBeInTheDocument();
     expect(applyManualClassStatus).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel class' }));
-    expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.CANCELLED);
+    await waitFor(() =>
+      expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.CANCELLED)
+    );
   });
 
-  it('edits the expected start in place and writes through the existing editor', async () => {
+  it('edits the expected start in place; going back to the scheduled time is written at Save', async () => {
     renderFields({ source: { revisedExpectedStart: '2026-07-20T15:15:00.000Z' } });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /^Expected start: .*10:15/ }));
     await user.click(screen.getByRole('button', { name: 'Use scheduled time' }));
 
-    expect(setRevisedExpectedStart).toHaveBeenCalledWith('class-1', null);
+    expect(setRevisedExpectedStart).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Use scheduled time' })).toBeNull()
+    );
+    expect(screen.getByRole('button', { name: /^Expected start: 09:00/ })).toBeInTheDocument();
+    await save(user);
+    await waitFor(() => expect(setRevisedExpectedStart).toHaveBeenCalledWith('class-1', null));
+  });
+
+  it('writes a new expected start only at Save', async () => {
+    renderFields();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Expected start: / }));
+    const input = screen.getByLabelText('Revised expected start');
+    await user.clear(input);
+    await user.type(input, '1030');
+    await user.click(screen.getByRole('button', { name: 'Use this expected start' }));
+
+    expect(setRevisedExpectedStart).not.toHaveBeenCalled();
+    await save(user);
+    await waitFor(() =>
+      expect(setRevisedExpectedStart).toHaveBeenCalledWith('class-1', '2026-07-20T15:30:00.000Z')
     );
   });
 

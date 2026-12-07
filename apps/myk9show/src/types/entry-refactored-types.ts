@@ -379,6 +379,7 @@ const VALID_ENTRY_STATUSES: readonly EntryStatus[] = [
   'move-up-requested',
   'pending-payment',
   'promotion-expired',
+  'waitlisted',
 ];
 
 export function isValidEntryStatus(status: string): status is EntryStatus {

@@ -8,7 +8,7 @@ import {
   SHOW_HEADER_HEIGHT_VAR,
   SHOW_TAB_STRIP_CLASS,
 } from '../showStickyLayout';
-import type { ShowDetailTabsProps } from '../ShowDetailTabs';
+import type { ShowPageTabsProps } from '../showPageTabsProps';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
 import type { Show } from '@/types/show-types';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
@@ -238,7 +238,7 @@ function makeShow(): Show {
   } as Show;
 }
 
-function makeTabs(): ShowDetailTabsProps {
+function makeTabs(): ShowPageTabsProps {
   return {
     show: makeShow(),
     tabs: [],
@@ -332,10 +332,10 @@ function BackButton() {
   );
 }
 
-function InPageNavigator({ to }: { to: string }) {
+function InPageNavigator({ to, testId = 'in-page-nav' }: { to: string; testId?: string }) {
   const navigate = useNavigate();
   return (
-    <button type="button" data-testid="in-page-nav" onClick={() => navigate(to)}>
+    <button type="button" data-testid={testId} onClick={() => navigate(to)}>
       go
     </button>
   );
@@ -386,12 +386,12 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('status-pill')).toHaveAttribute('data-club-id', 'club-1');
   });
 
-  // MYK9-957: Setup and Show Day folded into the Overview, the secretary's show home.
+  // MYK9-957: Setup and Show Day folded into the Overview; MYK9-2693: Results reads Finish.
   it('renders exactly five tabs, in the decided order', () => {
     renderShell();
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 
   it('carries NO standalone page links above the tabs — the tabs are the only row', () => {
@@ -402,30 +402,18 @@ describe('ShowManagementShell', () => {
     renderShell();
     expect(screen.queryByTestId('canonical-show-management-nav')).toBeNull();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
-    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Results', 'Submit Results']) {
+    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Finish', 'Submit Results']) {
       expect(screen.queryByRole('link', { name: label })).toBeNull();
     }
   });
 
   it("navigates to a tab's own page when that tab is selected", () => {
     renderShell({}, '/shows/show-1', <LocationProbe />);
-    fireEvent.click(screen.getByRole('tab', { name: /^Results/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1/results');
   });
 
   it.each([
-    [
-      'Show Desk to Results',
-      '/shows/show-1?focus=class-t4',
-      'Results',
-      '/shows/show-1/results?classId=class-t4',
-    ],
-    [
-      'Results to Show Desk',
-      '/shows/show-1/results?classId=class-t4&status=all',
-      'Show Desk',
-      '/shows/show-1?focus=class-t4',
-    ],
     [
       'Show Desk to Entry Forms',
       '/shows/show-1?focus=class-t4&day=2026-11-14',
@@ -438,23 +426,18 @@ describe('ShowManagementShell', () => {
       'Show Desk',
       '/shows/show-1?focus=class-t4',
     ],
-    [
-      'Entry Forms to Results',
-      '/shows/show-1/entries?class=class-t4',
-      'Results',
-      '/shows/show-1/results?classId=class-t4',
-    ],
-    [
-      'Results to Entry Forms',
-      '/shows/show-1/results?classId=class-t4',
-      'Entry Forms',
-      '/shows/show-1/entries?class=class-t4',
-    ],
   ])('carries a non-first class across tabs: %s', (_name, from, tab, expected) => {
     const section = new URL(from, 'http://x').pathname.split('/')[3];
     renderShell({ activeManagementSection: section }, from, <LocationProbe />);
     fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${tab}`) }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent(expected);
+  });
+
+  // MYK9-2693: Finish lists no classes, so a class never rides into it.
+  it('carries no class into Finish', () => {
+    renderShell({}, '/shows/show-1?focus=class-t4', <LocationProbe />);
+    fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
+    expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/results$/);
   });
 
   it('carries nothing when no single class is selected, or into a tab with no class', () => {
@@ -463,7 +446,7 @@ describe('ShowManagementShell', () => {
       '/shows/show-1/entries?class=a,b',
       <LocationProbe />
     );
-    fireEvent.click(screen.getByRole('tab', { name: /^Results/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/results$/);
     fireEvent.click(screen.getByRole('tab', { name: /^Reports/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/reports$/);
@@ -478,13 +461,13 @@ describe('ShowManagementShell', () => {
         <BackButton />
       </>
     );
-    fireEvent.click(screen.getByRole('tab', { name: /^Results/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
     fireEvent.click(screen.getByRole('tab', { name: /^Entry Forms/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1/entries');
 
     fireEvent.click(screen.getByTestId('go-back'));
 
-    // Two tab changes, one Back: the page before the show, not Results.
+    // Two tab changes, one Back: the page before the show, not Finish.
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows$/);
   });
 
@@ -753,6 +736,31 @@ describe('ShowManagementShell', () => {
     renderShell({}, '/shows/show-1', <InPageNavigator to="?edit=true&editTab=venue" />);
     fireEvent.click(screen.getByTestId('in-page-nav'));
     expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'venue');
+  });
+
+  it('scrolls to the entry dates after an earlier link opened another tab (MYK9-2837)', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView as unknown as Element['scrollIntoView'];
+    const target = document.createElement('div');
+    target.id = 'show-entry-period';
+    document.body.append(target);
+    try {
+      renderShell(
+        {},
+        '/shows/show-1',
+        <>
+          <InPageNavigator to="?edit=true&editTab=venue&editFocus=own-premium" />
+          <InPageNavigator to="?edit=true&editFocus=entry-dates" testId="second-link" />
+        </>
+      );
+      fireEvent.click(screen.getByTestId('in-page-nav'));
+      fireEvent.click(screen.getByTestId('edit-panel-close'));
+      fireEvent.click(screen.getByTestId('second-link'));
+      expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'basic');
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    } finally {
+      target.remove();
+    }
   });
 
   it('opens a later link that names no tab on Basic Info', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  calculateCartTotals,
   calculatePlatformFeeCents,
   formatPlatformFeeLabel,
   formatCartCurrency,
@@ -13,42 +12,11 @@ import {
   PLATFORM_FEE_LABEL,
   type PlatformFeeRates,
 } from './cartStore.helpers';
-import type { CartItemWithDetails } from './cartStore.types';
-
-function cartItem(entryFeeCents: number): CartItemWithDetails {
-  return { entry_fee_cents: entryFeeCents } as CartItemWithDetails;
-}
 
 const rates = (percent: number, flatCents = 0, minCents = 0): PlatformFeeRates => ({
   percent,
   flatCents,
   minCents,
-});
-
-describe('calculateCartTotals', () => {
-  it('returns zero totals for an empty cart', () => {
-    expect(calculateCartTotals([])).toEqual({
-      subtotal: 0,
-      platformFee: 0,
-      total: 0,
-    });
-  });
-
-  it('sums item fees and adds the platform fee', () => {
-    expect(calculateCartTotals([cartItem(2500), cartItem(1750), cartItem(500)])).toEqual({
-      subtotal: 4750,
-      platformFee: 333,
-      total: 5083,
-    });
-  });
-
-  it('matches the server integer expression at the half-cent boundary', () => {
-    expect(calculateCartTotals([cartItem(350)])).toEqual({
-      subtotal: 350,
-      platformFee: 25,
-      total: 375,
-    });
-  });
 });
 
 describe('calculatePlatformFeeCents', () => {
@@ -200,20 +168,7 @@ describe('formatPlatformFeeLabel edges', () => {
   });
 });
 
-describe('cart totals and currency', () => {
-  it('totals a single item and a negative-free multi-item sum', () => {
-    expect(calculateCartTotals([cartItem(1000)])).toEqual({
-      subtotal: 1000,
-      platformFee: 70,
-      total: 1070,
-    });
-    expect(calculateCartTotals([cartItem(1), cartItem(2)])).toEqual({
-      subtotal: 3,
-      platformFee: 0,
-      total: 3,
-    });
-  });
-
+describe('cart currency and timer', () => {
   it('formats cents as dollars with two decimals', () => {
     expect(formatCartCurrency(0)).toBe('$0.00');
     expect(formatCartCurrency(5)).toBe('$0.05');

@@ -9,6 +9,8 @@ export interface Entry {
   id: string;
   /** `null` when the entry has no armband assigned. Never coerced to 0. */
   armband: number | null;
+  /** The armband as issued (`12A`); the run order sorts by it (MYK9-2630). */
+  armbandLabel?: string | null | undefined;
   callName: string;
   breed: string;
   handler: string;
@@ -27,6 +29,16 @@ export interface Entry {
 
   /** Not yet approved (Pending): holds no place in the running line (MYK9-2391). */
   awaitingApproval?: boolean;
+  /**
+   * The host's shared line verdict (`toRunOrderRow`, MYK9-2630). When set, the run queue reads it
+   * and `inRing` rather than `status`, so anything that changes `status` locally sets both too.
+   */
+  inLine?: boolean | undefined;
+  /**
+   * Out of the line for a reason no check-in change can undo (held, scored, withdrawn, deleted),
+   * so a local status change never puts the dog back in line (MYK9-2630).
+   */
+  lineClosed?: boolean | undefined;
 
   resultText?: string;
   searchTime?: string;
@@ -34,6 +46,11 @@ export interface Entry {
   elementTime?: string;
   faultCount?: number;
   placement?: number;
+  /**
+   * An unresolved ribbon tie (MYK9-2803): the coin flip is unrecorded, so `placement` is an
+   * arbitrary order that must not show as decided.
+   */
+  placementTied?: boolean;
   classId: string;
   className: string;
   section?: string;

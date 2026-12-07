@@ -60,7 +60,7 @@ function showEntry(overrides: {
 
 function watchSet(
   ownedDogIds: string[],
-  favorites: Record<string, number[]> = {}
+  favorites: Record<string, string[]> = {}
 ): NotificationWatchSet {
   return {
     ownedDogIds: new Set(ownedDogIds),
@@ -83,11 +83,11 @@ describe('isWatchedEntry', () => {
   });
 
   it('watches a favorited armband the user does not own', () => {
-    expect(isWatchedEntry(entries[1], watchSet([], { [SHOW_ID]: [20] }))).toBe(true);
+    expect(isWatchedEntry(entries[1], watchSet([], { [SHOW_ID]: ['20'] }))).toBe(true);
   });
 
   it('does not watch a favorited armband from a different show', () => {
-    expect(isWatchedEntry(entries[1], watchSet([], { 'show-other': [20] }))).toBe(false);
+    expect(isWatchedEntry(entries[1], watchSet([], { 'show-other': ['20'] }))).toBe(false);
   });
 
   it('watches nothing on an empty watch set', () => {
@@ -98,7 +98,7 @@ describe('isWatchedEntry', () => {
 
 describe('watchedUpcomingEntries', () => {
   it('yields ONE result for a dog that is both owned and favorited', () => {
-    const both = watchSet(['dog-2'], { [SHOW_ID]: [20] });
+    const both = watchSet(['dog-2'], { [SHOW_ID]: ['20'] });
     const watched = watchedUpcomingEntries(entries, 3, both);
 
     expect(watched).toHaveLength(1);
@@ -106,19 +106,19 @@ describe('watchedUpcomingEntries', () => {
   });
 
   it('unions owned and favorited dogs without dropping either', () => {
-    const mixed = watchSet(['dog-2'], { [SHOW_ID]: [30] });
+    const mixed = watchSet(['dog-2'], { [SHOW_ID]: ['30'] });
     const watched = watchedUpcomingEntries(entries, 3, mixed);
 
     expect(watched.map(item => item.entry.id)).toEqual(['e-2', 'e-3']);
   });
 
   it('honours the lead-dogs window', () => {
-    const watched = watchedUpcomingEntries(entries, 1, watchSet([], { [SHOW_ID]: [40] }));
+    const watched = watchedUpcomingEntries(entries, 1, watchSet([], { [SHOW_ID]: ['40'] }));
     expect(watched).toEqual([]);
   });
 
   it('counts dogs ahead from the shared run queue, matching the entry-list pill', () => {
-    const favorited = watchSet([], { [SHOW_ID]: [30] });
+    const favorited = watchSet([], { [SHOW_ID]: ['30'] });
     const watched = watchedUpcomingEntries(entries, 3, favorited);
     expect(watched).toHaveLength(1);
 

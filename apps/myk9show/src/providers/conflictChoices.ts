@@ -1,43 +1,49 @@
 /**
  * The two answers to the "changed somewhere else at the same time" notice (MYK9-1993).
  *
+ * Each answer is one IndexedDB transaction in the replication core (MYK9-2357): it checks that
+ * the row still matches the prompt the person answered, rewrites the queued writes and releases
+ * the row, or refuses and changes nothing. A refusal means the row changed while the person
+ * chose (a ringside edit, or a newer conflict from a sync): the caller shows the current prompt.
+ *
  * Keep my change: the conflict held the write out of every upload pass, and nothing else was
  * due to send it before the next poll (3 to 5 minutes while a show channel is live), so the
- * phone and the server disagreed for minutes. It is sent now. If the server refuses it, the
- * queue's own "could not be sent" notice says why and offers Try again and Discard; Discard
- * puts the row back to the server's copy on the tables that revert on discard.
- *
- * Keep the other change: the queued write is dropped BEFORE the row is released from the
- * conflict. In the other order an upload pass in between would send the old value and
- * overwrite the change the person just chose.
+ * phone and the server disagreed for minutes. It is sent once the choice is saved. If the
+ * server refuses it, the queue's own "could not be sent" notice says why and offers Try again
+ * and Discard; the conflict notice is not raised again for it.
  */
-import type { MutationManager, ReplicatedTable } from '@myk9/replication';
+import type { ConflictPromptToken, MutationManager, ReplicatedTable } from '@myk9/replication';
+import { logger } from '@/services/LoggingService';
 
 export type ConflictChoiceTable = Pick<
   ReplicatedTable<{ id: string }>,
   'resolveReplicationConflict'
 >;
-export type ConflictChoiceQueue = Pick<
-  MutationManager,
-  'sendRowNow' | 'discardPendingMutationsForRow'
->;
+export type ConflictChoiceQueue = Pick<MutationManager, 'sendRowNow'>;
 
+/** @returns false when the row changed since the prompt was shown; nothing was saved. */
 export async function keepMyChange(
   table: ConflictChoiceTable,
   queue: ConflictChoiceQueue,
   tableName: string,
-  rowId: string
-): Promise<void> {
-  if (!(await table.resolveReplicationConflict(rowId, 'keep-local'))) return;
-  await queue.sendRowNow(tableName, rowId);
+  rowId: string,
+  shown: ConflictPromptToken
+): Promise<boolean> {
+  if (!(await table.resolveReplicationConflict(rowId, 'keep-local', { expected: shown }))) {
+    return false;
+  }
+  // Saved: the choice is done. Sending is the queue's work, and its failure is the queue's notice.
+  void queue
+    .sendRowNow(tableName, rowId)
+    .catch(err => logger.warn('Sending the kept change failed', 'replication', { err }));
+  return true;
 }
 
-export async function keepOtherChange(
+/** @returns false when the row changed since the prompt was shown; nothing was saved. */
+export function keepOtherChange(
   table: ConflictChoiceTable,
-  queue: ConflictChoiceQueue,
-  tableName: string,
-  rowId: string
-): Promise<void> {
-  await queue.discardPendingMutationsForRow(tableName, rowId);
-  await table.resolveReplicationConflict(rowId, 'take-remote');
+  rowId: string,
+  shown: ConflictPromptToken
+): Promise<boolean> {
+  return table.resolveReplicationConflict(rowId, 'take-remote', { expected: shown });
 }

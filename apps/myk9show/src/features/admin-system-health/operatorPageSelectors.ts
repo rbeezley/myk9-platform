@@ -16,12 +16,30 @@ function count(detail: unknown, key: string): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-function readReminder(detail: unknown): OperatorAlertPage['reminder'] {
+function readReminder(
+  detail: unknown,
+  claims: number | null | undefined,
+  remindedAt: string | null | undefined
+): OperatorAlertPage['reminder'] {
   const reminder = (detail as { reminder?: unknown } | null)?.reminder;
-  if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder)) return null;
+  if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder)) {
+    // No recorded result, but claims were spent (a worker deployed before this column, or a
+    // failed result write): the attempts still happened, and none was confirmed.
+    return typeof claims === 'number' && claims > 0 && !remindedAt
+      ? { at: null, accepted: 0, attempts: claims }
+      : null;
+  }
   const at = (reminder as { at?: unknown }).at;
-  return { at: typeof at === 'string' ? at : null, accepted: count(reminder, 'accepted') };
+  return {
+    at: typeof at === 'string' ? at : null,
+    accepted: count(reminder, 'accepted'),
+    // The row's claim count is what the database caps; the stored result only says what happened.
+    attempts: typeof claims === 'number' && claims >= 0 ? claims : count(reminder, 'attempts'),
+  };
 }
+
+/** page-operator's reminder retry ceiling (reminder_attempts < 5 in the due rule). */
+export const MAX_REMINDER_ATTEMPTS = 5;
 
 /** How long a claimed reminder may go without a recorded result before it counts as lost. */
 export const REMINDER_RESULT_GRACE_MS = 2 * 60_000;
@@ -29,8 +47,15 @@ export const REMINDER_RESULT_GRACE_MS = 2 * 60_000;
 /** The reminder clause, from the recorded result only: reminded_at is just the claim. */
 function reminderClause(page: OperatorAlertPage, now: number): { text: string; ok: boolean } {
   if (page.reminder) {
-    return page.reminder.accepted > 0
-      ? { text: `. Reminder sent ${formatCheckedAgo(page.reminder.at, now)}`, ok: true }
+    if (page.reminder.accepted > 0) {
+      return { text: `. Reminder sent ${formatCheckedAgo(page.reminder.at, now)}`, ok: true };
+    }
+    // Tried and no device took it: still retrying every 10 minutes until the cap.
+    return page.reminder.attempts > 0 && page.reminder.attempts < MAX_REMINDER_ATTEMPTS
+      ? {
+          text: `. Reminder not delivered, trying again (try ${page.reminder.attempts} of ${MAX_REMINDER_ATTEMPTS})`,
+          ok: false,
+        }
       : { text: '. Reminder could not be sent', ok: false };
   }
   if (!page.remindedAt) return { text: '', ok: true };
@@ -57,7 +82,7 @@ export function parseOperatorAlertPage(row: OperatorAlertRow): OperatorAlertPage
     attempts: row.page_attempts ?? 0,
     pagedAt: row.paged_at ?? null,
     remindedAt: row.reminded_at ?? null,
-    reminder: readReminder(detail),
+    reminder: readReminder(detail, row.reminder_attempts, row.reminded_at),
     accepted: count(detail, 'accepted'),
     failed: count(detail, 'failed'),
     devices: count(detail, 'devices'),

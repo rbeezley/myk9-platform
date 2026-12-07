@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { createSendTargetedMessageHandler } from './targeted-message-handler';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 type SettledResult = { data: unknown; error: unknown };
 
@@ -61,10 +62,9 @@ function makeSupabase() {
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
-        return chain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
-      }
-      if (table === 'user_roles') {
-        return chain({ data: [{ club_id: 'c', roles: { name: 'secretary' } }] });
+        return chain({
+          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: 'sec@club.org' },
+        });
       }
       if (table === 'dogs') return chain({ data: [{ id: 'dog-1' }, { id: 'dog-2' }] });
       if (table === 'entries') {
@@ -140,6 +140,7 @@ describe('send-targeted-message person scope', () => {
         send_email: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -147,6 +148,7 @@ describe('send-targeted-message person scope', () => {
     expect(sender).toHaveBeenCalledWith({
       showId: 'show-1',
       showName: 'Fall Trial',
+      secretaryEmail: 'sec@club.org',
       body: 'Please bring your vet papers',
       messageId: 'msg-1',
       recipients: [{ email: 'ann@example.com', name: 'Ann Smith' }],
@@ -177,6 +179,7 @@ describe('send-targeted-message person scope', () => {
         dry_run: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -200,6 +203,7 @@ describe('send-targeted-message person scope', () => {
           body: 'Hi',
         },
         user: { id: 'sender-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 400 });
@@ -220,6 +224,7 @@ describe('send-targeted-message person scope', () => {
         email_only: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -244,6 +249,7 @@ describe('send-targeted-message person scope', () => {
         dry_run: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -270,6 +276,7 @@ describe('send-targeted-message person scope', () => {
           send_email: true,
         },
         user: { id: 'sender-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 404, message: 'Exhibitor not found in this show' });
@@ -284,6 +291,7 @@ describe('send-targeted-message person scope', () => {
       handler({
         body: { show_id: 'show-1', target_type: 'person', body: 'Hi', send_email: true },
         user: { id: 'sender-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 400 });

@@ -5,6 +5,7 @@ import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
+import { isPublishListCollapsed } from './cockpit/publishList';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
@@ -15,8 +16,13 @@ import { buildMoveUpClassLabeler, classIdsEnteredByDog } from './buildMoveUpTarg
 import { computeShowDeskPendingSignals } from './showDeskPendingSignals';
 import { useShowDeskWaiting } from '@/features/waiting-for-you/useShowDeskWaiting';
 import { getTrialTimezone } from '@/features/registries';
+import { showIsNationals } from '@/features/registries/akcNationals';
+import { RefusedScoresSection } from './refusedScores/RefusedScoresSection';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
+import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
+import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
+import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
 import type { BuildShowMapTreeInput } from './showMapTypes';
@@ -108,6 +114,16 @@ export default function ShowDeskPanel({
     [canManageShow, effectiveScopeNow, entries, show.id, tree, trials, waiting]
   );
   const returnTo = `${location.pathname}${location.search}`;
+  const trialLabelById = useMemo(
+    () =>
+      new Map(
+        trials.map(trialItem => [
+          trialItem.id,
+          formatTrialLabel({ name: `Trial ${trialItem.trialNumber}`, date: trialItem.trialDate }),
+        ])
+      ),
+    [trials]
+  );
   const trialRefs = useMemo(
     () =>
       trials.map(trialItem => ({
@@ -226,6 +242,17 @@ export default function ShowDeskPanel({
       })}
     />
   );
+  const publishList = canManageShow && (
+    <BeforeYouCanPublishSection
+      show={show}
+      trials={trials}
+      classes={classes}
+      now={effectiveScopeNow}
+      judges={judges}
+    />
+  );
+  // On show day the publish list is one closed line after the class work (MYK9-2775).
+  const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
   return (
     <div className="space-y-4">
       {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
@@ -242,15 +269,11 @@ export default function ShowDeskPanel({
           on Show Desk.
         </div>
       )}
+      {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
       {canManageShow && (
-        <BeforeYouCanPublishSection
-          show={show}
-          trials={trials}
-          classes={classes}
-          now={effectiveScopeNow}
-          judges={judges}
-        />
+        <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
       )}
+      {!publishListLast && publishList}
       {canManageShow && (
         <ReadyForShowDaySection
           show={show}
@@ -264,6 +287,15 @@ export default function ShowDeskPanel({
         />
       )}
       {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}
+      {canManageShow && (
+        <WaitlistSpotChoice
+          showId={show.id}
+          waitlist={waiting.waitlist}
+          timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
+          trialLabelById={trialLabelById}
+          closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
+        />
+      )}
       {canManageShow ? (
         <FocusedClassResultsDataProvider showId={show.id} paperwork={paperwork}>
           {cockpit}
@@ -271,6 +303,7 @@ export default function ShowDeskPanel({
       ) : (
         cockpit
       )}
+      {publishListLast && publishList}
 
       {canManageShow && (
         <>

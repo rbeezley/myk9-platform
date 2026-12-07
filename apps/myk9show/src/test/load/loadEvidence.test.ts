@@ -105,11 +105,11 @@ const evaluation: LoadEvaluation = {
   passed: true,
   verdict: 'pass',
   noVerdictReasons: [],
+  notComparableReasons: [],
   gateEligible: true,
   informational: false,
   gate: 'G9',
   failures: [],
-  pendingDerivation: [],
   derived: {
     serializationFailureRate: 2 / 440,
     generatorAttributionValid: true,

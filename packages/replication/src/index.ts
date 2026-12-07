@@ -132,6 +132,7 @@ export {
 } from './core/ReplicatedTableCache';
 export { ReplicatedTableBatchManager } from './core/ReplicatedTableBatch';
 export { ReplicatedTable } from './core/ReplicatedTable';
+export { promptTokenOf, type ConflictPromptToken } from './core/commitConflictChoice';
 export {
   ShowScopedColdInsertError,
   composeRetrySetOptions,
@@ -206,6 +207,7 @@ export { describeError, UNKNOWN_ERROR_MESSAGE } from './error-message';
 // MutationManager
 export { MutationManager } from './MutationManager';
 export type { MutationManagerOptions, MutationUploadAuthContext } from './MutationManager';
+export type { DiscardResult } from './mutation-retry-commit';
 export type { AdoptHeldMutationsOptions } from './mutation-adopt';
 
 // Perf instrumentation

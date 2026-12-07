@@ -8,7 +8,7 @@ import {
   resolveResultsTabCount,
   type ShowDetailTabDefsInput,
 } from './ShowDetailsPage.tabDefs';
-import { SHOW_TABS } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS } from '@/routes/showManagementSections';
 import type { ClassResult } from '@/hooks/queries/useShowResults';
 
 function classResult(classId: string, placementCount: number): ClassResult {
@@ -33,8 +33,6 @@ function classResult(classId: string, placementCount: number): ClassResult {
 
 const baseInput: ShowDetailTabDefsInput = {
   isAuthenticated: true,
-  trialCount: 4,
-  classCount: 10,
   submittedEntryHistoryCount: 0,
   submittedEntryProjectionIsReady: false,
   resultsCount: undefined,
@@ -46,7 +44,7 @@ const baseInput: ShowDetailTabDefsInput = {
  */
 function renderedBadge(input: ShowDetailTabDefsInput, label: string): string | null {
   render(
-    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="overview" onValueChange={() => {}} />
+    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="details" onValueChange={() => {}} />
   );
   const trigger = screen.getByRole('tab', { name: new RegExp(`^${label}`) });
   const text = (trigger.textContent ?? '').trim();
@@ -75,7 +73,17 @@ describe('Results tab badge', () => {
   });
 
   it('keeps the sibling badges it renders alongside', () => {
-    expect(renderedBadge({ ...baseInput, resultsCount: 2 }, 'Trials')).toBe('4');
+    expect(
+      renderedBadge(
+        {
+          ...baseInput,
+          resultsCount: 2,
+          submittedEntryHistoryCount: 3,
+          submittedEntryProjectionIsReady: true,
+        },
+        'My Entries'
+      )
+    ).toBe('3');
   });
 });
 
@@ -121,7 +129,7 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
         managerEntryDataUnavailable: false,
         resultsCount: 2,
       }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
 
   it('carries the tab ids the route model declares', () => {
@@ -131,7 +139,7 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
         managerEntryDataUnavailable: false,
         resultsCount: undefined,
       }).map(tab => tab.id)
-    ).toEqual(SHOW_TABS.map(tab => tab.id));
+    ).toEqual(MANAGER_SHOW_TABS.map(tab => tab.id));
   });
 
   it('badges Entries with the show entry count the page already read', () => {
@@ -176,11 +184,8 @@ describe('the Show Map tab on the exhibitor strip', () => {
     ).not.toContain('map');
   });
 
-  it('starts at Overview and goes straight to Trials', () => {
-    expect(
-      buildShowDetailTabDefs(baseInput)
-        .slice(0, 2)
-        .map(tab => tab.id)
-    ).toEqual(['overview', 'trials']);
+  it('ends on Details, with no Overview, Trials or Classes tab', () => {
+    const ids = buildShowDetailTabDefs(baseInput).map(tab => tab.id);
+    expect(ids).toEqual(['my-entries', 'results', 'details']);
   });
 });

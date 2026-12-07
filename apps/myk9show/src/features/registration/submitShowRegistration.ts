@@ -202,7 +202,7 @@ export async function submitShowRegistration({
         dogId: entry.dogId,
         classId: entry.classId,
         handlerId: entry.registrationData.handlerId,
-        handlerName: entry.registrationData.handler,
+        handlerName: entry.registrationData.handler || null,
         paymentMethod: submitMethod,
         clientFeeCents: Math.round((entry.registrationData.entryFee ?? 0) * 100),
         ...(chargeJuniorFee ? { juniorFeeOverride: true } : {}),

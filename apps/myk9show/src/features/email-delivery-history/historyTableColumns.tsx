@@ -63,14 +63,16 @@ export const historyTableColumns: ColumnDef<EmailDeliveryHistoryRow, unknown>[] 
   {
     id: 'sent',
     header: 'Sent',
-    accessorFn: row => row.relevantAt,
-    sortingFn: (a, b) => Date.parse(a.original.relevantAt) - Date.parse(b.original.relevantAt) || 0,
+    accessorFn: row => row.attemptedAt,
+    sortingFn: (a, b) =>
+      Date.parse(a.original.attemptedAt) - Date.parse(b.original.attemptedAt) || 0,
     meta: {
-      searchValue: (row: unknown) => formatAttemptTime((row as EmailDeliveryHistoryRow).relevantAt),
+      searchValue: (row: unknown) =>
+        formatAttemptTime((row as EmailDeliveryHistoryRow).attemptedAt),
     },
     cell: ({ row }) => (
-      <time dateTime={row.original.relevantAt} className="whitespace-nowrap text-sm">
-        {formatAttemptTime(row.original.relevantAt)}
+      <time dateTime={row.original.attemptedAt} className="whitespace-nowrap text-sm">
+        {formatAttemptTime(row.original.attemptedAt)}
       </time>
     ),
   },

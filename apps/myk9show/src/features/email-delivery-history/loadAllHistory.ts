@@ -5,9 +5,9 @@ import {
   type EmailDeliverySupabaseClient,
 } from './api';
 
-/** A page is 200 emails; 50 pages is 10,000, far past any show. The cap only stops a runaway cursor. */
-const PAGE_SIZE = 200;
-const MAX_PAGES = 50;
+/** The RPC rejects a limit above 100. 100 a page, 100 pages is 10,000, far past any show. The cap only stops a runaway cursor. */
+const PAGE_SIZE = 100;
+const MAX_PAGES = 100;
 
 /**
  * MYK9-2863: the server pages by cursor only, so the delivery table loads the show's whole

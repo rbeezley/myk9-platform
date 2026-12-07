@@ -69,6 +69,8 @@ describe('EmailDeliveryHistory', () => {
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('Blake');
     expect(rows[2]).toHaveTextContent('Avery');
+    // Accepted but unconfirmed is never shown as delivered
+    expect(rows[1]).toHaveTextContent('Needs attention');
     expect(mockFetch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         showId: 'show-1',
@@ -82,6 +84,39 @@ describe('EmailDeliveryHistory', () => {
     );
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
     expect(screen.getByText('Avery (jamie@example.com)')).toBeInTheDocument();
+  });
+
+  it('says an accepted but unconfirmed email is awaiting confirmation, not delivered', async () => {
+    mockFetch.mockResolvedValue({
+      rows: [{ ...row, delivery_status: 'sent', failure_summary: null }],
+      nextCursor: null,
+    });
+    render(<EmailDeliveryHistory showId="show-1" />);
+
+    expect(await screen.findByText('Sent — awaiting delivery confirmation')).toBeInTheDocument();
+    expect(screen.queryByText('Delivered')).not.toBeInTheDocument();
+  });
+
+  it('asks for pages the RPC accepts (limit 100 or less)', async () => {
+    mockFetch.mockResolvedValue({ rows: [row], nextCursor: null });
+    render(<EmailDeliveryHistory showId="show-1" />);
+    await screen.findByText('Needs attention');
+
+    expect(mockFetch).toHaveBeenCalledWith(expect.objectContaining({ limit: expect.any(Number) }));
+    const limit = (mockFetch.mock.calls[0]?.[0] as { limit: number }).limit;
+    expect(limit).toBeGreaterThanOrEqual(1);
+    expect(limit).toBeLessThanOrEqual(100);
+  });
+
+  it('shows the time the email was sent, not the later status update', async () => {
+    mockFetch.mockResolvedValue({
+      rows: [{ ...row, status_updated_at: '2026-09-30T12:00:00Z' }],
+      nextCursor: null,
+    });
+    render(<EmailDeliveryHistory showId="show-1" />);
+
+    const time = await screen.findByText(/Aug 17, 2026/);
+    expect(time).toHaveAttribute('datetime', row.attempted_at);
   });
 
   it('uses plain-language empty and isolated error states', async () => {

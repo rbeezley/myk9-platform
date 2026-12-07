@@ -106,7 +106,7 @@ describe('show-filter pages keep no show A data under show B (MYK9-709)', () => 
     ).not.toBeChecked();
   });
 
-  it('email delivery history: A deliveries are not listed under B and "Show more" is not offered', async () => {
+  it('email delivery history: A deliveries are not listed under B', async () => {
     const showBHistory = deferred<EmailDeliveryHistoryPage>();
     mockFetchHistory.mockImplementation(async ({ showId }) =>
       showId === SHOW_A
@@ -126,7 +126,7 @@ describe('show-filter pages keep no show A data under show B (MYK9-709)', () => 
                 failure_summary: null,
               },
             ],
-            nextCursor: { createdAt: '2026-08-17T12:00:00Z', id: 'attempt-a' },
+            nextCursor: null,
           }
         : showBHistory.promise
     );
@@ -135,7 +135,6 @@ describe('show-filter pages keep no show A data under show B (MYK9-709)', () => 
       queryClient: createAppQueryClient(),
     });
     expect(await screen.findByText(/Show A Handler/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show more' })).toBeInTheDocument();
 
     rerender(<EmailDeliveryHistory showId={SHOW_B} />);
     await waitFor(() =>
@@ -143,7 +142,6 @@ describe('show-filter pages keep no show A data under show B (MYK9-709)', () => 
     );
 
     expect(screen.queryByText(/Show A Handler/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
     expect(screen.getByText('Loading email delivery history…')).toBeInTheDocument();
   });
 

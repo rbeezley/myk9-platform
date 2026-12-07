@@ -122,6 +122,10 @@ const REGRESSION_SPECS = [
   // field inset, tab-strip fit and completion-check size of the Add Dog slide-out at
   // 320/375/768/1440 (MYK9-1121). jsdom cannot compute layout.
   '**/addDogPanelGeometry.spec.ts',
+  // Secretary-authed, writes nothing: the Edit Show deep links `editFocus=own-premium` and
+  // `editFocus=entry-dates` leave their control visible above the footer on a phone and a
+  // laptop (MYK9-2836, MYK9-2837, MYK9-2851). jsdom cannot compute layout.
+  '**/editFocusScroll.spec.ts',
   // Secretary-authed, writes nothing: the registration wizard's pinned header stays at most a
   // quarter of the viewport and a focused control is never under it, at 375/768/1024/1440
   // (MYK9-1138). jsdom cannot measure layout.

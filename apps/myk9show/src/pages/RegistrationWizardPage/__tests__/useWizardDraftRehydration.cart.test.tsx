@@ -33,8 +33,8 @@ const PROFILE = 'profile-1';
 // wrong exhibitor without a second mock factory.
 const cart = { show_id: SHOW as string | null, exhibitor_id: PROFILE as string | null };
 
-function cartRow(classId: string) {
-  return { id: `i-${classId}`, dog_id: 'dog-1', class_id: classId, class: { trial_id: 't1' } };
+function cartRow(classId: string, dogId = 'dog-1') {
+  return { id: `i-${classId}`, dog_id: dogId, class_id: classId, class: { trial_id: 't1' } };
 }
 
 // Default: one row the draft already carries. The guard tests swap in a row the
@@ -81,6 +81,7 @@ function Harness({ onSettled }: { onSettled: (s: ClassSelectionData[]) => void }
   // Stands in for the wizard's own `classSelections` state: empty on mount,
   // filled by `handleDraftLoaded`, then amended by the reconcile.
   const [classSelections, setClassSelections] = useState<ClassSelectionData[]>([]);
+  const [selectedDogs, setSelectedDogs] = useState<string[]>([]);
   const state = {
     showId: SHOW,
     userId: USER,
@@ -88,13 +89,14 @@ function Harness({ onSettled }: { onSettled: (s: ClassSelectionData[]) => void }
     availableDrafts: [meta],
     draftLoad: () => savedDraft,
     currentStepId: 'payment',
-    registrationData: { selectedDogs: [], entries: [], documents: [] },
+    registrationData: { selectedDogs, entries: [], documents: [] },
     classSelections,
     exhibitorProfile: { id: PROFILE },
   } as unknown as RegistrationWizardState;
   const handlers = {
     handleDraftLoaded: () => {
       setClassSelections(DRAFT_SELECTIONS);
+      setSelectedDogs(['dog-1']);
       return true;
     },
     handleClassSelectionChange: setClassSelections,
@@ -157,5 +159,26 @@ describe('useWizardDraftRehydration -- cart reconcile after a restore', () => {
     const dog = settled.find(s => s.dogId === 'dog-1');
     expect(dog).toBeDefined();
     expect(dog!.selectedClasses.map(c => c.classId)).toEqual(['class-A', 'class-B']);
+  });
+
+  it('merges in a cart row of a dog still ticked (the control for the guards above)', () => {
+    cartItems.splice(0, cartItems.length, cartRow('class-Z'));
+    markWizardSessionOpen(SHOW, USER);
+    let settled: ClassSelectionData[] = [];
+    render(<Harness onSettled={s => (settled = s)} />);
+
+    const dog = settled.find(s => s.dogId === 'dog-1');
+    expect(dog!.selectedClasses.map(c => c.classId)).toEqual(['class-A', 'class-B', 'class-Z']);
+  });
+
+  it('does not copy back the rows of a dog no longer ticked on Step 1 (MYK9-2862)', () => {
+    // A reload, or the return from a cancelled Stripe checkout, with a held cart
+    // that still carries a dog the exhibitor unticked.
+    cartItems.splice(0, cartItems.length, cartRow('class-A'), cartRow('class-Q', 'dog-2'));
+    markWizardSessionOpen(SHOW, USER);
+    let settled: ClassSelectionData[] = [];
+    render(<Harness onSettled={s => (settled = s)} />);
+
+    expect(settled.map(s => s.dogId)).toEqual(['dog-1']);
   });
 });

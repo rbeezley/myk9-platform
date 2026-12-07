@@ -11,6 +11,8 @@
  */
 
 import { notifications } from '@/lib/notifications';
+import { logger } from '@/services/LoggingService';
+import { ensureError } from '@myk9/core';
 import { useCartStore } from '@/store/cartStore';
 import {
   PaymentStatus,
@@ -28,6 +30,10 @@ import {
   pruneDeferredPairKeys,
   pruneHandlerAssignments,
 } from './pruneDeselectedDogs';
+import {
+  dropDeselectedDogFailedMessage,
+  dropDeselectedDogsFromCart,
+} from './dropDeselectedDogsFromCart';
 import { resolveRegistrationCompletionPath } from '../RegistrationWizardPage.routes';
 import { invalidateAccountTodayEntries } from '@/features/show-today/accountTodayEntriesKey';
 import { submitPaymentStep } from './submitPaymentStep';
@@ -281,6 +287,37 @@ export function createWizardHandlers(state: RegistrationWizardState) {
     setClassSelections(prev => pruneClassSelections(prev, stillSelected));
     setHandlerAssignments(prev => pruneHandlerAssignments(prev, stillSelected));
     setHandlerClashDeferred(prev => pruneDeferredPairKeys(prev, stillSelected));
+    // MYK9-2862: ...and its rows in the held cart, which /cart would otherwise bill. Only the
+    // exhibitor's own entry holds a cart; staff surfaces keep selections locally.
+    const exhibitorId = exhibitorProfile?.id;
+    if (currentWorkflowMode !== 'exhibitor' || !exhibitorId) return;
+    const removedDogIds = new Set(
+      registrationData.selectedDogs.filter(id => !stillSelected.has(id))
+    );
+    if (removedDogIds.size === 0) return;
+    // The dog step does not await this, so nothing may escape as a rejection.
+    const result = await dropDeselectedDogsFromCart(
+      { showId, exhibitorId, removedDogIds },
+      {
+        currentCart: () => {
+          const { cart, isLoading } = useCartStore.getState();
+          return { cart, isLoading };
+        },
+        ensureCart,
+        removeDogLines: dogIds => useCartStore.getState().removeDogLines(dogIds),
+      }
+    ).catch((error: unknown) => {
+      logger.error(
+        'Removing a deselected dog from the held cart threw',
+        'wizardHandlers',
+        { showId },
+        ensureError(error)
+      );
+      return { kind: 'failed' as const, dogName: null };
+    });
+    if (result.kind === 'failed') {
+      notifications.error(dropDeselectedDogFailedMessage(result.dogName));
+    }
   };
 
   const draftDogsAvailable = (selectedDogs: string[]) => {

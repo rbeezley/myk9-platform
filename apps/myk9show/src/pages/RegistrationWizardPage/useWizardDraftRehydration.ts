@@ -164,7 +164,12 @@ export function useWizardDraftRehydration(
     if (exhibitorProfile?.id && cartExhibitorId !== exhibitorProfile.id) return;
     if (cartItems.length === 0) return;
 
-    const reconstructed = reconcileCartToSelections(cartItems, classSelections);
+    // A dog no longer ticked on Step 1 stays out, as on the Back path (MYK9-2860/2862).
+    const reconstructed = reconcileCartToSelections(
+      cartItems,
+      classSelections,
+      new Set(registrationData.selectedDogs)
+    );
     // Latch only on a reconcile that actually produced something, exactly as
     // `ClassSelectionStep`'s Back path does — the two are now the same rule.
     // A null result means the cart added nothing the selections did not already
@@ -178,6 +183,7 @@ export function useWizardDraftRehydration(
     didRehydrate,
     cartItems,
     classSelections,
+    registrationData.selectedDogs,
     cartIsLoading,
     cartShowId,
     cartExhibitorId,

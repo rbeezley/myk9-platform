@@ -54,6 +54,7 @@ import {
 import {
   cartRevision,
   cartWritesInFlight,
+  cartWritesBeforeSettled,
   finishCartWrite,
   isSettleCurrent,
   resetCartWriteTracking,
@@ -107,8 +108,11 @@ function updateCurrentCart(
   );
 }
 
-function beginLineWrite(cartId: string): void {
-  publishPendingWrites(cartId, startCartWrite(cartId));
+/** Returns the write's id, which its `endLineWrite` hands back. */
+function beginLineWrite(cartId: string): number {
+  const { id, inFlight } = startCartWrite(cartId);
+  publishPendingWrites(cartId, inFlight);
+  return id;
 }
 
 /**
@@ -117,8 +121,8 @@ function beginLineWrite(cartId: string): void {
  * own settle reads again) or the account or cart changed. This is what makes the
  * list the server's after a failed write, a duplicate add, or another tab.
  */
-async function endLineWrite(cartId: string, guard: CartWriteGuard): Promise<void> {
-  const remaining = finishCartWrite(cartId);
+async function endLineWrite(cartId: string, writeId: number, guard: CartWriteGuard): Promise<void> {
+  const remaining = finishCartWrite(cartId, writeId);
   publishPendingWrites(cartId, remaining);
   if (remaining > 0) return;
   const revision = cartRevision(cartId);
@@ -557,7 +561,7 @@ export const useCartStore = create<CartState>()(
           }
 
           const cartId = cart.id;
-          beginLineWrite(cartId);
+          const writeId = beginLineWrite(cartId);
           try {
             const itemInsert: EntryCartItemInsert = {
               cart_id: cartId,
@@ -621,7 +625,47 @@ export const useCartStore = create<CartState>()(
             );
             return false;
           } finally {
-            await endLineWrite(cartId, guard);
+            await endLineWrite(cartId, writeId, guard);
+          }
+        },
+
+        // Every line of these dogs, as ONE write (MYK9-2862): checkout stays blocked
+        // (`pendingCartWrites`) from the start until the settle re-read, and an add
+        // started earlier is waited for, so its row cannot be missed and then billed.
+        removeDogLines: async (dogIds: string[]) => {
+          const guard = captureCartWriteGuard();
+          const write = guardedSet<CartState>(set, guard);
+          const { cart } = get();
+          if (!cart) {
+            write({ error: 'No active entry' });
+            return false;
+          }
+          if (dogIds.length === 0) return true;
+          const cartId = cart.id;
+          const writeId = beginLineWrite(cartId);
+          try {
+            await cartWritesBeforeSettled(cartId, writeId);
+            const { data, error } = await supabase
+              .from('entry_cart_items')
+              .delete()
+              .eq('cart_id', cartId)
+              .in('dog_id', dogIds)
+              .select('id');
+            if (error) throw error;
+            const dropped = new Set(dogIds);
+            updateCurrentCart(cartId, guard, current => ({
+              ...current,
+              items: current.items.filter(i => !dropped.has(i.dog_id)),
+              // The database severs an open Stripe page on any line change.
+              ...((data ?? []).length > 0 ? { stripe_checkout_session_id: null } : {}),
+            }));
+            return true;
+          } catch (error) {
+            write({ error: error instanceof Error ? error.message : 'Failed to remove dogs' });
+            logger.error('Failed to remove dog lines', 'cartStore', { cartId }, ensureError(error));
+            return false;
+          } finally {
+            await endLineWrite(cartId, writeId, guard);
           }
         },
 
@@ -636,7 +680,7 @@ export const useCartStore = create<CartState>()(
           }
 
           const cartId = cart.id;
-          beginLineWrite(cartId);
+          const writeId = beginLineWrite(cartId);
           try {
             const { error: deleteError } = await supabase
               .from('entry_cart_items')
@@ -660,7 +704,7 @@ export const useCartStore = create<CartState>()(
             logger.error('Failed to remove cart item', 'cartStore', { itemId }, ensureError(error));
             return false;
           } finally {
-            await endLineWrite(cartId, guard);
+            await endLineWrite(cartId, writeId, guard);
           }
         },
 
@@ -676,7 +720,7 @@ export const useCartStore = create<CartState>()(
 
           // Bumps the revision, so a settle re-read already pending for an
           // earlier click cannot put the cleared lines back (MYK9-2340).
-          beginLineWrite(cart.id);
+          const writeId = beginLineWrite(cart.id);
           try {
             // MYK9-975: an open Checkout page can still be paid after this. The
             // webhook refunds a late payment only on a cart that is abandoned
@@ -741,7 +785,7 @@ export const useCartStore = create<CartState>()(
             logger.error('Failed to clear cart', 'cartStore', {}, ensureError(error));
             return false;
           } finally {
-            await endLineWrite(cart.id, guard);
+            await endLineWrite(cart.id, writeId, guard);
           }
         },
 

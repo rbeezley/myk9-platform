@@ -87,7 +87,13 @@ export function WaitlistSpotChoice({
   const heading = `A spot opened in ${where}. Next in line: ${dogName}`;
   const place = answerable.length > 1 ? `1 of ${answerable.length} classes with a spot` : null;
 
+  // Offers need a connection and an open show at the moment of sending, not only when the question
+  // was first asked: the state can change while the confirmation is on screen.
+  const unavailable = !online || closedBlock !== null;
+  const reason = closedBlock ?? (online ? null : "You're offline. Offers need a connection.");
+
   const send = async () => {
+    if (unavailable) return;
     setBusy(true);
     setFailed(null);
     try {
@@ -115,7 +121,12 @@ export function WaitlistSpotChoice({
 
   if (confirming?.entryId === nextEntryId) {
     const choices: InlineChoice[] = [
-      { id: 'send', label: busy ? 'Sending...' : 'Send offer', disabled: busy, onSelect: send },
+      {
+        id: 'send',
+        label: busy ? 'Sending...' : 'Send offer',
+        disabled: busy || unavailable,
+        onSelect: send,
+      },
       { id: 'cancel', label: 'Cancel', disabled: busy, onSelect: () => setConfirming(null) },
     ];
     return (
@@ -124,21 +135,25 @@ export function WaitlistSpotChoice({
         <InlineChoiceCard
           testId="waitlist-spot-confirm"
           heading={heading}
-          detail={offerConfirmLine({
-            dogName,
-            joinedVia: spot.nextJoinedVia,
-            windowHours,
-            timeZone,
-            now: confirming.at,
-          })}
+          detail={[
+            offerConfirmLine({
+              dogName,
+              joinedVia: spot.nextJoinedVia,
+              windowHours,
+              timeZone,
+              now: confirming.at,
+            }),
+            reason,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           choices={choices}
         />
       </>
     );
   }
 
-  const blocked = !online || closedBlock !== null || busy;
-  const reason = closedBlock ?? (online ? null : "You're offline. Offers need a connection.");
+  const blocked = unavailable || busy;
   return (
     <>
       {sentCard}

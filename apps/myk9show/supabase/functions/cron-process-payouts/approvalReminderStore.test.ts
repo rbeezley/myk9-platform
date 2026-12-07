@@ -1,7 +1,7 @@
 // MYK9-2182: the database side of the daily approval reminder. Each query's
 // table, columns and filters are value-sensitive (a wrong status string or
 // column reminds approved payouts, or never), so they are pinned here.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createReminderStore } from './approvalReminderStore';
 import type { ProcessShowDeps } from './payoutTypes';
 
@@ -144,5 +144,21 @@ describe('createReminderStore', () => {
       ['eq', 'id', 'p-1'],
       ['eq', 'approval_reminded_at', STAMP],
     ]);
+  });
+
+  it('asks page_payout_waiting to page the phones for the payout, and reads its answer (MYK9-2847)', async () => {
+    const rpc = vi.fn(async () => ({ data: 'paged', error: null }));
+    const store = createReminderStore({ rpc } as unknown as ProcessShowDeps['supabase']);
+    expect(await store.pagePhones(PAYOUT)).toBe('paged');
+    expect(rpc).toHaveBeenCalledWith('page_payout_waiting', { p_payout_id: 'p-1' });
+  });
+
+  it.each([
+    ['an error', { data: null, error: { message: 'boom' } }],
+    ['an unknown answer', { data: 'maybe', error: null }],
+  ])('reads %s from page_payout_waiting as error', async (_label, answer) => {
+    const rpc = vi.fn(async () => answer);
+    const store = createReminderStore({ rpc } as unknown as ProcessShowDeps['supabase']);
+    expect(await store.pagePhones(PAYOUT)).toBe('error');
   });
 });

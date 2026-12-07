@@ -23,6 +23,12 @@
 // - A reminder that was not saved, or whose email failed or was skipped (no
 //   RESEND_API_KEY), is counted, its stamp is put
 //   back so the next run tries again, and the run raises one alert with the count.
+// - Phones too (MYK9-2847): after each claimed reminder, whatever happened to its
+//   email, pagePhones asks the database to page every site admin. The database
+//   pages at most once per payout in 20 hours (public.page_payout_waiting), so a
+//   re-run after a failed email pages nothing. A page that could not be queued is
+//   counted in the run's alert; it does not put the stamp back (that would email
+//   again just to retry a page).
 //
 // Free of Deno and database imports; approvalReminderStore.ts is the database side.
 
@@ -65,6 +71,9 @@ export type ReminderAlert = (
 
 export type ReminderClaim = 'claimed' | 'gone' | 'error';
 
+/** public.page_payout_waiting's answer, or 'error' when it could not be asked. */
+export type ReminderPage = 'paged' | 'already_paged' | 'not_waiting' | 'error';
+
 /** The last payout of a batch, by the stamp it was listed with. */
 export interface ReminderCursor {
   remindedAt: string | null;
@@ -86,6 +95,8 @@ export interface ReminderDeps {
   ): Promise<ReminderClaim>;
   /** Put the listed stamp back if this run's stamp is still on it. */
   release(payout: WaitingPayout, stampIso: string): Promise<boolean>;
+  /** Page every site admin's phone about this payout (at most once in 20 hours). */
+  pagePhones(payout: WaitingPayout): Promise<ReminderPage>;
   alertAdmin: ReminderAlert;
   siteUrl: string | undefined;
 }
@@ -94,6 +105,10 @@ export interface ReminderOutcome {
   reminded: number;
   /** Reminders claimed or due that could not be sent. */
   failed: number;
+  /** Phone pages queued this run (MYK9-2847). */
+  paged: number;
+  /** Phone pages that could not be queued. */
+  pageFailed: number;
   /** The due payouts could not be read, so how many were missed is unknown. */
   listFailed: boolean;
   /** The batch limit was reached; the rest stay due for the next run. */
@@ -141,7 +156,14 @@ export async function remindAwaitingApprovals(
 ): Promise<ReminderOutcome> {
   const cutoffIso = reminderCutoffIso(nowMs);
   const stampIso = new Date(nowMs).toISOString();
-  const outcome: ReminderOutcome = { reminded: 0, failed: 0, listFailed: false, deferred: false };
+  const outcome: ReminderOutcome = {
+    reminded: 0,
+    failed: 0,
+    paged: 0,
+    pageFailed: 0,
+    listFailed: false,
+    deferred: false,
+  };
   let after: ReminderCursor | null = null;
 
   for (let batch = 0; batch < limits.maxBatches; batch++) {
@@ -166,6 +188,9 @@ export async function remindAwaitingApprovals(
       // alert already resolved and no email went out. Nothing to send or retry,
       // so the stamp stays (MYK9-2456).
       if (result.storedResolved) continue;
+      const page = await deps.pagePhones(payout);
+      if (page === 'paged') outcome.paged++;
+      if (page === 'error') outcome.pageFailed++;
       if (reminderFailed(result)) {
         outcome.failed++;
         if (!(await deps.release(payout, stampIso))) {
@@ -188,7 +213,7 @@ export async function reportReminderFailures(
   deps: Pick<ReminderDeps, 'alertAdmin' | 'siteUrl'>,
   outcome: ReminderOutcome
 ): Promise<void> {
-  if (outcome.failed === 0 && !outcome.listFailed) return;
+  if (outcome.failed === 0 && outcome.pageFailed === 0 && !outcome.listFailed) return;
   const what = outcome.listFailed
     ? `<p>The payout run could not read which payouts are waiting for approval, so no
        reminder went out for them${outcome.reminded > 0 ? ' past the ones already sent' : ''}.</p>`
@@ -200,9 +225,15 @@ export async function reportReminderFailures(
          A reminder counts as not sent when its alert could not be saved or its email failed or
          was skipped, for example when RESEND_API_KEY is not set.</p>`
       : '';
+  const pages =
+    outcome.pageFailed > 0
+      ? `<p>${outcome.pageFailed} phone ${outcome.pageFailed === 1 ? 'reminder' : 'reminders'}
+         for payouts waiting for approval could not be queued this run. The emails above are
+         not affected; the next day's run pages again.</p>`
+      : '';
   await deps.alertAdmin(
     'Payout approval reminders could not be sent',
-    `${what}${count}
+    `${what}${count}${pages}
      <p>Nothing was paid: those payouts still wait for approval. Check them
      ${payoutsLink(deps.siteUrl)}. The next run tries the reminders again; if this repeats,
      read the cron-process-payouts logs.</p>`,

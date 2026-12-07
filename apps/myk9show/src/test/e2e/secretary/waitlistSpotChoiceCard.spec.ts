@@ -71,7 +71,15 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
   test('the secretary answers an open spot from Show Desk', async ({ browser }) => {
     test.setTimeout(180_000);
     const secretary = await signedInPage(browser, signInAsSecretary, `/shows/${SHOW_ID}`);
-    const card = secretary.getByTestId('waitlist-spot-card');
+    // The three states of the one section ("Needs attention"), told apart by what they offer.
+    const needsAttention = secretary.getByRole('region', { name: 'Needs attention' });
+    const card = needsAttention.filter({
+      has: secretary.getByRole('button', { name: 'Offer to Willow' }),
+    });
+    const confirm = needsAttention.filter({
+      has: secretary.getByRole('button', { name: 'Send offer' }),
+    });
+    const sent = needsAttention.filter({ hasText: 'Offer sent to Willow' });
     const open = async () => {
       await secretary.goto(`/shows/${SHOW_ID}`);
       await expect(card).toBeVisible({ timeout: 45_000 });
@@ -96,7 +104,6 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
 
     await test.step('Offer asks once, naming the email and the payment window; Cancel sends nothing', async () => {
       await card.getByRole('button', { name: 'Offer to Willow' }).click();
-      const confirm = secretary.getByTestId('waitlist-spot-confirm');
       await expect(confirm).toContainText(/emails the exhibitor and gives them 48 hours to pay/);
       await expect(confirm).toContainText(/\(until .+\)/);
       await confirm.getByRole('button', { name: 'Cancel' }).click();
@@ -106,11 +113,7 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
 
     await test.step('Send offer makes the offer and the card keeps a sent line', async () => {
       await card.getByRole('button', { name: 'Offer to Willow' }).click();
-      await secretary
-        .getByTestId('waitlist-spot-confirm')
-        .getByRole('button', { name: 'Send offer' })
-        .click();
-      const sent = secretary.getByTestId('waitlist-spot-sent');
+      await confirm.getByRole('button', { name: 'Send offer' }).click();
       await expect(sent).toContainText('Offer sent to Willow', { timeout: 30_000 });
       await expect(sent).toContainText(/Handler Discrimination Advanced/);
       await expect(sent.getByRole('link', { name: 'Open waitlist' })).toBeVisible();
@@ -122,7 +125,7 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
       expect(hoursLeft).toBeGreaterThan(47);
       expect(hoursLeft).toBeLessThanOrEqual(48.05);
       // The spot has left the list, so no question is left to ask.
-      await expect(secretary.getByTestId('waitlist-spot-card')).toHaveCount(0);
+      await expect(card).toHaveCount(0);
     });
 
     await secretary.context().close();

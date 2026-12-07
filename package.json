@@ -205,7 +205,8 @@
       "@hono/node-server": "^2.1.6",
       "hono": "^4.13.16",
       "postcss-selector-parser@<6.1.5": "6.1.5",
-      "moment@<2.31.0": "2.31.0"
+      "moment@<2.31.0": "2.31.0",
+      "fflate@<0.7.5": "0.7.5"
     },
     "patchedDependencies": {
       "@vercel/og@1.0.3": "patches/@vercel__og@1.0.3.patch"

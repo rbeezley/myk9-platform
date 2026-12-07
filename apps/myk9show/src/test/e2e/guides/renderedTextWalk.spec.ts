@@ -4,6 +4,7 @@ import { test, type Page } from '@playwright/test';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
+import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
   readScreenLines,
   upsertScreen,
@@ -21,32 +22,6 @@ import {
  */
 
 const ROLE = 'secretary';
-
-/**
- * The tasks in the Actions and search palette (Ctrl K) a secretary opens from the show page. Each
- * is opened and closed again, never submitted. A task that opens a page instead of a panel is
- * recorded all the same; the walk returns to the show page before the next one.
- */
-const PALETTE_TASKS = [
-  'Edit show',
-  'Add entry',
-  'Add trial',
-  'Add classes',
-  'Select classes',
-  'Check-in desk',
-  'Self check-in',
-  'Access codes',
-  'Message exhibitors',
-  'Email delivery',
-  'Lunch orders',
-  'Judge supplies',
-  'Tasks and notes',
-  'Incident log',
-  'Add show',
-  'Add dog',
-  'Add person',
-  'Add club',
-];
 
 test.skip(
   process.env.MYK9_PLAYWRIGHT_REGRESSION_ENABLED !== 'true',
@@ -66,13 +41,11 @@ test('records the text the secretary screens render', async ({ page }) => {
   await signInAsSecretary(page, '/', { reuseSession: false });
 
   let record: RenderedTextRecord = { version: 1, screens: [] };
-  const capture = async (screen: string, scope?: string) => {
+  const capture = async (screen: string, scope?: string): Promise<string[]> => {
     await settle(page);
-    record = upsertScreen(record, {
-      screen,
-      role: ROLE,
-      lines: await readScreenLines(page, scope),
-    });
+    const lines = await readScreenLines(page, scope);
+    record = upsertScreen(record, { screen, role: ROLE, lines });
+    return lines;
   };
 
   await page.goto('/secretary');
@@ -107,7 +80,7 @@ test('records the text the secretary screens render', async ({ page }) => {
   await openPalette();
   await capture('palette', '[role="dialog"]');
   const skipped: string[] = [];
-  for (const task of PALETTE_TASKS) {
+  for (const { task, expects } of PALETTE_TASKS) {
     try {
       await openPalette();
       await page
@@ -115,12 +88,15 @@ test('records the text the secretary screens render', async ({ page }) => {
         .getByText(task, { exact: true })
         .first()
         .click({ timeout: 5_000 });
-      await capture(`palette: ${task}`, '[role="dialog"]');
+      const lines = await capture(`palette: ${task}`, '[role="dialog"]');
+      if (!opensExpectedPanel(lines, expects)) {
+        skipped.push(`${task} (opened, but ${expects} is not on screen)`);
+      }
     } catch {
-      skipped.push(task);
+      skipped.push(`${task} (did not open)`);
     }
   }
-  // A task that is renamed, gone or will not open fails the walk, so a record with a hole in it is
+  // A task that is renamed, gone, will not open or opens the wrong thing fails the walk, so a record with a hole in it is
   // never written over a complete one.
   if (skipped.length > 0) {
     throw new Error(`Palette tasks not recorded: ${skipped.join(', ')}`);

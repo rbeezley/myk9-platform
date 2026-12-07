@@ -43,7 +43,7 @@ UTC.
 
 | Stream                | Last reviewed SHA                          | Window end           | Run by                    | Run date   |
 | --------------------- | ------------------------------------------ | -------------------- | ------------------------- | ---------- |
-| `daily-commit-review` | `b3bb252e1656ada495435936d3c11dc29ad684e2` | 2026-12-06T05:31:34Z | codex-daily-commit-review | 2026-12-06 |
+| `daily-commit-review` | `1d829bd78edc5b09567effb71e5238359c0e1e09` | 2026-12-07T04:44:47Z | codex-daily-commit-review | 2026-12-07 |
 
 If this row is ever `unset`, nobody has verified which commits the Codex daily stream has actually
 covered; the first run of either automation on this stream must take its default window and stamp a

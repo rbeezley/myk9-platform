@@ -96,6 +96,8 @@ const REGRESSION_SPECS = [
   // 1440x900 and the first one starts in the window's upper half. Read-only; needs the seeded
   // Heartland show, so it skips unless the isolated target is set.
   '**/secretary/showDeskEntriesAboveFold.spec.ts',
+  // MYK9-2829: the class card's check-in choices and Undo. Stateful (restores itself); isolated only.
+  '**/secretary/classCheckInChoice.spec.ts',
   '**/authentication-validation.spec.ts',
   '**/slice2-dog-workspace-evidence.spec.ts',
   // The former entities/entriesUI suite targets the deleted table/card

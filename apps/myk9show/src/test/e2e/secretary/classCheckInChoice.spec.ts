@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
+import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
+import { signInAsSecretary } from '../helpers/testUsers';
+import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
+
+/**
+ * MYK9-2829: a class that has not started asks "N dogs aren't checked in" at the top of its Show
+ * Desk panel. The secretary ticks two dogs, checks them in (the card count drops by two and the
+ * result line says "2 dogs checked in."), then presses Undo and the same two dogs are waiting
+ * again. The walk leaves the class as it found it, at laptop and phone widths.
+ *
+ * Stateful, seeded target only: it needs the demo seed's Heartland show with the load fixture's
+ * entries in Exterior Excellent (upcoming, nobody checked in). It skips unless
+ * MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true (the isolated target), and the shared-staging write
+ * guard stays installed as a second net.
+ */
+const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000033';
+const CLASS_NAME = 'Exterior Excellent';
+
+test.skip(
+  process.env.MYK9_PLAYWRIGHT_REGRESSION_ENABLED !== 'true',
+  'Needs the seeded Heartland show (isolated target only)'
+);
+test.setTimeout(240_000);
+
+/** Midday in Chicago on the seeded show's start date, read from the local database only. */
+async function showDayClock(): Promise<Date> {
+  const url = process.env.VITE_SUPABASE_URL ?? '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  if (!url || !key) throw new Error('Needs VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)) {
+    throw new Error('Refusing to read the show date from a non-local Supabase.');
+  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await db
+    .from('shows')
+    .select('start_date')
+    .eq('id', LIVE_SECRETARY_SHOW_ID)
+    .single();
+  if (error || !data?.start_date) throw new Error(`Seeded show start date: ${error?.message}`);
+  return new Date(`${String(data.start_date).slice(0, 10)}T18:00:00Z`);
+}
+
+async function openClass(page: Page, viewport: { width: number; height: number }) {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize(viewport);
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  await page.clock.setSystemTime(await showDayClock());
+  await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${CLASS_ID}`);
+  await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeVisible({
+    timeout: 60_000,
+  });
+  // The check-in write goes through the device's offline copy, so wait until it is saved.
+  await expect(
+    page.getByRole('status').filter({ hasText: /offline ready|offline copy: saved/i })
+  ).toBeVisible({ timeout: 120_000 });
+}
+
+async function waitingCount(page: Page): Promise<number> {
+  const heading = page
+    .getByTestId('class-check-in-choice')
+    .getByText(/^\d+ dogs? (?:isn't|aren't) checked in$/);
+  await expect(heading).toBeVisible({ timeout: 60_000 });
+  const match = /^(\d+) dogs? (?:isn't|aren't) checked in$/.exec(
+    (await heading.innerText()).trim()
+  );
+  if (!match) throw new Error('The card heading did not say how many dogs are waiting.');
+  return Number(match[1]);
+}
+
+for (const viewport of [
+  { name: 'laptop', width: 1440, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+]) {
+  test(`check in two dogs from the class card, then Undo (${viewport.name})`, async ({ page }) => {
+    await openClass(page, viewport);
+    const before = await waitingCount(page);
+    expect(before).toBeGreaterThan(2);
+
+    const card = page.getByTestId('class-check-in-choice');
+    await card.getByRole('button', { name: "Pick who's here" }).click();
+    const pick = page.getByTestId('class-check-in-pick');
+    const boxes = pick.getByRole('checkbox');
+    await boxes.nth(0).click();
+    await boxes.nth(1).click();
+    await pick.getByRole('button', { name: 'Check in 2 dogs' }).click();
+
+    const result = page.getByTestId('class-check-in-result');
+    await expect(result).toContainText('2 dogs checked in.', { timeout: 30_000 });
+    await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before - 2);
+
+    await result.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('class-check-in-result')).toHaveCount(0);
+    await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
+  });
+}

@@ -23,6 +23,8 @@ interface EntryPanelProps {
   /** Resolves false when the clear failed, so the panel keeps showing the saved score. */
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onClose: () => void;
+  /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
+  hasNext?: boolean | undefined;
   isSaving: boolean;
   /** Class time limit in seconds; a Q over it shows a warning (still saveable). Omit when unknown. */
   maxTimeSeconds?: number | undefined;
@@ -79,6 +81,7 @@ export function EntryPanel({
   onSaveAndNext,
   onClearResult,
   onClose,
+  hasNext = true,
   isSaving,
   maxTimeSeconds,
   sportType,
@@ -291,20 +294,22 @@ export function EntryPanel({
       {showSaveButtons && (
         <div className="flex gap-2 mt-auto pt-2">
           <Button
-            variant="secondary"
+            variant={hasNext ? 'secondary' : 'default'}
             className="flex-1"
             onClick={() => onSave(selectedResult!, timeToSave, faults, normalizedReason)}
             disabled={isSaving || !canSave}
           >
-            Save
+            {isSaving && !hasNext ? 'Saving...' : 'Save'}
           </Button>
-          <Button
-            className="flex-1"
-            onClick={() => onSaveAndNext(selectedResult!, timeToSave, faults, normalizedReason)}
-            disabled={isSaving || !canSave}
-          >
-            {isSaving ? 'Saving...' : 'Save & Next'}
-          </Button>
+          {hasNext && (
+            <Button
+              className="flex-1"
+              onClick={() => onSaveAndNext(selectedResult!, timeToSave, faults, normalizedReason)}
+              disabled={isSaving || !canSave}
+            >
+              {isSaving ? 'Saving...' : 'Save & Next'}
+            </Button>
+          )}
         </div>
       )}
 

@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/card';
 import { ClassEntryRow } from './ClassEntryRow';
 import { EntryPanel } from './EntryPanel';
 import { sortByExhibitorOrder } from '../paper-scoring-types';
+import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
 import type { PaperResult, SessionSettings } from '../paper-scoring-types';
@@ -59,6 +60,7 @@ export function SplitPanelView({
             onSaveAndNext={onSaveAndNext}
             onClearResult={onClearResult}
             onClose={() => onSelectEntry(null)}
+            hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
             isSaving={isSaving}
             maxTimeSeconds={maxTimeSeconds}
             sportType={sportType}

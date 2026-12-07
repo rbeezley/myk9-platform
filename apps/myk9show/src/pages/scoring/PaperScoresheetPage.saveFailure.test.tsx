@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import type { ScoringEntry } from './types';
@@ -59,6 +60,8 @@ vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
   replicatedShowsTable: { get: vi.fn().mockResolvedValue(null) },
 }));
 
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
 import { PaperScoresheetPage } from './PaperScoresheetPage';
 
 const dog = (entryId: string, callName: string, order: number): ScoringEntry =>
@@ -117,6 +120,9 @@ describe('PaperScoresheetPage — saving (MYK9-1246)', () => {
     );
     expect(screen.getAllByText('Willow').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Q' })).toHaveAttribute('data-selected', 'true');
+    // MYK9-2854: a landed save says so, and a one-dog class has no Save & Next.
+    expect(toast.success).toHaveBeenCalledWith('Saved 101 Willow');
+    expect(screen.queryByRole('button', { name: /save & next/i })).not.toBeInTheDocument();
   });
 
   it('says the score was not saved, keeps the typed values, and does not reload or advance', async () => {
@@ -135,6 +141,7 @@ describe('PaperScoresheetPage — saving (MYK9-1246)', () => {
     expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
     expect(screen.getAllByText('Willow').length).toBeGreaterThan(0);
     expect(replica.loadCalls).toBe(loadsBefore);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('says a clear failed, naming the dog, and reloads so the list shows the score that stayed', async () => {

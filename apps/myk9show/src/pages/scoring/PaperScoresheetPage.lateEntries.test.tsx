@@ -305,7 +305,7 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
       expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: /^Q$/ }));
-      fireEvent.click(screen.getByRole('button', { name: /save & next/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
       await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
       expect(replica.updateEntry).toHaveBeenCalledWith('e2', expect.anything());
@@ -384,7 +384,7 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
       await deliver([dog('e3', 'Biscuit', 3)]);
       expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
 
-      await saveOnScreen(/save & next/i);
+      await saveOnScreen();
       await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
       expect(replica.updateEntry).toHaveBeenCalledWith('e3', expect.anything());
     }

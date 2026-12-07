@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EntryPanel } from './EntryPanel';
 import { sortByExhibitorOrder } from '../paper-scoring-types';
+import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
 import type { PaperResult, SessionSettings } from '../paper-scoring-types';
@@ -90,6 +91,7 @@ export function SequentialView({
           onSaveAndNext={onSaveAndNext}
           onClearResult={onClearResult}
           onClose={() => setDiscardCount(count => count + 1)}
+          hasNext={nextUnscoredAfter(entries, currentEntry.entryId) !== null}
           isSaving={isSaving}
           maxTimeSeconds={maxTimeSeconds}
           sportType={sportType}

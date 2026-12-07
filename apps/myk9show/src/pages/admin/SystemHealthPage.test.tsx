@@ -430,7 +430,9 @@ describe('SystemHealthPage', () => {
     // Named on the row and again on the Coverage card — the card exists to say
     // what the checks can't prove, so repeating the label there is the point.
     expect(screen.getAllByText(/Nightly payout schedule/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/cannot confirm the payout run started/i)).toHaveLength(2);
+    // Once, on the row: the Coverage registry now says the run records its own
+    // start (MYK9-2845), so only an unreadable record reaches this wording.
+    expect(screen.getAllByText(/cannot confirm the payout run started/i)).toHaveLength(1);
     expect(
       screen.getByText(/Background schedules — scheduled web requests are sent/i)
     ).toBeInTheDocument();

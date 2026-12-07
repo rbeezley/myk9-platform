@@ -37,6 +37,7 @@ import type { PayoutAlertOptions } from './payoutTypes.ts';
 import { remindAwaitingApprovals, reportReminderFailures } from './approvalReminders.ts';
 import { createReminderStore } from './approvalReminderStore.ts';
 import { secretMatches } from '../_shared/http/secretMatches.ts';
+import { isScheduledRun, recordRunFinished, recordRunStarted } from './payoutRunRecord.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -100,6 +101,21 @@ Deno.serve(async req => {
     return new Response('Forbidden', { status: 403 });
   }
 
+  // MYK9-2845: the health board reads the scheduled run's start and finish back.
+  const startedAt = isScheduledRun(req) ? await recordRunStarted(supabase) : null;
+  let response: Response;
+  try {
+    response = await runPayouts();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('cron-process-payouts error:', message);
+    response = Response.json({ error: message }, { status: 500 });
+  }
+  await recordRunFinished(supabase, startedAt, response);
+  return response;
+});
+
+async function runPayouts(): Promise<Response> {
   const summary = {
     eligible_shows: 0,
     completed: 0,
@@ -198,4 +214,4 @@ Deno.serve(async req => {
     console.error('cron-process-payouts error:', message);
     return Response.json({ error: message, ...summary }, { status: 500 });
   }
-});
+}

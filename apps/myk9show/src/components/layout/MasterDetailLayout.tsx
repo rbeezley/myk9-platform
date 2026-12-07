@@ -75,7 +75,7 @@ function useFillViewportHeight(enabled: boolean) {
       mutations?.disconnect();
     };
   }, [enabled]);
-  return { ref, height };
+  return [ref, height] as const;
 }
 
 interface MasterDetailLayoutProps {
@@ -124,7 +124,9 @@ export function MasterDetailLayout({
     storage: layoutStorage,
   });
 
-  const fill = useFillViewportHeight(!heightClassName && Boolean(detail) && isWide);
+  const [fillRef, fillHeight] = useFillViewportHeight(
+    !heightClassName && Boolean(detail) && isWide
+  );
 
   if (!detail) {
     return (
@@ -142,9 +144,9 @@ export function MasterDetailLayout({
     // Position the scrollers so absolute children (including sr-only labels) stay contained
     // instead of extending the document and letting the whole workspace scroll out of view.
     <div
-      ref={fill.ref}
+      ref={fillRef}
       className={heightClassName ?? 'min-h-[32rem]'}
-      style={heightClassName || fill.height === undefined ? undefined : { height: fill.height }}
+      style={heightClassName || fillHeight === undefined ? undefined : { height: fillHeight }}
       data-testid="master-detail-layout"
     >
       <ResizablePanelGroup orientation="horizontal" {...defaultLayout}>

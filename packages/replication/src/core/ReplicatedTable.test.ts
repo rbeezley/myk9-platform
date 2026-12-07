@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ReplicatedTable } from './ReplicatedTable';
+import { databaseManager, REPLICATION_STORES } from './DatabaseManager';
 import type { SyncResult, SyncOptions } from '../types';
 
 /** A sync that has not been cancelled. */
@@ -414,37 +415,10 @@ describe('ReplicatedTable', () => {
       });
     });
 
-    it('clearConflict resets syncStatus to pending and removes the conflict snapshot', async () => {
-      await table.set('1', { id: '1', name: 'Rex', status: 'ready' });
-      await table.set('1', { id: '1', name: 'Rex', status: 'checked-in' }, true);
-      const row = await table.getReplicatedRow('1');
-      await table.markConflict('1', {
-        tableName: table.getTableName(),
-        rowId: '1',
-        fields: ['status'],
-        localData: { id: '1', name: 'Rex', status: 'checked-in' },
-        remoteData: { id: '1', name: 'Rex', status: 'absent' },
-        baseData: { id: '1', name: 'Rex', status: 'ready' },
-        baseVersion: row!.baseVersion!,
-        localVersion: row!.version,
-        remoteServerVersion: 0,
-        detectedAt: 1,
-      });
-
-      await table.clearConflict('1');
-
-      await expect(table.getReplicatedRow('1')).resolves.toMatchObject({
-        isDirty: true,
-        syncStatus: 'pending',
-        conflict: undefined,
-        data: { status: 'checked-in' },
-      });
-    });
-
-    it('clearConflict is a no-op on a non-conflicted row', async () => {
+    it('resolveReplicationConflict is a no-op on a non-conflicted row', async () => {
       await table.set('1', { id: '1', name: 'Rex', status: 'checked-in' }, true);
 
-      await expect(table.clearConflict('1')).resolves.not.toThrow();
+      await expect(table.resolveReplicationConflict('1', 'keep-local')).resolves.toBe(false);
       await expect(table.getReplicatedRow('1')).resolves.toMatchObject({
         syncStatus: 'pending',
       });
@@ -480,9 +454,8 @@ describe('ReplicatedTable', () => {
     });
 
     it('resolveReplicationConflict keep-local keeps local conflict fields and adopts untouched server fields', async () => {
-      const reconcileQueue = vi.fn(async () => {});
       table.setMutationManager({
-        reconcilePendingMutationsForRow: reconcileQueue,
+        resolveLocalQueueOwner: async () => 'user-a',
       } as unknown as import('../MutationManager').MutationManager);
       table.setLegacyOmittedKeysServerWins(['status']);
 
@@ -506,6 +479,21 @@ describe('ReplicatedTable', () => {
         detectedAt: 1,
       });
 
+      // The judge's queued full-row write, from before the legacy key list existed.
+      const db = await databaseManager.getDatabase('test');
+      await db.put(REPLICATION_STORES.PENDING_MUTATIONS, {
+        id: 'm1',
+        tableName: table.getTableName(),
+        rowId: '1',
+        operation: 'UPDATE',
+        data: { id: '1', status: 'checked-in', final_placement: null },
+        serverVersion: 0,
+        authUserId: 'user-a',
+        timestamp: 1,
+        retries: 0,
+        status: 'pending',
+      });
+
       const resolved = await table.resolveReplicationConflict('1', 'keep-local', {
         rebuildUpdatePayload: local => ({
           id: local.id,
@@ -523,17 +511,13 @@ describe('ReplicatedTable', () => {
         baseData: { status: 'absent', finalPlacement: 2 },
         serverVersion: 5,
       });
-      expect(reconcileQueue).toHaveBeenCalledWith(
-        table.getTableName(),
-        '1',
-        5,
-        {
-          id: '1',
-          status: 'checked-in',
-          final_placement: 2,
-        },
-        ['status']
-      );
+      // Rebased in the same transaction: the server's token, the rebuilt untouched field, and
+      // the legacy server-wins key left out.
+      await expect(db.get(REPLICATION_STORES.PENDING_MUTATIONS, 'm1')).resolves.toMatchObject({
+        serverVersion: 5,
+        data: { id: '1', final_placement: 2 },
+        explicitDataKeys: ['id', 'final_placement'],
+      });
     });
 
     it('resolveReplicationConflict take-remote replaces local data and marks synced', async () => {
@@ -764,7 +748,7 @@ describe('ReplicatedTable', () => {
       expect(ids).toEqual(['1', '3']);
     });
 
-    it('returns empty after clearConflict resolves the row', async () => {
+    it('returns empty after a choice resolves the row', async () => {
       await table.set('1', { id: '1', name: 'Rex', status: 'ready' });
       await table.set('1', { id: '1', name: 'Rex', status: 'checked-in' }, true);
       const row = await table.getReplicatedRow('1');
@@ -773,7 +757,7 @@ describe('ReplicatedTable', () => {
         tableName: table.getTableName(),
       });
 
-      await table.clearConflict('1');
+      await table.resolveReplicationConflict('1', 'keep-local');
 
       expect(await table.getConflictedRows()).toEqual([]);
     });

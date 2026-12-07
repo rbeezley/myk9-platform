@@ -1,12 +1,8 @@
 /**
- * removeItem must commit the local removal before the totals write can throw
- * (MYK9-530 review, P3-a).
- *
- * The DELETE has already committed by then, so the row is gone from the DB
- * whatever the totals update does. Throwing first left the local list holding a
- * row that no longer exists: the chip stayed checked, and the next click took
- * the REMOVE branch again and deleted nothing. This is the mirror of the
- * ordering fix `addItem` already carries.
+ * removeItem writes only the line (MYK9-2340): the database derives the cart's
+ * totals. The local list drops the row once the DELETE returns, and the settle
+ * re-read then makes the list exactly the database's, so a failed DELETE leaves
+ * the row on screen and a removed row never comes back (MYK9-530 review, P3-a).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +17,7 @@ const calls = vi.hoisted(() => [] as Call[]);
 const mockFrom = vi.hoisted(() => vi.fn());
 const behaviour = vi.hoisted(() => ({
   deleteError: null as { message: string } | null,
-  updateError: null as { message: string } | null,
+  itemsInDb: [] as Array<{ id: string }>,
 }));
 
 class MockBuilder {
@@ -46,9 +42,15 @@ class MockBuilder {
     return this;
   }
   private result() {
-    if (this.call.deleted) return { data: null, error: behaviour.deleteError };
-    if (this.call.updatePayload !== undefined) return { data: null, error: behaviour.updateError };
-    return { data: [], error: null };
+    if (this.call.deleted) {
+      if (behaviour.deleteError) return { data: null, error: behaviour.deleteError };
+      const gone = this.call.eqs.find(e => e.column === 'id')?.value;
+      behaviour.itemsInDb = behaviour.itemsInDb.filter(item => item.id !== gone);
+      return { data: null, error: null };
+    }
+    if (this.call.updatePayload !== undefined) return { data: null, error: null };
+    // The settle re-read of the cart's lines.
+    return { data: behaviour.itemsInDb, error: null };
   }
   single() {
     return Promise.resolve(this.result());
@@ -102,11 +104,11 @@ const seedCart = () =>
     error: null,
   });
 
-describe('cartStore.removeItem — the local list commits before the totals write', () => {
+describe('cartStore.removeItem — the line only, settled from the database (MYK9-2340)', () => {
   beforeEach(() => {
     calls.length = 0;
     behaviour.deleteError = null;
-    behaviour.updateError = null;
+    behaviour.itemsInDb = [row('item-a', 'class-1'), row('item-b', 'class-2')];
     mockFrom.mockReset();
     mockFrom.mockImplementation((table: string) => new MockBuilder(table));
     useCartStore.setState({ cart: null, error: null });
@@ -115,18 +117,6 @@ describe('cartStore.removeItem — the local list commits before the totals writ
 
   afterEach(() => {
     useCartStore.setState({ cart: null, error: null });
-  });
-
-  it('a failed totals write still drops the deleted row from the local list', async () => {
-    behaviour.updateError = { message: 'totals update failed' };
-
-    const removed = await useCartStore.getState().removeItem('item-a');
-
-    // The caller is still told the operation did not fully succeed...
-    expect(removed).toBe(false);
-    // ...but the row is gone from the DB, so the local list must not still
-    // claim to hold it.
-    expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-b']);
   });
 
   it('a failed DELETE leaves the local list untouched', async () => {
@@ -138,12 +128,13 @@ describe('cartStore.removeItem — the local list commits before the totals writ
     expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-a', 'item-b']);
   });
 
-  it('the happy path removes the row and recomputes the totals', async () => {
+  it('the happy path removes the row and writes no entry_carts row', async () => {
     const removed = await useCartStore.getState().removeItem('item-a');
 
     expect(removed).toBe(true);
     expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-b']);
-    expect(useCartStore.getState().cart?.subtotal_cents).toBe(3000);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(3000);
+    expect(calls.filter(c => c.table === 'entry_carts')).toEqual([]);
   });
 });
 

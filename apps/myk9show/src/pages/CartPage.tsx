@@ -55,6 +55,7 @@ export default function CartPage() {
   const cart = useCartStore(state => state.cart);
   const items = useCartItems();
   const isCartLoading = useCartStore(state => state.isLoading);
+  const cartWritesPending = useCartStore(state => state.pendingCartWrites > 0);
   const loadInitiated = useCartStore(state => state.loadInitiated);
   const { error, setError } = useCartPageError();
   const removeItem = useCartStore(state => state.removeItem);
@@ -242,6 +243,9 @@ export default function CartPage() {
 
   const handleCheckout = async () => {
     if (checkoutInFlightRef.current) return;
+    // MYK9-2340: a line add or remove still saving means the list on screen
+    // may not be the cart the server will charge (CartSummary disables Pay too).
+    if (cartWritesPending) return;
     if (!cart?.id) {
       setError('No entry found. Please add a class to your entry.');
       return;

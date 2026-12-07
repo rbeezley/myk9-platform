@@ -76,6 +76,9 @@ const SHOW_ROUTE = `/shows/${SHOW_ID}`;
 const REPLICATION_DB_NAME = 'myK9_Replication';
 const REPLICATED_TABLES_STORE = 'replicated_tables';
 const CONFLICT_TABLE = 'entries';
+// The seeded conflict and the dispatched notice must name the same conflict: a choice answers
+// the prompt it showed, so a notice with another `detectedAt` is refused (MYK9-2357).
+const DETECTED_AT = 1_765_000_000_000;
 
 const TOAST_TITLE = 'This was changed somewhere else at the same time';
 
@@ -85,6 +88,7 @@ interface SeededConflict {
   localValue: string;
   remoteValue: string;
   baseValue: string;
+  detectedAt: number;
 }
 
 /**
@@ -116,7 +120,7 @@ async function seedConflictRow(page: Page, conflict: SeededConflict): Promise<bo
             baseVersion: 1,
             localVersion: 2,
             remoteServerVersion: 7,
-            detectedAt: Date.now(),
+            detectedAt: c.detectedAt,
           };
           const row = {
             tableName,
@@ -236,7 +240,7 @@ async function dispatchConflict(page: Page, conflict: SeededConflict): Promise<v
             baseVersion: 1,
             localVersion: 2,
             remoteServerVersion: 7,
-            detectedAt: Date.now(),
+            detectedAt: c.detectedAt,
           },
         })
       );
@@ -283,6 +287,7 @@ test.describe('Show conflict surfacing — toast + both resolution branches pers
         localValue: 'checked-in',
         remoteValue: 'absent',
         baseValue: 'no-status',
+        detectedAt: DETECTED_AT,
       };
 
       await expect

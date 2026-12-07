@@ -36,7 +36,7 @@ function mockCart(
   };
 }
 
-const storeState = { cart: mockCart() as unknown, itemCount: 1 };
+const storeState = { cart: mockCart() as unknown, itemCount: 1, pendingCartWrites: 0 };
 
 vi.mock('@/store/cartStore', () => ({
   useCartStore: (selector: (s: Record<string, unknown>) => unknown) =>
@@ -44,6 +44,7 @@ vi.mock('@/store/cartStore', () => ({
       cart: storeState.cart,
       getTotalEntryFees: () => 3000,
       getItemCount: () => storeState.itemCount,
+      pendingCartWrites: storeState.pendingCartWrites,
       extendExpiration: vi.fn().mockResolvedValue(true),
     }),
 }));
@@ -75,6 +76,20 @@ describe('CartSummary — entries-closed gating', () => {
     expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
     const payButton = screen.getByRole('button', { name: /pay \$.* and confirm/i });
     expect(payButton).not.toBeDisabled();
+  });
+
+  // MYK9-2340 plan item 16: a line add or remove still saving means the list on
+  // screen may not be the cart the server charges, so Pay waits for it.
+  it('disables Pay while a cart line write is in flight, and re-enables it after', () => {
+    const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    storeState.cart = mockCart({ entry_close_date: future.toISOString().slice(0, 10) });
+    storeState.pendingCartWrites = 1;
+    const { rerender } = render(<CartSummary onCheckout={() => {}} />);
+    expect(screen.getByRole('button', { name: /pay/i })).toBeDisabled();
+
+    storeState.pendingCartWrites = 0;
+    rerender(<CartSummary onCheckout={() => {}} />);
+    expect(screen.getByRole('button', { name: /pay/i })).toBeEnabled();
   });
 
   it('lets the long pay label wrap instead of overflowing the button', () => {

@@ -24,6 +24,9 @@ export const CART_ERROR = {
   waitlistFailed:
     'We could not finish your waitlist requests, and nothing was charged. Check your entries to see which were saved, then try again.',
   checkoutFailed: 'We could not open the payment page, so nothing was charged. Try again.',
+  /** MYK9-2340: the cart the wizard filled holds lines it did not add (another window). */
+  cartHasOtherLines:
+    'Your entry has classes added in another window. Check them here, then pay. Nothing was charged.',
   signedOut: 'You were signed out. Sign in again, then pay for your entry.',
   unknown:
     'Something went wrong with your entry. Restart the app to see what is in it, then try again.',

@@ -82,11 +82,3 @@ export function buildRemoteReplacementRow<T extends { id: string }>({
     }),
   };
 }
-
-export function getConflictSnapshots<T>(
-  rows: Array<ReplicatedRow<T>>
-): Array<ReplicationConflictSnapshot<T>> {
-  return rows
-    .filter(row => row.syncStatus === 'conflict' && row.conflict !== undefined)
-    .map(row => row.conflict!);
-}

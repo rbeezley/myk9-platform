@@ -29,11 +29,8 @@ import { showOnlineEntryRefusal } from '../_shared/showOnlineEntryGate.ts';
 import { clubPayoutsRefusal, type ClubAccountLookup } from '../_shared/clubPayoutsGate.ts';
 import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
 import { entryWindowRefusal, type ShowEntryWindowFields } from './entryWindowGate.ts';
-import {
-  cartOwnerAddressRefusal,
-  type OwnerAddressGateLine,
-} from '../_shared/cartOwnerAddressGate.ts';
-import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { cartSnapshotRefusal, checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { parseExpectedItemIds } from '../_shared/expectedCartItems.ts';
 import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
 import { decideSubscriptionCheckout } from './premiumIncludedGate.ts';
 import { formatStatementDescriptorSuffix } from '../_shared/statementDescriptor.ts';
@@ -100,6 +97,8 @@ interface SubscriptionCheckoutRequest {
 interface EntryCheckoutRequest {
   mode: 'entry';
   cart_id: string;
+  /** MYK9-2340: the line ids on screen at Pay (absent from an older app). */
+  expected_item_ids?: unknown;
   success_url: string;
   cancel_url: string;
 }
@@ -266,6 +265,10 @@ async function handleEntryCheckout(
   if (!cart_id) {
     return corsResponse(corsHeaders, { error: 'Missing cart_id for entry checkout' }, 400);
   }
+  const expected = parseExpectedItemIds(request.expected_item_ids);
+  if (!expected.ok) {
+    return corsResponse(corsHeaders, { error: expected.error }, 400);
+  }
 
   // Fetch cart with items and verify ownership
   const { data: owned, error: ownedError } = await loadCheckoutCart(cart_id);
@@ -284,9 +287,11 @@ async function handleEntryCheckout(
   // would be a charge with no entry (MYK9-963). This early check only saves a
   // lease round trip; the AUTHORITATIVE gate is on the leased snapshot below
   // (checkoutLeasedCart), which is the cart that is priced and paid.
-  const addressRefusal = cartOwnerAddressRefusal(owned.items as OwnerAddressGateLine[]);
-  if (addressRefusal) {
-    return corsResponse(corsHeaders, addressRefusal, 422);
+  // MYK9-2340: a cart that differs from the screen is refused first, so a
+  // stale tab reloads instead of seeing an address error for an unseen line.
+  const earlyRefusal = cartSnapshotRefusal(owned.items, expected.ids);
+  if (earlyRefusal) {
+    return corsResponse(corsHeaders, earlyRefusal.body, earlyRefusal.status);
   }
 
   // MYK9-1012: one checkout per cart at a time. Everything below (retiring or
@@ -313,6 +318,7 @@ async function handleEntryCheckout(
     // changed. The owner-address gate judges THIS snapshot (Codex round 2).
     return await checkoutLeasedCart<CheckoutCart>({
       reload: () => loadCheckoutCart(cart_id),
+      expectedItemIds: expected.ids,
       proceed: cart =>
         checkoutUnderLease(corsHeaders, cart, lease, customerId, successUrl, cancelUrl),
       respond: (body, status) => corsResponse(corsHeaders, body, status),

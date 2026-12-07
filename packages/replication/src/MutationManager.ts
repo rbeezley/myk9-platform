@@ -360,6 +360,14 @@ export class MutationManager {
     return { adopted, conflicts };
   }
 
+  /**
+   * The queue owner for LOCAL work, settled before an IndexedDB transaction that must not await
+   * anything else (the atomic conflict choice, MYK9-2357). Answers offline past sign-in expiry.
+   */
+  resolveLocalQueueOwner(): Promise<string> {
+    return this.identity.requireLocalQueueOwnerUserId();
+  }
+
   /** This user's queued mutations for one row, or (ForTable, MYK9-762) a whole table. */
   async getPendingMutationsForRow(tableName: string, rowId: string): Promise<PendingMutation[]> {
     return this.readAsCurrentUser(id =>

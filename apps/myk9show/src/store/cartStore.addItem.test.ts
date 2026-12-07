@@ -3,8 +3,8 @@
  *
  * `entry_cart_items_unique_dog_class_idx (cart_id, dog_id, class_id)` turns a
  * re-insert into a 23505. That is not a failure to add — the exhibitor's intent
- * is already satisfied — so addItem refreshes the local list from the DB and
- * reports success instead of surfacing "Failed to add to cart".
+ * is already satisfied — so addItem reports success and its settle re-read
+ * (MYK9-2340) brings the row into the local list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +20,6 @@ const calls = vi.hoisted(() => [] as Call[]);
 const mockFrom = vi.hoisted(() => vi.fn());
 const behaviour = vi.hoisted(() => ({
   insertError: null as { code?: string; message: string } | null,
-  updateError: null as { message: string } | null,
   itemsInDb: [] as unknown[],
 }));
 
@@ -49,10 +48,13 @@ class MockBuilder {
   private result() {
     if (this.call.insertPayload !== undefined) {
       if (behaviour.insertError) return { data: null, error: behaviour.insertError };
-      return { data: { ...(this.call.insertPayload as object), id: 'item-new' }, error: null };
+      // The insert lands in the "database" the settle re-read reads back.
+      const row = { ...(this.call.insertPayload as object), id: 'item-new' };
+      behaviour.itemsInDb = [...behaviour.itemsInDb, row];
+      return { data: row, error: null };
     }
     if (this.call.updatePayload !== undefined) {
-      return { data: null, error: behaviour.updateError };
+      return { data: null, error: null };
     }
     // Plain read of entry_cart_items by cart_id — the refresh path.
     return { data: behaviour.itemsInDb, error: null };
@@ -110,7 +112,6 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
   beforeEach(() => {
     calls.length = 0;
     behaviour.insertError = null;
-    behaviour.updateError = null;
     behaviour.itemsInDb = [];
     mockFrom.mockReset();
     mockFrom.mockImplementation((table: string) => new MockBuilder(table));
@@ -137,7 +138,7 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
     expect(added).toBe(true);
     // The local list is no longer short of the DB.
     expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-existing']);
-    expect(useCartStore.getState().cart?.subtotal_cents).toBe(3000);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(3000);
     expect(useCartStore.getState().error).toBeNull();
     // It refreshed by reading entry_cart_items for this cart.
     expect(
@@ -161,17 +162,13 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
     expect(useCartStore.getState().cart?.items).toEqual([]);
   });
 
-  it('a failed totals write still commits the inserted row locally', async () => {
-    // The row IS in the DB; leaving it out of the local list is what set up the
-    // next click's 23505 in the first place.
-    behaviour.updateError = { message: 'totals update failed' };
-
+  it('writes only the line: no entry_carts write, no totals (MYK9-2340)', async () => {
     const added = await useCartStore
       .getState()
       .addItem({ dogId: 'dog-1', classId: 'class-1', entryFeeCents: 3000 });
 
-    expect(added).toBe(false);
-    expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-new']);
+    expect(added).toBe(true);
+    expect(calls.filter(c => c.table === 'entry_carts')).toEqual([]);
   });
 
   describe('handler_name never reaches the logger (MYK9-2672)', () => {
@@ -205,7 +202,7 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
       behaviour.insertError = { code: '23505', message: 'duplicate key' };
       await useCartStore.getState().addItem(typedItem);
       expect(logger.warn).toHaveBeenCalledWith(
-        'Cart item already present; refreshing cart from DB',
+        'Cart item already present; the settle re-read refreshes the list',
         'cartStore',
         { cartId: 'cart-1', dogId: 'dog-1', classId: 'class-1' },
         expect.anything()
@@ -216,27 +213,6 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
     it('a dropped add with no cart logs ids only', async () => {
       useCartStore.setState({ cart: null });
       await useCartStore.getState().addItem(typedItem);
-      expect(loggedText()).not.toContain('Secret Handler');
-    });
-
-    it('a failed totals write logs ids only', async () => {
-      behaviour.updateError = { message: 'totals update failed' };
-      await useCartStore.getState().addItem(typedItem);
-      expect(loggedText()).not.toContain('Secret Handler');
-    });
-
-    it('a failed updateItem logs the item id and field names, not the values', async () => {
-      behaviour.updateError = { message: 'update failed' };
-      const ok = await useCartStore
-        .getState()
-        .updateItem('item-1', { handlerName: 'Secret Handler' });
-      expect(ok).toBe(false);
-      expect(logger.error).toHaveBeenCalledWith(
-        'Error updating cart item',
-        'cartStore',
-        { itemId: 'item-1', updatedFields: ['handlerName'] },
-        expect.anything()
-      );
       expect(loggedText()).not.toContain('Secret Handler');
     });
   });
@@ -262,17 +238,6 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
       const insert = calls.find(c => c.table === 'entry_cart_items' && c.insertPayload);
       expect(insert?.insertPayload).toEqual(expect.objectContaining({ handler_name: null }));
     });
-
-    it('updateItem writes the trimmed handler_name to that item', async () => {
-      await useCartStore.getState().updateItem('item-1', { handlerName: '  Jane Typed ' });
-      const update = calls.find(
-        c => c.table === 'entry_cart_items' && c.updatePayload && 'handler_name' in c.updatePayload
-      );
-      expect(update?.updatePayload).toEqual(
-        expect.objectContaining({ handler_name: 'Jane Typed' })
-      );
-      expect(update?.eqs).toContainEqual({ column: 'id', value: 'item-1' });
-    });
   });
 
   it('the happy path inserts and commits normally', async () => {
@@ -282,6 +247,6 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
 
     expect(added).toBe(true);
     expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-new']);
-    expect(useCartStore.getState().cart?.subtotal_cents).toBe(3000);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(3000);
   });
 });

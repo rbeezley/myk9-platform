@@ -131,7 +131,15 @@ export const STRIPE_CHECKOUT_SESSION_ID_TOKEN = '{CHECKOUT_SESSION_ID}';
  */
 export async function createEntryCheckoutSession(
   cartId: string,
-  options?: { splitCheckoutId?: string; showId?: string }
+  options?: {
+    splitCheckoutId?: string;
+    showId?: string;
+    /**
+     * MYK9-2340: the ids of the lines on screen at Pay. stripe-checkout refuses
+     * (409, cart changed) when the cart's rows are not exactly these.
+     */
+    expectedItemIds?: readonly string[];
+  }
 ): Promise<void> {
   if (!cartId) {
     throw new Error('Cart ID is required');
@@ -161,6 +169,7 @@ export async function createEntryCheckoutSession(
       body: {
         mode: 'entry',
         cart_id: cartId,
+        ...(options?.expectedItemIds ? { expected_item_ids: options.expectedItemIds } : {}),
         success_url: successUrl,
         // The SAME literal token as `success_url`, for the same reason and one
         // more: Stripe's cancel_url is also reachable AFTER a payment completes

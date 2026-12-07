@@ -52,6 +52,7 @@ describe('the row owner survives replacement (MYK9-1133)', () => {
       getPendingMutationsForRow: async () => [],
       getFailedMutations: async () => [],
       reconcilePendingMutationsForRow: async () => 0,
+      resolveLocalQueueOwner: async () => who.current,
       rowRefetchers: { register: () => () => {} },
     } as unknown as MutationManager);
   });

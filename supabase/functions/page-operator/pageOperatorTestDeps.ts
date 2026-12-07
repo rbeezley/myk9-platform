@@ -84,6 +84,8 @@ export function isDue(alert: StoredAlert, mode: PageMode, now: number): boolean 
     );
   }
   return (
+    // MYK9-2847: the daily payout reminder is its own reminder, never "still open".
+    alert.page_kind !== 'payout_waiting' &&
     alert.page_state === 'paged' &&
     !!alert.paged_at &&
     Date.parse(alert.paged_at) <= now - REMINDER_AFTER_MS &&

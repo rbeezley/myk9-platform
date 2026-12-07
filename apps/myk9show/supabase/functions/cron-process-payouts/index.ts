@@ -20,6 +20,7 @@
 // - Each payout waiting for approval reminds the operator once a day, after
 //   the shows are worked, until it is approved or held (MYK9-2182,
 //   approvalReminders.ts). A reminder that could not be sent is counted and alerted.
+//   Each also pages every site admin's phone, at most once a day (MYK9-2847).
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
@@ -150,6 +151,9 @@ async function runPayouts(): Promise<Response> {
     // MYK9-2182: daily reminders for payouts waiting for approval.
     approval_reminders: 0,
     approval_reminder_errors: 0,
+    // MYK9-2847: phone pages queued for them, and pages that could not be queued.
+    approval_reminder_pages: 0,
+    approval_reminder_page_errors: 0,
   };
 
   if ((await refuseUnknownKeyMode({ alertAdmin }, stripeMode)) || !stripeSecret) {
@@ -206,6 +210,8 @@ async function runPayouts(): Promise<Response> {
     const reminders = await remindAwaitingApprovals(reminderDeps, Date.now());
     summary.approval_reminders = reminders.reminded;
     summary.approval_reminder_errors = reminders.failed + (reminders.listFailed ? 1 : 0);
+    summary.approval_reminder_pages = reminders.paged;
+    summary.approval_reminder_page_errors = reminders.pageFailed;
     if (reminders.deferred) {
       console.log('Payout approval reminders: batch limit reached; the rest go out next run');
     }

@@ -4,6 +4,9 @@
 // "once a day" is tested as behavior across runs, not as a query string. The
 // query itself is pinned in approvalReminderStore.test.ts; the resolve on every
 // route out of waiting is SQL (supabase/tests/myk9_2182_payout_approval_reminders_test.sql).
+// MYK9-2847: the fake pagePhones answers the way public.page_payout_waiting does (at most
+// once per payout in 20 hours, never for a payout no longer waiting); the SQL itself is
+// supabase/tests/myk9_2847_payout_waiting_page_test.sql.
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { RunAlertAdminResult } from '../_shared/alertAdminCore';
 import type { PayoutAlertOptions } from './payoutTypes';
@@ -57,6 +60,9 @@ function reminderOrder(
 function world(rows: Row[], alertResult: (p: string) => ReminderAlertResult = () => OK) {
   const lists: Array<Parameters<ReminderDeps['listDue']>[0]> = [];
   const alerts: Array<{ subject: string; html: string; dedupeKey: string; severity: string }> = [];
+  /** Payout ids whose phone page the fake database queued, in order. */
+  const pages: string[] = [];
+  const lastPagedAt = new Map<string, number>();
   const due = (row: Row, cutoffIso: string) =>
     row.status === 'awaiting_approval' && (row.remindedAt === null || row.remindedAt < cutoffIso);
   const deps: ReminderDeps = {
@@ -84,20 +90,31 @@ function world(rows: Row[], alertResult: (p: string) => ReminderAlertResult = ()
       if (row && row.remindedAt === stampIso) row.remindedAt = listed.remindedAt;
       return true;
     },
+    pagePhones: async listed => {
+      const row = rows.find(r => r.id === listed.id);
+      if (!row || row.status !== 'awaiting_approval') return 'not_waiting';
+      // The claim just stamped the row with this run's time.
+      const at = Date.parse(row.remindedAt ?? '');
+      const last = lastPagedAt.get(row.id);
+      if (last !== undefined && at - last < 20 * HOUR) return 'already_paged';
+      lastPagedAt.set(row.id, at);
+      pages.push(row.id);
+      return 'paged';
+    },
     alertAdmin: async (subject, html, opts) => {
       alerts.push({ subject, html, ...opts });
       return alertResult(opts.dedupeKey);
     },
     siteUrl: 'https://myk9show.com',
   };
-  return { deps, lists, alerts, rows };
+  return { deps, lists, alerts, rows, pages };
 }
 
 describe('remindAwaitingApprovals: once a day', () => {
   it('reminds each waiting payout once, and not again on a second run the same day', async () => {
     const w = world([payout(1), payout(2)]);
     const first = await remindAwaitingApprovals(w.deps, NOW);
-    expect(first).toEqual({ reminded: 2, failed: 0, listFailed: false, deferred: false });
+    expect(first).toMatchObject({ reminded: 2, failed: 0, listFailed: false, deferred: false });
     expect(w.alerts.map(a => a.dedupeKey)).toEqual([
       awaitingApprovalDedupeKey(w.rows[0].id),
       awaitingApprovalDedupeKey(w.rows[1].id),
@@ -146,7 +163,7 @@ describe('remindAwaitingApprovals: once a day', () => {
 
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
 
-    expect(outcome).toEqual({ reminded: 1, failed: 0, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 1, failed: 0, listFailed: false, deferred: false });
     expect(release).not.toHaveBeenCalled();
     expect(rows.map(r => r.remindedAt)).toEqual([
       new Date(NOW).toISOString(),
@@ -169,7 +186,7 @@ describe('remindAwaitingApprovals: bounded batches', () => {
     const rows = Array.from({ length: 7 }, (_, i) => payout(i + 1));
     const w = world(rows);
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 3, maxBatches: 10 });
-    expect(outcome).toEqual({ reminded: 7, failed: 0, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 7, failed: 0, listFailed: false, deferred: false });
     expect(w.lists.map(l => [l.after, l.limit])).toEqual([
       [null, 3],
       [{ remindedAt: null, id: rows[2].id }, 3],
@@ -198,7 +215,7 @@ describe('remindAwaitingApprovals: bounded batches', () => {
       key === awaitingApprovalDedupeKey(rows[1].id) ? { ...OK, emailSent: false } : OK
     );
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 1, maxBatches: 10 });
-    expect(outcome).toEqual({ reminded: 2, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 2, failed: 1, listFailed: false, deferred: false });
     expect(w.alerts).toHaveLength(3);
   });
 
@@ -206,7 +223,7 @@ describe('remindAwaitingApprovals: bounded batches', () => {
     const rows = Array.from({ length: 7 }, (_, i) => payout(i + 1));
     const w = world(rows);
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 2, maxBatches: 2 });
-    expect(outcome).toEqual({ reminded: 4, failed: 0, listFailed: false, deferred: true });
+    expect(outcome).toMatchObject({ reminded: 4, failed: 0, listFailed: false, deferred: true });
     expect(rows.filter(r => r.remindedAt === null)).toHaveLength(3);
 
     const next = await remindAwaitingApprovals(w.deps, NOW + HOUR, { batchSize: 2, maxBatches: 2 });
@@ -225,7 +242,7 @@ describe('remindAwaitingApprovals: failures', () => {
       return OK;
     });
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toEqual({ reminded: 1, failed: 2, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 1, failed: 2, listFailed: false, deferred: false });
     expect(rows.map(r => r.remindedAt)).toEqual([null, null, new Date(NOW).toISOString()]);
   });
 
@@ -235,7 +252,7 @@ describe('remindAwaitingApprovals: failures', () => {
       key.endsWith('000000000001') ? { ...OK, emailError: null, emailSent: false } : OK
     );
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toEqual({ reminded: 1, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 1, failed: 1, listFailed: false, deferred: false });
     expect(rows.map(r => r.remindedAt)).toEqual([null, new Date(NOW).toISOString()]);
 
     const rerun = await remindAwaitingApprovals(w.deps, NOW + 60 * 1000);
@@ -251,7 +268,7 @@ describe('remindAwaitingApprovals: failures', () => {
     const w = world([payout(1)]);
     w.deps.claim = async () => 'error';
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toEqual({ reminded: 0, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 0, failed: 1, listFailed: false, deferred: false });
     expect(w.alerts).toHaveLength(0);
   });
 
@@ -259,14 +276,14 @@ describe('remindAwaitingApprovals: failures', () => {
     const w = world([payout(1)]);
     w.deps.listDue = async () => null;
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toEqual({ reminded: 0, failed: 0, listFailed: true, deferred: false });
+    expect(outcome).toMatchObject({ reminded: 0, failed: 0, listFailed: true, deferred: false });
   });
 
   it('alerts the operator with the count of reminders that could not be sent', async () => {
     const alertAdmin = vi.fn(async () => OK);
     await reportReminderFailures(
       { alertAdmin, siteUrl: 'https://myk9show.com' },
-      { reminded: 1, failed: 2, listFailed: false, deferred: false }
+      { reminded: 1, failed: 2, listFailed: false, deferred: false, paged: 0, pageFailed: 0 }
     );
     expect(alertAdmin).toHaveBeenCalledWith(
       'Payout approval reminders could not be sent',
@@ -279,7 +296,7 @@ describe('remindAwaitingApprovals: failures', () => {
     const alertAdmin = vi.fn(async () => OK);
     await reportReminderFailures(
       { alertAdmin, siteUrl: undefined },
-      { reminded: 0, failed: 0, listFailed: true, deferred: false }
+      { reminded: 0, failed: 0, listFailed: true, deferred: false, paged: 0, pageFailed: 0 }
     );
     expect(alertAdmin).toHaveBeenCalledWith(
       'Payout approval reminders could not be sent',
@@ -292,9 +309,92 @@ describe('remindAwaitingApprovals: failures', () => {
     const alertAdmin = vi.fn(async () => OK);
     await reportReminderFailures(
       { alertAdmin, siteUrl: undefined },
-      { reminded: 3, failed: 0, listFailed: false, deferred: false }
+      { reminded: 3, failed: 0, listFailed: false, deferred: false, paged: 0, pageFailed: 0 }
     );
     expect(alertAdmin).not.toHaveBeenCalled();
+  });
+});
+
+describe('remindAwaitingApprovals: phone pages (MYK9-2847)', () => {
+  it('pages each waiting payout once a day: not on a same-day re-run, again the next day', async () => {
+    const w = world([payout(1), payout(2)]);
+    const first = await remindAwaitingApprovals(w.deps, NOW);
+    expect(first).toMatchObject({ paged: 2, pageFailed: 0 });
+    expect(w.pages).toEqual([w.rows[0].id, w.rows[1].id]);
+
+    // Not due again by the stamp, so nothing is claimed and nothing pages.
+    await remindAwaitingApprovals(w.deps, NOW + 2 * HOUR);
+    expect(w.pages).toHaveLength(2);
+
+    const nextDay = await remindAwaitingApprovals(w.deps, NOW + 24 * HOUR);
+    expect(nextDay.paged).toBe(2);
+    expect(w.pages).toHaveLength(4);
+  });
+
+  it('asks the database to page even when the email failed, and a re-run then emails again but pages nothing', async () => {
+    const rows = [payout(1)];
+    const pagePhones = vi.fn();
+    const w = world(rows, () => ({
+      ...OK,
+      emailError: new Error('resend down'),
+      emailSent: false,
+    }));
+    pagePhones.mockImplementation(w.deps.pagePhones);
+    w.deps.pagePhones = pagePhones;
+
+    const first = await remindAwaitingApprovals(w.deps, NOW);
+    expect(first).toMatchObject({ reminded: 0, failed: 1, paged: 1 });
+    expect(pagePhones).toHaveBeenCalledWith(expect.objectContaining({ id: rows[0].id }));
+
+    // The failed email put the stamp back, so the re-run claims and emails again.
+    const rerun = await remindAwaitingApprovals(w.deps, NOW + 2 * HOUR);
+    expect(rerun).toMatchObject({ failed: 1, paged: 0, pageFailed: 0 });
+    expect(w.alerts).toHaveLength(2);
+    expect(pagePhones).toHaveBeenCalledTimes(2);
+    expect(w.pages).toEqual([rows[0].id]);
+  });
+
+  it('does not ask for a page when the payout was approved before its reminder landed', async () => {
+    const stored: ReminderAlertResult = {
+      insertOutcome: 'inserted',
+      emailAttempted: false,
+      emailError: null,
+      emailSent: false,
+      storedResolved: true,
+    };
+    const w = world([payout(1)], () => stored);
+    const pagePhones = vi.fn(w.deps.pagePhones);
+    w.deps.pagePhones = pagePhones;
+    await remindAwaitingApprovals(w.deps, NOW);
+    expect(pagePhones).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for a page for a payout that was not claimed', async () => {
+    const w = world([payout(1)]);
+    w.deps.claim = async () => 'error';
+    const pagePhones = vi.fn(w.deps.pagePhones);
+    w.deps.pagePhones = pagePhones;
+    await remindAwaitingApprovals(w.deps, NOW);
+    expect(pagePhones).not.toHaveBeenCalled();
+  });
+
+  it('counts a page that could not be queued, keeps the emailed stamp, and reports it', async () => {
+    const rows = [payout(1)];
+    const w = world(rows);
+    w.deps.pagePhones = async () => 'error';
+    const outcome = await remindAwaitingApprovals(w.deps, NOW);
+    expect(outcome).toMatchObject({ reminded: 1, failed: 0, paged: 0, pageFailed: 1 });
+    expect(rows[0].remindedAt).toBe(new Date(NOW).toISOString());
+
+    const alertAdmin = vi.fn(async () => OK);
+    await reportReminderFailures({ alertAdmin, siteUrl: undefined }, outcome);
+    expect(alertAdmin).toHaveBeenCalledWith(
+      'Payout approval reminders could not be sent',
+      expect.stringMatching(
+        /1 phone reminder\s+for payouts waiting for approval could not be queued/
+      ),
+      { dedupeKey: 'payout-approval-reminders-failed', severity: 'error' }
+    );
   });
 });
 

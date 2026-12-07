@@ -1,10 +1,19 @@
 // The database side of the daily approval reminder (MYK9-2182): list the
 // payouts due a reminder, claim one by stamping approval_reminded_at while it
 // is still waiting and due, and put the stamp back when its reminder fails.
+// MYK9-2847: pagePhones calls public.page_payout_waiting, which owns the
+// once-in-20-hours rule for the phone page.
 // The rules are in approvalReminders.ts.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
-import type { ReminderCursor, ReminderDeps, WaitingPayout } from './approvalReminders.ts';
+import type {
+  ReminderCursor,
+  ReminderDeps,
+  ReminderPage,
+  WaitingPayout,
+} from './approvalReminders.ts';
+
+const PAGE_ANSWERS: readonly ReminderPage[] = ['paged', 'already_paged', 'not_waiting'];
 
 /** Never reminded, or last reminded before the cutoff. */
 function dueFilter(cutoffIso: string): string {
@@ -45,7 +54,7 @@ function showName(shows: DueRow['shows']): string | null {
 
 export function createReminderStore(
   supabase: SupabaseClient
-): Pick<ReminderDeps, 'listDue' | 'claim' | 'release'> {
+): Pick<ReminderDeps, 'listDue' | 'claim' | 'release' | 'pagePhones'> {
   return {
     async listDue({ cutoffIso, after, limit }) {
       let query = supabase
@@ -99,6 +108,21 @@ export function createReminderStore(
         .eq('approval_reminded_at', stampIso);
       if (error) console.error(`Payout ${payout.id}: reminder stamp could not be put back`, error);
       return !error;
+    },
+
+    async pagePhones(payout) {
+      const { data, error } = await supabase.rpc('page_payout_waiting', {
+        p_payout_id: payout.id,
+      });
+      if (error) {
+        console.error(`Payout ${payout.id}: phone reminder could not be queued`, error);
+        return 'error';
+      }
+      if (!PAGE_ANSWERS.includes(data as ReminderPage)) {
+        console.error(`Payout ${payout.id}: unexpected phone reminder answer`, data);
+        return 'error';
+      }
+      return data as ReminderPage;
     },
   };
 }

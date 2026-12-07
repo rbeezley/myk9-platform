@@ -45,6 +45,7 @@ import { startAtShowSyncRun } from './atShowSyncRun';
 import { ringsideEntryRingState } from './atShowEntryRingState';
 import { resolveMovedDestinationNames } from './atShowMovedDestination';
 import { timeLimitString } from './atShowTimeLimit';
+import { classAreaTimeSeconds } from '@/pages/scoring/classScoringRules';
 import {
   classifyEntries,
   countEntryAccounting,
@@ -211,9 +212,10 @@ export function transformEntry(
   const totalPoints = re.totalPoints ?? re.total_points;
   const scoredAt = re.scoringCompletedAt ?? re.scoring_completed_at;
   const areas = cls?.areaCount ?? cls?.area_count ?? re.areas;
-  const timeLimit = timeLimitString(cls?.timeLimitSeconds ?? cls?.time_limit_seconds);
-  const timeLimit2 = timeLimitString(cls?.timeLimitArea2Seconds ?? cls?.time_limit_area2_seconds);
-  const timeLimit3 = timeLimitString(cls?.timeLimitArea3Seconds ?? cls?.time_limit_area3_seconds);
+  const times = cls ? classAreaTimeSeconds(cls) : undefined;
+  const timeLimit = timeLimitString(times?.area1);
+  const timeLimit2 = timeLimitString(times?.area2);
+  const timeLimit3 = timeLimitString(times?.area3);
 
   // Optional fields are spread conditionally: under exactOptionalPropertyTypes
   // an optional `field?: T` rejects an explicit `undefined` value, so absent
@@ -325,9 +327,10 @@ export function buildClassInfo(
   const trialId = cls.trialId ?? cls.trial_id;
   const trialNumber = trial?.trialNumber ?? trial?.trial_number;
   const areas = cls.areaCount ?? cls.area_count;
-  const timeLimit = timeLimitString(cls.timeLimitSeconds ?? cls.time_limit_seconds);
-  const timeLimit2 = timeLimitString(cls.timeLimitArea2Seconds ?? cls.time_limit_area2_seconds);
-  const timeLimit3 = timeLimitString(cls.timeLimitArea3Seconds ?? cls.time_limit_area3_seconds);
+  const times = classAreaTimeSeconds(cls);
+  const timeLimit = timeLimitString(times.area1);
+  const timeLimit2 = timeLimitString(times.area2);
+  const timeLimit3 = timeLimitString(times.area3);
   const resultsReleasedAt = cls.resultsReleasedAt ?? cls.results_released_at;
   const counts = countEntryAccounting(accountingEntries);
 

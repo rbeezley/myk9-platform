@@ -1,9 +1,10 @@
 /** MYK9-1102: every scoring route reads the class rule's 30-second warning. */
 import { describe, it, expect } from 'vitest';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
-import { classScoringRules, classTimerMode } from './classScoringRules';
+import { classAreaTimeSeconds, classScoringRules, classTimerMode } from './classScoringRules';
 import {
   classRequirementsFromClass,
+  classTimeDisplay,
   setMaxTimeText,
 } from '@/features/at-show/slots/classRequirementsFromClass';
 
@@ -31,10 +32,42 @@ describe('classScoringRules max time (MYK9-2362)', () => {
     expect(setMaxTimeText(cls, false)).toBe('Not set');
   });
 
-  it('a saved time wins over the rule', () => {
-    const cls = { ...rule({ fixed: 120 }), timeLimitSeconds: 90 } as ReplicatedClass;
+  it('a rulebook-fixed time beats an older saved time, in scoring and in every display (MYK9-2864)', () => {
+    const cls = {
+      ...rule({ fixed: 120 }),
+      timeLimitSeconds: 90,
+      timeLimitArea2Seconds: 150,
+      timeLimitArea3Seconds: 200,
+      areaCount: 3,
+    } as ReplicatedClass;
+    const rules = classScoringRules(cls);
+    expect(rules.maxTimeSeconds).toBe(120);
+    expect(rules.areaMaxTimeSeconds).toEqual([120, 120, 120]);
+    expect(setMaxTimeText(cls, false)).toBe('2:00');
+    expect(setMaxTimeText(cls, true)).toBe('Area 1 2:00 · Area 2 2:00 · Area 3 2:00');
+    expect(classTimeDisplay(cls, true, 'AKC').saved).toBe(false);
+    expect(classAreaTimeSeconds(cls)).toEqual({ area1: 120, area2: 120, area3: 120 });
+  });
+
+  it('a judge-set class keeps its saved times unchanged', () => {
+    const cls = {
+      ...rule({ min: 60, max: 300 }),
+      timeLimitSeconds: 90,
+      timeLimitArea2Seconds: 150,
+      areaCount: 2,
+    } as ReplicatedClass;
+    expect(classScoringRules(cls).areaMaxTimeSeconds).toEqual([90, 150]);
+    expect(setMaxTimeText(cls, true)).toBe('Area 1 1:30 · Area 2 2:30');
+    expect(classTimeDisplay(cls, true, 'AKC').saved).toBe(true);
+  });
+
+  it('a stale rule (class changed level) no longer overrides the saved time', () => {
+    const cls = {
+      ...base,
+      timeLimitSeconds: 90,
+      timeLimitRule: { fixed: 120, forElement: base.element, forLevel: 'Novice' },
+    } as ReplicatedClass;
     expect(classScoringRules(cls).maxTimeSeconds).toBe(90);
-    expect(setMaxTimeText(cls, false)).toBe('1:30');
   });
 
   it('ignores a fixed time cached for another element or level', () => {

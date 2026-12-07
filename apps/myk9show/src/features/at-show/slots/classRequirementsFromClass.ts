@@ -7,6 +7,7 @@ import { formatTimeLimitSeconds } from '@myk9/core';
 import { formatIntRange, type ClassRequirements } from '@/hooks/queries/useClassRequirements';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import {
+  classAreaTimeSeconds,
   classMaxTimeSeconds,
   classTimerMode,
   ruleFixedSeconds,
@@ -60,11 +61,12 @@ export function classRequirementsFromClass(
 
 /**
  * The class's max time(s): "2:00", "Area 1 2:00 · Area 2 2:30", or "Not set".
- * Each area shows its own saved time, falling back to area 1's, then the rule's fixed time, as
- * the scoresheet does; an area with none says "Not set" without hiding the others.
+ * A rulebook-fixed time shows for every area; otherwise each area shows its own saved time,
+ * falling back to area 1's, as the scoresheet does; an area with none says "Not set" without hiding the others.
  */
 export function setMaxTimeText(cls: ReplicatedClass | null, perArea: boolean): string {
-  const times = [cls?.timeLimitSeconds, cls?.timeLimitArea2Seconds, cls?.timeLimitArea3Seconds];
+  const effective = cls ? classAreaTimeSeconds(cls) : undefined;
+  const times = [effective?.area1, effective?.area2, effective?.area3];
   const areas = perArea ? Math.min(3, Math.max(1, cls?.areaCount ?? 1)) : 1;
   const fixed = cls ? classMaxTimeSeconds(cls) : 0;
   const shown = times.slice(0, areas).map(t => t || times[0] || fixed || undefined);
@@ -94,6 +96,8 @@ export function classTimeDisplay(
   registry: string
 ): ClassTimeDisplay {
   const value = setMaxTimeText(cls, perArea);
+  // A rulebook-fixed time is the rule's, not a saved one, whatever older time is still stored.
+  if (cls && ruleFixedSeconds(cls)) return { value, saved: false, range: null };
   if (cls?.timeLimitSeconds || cls?.timeLimitArea2Seconds || cls?.timeLimitArea3Seconds) {
     return { value, saved: true, range: null };
   }

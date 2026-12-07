@@ -82,3 +82,42 @@ describe('classDetailsData', () => {
     });
   });
 });
+
+describe('classDetailsData rulebook-fixed time (MYK9-2864)', () => {
+  const fixedLive = {
+    ...live,
+    element: 'Interior',
+    level: 'Excellent',
+    timeLimitRule: { fixed: 150, forElement: 'Interior', forLevel: 'Excellent' },
+  } as unknown as ReplicatedClass;
+
+  it('shows the rulebook time in every area over older saved times, on the card too', () => {
+    const stale = { ...entry, time_limit_seconds: 90, time_limit_area2_seconds: 95 } as ClassEntry;
+    expect(classDetailsData(stale, fixedLive, 'UTC', true)).toMatchObject({
+      timeLimitSeconds: 150,
+      timeLimitArea2Seconds: 150,
+      timeLimitArea3Seconds: 150,
+    });
+  });
+
+  it('shows the same time on a combined A/B card', () => {
+    const combined = { ...entry, section: 'A & B', pairedClassId: 'class-2' } as ClassEntry;
+    expect(classDetailsData(combined, fixedLive, 'UTC', true, fixedLive)).toMatchObject({
+      timeLimitSeconds: 150,
+      timeLimitArea2Seconds: 150,
+    });
+  });
+
+  it('keeps a judge-set class on its saved times', () => {
+    const judgeSet = {
+      ...live,
+      element: 'Interior',
+      level: 'Excellent',
+      timeLimitRule: { min: 60, max: 300, forElement: 'Interior', forLevel: 'Excellent' },
+    } as unknown as ReplicatedClass;
+    expect(classDetailsData(entry, judgeSet, 'UTC', true)).toMatchObject({
+      timeLimitSeconds: 180,
+      timeLimitArea2Seconds: 240,
+    });
+  });
+});

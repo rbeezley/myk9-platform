@@ -139,23 +139,50 @@ function dropCheckbox(doc: PDFDocument, page: PDFPage, name: string) {
   form.removeField(field);
 }
 
+const LABEL_SIZES = [6.5, 6, 5.5, 5, 4.5, 4];
+const LABEL_BOTTOM_MARGIN = 3;
+
 /**
- * The trial's full name (never cut short, so two trials on one day stay apart) wrapped into the
- * row's label cell, then its day and date. Small type, shrunk once more for a long name.
+ * Lays the trial's full name (wrapped, so two trials on one day stay apart) and its date into the
+ * row's label cell: the largest type at which every line fits the cell's width and height. At the
+ * smallest type a name still too long is cut at the last line that fits, with "..."; the premium's
+ * schedule carries the full name.
  */
-function drawRowLabel(page: PDFPage, font: PDFFont, trial: PremiumTrial, rowTop: number) {
+export function layoutRowLabel(
+  name: string,
+  dateLine: string,
+  font: Pick<PDFFont, 'widthOfTextAtSize'>
+): { size: number; lines: string[] } {
   const width = LABEL_WIDTH - 6;
-  let size = 6.5;
-  let nameLines = wrapLabelText(trial.name.trim() || 'Trial', font, size, width);
-  if (nameLines.length > 3) {
-    size = 5;
-    nameLines = wrapLabelText(trial.name.trim(), font, size, width);
+  const text = name.trim() || 'Trial';
+  for (const size of LABEL_SIZES) {
+    const lines = [...wrapLabelText(text, font, size, width), dateLine];
+    const fits =
+      lines.length * (size + 1) <= ROW_HEIGHT - LABEL_BOTTOM_MARGIN &&
+      font.widthOfTextAtSize(dateLine, size) <= width;
+    if (fits) return { size, lines };
   }
-  const lineHeight = size + 1;
-  [...nameLines, shortDateLine(trial)].forEach((line, i) => {
+  const size = LABEL_SIZES[LABEL_SIZES.length - 1];
+  const room = Math.floor((ROW_HEIGHT - LABEL_BOTTOM_MARGIN) / (size + 1)) - 1;
+  const nameLines = wrapLabelText(text, font, size, width).slice(0, room);
+  let last = nameLines[room - 1] ?? '';
+  if (nameLines.length === room && wrapLabelText(text, font, size, width).length > room) {
+    while (last.length > 1 && font.widthOfTextAtSize(`${last}...`, size) > width) {
+      last = last.slice(0, -1);
+    }
+    nameLines[room - 1] = `${last}...`;
+  }
+  // A date wider than the cell at the smallest type loses its year rather than overrun the grid.
+  const dateFits = font.widthOfTextAtSize(dateLine, size) <= width;
+  return { size, lines: [...nameLines, dateFits ? dateLine : dateLine.replace(/\/\d+$/, '')] };
+}
+
+function drawRowLabel(page: PDFPage, font: PDFFont, trial: PremiumTrial, rowTop: number) {
+  const { size, lines } = layoutRowLabel(trial.name, shortDateLine(trial), font);
+  lines.forEach((line, i) => {
     page.drawText(line, {
       x: LABEL_LEFT + 2,
-      y: PAGE_HEIGHT - rowTop - 8 - i * lineHeight,
+      y: PAGE_HEIGHT - rowTop - 8 - i * (size + 1),
       size,
       font,
       color: grayscale(0),

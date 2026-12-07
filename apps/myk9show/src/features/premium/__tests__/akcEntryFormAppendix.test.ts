@@ -5,7 +5,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium, PremiumStyle } from '../../../types/premium-types';
 import { STYLE_TOKENS } from '../pdf/pdfStyles';
 import { ENTRY_GRID_ROWS } from '@/features/organization-forms/akcScentWorkEntryForm';
-import { akcEntryFormTrials, wrapLabelText } from '../akcEntryFormFill';
+import { akcEntryFormTrials, layoutRowLabel, wrapLabelText } from '../akcEntryFormFill';
 
 const toBlobMock = vi.fn();
 vi.mock('@react-pdf/renderer', () => ({
@@ -208,6 +208,34 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
       'Supercalifragilistic'
     );
   });
+
+  it('fits every trial name and date inside the row label cell', async () => {
+    const font = await (await PDFDocument.create()).embedFont('Helvetica');
+    const names = [
+      'Saturday AM',
+      'Saturday PM',
+      'Saturday Morning Novice and Advanced Scent Work Trial 1',
+      'A'.repeat(120),
+      'W'.repeat(30),
+    ];
+    for (const name of names) {
+      for (const date of ['Sat 5/8/27', 'Wed 12/30/26']) {
+        const { size, lines } = layoutRowLabel(name, date, font);
+        expect(lines.length * (size + 1)).toBeLessThanOrEqual(33);
+        for (const line of lines) {
+          expect(font.widthOfTextAtSize(line, size)).toBeLessThanOrEqual(34);
+        }
+      }
+    }
+    // A name that fits is never cut, so two trials on one day stay apart.
+    expect(layoutRowLabel('Saturday AM', 'Sat 5/8/27', font).lines.join(' ')).toContain(
+      'Saturday AM'
+    );
+    expect(layoutRowLabel('Saturday PM', 'Sat 5/8/27', font).lines.join(' ')).toContain(
+      'Saturday PM'
+    );
+  });
+
   it('puts the premium first and the entry form last', async () => {
     const premium = await PDFDocument.create();
     for (let i = 0; i < PREMIUM_PAGES; i++) premium.addPage([500 + i, 700]);

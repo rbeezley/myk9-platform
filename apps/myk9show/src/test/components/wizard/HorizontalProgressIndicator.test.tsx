@@ -214,3 +214,31 @@ describe('HorizontalProgressIndicator — one row of single-line titles', () => 
     });
   });
 });
+
+describe('HorizontalProgressIndicator stepping back (MYK9-2861)', () => {
+  const indicator = (currentStep: number) => (
+    <HorizontalProgressIndicator steps={STEPS} currentStep={currentStep} completedSteps={[0, 1]} />
+  );
+
+  it('moves the current marker, ring and counter back with the step', () => {
+    const { rerender } = render(indicator(2));
+    expect(screen.getByRole('button', { name: 'Classes (current)' })).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
+    expect(screen.getByTestId('wizard-step-circle-2')).toHaveClass('ring-2');
+
+    rerender(indicator(0));
+    expect(screen.getByRole('button', { name: 'Show Details (current)' })).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(screen.getByRole('button', { name: 'Classes' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
+    // The revisited step is a done step: it keeps its check AND now carries the ring.
+    expect(screen.getByTestId('wizard-step-circle-0')).toHaveClass('ring-2');
+    expect(screen.getByTestId('wizard-step-circle-0').querySelector('svg')).not.toBeNull();
+    expect(screen.getByTestId('wizard-step-circle-2')).not.toHaveClass('ring-2');
+  });
+});

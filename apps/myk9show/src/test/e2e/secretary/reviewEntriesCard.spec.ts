@@ -187,6 +187,7 @@ test.describe('Needs attention: Review entries card', () => {
       .toEqual(PAID_FORM_ENTRIES.map(() => 'waitlisted'));
 
     await undo.click();
+    await expect(undo).toBeHidden();
     await expect
       .poll(() => statusesOf(admin, PAID_FORM_ENTRIES), { timeout: 15_000 })
       .toEqual(PAID_FORM_ENTRIES.map(() => WAITING));

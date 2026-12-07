@@ -75,10 +75,14 @@ export async function handleTransferError(
     `<p>Transfer of ${formatDollars(amountCents)} for <strong>${escapeHtml(show.name)}</strong> failed:</p>
        <pre>${escapeHtml(reason)}</pre>
        ${payoutRetryNote(benign ? 'balance_delay' : 'transfer_failed', deps.brakeOn)}`,
-    {
-      dedupeKey: benign
-        ? `payout-insufficient-balance-${show.id}`
-        : `payout-transfer-failed-${show.id}`,
-    }
+    benign
+      ? { dedupeKey: `payout-insufficient-balance-${show.id}` }
+      : // MYK9-1960: a real failure pages the phones; the benign balance delay does not.
+        {
+          dedupeKey: `payout-transfer-failed-${show.id}`,
+          urgent: true,
+          pageKind: 'payout_failed',
+          pageShowId: show.id,
+        }
   );
 }

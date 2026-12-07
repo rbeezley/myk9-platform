@@ -33,7 +33,14 @@ describe('a show whose last attempt failed is checked with Stripe first', () => 
     expect(world.alertAdmin).toHaveBeenCalledWith(
       'Payout reconciled with Stripe: Fall Trial',
       expect.stringContaining('tr_lost'),
-      { dedupeKey: 'payout-reconciled-show-1', severity: 'warn' }
+      // MYK9-1960: Stripe's amount differs from the record's, so the phones are paged.
+      {
+        dedupeKey: 'payout-reconciled-show-1',
+        severity: 'warn',
+        urgent: true,
+        pageKind: 'money_mismatch',
+        pageShowId: 'show-1',
+      }
     );
     expect(world.summary.reconciled).toBe(1);
     expect(world.summary.completed).toBe(0);
@@ -116,6 +123,25 @@ describe('a payout stuck in processing stays blocked until Stripe answers', () =
     expect(world.alertAdmin).toHaveBeenCalledWith(
       'Payout reconciled with Stripe: Fall Trial',
       expect.stringContaining('tr_lost'),
+      // MYK9-1960: Stripe's amount differs from the record's, so the phones are paged.
+      {
+        dedupeKey: 'payout-reconciled-show-1',
+        severity: 'warn',
+        urgent: true,
+        pageKind: 'money_mismatch',
+        pageShowId: 'show-1',
+      }
+    );
+  });
+
+  it('a transfer that matches the record is reconciled by email only, no page (MYK9-1960)', async () => {
+    const matching = [{ ...stale[0], amount_cents: LOST.amount }];
+    const world = run({ staleRows: matching, transfers: [LOST], amounts: [0] });
+    await world.recoverStale();
+    expect(world.summary.reconciled).toBe(1);
+    expect(world.alertAdmin).toHaveBeenCalledWith(
+      'Payout reconciled with Stripe: Fall Trial',
+      expect.stringContaining('tr_lost'),
       { dedupeKey: 'payout-reconciled-show-1', severity: 'warn' }
     );
   });
@@ -157,7 +183,13 @@ describe('the pre-send Stripe check records what Stripe sent', () => {
     expect(world.alertAdmin).toHaveBeenCalledWith(
       'Reconciled payout amount mismatch: Fall Trial',
       expect.any(String),
-      { dedupeKey: 'payout-reconcile-mismatch-show-1' }
+      // MYK9-1960: Stripe and the record disagree, so the phones are paged.
+      {
+        dedupeKey: 'payout-reconcile-mismatch-show-1',
+        urgent: true,
+        pageKind: 'money_mismatch',
+        pageShowId: 'show-1',
+      }
     );
     expect(world.summary.completed).toBe(1);
   });

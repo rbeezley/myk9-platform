@@ -4,7 +4,7 @@
 // Money-safety: this run reads Stripe and the money tables. It writes only its own result
 // (record_stripe_reconciliation_result) and one operator alert per difference. It creates no
 // refund, transfer or payout and corrects nothing: a person reads the alert and decides.
-import type { InsertOutcome } from '../_shared/alertAdminCore.ts';
+import type { AlertPageOptions, InsertOutcome } from '../_shared/alertAdminCore.ts';
 import { compareLedgers } from './compare.ts';
 import { differenceAlert, runFailureAlert } from './reconcileAlerts.ts';
 import type { AppStore } from './appStore.ts';
@@ -49,7 +49,7 @@ export type ReconcileAlert = (
     dedupeKey: string;
     skipEmailOnDuplicate: true;
     detail: Record<string, unknown>;
-  }
+  } & AlertPageOptions
 ) => Promise<{ insertOutcome: InsertOutcome }>;
 
 export interface ReconcileDeps {
@@ -179,23 +179,23 @@ async function gather(
 }
 
 /**
- * Raise one alert. True when its operator_alerts row is saved: inserted, or a dedupe hit
- * on the open row from an earlier night. alertAdmin never throws; it reports a failed
- * insert as insertOutcome 'insert_failed'.
+ * Raise one alert. 'inserted' or 'deduped' (a hit on the open row from an earlier night)
+ * mean its operator_alerts row is saved; null means it is not. alertAdmin never throws;
+ * it reports a failed insert as insertOutcome 'insert_failed'.
  */
 async function raise(
   alert: ReconcileAlert,
   logger: Pick<Console, 'error'>,
   ...args: Parameters<ReconcileAlert>
-): Promise<boolean> {
+): Promise<'inserted' | 'deduped' | null> {
   try {
     const { insertOutcome } = await alert(...args);
-    if (insertOutcome !== 'insert_failed') return true;
+    if (insertOutcome !== 'insert_failed') return insertOutcome;
     logger.error('Stripe reconciliation alert not saved:', args[2].dedupeKey);
   } catch (error) {
     logger.error('Stripe reconciliation alert threw:', args[2].dedupeKey, message(error));
   }
-  return false;
+  return null;
 }
 
 /** Run one night and store its result. Never throws; a failure is a `fail` result. */
@@ -233,15 +233,22 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
     });
     const outcome = compareLedgers({ ...gathered, cutoverAt });
 
+    // MYK9-1960: a night with new differences pages the phones once. Each difference is
+    // marked urgent until one is newly stored; the rest are email and board only, so a
+    // first night with many differences does not buzz once per row.
+    let paged = false;
     for (const difference of outcome.differences) {
       const { subject, html, dedupeKey, detail } = differenceAlert(difference, deps.mode);
-      const saved = await raise(deps.alert, logger, subject, html, {
+      const base = {
         source: ALERT_SOURCE,
-        severity: 'error',
+        severity: 'error' as const,
         dedupeKey,
-        skipEmailOnDuplicate: true,
+        skipEmailOnDuplicate: true as const,
         detail,
-      });
+      };
+      const page = paged ? {} : { urgent: true as const, pageKind: 'money_mismatch' as const };
+      const saved = await raise(deps.alert, logger, subject, html, { ...base, ...page });
+      if (saved === 'inserted') paged = true;
       if (!saved) alertsNotSaved++;
     }
     result = {

@@ -244,22 +244,22 @@ describe('AccountPage', () => {
     );
   });
 
-  // MYK9-1237: one combined card, first on the page, request above roles.
-  it('puts the combined access and roles card first, request before roles', () => {
+  // MYK9-1237 / MYK9-2868: one combined card, last on the page, request above roles.
+  it('puts the combined access and roles card last, request before roles', () => {
     render();
     const title = screen.getByText('Additional Access Request');
     expect(screen.queryByText('Need additional access?')).not.toBeInTheDocument();
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-    expect(follows(title, screen.getByText('Profile photo'))).toBe(true);
-    expect(follows(title, screen.getByText('Personal information'))).toBe(true);
+    expect(follows(screen.getByText('Profile photo'), title)).toBe(true);
+    expect(follows(screen.getByText('Personal information'), title)).toBe(true);
 
     const link = screen.getByRole('link', { name: 'Request additional access' });
     const rolesHeading = screen.getByText('Your roles');
     expect(follows(title, link)).toBe(true);
     expect(follows(link, rolesHeading)).toBe(true);
-    expect(follows(rolesHeading, screen.getByText('Profile photo'))).toBe(true);
+    expect(follows(screen.getByText('Profile photo'), rolesHeading)).toBe(true);
     // Same card: the title and the roles heading share one card container.
     const card = screen.getByTestId('account-access-roles-card');
     expect(card).toContainElement(title);

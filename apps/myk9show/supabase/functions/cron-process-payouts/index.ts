@@ -83,11 +83,19 @@ function clubNoticeDeps(clubId: string, contactEmail: string | null | undefined)
 // staying insufficient for days) updates nothing on re-runs instead of
 // inserting a fresh unresolved row every day.
 function alertAdmin(subject: string, html: string, opts: PayoutAlertOptions = {}) {
-  return sharedAlertAdmin(subject, html, {
+  const base = {
     source: 'cron-process-payouts',
     dedupeKey: opts.dedupeKey,
     severity: opts.severity,
-  });
+  };
+  // MYK9-1960: an urgent alert keeps its page fields, so the trigger pages the phones.
+  return sharedAlertAdmin(
+    subject,
+    html,
+    opts.urgent
+      ? { ...base, urgent: true, pageKind: opts.pageKind, pageShowId: opts.pageShowId }
+      : base
+  );
 }
 
 // Constant-time secret check: hash both sides so the comparison cost is

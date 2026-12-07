@@ -2,6 +2,9 @@
 // site admin's approval raises its one operator alert once a day through the
 // shared alertAdmin, until it is approved or held.
 //
+// - Paged too (MYK9-1960): the alert is urgent with page_kind 'payout_waiting', and
+//   the refresh re-arms its page, so each day's reminder buzzes every site admin's
+//   phone once, worded as a reminder, with no 30-minute "still open" follow-up.
 // - One alert per payout: source 'cron-process-payouts', dedupe key
 //   'payout-awaiting-approval-<payout id>'. A database trigger refreshes the
 //   open alert instead of adding a second one, and resolves it whenever the
@@ -27,7 +30,11 @@
 // Free of Deno and database imports; approvalReminderStore.ts is the database side.
 
 import { escapeHtml, formatDollars } from '../_shared/clubMoneyEmails.ts';
-import { alertWasEmailed, type RunAlertAdminResult } from '../_shared/alertAdminCore.ts';
+import {
+  alertWasEmailed,
+  type AlertPageOptions,
+  type RunAlertAdminResult,
+} from '../_shared/alertAdminCore.ts';
 
 /** Under a day, so a nightly run that starts a little earlier than yesterday's
  * still reminds; over half a day, so a manual re-run the same day does not. */
@@ -60,7 +67,7 @@ export type ReminderAlertResult = RunAlertAdminResult;
 export type ReminderAlert = (
   subject: string,
   html: string,
-  opts: { dedupeKey: string; severity: 'warn' | 'error' }
+  opts: { dedupeKey: string; severity: 'warn' | 'error' } & AlertPageOptions
 ) => Promise<ReminderAlertResult>;
 
 export type ReminderClaim = 'claimed' | 'gone' | 'error';
@@ -158,9 +165,14 @@ export async function remindAwaitingApprovals(
         continue;
       }
       const { subject, html } = awaitingApprovalAlert(payout, deps.siteUrl);
+      // MYK9-1960: each day's reminder also pages the phones once (the MYK9-1960
+      // migration re-arms the open alert's page when this insert refreshes it).
       const result = await deps.alertAdmin(subject, html, {
         dedupeKey: awaitingApprovalDedupeKey(payout.id),
         severity: 'warn',
+        urgent: true,
+        pageKind: 'payout_waiting',
+        pageShowId: payout.showId,
       });
       // Approved or held between the claim and the alert: the trigger stored the
       // alert already resolved and no email went out. Nothing to send or retry,

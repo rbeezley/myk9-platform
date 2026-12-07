@@ -162,6 +162,16 @@ describe('remindAwaitingApprovals: once a day', () => {
       severity: 'warn',
     });
   });
+
+  it("pages the reminder to the phones as payout_waiting, with the payout's show (MYK9-1960)", async () => {
+    const w = world([payout(7)]);
+    await remindAwaitingApprovals(w.deps, NOW);
+    expect(w.alerts[0]).toMatchObject({
+      urgent: true,
+      pageKind: 'payout_waiting',
+      pageShowId: payout(7).showId,
+    });
+  });
 });
 
 describe('remindAwaitingApprovals: bounded batches', () => {

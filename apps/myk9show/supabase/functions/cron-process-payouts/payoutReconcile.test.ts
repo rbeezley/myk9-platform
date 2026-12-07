@@ -157,7 +157,13 @@ describe('the pre-send Stripe check records what Stripe sent', () => {
     expect(world.alertAdmin).toHaveBeenCalledWith(
       'Reconciled payout amount mismatch: Fall Trial',
       expect.any(String),
-      { dedupeKey: 'payout-reconcile-mismatch-show-1' }
+      // MYK9-1960: Stripe and the record disagree, so the phones are paged.
+      {
+        dedupeKey: 'payout-reconcile-mismatch-show-1',
+        urgent: true,
+        pageKind: 'money_mismatch',
+        pageShowId: 'show-1',
+      }
     );
     expect(world.summary.completed).toBe(1);
   });

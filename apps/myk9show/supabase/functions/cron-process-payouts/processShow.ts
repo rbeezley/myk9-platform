@@ -399,7 +399,13 @@ async function payShow(
            <p>Most likely a refund landed after the original transfer was sent. If the
            club was overpaid, recover the difference with a transfer reversal from the
            Stripe dashboard (Connect → Transfers → ${priorTransfer.id} → Reverse).</p>`,
-          { dedupeKey: `payout-reconcile-mismatch-${show.id}` }
+          {
+            dedupeKey: `payout-reconcile-mismatch-${show.id}`,
+            // MYK9-1960: Stripe and the app's record disagree; page the phones.
+            urgent: true,
+            pageKind: 'money_mismatch',
+            pageShowId: show.id,
+          }
         );
       }
       return;

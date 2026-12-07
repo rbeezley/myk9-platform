@@ -13,7 +13,13 @@ export interface RunOutInClass {
 export interface OpenSpotInClass {
   classId: string;
   className: string;
+  /** The class's trial, so the card can say which one (MYK9-2834). */
+  trialId: string | null;
   nextDogName: string | null;
+  /** The waiting row the offer goes to (MYK9-2834); null when no dog is in line. */
+  nextEntryId: string | null;
+  /** How that dog joined: a mail-in dog gets no payment link. */
+  nextJoinedVia: 'online' | 'mail_in' | null;
 }
 
 /**
@@ -60,9 +66,12 @@ export function summarizeWaitlistWaiting(input: {
       ? spots.rows.map(row => ({
           classId: row.classId,
           className: row.className,
+          trialId: row.trialId,
           nextDogName: row.nextInLine
             ? (input.dogNameById?.get(row.nextInLine.dogId) ?? null)
             : null,
+          nextEntryId: row.nextInLine?.id ?? null,
+          nextJoinedVia: row.nextInLine?.joinedVia ?? null,
         }))
       : [];
   return {

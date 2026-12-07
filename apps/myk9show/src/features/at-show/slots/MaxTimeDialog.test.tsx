@@ -19,6 +19,7 @@ vi.mock('@/services/replication', () => ({
     updateClass,
     get: getClass,
     getClassById: getClass,
+    saveLocalTimeLimitRule: vi.fn().mockResolvedValue(true),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

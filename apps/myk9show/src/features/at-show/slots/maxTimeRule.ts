@@ -4,8 +4,9 @@
  * and an out-of-range time applied offline would time the dogs until then.
  *
  * Works offline from the rule cached on the class at sync -- but only while that
- * rule is for the class's CURRENT element and level. Otherwise it asks the server,
- * and refuses rather than guesses when offline or when the lookup fails.
+ * rule is for the class's CURRENT element and level. Otherwise it asks the server (and saves
+ * the answer on the class, MYK9-2866), and refuses rather than guesses when offline or when
+ * the lookup fails.
  */
 import { useEffect, useState } from 'react';
 import { replicatedClassesTable } from '@/services/replication';
@@ -54,7 +55,11 @@ export async function maxTimeRangeForClass(classId: string): Promise<MaxTimeRang
     },
   ]).catch(() => null);
   const rule = rules?.get(classId);
-  return rule ? describe(rule) : 'lookup-failed';
+  if (!rule) return 'lookup-failed';
+  // MYK9-2866: keep what the lookup found, so scoring and displays use it without a sync. Best
+  // effort: a failed save must never turn a successful lookup into a refusal.
+  await replicatedClassesTable.saveLocalTimeLimitRule(classId, rule).catch(() => false);
+  return describe(rule);
 }
 
 /**

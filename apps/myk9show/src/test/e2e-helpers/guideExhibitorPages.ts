@@ -6,13 +6,13 @@
  * /exhibitor/entries, Profile, Account and Preferences to /account, and Browse shows to /shows.
  * Support is not listed: without a ticket the seed does not have, it shows "Ticket not found".
  */
-export interface ExhibitorPage {
+export interface WalkedPage {
   path: string;
   /** Text the page must show. */
   expects: RegExp;
 }
 
-export const EXHIBITOR_PAGES: readonly ExhibitorPage[] = [
+export const EXHIBITOR_PAGES: readonly WalkedPage[] = [
   { path: '/exhibitor/entries', expects: /entry fees due|class entries/i },
   { path: '/exhibitor/payments', expects: /^Current balances and online entry payments/i },
   { path: '/account', expects: /^Profile photo$/i },
@@ -29,11 +29,7 @@ export const EXHIBITOR_PAGES: readonly ExhibitorPage[] = [
 const BROKEN = /not found|something went wrong|access denied|not authorized|sign in to continue/i;
 
 /** True when the page is the one asked for, shows its text, and shows no error text. */
-export function pageOpened(
-  page: ExhibitorPage,
-  finalPath: string,
-  lines: readonly string[]
-): boolean {
+export function pageOpened(page: WalkedPage, finalPath: string, lines: readonly string[]): boolean {
   if (finalPath !== page.path) return false;
   if (lines.some(line => BROKEN.test(line))) return false;
   return lines.some(line => page.expects.test(line.trim()));

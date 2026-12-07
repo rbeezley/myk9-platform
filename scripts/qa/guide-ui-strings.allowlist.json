@@ -149,5 +149,11 @@
     "A tie is shown as a tie",
     "High Combined Division appears in the same report"
   ],
-  "knownDrift": []
+  "knownDrift": [],
+  "unwalkedBaseline": {
+    "docs/user-guides/club-admin-guide.md": 152,
+    "docs/user-guides/exhibitor-guide.md": 147,
+    "docs/user-guides/judge-steward-quickstart.md": 73,
+    "docs/user-guides/secretary-guide.md": 354
+  }
 }

@@ -65,18 +65,24 @@ vi.mock('@/store/showStore', () => ({
     shows: [{ id: SHOW, name: 'Test Show', organization: null, startDate: '2026-12-01' }],
   }),
 }));
-vi.mock('@/store/cartStore', () => ({
-  useCartItems: () => [],
-  useCartStore: (selector: (s: unknown) => unknown) =>
-    selector({
-      cart: null,
-      isLoading: false,
-      clearCart: vi.fn(),
-      ensureCart: vi.fn(),
-      addItem: vi.fn(),
-      abandonCart: vi.fn(),
+vi.mock('@/store/cartStore', () => {
+  const store = {
+    cart: null,
+    isLoading: false,
+    clearCart: vi.fn(),
+    // No held cart to open: an untick has no cart rows to take off (MYK9-2862).
+    ensureCart: vi.fn(async () => ({ kind: 'failed', error: 'no cart in this test' })),
+    addItem: vi.fn(),
+    removeItem: vi.fn(),
+    abandonCart: vi.fn(),
+  };
+  return {
+    useCartItems: () => [],
+    useCartStore: Object.assign((selector: (s: unknown) => unknown) => selector(store), {
+      getState: () => store,
     }),
-}));
+  };
+});
 vi.mock('@/hooks/useEntryWindowTimezone', () => ({
   useEntryWindowTimezone: () => ({
     timeZone: 'America/New_York',

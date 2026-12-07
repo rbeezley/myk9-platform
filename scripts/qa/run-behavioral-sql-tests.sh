@@ -336,6 +336,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
   "$TEST_DIR/myk9_2633_send_functions_show_rule_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_switch_test.sql"
+  "$TEST_DIR/myk9_2598_premium_included_on_test.sql"
   "$TEST_DIR/myk9_2786_entry_is_finished_test.sql"
   "$TEST_DIR/myk9_2333_volunteer_rows_same_show_test.sql"
   "$TEST_DIR/myk9_2845_payout_run_record_test.sql"

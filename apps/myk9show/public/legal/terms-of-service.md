@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last Updated: August 16, 2026**
+**Last Updated: December 3, 2026**
 
 These Terms of Service ("Terms") constitute a legally binding agreement between you ("User," "you," or "your") and RyKris LLC, an Oklahoma limited liability company ("RyKris," "Company," "we," "us," or "our"), governing your access to and use of the myK9 platform, including the myK9Show web application, the built-in Ringside experience, and all related services, features, and content (collectively, the "Service").
 
@@ -78,7 +78,9 @@ RyKris charges a convenience fee on competition entries processed through the Se
 
 ### 4.3 Subscriptions
 
-Certain premium features of the Service may require a paid subscription. By purchasing a subscription, you agree to the following:
+Premium features of the Service are currently included with every account at no charge. No subscription is offered or required, and you will not be billed for them. We will give you notice before any paid subscription is introduced.
+
+If we introduce a paid subscription in the future, by purchasing it you agree to the following:
 
 - **Recurring Billing:** Subscriptions automatically renew at the end of each billing period (monthly or annually, as selected) unless you cancel before the renewal date.
 - **Price Changes:** We may change subscription prices at any time. Price changes take effect at the start of your next billing period. We will provide reasonable advance notice of price changes.
@@ -91,7 +93,7 @@ All payments are processed through Stripe, Inc. ("Stripe"), our third-party paym
 ### 4.5 Refunds
 
 - **Entry Fees:** Refund policies for competition entries are set by the event organizer. RyKris is not responsible for refund decisions made by event organizers. The convenience fee charged by RyKris is non-refundable.
-- **Subscriptions:** Subscription fees are non-refundable except as required by applicable law.
+- **Subscriptions:** Premium features are currently included with every account at no charge, so there are no subscription fees to refund. We will give you notice before any paid subscription is introduced. If one is, its fees will be non-refundable except as required by applicable law.
 
 ### 4.6 Taxes
 

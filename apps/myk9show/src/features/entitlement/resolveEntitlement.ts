@@ -1,13 +1,18 @@
 // Pure resolver: sanitized server entitlement context -> EffectiveEntitlement.
 //
 // Precedence (design.md Decision 6): active paid Premium > active founding /
-// complimentary grant > free. 'scheduled' grants are NOT premium. Ended
+// complimentary grant > included (the `premium_included` switch, MYK9-2598) >
+// expired / free. 'scheduled' grants are NOT premium. Ended
 // sources (paid past its expiry, or a grant that is expired/revoked/
 // superseded) produce status 'expired' with the most relevant end date when
 // no other source is active.
 
 import type { OwnEntitlementContext } from '@/services/database/entitlement/types';
-import type { AnalyticsTrialState, EffectiveEntitlement } from './types';
+import type {
+  AnalyticsTrialState,
+  EffectiveEntitlement,
+  EffectiveEntitlementIncluded,
+} from './types';
 import { TRIAL_SHOW_LIMIT } from './types';
 
 type ActiveGrantSource = 'founding' | 'complimentary';
@@ -15,6 +20,11 @@ type ActiveGrantSource = 'founding' | 'complimentary';
 export interface ResolveEntitlementOptions {
   /** Cache's short maximum-stale interval, in ms. */
   maxStaleMs: number;
+  /**
+   * The site-wide `platform_settings.premium_included` switch (MYK9-2598).
+   * Absent or false is today's paid behaviour.
+   */
+  premiumIncluded?: boolean;
 }
 
 /** Grant statuses that mean the grant is over (as opposed to active or not-yet-started). */
@@ -31,6 +41,35 @@ function resolveAnalyticsTrial(
     status: scoredShowCount <= TRIAL_SHOW_LIMIT ? 'active' : 'used',
     scoredShowCount,
     showLimit: TRIAL_SHOW_LIMIT,
+  };
+}
+
+/**
+ * The 'included' result. Exported so `useEntitlement` can build it when the
+ * switch is known to be on but the account's own context cannot be read
+ * (offline at a show): the switch alone decides it, and the server still
+ * decides every write.
+ */
+export function includedEntitlement(input: {
+  evaluatedAt: string;
+  maxStaleMs: number;
+  scoredShowCount: number | null;
+  foundingGrant: { endsAt: string } | null;
+}): EffectiveEntitlementIncluded {
+  return {
+    tier: 'premium',
+    status: 'active',
+    source: 'included',
+    endsAt: null,
+    evaluatedAt: input.evaluatedAt,
+    trustedUntil: new Date(Date.parse(input.evaluatedAt) + input.maxStaleMs).toISOString(),
+    canManageBilling: false,
+    analyticsTrial: {
+      status: 'unavailable',
+      scoredShowCount: input.scoredShowCount,
+      showLimit: TRIAL_SHOW_LIMIT,
+    },
+    foundingGrant: input.foundingGrant,
   };
 }
 
@@ -99,6 +138,17 @@ export function resolveEntitlement(
       analyticsTrial: resolveAnalyticsTrial(context.scored_show_count, 'premium'),
       foundingGrant,
     };
+  }
+
+  // The switch outranks expired and free: an ended grant is not "expired"
+  // while every account has Premium.
+  if (opts.premiumIncluded) {
+    return includedEntitlement({
+      evaluatedAt,
+      maxStaleMs: opts.maxStaleMs,
+      scoredShowCount: context.scored_show_count,
+      foundingGrant,
+    });
   }
 
   // No account source is currently active (a 'scheduled' grant does not count).

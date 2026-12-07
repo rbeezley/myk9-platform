@@ -26,6 +26,8 @@ vi.mock('@/features/entitlement/useEntitlement', () => ({
       entitlementHolder.isTrusted && entitlementHolder.effective?.tier === 'premium',
     isLoading: entitlementHolder.isLoading,
     isError: entitlementHolder.isError,
+    // Paid mode, known (MYK9-2598): an unknown switch shows no trial.
+    premiumIncluded: false,
     refetch: vi.fn(),
   }),
 }));

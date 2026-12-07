@@ -300,6 +300,13 @@ admin "recent generations" panel to seed defaults from a prior premium.
 "Premium" in this context means the printable show prospectus, not a
 billing tier.
 
+**Exhibitor Premium**
+The exhibitor billing tier (title tracking, statistics, health records,
+training journal, pedigree, manual results). While the site-wide switch
+`platform_settings.premium_included` is on, every account has it at no
+charge and nothing can be bought; off, it is a paid subscription or a
+grant. Not the printable prospectus above.
+
 **Manual Result**
 A competition result entered manually by a Dog's owner — distinct from
 in-system Show results, which are recorded automatically as part of the

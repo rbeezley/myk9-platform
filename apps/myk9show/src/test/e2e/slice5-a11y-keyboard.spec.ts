@@ -4,15 +4,15 @@
  *
  * READ-ONLY. Signs in, scans, and tabs. Submits nothing.
  *
- * Entitlement prerequisite: the seeded exhibitor holds an ACTIVE complimentary
- * grant on staging (2026-07-25 → 2026-10-23, issued via
- * admin_grant_entitlement). Without it the Premium record forms never render
- * and this suite reports them "clean" without having scanned anything — gated
- * UI hides its defects from a scanner exactly as it hides them from a user.
- * That is not hypothetical: the free-tier run passed Dog Details while three
- * `aria-prohibited-attr` nodes sat unscanned in the gated Title Progress pips.
- * When the grant lapses, renew it or these tests will fail at the trigger
- * assertion rather than silently degrade.
+ * Entitlement prerequisite: Premium must be open for the seeded exhibitor, or
+ * the Premium record forms never render and this suite reports them "clean"
+ * without having scanned anything — gated UI hides its defects from a scanner
+ * exactly as it hides them from a user. That is not hypothetical: the free-tier
+ * run passed Dog Details while three `aria-prohibited-attr` nodes sat unscanned
+ * in the gated Title Progress pips. MYK9-2598: while
+ * `platform_settings.premium_included` is on, every account has Premium with no
+ * grant, so the forms render for the plain demo exhibitor. If the switch is ever
+ * off, these tests fail at the trigger assertion rather than silently degrade.
  *
  * Run pinned to its own port — `reuseExistingServer` will otherwise attach to
  * another worktree's dev server on 5173 and scan that branch's markup:
@@ -64,8 +64,19 @@ const SURFACES = [
     ready: /Add (Sire|Dam)/,
   },
   { name: 'My Payments', path: '/exhibitor/payments', ready: /Amount due|paid up/ },
-  { name: 'Subscription', path: '/subscription', ready: /free plan|Premium/ },
-  { name: 'Pricing', path: '/pricing-page', ready: /Subscribe Now|You have/ },
+  // MYK9-2598: /subscription renders (no redirect) and says Premium is included;
+  // /pricing-page hands off to Fees. Scan where the exhibitor actually lands.
+  {
+    name: 'Subscription (Premium included)',
+    path: '/subscription',
+    ready: /Premium is included with your account/,
+  },
+  {
+    name: 'Pricing (lands on Fees)',
+    path: '/pricing-page',
+    landsOn: /\/fees(?:[?#]|$)/,
+    ready: /How our fees work/,
+  },
 ] as const;
 
 /**
@@ -73,11 +84,19 @@ const SURFACES = [
  * this a slow data request lets axe scan a skeleton — and a skeleton has no
  * violations, so the scan reports clean while proving nothing.
  */
-async function waitForSurface(page: Page, ready: RegExp, label: string) {
+async function waitForSurface(
+  page: Page,
+  surface: { name: string; ready: RegExp; landsOn?: RegExp }
+) {
+  if (surface.landsOn) {
+    await expect(page, `${surface.name}: did not hand off`).toHaveURL(surface.landsOn, {
+      timeout: 25000,
+    });
+  }
   await expect(
     page.locator('body'),
-    `${label}: surface content never rendered — scan would have hit a skeleton`
-  ).toHaveText(ready, { timeout: 25000 });
+    `${surface.name}: surface content never rendered — scan would have hit a skeleton`
+  ).toHaveText(surface.ready, { timeout: 25000 });
 }
 
 async function waitForAppShell(page: Page) {
@@ -143,7 +162,7 @@ test.describe('Slice 5: accessibility', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(surface.path);
       await waitForAppShell(page);
-      await waitForSurface(page, surface.ready, surface.name);
+      await waitForSurface(page, surface);
       await assertNoBlockingViolations(page, surface.name);
     });
   }
@@ -170,9 +189,9 @@ test.describe('Slice 5: accessibility', () => {
   });
 
   /**
-   * The Premium record forms, scanned OPEN. These are gated, so they are
-   * invisible to a free-tier scan — the seeded account holds an active
-   * complimentary grant precisely so they render. Scoped to the dialog itself:
+   * The Premium record forms, scanned OPEN. They render for every account while
+   * Premium is included (MYK9-2598), and would be invisible to a scan if the
+   * gate were closed. Scoped to the dialog itself:
    * the page behind it is covered by the Dog Details case above, and a dialog
    * aria-hides that page, which would otherwise report the backdrop's Base UI
    * focus guards rather than anything about the form.
@@ -495,7 +514,7 @@ test.describe('Slice 5: keyboard-only walkthrough', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(surface.path);
       await waitForAppShell(page);
-      await waitForSurface(page, surface.ready, surface.name);
+      await waitForSurface(page, surface);
 
       const stops = await walkTabOrder(page, surface.name);
 
@@ -515,7 +534,7 @@ test.describe('Slice 5: keyboard-only walkthrough', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/exhibitor/payments');
     await waitForAppShell(page);
-    await waitForSurface(page, /Amount due|paid up/, 'My Payments (390px)');
+    await waitForSurface(page, { name: 'My Payments (390px)', ready: /Amount due|paid up/ });
 
     const stops = await walkTabOrder(page, 'My Payments (390px)');
     expect(stops, `My Payments (390px) exposed only ${stops} keyboard stops`).toBeGreaterThan(3);

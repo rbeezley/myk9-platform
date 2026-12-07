@@ -23,21 +23,28 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsTestUser } from './helpers/testUsers';
+import { expectSubscriptionSettledIncluded } from './helpers/premiumIncluded';
 
 const SEED_DOG_ID = 'dededede-0000-0000-0000-000000000041';
 
-const STOPS = [
-  '/my-entries',
-  `/dogs/${SEED_DOG_ID}`,
-  `/dogs/${SEED_DOG_ID}?section=records&view=health`,
-  `/dogs/${SEED_DOG_ID}?section=records&view=training`,
-  `/dogs/${SEED_DOG_ID}?section=records&view=pedigree`,
-  `/dogs/${SEED_DOG_ID}?section=career&view=titles`,
-  `/dogs/${SEED_DOG_ID}?section=career&view=statistics`,
-  '/exhibitor/payments',
-  '/subscription',
-  '/pricing-page',
-] as const;
+/**
+ * MYK9-2598: while Premium is included, /pricing-page hands off to Fees and
+ * /subscription renders its own included state with no paid promotion. `landsOn`
+ * pins where a hand-off ends up, so a stale route that still renders the paid
+ * page fails here instead of passing quietly.
+ */
+const STOPS: ReadonlyArray<{ path: string; landsOn?: RegExp }> = [
+  { path: '/my-entries' },
+  { path: `/dogs/${SEED_DOG_ID}` },
+  { path: `/dogs/${SEED_DOG_ID}?section=records&view=health` },
+  { path: `/dogs/${SEED_DOG_ID}?section=records&view=training` },
+  { path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree` },
+  { path: `/dogs/${SEED_DOG_ID}?section=career&view=titles` },
+  { path: `/dogs/${SEED_DOG_ID}?section=career&view=statistics` },
+  { path: '/exhibitor/payments' },
+  { path: '/subscription' },
+  { path: '/pricing-page', landsOn: /\/fees(?:[?#]|$)/ },
+];
 
 /**
  * Noise this app emits regardless of the flow under test. Kept deliberately
@@ -78,7 +85,9 @@ test.describe('Slice 5: runtime cleanliness', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     for (const stop of STOPS) {
-      await page.goto(stop);
+      await page.goto(stop.path);
+      if (stop.landsOn) await expect(page).toHaveURL(stop.landsOn, { timeout: 20000 });
+      if (stop.path === '/subscription') await expectSubscriptionSettledIncluded(page);
       await settle(page);
     }
 

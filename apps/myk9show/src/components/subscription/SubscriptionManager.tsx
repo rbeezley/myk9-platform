@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import { products, annualPriceId } from '@/stripe-config';
 import { useEntitlement } from '@/features/entitlement/useEntitlement';
+import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 import type { EffectiveEntitlement, EntitlementSource } from '@/features/entitlement/types';
 import { BILLING_COPY } from './billingErrorCopy';
 
@@ -43,6 +44,7 @@ const SOURCE_LABEL: Record<Exclude<EntitlementSource, 'none'>, string> = {
   paid: 'Premium',
   founding: 'Founding Member Premium',
   complimentary: 'Complimentary Premium',
+  included: 'Premium',
 };
 
 /** Human wording for the real Stripe subscription status. */
@@ -57,7 +59,14 @@ export function SubscriptionManager({
   portalReturnPath = '/pricing-page',
 }: SubscriptionManagerProps = {}) {
   const { user } = useAuth();
-  const { effective, isTrusted, isLoading, isError, refetch } = useEntitlement();
+  const {
+    effective,
+    isTrusted,
+    isLoading,
+    isError,
+    refetch,
+    premiumIncluded = null,
+  } = useEntitlement();
   const [billing, setBilling] = useState<BillingDetails | null>(null);
   const [billingLoading, setBillingLoading] = useState(false);
   const [portalError, setPortalError] = useState<string | null>(null);
@@ -231,7 +240,11 @@ export function SubscriptionManager({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <SubscriptionStatus effective={trusted} />
+          <SubscriptionStatus
+            effective={trusted}
+            showPromotion={isPremiumIncludedKnownOff(premiumIncluded)}
+            switchUnknown={premiumIncluded === null}
+          />
         </CardContent>
       </Card>
 
@@ -317,8 +330,25 @@ export function SubscriptionManager({
   );
 }
 
-function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | null }) {
+// Promotion (View Plans, resubscribe) is gated on the switch alone, separately
+// from billing controls, which follow a confirmed paid subscription.
+function SubscriptionStatus({
+  effective,
+  showPromotion,
+  switchUnknown,
+}: {
+  effective: EffectiveEntitlement | null;
+  showPromotion: boolean;
+  switchUnknown: boolean;
+}) {
   if (!effective) return null;
+
+  // While the switch is unknown (no read yet, or every read failed), only an
+  // active plan (paid or granted) is certain. Free, ended and the Analytics
+  // trial banner all wait behind one neutral line.
+  if (switchUnknown && effective.status !== 'active') {
+    return <p className="text-sm text-muted-foreground">Checking your account access.</p>;
+  }
 
   if (effective.status === 'active') {
     const { source } = effective;
@@ -331,7 +361,9 @@ function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | n
           </div>
           <Badge className="bg-success/10 text-success">Active</Badge>
         </div>
-        {source === 'paid' ? (
+        {source === 'included' || effective.endsAt === null ? (
+          <p className="text-sm text-muted-foreground">Premium is included with your account.</p>
+        ) : source === 'paid' ? (
           <p className="text-sm text-muted-foreground">
             Renews {new Date(effective.endsAt).toLocaleDateString()}.
           </p>
@@ -361,9 +393,11 @@ function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | n
             ? `Your Premium access ended ${new Date(effective.endsAt).toLocaleDateString()}.`
             : 'Your Premium access has ended.'}
         </p>
-        <Button onClick={() => (window.location.href = '/pricing-page')}>
-          View plans to resubscribe
-        </Button>
+        {showPromotion && (
+          <Button onClick={() => (window.location.href = '/pricing-page')}>
+            View plans to resubscribe
+          </Button>
+        )}
       </div>
     );
   }
@@ -377,8 +411,9 @@ function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | n
         <Badge variant="outline">Free</Badge>
       </div>
       <p className="text-sm text-muted-foreground">
-        You're on the free plan. Upgrade to unlock title tracking, health records, training journal,
-        and pedigree management.
+        {showPromotion
+          ? "You're on the free plan. Upgrade to unlock title tracking, health records, training journal, and pedigree management."
+          : 'Checking your account access.'}
       </p>
       {trial.status === 'active' && (
         <div className="p-3 bg-muted rounded-lg flex items-start gap-2">
@@ -389,7 +424,9 @@ function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | n
           </p>
         </div>
       )}
-      <Button onClick={() => (window.location.href = '/pricing-page')}>View Plans</Button>
+      {showPromotion && (
+        <Button onClick={() => (window.location.href = '/pricing-page')}>View Plans</Button>
+      )}
     </div>
   );
 }

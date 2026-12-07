@@ -33,6 +33,16 @@ vi.mock('@/components/preferences/SecuritySettings', () => ({
 vi.mock('@/components/preferences/InstallAppSettings', () => ({
   InstallAppSettings: () => <div data-testid="install-settings" />,
 }));
+// Paid mode, known (MYK9-2598): Plan & billing is listed only once the switch is known off.
+vi.mock('@/hooks/useSubscriptionGate', () => ({
+  useSubscriptionGate: () => ({
+    isEarlyAdopter: false,
+    foundingUntil: null,
+    premiumIncluded: false,
+    hasPaidSubscription: false,
+    isLoading: false,
+  }),
+}));
 
 const SECTION_LABELS = [
   'Profile',

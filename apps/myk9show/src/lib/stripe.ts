@@ -28,7 +28,15 @@ export async function createCheckoutSession(priceId: string, mode: 'payment' | '
   });
 
   if (error) {
-    throw new Error(error.message || 'Failed to create checkout session');
+    // Keep the server's reason code (e.g. `premium_included`, MYK9-2598) so the
+    // Pricing page can tell "everything is included" from a failed checkout.
+    const parsed = await readEdgeFunctionError(error);
+    throw new CheckoutSessionError(
+      parsed.message ?? (error.message || 'Failed to create checkout session'),
+      parsed.status,
+      parsed.code,
+      parsed.message !== null
+    );
   }
 
   if (!data?.url) {

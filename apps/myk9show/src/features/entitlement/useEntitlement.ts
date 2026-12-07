@@ -10,7 +10,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { fetchOwnEntitlementContext } from '@/services/database/entitlement/context';
-import { resolveEntitlement } from './resolveEntitlement';
+import { includedEntitlement, resolveEntitlement } from './resolveEntitlement';
+import { usePremiumIncluded } from './usePremiumIncluded';
 import type { EffectiveEntitlement } from './types';
 
 /** Shared prefix for every account's entitlement query. */
@@ -49,11 +50,30 @@ export interface UseEntitlementResult {
   effective: EffectiveEntitlement | null;
   /** True while `effective` is within its trustedUntil boundary. */
   isTrusted: boolean;
-  /** The ONLY value that may authorize a Premium create/update. False when untrusted or absent. */
+  /**
+   * The value that opens Premium create/edit controls: a trusted Premium result,
+   * including 'included' from the switch, remembered or fresh (MYK9-2598). The
+   * server decides every save; a refused save shows the form's own error.
+   */
   canAuthorizePremium: boolean;
-  /** Neutral loading state: true only before any result (trusted or not) has ever loaded. */
+  /**
+   * Neutral loading state: true only before any result (trusted or not) has ever loaded,
+   * or, signed in, while the `premium_included` switch is unknown and the account has
+   * no Premium of its own.
+   */
   isLoading: boolean;
   isError: boolean;
+  /**
+   * True once the account's own entitlement query has returned a result. Stays
+   * false while it is pending, paused offline or failed, so a surface that
+   * must not act on a guess (an upgrade offer) can wait for a real answer.
+   */
+  accountAnswered: boolean;
+  /**
+   * The site-wide `premium_included` switch (MYK9-2598): a fresh read, else the
+   * device's remembered answer; null while unknown (a failed read is unknown).
+   */
+  premiumIncluded: boolean | null;
   refetch: () => void;
 }
 
@@ -71,6 +91,8 @@ export function useEntitlement(): UseEntitlementResult {
   // timeout, never during render). Guarantees a re-render at the boundary so
   // canAuthorizePremium flips to false even if the refetch fails.
   const [expiredBoundary, setExpiredBoundary] = useState<string | null>(null);
+  const { included: premiumIncluded, readAt: switchReadAt } = usePremiumIncluded();
+  const signedIn = !!user?.id;
 
   const query = useQuery({
     queryKey,
@@ -82,20 +104,25 @@ export function useEntitlement(): UseEntitlementResult {
   });
 
   // query.data is referentially stable across failed refetches, so this only
-  // recomputes when a new context actually lands.
-  const effective = useMemo(
+  // recomputes when a new context actually lands or the switch changes.
+  const resolved = useMemo(
     () =>
-      query.data ? resolveEntitlement(query.data, { maxStaleMs: ENTITLEMENT_MAX_STALE_MS }) : null,
-    [query.data]
+      query.data
+        ? resolveEntitlement(query.data, {
+            maxStaleMs: ENTITLEMENT_MAX_STALE_MS,
+            premiumIncluded: premiumIncluded === true,
+          })
+        : null,
+    [query.data, premiumIncluded]
   );
-  const trustedUntil = effective?.trustedUntil ?? null;
+  const trustedUntil = resolved?.trustedUntil ?? null;
 
   // Trust is a SERVER-relative interval (trustedUntil - evaluatedAt), anchored
   // to the local instant the result was received (React Query's dataUpdatedAt).
   // Never mix the server timestamp with the device clock directly: a skewed
   // client would otherwise extend or truncate trust arbitrarily.
-  const serverTrustIntervalMs = effective
-    ? Math.max(0, Date.parse(effective.trustedUntil) - Date.parse(effective.evaluatedAt))
+  const serverTrustIntervalMs = resolved
+    ? Math.max(0, Date.parse(resolved.trustedUntil) - Date.parse(resolved.evaluatedAt))
     : null;
   const localDeadlineMs =
     serverTrustIntervalMs != null && query.dataUpdatedAt > 0
@@ -138,14 +165,42 @@ export function useEntitlement(): UseEntitlementResult {
   }, [trustedUntil, localDeadlineMs, serverTrustIntervalMs, queryClient, queryKey]);
 
   const boundaryPassed = boundaryPassedNow || expiredBoundary === trustedUntil;
-  const isTrusted = !!effective && !boundaryPassed;
+  const contextTrusted = !!resolved && !boundaryPassed;
+
+  // MYK9-2598: while the switch is on, the account's own context is not needed
+  // to know it has Premium. When that read is missing or no longer trusted
+  // (offline at a show), the switch alone yields 'included', so no lock appears.
+  // The server still decides every write.
+  const scoredShowCount = query.data?.scored_show_count ?? null;
+  const includedFallback = useMemo(
+    () =>
+      signedIn && premiumIncluded === true && switchReadAt
+        ? includedEntitlement({
+            evaluatedAt: switchReadAt,
+            maxStaleMs: ENTITLEMENT_MAX_STALE_MS,
+            scoredShowCount,
+            foundingGrant: null,
+          })
+        : null,
+    [signedIn, premiumIncluded, switchReadAt, scoredShowCount]
+  );
+  // Display and controls follow the included source, remembered or fresh.
+  const effective = contextTrusted ? resolved : (includedFallback ?? resolved);
+  const isTrusted = contextTrusted || includedFallback !== null;
+  // Neutral while the switch is unknown, so no lock or upgrade copy shows
+  // before it is known to be off. An account with Premium of its own (paid or
+  // granted) does not depend on the switch, so it does not wait.
+  const ownPremium = contextTrusted && resolved?.tier === 'premium';
+  const switchPending = signedIn && premiumIncluded === null && !ownPremium;
 
   return {
     effective,
     isTrusted,
     canAuthorizePremium: isTrusted && effective?.tier === 'premium',
-    isLoading: query.isLoading,
+    isLoading: (query.isLoading && includedFallback === null) || switchPending,
     isError: query.isError,
+    accountAnswered: query.isSuccess,
+    premiumIncluded,
     refetch: () => {
       void query.refetch();
     },

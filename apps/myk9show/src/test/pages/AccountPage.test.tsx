@@ -128,7 +128,8 @@ vi.mock('@/components/subscription/SubscriptionManager', () => ({
   SubscriptionManager: () => <div data-testid="subscription-manager" />,
 }));
 vi.mock('@/hooks/useSubscriptionGate', () => ({
-  useSubscriptionGate: () => ({ isEarlyAdopter: false }),
+  // Paid mode, known (MYK9-2598): Plan & billing shows only once the switch is known off.
+  useSubscriptionGate: () => ({ isEarlyAdopter: false, premiumIncluded: false }),
 }));
 vi.mock('@/hooks/useExhibitorProfile', () => ({
   useExhibitorProfile: () => ({ profile: null }),

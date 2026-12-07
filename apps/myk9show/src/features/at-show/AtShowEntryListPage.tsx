@@ -52,6 +52,7 @@ import { createAtShowDataDependencies } from './atShowDataAdapter';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
 import { useAtShowEntryListHandlers } from './useAtShowEntryListHandlers';
 import { useMaxTimeGate } from './useMaxTimeGate';
+import { useRulebookFixedTime } from './slots/maxTimeRule';
 import { useAreaCountGate } from './useAreaCountGate';
 import { useAtShowEntryListUiState } from './useAtShowEntryListUiState';
 import { atShowLayoutSlots } from './slots/atShowLayoutSlots';
@@ -365,6 +366,7 @@ export const AtShowEntryListPage: React.FC = () => {
 
   // ── Context bag ──────────────────────────────────────────────────────────
   const canManageClasses = hasPermission('canManageClasses');
+  const rulebookFixedTime = useRulebookFixedTime(classId ? [classId] : []);
   const hasSettingsLinks = useHasClassSettingsLinks(showId);
   return (
     <>
@@ -416,7 +418,7 @@ export const AtShowEntryListPage: React.FC = () => {
             // INTENT (spike): hide org-rule max-time + class-settings options
             // for anyone who can't manage classes. A faithful org-rule pass
             // (mirroring myK9Q's hasRuleDefinedMaxTimes) lands in the UI sprint.
-            hideMaxTimeOption: !canManageClasses,
+            hideMaxTimeOption: !canManageClasses || rulebookFixedTime,
             hideSettingsOption: !canManageClasses || !hasSettingsLinks,
             // MYK9-2012: pinned inside the header's sticky block.
             // MYK9-2013: once every dog has a result, one tap marks the class complete.

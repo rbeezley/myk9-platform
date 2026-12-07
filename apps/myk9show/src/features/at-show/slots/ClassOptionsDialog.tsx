@@ -29,6 +29,7 @@ import { useLiveClasses } from '../useLiveClasses';
 import { ClassDialogShell } from './ClassDialogShell';
 import { ClassStatisticsDialog } from './ClassStatisticsDialog';
 import { classTimeDisplay } from './classRequirementsFromClass';
+import { hasRulebookFixedTime } from './maxTimeRule';
 
 type Tone = 'primary' | 'class' | 'run';
 
@@ -122,7 +123,8 @@ const ClassOptionsBody: React.FC<ClassOptionsDialogProps> = ({
   }
 
   const showRequirements = !hideRequirements && !!onRequirements;
-  const showMaxTime = !hideMaxTime && !!onSetMaxTime;
+  // A rulebook-fixed time has nothing to set; Requirements already shows it (MYK9-2858).
+  const showMaxTime = !hideMaxTime && !!onSetMaxTime && !hasRulebookFixedTime(live?.[0]);
   const showStatisticsTile = !hideStatistics && !!onStatistics;
   const showStatusTile = !hideStatus && !!onStatus;
   const showSettingsTile = !hideSettings && !!onSettings;

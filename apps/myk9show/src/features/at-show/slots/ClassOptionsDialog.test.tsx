@@ -114,6 +114,30 @@ describe('ClassOptionsDialog (MYK9-1502)', () => {
     expect(await screen.findByText('Max time 3:00')).toBeInTheDocument();
   });
 
+  it('drops Set Max Time when the rulebook fixes the time, keeps it when the judge sets it (MYK9-2858)', async () => {
+    replica.classes.set('c1', {
+      id: 'c1',
+      element: 'Interior',
+      level: 'Novice',
+      timeLimitRule: { fixed: 180, forElement: 'Interior', forLevel: 'Novice' },
+    });
+    renderDialog();
+    await waitFor(() => expect(tileNames()).toEqual(['Requirements', 'Statistics', 'Status']));
+  });
+
+  it('keeps Set Max Time for a judge-set rule and for a rule cached for another level (MYK9-2858)', async () => {
+    replica.classes.set('c1', {
+      id: 'c1',
+      element: 'Interior',
+      level: 'Excellent',
+      timeLimitRule: { fixed: 180, forElement: 'Interior', forLevel: 'Novice' },
+      timeLimitSeconds: 240,
+    });
+    renderDialog();
+    expect(await screen.findByText('Max time 4:00')).toBeInTheDocument();
+    expect(tileNames()).toContain('Set Max Time');
+  });
+
   it('says Not set when the class has no max time', async () => {
     replica.classes.set('c1', { id: 'c1' });
     renderDialog();

@@ -184,16 +184,26 @@ describe('MaxTimeDialog (MYK9-1086)', () => {
     resolveRules.mockResolvedValue(
       new Map([['class-a', { fixed: 120, forElement: 'Container', forLevel: 'Novice' }]])
     );
-    render(<MaxTimeDialog isOpen classData={classData} onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<MaxTimeDialog isOpen classData={classData} onClose={onClose} />);
 
     expect(await screen.findByText('2:00')).toBeInTheDocument();
     expect(screen.getByText(/set by the rulebook/i)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // Nothing to save (MYK9-2858): one Close button, no Save, and nothing is written.
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+    // The dialog's corner X is also named Close; the footer one is the visible text button.
+    const closes = screen.getAllByRole('button', { name: 'Close' });
+    fireEvent.click(closes[closes.length - 1]!);
+    expect(onClose).toHaveBeenCalled();
+    expect(updateClass).not.toHaveBeenCalled();
+  });
 
-    await clickSave();
-    await waitFor(() =>
-      expect(updateClass).toHaveBeenCalledWith('class-a', { timeLimitSeconds: 120 })
-    );
+  it('keeps Save for a judge-set class (MYK9-2858)', async () => {
+    render(<MaxTimeDialog isOpen classData={classData} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeEnabled());
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
   });
 
   it('will not guess offline when the rule is unknown', async () => {

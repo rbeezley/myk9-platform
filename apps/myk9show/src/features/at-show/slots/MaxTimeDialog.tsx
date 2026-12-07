@@ -188,13 +188,22 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            {/* Wait for the rule: a rulebook-time class must not save a typed time. */}
-            <Button type="submit" disabled={saving || loadedRange === null}>
-              Save
-            </Button>
+            {fixedTime ? (
+              // Nothing to save: the rulebook decides (MYK9-2858).
+              <Button type="button" onClick={onClose}>
+                Close
+              </Button>
+            ) : (
+              <>
+                <Button type="button" variant="ghost" onClick={onClose}>
+                  Cancel
+                </Button>
+                {/* Wait for the rule: a rulebook-time class must not save a typed time. */}
+                <Button type="submit" disabled={saving || loadedRange === null}>
+                  Save
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

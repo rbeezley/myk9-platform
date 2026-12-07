@@ -22,6 +22,7 @@ import {
 } from './slots/classDialogs';
 import { useHasClassSettingsLinks } from './slots/classSettingsLinks';
 import { MaxTimeLookupDialog } from './slots/MaxTimeLookupDialog';
+import { hasRulebookFixedTime } from './slots/maxTimeRule';
 import { buildRingsideReplication } from './ringsideCapabilities';
 import { toStatusUpdateFields } from './ringsideClassStatusMap';
 import { useLiveClasses } from './useLiveClasses';
@@ -156,7 +157,9 @@ export function AtShowClassCardDialogs({
       <ClassRequirementsDialog
         isOpen={optionsView === 'requirements'}
         onClose={onClose}
-        {...(canManageClasses ? { onSetMaxTime: () => show('max-time') } : {})}
+        {...(canManageClasses && !hasRulebookFixedTime(live)
+          ? { onSetMaxTime: () => show('max-time') }
+          : {})}
         timeZone={active.trialTimeZone}
         classData={{ ...classRequirementsData(entry, registry), per_area_times: perAreaMaxTimes }}
       />

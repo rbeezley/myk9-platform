@@ -31,10 +31,15 @@ describe('classScoringRules max time (MYK9-2362)', () => {
     expect(setMaxTimeText(cls, false)).toBe('Not set');
   });
 
-  it('a saved time wins over the rule', () => {
+  it('the rulebook fixed time wins over an older saved time (MYK9-2858)', () => {
     const cls = { ...rule({ fixed: 120 }), timeLimitSeconds: 90 } as ReplicatedClass;
+    expect(classScoringRules(cls).maxTimeSeconds).toBe(120);
+    expect(setMaxTimeText(cls, false)).toBe('2:00');
+  });
+
+  it('a saved time wins over a judge-set range rule', () => {
+    const cls = { ...rule({ min: 60, max: 180 }), timeLimitSeconds: 90 } as ReplicatedClass;
     expect(classScoringRules(cls).maxTimeSeconds).toBe(90);
-    expect(setMaxTimeText(cls, false)).toBe('1:30');
   });
 
   it('ignores a fixed time cached for another element or level', () => {

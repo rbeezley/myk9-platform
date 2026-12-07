@@ -200,32 +200,6 @@ describe('MaxTimeDialog (MYK9-1086)', () => {
     expect(updateClass).not.toHaveBeenCalled();
   });
 
-  it('offers the rulebook time when the class kept a different saved time (MYK9-2858)', async () => {
-    getClass.mockResolvedValue({
-      id: 'class-a',
-      trialId: 't1',
-      element: 'Container',
-      level: 'Novice',
-      timeLimitSeconds: 300,
-      timeLimitRule: { fixed: 180, forElement: 'Container', forLevel: 'Novice' },
-    });
-    const onClose = vi.fn();
-    render(
-      <MaxTimeDialog
-        isOpen
-        classData={{ ...classData, time_limit_seconds: 300 }}
-        onClose={onClose}
-      />
-    );
-    expect(await screen.findByText(/still timed at 5:00/i)).toBeInTheDocument();
-    const apply = screen.getByRole('button', { name: 'Use rulebook time' });
-    await waitFor(() => expect(apply).toBeEnabled());
-    fireEvent.click(apply);
-    await waitFor(() =>
-      expect(updateClass).toHaveBeenCalledWith('class-a', { timeLimitSeconds: 180 })
-    );
-  });
-
   it('keeps Save for a judge-set class (MYK9-2858)', async () => {
     render(<MaxTimeDialog isOpen classData={classData} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole('button', { name: /save/i })).toBeEnabled());

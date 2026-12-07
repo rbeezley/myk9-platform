@@ -13,10 +13,14 @@ import type {
  * is sent, whichever path sends it (the automatic send, the preview, a ready job sent later).
  */
 
-/** The entry status each decision step announces. */
-const DECIDED_STATUS: Record<string, string> = {
-  accepted: 'accepted',
-  waitlisted: 'waitlist',
+/**
+ * The stored `entry_status` values each decision step announces. These are database values,
+ * not the app's UI words: Accept stores 'confirmed' and Waitlist stores 'waitlisted' (MYK9-2846,
+ * `mapStatusToDb`). 'accepted' and 'scheduled' are older spellings the app also reads as accepted.
+ */
+const DECIDED_STATUS: Record<string, readonly string[]> = {
+  accepted: ['confirmed', 'accepted', 'scheduled'],
+  waitlisted: ['waitlisted'],
 };
 
 const DECIDED_MARKER = ':decided:';
@@ -87,7 +91,7 @@ export async function findSupersededDecisionJobs(
       // A row the read did not return was removed for good; its job goes with it by cascade,
       // so treat it like a deletion rather than as a change of decision.
       if (!entry || entry.deleted_at) return false;
-      return entry.entry_status !== announced;
+      return !announced.includes(entry.entry_status ?? '');
     });
     if (changed) superseded.add(job.id);
   }

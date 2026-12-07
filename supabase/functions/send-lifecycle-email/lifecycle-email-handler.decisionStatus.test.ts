@@ -18,7 +18,7 @@ function entry(overrides: Record<string, unknown> = {}) {
     registration_id: 'reg-1',
     dog_id: 'dog-1',
     handler: 'Jamie Handler',
-    entry_status: 'accepted',
+    entry_status: 'confirmed',
     deleted_at: null,
     ...overrides,
   };
@@ -51,7 +51,7 @@ describe('send-lifecycle-email: the decision must still hold when it sends (MYK9
   it('skips an acceptance whose entry another operator has since waitlisted, and records why', async () => {
     const { calls, fetch, send } = setup({
       show_lifecycle_email_jobs: [acceptanceJob],
-      entries: [entry({ entry_status: 'waitlist' })],
+      entries: [entry({ entry_status: 'waitlisted' })],
     });
 
     const result = await send();
@@ -111,11 +111,34 @@ describe('send-lifecycle-email: the decision must still hold when it sends (MYK9
   it('sends a waitlist email while the entry is still waitlisted', async () => {
     const { fetch, send } = setup({
       show_lifecycle_email_jobs: [{ ...acceptanceJob, step_type: 'waitlisted' }],
-      entries: [entry({ entry_status: 'waitlist' })],
+      entries: [entry({ entry_status: 'waitlisted' })],
     });
 
     await expect(send()).resolves.toMatchObject({ sent: 1, skipped: 0 });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  // MYK9-2846: the stored values, not the app's UI words. Waitlist used to store nothing
+  // ('submitted'), and the check compared against 'waitlist' and 'accepted', which the
+  // database never holds.
+  it('skips a waitlist email when the entry was never stored as waitlisted', async () => {
+    const { fetch, send } = setup({
+      show_lifecycle_email_jobs: [{ ...acceptanceJob, step_type: 'waitlisted' }],
+      entries: [entry({ entry_status: 'submitted' })],
+    });
+
+    await expect(send()).resolves.toMatchObject({ sent: 0, skipped: 1 });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('skips an acceptance whose entry is still awaiting review', async () => {
+    const { fetch, send } = setup({
+      show_lifecycle_email_jobs: [acceptanceJob],
+      entries: [entry({ entry_status: 'submitted' })],
+    });
+
+    await expect(send()).resolves.toMatchObject({ sent: 0, skipped: 1 });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('still sends after the entry was deleted inside the Undo window (MYK9-1833)', async () => {
@@ -137,7 +160,7 @@ describe('send-lifecycle-email: the decision must still hold when it sends (MYK9
             'show-lifecycle-email:show-1:accepted:enrollment:reg-1:decided:entry-1,entry-2:entry-1',
         },
       ],
-      entries: [entry(), entry({ id: 'entry-2', entry_status: 'waitlist' })],
+      entries: [entry(), entry({ id: 'entry-2', entry_status: 'waitlisted' })],
     });
 
     await expect(send()).resolves.toMatchObject({ sent: 0, skipped: 1 });

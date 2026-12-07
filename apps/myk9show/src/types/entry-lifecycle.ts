@@ -23,6 +23,7 @@ export const ENTRY_LIFECYCLE_STATUS_VALUES = [
   'moved', // Entry moved to a different class (source record)
   // Secretary-approval workflow
   'move-up-requested', // Exhibitor requested move-up; awaiting secretary approval
+  'waitlisted', // Secretary put the entry on the waitlist; it keeps its spot (MYK9-2846)
   // Waitlist promotion flow
   'pending-payment', // Promoted from waitlist, awaiting Stripe checkout
   'promotion-expired', // Did not pay within promotion deadline

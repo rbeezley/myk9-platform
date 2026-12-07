@@ -20,8 +20,9 @@ describe('mapStatusToDb', () => {
     expect(mapStatusToDb(EntryStatus.PENDING)).toBe('submitted');
   });
 
-  it('maps WAITLIST → submitted (waitlist state lives in waitlist_entries table)', () => {
-    expect(mapStatusToDb(EntryStatus.WAITLIST)).toBe('submitted');
+  // MYK9-2846: 'submitted' stored nothing, so Waitlist looked done and was not.
+  it('maps WAITLIST → waitlisted, a stored decision that leaves the review queue', () => {
+    expect(mapStatusToDb(EntryStatus.WAITLIST)).toBe('waitlisted');
   });
 
   it('maps REJECTED → not_accepted (migration 173 added this constraint value)', () => {

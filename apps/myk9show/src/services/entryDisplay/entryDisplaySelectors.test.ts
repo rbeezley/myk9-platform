@@ -20,9 +20,8 @@ describe('getEntryStatusKind — the single classifier', () => {
     ['submitted', 'pending'],
     ['pending', 'pending'],
     ['no-status', 'pending'],
-    // MYK9-754: entries_entry_status_check forbids 'waitlisted' (waitlisted dogs
-    // live in waitlist_entries), so it is not an alias of anything.
-    ['waitlisted', 'unknown'],
+    // MYK9-2846: the secretary's stored Waitlist decision.
+    ['waitlisted', 'waitlist'],
     ['in-ring', 'in_ring'],
     ['competing', 'in_ring'],
     ['checked-in', 'in_ring'],

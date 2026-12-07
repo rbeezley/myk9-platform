@@ -338,6 +338,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2786_entry_is_finished_test.sql"
   "$TEST_DIR/myk9_2333_volunteer_rows_same_show_test.sql"
   "$TEST_DIR/myk9_2845_payout_run_record_test.sql"
+  "$TEST_DIR/myk9_2846_waitlisted_entry_status_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

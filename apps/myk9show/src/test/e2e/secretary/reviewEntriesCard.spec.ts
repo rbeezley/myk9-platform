@@ -25,8 +25,8 @@ import {
  *  - offline, the three decision buttons are disabled and the card says "You're offline: reviews
  *    need a connection."; Open entry stays a link;
  *  - Accept writes the entries' status (read back from the database, not the page), shows the Undo
- *    toast, and Undo puts the entries back to waiting for review. Waitlist shows the Undo toast;
- *    it stores nothing yet (MYK9-2846), so the stored result is not asserted for it.
+ *    toast, and Undo puts the entries back to waiting for review. Waitlist does the same with
+ *    the stored status 'waitlisted' (MYK9-2846).
  *
  * Staging uses the service role against the LOCAL database only (`waitlistAdmin` refuses any
  * other host), and `afterAll` puts the seed's statuses back.
@@ -169,25 +169,27 @@ test.describe('Needs attention: Review entries card', () => {
     await expect(again.getByRole('button', { name: 'Accept', exact: true })).toBeEnabled();
   });
 
-  // MYK9-2846: Waitlist currently stores nothing (`mapStatusToDb` returns 'submitted', the status
-  // the form already has), so this leg can only check what the secretary sees: the Undo toast, and
-  // the card staying usable after Undo. When MYK9-2846 stores a waitlist decision, assert it here
-  // the way the Accept leg does.
-  test('Waitlist shows the Undo toast, and Undo leaves the card ready for the next decision', async ({
-    page,
-  }) => {
+  // MYK9-2846: Waitlist stores the decision on the entries ('waitlisted'), the way Accept stores
+  // 'confirmed'. It used to store nothing while still showing the Undo toast.
+  test('Waitlist updates the entries, shows Undo, and Undo restores them', async ({ page }) => {
     await stageWaiting(admin, PAID_FORM_ENTRIES);
     const card = await openDashboard(page, VIEWPORTS[0]);
+    expect(await statusesOf(admin, PAID_FORM_ENTRIES)).toEqual(
+      PAID_FORM_ENTRIES.map(() => WAITING)
+    );
 
     await card.getByRole('button', { name: 'Waitlist', exact: true }).click();
 
     const undo = page.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeVisible({ timeout: 15_000 });
+    await expect
+      .poll(() => statusesOf(admin, PAID_FORM_ENTRIES), { timeout: 15_000 })
+      .toEqual(PAID_FORM_ENTRIES.map(() => 'waitlisted'));
+
     await undo.click();
-    await expect(undo).toBeHidden();
-    expect(await statusesOf(admin, PAID_FORM_ENTRIES)).toEqual(
-      PAID_FORM_ENTRIES.map(() => WAITING)
-    );
+    await expect
+      .poll(() => statusesOf(admin, PAID_FORM_ENTRIES), { timeout: 15_000 })
+      .toEqual(PAID_FORM_ENTRIES.map(() => WAITING));
     const again = reviewCard(page);
     await expect(again).toBeVisible();
     await expect(again.getByRole('button', { name: 'Waitlist', exact: true })).toBeEnabled();

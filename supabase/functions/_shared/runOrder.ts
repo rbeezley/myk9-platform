@@ -107,6 +107,8 @@ export const PENDING_ENTRY_STATUSES: ReadonlySet<string> = new Set([
   'pending-payment',
   'paid',
   'promotion-expired',
+  // The secretary's Waitlist decision (MYK9-2846): listed, not in line until accepted.
+  'waitlisted',
 ]);
 
 function norm(value: string | null | undefined): string {

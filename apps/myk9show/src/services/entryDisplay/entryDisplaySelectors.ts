@@ -108,6 +108,8 @@ export function getEntryStatusKind(raw: string | null | undefined): EntryStatusK
       return 'moved';
     case 'move-up-requested':
       return 'move_up_requested';
+    case 'waitlisted': // the secretary's Waitlist decision (MYK9-2846)
+      return 'waitlist';
     default:
       return 'unknown';
   }

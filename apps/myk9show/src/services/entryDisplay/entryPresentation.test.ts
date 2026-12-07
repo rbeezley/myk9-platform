@@ -84,9 +84,8 @@ describe('deriveEntryPresentation — kind-level lines', () => {
     ['pending', 'Needs review', 'Submitted, awaiting review'],
     ['accepted', 'Accepted', "Accepted. You're in"],
     ['scheduled', 'Accepted', "Accepted. You're in"],
-    // MYK9-754: the entries CHECK constraint forbids 'waitlisted' (a waitlisted
-    // dog is a waitlist_entries row), so it is an unrecognized status.
-    ['waitlisted', 'Status unavailable', 'Status unavailable'],
+    // MYK9-2846: the secretary's stored Waitlist decision.
+    ['waitlisted', 'Waitlisted', 'Waitlisted'],
     ['checked-in', 'In the ring', 'In the ring'],
     ['at-gate', 'In the ring', 'In the ring'],
     ['in-ring', 'In the ring', 'In the ring'],

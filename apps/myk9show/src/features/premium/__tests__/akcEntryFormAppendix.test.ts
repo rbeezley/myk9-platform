@@ -224,6 +224,29 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     for (const line of lines) expect(font.widthOfTextAtSize(line, size)).toBeLessThanOrEqual(340);
   });
 
+  it('moves the trial key to its own page when six long names do not fit the form band', async () => {
+    const premium = makePremium('AKC', 'monogram');
+    const longName = 'Saturday Morning Novice and Advanced Scent Work Qualifying Trial';
+    premium.trials = Array.from({ length: 6 }, (_, i) => ({
+      ...premium.trials[0],
+      name: `${longName} ${longName} ${i + 1}`,
+    }));
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    // The premium, the form, and one key page.
+    expect(await pageCount(out)).toBe(PREMIUM_PAGES + templatePages + 1);
+    // Short names keep their key on the form: no extra page.
+    const short = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      makePremium('AKC', 'monogram'),
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(short)).toBe(PREMIUM_PAGES + templatePages);
+  });
+
   it('puts the premium first and the entry form last', async () => {
     const premium = await PDFDocument.create();
     for (let i = 0; i < PREMIUM_PAGES; i++) premium.addPage([500 + i, 700]);

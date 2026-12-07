@@ -2,6 +2,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import type { GeneratedPremium } from '@/types/premium-types';
 import {
   AKC_ENTRY_FORM_ROW_COUNT,
+  addTrialKeyPages,
   akcEntryFormTrials,
   chunkTrialsForForm,
   fillAkcEntryFormForShow,
@@ -52,19 +53,23 @@ export async function appendAkcEntryForm(
   // a show with more trials gets a further copy per six, flattened so the copies' field names
   // cannot collide.
   const [firstChunk, ...moreChunks] = chunkTrialsForForm(akcEntryFormTrials(premium));
-  await fillAkcEntryFormForShow(formDoc, premium, firstChunk ?? []);
+  const chunkTrials = akcEntryFormTrials(premium);
+  let keyOverflowed = (await fillAkcEntryFormForShow(formDoc, premium, firstChunk ?? []))
+    .keyOverflowed;
   for (const [index, chunk] of moreChunks.entries()) {
     const extra = await PDFDocument.load(templateBytes);
-    await fillAkcEntryFormForShow(
+    const result = await fillAkcEntryFormForShow(
       extra,
       premium,
       chunk,
       (index + 1) * AKC_ENTRY_FORM_ROW_COUNT + 1
     );
+    keyOverflowed = keyOverflowed || result.keyOverflowed;
     extra.getForm().flatten();
     const [page] = await formDoc.copyPages(extra, [0]);
     formDoc.addPage(page);
   }
+  if (keyOverflowed) await addTrialKeyPages(formDoc, chunkTrials);
   const premiumPages = await formDoc.copyPages(premiumDoc, premiumDoc.getPageIndices());
   premiumPages.forEach((page, index) => formDoc.insertPage(index, page));
   // The template is a tagged PDF whose structure tree covers only its own page. Kept, it would

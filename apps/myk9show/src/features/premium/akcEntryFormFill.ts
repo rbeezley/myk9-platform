@@ -170,16 +170,17 @@ export function layoutTrialKey(
   entries: string[],
   font: Pick<PDFFont, 'widthOfTextAtSize'>,
   room: number
-): { size: number; lines: string[] } {
+): { size: number; lines: string[]; fits: boolean } {
   const text = entries.join('  ·  ');
   let size = KEY_SIZES[0];
   let lines: string[] = [];
   for (const candidate of KEY_SIZES) {
     size = candidate;
     lines = wrapLabelText(text, font, size, KEY_BOX.width - 4);
-    if (lines.length * (size + 1) <= room) break;
+    if (lines.length * (size + 1) <= room) return { size, lines, fits: true };
   }
-  return { size, lines };
+  // Still too long at the smallest type: the caller moves the key to its own page.
+  return { size, lines, fits: false };
 }
 
 function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string | null {
@@ -201,7 +202,7 @@ export async function fillAkcEntryFormForShow(
   premium: GeneratedPremium,
   trials: PremiumTrial[],
   firstTrialNumber = 1
-): Promise<void> {
+): Promise<{ keyOverflowed: boolean }> {
   const page = formDoc.getPage(0);
   const font = await formDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await formDoc.embedFont(StandardFonts.HelveticaBold);
@@ -240,18 +241,59 @@ export async function fillAkcEntryFormForShow(
     });
     y += 11;
   }
-  const key = layoutTrialKey(
-    trials.map((trial, i) => `${firstTrialNumber + i} ${trial.name.trim() || 'Trial'}`),
-    font,
-    top + height - y
-  );
-  key.lines.forEach((line, i) => {
+  const key = layoutTrialKey(trialKeyEntries(trials, firstTrialNumber), font, top + height - y);
+  // A key that cannot fit the band is never squeezed into the boxes below it: the band points to
+  // the key page the caller appends.
+  const lines = key.fits ? key.lines : ['Trial names: see the trial key on the last page.'];
+  const size = key.fits ? key.size : KEY_SIZES[1];
+  lines.forEach((line, i) => {
     page.drawText(line, {
       x: left,
-      y: PAGE_HEIGHT - y - (key.size + 0.5) - i * (key.size + 1),
-      size: key.size,
+      y: PAGE_HEIGHT - y - (size + 0.5) - i * (size + 1),
+      size,
       font,
       color: grayscale(0),
     });
   });
+  return { keyOverflowed: !key.fits };
+}
+
+/** "1 Saturday AM", the key's entry for a row. */
+export function trialKeyEntries(trials: PremiumTrial[], firstTrialNumber = 1): string[] {
+  return trials.map((trial, i) => `${firstTrialNumber + i} ${trial.name.trim() || 'Trial'}`);
+}
+
+/**
+ * The key on a page of its own, for a show whose trial names do not fit the form's band: every
+ * trial, numbered as on the form, in full, over as many pages as the names need.
+ */
+export async function addTrialKeyPages(doc: PDFDocument, trials: PremiumTrial[]): Promise<void> {
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+  const [width, height] = [792, 612];
+  const margin = 48;
+  const size = 11;
+  const lineHeight = size + 4;
+  let page = doc.addPage([width, height]);
+  const heading = (target: PDFPage) =>
+    target.drawText('AKC entry form: trial key', {
+      x: margin,
+      y: height - margin,
+      size: 14,
+      font: boldFont,
+      color: grayscale(0),
+    });
+  heading(page);
+  let y = height - margin - 28;
+  for (const entry of trialKeyEntries(trials)) {
+    for (const line of wrapLabelText(entry, font, size, width - 2 * margin)) {
+      if (y < margin) {
+        page = doc.addPage([width, height]);
+        heading(page);
+        y = height - margin - 28;
+      }
+      page.drawText(line, { x: margin, y, size, font, color: grayscale(0) });
+      y -= lineHeight;
+    }
+  }
 }

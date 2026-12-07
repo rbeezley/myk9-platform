@@ -211,6 +211,9 @@ const REGRESSION_SPECS = [
   // dedupe). Stateful and local-only: it calls the real cron-waitlist-expiration function on the
   // isolated target's edge runtime and restores the seed's full-class fixture in afterAll.
   '**/secretary/waitlistJourney.spec.ts',
+  // MYK9-2844: Show Desk's waitlist-spot card (ask, Not now, confirm line, Send offer) on the
+  // same full-class fixture. Stateful and local-only; restores the fixture in afterAll.
+  '**/secretary/waitlistSpotChoiceCard.spec.ts',
   // MYK9-2760: the online handler-clash prompt through a real Stripe test-mode checkout. Two of
   // one owner's dogs in one class, a typed handler for the second, Pay on hosted Checkout, the real
   // checkout.session.completed delivered to the local stripe-webhook, and the fulfilled entry keeps

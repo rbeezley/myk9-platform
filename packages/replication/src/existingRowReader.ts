@@ -7,7 +7,7 @@ export const SYNC_READ_CHUNK = 200;
 /**
  * The rows already on the device for a sync download, whoever owns them (MYK9-2578).
  * Each chunk of ids is one readonly transaction with no access-stat write, never two
- * transactions per row. Chunked so one long read cannot hold a score save's write for long.
+ * transactions per row; a dirty row is read again just before use. Chunked so one long read cannot hold a score save's write for long.
  */
 export function createExistingRowReader<T extends { id: string }>(
   table: ReplicatedTable<T>,
@@ -22,6 +22,11 @@ export function createExistingRowReader<T extends { id: string }>(
         ids.slice(index, index + SYNC_READ_CHUNK)
       );
     }
-    return chunkRows.get(ids[index]!) ?? null;
+    const row = chunkRows.get(ids[index]!) ?? null;
+    if (!row?.isDirty) return row;
+    // A dirty row may have been acknowledged since its chunk was read: reconcile
+    // against its current state, never a stale dirty flag (plan-replication-sync-reads).
+    const fresh = await table.getReplicatedRowsIncludingOtherAccounts([ids[index]!]);
+    return fresh.get(ids[index]!) ?? null;
   };
 }

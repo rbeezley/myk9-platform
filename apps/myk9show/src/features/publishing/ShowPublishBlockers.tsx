@@ -2,8 +2,7 @@ import {
   clubPaymentsHref,
   useCanOpenClubPayments,
 } from '@/features/payments/useCanOpenClubPayments';
-import { PREMIUM_CARD_ANCHOR } from '@/features/show-workbench/publishReadiness';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
+import { getShowEntryDatesHref, getShowOwnPremiumHref } from '@/components/shows/showEditRoutes';
 import { useShowStore } from '@/store/showStore';
 import { PublishBlockersList, type PublishBlockerFix } from './PublishBlockersList';
 import { entryWindowPublishError } from '@/features/payments/onlineEntryGate';
@@ -68,7 +67,7 @@ export function ShowPublishBlockers({
           ? { href: clubPaymentsHref(resolvedClubId) }
           : undefined;
       case 'premium_not_published':
-        return { href: `/shows/${showId}/about#${PREMIUM_CARD_ANCHOR}` };
+        return { href: getShowOwnPremiumHref(showId) };
       case 'entry_dates_missing':
       case 'entry_dates_out_of_order':
         // The list reads the saved row; the draft may already hold valid dates (MYK9-2205).
@@ -85,7 +84,7 @@ export function ShowPublishBlockers({
           return { fixedInDraft: true };
         return onEditEntryDates
           ? { onFix: onEditEntryDates }
-          : { href: getShowEditHref(showId, 'basic') };
+          : { href: getShowEntryDatesHref(showId) };
       default:
         return undefined;
     }

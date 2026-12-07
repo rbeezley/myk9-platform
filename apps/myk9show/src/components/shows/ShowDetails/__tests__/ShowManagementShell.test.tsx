@@ -332,10 +332,10 @@ function BackButton() {
   );
 }
 
-function InPageNavigator({ to }: { to: string }) {
+function InPageNavigator({ to, testId = 'in-page-nav' }: { to: string; testId?: string }) {
   const navigate = useNavigate();
   return (
-    <button type="button" data-testid="in-page-nav" onClick={() => navigate(to)}>
+    <button type="button" data-testid={testId} onClick={() => navigate(to)}>
       go
     </button>
   );
@@ -736,6 +736,31 @@ describe('ShowManagementShell', () => {
     renderShell({}, '/shows/show-1', <InPageNavigator to="?edit=true&editTab=venue" />);
     fireEvent.click(screen.getByTestId('in-page-nav'));
     expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'venue');
+  });
+
+  it('scrolls to the entry dates after an earlier link opened another tab (MYK9-2837)', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView as unknown as Element['scrollIntoView'];
+    const target = document.createElement('div');
+    target.id = 'show-entry-period';
+    document.body.append(target);
+    try {
+      renderShell(
+        {},
+        '/shows/show-1',
+        <>
+          <InPageNavigator to="?edit=true&editTab=venue&editFocus=own-premium" />
+          <InPageNavigator to="?edit=true&editFocus=entry-dates" testId="second-link" />
+        </>
+      );
+      fireEvent.click(screen.getByTestId('in-page-nav'));
+      fireEvent.click(screen.getByTestId('edit-panel-close'));
+      fireEvent.click(screen.getByTestId('second-link'));
+      expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'basic');
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    } finally {
+      target.remove();
+    }
   });
 
   it('opens a later link that names no tab on Basic Info', () => {

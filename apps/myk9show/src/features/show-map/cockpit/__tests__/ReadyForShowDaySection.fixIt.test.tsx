@@ -150,7 +150,7 @@ describe('ReadyForShowDaySection Fix it lists (MYK9-2643)', () => {
     const region = screen.getByRole('region', { name: 'Before you can publish' });
     expect(region).toHaveTextContent(/Publish the premium list/);
     const hrefs = Array.from(region.querySelectorAll('a')).map(a => a.getAttribute('href'));
-    expect(hrefs[0]).toBe('/shows/show-1/about#setup-publish-premium');
+    expect(hrefs[0]).toBe('/shows/show-1?edit=true&editTab=venue&editFocus=own-premium');
     expect(hrefs[1]).toEqual(expect.stringContaining('/shows/show-1'));
   });
 

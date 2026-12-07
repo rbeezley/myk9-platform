@@ -313,7 +313,7 @@ describe('useMyShows', () => {
     expect(result.current.attentionNeeded[0].href).toBe('/shows/show-draft-today');
   });
 
-  it('closing-soon attention href points to the show setup sub-route', () => {
+  it('closing-soon attention href opens show settings at the entry dates (MYK9-2837)', () => {
     const show = makeShow({
       id: 'show-upcoming',
       startDate: FUTURE_30,
@@ -321,6 +321,8 @@ describe('useMyShows', () => {
       entryCloseDate: FUTURE_7,
     });
     const { result } = renderHook(() => useMyShows([show]));
-    expect(result.current.attentionNeeded[0].href).toBe('/shows/show-upcoming');
+    expect(result.current.attentionNeeded[0].href).toBe(
+      '/shows/show-upcoming?edit=true&editFocus=entry-dates'
+    );
   });
 });

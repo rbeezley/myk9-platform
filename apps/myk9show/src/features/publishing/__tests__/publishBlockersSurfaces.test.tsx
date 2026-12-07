@@ -51,9 +51,11 @@ describe('ShowPublishBlockers links (MYK9-2198)', () => {
     const hrefs = screen.getAllByRole('link').map(link => link.getAttribute('href'));
     expect(hrefs).toEqual([
       '/clubs/club-1?tab=payments',
-      '/shows/show-1/about#setup-publish-premium',
-      expect.stringContaining('/shows/show-1'),
-      expect.stringContaining('/shows/show-1'),
+      // MYK9-2836: the premium line opens the "We publish our own premium list" switch.
+      '/shows/show-1?edit=true&editTab=venue&editFocus=own-premium',
+      // MYK9-2837: both date lines open the entry dates.
+      '/shows/show-1?edit=true&editFocus=entry-dates',
+      '/shows/show-1?edit=true&editFocus=entry-dates',
     ]);
   });
 

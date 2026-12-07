@@ -68,7 +68,7 @@ fi
 
 # --- then the network pull, bounded ------------------------------------------
 # Without these a dead remote hangs until the hook timeout kills everything.
-pull_output="$(GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=10 git -C "$PRIMARY" pull --ff-only 2>&1)"
+pull_output="$(GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=10 git -C "$PRIMARY" pull --ff-only origin main 2>&1)"
 pull_rc=$?
 
 # guard_rc 1 == found a problem. Anything else (127 node missing, 2 undecidable)
@@ -97,7 +97,7 @@ fi
 if [ "$pull_rc" -ne 0 ]; then
   report="${report}
 
-git pull --ff-only FAILED in the primary checkout (exit ${pull_rc}):
+git pull --ff-only origin main FAILED in the primary checkout (exit ${pull_rc}):
 ${pull_output}"
 fi
 if [ "$guard_found_problem" -eq 1 ]; then

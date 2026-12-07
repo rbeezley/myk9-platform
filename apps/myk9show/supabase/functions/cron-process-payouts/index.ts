@@ -37,7 +37,7 @@ import type { PayoutAlertOptions } from './payoutTypes.ts';
 import { remindAwaitingApprovals, reportReminderFailures } from './approvalReminders.ts';
 import { createReminderStore } from './approvalReminderStore.ts';
 import { secretMatches } from '../_shared/http/secretMatches.ts';
-import { recordRunFinished, recordRunStarted } from './payoutRunRecord.ts';
+import { isScheduledRun, recordRunFinished, recordRunStarted } from './payoutRunRecord.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -101,8 +101,8 @@ Deno.serve(async req => {
     return new Response('Forbidden', { status: 403 });
   }
 
-  // MYK9-2845: the health board reads this run's start and finish back.
-  const startedAt = await recordRunStarted(supabase);
+  // MYK9-2845: the health board reads the scheduled run's start and finish back.
+  const startedAt = isScheduledRun(req) ? await recordRunStarted(supabase) : null;
   let response: Response;
   try {
     response = await runPayouts();

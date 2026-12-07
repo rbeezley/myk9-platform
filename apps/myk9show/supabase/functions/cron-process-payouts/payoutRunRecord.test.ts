@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { recordRunFinished, recordRunStarted, type RunRecordClient } from './payoutRunRecord';
+import {
+  isScheduledRun,
+  recordRunFinished,
+  recordRunStarted,
+  type RunRecordClient,
+} from './payoutRunRecord';
 
 const STARTED = '2026-12-07T02:00:01.123456+00:00';
 
@@ -7,6 +12,17 @@ function fakeClient(result: { data: unknown; error: { message: string } | null }
   const rpc = vi.fn().mockResolvedValue(result);
   return { client: { rpc } as RunRecordClient, rpc };
 }
+
+describe('isScheduledRun', () => {
+  const req = (headers: Record<string, string>) =>
+    new Request('https://example.test/cron-process-payouts', { method: 'POST', headers });
+
+  it('is true only for the request nightly-show-payouts marks', () => {
+    expect(isScheduledRun(req({ 'x-payout-trigger': 'schedule' }))).toBe(true);
+    expect(isScheduledRun(req({}))).toBe(false);
+    expect(isScheduledRun(req({ 'x-payout-trigger': 'manual' }))).toBe(false);
+  });
+});
 
 describe('recordRunStarted', () => {
   it('returns the start the database stored', async () => {

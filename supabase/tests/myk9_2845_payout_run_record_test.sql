@@ -9,6 +9,8 @@
 --      the error's reason, and refuses a missing start or outcome;
 --      payout_run_last_result reads the row back;
 --   3. the three RPCs are service_role only (proacl).
+--   4. nightly-show-payouts still runs at 02:00 UTC from Vault secrets, posts to
+--      cron-process-payouts, and marks its request with x-payout-trigger: schedule.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 
@@ -114,6 +116,19 @@ SELECT '3 ' || f.sig || ' is service_role only',
   FROM (VALUES ('public.record_payout_run_started()'),
                ('public.record_payout_run_finished(timestamptz,boolean,text)'),
                ('public.payout_run_last_result()')) AS f(sig);
+
+-- ── 4. The schedule ──────────────────────────────────────────────────────────────────────
+INSERT INTO t2845_expect
+SELECT '4 nightly-show-payouts at 02:00 UTC, Vault secrets, marked as the scheduled request',
+       format('jobs=%s schedule=%s active=%s secret=%s url=%s trigger=%s',
+              count(*), max(j.schedule), bool_and(j.active),
+              bool_and(j.command LIKE '%name = ''payout_cron_secret''%'
+                       AND j.command LIKE '%vault.decrypted_secrets%'),
+              bool_and(j.command LIKE '%/cron-process-payouts''%'),
+              bool_and(j.command LIKE '%''x-payout-trigger'', ''schedule''%')),
+       'jobs=1 schedule=0 2 * * * active=t secret=t url=t trigger=t'
+  FROM cron.job j
+ WHERE j.jobname = 'nightly-show-payouts';
 
 DO $$
 DECLARE r record; v_fail int := 0;

@@ -15,6 +15,11 @@
 --      finish. A finish only lands on the start it belongs to, so an older,
 --      overlapping run cannot overwrite a newer one.
 --   3. payout_run_last_result(): cron-health-check reads the row back.
+--   4. nightly-show-payouts is rescheduled (same time, same Vault secrets, copied from
+--      20260619130000_payout_cron_vault_secret.sql) with one more header,
+--      x-payout-trigger: schedule. Only a request carrying it is recorded, so an
+--      operator's manual run cannot stand in for a scheduled request that was refused
+--      (Codex review, PR 4984).
 --
 -- It changes no money table and no payout logic.
 --
@@ -134,5 +139,66 @@ $$;
 
 REVOKE ALL ON FUNCTION public.payout_run_last_result() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.payout_run_last_result() TO service_role;
+
+-- -----------------------------------------------------------------------------
+-- 4. The schedule: 02:00 UTC, now marking its request as the scheduled one.
+--    The jobid form is safe when the job is absent.
+-- -----------------------------------------------------------------------------
+SELECT cron.unschedule(jobid)
+  FROM cron.job
+ WHERE jobname = 'nightly-show-payouts';
+
+SELECT
+  cron.schedule(
+    'nightly-show-payouts',
+    '0 2 * * *',
+    $$
+    do $nightly_show_payouts$
+    declare
+      edge_function_base_url text;
+      service_role_key text;
+      payout_cron_secret text;
+    begin
+      select decrypted_secret
+      into edge_function_base_url
+      from vault.decrypted_secrets
+      where name = 'edge_function_base_url';
+
+      select decrypted_secret
+      into service_role_key
+      from vault.decrypted_secrets
+      where name = 'service_role_key';
+
+      select decrypted_secret
+      into payout_cron_secret
+      from vault.decrypted_secrets
+      where name = 'payout_cron_secret';
+
+      if nullif(edge_function_base_url, '') is null then
+        raise exception 'Missing Vault secret: edge_function_base_url';
+      end if;
+
+      if nullif(service_role_key, '') is null then
+        raise exception 'Missing Vault secret: service_role_key';
+      end if;
+
+      if nullif(payout_cron_secret, '') is null then
+        raise exception 'Missing Vault secret: payout_cron_secret';
+      end if;
+
+      perform net.http_post(
+        url := edge_function_base_url || '/cron-process-payouts',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || service_role_key,
+          'x-function-secret', payout_cron_secret,
+          'x-payout-trigger', 'schedule'
+        ),
+        body := '{}'::jsonb
+      );
+    end
+    $nightly_show_payouts$;
+    $$
+  );
 
 COMMIT;

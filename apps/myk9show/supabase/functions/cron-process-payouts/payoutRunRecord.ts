@@ -6,6 +6,15 @@
 // payouts go ahead: the health check then reads "never started" or "never
 // finished", which is a loud false alarm, never a silent missed payout.
 
+/** The header nightly-show-payouts adds (20261207024300). Only a request
+ * carrying it is recorded: an operator's manual run is not the scheduled one,
+ * and must not stand in for a scheduled request that was refused. */
+export const PAYOUT_TRIGGER_HEADER = 'x-payout-trigger';
+
+export function isScheduledRun(req: Request): boolean {
+  return req.headers.get(PAYOUT_TRIGGER_HEADER) === 'schedule';
+}
+
 /** The one Supabase call this needs, so tests can pass a fake. */
 export interface RunRecordClient {
   rpc(

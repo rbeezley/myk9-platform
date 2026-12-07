@@ -2,7 +2,9 @@
  * MYK9-2845: did the nightly payout run actually start, and did it finish?
  *
  * pg_cron's `succeeded` for `nightly-show-payouts` only means the net.http_post
- * request was queued. cron-process-payouts records its own start and finish
+ * request was queued. cron-process-payouts records the start and finish of a
+ * request marked `x-payout-trigger: schedule` (manual runs are not recorded, so
+ * one cannot stand in for a refused scheduled request)
  * (private.payout_run_status, through record_payout_run_started /
  * record_payout_run_finished), and cron-health-check reads that record back with
  * payout_run_last_result(). This module turns the two facts into the

@@ -60,3 +60,70 @@ describe('useScrollToEditFocus', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 });
+
+describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => {
+  /** A scrolling panel 400px tall at y=0 with the target `offset` px below its top. */
+  function mountScroller(offset: { value: number }) {
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    Object.defineProperty(scroller, 'scrollHeight', { value: 2000 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 400 });
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 400, height: 400 }) as DOMRect;
+    const target = document.createElement('div');
+    target.id = 'show-entry-period';
+    target.getBoundingClientRect = () =>
+      ({
+        top: offset.value - scroller.scrollTop,
+        bottom: offset.value - scroller.scrollTop + 40,
+        height: 40,
+      }) as DOMRect;
+    scroller.append(target);
+    document.body.append(scroller);
+    return { scroller, target };
+  }
+
+  it('scrolls the panel, not the page, and re-centres when the layout shifts under it', () => {
+    const offset = { value: 900 };
+    const { scroller } = mountScroller(offset);
+    const onDone = vi.fn();
+    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', onDone));
+
+    vi.advanceTimersByTime(40);
+    // Centre of the target (920) lands on the centre of the panel (200).
+    expect(scroller.scrollTop).toBe(720);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    // Trial rows load above the target and push it down.
+    offset.value = 1300;
+    vi.advanceTimersByTime(40);
+    expect(scroller.scrollTop).toBe(1120);
+    expect(onDone).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(2000);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a target that is already clear of the edges where it is', () => {
+    const offset = { value: 150 };
+    const { scroller } = mountScroller(offset);
+    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+    vi.advanceTimersByTime(100);
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it('stops the moment the secretary scrolls', () => {
+    const offset = { value: 900 };
+    const { scroller } = mountScroller(offset);
+    const onDone = vi.fn();
+    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', onDone));
+    vi.advanceTimersByTime(40);
+
+    window.dispatchEvent(new Event('wheel'));
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    scroller.scrollTop = 10;
+    offset.value = 2000;
+    vi.advanceTimersByTime(200);
+    expect(scroller.scrollTop).toBe(10);
+  });
+});

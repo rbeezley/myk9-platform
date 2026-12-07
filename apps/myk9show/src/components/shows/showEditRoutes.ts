@@ -47,7 +47,7 @@ export const SHOW_EDIT_FOCUS_TARGETS = {
   /** Basic Info: the Entry Period control (when entries open and close). */
   'entry-dates': 'show-entry-period',
   /** Venue & policies: the "We publish our own premium list" switch. */
-  'own-premium': 'show-uses-publishesOwnPremium',
+  'own-premium': 'show-uses-row-publishesOwnPremium',
 } as const;
 
 export type ShowEditFocus = keyof typeof SHOW_EDIT_FOCUS_TARGETS;

@@ -92,10 +92,14 @@ const Tile: React.FC<TileProps> = ({ icon: Icon, title, tone, onClick, large, wi
  * The host keeps this slot mounted while closed, so the body mounts fresh on every
  * open: reopening lands on the menu, never on a previous Statistics view.
  */
-export const ClassOptionsDialog: React.FC<ClassOptionsDialogProps> = props =>
+/** `classIds` is every class the card stands for: both sections of a combined A & B card (MYK9-2859). */
+type HostClassOptionsProps = ClassOptionsDialogProps & { classIds?: string[] };
+
+export const ClassOptionsDialog: React.FC<HostClassOptionsProps> = props =>
   props.isOpen ? <ClassOptionsBody {...props} /> : null;
 
-const ClassOptionsBody: React.FC<ClassOptionsDialogProps> = ({
+const ClassOptionsBody: React.FC<HostClassOptionsProps> = ({
+  classIds,
   onClose,
   classData,
   onRequirements,
@@ -117,7 +121,11 @@ const ClassOptionsBody: React.FC<ClassOptionsDialogProps> = ({
   const name = classData ? classData.class_name : 'Class Options';
   if (showStatistics) {
     return (
-      <ClassStatisticsDialog classId={classData?.id ?? ''} className={name} onClose={onClose} />
+      <ClassStatisticsDialog
+        classIds={classIds ?? (classData?.id ? [classData.id] : [])}
+        className={name}
+        onClose={onClose}
+      />
     );
   }
 

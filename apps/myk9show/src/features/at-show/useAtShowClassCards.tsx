@@ -5,7 +5,7 @@
  * `dialogs` once.
  */
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getClassIds, isCombinedEntry, type ClassEntry } from '@myk9/ringside';
+import { getClassIds, type ClassEntry } from '@myk9/ringside';
 import { getTrialTimezone } from '@/features/registries';
 import type { ReplicatedTrial } from '@/services/replication/ReplicatedTrialsTable';
 import { AtShowClassCardDialogs, type ActiveClassCard } from './AtShowClassCardDialogs';
@@ -99,12 +99,11 @@ export function useAtShowClassCards(showId: string | undefined, groups: AtShowCl
         onToggleFavorite: card =>
           void toggleClassFavorite(trialByClassId.get(card.id)?.id, getClassIds(card)),
         onShowDetails,
-        // Class Options is the entry list's own gate: managers only, and one class at a
-        // time (a combined A/B card has no single class to act on).
-        onOpenOptions: canManageClasses && !isCombinedEntry(entry) ? onOpenOptions : undefined,
+        // Class Options is the entry list's own gate: managers only. A combined A/B card
+        // carries it too (MYK9-2859); the dialogs act on both sections of the pair.
+        onOpenOptions: canManageClasses ? onOpenOptions : undefined,
         // Managers reach Requirements inside Class Options; everyone else gets it on the card.
-        onOpenRequirements:
-          !canManageClasses && !isCombinedEntry(entry) ? onOpenRequirements : undefined,
+        onOpenRequirements: !canManageClasses ? onOpenRequirements : undefined,
       };
     },
     [

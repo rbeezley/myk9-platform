@@ -4,12 +4,14 @@
  * so the facts and the role gating cannot drift from it; this host only owns which
  * one is open and shapes the card's class into their props.
  *
- * Statistics lives inside Class Options. Requirements, Set Max Time and Status each
+ * A combined A & B card (MYK9-2859) acts on both sections: Status and Max Time write
+ * to each, Statistics counts both. Settings is per section, so it stays off the combined
+ * card. Statistics lives inside Class Options. Requirements, Set Max Time and Status each
  * open from it and return to the picker on close, as they do on the entry list.
  */
 import { useEffect, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
-import { getClassIds, type ClassEntry } from '@myk9/ringside';
+import { getClassIds, isCombinedEntry, type ClassEntry } from '@myk9/ringside';
 import { getTrialRegistry } from '@/features/registries';
 import type { ReplicatedTrial } from '@/services/replication/ReplicatedTrialsTable';
 import { ClassDetailsPopover } from './slots/ClassDetailsPopoverSlot';
@@ -136,6 +138,7 @@ export function AtShowClassCardDialogs({
   const show = (next: OptionsView) => setView({ cardKey, view: next });
   const registry = safeRegistryId(active.trial);
   const maxTimeData = { ...classMaxTimeData(entry, live), per_area_times: perAreaMaxTimes };
+  const combined = isCombinedEntry(entry);
 
   return (
     <>
@@ -143,6 +146,7 @@ export function AtShowClassCardDialogs({
         isOpen={optionsView === 'menu'}
         onClose={onClose}
         classData={{ ...classOptionsData(entry), per_area_times: perAreaMaxTimes }}
+        classIds={getClassIds(entry)}
         onRequirements={() => show('requirements')}
         onSetMaxTime={() => show('max-time')}
         onStatus={() => show('status')}
@@ -150,7 +154,7 @@ export function AtShowClassCardDialogs({
         onStatistics={() => {}}
         hideMaxTime={!canManageClasses}
         onSettings={() => show('settings')}
-        hideSettings={!canManageClasses || !hasSettingsLinks}
+        hideSettings={!canManageClasses || !hasSettingsLinks || combined}
         hidePrintOptions
       />
       <ClassRequirementsDialog
@@ -185,11 +189,14 @@ export function AtShowClassCardDialogs({
           const ringsideStatus = status as Parameters<
             ReturnType<typeof buildRingsideReplication>['updateClassStatus']
           >[1];
-          await buildRingsideReplication().updateClassStatus(
-            entry.id,
-            ringsideStatus,
-            toStatusUpdateFields(ringsideStatus, timeValue)
-          );
+          const replication = buildRingsideReplication();
+          for (const classId of getClassIds(entry)) {
+            await replication.updateClassStatus(
+              classId,
+              ringsideStatus,
+              toStatusUpdateFields(ringsideStatus, timeValue)
+            );
+          }
         }}
         classData={classStatusData(entry)}
         currentStatus={classStatusData(entry).class_status}

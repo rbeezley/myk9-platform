@@ -12,7 +12,7 @@ import { useClassEntriesSnapshot } from '../useClassEntriesSnapshot';
 import { computeClassStatistics, formatStatTime } from '../classStatistics';
 
 interface ClassStatisticsDialogProps {
-  classId: string;
+  classIds: string[];
   className: string;
   onClose: () => void;
 }
@@ -30,16 +30,16 @@ const Stat: React.FC<{ label: string; value: string; hint?: string }> = ({
 );
 
 export const ClassStatisticsDialog: React.FC<ClassStatisticsDialogProps> = ({
-  classId,
+  classIds,
   className,
   onClose,
 }) => {
-  const { rows, failed, retry } = useClassEntriesSnapshot(classId);
+  const { rows, failed, retry } = useClassEntriesSnapshot(classIds);
   const stats = useMemo(() => (rows ? computeClassStatistics(rows) : null), [rows]);
 
   return (
     <ClassDialogShell icon={BarChart3} eyebrow="Statistics" className={className} onClose={onClose}>
-      {!classId ? (
+      {classIds.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Statistics are per class. Open a single class to see them.
         </p>

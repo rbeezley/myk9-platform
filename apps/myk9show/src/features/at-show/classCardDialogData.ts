@@ -117,6 +117,9 @@ export function classMaxTimeData(
     element: entry.element,
     level: entry.level,
     class_name: entry.class_name,
+    ...(isCombinedEntry(entry) && entry.pairedClassId
+      ? { pairedClassId: entry.pairedClassId }
+      : {}),
     ...(t1 != null ? { time_limit_seconds: t1 } : {}),
     ...(t2 != null ? { time_limit_area2_seconds: t2 } : {}),
     ...(t3 != null ? { time_limit_area3_seconds: t3 } : {}),

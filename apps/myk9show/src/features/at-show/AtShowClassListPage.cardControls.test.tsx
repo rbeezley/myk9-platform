@@ -26,9 +26,14 @@ vi.mock('@/services/replication', () => ({
   replicatedClassesTable: {
     getClassesByTrial: vi.fn(),
     getClassById: vi.fn(async () => null),
+    updateClass: vi.fn(async () => undefined),
     subscribe: vi.fn(() => vi.fn()),
   },
-  replicatedEntriesTable: { getEntriesByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  replicatedEntriesTable: {
+    getEntriesByShow: vi.fn(),
+    getEntriesByClass: vi.fn(async () => []),
+    subscribe: vi.fn(() => vi.fn()),
+  },
 }));
 
 vi.mock('@/services/database/judges', () => ({
@@ -304,17 +309,67 @@ describe('details and options', () => {
     expect(screen.queryByRole('button', { name: /Class options for/ })).not.toBeInTheDocument();
   });
 
-  it('opens Class Options for a class manager, on single classes only', async () => {
+  it('opens Class Options for a class manager', async () => {
     role.primary = UserRole.SECRETARY;
     renderPage();
     await screen.findByText('Interior Excellent');
-    expect(
-      screen.queryByRole('button', { name: 'Class options for Container Novice A & B' })
-    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Class options for Interior Excellent' }));
     expect(await screen.findByRole('button', { name: 'Requirements' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Set Max Time' })).toBeInTheDocument();
+  });
+
+  describe('combined A & B card (MYK9-2859)', () => {
+    const openCombinedOptions = async () => {
+      role.primary = UserRole.SECRETARY;
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Class options for Container Novice A & B' })
+      );
+    };
+
+    it('gives a class manager the same Class Options menu as a single class', async () => {
+      await openCombinedOptions();
+      expect(await screen.findByRole('button', { name: 'Requirements' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Set Max Time' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Statistics' })).toBeInTheDocument();
+      // Settings points at one class, so a pair never offers it.
+      expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+    });
+
+    it('writes a status change to both sections', async () => {
+      await openCombinedOptions();
+      fireEvent.click(await screen.findByRole('button', { name: 'Status' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Offline Scoring/ }));
+
+      await waitFor(() =>
+        expect(vi.mocked(replicatedClassesTable.updateClass).mock.calls.map(c => c[0])).toEqual([
+          'class-a',
+          'class-b',
+        ])
+      );
+      for (const [, fields] of vi.mocked(replicatedClassesTable.updateClass).mock.calls) {
+        expect(fields).toMatchObject({ classStatus: 'in_progress', ringPhase: 'offline_scoring' });
+      }
+    });
+
+    it('counts the entries of both sections in Statistics', async () => {
+      await openCombinedOptions();
+      fireEvent.click(await screen.findByRole('button', { name: 'Statistics' }));
+      await waitFor(() => {
+        const asked = vi.mocked(replicatedEntriesTable.getEntriesByClass).mock.calls.map(c => c[0]);
+        expect(asked).toEqual(['class-a', 'class-b']);
+      });
+    });
+
+    it('gives an exhibitor the read-only Requirements button on the card', async () => {
+      renderPage();
+      expect(
+        await screen.findByRole('button', { name: 'Requirements for Container Novice A & B' })
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Class options for/ })).not.toBeInTheDocument();
+    });
   });
 });
 

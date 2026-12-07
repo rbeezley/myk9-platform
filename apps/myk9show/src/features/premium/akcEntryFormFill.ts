@@ -244,7 +244,9 @@ export async function fillAkcEntryFormForShow(
   const key = layoutTrialKey(trialKeyEntries(trials, firstTrialNumber), font, top + height - y);
   // A key that cannot fit the band is never squeezed into the boxes below it: the band points to
   // the key pages the caller appends after the forms.
-  const lines = key.fits ? key.lines : ['Trial names: see the trial key following the entry forms.'];
+  const lines = key.fits
+    ? key.lines
+    : ['Trial names: see the trial key following the entry forms.'];
   const size = key.fits ? key.size : KEY_SIZES[1];
   lines.forEach((line, i) => {
     page.drawText(line, {

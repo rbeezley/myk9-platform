@@ -2,9 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test, type Page } from '@playwright/test';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
-import { signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
+import { signInAsExhibitor, signInAsSecretary, signInAsTestUser } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
-import { EXHIBITOR_PAGES, pageOpened } from '../../e2e-helpers/guideExhibitorPages';
+import {
+  EXHIBITOR_PAGES,
+  pageOpened,
+  type WalkedPage,
+} from '../../e2e-helpers/guideExhibitorPages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
   readScreenLines,
@@ -146,6 +150,73 @@ test('records the text the exhibitor screens render', async ({ page }) => {
   if (missed.length > 0) throw new Error(`Exhibitor pages not recorded: ${missed.join(', ')}`);
 });
 
+const HEARTLAND_CLUB = '/clubs/dededede-0000-0000-0000-000000000001';
+
+test('records the text the club admin screens render', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAsTestUser(page, 'CLUB_ADMIN');
+  const capture = recorder(page, 'club-admin');
+  const missed: string[] = [];
+  const check = (walked: WalkedPage, lines: string[]) => {
+    const finalPath = new URL(page.url()).pathname;
+    if (!pageOpened(walked, finalPath, lines))
+      missed.push(`${walked.path} (ended on ${finalPath})`);
+  };
+  const clubPage: WalkedPage = { path: HEARTLAND_CLUB, expects: /^Heartland Scent Work Club$/i };
+
+  // Members and Payments redirect to the club page's own tabs, so the page is recorded once, by tab.
+  await page.goto('/club-admin/members');
+  await page.getByRole('tablist').first().waitFor();
+  const tabs = page.getByRole('tab');
+  const count = await tabs.count();
+  for (let index = 0; index < count; index += 1) {
+    const tab = tabs.nth(index);
+    const name = ((await tab.innerText()) ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*\d+$/, '')
+      .trim();
+    await tab.click();
+    const lines = await capture(`club page tab: ${name || index}`);
+    check(clubPage, lines);
+    if ((await tab.getAttribute('aria-selected')) !== 'true')
+      missed.push(`tab ${name} did not open`);
+  }
+
+  // The club's own actions: Edit club (three tabs) and Add show for this club.
+  const openPalette = async () => {
+    await page.goto(HEARTLAND_CLUB);
+    await page.getByRole('tablist').first().waitFor();
+    await settle(page);
+    await page
+      .getByRole('button', { name: /actions and search/i })
+      .first()
+      .click();
+    await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
+  };
+  await openPalette();
+  await capture('club palette', '[role="dialog"]');
+  await page.getByRole('dialog').getByText('Edit club', { exact: true }).first().click();
+  const editTabs = page.getByRole('dialog').getByRole('tab');
+  await editTabs.first().waitFor();
+  for (let index = 0; index < (await editTabs.count()); index += 1) {
+    const tab = editTabs.nth(index);
+    const name = ((await tab.innerText()) ?? '').trim();
+    await tab.click();
+    const lines = await capture(`club palette: Edit club, ${name}`, '[role="dialog"]');
+    if (!lines.some(line => /^Editing profile for /i.test(line))) missed.push(`Edit club, ${name}`);
+  }
+  await openPalette();
+  await page
+    .getByRole('dialog')
+    .getByText('Add show for this club', { exact: true })
+    .first()
+    .click();
+  const addShow = await capture('club palette: Add show for this club');
+  if (!addShow.some(line => /step 1/i.test(line))) missed.push('Add show for this club');
+  if (missed.length > 0) throw new Error(`Club admin pages not recorded: ${missed.join(', ')}`);
+});
+
 test('writes the record', () => {
   // Written only when both walks filled the record: run on its own, this test finds nothing and fails.
   const has = (role: string, screen: string) =>
@@ -155,6 +226,13 @@ test('writes the record', () => {
     ...[...EXHIBITOR_PAGES.map(p => p.path), 'show register']
       .map(path => `exhibitor: ${path}`)
       .filter(screen => !has('exhibitor', screen)),
+    ...[
+      'club page tab: Upcoming Shows',
+      'club page tab: Members',
+      'club page tab: Payments',
+      'club palette: Edit club, Basic Info',
+      'club palette: Add show for this club',
+    ].filter(screen => !has('club-admin', screen)),
     ...PALETTE_TASKS.map(t => `palette: ${t.task}`).filter(screen => !has('secretary', screen)),
   ];
   if (missing.length > 0)

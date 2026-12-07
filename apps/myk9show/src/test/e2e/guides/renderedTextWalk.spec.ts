@@ -4,6 +4,7 @@ import { test, type Page } from '@playwright/test';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
+import { EXHIBITOR_PAGES, pageOpened } from '../../e2e-helpers/guideExhibitorPages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
   readScreenLines,
@@ -121,44 +122,46 @@ test('records the text the secretary screens render', async ({ page }) => {
   if (record.screens.length < 3) throw new Error(`Only ${record.screens.length} screens recorded`);
 });
 
-// Pages the exhibitor reaches from the menu, by address. Entries, My entries and Account redirect to the dashboard and profile, so they are not listed twice. Read-only, like the secretary walk.
-const EXHIBITOR_PAGES = [
-  '/exhibitor/dashboard',
-  '/exhibitor/payments',
-  '/exhibitor/profile',
-  '/exhibitor/analytics',
-  '/browse-shows',
-  '/dogs',
-  '/clubs',
-  '/cart',
-  '/preferences',
-  '/support',
-] as const;
-
 test('records the text the exhibitor screens render', async ({ page }) => {
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await signInAsExhibitor(page, '/', { reuseSession: false });
   const capture = recorder(page, 'exhibitor');
   const missed: string[] = [];
-  for (const path of EXHIBITOR_PAGES) {
+  for (const exhibitorPage of EXHIBITOR_PAGES) {
     try {
-      await page.goto(path);
-      await capture(`exhibitor: ${path}`);
+      await page.goto(exhibitorPage.path);
+      const lines = await capture(`exhibitor: ${exhibitorPage.path}`);
+      const finalPath = new URL(page.url()).pathname;
+      if (!pageOpened(exhibitorPage, finalPath, lines)) {
+        missed.push(`${exhibitorPage.path} (ended on ${finalPath}, or its text is missing)`);
+      }
     } catch {
-      missed.push(path);
+      missed.push(`${exhibitorPage.path} (did not open)`);
     }
   }
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/register`);
-  await capture('exhibitor: show register');
+  const registerLines = await capture('exhibitor: show register');
+  if (!registerLines.some(line => /step 1 of 4/i.test(line))) missed.push('show register');
   if (missed.length > 0) throw new Error(`Exhibitor pages not recorded: ${missed.join(', ')}`);
 });
 
 test('writes the record', () => {
+  // Written only when both walks filled the record: run on its own, this test finds nothing and fails.
+  const has = (role: string, screen: string) =>
+    record.screens.some(s => s.role === role && s.screen === screen);
+  const missing = [
+    ...['secretary-home', 'show-page'].filter(screen => !has('secretary', screen)),
+    ...[...EXHIBITOR_PAGES.map(p => p.path), 'show register']
+      .map(path => `exhibitor: ${path}`)
+      .filter(screen => !has('exhibitor', screen)),
+    ...PALETTE_TASKS.map(t => `palette: ${t.task}`).filter(screen => !has('secretary', screen)),
+  ];
+  if (missing.length > 0)
+    throw new Error(`Record is incomplete, not written: ${missing.join(', ')}`);
   const out = process.env.GUIDE_TEXT_OUT;
   if (out) {
     mkdirSync(dirname(resolve(out)), { recursive: true });
     writeFileSync(resolve(out), `${JSON.stringify(record, null, 2)}\n`);
   }
-  if (record.screens.length < 3) throw new Error(`Only ${record.screens.length} screens recorded`);
 });

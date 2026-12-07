@@ -27,6 +27,12 @@ const live = {
 } as unknown as ReplicatedClass;
 
 describe('classMaxTimeData', () => {
+  it('carries the paired section on a combined A/B card so a save writes both (MYK9-2859)', () => {
+    const combined = { ...entry, section: 'A & B', pairedClassId: 'class-2' } as ClassEntry;
+    expect(classMaxTimeData(combined, live)).toMatchObject({ pairedClassId: 'class-2' });
+    expect(classMaxTimeData(entry, live)).not.toHaveProperty('pairedClassId');
+  });
+
   it('takes the saved times and area count from the live class, which the card lacks', () => {
     expect(classMaxTimeData(entry, live)).toMatchObject({
       id: 'class-1',

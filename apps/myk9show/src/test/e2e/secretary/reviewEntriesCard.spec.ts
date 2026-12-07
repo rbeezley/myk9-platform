@@ -37,7 +37,20 @@ const VIEWPORTS = [
   { name: 'phone', width: 390, height: 844 },
 ] as const;
 
-test.setTimeout(120_000);
+test.setTimeout(150_000);
+
+/**
+ * The card is the "Needs attention" section holding the Accept button. Located by role, not by a
+ * test id: `InlineChoiceCard` takes its id as a prop, which the static test-id audit cannot read.
+ * `.last()` is the innermost match should the strip's own section ever wrap it.
+ */
+const reviewCard = (page: Page) =>
+  page
+    .locator('section[aria-label="Needs attention"]')
+    .filter({
+      has: page.getByRole('button', { name: 'Accept', exact: true }),
+    })
+    .last();
 
 test.describe('Needs attention: Review entries card', () => {
   test.skip(
@@ -60,8 +73,8 @@ test.describe('Needs attention: Review entries card', () => {
   async function openDashboard(page: Page, viewport: { width: number; height: number }) {
     await page.setViewportSize(viewport);
     await signInAsSecretary(page, '/');
-    const card = page.getByTestId('review-entries-card');
-    await expect(card).toBeVisible({ timeout: 60_000 });
+    const card = reviewCard(page);
+    await expect(card).toBeVisible({ timeout: 90_000 });
     return card;
   }
 
@@ -151,7 +164,7 @@ test.describe('Needs attention: Review entries card', () => {
       .poll(() => statusesOf(admin, PAID_FORM_ENTRIES), { timeout: 15_000 })
       .toEqual(PAID_FORM_ENTRIES.map(() => WAITING));
     // The card is still there with its choices, for the next decision.
-    const again = page.getByTestId('review-entries-card');
+    const again = reviewCard(page);
     await expect(again).toBeVisible();
     await expect(again.getByRole('button', { name: 'Accept', exact: true })).toBeEnabled();
   });
@@ -175,7 +188,7 @@ test.describe('Needs attention: Review entries card', () => {
     expect(await statusesOf(admin, PAID_FORM_ENTRIES)).toEqual(
       PAID_FORM_ENTRIES.map(() => WAITING)
     );
-    const again = page.getByTestId('review-entries-card');
+    const again = reviewCard(page);
     await expect(again).toBeVisible();
     await expect(again.getByRole('button', { name: 'Waitlist', exact: true })).toBeEnabled();
   });

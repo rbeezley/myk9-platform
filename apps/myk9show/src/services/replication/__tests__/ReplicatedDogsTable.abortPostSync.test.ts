@@ -71,7 +71,7 @@ describe('ReplicatedDogsTable post-download reconcile and cancellation (MYK9-162
       syncStatus: 'idle',
     } as never);
     vi.spyOn(table, 'getAllOrThrow').mockResolvedValue([{ id: 'dog-1', name: 'A' } as never]);
-    vi.spyOn(table, 'getReplicatedRowIncludingOtherAccounts').mockResolvedValue(null);
+    vi.spyOn(table, 'getReplicatedRowsIncludingOtherAccounts').mockResolvedValue(new Map());
     vi.spyOn(table, 'batchSet').mockResolvedValue();
     vi.spyOn(table, 'updateSyncMetadata').mockResolvedValue();
   });

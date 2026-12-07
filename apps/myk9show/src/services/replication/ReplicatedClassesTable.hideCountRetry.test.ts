@@ -374,7 +374,7 @@ describe('class sync when the hide-count lookup fails (MYK9-1451)', () => {
 
   it.each([
     ['as the sync starts', 1],
-    ['as it settles', 3],
+    ['as it settles', 2],
   ])(
     'keeps the sync result and the class owed when the device store read fails %s',
     async (_label, failingCall) => {
@@ -382,7 +382,8 @@ describe('class sync when the hide-count lookup fails (MYK9-1451)', () => {
       await sync();
       changedClasses = [];
       officialLookup({ data: [{ class_id: ID, num_hides: 7 }], error: null });
-      // Calls in order: the sync-start check, the engine's own read of the owed row, the settle.
+      // Calls in order: the sync-start check, the settle. The engine's own read of the owed row is a
+      // batched readonly read (getReplicatedRowsIncludingOtherAccounts, MYK9-2578), not counted here.
       const realRead = table.getReplicatedRowIncludingOtherAccounts.bind(table);
       let call = 0;
       vi.spyOn(table, 'getReplicatedRowIncludingOtherAccounts').mockImplementation(async id => {

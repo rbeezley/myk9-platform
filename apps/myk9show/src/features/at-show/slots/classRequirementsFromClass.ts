@@ -61,8 +61,8 @@ export function classRequirementsFromClass(
 
 /**
  * The class's max time(s): "2:00", "Area 1 2:00 · Area 2 2:30", or "Not set".
- * A rulebook-fixed time shows for every area; otherwise each area shows its own saved time,
- * falling back to area 1's, as the scoresheet does; an area with none says "Not set" without hiding the others.
+ * Under a rulebook-fixed time each area shows the shorter of it and its saved time; otherwise
+ * each area shows its own saved time, falling back to area 1's, as the scoresheet does; an area with none says "Not set" without hiding the others.
  */
 export function setMaxTimeText(cls: ReplicatedClass | null, perArea: boolean): string {
   const effective = cls ? classAreaTimeSeconds(cls) : undefined;
@@ -96,8 +96,13 @@ export function classTimeDisplay(
   registry: string
 ): ClassTimeDisplay {
   const value = setMaxTimeText(cls, perArea);
-  // A rulebook-fixed time is the rule's, not a saved one, whatever older time is still stored.
-  if (cls && ruleFixedSeconds(cls)) return { value, saved: false, range: null };
+  // A time the rulebook fixes is the rule's, unless a shorter one was saved under it (MYK9-2864).
+  const fixed = cls ? ruleFixedSeconds(cls) : undefined;
+  if (cls && fixed) {
+    const { area1, area2, area3 } = classAreaTimeSeconds(cls);
+    const shortened = [area1, area2, area3].some(t => !!t && t < fixed);
+    return { value, saved: shortened, range: null };
+  }
   if (cls?.timeLimitSeconds || cls?.timeLimitArea2Seconds || cls?.timeLimitArea3Seconds) {
     return { value, saved: true, range: null };
   }

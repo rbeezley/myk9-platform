@@ -91,13 +91,23 @@ describe('classDetailsData rulebook-fixed time (MYK9-2864)', () => {
     timeLimitRule: { fixed: 150, forElement: 'Interior', forLevel: 'Excellent' },
   } as unknown as ReplicatedClass;
 
-  it('shows the rulebook time in every area over older saved times, on the card too', () => {
-    const stale = { ...entry, time_limit_seconds: 90, time_limit_area2_seconds: 95 } as ClassEntry;
+  it('shows the rulebook time over older, longer saved times, on the card too', () => {
+    const stale = {
+      ...entry,
+      time_limit_seconds: 400,
+      time_limit_area2_seconds: 300,
+    } as ClassEntry;
     expect(classDetailsData(stale, fixedLive, 'UTC', true)).toMatchObject({
       timeLimitSeconds: 150,
       timeLimitArea2Seconds: 150,
-      timeLimitArea3Seconds: 150,
     });
+  });
+
+  it('shows only the real areas, and keeps a shorter saved time', () => {
+    const shortened = { ...entry, time_limit_seconds: 90 } as ClassEntry;
+    const data = classDetailsData(shortened, fixedLive, 'UTC', true);
+    expect(data).toMatchObject({ timeLimitSeconds: 90, timeLimitArea2Seconds: 150 });
+    expect(data).not.toHaveProperty('timeLimitArea3Seconds');
   });
 
   it('shows the same time on a combined A/B card', () => {

@@ -125,8 +125,8 @@ describe('rulebook-fixed time over an older saved time (MYK9-2864)', () => {
     element: 'Container',
     level: 'Novice',
     areaCount: 2,
-    timeLimitSeconds: 90,
-    timeLimitArea2Seconds: 100,
+    timeLimitSeconds: 300,
+    timeLimitArea2Seconds: 400,
     timeLimitRule: { fixed: 120, forElement: 'Container', forLevel: 'Novice' },
   });
 
@@ -143,6 +143,6 @@ describe('rulebook-fixed time over an older saved time (MYK9-2864)', () => {
       timeLimitRule: { min: 60, max: 300, forElement: 'Container', forLevel: 'Novice' },
     });
     const info = buildClassInfo(judgeSet, null, [], []);
-    expect([info.timeLimit, info.timeLimit2]).toEqual(['90s', '100s']);
+    expect([info.timeLimit, info.timeLimit2]).toEqual(['300s', '400s']);
   });
 });

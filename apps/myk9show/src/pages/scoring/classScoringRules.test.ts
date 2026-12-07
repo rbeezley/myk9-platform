@@ -32,10 +32,10 @@ describe('classScoringRules max time (MYK9-2362)', () => {
     expect(setMaxTimeText(cls, false)).toBe('Not set');
   });
 
-  it('a rulebook-fixed time beats an older saved time, in scoring and in every display (MYK9-2864)', () => {
+  it('a rulebook-fixed time beats an older, longer saved time, in scoring and in every display (MYK9-2864)', () => {
     const cls = {
       ...rule({ fixed: 120 }),
-      timeLimitSeconds: 90,
+      timeLimitSeconds: 180,
       timeLimitArea2Seconds: 150,
       timeLimitArea3Seconds: 200,
       areaCount: 3,
@@ -47,6 +47,23 @@ describe('classScoringRules max time (MYK9-2362)', () => {
     expect(setMaxTimeText(cls, true)).toBe('Area 1 2:00 · Area 2 2:00 · Area 3 2:00');
     expect(classTimeDisplay(cls, true, 'AKC').saved).toBe(false);
     expect(classAreaTimeSeconds(cls)).toEqual({ area1: 120, area2: 120, area3: 120 });
+  });
+
+  it('a saved time shorter than the rulebook time still wins (a UKC show may post a lower one)', () => {
+    const cls = {
+      ...rule({ fixed: 120 }),
+      timeLimitSeconds: 90,
+      timeLimitArea2Seconds: 150,
+      areaCount: 2,
+    } as ReplicatedClass;
+    expect(classScoringRules(cls).areaMaxTimeSeconds).toEqual([90, 120]);
+    expect(setMaxTimeText(cls, true)).toBe('Area 1 1:30 · Area 2 2:00');
+    expect(classTimeDisplay(cls, true, 'AKC').saved).toBe(true);
+    expect(classAreaTimeSeconds({ ...cls, areaCount: 1 } as ReplicatedClass)).toEqual({
+      area1: 90,
+      area2: undefined,
+      area3: undefined,
+    });
   });
 
   it('a judge-set class keeps its saved times unchanged', () => {

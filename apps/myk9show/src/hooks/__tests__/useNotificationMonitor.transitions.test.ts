@@ -155,9 +155,21 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     entries: [entry({ check_in_status: 'no-status' })],
   };
 
-  // The default visibility preset: visible on completion, never "released".
-  const finalized: NotificationSnapshot = {
+  // MYK9-2855: scoring done but the secretary has not posted results yet.
+  const scoringFinalized: NotificationSnapshot = {
     classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+    entries: [entry({ is_scored: true })],
+  };
+
+  // The secretary posted results (results_released_at set).
+  const finalized: NotificationSnapshot = {
+    classes: [
+      classRow({
+        status: 'Complete',
+        is_scoring_finalized: true,
+        results_released_at: '2026-06-19T16:00:00.000Z',
+      }),
+    ],
     entries: [entry({ is_scored: true })],
   };
 
@@ -183,7 +195,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   it('delivers nothing on mount or remount for a class already finalized and one already In Progress', () => {
     loadSnapshot({
       classes: [
-        classRow({ status: 'Complete', is_scoring_finalized: true }),
+        classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
         classRow({ id: 'class-2', status: 'In Progress' }),
       ],
       entries: [
@@ -198,7 +210,32 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     expect(mockDeliver).not.toHaveBeenCalled();
   });
 
-  it('announces results once when a class is finalized while mounted, with results_released_at null', async () => {
+  it('does not announce results when scoring finalizes but results_released_at is still null', async () => {
+    loadSnapshot({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
+    renderHook(() => useNotificationMonitor());
+
+    mockRefetch.mockResolvedValue({ data: scoringFinalized });
+    await emitShowChange();
+    await emitShowChange();
+
+    expect(countOf('results_posted')).toBe(0);
+    expect(mockDeliver).not.toHaveBeenCalled();
+  });
+
+  it('announces results once when the secretary posts them while mounted, after scoring finalized', async () => {
+    loadSnapshot(scoringFinalized);
+    renderHook(() => useNotificationMonitor());
+    expect(mockDeliver).not.toHaveBeenCalled();
+
+    mockRefetch.mockResolvedValue({ data: finalized });
+    await emitShowChange();
+    await emitShowChange();
+
+    expect(countOf('results_posted')).toBe(1);
+    expect(mockDeliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces results once when results_released_at is set while mounted', async () => {
     loadSnapshot({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
     renderHook(() => useNotificationMonitor());
     expect(mockDeliver).not.toHaveBeenCalled();
@@ -291,7 +328,9 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       await setVisibility('hidden');
       // While away: the class finalizes and the in-ring dog changes.
       const whileAway: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+        classes: [
+          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
       refetchFresh(whileAway);
@@ -353,7 +392,9 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
 
       // The next successful fetch carries what changed while away.
       const whileAway: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+        classes: [
+          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
       refetchFresh(whileAway);
@@ -404,7 +445,9 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       expect(mockRefetch).toHaveBeenCalledOnce();
 
       const whileAway: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+        classes: [
+          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
       refetchFresh(whileAway);
@@ -461,7 +504,9 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
 
       // The 30-second poll lands, requested after the resume: a baseline.
       const whileAway: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+        classes: [
+          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
         startedAt: Date.now(),
       };
@@ -500,7 +545,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     mockAuth.userId = 'auth-user-2';
     loadSnapshot({
       classes: [
-        classRow({ status: 'Complete', is_scoring_finalized: true }),
+        classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
         classRow({ id: 'class-2', status: 'In Progress' }),
       ],
       entries: [

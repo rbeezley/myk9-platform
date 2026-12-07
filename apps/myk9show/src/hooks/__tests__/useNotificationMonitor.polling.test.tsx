@@ -251,7 +251,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     await advance(1_000);
     expect(deliveredTypes()).toEqual([]);
 
-    setServer({ status: 'In Progress', is_scoring_finalized: true });
+    setServer({ status: 'In Progress', results_released_at: '2026-06-19T16:00:00.000Z' });
     await advance(30_000);
     expect(deliveredTypes()).toContain('results_posted');
   });

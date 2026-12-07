@@ -29,6 +29,7 @@ import { useLiveClasses } from '../useLiveClasses';
 import { ClassDialogShell } from './ClassDialogShell';
 import { ClassStatisticsDialog } from './ClassStatisticsDialog';
 import { classTimeDisplay } from './classRequirementsFromClass';
+import { differingSectionTimes } from './pairedMaxTime';
 
 type Tone = 'primary' | 'class' | 'run';
 
@@ -117,6 +118,7 @@ const ClassOptionsBody: React.FC<HostClassOptionsProps> = ({
   const [showStatistics, setShowStatistics] = useState(false);
   // Live: a max time saved on this or another device shows without reopening.
   const live = useLiveClasses(classData?.id ? [classData.id] : []);
+  const pairLive = useLiveClasses(classIds && classIds.length > 1 ? classIds : []);
 
   const name = classData ? classData.class_name : 'Class Options';
   if (showStatistics) {
@@ -143,7 +145,13 @@ const ClassOptionsBody: React.FC<HostClassOptionsProps> = ({
     Number(showAreaCount) +
     Number(showSettingsTile);
   const cls = live?.[0] ?? null;
-  const savedMaxTime = cls ? classTimeDisplay(cls, !!classData?.per_area_times, '').value : null;
+  const sectionTimes = differingSectionTimes(
+    cls,
+    pairLive?.find(row => row.id !== classData?.id) ?? null,
+    !!classData?.per_area_times
+  );
+  const savedMaxTime =
+    sectionTimes ?? (cls ? classTimeDisplay(cls, !!classData?.per_area_times, '').value : null);
 
   return (
     <ClassDialogShell

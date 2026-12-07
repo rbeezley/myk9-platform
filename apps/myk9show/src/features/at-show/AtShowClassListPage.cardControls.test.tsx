@@ -363,6 +363,18 @@ describe('details and options', () => {
       });
     });
 
+    it('shows both sections’ max times when they differ', async () => {
+      const timed = (id: string, seconds: number | null) => ({
+        ...(CLASSES.find(c => c.id === id) as Record<string, unknown>),
+        timeLimitSeconds: seconds,
+      });
+      vi.mocked(replicatedClassesTable.getClassById).mockImplementation((async (id: string) =>
+        id === 'class-a' ? timed(id, 180) : id === 'class-b' ? timed(id, null) : null) as never);
+      await openCombinedOptions();
+      fireEvent.click(await screen.findByRole('button', { name: 'Requirements' }));
+      expect(await screen.findByText(/A 3:00 · B Not set/)).toBeInTheDocument();
+    });
+
     it('gives an exhibitor the read-only Requirements button on the card', async () => {
       renderPage();
       expect(

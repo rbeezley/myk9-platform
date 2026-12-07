@@ -130,6 +130,7 @@ export function AtShowClassCardDialogs({
         isOpen
         onClose={onClose}
         timeZone={active.trialTimeZone}
+        pairedClassId={entry.pairedClassId}
         classData={classRequirementsData(entry, safeRegistryId(active.trial))}
       />
     );
@@ -162,6 +163,7 @@ export function AtShowClassCardDialogs({
         onClose={onClose}
         {...(canManageClasses ? { onSetMaxTime: () => show('max-time') } : {})}
         timeZone={active.trialTimeZone}
+        pairedClassId={entry.pairedClassId}
         classData={{ ...classRequirementsData(entry, registry), per_area_times: perAreaMaxTimes }}
       />
       <ClassSettingsDialog

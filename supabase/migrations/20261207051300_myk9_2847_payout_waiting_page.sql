@@ -12,9 +12,9 @@
 --      it is itself the reminder. Copied from 20261204174500_myk9_2603_reminder_retry_spacing.sql
 --      (the latest definition); only the reminder branch gains the page_kind line.
 --   3. operator_alerts_payout_waiting_page_key_idx: one row per page key for source
---      'payout-waiting-page', open OR resolved (the report_show_day_problem pattern), so a
---      page resolved on the board, or by the payout leaving, still blocks a second page
---      that day. A conflicting insert is a no-op and fires no AFTER INSERT trigger.
+--      'payout-waiting-page', open OR resolved (the report_show_day_problem pattern). The
+--      once-a-day rule itself is the 20-hour check in (4), under the payout row's lock; the
+--      index is the backstop, and a conflicting insert is a no-op that pages nobody.
 --   4. public.page_payout_waiting(p_payout_id): cron-process-payouts calls it after each
 --      claimed reminder, whatever happened to the email. Under the payout row's lock:
 --        payout not awaiting_approval              -> 'not_waiting', nothing stored
@@ -22,11 +22,12 @@
 --                                                     after a failed email, also across
 --                                                     midnight UTC)
 --        otherwise                                 -> resolves the payout's older page rows
---                                                     and inserts today's
---                                                     'payout-waiting-page-<payout>-<UTC date>'
---                                                     row ('paged'), or finds the key taken
---                                                     ('already_paged').
---      The 20 hours is the payout run's reminder interval (REMINDER_INTERVAL_HOURS).
+--                                                     and inserts
+--                                                     'payout-waiting-page-<payout>-<UTC time>'
+--                                                     ('paged').
+--      The 20 hours is the payout run's reminder interval (REMINDER_INTERVAL_HOURS), so every
+--      reminder the run sends can page. The key carries the time, not the date: a date key
+--      would refuse a reminder 20 hours later on the same UTC date.
 --      service_role only.
 --   5. show_payouts_approval_reminder(): leaving awaiting_approval also resolves the
 --      payout's open page rows, so no retry pages after approve, hold or send.
@@ -52,7 +53,7 @@ BEGIN;
 -- 1. Allowlist
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.operator_alerts
-  DROP CONSTRAINT operator_alerts_page_kind_allowed;
+  DROP CONSTRAINT IF EXISTS operator_alerts_page_kind_allowed;
 
 ALTER TABLE public.operator_alerts
   ADD CONSTRAINT operator_alerts_page_kind_allowed CHECK (
@@ -112,7 +113,7 @@ REVOKE ALL ON FUNCTION private.operator_page_is_due(public.operator_alerts, text
   FROM PUBLIC, anon, authenticated;
 
 -- -----------------------------------------------------------------------------
--- 3. One page row per payout and day, open or resolved
+-- 3. One row per page key, open or resolved
 -- -----------------------------------------------------------------------------
 CREATE UNIQUE INDEX operator_alerts_payout_waiting_page_key_idx
   ON public.operator_alerts (dedupe_key)
@@ -139,7 +140,8 @@ BEGIN
   END IF;
 
   -- The payout row first (the MYK9-2182 triggers' order). NO KEY UPDATE serializes two
-  -- calls for one payout, so the 20-hour check below cannot pass twice.
+  -- calls for one payout, and each statement below reads what the other committed, so the
+  -- 20-hour check cannot pass twice.
   SELECT sp.status, sp.show_id INTO v_status, v_show_id
     FROM public.show_payouts sp
    WHERE sp.id = p_payout_id
@@ -159,7 +161,8 @@ BEGIN
     RETURN 'already_paged';
   END IF;
 
-  -- Yesterday's page row stops retrying and leaves the board: today's replaces it.
+  -- The last page row (20 hours or more old) stops retrying and leaves the board: this
+  -- one replaces it.
   UPDATE public.operator_alerts a
      SET resolved_at = now()
    WHERE a.source = 'payout-waiting-page'
@@ -177,7 +180,7 @@ BEGIN
     'info',
     'Phone reminder: payout waiting for your approval: ' || coalesce(v_show_name, v_show_id::text),
     jsonb_build_object('payout_id', p_payout_id, 'show_id', v_show_id),
-    v_prefix || to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD'),
+    v_prefix || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
     true,
     'payout_waiting',
     v_show_id,
@@ -191,7 +194,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.page_payout_waiting(uuid) IS
-  'MYK9-2847: page every site admin''s phone that a payout waits for approval, at most once per payout in 20 hours (one urgent operator_alerts row per payout and UTC day; the insert trigger pages it). Returns paged, already_paged or not_waiting. service_role only.';
+  'MYK9-2847: page every site admin''s phone that a payout waits for approval, at most once per payout in 20 hours (one urgent operator_alerts row per page; the insert trigger pages it). Returns paged, already_paged or not_waiting. service_role only.';
 
 -- Default privileges grant EXECUTE on new functions, so the client roles are revoked
 -- explicitly.

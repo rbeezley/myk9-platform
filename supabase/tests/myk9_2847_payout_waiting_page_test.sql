@@ -5,13 +5,13 @@
 -- Covers:
 --   1. page_payout_waiting() stores one urgent payout_waiting row for the payout's show and
 --      posts one page; the email reminder's row (MYK9-2182) is not touched.
---   2. A second call the same day (a re-run after a failed email) answers already_paged and
---      posts nothing, also after the day's page row was resolved on the board, and also
---      across midnight UTC (a row created under 20 hours ago).
+--   2. A second call within 20 hours (a re-run after a failed email) answers already_paged
+--      and posts nothing, also after the page row was resolved on the board, and whatever
+--      its key says (a row from before midnight UTC still blocks).
 --   3. A paged payout_waiting row is never due the 30-minute "still open" reminder; a dispute
 --      in the same state is (control).
---   4. The next day (the last page over 20 hours ago) pages again with a new row, and
---      resolves yesterday's open row.
+--   4. The next reminder (the last page over 20 hours ago) pages again with a new row, and
+--      resolves the older open row; also on the same UTC date.
 --   5. Leaving awaiting_approval (here: the run claims it to send; the trigger is the one
 --      route every exit takes, MYK9-2182) resolves the payout's open page row, so no retry pages; a call
 --      for a payout no longer waiting answers not_waiting and stores nothing.
@@ -104,7 +104,7 @@ DECLARE
   v_first public.operator_alerts;
   v_alert public.operator_alerts;
   v_control uuid;
-  v_today text := to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD');
+  v_now_key text := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
 BEGIN
   -- 1. The first call stores one urgent page row and posts one page.
   v_answer := public.page_payout_waiting(pg_temp.payout_id(2847020));
@@ -112,7 +112,7 @@ BEGIN
   IF v_answer <> 'paged' OR v_first.id IS NULL OR NOT v_first.urgent
      OR v_first.page_kind <> 'payout_waiting' OR v_first.page_state <> 'pending'
      OR v_first.page_show_id <> pg_temp.show_id(2847020) OR v_first.resolved_at IS NOT NULL
-     OR v_first.dedupe_key <> 'payout-waiting-page-' || pg_temp.payout_id(2847020)::text || '-' || v_today
+     OR v_first.dedupe_key <> 'payout-waiting-page-' || pg_temp.payout_id(2847020)::text || '-' || v_now_key
   THEN
     RAISE EXCEPTION 'FAIL MYK9-2847: the first call did not store a pending page row (%, %)', v_answer, v_first;
   END IF;
@@ -132,16 +132,16 @@ BEGIN
   v_answer := public.page_payout_waiting(pg_temp.payout_id(2847020));
   IF v_answer <> 'already_paged' OR pg_temp.all_page_posts(2847020) <> 1
      OR (SELECT count(*) FROM pg_temp.page_rows(2847020)) <> 1 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2847: a same-day call paged again (%)', v_answer;
+    RAISE EXCEPTION 'FAIL MYK9-2847: a call within 20 hours paged again (%)', v_answer;
   END IF;
   PERFORM pg_temp.mark_paged(v_first.id);
   UPDATE public.operator_alerts SET resolved_at = now() WHERE id = v_first.id;
   v_answer := public.page_payout_waiting(pg_temp.payout_id(2847020));
   IF v_answer <> 'already_paged' OR pg_temp.all_page_posts(2847020) <> 1
      OR (SELECT count(*) FROM pg_temp.page_rows(2847020)) <> 1 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2847: a same-day call after a board resolve paged again (%)', v_answer;
+    RAISE EXCEPTION 'FAIL MYK9-2847: a call after a board resolve paged again (%)', v_answer;
   END IF;
-  -- Across midnight UTC: yesterday's key, created 3 hours ago, still blocks.
+  -- Across midnight UTC: a row from yesterday's date, created 3 hours ago, still blocks.
   UPDATE public.operator_alerts
      SET dedupe_key = 'payout-waiting-page-' || pg_temp.payout_id(2847020)::text || '-1999-01-01'
    WHERE id = v_first.id;
@@ -150,7 +150,7 @@ BEGIN
   IF v_answer <> 'already_paged' OR (SELECT count(*) FROM pg_temp.page_rows(2847020)) <> 1 THEN
     RAISE EXCEPTION 'FAIL MYK9-2847: a call under 20 hours after a page across midnight paged again (%)', v_answer;
   END IF;
-  RAISE NOTICE 'PASS MYK9-2847 a same-day call pages nothing';
+  RAISE NOTICE 'PASS MYK9-2847 a call within 20 hours pages nothing';
 
   -- 3. No 30-minute "still open" reminder for payout_waiting; a dispute in the same state gets one.
   PERFORM public.page_payout_waiting(pg_temp.payout_id(2847021));
@@ -170,25 +170,30 @@ BEGIN
   END IF;
   RAISE NOTICE 'PASS MYK9-2847 the payout page gets no "still open" page';
 
-  -- 4. The next day pages again with a new row and resolves yesterday's open one.
+  -- 4. 21 hours later pages again with a new row and resolves the older open one, even
+  -- when the older row is still pending; the keys differ although both are today's date.
   SELECT * INTO v_first FROM pg_temp.page_rows(2847021);
+  -- now() is fixed inside this transaction, so the older row takes the key it would have
+  -- had 21 hours ago.
   UPDATE public.operator_alerts
-     SET dedupe_key = 'payout-waiting-page-' || pg_temp.payout_id(2847021)::text || '-1999-01-01'
+     SET page_state = 'pending', paged_at = NULL, page_detail = NULL,
+         dedupe_key = 'payout-waiting-page-' || pg_temp.payout_id(2847021)::text || '-'
+           || to_char((now() - interval '21 hours') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
    WHERE id = v_first.id;
   PERFORM pg_temp.age(v_first.id, interval '21 hours');
   v_answer := public.page_payout_waiting(pg_temp.payout_id(2847021));
   IF v_answer <> 'paged' OR (SELECT count(*) FROM pg_temp.page_rows(2847021)) <> 2 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2847: the next day did not page again (%)', v_answer;
+    RAISE EXCEPTION 'FAIL MYK9-2847: the next reminder did not page again (%)', v_answer;
   END IF;
   SELECT a.* INTO v_alert FROM public.operator_alerts a WHERE a.id = v_first.id;
   IF v_alert.resolved_at IS NULL THEN
-    RAISE EXCEPTION 'FAIL MYK9-2847: yesterday''s page row stayed open';
+    RAISE EXCEPTION 'FAIL MYK9-2847: the older page row stayed open';
   END IF;
   SELECT * INTO v_alert FROM pg_temp.page_rows(2847021) r WHERE r.id <> v_first.id;
   IF v_alert.resolved_at IS NOT NULL OR v_alert.page_state <> 'pending' OR pg_temp.page_posts(v_alert.id) <> 1 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2847: today''s page row was not stored and posted once (%)', v_alert;
+    RAISE EXCEPTION 'FAIL MYK9-2847: the new page row was not stored and posted once (%)', v_alert;
   END IF;
-  RAISE NOTICE 'PASS MYK9-2847 the next day pages once more';
+  RAISE NOTICE 'PASS MYK9-2847 the next reminder pages once more';
 
   -- 5. Leaving awaiting_approval resolves the open page row; no page for a payout not waiting.
   PERFORM public.page_payout_waiting(pg_temp.payout_id(2847022));

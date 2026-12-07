@@ -34,8 +34,9 @@ None.
   `FOR NO KEY UPDATE` lock on the payout row (the MYK9-2182 lock order: payout, then
   alerts) and writes only `operator_alerts`. The re-created status trigger adds one UPDATE
   resolving page rows; its existing body is copied from the latest definition (2182).
-- **Abuse and floods.** At most one page row per payout per 20 hours (checked under the
-  lock), backed by a unique index on the per-day key that also covers resolved rows, so a
-  re-run, a board resolve or a retry cannot page twice in a day.
+- **Abuse and floods.** At most one page row per payout per 20 hours, checked under the
+  payout row's lock and counting resolved rows too, so a re-run, a board resolve or a retry
+  cannot page twice in a day. A unique index on the page key (open or resolved) is the
+  backstop.
 - **Input.** The payout id is a uuid parameter; a NULL or unknown id answers `not_waiting`.
   The `LIKE` prefix is built from a uuid, which holds no wildcard characters.

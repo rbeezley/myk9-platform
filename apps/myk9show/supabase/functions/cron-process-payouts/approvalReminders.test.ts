@@ -114,7 +114,14 @@ describe('remindAwaitingApprovals: once a day', () => {
   it('reminds each waiting payout once, and not again on a second run the same day', async () => {
     const w = world([payout(1), payout(2)]);
     const first = await remindAwaitingApprovals(w.deps, NOW);
-    expect(first).toMatchObject({ reminded: 2, failed: 0, listFailed: false, deferred: false });
+    expect(first).toEqual({
+      reminded: 2,
+      failed: 0,
+      listFailed: false,
+      deferred: false,
+      paged: 2,
+      pageFailed: 0,
+    });
     expect(w.alerts.map(a => a.dedupeKey)).toEqual([
       awaitingApprovalDedupeKey(w.rows[0].id),
       awaitingApprovalDedupeKey(w.rows[1].id),
@@ -163,7 +170,14 @@ describe('remindAwaitingApprovals: once a day', () => {
 
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
 
-    expect(outcome).toMatchObject({ reminded: 1, failed: 0, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 1,
+      failed: 0,
+      listFailed: false,
+      deferred: false,
+      paged: 1,
+      pageFailed: 0,
+    });
     expect(release).not.toHaveBeenCalled();
     expect(rows.map(r => r.remindedAt)).toEqual([
       new Date(NOW).toISOString(),
@@ -186,7 +200,14 @@ describe('remindAwaitingApprovals: bounded batches', () => {
     const rows = Array.from({ length: 7 }, (_, i) => payout(i + 1));
     const w = world(rows);
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 3, maxBatches: 10 });
-    expect(outcome).toMatchObject({ reminded: 7, failed: 0, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 7,
+      failed: 0,
+      listFailed: false,
+      deferred: false,
+      paged: 7,
+      pageFailed: 0,
+    });
     expect(w.lists.map(l => [l.after, l.limit])).toEqual([
       [null, 3],
       [{ remindedAt: null, id: rows[2].id }, 3],
@@ -215,7 +236,14 @@ describe('remindAwaitingApprovals: bounded batches', () => {
       key === awaitingApprovalDedupeKey(rows[1].id) ? { ...OK, emailSent: false } : OK
     );
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 1, maxBatches: 10 });
-    expect(outcome).toMatchObject({ reminded: 2, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 2,
+      failed: 1,
+      listFailed: false,
+      deferred: false,
+      paged: 3,
+      pageFailed: 0,
+    });
     expect(w.alerts).toHaveLength(3);
   });
 
@@ -223,7 +251,14 @@ describe('remindAwaitingApprovals: bounded batches', () => {
     const rows = Array.from({ length: 7 }, (_, i) => payout(i + 1));
     const w = world(rows);
     const outcome = await remindAwaitingApprovals(w.deps, NOW, { batchSize: 2, maxBatches: 2 });
-    expect(outcome).toMatchObject({ reminded: 4, failed: 0, listFailed: false, deferred: true });
+    expect(outcome).toEqual({
+      reminded: 4,
+      failed: 0,
+      listFailed: false,
+      deferred: true,
+      paged: 4,
+      pageFailed: 0,
+    });
     expect(rows.filter(r => r.remindedAt === null)).toHaveLength(3);
 
     const next = await remindAwaitingApprovals(w.deps, NOW + HOUR, { batchSize: 2, maxBatches: 2 });
@@ -242,7 +277,14 @@ describe('remindAwaitingApprovals: failures', () => {
       return OK;
     });
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toMatchObject({ reminded: 1, failed: 2, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 1,
+      failed: 2,
+      listFailed: false,
+      deferred: false,
+      paged: 3,
+      pageFailed: 0,
+    });
     expect(rows.map(r => r.remindedAt)).toEqual([null, null, new Date(NOW).toISOString()]);
   });
 
@@ -252,7 +294,14 @@ describe('remindAwaitingApprovals: failures', () => {
       key.endsWith('000000000001') ? { ...OK, emailError: null, emailSent: false } : OK
     );
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toMatchObject({ reminded: 1, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 1,
+      failed: 1,
+      listFailed: false,
+      deferred: false,
+      paged: 2,
+      pageFailed: 0,
+    });
     expect(rows.map(r => r.remindedAt)).toEqual([null, new Date(NOW).toISOString()]);
 
     const rerun = await remindAwaitingApprovals(w.deps, NOW + 60 * 1000);
@@ -268,7 +317,14 @@ describe('remindAwaitingApprovals: failures', () => {
     const w = world([payout(1)]);
     w.deps.claim = async () => 'error';
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toMatchObject({ reminded: 0, failed: 1, listFailed: false, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 0,
+      failed: 1,
+      listFailed: false,
+      deferred: false,
+      paged: 0,
+      pageFailed: 0,
+    });
     expect(w.alerts).toHaveLength(0);
   });
 
@@ -276,7 +332,14 @@ describe('remindAwaitingApprovals: failures', () => {
     const w = world([payout(1)]);
     w.deps.listDue = async () => null;
     const outcome = await remindAwaitingApprovals(w.deps, NOW);
-    expect(outcome).toMatchObject({ reminded: 0, failed: 0, listFailed: true, deferred: false });
+    expect(outcome).toEqual({
+      reminded: 0,
+      failed: 0,
+      listFailed: true,
+      deferred: false,
+      paged: 0,
+      pageFailed: 0,
+    });
   });
 
   it('alerts the operator with the count of reminders that could not be sent', async () => {

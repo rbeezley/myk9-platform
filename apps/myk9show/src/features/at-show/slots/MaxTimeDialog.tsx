@@ -68,6 +68,10 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
   const loadedRange = useMaxTimeRange(classData.id);
   const known = typeof loadedRange === 'object' && loadedRange !== null ? loadedRange : null;
   const fixedTime = known?.fixed;
+  // A time saved before the class became rulebook-fixed still wins when scoring, so it stays
+  // correctable: the dialog offers the rulebook time instead of a bare Close (MYK9-2858).
+  const staleSaved =
+    !!fixedTime && !!classData.time_limit_seconds && classData.time_limit_seconds !== fixedTime;
   const setAreaValue = (area: number, value: string) =>
     setValues(current => current.map((v, i) => (i === area ? value : v)));
 
@@ -154,6 +158,12 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
           {fixedTime ? (
             <p className="text-base">
               Set by the rulebook: <strong>{toMinutesSeconds(fixedTime)}</strong>
+              {staleSaved && (
+                <span className="block text-sm text-muted-foreground">
+                  This class is still timed at {toMinutesSeconds(classData.time_limit_seconds ?? 0)}
+                  .
+                </span>
+              )}
             </p>
           ) : (
             <>
@@ -188,7 +198,7 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
             </p>
           )}
           <DialogFooter>
-            {fixedTime ? (
+            {fixedTime && !staleSaved ? (
               // Nothing to save: the rulebook decides (MYK9-2858).
               <Button type="button" onClick={onClose}>
                 Close
@@ -200,7 +210,7 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
                 </Button>
                 {/* Wait for the rule: a rulebook-time class must not save a typed time. */}
                 <Button type="submit" disabled={saving || loadedRange === null}>
-                  Save
+                  {staleSaved ? 'Use rulebook time' : 'Save'}
                 </Button>
               </>
             )}

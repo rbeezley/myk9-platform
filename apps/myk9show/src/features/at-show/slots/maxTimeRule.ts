@@ -88,13 +88,17 @@ export function useMaxTimeRange(classId: string): MaxTimeRange | null {
 }
 
 /**
- * True when the rulebook fixes this class's time (UKC, ASCA Open, AKC Novice), so there is
+ * True when the rulebook fixes this class's time and nothing needs correcting, so there is
  * nothing for a judge to set (MYK9-2858). Reads only the rule cached on the class for its
  * CURRENT element and level; a stale or missing rule reads as "not fixed", which keeps Set Max
- * Time offered, and MaxTimeDialog then settles it with the full lookup.
+ * Time offered, and MaxTimeDialog then settles it with the full lookup. A class that kept a
+ * time saved before it became rulebook-fixed (a saved time wins when scoring) still offers the
+ * way to correct it.
  */
 export function hasRulebookFixedTime(cls: ReplicatedClass | null | undefined): boolean {
-  return !!cls && isRuleCurrent(cls.timeLimitRule, cls) && !!cls.timeLimitRule.fixed;
+  if (!cls || !isRuleCurrent(cls.timeLimitRule, cls)) return false;
+  const fixed = cls.timeLimitRule.fixed;
+  return !!fixed && (!cls.timeLimitSeconds || cls.timeLimitSeconds === fixed);
 }
 
 /** Whether every one of these classes has a rulebook-fixed time; false while they load. */

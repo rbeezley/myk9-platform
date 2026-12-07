@@ -16,7 +16,7 @@ import {
 
 const STATUS_OPTIONS = [
   { value: 'failed', label: 'Needs attention' },
-  { value: 'sent', label: 'Sent — awaiting delivery confirmation' },
+  { value: 'sent', label: 'Awaiting delivery confirmation' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'unavailable', label: 'Status unavailable' },
 ];

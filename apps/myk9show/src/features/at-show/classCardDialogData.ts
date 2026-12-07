@@ -17,6 +17,7 @@ import type {
   MaxTimeDialogProps,
 } from '@myk9/ringside';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
+import { capToRuleSeconds, ruleFixedSeconds } from '@/pages/scoring/classScoringRules';
 import { buildCombinedStatusLabel, buildRingsideStatusInfo } from './ringsideStatusInfo';
 
 export function classDetailsData(
@@ -65,9 +66,23 @@ function limitFields(
   live: ReplicatedClass | null,
   pick: (card: number | undefined, stored: number | null | undefined) => number | undefined
 ): Partial<ClassDetailsData> {
-  const t1 = pick(entry.time_limit_seconds, live?.timeLimitSeconds);
-  const t2 = pick(entry.time_limit_area2_seconds, live?.timeLimitArea2Seconds);
-  const t3 = pick(entry.time_limit_area3_seconds, live?.timeLimitArea3Seconds);
+  const p1 = pick(entry.time_limit_seconds, live?.timeLimitSeconds);
+  const p2 = pick(entry.time_limit_area2_seconds, live?.timeLimitArea2Seconds);
+  const p3 = pick(entry.time_limit_area3_seconds, live?.timeLimitArea3Seconds);
+  // Under a rulebook-fixed time no area runs longer than it, and only the class's real areas
+  // show one (MYK9-2864).
+  const fixed = live ? ruleFixedSeconds(live) : undefined;
+  if (!live || !fixed) {
+    return {
+      ...(p1 != null ? { timeLimitSeconds: p1 } : {}),
+      ...(p2 != null ? { timeLimitArea2Seconds: p2 } : {}),
+      ...(p3 != null ? { timeLimitArea3Seconds: p3 } : {}),
+    };
+  }
+  const areas = live.areaCount ?? entry.area_count ?? 1;
+  const t1 = capToRuleSeconds(fixed, p1);
+  const t2 = areas >= 2 ? capToRuleSeconds(fixed, p2 || p1) : undefined;
+  const t3 = areas >= 3 ? capToRuleSeconds(fixed, p3 || p1) : undefined;
   return {
     ...(t1 != null ? { timeLimitSeconds: t1 } : {}),
     ...(t2 != null ? { timeLimitArea2Seconds: t2 } : {}),

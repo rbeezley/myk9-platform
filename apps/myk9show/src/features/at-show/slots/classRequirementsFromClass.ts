@@ -7,6 +7,7 @@ import { formatTimeLimitSeconds } from '@myk9/core';
 import { formatIntRange, type ClassRequirements } from '@/hooks/queries/useClassRequirements';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import {
+  classAreaTimeSeconds,
   classMaxTimeSeconds,
   classTimerMode,
   ruleFixedSeconds,
@@ -60,11 +61,12 @@ export function classRequirementsFromClass(
 
 /**
  * The class's max time(s): "2:00", "Area 1 2:00 · Area 2 2:30", or "Not set".
- * Each area shows its own saved time, falling back to area 1's, then the rule's fixed time, as
- * the scoresheet does; an area with none says "Not set" without hiding the others.
+ * Under a rulebook-fixed time each area shows the shorter of it and its saved time; otherwise
+ * each area shows its own saved time, falling back to area 1's, as the scoresheet does; an area with none says "Not set" without hiding the others.
  */
 export function setMaxTimeText(cls: ReplicatedClass | null, perArea: boolean): string {
-  const times = [cls?.timeLimitSeconds, cls?.timeLimitArea2Seconds, cls?.timeLimitArea3Seconds];
+  const effective = cls ? classAreaTimeSeconds(cls) : undefined;
+  const times = [effective?.area1, effective?.area2, effective?.area3];
   const areas = perArea ? Math.min(3, Math.max(1, cls?.areaCount ?? 1)) : 1;
   const fixed = cls ? classMaxTimeSeconds(cls) : 0;
   const shown = times.slice(0, areas).map(t => t || times[0] || fixed || undefined);
@@ -94,6 +96,13 @@ export function classTimeDisplay(
   registry: string
 ): ClassTimeDisplay {
   const value = setMaxTimeText(cls, perArea);
+  // A time the rulebook fixes is the rule's, unless a shorter one was saved under it (MYK9-2864).
+  const fixed = cls ? ruleFixedSeconds(cls) : undefined;
+  if (cls && fixed) {
+    const { area1, area2, area3 } = classAreaTimeSeconds(cls);
+    const shortened = [area1, area2, area3].some(t => !!t && t < fixed);
+    return { value, saved: shortened, range: null };
+  }
   if (cls?.timeLimitSeconds || cls?.timeLimitArea2Seconds || cls?.timeLimitArea3Seconds) {
     return { value, saved: true, range: null };
   }

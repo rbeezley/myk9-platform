@@ -119,3 +119,30 @@ describe('buildClassInfo per-area max times (MYK9-1098)', () => {
     expect(buildClassInfo(makeClass(), null, [], []).perAreaMaxTimes).toBeUndefined();
   });
 });
+
+describe('rulebook-fixed time over an older saved time (MYK9-2864)', () => {
+  const fixedClass = makeClass({
+    element: 'Container',
+    level: 'Novice',
+    areaCount: 2,
+    timeLimitSeconds: 300,
+    timeLimitArea2Seconds: 400,
+    timeLimitRule: { fixed: 120, forElement: 'Container', forLevel: 'Novice' },
+  });
+
+  it('class info and the entry carry the rulebook time for every area', () => {
+    const info = buildClassInfo(fixedClass, null, [], []);
+    expect([info.timeLimit, info.timeLimit2]).toEqual(['120s', '120s']);
+    const entry = transformEntry(makeEntry(), fixedClass);
+    expect([entry.timeLimit, entry.timeLimit2]).toEqual(['120s', '120s']);
+  });
+
+  it('a judge-set class keeps its saved times', () => {
+    const judgeSet = makeClass({
+      ...fixedClass,
+      timeLimitRule: { min: 60, max: 300, forElement: 'Container', forLevel: 'Novice' },
+    });
+    const info = buildClassInfo(judgeSet, null, [], []);
+    expect([info.timeLimit, info.timeLimit2]).toEqual(['300s', '400s']);
+  });
+});

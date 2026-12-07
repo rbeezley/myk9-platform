@@ -22,19 +22,59 @@ export function ruleFixedSeconds(cls: ReplicatedClass): number | undefined {
 }
 
 /**
- * The one max time a class runs with (MYK9-2362): the saved time, else the rule's fixed time,
- * else 0 (no limit; a range rule leaves it to the judge). The scoresheet timer, its notice, the
- * Requirements card and the Show Desk header all read this.
+ * A saved time under a rulebook-fixed time (MYK9-2864). The rulebook time is a maximum: a
+ * shorter saved time stands (a UKC show may post a lower one), a longer one, say from before
+ * the class changed level, never beats the rulebook.
+ */
+export function capToRuleSeconds(fixed: number, saved: number | null | undefined): number {
+  return saved && saved < fixed ? saved : fixed;
+}
+
+/**
+ * The one max time a class runs with (MYK9-2362, MYK9-2864): with a rulebook-fixed time, the
+ * shorter of it and the saved time; otherwise the saved time, else 0 (no limit; a range rule
+ * leaves it to the judge). The scoresheet timer, its notice, the Requirements card and the
+ * Show Desk header all read this.
  */
 export function classMaxTimeSeconds(cls: ReplicatedClass): number {
-  return cls.timeLimitSeconds || ruleFixedSeconds(cls) || 0;
+  const fixed = ruleFixedSeconds(cls);
+  return fixed ? capToRuleSeconds(fixed, cls.timeLimitSeconds) : cls.timeLimitSeconds || 0;
+}
+
+/**
+ * Each area's max time as the class runs with it (MYK9-2864), for the class's real areas only.
+ * Under a rulebook-fixed time each area runs the shorter of the rule and its own saved time
+ * (area 1's when it has none); otherwise the saved per-area times as they stand.
+ */
+export function classAreaTimeSeconds(cls: ReplicatedClass): {
+  area1: number | undefined;
+  area2: number | undefined;
+  area3: number | undefined;
+} {
+  const saved1 = cls.timeLimitSeconds ?? cls.time_limit_seconds ?? undefined;
+  const saved2 = cls.timeLimitArea2Seconds ?? cls.time_limit_area2_seconds ?? undefined;
+  const saved3 = cls.timeLimitArea3Seconds ?? cls.time_limit_area3_seconds ?? undefined;
+  const fixed = ruleFixedSeconds(cls);
+  if (!fixed) return { area1: saved1, area2: saved2, area3: saved3 };
+  const areas = cls.areaCount ?? cls.area_count ?? 1;
+  const area1 = capToRuleSeconds(fixed, saved1);
+  return {
+    area1,
+    area2: areas >= 2 ? capToRuleSeconds(fixed, saved2 || saved1) : undefined,
+    area3: areas >= 3 ? capToRuleSeconds(fixed, saved3 || saved1) : undefined,
+  };
 }
 
 export function classScoringRules(cls: ReplicatedClass): ResolvedClassRules {
   const rule = isRuleCurrent(cls.timeLimitRule, cls) ? cls.timeLimitRule : undefined;
+  const times = classAreaTimeSeconds(cls);
   return buildResolvedClassRules({
     ...cls,
     timeLimitSeconds: classMaxTimeSeconds(cls),
+    // Under a rulebook-fixed time each area is capped by it (MYK9-2864).
+    ...(ruleFixedSeconds(cls)
+      ? { timeLimitArea2Seconds: times.area2 ?? null, timeLimitArea3Seconds: times.area3 ?? null }
+      : {}),
     timerMode: classTimerMode(cls),
     thirtySecondWarning: rule?.thirtySecondWarning,
   });

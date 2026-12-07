@@ -19,8 +19,8 @@ export interface HealthCoverageSurface {
 export const HEALTH_COVERAGE_SURFACES: readonly HealthCoverageSurface[] = [
   {
     label: 'Nightly payout schedule',
-    verificationLevel: 'dispatch-only',
-    detail: 'the scheduled request is sent, but this page cannot confirm the payout run started',
+    verificationLevel: 'full',
+    detail: 'the payout run must record that it started and finished after each scheduled request',
     checkKey: 'payout_cron',
   },
   {

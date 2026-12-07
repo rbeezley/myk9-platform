@@ -27,6 +27,7 @@ import {
   shouldRunHealthCheck,
   type HealthCheckRunMode,
 } from './healthCheckCadence.ts';
+import { judgePayoutRun, parsePayoutRun } from './payoutRunCheck.ts';
 import { platformSettingsSingletonCheck } from './platformSettingsChecks.ts';
 import { publicSchemaCreateAclCheck } from './publicSchemaAclChecks.ts';
 import { strayPublishedShowsCheck } from './strayShowChecks.ts';
@@ -100,6 +101,9 @@ export interface RawProbeFacts {
   ringside_containment?: unknown;
   /** Terminal-state rollup of public.show_payouts (TICKET-2). */
   payout_ledger?: unknown;
+  /** MYK9-2845: payout_run_last_result(), merged in by cron-health-check:
+   * `{ started_at, finished_at, outcome, detail }`, null, or `{ error }`. */
+  payout_run?: unknown;
   /** People whose contact email no longer matches their sign-in identity
    * (MYK9-136). `{ drifted: number, sample: uuid[] }`. */
   sign_in_email_drift?: unknown;
@@ -256,7 +260,7 @@ function evaluateJob(
   now: number,
   staleAfterMs: number,
   dispatchIsUnverified = false
-): { status: HealthStatus; detail: string } {
+): { status: HealthStatus; detail: string; dispatchOnly?: true } {
   if (!job.active) {
     return { status: 'fail', detail: 'is not active' };
   }
@@ -273,12 +277,14 @@ function evaluateJob(
   if (job.lastStatus === 'succeeded') {
     // Word http-dispatch jobs honestly — "dispatched", not "the function 2xx'd".
     if (job.dispatchesHttp) {
-      return {
-        status: dispatchIsUnverified ? 'warn' : 'ok',
-        detail: dispatchIsUnverified
-          ? 'last run sent the payout request, but this check cannot confirm the payout run started'
-          : 'last run dispatched (Edge Function response not checked here)',
-      };
+      return dispatchIsUnverified
+        ? {
+            status: 'warn',
+            detail:
+              'last run sent the payout request, but this check cannot confirm the payout run started',
+            dispatchOnly: true,
+          }
+        : { status: 'ok', detail: 'last run dispatched (Edge Function response not checked here)' };
     }
     return { status: 'ok', detail: 'last run succeeded' };
   }
@@ -286,31 +292,34 @@ function evaluateJob(
   return { status: 'ok', detail: `last run in progress (${job.lastStatus})` };
 }
 
-/** Runbook 5.4 — the nightly payout dispatch is scheduled and its handoff is recent. */
+/** Runbook 5.4 — the nightly payout dispatch is scheduled, and (MYK9-2845) the
+ * run it dispatched recorded its own start and finish. */
 function payoutCronCheck(
   jobs: CronJob[],
   now: number,
   staleAfterMs: number,
-  probedAt: string
+  probedAt: string,
+  payoutRun: unknown
 ): SnapshotCheck {
+  const base = checkBase('payout_cron', PAYOUT_CRON_LABEL, probedAt);
   const job = jobs.find(j => j.jobname === PAYOUT_CRON_JOB);
   if (!job) {
-    return {
-      ...checkBase('payout_cron', PAYOUT_CRON_LABEL, probedAt),
-      status: 'fail',
-      detail: `${PAYOUT_CRON_JOB} is not scheduled`,
-    };
+    return { ...base, status: 'fail', detail: `${PAYOUT_CRON_JOB} is not scheduled` };
   }
-  // TICKET-2: dispatch-only success is Unverified on the money path, never OK.
-  const { status, detail } = evaluateJob(job, now, staleAfterMs, true);
-  // Amber here is the genuine "cannot prove it either way" case; amber from an
-  // overdue or never-run job is a proven degradation and keeps the default.
-  const unprovable = status === 'warn' && job.lastStatus === 'succeeded';
+  // TICKET-2: dispatch-only success is never OK on the money path. Only the
+  // run's own record (payoutRunCheck.ts) can lift it to ok, or prove it failed.
+  const evaluated = evaluateJob(job, now, staleAfterMs, true);
+  if (!evaluated.dispatchOnly || !job.lastRunAt) {
+    return { ...base, status: evaluated.status, detail: `${PAYOUT_CRON_JOB} ${evaluated.detail}` };
+  }
+  const verdict = judgePayoutRun(job.lastRunAt, parsePayoutRun(payoutRun), now);
   return {
-    ...checkBase('payout_cron', PAYOUT_CRON_LABEL, probedAt),
-    status,
-    detail: `${PAYOUT_CRON_JOB} ${detail}`,
-    ...(unprovable ? { verification: 'unprovable' as const } : {}),
+    ...base,
+    status: verdict.status,
+    detail: `${PAYOUT_CRON_JOB} ${verdict.detail}`,
+    // Amber here is the genuine "cannot prove it either way" case: the run
+    // record was unreadable. Every other verdict is proven.
+    ...(verdict.unprovable ? { verification: 'unprovable' as const } : {}),
   };
 }
 
@@ -725,7 +734,7 @@ export function buildSnapshot(facts: unknown, opts: BuildSnapshotOptions): Healt
   const jobs = Array.isArray(f.cron_jobs) ? f.cron_jobs.map(parseCronJob) : [];
 
   const computedChecks: SnapshotCheck[] = [
-    payoutCronCheck(jobs, opts.now, sourceThresholdFor('payout_cron'), probedAt),
+    payoutCronCheck(jobs, opts.now, sourceThresholdFor('payout_cron'), probedAt, f.payout_run),
     payoutLedgerCheck(f, probedAt),
     backgroundJobsCheck(jobs, opts.now, sourceThresholdFor('background_jobs'), probedAt),
     migrationsCheck(f, probedAt),

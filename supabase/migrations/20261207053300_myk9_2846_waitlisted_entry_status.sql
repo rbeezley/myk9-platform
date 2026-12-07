@@ -1832,6 +1832,9 @@ REVOKE ALL ON FUNCTION public.update_own_entry_jump_height(uuid, text, integer) 
 GRANT EXECUTE ON FUNCTION public.update_own_entry_jump_height(uuid, text, integer)
   TO authenticated, service_role;
 
+-- A trigger function: restated as 20261115161900 (MYK9-2040) left it.
+GRANT EXECUTE ON FUNCTION public.auto_assign_armband_on_accept() TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;

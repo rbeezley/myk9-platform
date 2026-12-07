@@ -211,6 +211,11 @@ const REGRESSION_SPECS = [
   // dedupe). Stateful and local-only: it calls the real cron-waitlist-expiration function on the
   // isolated target's edge runtime and restores the seed's full-class fixture in afterAll.
   '**/secretary/waitlistJourney.spec.ts',
+  // MYK9-2843: the Needs attention "Review entries" card answered in place (Accept, Waitlist, Decline,
+  // Open entry) at laptop and phone widths: Decline hidden on a paid form, offline disables the
+  // decisions, Accept writes and Undo restores; Waitlist shows Undo. Stateful and local-only: stages the seed's
+  // pending entries with the service role (refuses any non-local host) and restores them in afterAll.
+  '**/secretary/reviewEntriesCard.spec.ts',
   // MYK9-2844: Show Desk's waitlist-spot card (ask, Not now, confirm line, Send offer) on the
   // same full-class fixture. Stateful and local-only; restores the fixture in afterAll.
   '**/secretary/waitlistSpotChoiceCard.spec.ts',

@@ -1,0 +1,35 @@
+import { EXHIBITOR_PAGES } from './guideExhibitorPages';
+import { PALETTE_TASKS } from './guidePaletteTasks';
+
+/**
+ * MYK9-2415: every screen docs/user-guides/rendered-text.json must hold. The walk's last test
+ * refuses to write the record unless all of them were captured, and a unit test holds this list
+ * equal to the committed record, so a screen can be neither dropped nor added without this file
+ * (and so a reviewer) seeing it.
+ */
+export interface ExpectedScreen {
+  role: string;
+  screen: string;
+}
+
+const secretary = (screen: string): ExpectedScreen => ({ role: 'secretary', screen });
+const clubAdmin = (screen: string): ExpectedScreen => ({ role: 'club-admin', screen });
+
+export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
+  secretary('secretary-home'),
+  secretary('show-page'),
+  ...['Details', 'Entry Forms', 'Finish', 'Reports', 'Show Desk'].map(tab =>
+    secretary(`show-tab: ${tab}`)
+  ),
+  ...['entries', 'reports', 'results', 'register'].map(page => secretary(`show-page: ${page}`)),
+  secretary('palette'),
+  ...PALETTE_TASKS.map(t => secretary(`palette: ${t.task}`)),
+  ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
+  { role: 'exhibitor', screen: 'exhibitor: show register' },
+  ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>
+    clubAdmin(`club page tab: ${tab}`)
+  ),
+  clubAdmin('club palette'),
+  ...['Basic Info', 'Contact', 'Premium'].map(tab => clubAdmin(`club palette: Edit club, ${tab}`)),
+  clubAdmin('club palette: Add show for this club'),
+];

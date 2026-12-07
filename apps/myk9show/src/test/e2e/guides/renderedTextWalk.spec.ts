@@ -9,6 +9,7 @@ import {
   pageOpened,
   type WalkedPage,
 } from '../../e2e-helpers/guideExhibitorPages';
+import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
   readScreenLines,
@@ -226,20 +227,9 @@ test('writes the record', () => {
   // Written only when every walk filled the record: run on its own, this test finds nothing and fails.
   const has = (role: string, screen: string) =>
     record.screens.some(s => s.role === role && s.screen === screen);
-  const missing = [
-    ...['secretary-home', 'show-page'].filter(screen => !has('secretary', screen)),
-    ...[...EXHIBITOR_PAGES.map(p => p.path), 'show register']
-      .map(path => `exhibitor: ${path}`)
-      .filter(screen => !has('exhibitor', screen)),
-    ...[
-      'club page tab: Upcoming Shows',
-      'club page tab: Members',
-      'club page tab: Payments',
-      'club palette: Edit club, Basic Info',
-      'club palette: Add show for this club',
-    ].filter(screen => !has('club-admin', screen)),
-    ...PALETTE_TASKS.map(t => `palette: ${t.task}`).filter(screen => !has('secretary', screen)),
-  ];
+  const missing = EXPECTED_SCREENS.filter(e => !has(e.role, e.screen)).map(
+    e => `${e.role}: ${e.screen}`
+  );
   if (missing.length > 0)
     throw new Error(`Record is incomplete, not written: ${missing.join(', ')}`);
   mkdirSync(dirname(resolve(out)), { recursive: true });

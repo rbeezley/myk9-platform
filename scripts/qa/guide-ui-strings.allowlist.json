@@ -1,5 +1,5 @@
 {
-  "_comment": "nonUi: intentional non-UI quotes (prose, lead-in sentences and questions, dynamic templates, glyphs, sample data, URLs). knownDrift: strings a guide still names that the app no longer has, scoped to the occurrences that exist now (file, text, count); a new occurrence fails. Fix the guide, then delete the entry.",
+  "_comment": "nonUi: intentional non-UI quotes (prose, lead-in sentences and questions, dynamic templates, glyphs, sample data, URLs). unreachable: per guide, every quote no read-only walk shows, with the reason (other-role: another role's screen; unreachable: a state or action a read-only walk cannot make; not-yet-walked: reachable, walk it and delete the entry). The check fails when an entry is on a walked screen now or the guide stops quoting it, so the list only shrinks.",
   "nonUi": [
     "You manage your club's shows",
     "Entering scores from paper",
@@ -148,13 +148,1006 @@
     "The show stays open until you do this",
     "A level only gets a High in Trial if the trial ran more than one element at it",
     "A tie is shown as a tie",
-    "High Combined Division appears in the same report"
+    "High Combined Division appears in the same report",
+    "Audience",
+    "class name",
+    "scheduled time",
+    "dog's call name",
+    "breed",
+    "check in with the secretary",
+    "pulled at the show",
+    "someone else",
+    "Want judges to score on their phones",
+    "keep working offline"
   ],
-  "knownDrift": [],
-  "unwalkedBaseline": {
-    "docs/user-guides/club-admin-guide.md": 66,
-    "docs/user-guides/exhibitor-guide.md": 65,
-    "docs/user-guides/judge-steward-quickstart.md": 36,
-    "docs/user-guides/secretary-guide.md": 160
+  "unreachable": {
+    "docs/user-guides/club-admin-guide.md": [
+      {
+        "text": "Add my club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your club is waiting for myK9Show approval",
+        "why": "unreachable"
+      },
+      {
+        "text": "A club with this name is already on myK9Show",
+        "why": "unreachable"
+      },
+      {
+        "text": "What happens next",
+        "why": "unreachable"
+      },
+      {
+        "text": "Back to your show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Before you can publish",
+        "why": "unreachable"
+      },
+      {
+        "text": "Request additional access",
+        "why": "other-role"
+      },
+      {
+        "text": "Set up a new club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Waiting for myK9Show approval",
+        "why": "unreachable"
+      },
+      {
+        "text": "Our Shows",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show Created",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your club has not finished setting up payouts",
+        "why": "unreachable"
+      },
+      {
+        "text": "Stripe is reviewing your club's bank account",
+        "why": "unreachable"
+      },
+      {
+        "text": "Publish the premium list, or turn on",
+        "why": "unreachable"
+      },
+      {
+        "text": "Set when entries open and close",
+        "why": "unreachable"
+      },
+      {
+        "text": "Entries have to open before they close",
+        "why": "unreachable"
+      },
+      {
+        "text": "Turn online entries on",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add late entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Score this class",
+        "why": "other-role"
+      },
+      {
+        "text": "⋯",
+        "why": "other-role"
+      },
+      {
+        "text": "Volunteer scheduling",
+        "why": "unreachable"
+      },
+      {
+        "text": "Volunteers",
+        "why": "other-role"
+      },
+      {
+        "text": "Show logistics",
+        "why": "other-role"
+      },
+      {
+        "text": "Try schedule again",
+        "why": "unreachable"
+      },
+      {
+        "text": "This show uses…",
+        "why": "other-role"
+      },
+      {
+        "text": "Exhibitor self check-in",
+        "why": "other-role"
+      },
+      {
+        "text": "Self check-in",
+        "why": "other-role"
+      },
+      {
+        "text": "Judges score on devices",
+        "why": "other-role"
+      },
+      {
+        "text": "Volunteer tracking",
+        "why": "other-role"
+      },
+      {
+        "text": "Not a club member",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show secretary requests",
+        "why": "unreachable"
+      },
+      {
+        "text": "Approve",
+        "why": "other-role"
+      },
+      {
+        "text": "Deny",
+        "why": "unreachable"
+      },
+      {
+        "text": "Connect bank account",
+        "why": "unreachable"
+      },
+      {
+        "text": "No bank account is connected yet, so your club can't receive entry fees. Connecting takes about 10 minutes",
+        "why": "unreachable"
+      },
+      {
+        "text": "Does your club have its own tax ID number (EIN",
+        "why": "unreachable"
+      },
+      {
+        "text": "Yes, the club has an EIN",
+        "why": "unreachable"
+      },
+      {
+        "text": "No, the club doesn't have one",
+        "why": "unreachable"
+      },
+      {
+        "text": "Continue to Stripe",
+        "why": "unreachable"
+      },
+      {
+        "text": "Email them the link",
+        "why": "unreachable"
+      },
+      {
+        "text": "Finish setting up",
+        "why": "unreachable"
+      },
+      {
+        "text": "Under review by Stripe",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add missing information",
+        "why": "unreachable"
+      },
+      {
+        "text": "To transfer",
+        "why": "unreachable"
+      },
+      {
+        "text": "Being sent",
+        "why": "unreachable"
+      },
+      {
+        "text": "President",
+        "why": "unreachable"
+      },
+      {
+        "text": "Membership requests",
+        "why": "unreachable"
+      },
+      {
+        "text": "Remove admin",
+        "why": "unreachable"
+      }
+    ],
+    "docs/user-guides/exhibitor-guide.md": [
+      {
+        "text": "Closes Today",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add Entry",
+        "why": "other-role"
+      },
+      {
+        "text": "Resend email",
+        "why": "unreachable"
+      },
+      {
+        "text": "Registered Name",
+        "why": "unreachable"
+      },
+      {
+        "text": "Registered Breed",
+        "why": "unreachable"
+      },
+      {
+        "text": "Save and continue",
+        "why": "unreachable"
+      },
+      {
+        "text": "Sex",
+        "why": "unreachable"
+      },
+      {
+        "text": "Before you start",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add your address",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add required registration",
+        "why": "unreachable"
+      },
+      {
+        "text": "Added to your entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Credit/Debit Card",
+        "why": "unreachable"
+      },
+      {
+        "text": "Check (pay at show",
+        "why": "other-role"
+      },
+      {
+        "text": "Cash (pay at show",
+        "why": "other-role"
+      },
+      {
+        "text": "Submit, pay cash at show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Submit, bring check to show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Entry Submitted Successfully",
+        "why": "unreachable"
+      },
+      {
+        "text": "Change handler or jump height",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add to calendar",
+        "why": "unreachable"
+      },
+      {
+        "text": "View show page",
+        "why": "unreachable"
+      },
+      {
+        "text": "Information needed",
+        "why": "unreachable"
+      },
+      {
+        "text": "Declined",
+        "why": "unreachable"
+      },
+      {
+        "text": "Where to be & when",
+        "why": "unreachable"
+      },
+      {
+        "text": "See all classes",
+        "why": "unreachable"
+      },
+      {
+        "text": "Favorite",
+        "why": "other-role"
+      },
+      {
+        "text": "Armband numbers",
+        "why": "unreachable"
+      },
+      {
+        "text": "Next up",
+        "why": "other-role"
+      },
+      {
+        "text": "In ring",
+        "why": "other-role"
+      },
+      {
+        "text": "Order not set yet",
+        "why": "unreachable"
+      },
+      {
+        "text": "Ring assignments",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your dogs today",
+        "why": "unreachable"
+      },
+      {
+        "text": "View class",
+        "why": "unreachable"
+      },
+      {
+        "text": "at the gate",
+        "why": "other-role"
+      },
+      {
+        "text": "conflict",
+        "why": "other-role"
+      },
+      {
+        "text": "pulled",
+        "why": "other-role"
+      },
+      {
+        "text": "Show publicly",
+        "why": "unreachable"
+      },
+      {
+        "text": "Keep private",
+        "why": "unreachable"
+      },
+      {
+        "text": "Withdraw entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Pull entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Edit dog",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Save Changes",
+        "why": "other-role"
+      },
+      {
+        "text": "Competition history",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Career",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Past Results",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Set up a new club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Join an existing club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Find an existing club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Ask to join as a member",
+        "why": "unreachable"
+      },
+      {
+        "text": "Ask for secretary access",
+        "why": "unreachable"
+      },
+      {
+        "text": "Request sent",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your request is under review",
+        "why": "unreachable"
+      },
+      {
+        "text": "Members",
+        "why": "other-role"
+      },
+      {
+        "text": "Not Checked In",
+        "why": "other-role"
+      }
+    ],
+    "docs/user-guides/judge-steward-quickstart.md": [
+      {
+        "text": "Join the show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your name",
+        "why": "unreachable"
+      },
+      {
+        "text": "Join this show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Join show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show Access Codes",
+        "why": "other-role"
+      },
+      {
+        "text": "Show Desk",
+        "why": "other-role"
+      },
+      {
+        "text": "Actions",
+        "why": "other-role"
+      },
+      {
+        "text": "Access codes",
+        "why": "other-role"
+      },
+      {
+        "text": "Judges score on devices",
+        "why": "other-role"
+      },
+      {
+        "text": "Edit show",
+        "why": "other-role"
+      },
+      {
+        "text": "Venue & policies",
+        "why": "other-role"
+      },
+      {
+        "text": "Section A",
+        "why": "unreachable"
+      },
+      {
+        "text": "Section B",
+        "why": "unreachable"
+      },
+      {
+        "text": "Stewards",
+        "why": "other-role"
+      },
+      {
+        "text": "Checked-in",
+        "why": "other-role"
+      },
+      {
+        "text": "My Shows",
+        "why": "other-role"
+      },
+      {
+        "text": "Not running",
+        "why": "unreachable"
+      },
+      {
+        "text": "Undo",
+        "why": "unreachable"
+      },
+      {
+        "text": "Correct",
+        "why": "unreachable"
+      },
+      {
+        "text": "--",
+        "why": "unreachable"
+      },
+      {
+        "text": "Offline ready",
+        "why": "unreachable"
+      },
+      {
+        "text": "Preparing offline copy…",
+        "why": "unreachable"
+      },
+      {
+        "text": "Offline Scoring",
+        "why": "unreachable"
+      }
+    ],
+    "docs/user-guides/secretary-guide.md": [
+      {
+        "text": "Dark mode",
+        "why": "other-role"
+      },
+      {
+        "text": "Light mode",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add my club",
+        "why": "unreachable"
+      },
+      {
+        "text": "Club Admin",
+        "why": "other-role"
+      },
+      {
+        "text": "Your club is waiting for myK9Show approval",
+        "why": "unreachable"
+      },
+      {
+        "text": "My Club",
+        "why": "other-role"
+      },
+      {
+        "text": "Members",
+        "why": "other-role"
+      },
+      {
+        "text": "Appoint show secretary",
+        "why": "other-role"
+      },
+      {
+        "text": "Create your first show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Continue your draft show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Not done",
+        "why": "unreachable"
+      },
+      {
+        "text": "Before you can publish",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show Created",
+        "why": "unreachable"
+      },
+      {
+        "text": "Review & Publish Show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Publish Show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Connect bank account",
+        "why": "unreachable"
+      },
+      {
+        "text": "Email them the link",
+        "why": "unreachable"
+      },
+      {
+        "text": "Stripe is reviewing your club's bank account",
+        "why": "unreachable"
+      },
+      {
+        "text": "The premium list",
+        "why": "other-role"
+      },
+      {
+        "text": "Publish landing page",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show Hours",
+        "why": "other-role"
+      },
+      {
+        "text": "Use the show's current details",
+        "why": "unreachable"
+      },
+      {
+        "text": "landing page not yet published",
+        "why": "unreachable"
+      },
+      {
+        "text": "Ready for show day",
+        "why": "other-role"
+      },
+      {
+        "text": "Turn it on",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add Judge",
+        "why": "other-role"
+      },
+      {
+        "text": "Judge Qualifications",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add Qualifications",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add First Qualification",
+        "why": "unreachable"
+      },
+      {
+        "text": "Manage Qualifications",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add Another Qualification",
+        "why": "unreachable"
+      },
+      {
+        "text": "Delete class",
+        "why": "unreachable"
+      },
+      {
+        "text": "Assign judge",
+        "why": "unreachable"
+      },
+      {
+        "text": "Assign steward",
+        "why": "unreachable"
+      },
+      {
+        "text": "Unassigned",
+        "why": "unreachable"
+      },
+      {
+        "text": "Next action",
+        "why": "unreachable"
+      },
+      {
+        "text": "Resolve missing information",
+        "why": "unreachable"
+      },
+      {
+        "text": "Entry lists",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add late entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Export CSV",
+        "why": "other-role"
+      },
+      {
+        "text": "⋯",
+        "why": "other-role"
+      },
+      {
+        "text": "Undo",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add number",
+        "why": "unreachable"
+      },
+      {
+        "text": "Check in all",
+        "why": "unreachable"
+      },
+      {
+        "text": "All set",
+        "why": "unreachable"
+      },
+      {
+        "text": "Decide at the show",
+        "why": "unreachable"
+      },
+      {
+        "text": "Possible match",
+        "why": "unreachable"
+      },
+      {
+        "text": "Use This Person",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add Person Anyway",
+        "why": "unreachable"
+      },
+      {
+        "text": "Use existing dog",
+        "why": "unreachable"
+      },
+      {
+        "text": "Save and continue",
+        "why": "unreachable"
+      },
+      {
+        "text": "Add registration",
+        "why": "unreachable"
+      },
+      {
+        "text": "Pull / Withdraw",
+        "why": "unreachable"
+      },
+      {
+        "text": "Set for this class only",
+        "why": "unreachable"
+      },
+      {
+        "text": "Use the show setting",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show every class",
+        "why": "unreachable"
+      },
+      {
+        "text": "Mail-in dog needs an offer",
+        "why": "unreachable"
+      },
+      {
+        "text": "Pay by",
+        "why": "other-role"
+      },
+      {
+        "text": "No automatic deadline",
+        "why": "unreachable"
+      },
+      {
+        "text": "Withdraw offer",
+        "why": "unreachable"
+      },
+      {
+        "text": "My Waitlist Positions",
+        "why": "other-role"
+      },
+      {
+        "text": "Spot offered",
+        "why": "unreachable"
+      },
+      {
+        "text": "Claim by",
+        "why": "unreachable"
+      },
+      {
+        "text": "Complete payment",
+        "why": "unreachable"
+      },
+      {
+        "text": "Needs a connection",
+        "why": "unreachable"
+      },
+      {
+        "text": "Online only",
+        "why": "unreachable"
+      },
+      {
+        "text": "One entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "In-Season Dog",
+        "why": "unreachable"
+      },
+      {
+        "text": "Refund entry payment",
+        "why": "unreachable"
+      },
+      {
+        "text": "Issue refund",
+        "why": "unreachable"
+      },
+      {
+        "text": "Deny refund",
+        "why": "unreachable"
+      },
+      {
+        "text": "No online payment",
+        "why": "unreachable"
+      },
+      {
+        "text": "See Email delivery history",
+        "why": "unreachable"
+      },
+      {
+        "text": "Newest first",
+        "why": "unreachable"
+      },
+      {
+        "text": "Oldest first",
+        "why": "unreachable"
+      },
+      {
+        "text": "Priority",
+        "why": "unreachable"
+      },
+      {
+        "text": "Unread first",
+        "why": "unreachable"
+      },
+      {
+        "text": "Skip",
+        "why": "unreachable"
+      },
+      {
+        "text": "Send reminder",
+        "why": "unreachable"
+      },
+      {
+        "text": "No email on file. Contact by phone",
+        "why": "unreachable"
+      },
+      {
+        "text": "Paid by check",
+        "why": "unreachable"
+      },
+      {
+        "text": "Paid by cash",
+        "why": "unreachable"
+      },
+      {
+        "text": "Paid, recorded by secretary",
+        "why": "unreachable"
+      },
+      {
+        "text": "Everything is handled",
+        "why": "other-role"
+      },
+      {
+        "text": "Offline copy: not saved on this device",
+        "why": "unreachable"
+      },
+      {
+        "text": "Set run order",
+        "why": "unreachable"
+      },
+      {
+        "text": "Printer Calibration",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Top Offset",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Left Offset",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Row Pitch",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "UKC Nosework Trial Score Sheet",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "ASCA Scent Detection Score Sheet",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "UKC Judge Setup Cheat Sheet",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Prepare",
+        "why": "unreachable"
+      },
+      {
+        "text": "Reprint",
+        "why": "unreachable"
+      },
+      {
+        "text": "Print selected",
+        "why": "unreachable"
+      },
+      {
+        "text": "Needs reprint",
+        "why": "unreachable"
+      },
+      {
+        "text": "Discard changes",
+        "why": "unreachable"
+      },
+      {
+        "text": "Class started",
+        "why": "unreachable"
+      },
+      {
+        "text": "Announce a delay",
+        "why": "unreachable"
+      },
+      {
+        "text": "Not today",
+        "why": "unreachable"
+      },
+      {
+        "text": "Edit result",
+        "why": "unreachable"
+      },
+      {
+        "text": "Move back to",
+        "why": "unreachable"
+      },
+      {
+        "text": "Save & Next",
+        "why": "unreachable"
+      },
+      {
+        "text": "Record coin flip",
+        "why": "unreachable"
+      },
+      {
+        "text": "Confirm scores",
+        "why": "unreachable"
+      },
+      {
+        "text": "Print results for initials",
+        "why": "unreachable"
+      },
+      {
+        "text": "Record signature",
+        "why": "unreachable"
+      },
+      {
+        "text": "Mark complete first",
+        "why": "unreachable"
+      },
+      {
+        "text": "Judge's record",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show all classes",
+        "why": "unreachable"
+      },
+      {
+        "text": "Hide results",
+        "why": "unreachable"
+      },
+      {
+        "text": "Send to AKC",
+        "why": "unreachable"
+      },
+      {
+        "text": "Download XML",
+        "why": "unreachable"
+      },
+      {
+        "text": "Refunded in Stripe, not matched to an entry",
+        "why": "unreachable"
+      },
+      {
+        "text": "Not recorded by method",
+        "why": "unreachable"
+      },
+      {
+        "text": "Marked paid online (amount not recorded",
+        "why": "unreachable"
+      },
+      {
+        "text": "Close anyway",
+        "why": "unreachable"
+      },
+      {
+        "text": "Save and email a copy",
+        "why": "unreachable"
+      },
+      {
+        "text": "Email the judge their record",
+        "why": "unreachable"
+      },
+      {
+        "text": "Send again",
+        "why": "unreachable"
+      }
+    ]
   }
 }

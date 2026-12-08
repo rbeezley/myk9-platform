@@ -295,8 +295,9 @@ turning it on.
    counts the person twice: removed, with the whole row logged for undo. `user_roles` keeps
    the active grant (turning the kept one back on) and switches the other off;
    `user_milestones` keeps the earliest and the dismissal. When other rows depend on the
-   duplicate (`volunteers`, `show_passcodes`, `show_lifecycle_email_jobs`), the merge stops
-   and a person settles it by hand. Three changes from the
+   duplicate (`volunteers`, `show_passcodes`, `show_lifecycle_email_jobs`), that is a block
+   (`shared_<table>`) from the shared blocks check, so the preview shows it before Merge and a
+   person settles it by hand. Partial unique indexes count only rows inside their predicate. Three changes from the
    table above, all technical: `cart_fulfillments` is immutable money history, so its
    `exhibitor_id` stays and the fulfillment follows the kept profile through its cart;
    show chat and support tickets are immutable too and stay with the sign-in that wrote

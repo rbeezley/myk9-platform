@@ -240,6 +240,17 @@ SELECT pg_temp.myk9_2885_refused('00000000-0000-0000-0000-000002885011', '000000
   '00000000-0000-0000-0000-000002885010', 'She asked in ticket 12', 'merge_blocked',
   'a duplicate other rows depend on stops the merge');
 RESET ROLE;
+-- The preview shows the same block, from the same shared check.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM private.person_merge_blocks('00000000-0000-0000-0000-000002885011',
+                   '00000000-0000-0000-0000-000002885012', '00000000-0000-0000-0000-000002885010') b
+                 WHERE b.code = 'shared_volunteers') THEN
+    RAISE EXCEPTION 'FAIL the shared blocks check does not name the duplicate volunteer offer';
+  END IF;
+  RAISE NOTICE 'PASS the preview''s blocks name a duplicate other rows depend on';
+END;
+$$;
 ROLLBACK TO SAVEPOINT shared_volunteer;
 
 -- ============================================================================

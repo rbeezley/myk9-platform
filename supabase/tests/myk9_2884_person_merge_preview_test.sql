@@ -272,6 +272,9 @@ SAVEPOINT running;
 -- Show dates are derived from its trials (derive_show_dates_*), so move the trial.
 UPDATE public.trials SET date = current_date
 WHERE id = '00000000-0000-0000-0000-000002884003';
+-- Moving the date queues a "show changed" email for each record; two unsent ones are their own
+-- block (shared_show_lifecycle_email_jobs, MYK9-2885), so clear them to test the date alone.
+DELETE FROM public.show_lifecycle_email_jobs WHERE show_id = '00000000-0000-0000-0000-000002884002';
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.shows WHERE id = '00000000-0000-0000-0000-000002884002'
@@ -311,6 +314,9 @@ ROLLBACK TO SAVEPOINT third_party_cart;
 SAVEPOINT ended_yesterday;
 UPDATE public.trials SET date = current_date - 1
 WHERE id = '00000000-0000-0000-0000-000002884003';
+-- Moving the date queues a "show changed" email for each record; two unsent ones are their own
+-- block (shared_show_lifecycle_email_jobs, MYK9-2885), so clear them to test the date alone.
+DELETE FROM public.show_lifecycle_email_jobs WHERE show_id = '00000000-0000-0000-0000-000002884002';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
 SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '00000000-0000-0000-0000-000002884012',
@@ -322,6 +328,9 @@ ROLLBACK TO SAVEPOINT ended_yesterday;
 SAVEPOINT long_over;
 UPDATE public.trials SET date = current_date - 3
 WHERE id = '00000000-0000-0000-0000-000002884003';
+-- Moving the date queues a "show changed" email for each record; two unsent ones are their own
+-- block (shared_show_lifecycle_email_jobs, MYK9-2885), so clear them to test the date alone.
+DELETE FROM public.show_lifecycle_email_jobs WHERE show_id = '00000000-0000-0000-0000-000002884002';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
 SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '00000000-0000-0000-0000-000002884012',

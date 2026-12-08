@@ -96,6 +96,12 @@ DECLARE
   v_profile_ids uuid[];
   v_list text;
   v_count integer;
+  v_si record;
+  v_map record;
+  v_source uuid;
+  v_target uuid;
+  v_index record;
+  v_match text;
 BEGIN
   IF p_kept IS NULL OR p_merged IS NULL OR p_kept = p_merged THEN
     RETURN QUERY SELECT 'same_record'::text,
@@ -260,6 +266,69 @@ BEGIN
       format('Both records are enrolled in the same show: %s. Each enrollment holds its own payments.', v_list),
       'Ask the show secretary to move the entries onto one enrollment first.'::text;
   END IF;
+
+  -- A duplicate other rows depend on (MYK9-2885). The merge retires a row the kept record
+  -- already has a twin of, but never one that other rows point at (its dependents would go
+  -- with it or lose their link). This is the one place that rule lives: the preview shows it
+  -- and person_merge_run refuses on it. Twins are matched on each plain-column unique index
+  -- that holds the person column, as the preview counts collisions.
+  SELECT * INTO v_si FROM private.person_merge_sign_ins(p_kept, p_merged);
+  FOR v_map IN
+    SELECT m.table_name, m.column_name, m.refers_to
+    FROM private.person_merge_column_map m
+    WHERE m.rule = 'dedupes'
+      AND m.table_name NOT IN ('user_roles', 'user_milestones')
+      AND to_regclass(format('public.%I', m.table_name)) IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint c
+                  WHERE c.contype = 'f' AND c.confrelid = format('public.%I', m.table_name)::regclass)
+    ORDER BY m.table_name, m.column_name
+  LOOP
+    v_source := CASE v_map.refers_to
+      WHEN 'person' THEN p_merged
+      WHEN 'sign_in' THEN v_si.other_auth_user_id
+      WHEN 'exhibitor_profile' THEN v_si.other_profile_id
+    END;
+    v_target := CASE v_map.refers_to
+      WHEN 'person' THEN p_kept
+      WHEN 'sign_in' THEN v_si.kept_auth_user_id
+      WHEN 'exhibitor_profile' THEN v_si.kept_profile_id
+    END;
+    CONTINUE WHEN v_source IS NULL OR v_target IS NULL OR v_source = v_target;
+    v_count := 0;
+    FOR v_index IN
+      SELECT array_agg(a.attname::text ORDER BY a.attname) AS key_cols,
+             coalesce(pg_catalog.pg_get_expr(i.indpred, i.indrelid), 'true') AS pred
+      FROM pg_catalog.pg_index i
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+      WHERE i.indrelid = format('public.%I', v_map.table_name)::regclass
+        AND i.indisunique
+        AND 0 <> ALL (i.indkey)
+        AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute c
+                    WHERE c.attrelid = i.indrelid AND c.attnum = ANY (i.indkey)
+                      AND c.attname = v_map.column_name)
+      GROUP BY i.indexrelid, i.indpred, i.indrelid
+    LOOP
+      SELECT coalesce(string_agg(format('k.%1$I IS NOT DISTINCT FROM m.%1$I', col), ' AND '), 'true')
+        INTO v_match
+      FROM unnest(v_index.key_cols) AS col
+      WHERE col <> v_map.column_name;
+      -- Only rows inside a partial index's predicate can collide on it (a sent email job does
+      -- not clash with an unsent one), so both sides are filtered by it. Unlike the preview's
+      -- "up to" count, a block must not fire on rows that could never collide.
+      EXECUTE format(
+        'SELECT count(*) FROM (SELECT * FROM public.%1$I WHERE %4$s) m WHERE m.%2$I = $1 AND EXISTS ('
+        || 'SELECT 1 FROM (SELECT * FROM public.%1$I WHERE %4$s) k WHERE k.%2$I = $2 AND %3$s)',
+        v_map.table_name, v_map.column_name, v_match, v_index.pred)
+        INTO v_count USING v_source, v_target;
+      EXIT WHEN v_count > 0;
+    END LOOP;
+    IF v_count > 0 THEN
+      RETURN QUERY SELECT 'shared_' || v_map.table_name,
+        format('Both records have a %s row for the same thing, and other records depend on it.',
+               replace(v_map.table_name, '_', ' ')),
+        'Remove one of the two by hand first.'::text;
+    END IF;
+  END LOOP;
 
   -- The same dog entered twice in one class (plan: "unless it is the same dog record") cannot
   -- exist: entries_dog_class_unique_idx already allows one live entry per dog and class,

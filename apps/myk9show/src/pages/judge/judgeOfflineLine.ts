@@ -40,9 +40,9 @@ export function judgeOfflineLineText({
   return {
     tone: 'warning',
     text: !isOnline
-      ? `${prefix}Today's classes are not saved on this device, and you are offline.`
+      ? `${prefix}Today's classes are not saved on this device, and you are offline. Connect to the internet to save them.`
       : primeFailed
-        ? `${prefix}Couldn't save today's classes to this device yet. Try again with a connection.`
+        ? `${prefix}Couldn't save today's classes to this device yet. You may be offline, or something is still missing. Try again.`
         : `${prefix}Today's classes are not saved on this device yet. Save them before you lose signal.`,
   };
 }

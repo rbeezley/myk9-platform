@@ -11,7 +11,7 @@ vi.mock('@/hooks/queries/useJudgeAssignments', () => ({
   useJudgeAssignments: () => mockUseJudgeAssignments(),
 }));
 vi.mock('@/features/offline-readiness/useOfflineReadiness', () => ({
-  useOfflineReadiness: () => mockOfflineReadiness(),
+  useOfflineReadiness: (showId: string) => mockOfflineReadiness(showId),
 }));
 vi.mock('@/features/at-show/useShowHasSetupSheet', () => ({
   useShowHasSetupSheet: () => true,
@@ -106,6 +106,8 @@ describe('JudgeDashboard offline readiness line', () => {
 
     render(<JudgeDashboard />);
 
+    expect(mockOfflineReadiness).toHaveBeenCalledWith('show-1');
+    expect(mockOfflineReadiness).toHaveBeenCalledWith('show-2');
     const lines = screen.getAllByTestId('judge-offline-readiness').map(l => l.textContent);
     expect(lines).toContain('Spring Trial · Ready for offline: 1 class, 8 dogs saved');
     expect(lines).toContain('Fall Trial · Ready for offline: 1 class, 5 dogs saved');

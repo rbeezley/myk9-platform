@@ -3,8 +3,10 @@
 -- 1. Every column that names a person, a sign-in or an exhibitor profile has a merge rule in
 --    private.person_merge_column_map, and the map names no column that is gone. This is the CI
 --    check that stops a new person column shipping without a rule (plan: "What moves").
--- 2. The check itself works: a new keyed column, a new un-keyed person-named column and a stale
---    map row are each reported (negative controls, rolled back).
+-- 2. The check itself works: a new keyed column, a new un-keyed person-named column, a stale
+--    map row and a 'moves' column inside a unique key are each reported (negative controls,
+--    rolled back). The last is Codex's PR 5046 finding: user_milestones.user_id was 'moves'
+--    while its primary key is (user_id, milestone_key).
 -- 3. person_merges / person_merge_moves: anon has no privilege, authenticated may only SELECT,
 --    and RLS shows rows to a site admin only.
 -- 4. Only the merge functions may write people.merged_into_id: an authenticated caller (even a
@@ -38,14 +40,17 @@ $$;
 -- ============================================================================
 CREATE TABLE public.myk9_2883_probe (
   id uuid PRIMARY KEY,
+  keyed_owner uuid REFERENCES public.people (id),
   keyed_person uuid REFERENCES public.people (id),
   keyed_sign_in uuid REFERENCES auth.users (id),
   coach_person_id uuid,
   approved_by uuid,
   label text
 );
+CREATE UNIQUE INDEX myk9_2883_probe_owner_label ON public.myk9_2883_probe (keyed_owner, label);
 INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to, rule)
-VALUES ('myk9_2883_gone', 'person_id', 'person', 'moves');
+VALUES ('myk9_2883_gone', 'person_id', 'person', 'moves'),
+       ('myk9_2883_probe', 'keyed_owner', 'person', 'moves');
 
 DO $$
 DECLARE
@@ -53,6 +58,7 @@ DECLARE
   v_want text := 'myk9_2883_gone.person_id:stale: no such person column, '
     || 'myk9_2883_probe.approved_by:unmapped, '
     || 'myk9_2883_probe.coach_person_id:unmapped, '
+    || 'myk9_2883_probe.keyed_owner:moves but is in a unique key: make it dedupes, '
     || 'myk9_2883_probe.keyed_person:unmapped, '
     || 'myk9_2883_probe.keyed_sign_in:unmapped';
 BEGIN
@@ -63,12 +69,12 @@ BEGIN
   IF v_got IS DISTINCT FROM v_want THEN
     RAISE EXCEPTION 'FAIL unmapped-column check: want [%], got [%]', v_want, v_got;
   END IF;
-  RAISE NOTICE 'PASS the check reports a keyed, an un-keyed and a stale column (and not a text column)';
+  RAISE NOTICE 'PASS the check reports a keyed, an un-keyed, a stale and a unique-keyed moves column (and not a text column)';
 END;
 $$;
 
 DROP TABLE public.myk9_2883_probe;
-DELETE FROM private.person_merge_column_map WHERE table_name = 'myk9_2883_gone';
+DELETE FROM private.person_merge_column_map WHERE table_name IN ('myk9_2883_gone', 'myk9_2883_probe');
 
 -- ============================================================================
 -- 3. Grants and RLS on the audit tables.

@@ -14,8 +14,9 @@
 --    profile, with what a merge does to it ('moves', 'dedupes', 'stays', or 'not_person' for a
 --    column whose name only looks like one). The merge reads this map; it is never hand-written
 --    into the merge function.
--- 5. private.person_merge_unmapped_columns(): every person column the map does not list, and every
---    map row whose column no longer exists. supabase/tests/person_merge_column_map_test.sql fails
+-- 5. private.person_merge_unmapped_columns(): every person column the map does not list, every
+--    map row whose column no longer exists, and every 'moves' column that sits in a unique key
+--    (primary keys included), which needs a 'dedupes' rule instead. supabase/tests/person_merge_column_map_test.sql fails
 --    CI when it returns a row, so a new person column cannot ship without a merge rule. Phase 3's
 --    merge refuses to run while it returns a row.
 --
@@ -208,7 +209,7 @@ INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to,
   ('waitlist_entries', 'exhibitor_id', 'exhibitor_profile', 'moves', 'to the kept exhibitor profile'),
   ('waitlist_entries', 'refilled_by_offer_id', 'none', 'not_person', 'a waitlist offer id'),
   ('entry_cart_items', 'handler_id', 'person', 'moves', ''),
-  ('entry_carts', 'exhibitor_id', 'exhibitor_profile', 'moves', 'to the kept exhibitor profile; an active cart on either side blocks the merge'),
+  ('entry_carts', 'exhibitor_id', 'exhibitor_profile', 'dedupes', 'to the kept exhibitor profile; one active cart per show and profile, and an active cart on either side blocks the merge, so it never collides'),
   ('cart_fulfillments', 'exhibitor_id', 'exhibitor_profile', 'moves', 'no foreign key; the table is immutable, phase 3 (MYK9-2885) settles how it follows the kept profile'),
   ('cart_fulfillment_lines', 'handler_id', 'person', 'stays', 'immutable fulfillment record of who was entered'),
   ('entry_payment_links', 'created_by', 'sign_in', 'stays', 'history'),
@@ -290,7 +291,7 @@ INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to,
   ('pedigree_ancestors', 'owner_id', 'sign_in', 'moves', ''),
   ('ofa_screenings', 'owner_id', 'sign_in', 'moves', ''),
   ('genetic_screenings', 'owner_id', 'sign_in', 'moves', ''),
-  ('user_milestones', 'user_id', 'sign_in', 'moves', ''),
+  ('user_milestones', 'user_id', 'sign_in', 'dedupes', 'primary key (user_id, milestone_key): keep one row per milestone, the earliest achieved, and keep it dismissed if either was'),
   ('dog_favorites', 'user_id', 'sign_in', 'dedupes', '(user_id, show_id, armband): keep the kept sign-in''s'),
   ('calendar_feed_tokens', 'user_id', 'sign_in', 'dedupes', '(user_id, show_id): keep the kept sign-in''s token'),
   ('premium_generation_attempts', 'auth_user_id', 'sign_in', 'moves', 'so quota counts follow the kept sign-in'),
@@ -399,6 +400,23 @@ AS $$
     SELECT 1 FROM private.person_merge_column_map m
     WHERE m.table_name = l.table_name AND m.column_name = l.column_name
   )
+  UNION ALL
+  -- A column that 'moves' must not be part of a unique key (primary keys included): moving
+  -- it could collide with the kept side's row, so it needs a 'dedupes' rule instead.
+  SELECT m.table_name, m.column_name, 'moves but is in a unique key: make it dedupes'::text
+  FROM private.person_merge_column_map m
+  WHERE m.rule = 'moves'
+    AND EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_index i
+      JOIN pg_catalog.pg_class t ON t.oid = i.indrelid
+      JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+      WHERE n.nspname = 'public'
+        AND t.relname = m.table_name
+        AND a.attname = m.column_name
+        AND i.indisunique
+    )
   UNION ALL
   SELECT m.table_name, m.column_name, 'stale: no such person column'::text
   FROM private.person_merge_column_map m

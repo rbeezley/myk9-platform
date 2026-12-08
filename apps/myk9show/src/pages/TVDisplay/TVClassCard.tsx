@@ -44,7 +44,11 @@ function NextUpEntry({ entry, isNext }: { entry: TVEntry; isNext: boolean }) {
   );
 }
 
-export function TVClassCard({ tvClass, highlighted, maxNextUp = TV_NEXT_UP_LIMIT }: TVClassCardProps) {
+export function TVClassCard({
+  tvClass,
+  highlighted,
+  maxNextUp = TV_NEXT_UP_LIMIT,
+}: TVClassCardProps) {
   const statusLabel = getTVStatusLabel(tvClass.status, tvClass.startTime);
   const inRingEntry = tvClass.entries.find(e => e.isInRing);
   const pendingEntries = tvNextUp(tvClass.entries, maxNextUp);

@@ -367,9 +367,8 @@ for (const { name, role, signIn, walk } of SCREEN_WALKS) {
   test(`records the text the ${name} screens render`, async ({ page }) => {
     await installSharedStagingWriteGuard(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    if (role === 'secretary') await signInAsSecretary(page, '/', { reuseSession: false });
-    if (name === 'exhibitor entry wizard')
-      await signInAsExhibitor(page, '/', { reuseSession: false });
+    if (signIn === 'secretary') await signInAsSecretary(page, '/', { reuseSession: false });
+    if (signIn === 'exhibitor') await signInAsExhibitor(page, '/', { reuseSession: false });
     const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, role));
     if (missed.length > 0) throw new Error(`${name} screens not recorded: ${missed.join(', ')}`);
   });

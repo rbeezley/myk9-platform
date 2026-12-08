@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useLauncherRows } from '../useLauncherRows';
+
+const viewer = vi.hoisted(() => ({ canOperate: true }));
+const read = vi.hoisted(() => ({ getEntriesForShow: vi.fn() }));
+
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({
+    user: { id: 'user-1' },
+    hasRole: () => true,
+    hasPermission: () => true,
+    userWithRoles: null,
+  }),
+}));
+
+vi.mock('@/hooks/useShowManageScope', () => ({
+  useShowManageScope: () => ({
+    status: 'resolved',
+    canManage: true,
+    canOperate: viewer.canOperate,
+    hasOperationalStaffRole: true,
+    clubId: 'club-1',
+  }),
+}));
+
+vi.mock('@/services/database/entries/secretary', () => ({
+  getEntriesForShow: read.getEntriesForShow,
+}));
+
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [
+    {
+      id: 'dog-1',
+      title: 'Willow',
+      subtitle: 'Mixed · Go to dog profile',
+      icon: null,
+      action: vi.fn(),
+      keywords: ['Willow'],
+      category: 'data',
+    },
+  ],
+}));
+
+const entry = (id: string, dog: string, armband: string | null, className: string) => ({
+  id,
+  armband,
+  dog: { id: `dog-${id}`, name: dog, call_name: null },
+  class: { id: `class-${id}`, name: className },
+});
+
+beforeEach(() => {
+  viewer.canOperate = true;
+  read.getEntriesForShow.mockReset();
+  read.getEntriesForShow.mockResolvedValue({
+    data: [
+      entry('e1', 'Willow', '200', 'Container Novice A'),
+      entry('e2', 'Hazel', '201', 'Interior Novice A'),
+    ],
+    error: null,
+  });
+});
+
+function wrapperAt(route: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+  };
+}
+
+describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () => {
+  it('lists the entry above the dog profile and opens Entry Forms with the search applied', async () => {
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(
+      () => ({ rows: useLauncherRows('Willow', onOpenChange), location: useLocation() }),
+      { wrapper: wrapperAt('/shows/show-1') }
+    );
+
+    await waitFor(() =>
+      expect(
+        result.current.rows.results.flatMap(group => group.rows.map(row => row.label))
+      ).toEqual(['Willow · armband 200 · Container Novice A', 'Willow', 'Edit show'])
+    );
+    const entries = result.current.rows.results.find(
+      group => group.heading === 'Entries in this show'
+    );
+    expect(entries?.rows).toHaveLength(1);
+    expect(entries?.rows[0]?.id).toBe('launcher-entry-e1');
+    expect(result.current.rows.results[0]?.id).toBe('show-entries');
+
+    entries?.rows[0]?.select?.();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(result.current.location.pathname).toBe('/shows/show-1/entries'));
+    expect(result.current.location.search).toBe('?search=Willow');
+    expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
+  });
+
+  it('offers no entry results without staff access to the show, and never reads them', async () => {
+    viewer.canOperate = false;
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.flatMap(group => group.rows.map(row => row.label))).toEqual([
+        'Willow',
+        'Edit show',
+      ])
+    );
+    expect(read.getEntriesForShow).not.toHaveBeenCalled();
+  });
+
+  it('offers none off a show page', () => {
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/dogs'),
+    });
+
+    expect(result.current.results.some(group => group.id === 'show-entries')).toBe(false);
+    expect(read.getEntriesForShow).not.toHaveBeenCalled();
+  });
+});

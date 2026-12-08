@@ -42,7 +42,7 @@ describe('MockStepRow', () => {
     render(
       <ul>
         <MockStepRow
-          step={{ id: '1.6', text: 'Set the starting armband.' }}
+          step={{ id: '1.8', text: 'Read the whole show against the past premium.' }}
           ticked={false}
           onTick={vi.fn()}
         />

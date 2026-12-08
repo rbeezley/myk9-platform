@@ -31,7 +31,6 @@ const WAITLIST = secretary('7--manage-the-waitlist');
 const PULLS = secretary('8--handle-pulls-withdrawals-and-refunds');
 const PAYMENTS = secretary('10--payments');
 const SHOW_READY = secretary('check-the-show-is-ready');
-const CHECK_IN_SHEETS = secretary('12--print-check-in-sheets');
 const SCORESHEETS = secretary('13--print-scoresheets');
 const ACCESS_CODES = secretary('15--ringside-access-codes');
 const RUN_CLASS = secretary('17--run-a-class-status-start-time-delays');
@@ -41,24 +40,33 @@ const PAPER_SCORES = secretary('20--enter-results-from-paper-scoresheets');
 const PRINT_RESULTS = secretary('22--print-the-results-sheet');
 const POST_RESULTS = secretary('23--post-results-to-exhibitors');
 const SUBMIT = secretary('24--submit-results-to-the-registry');
-const REPORTS = secretary('25--registry-reports');
+const ARMBAND_START = secretary('set-the-starting-armband-number');
+const OWN_LINK = secretary('see-the-show-the-way-a-stranger-does');
+const EXISTING_OWNER = secretary('add-an-owner-who-may-already-be-in-myk9show');
+const CATALOG = secretary('print-the-catalog');
+const ARMBAND_LABELS = secretary('print-armband-labels');
+const MARK_ABSENT = secretary('mark-a-dog-absent-or-pull-it-at-check-in');
+const FINANCIAL_REPORT = secretary('read-the-financial-report');
+const AFTER_SHOW_REPORTS = secretary('reports-to-keep-or-post-after-a-show');
 const CLOSE_OUT = secretary('26--close-out-the-show');
 const JUDGES_RECORD = secretary('the-judges-record');
 
 /** Keyed by step id. No entry means no guide section answers that step yet. */
 export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = {
-  // Task 1. No section for 1.6 (starting armband number) or 1.8 (read the show against the premium).
+  // Task 1. No section for 1.8 (read the show against the premium).
+  '1.6': ARMBAND_START,
   '1.1': CREATE_SHOW,
   '1.2': CREATE_SHOW,
   '1.3': CREATE_SHOW,
   '1.4': CREATE_SHOW,
   '1.5': CREATE_SHOW,
   '1.7': WAITLIST,
-  // Task 2. No section for 2.4 (the show's own link, seen signed out).
+  // Task 2.
   '2.1': PUBLISH,
   '2.2': PUBLISH,
   '2.3': PUBLISH,
-  // Task 3. No section for 3.8 (an owner already in) or 3.9 (adding up the fees).
+  '2.4': OWN_LINK,
+  // Task 3. No section for 3.9 (adding up the fees).
   '3.1': MAIL_IN,
   '3.2': MAIL_IN,
   '3.3': MAIL_IN,
@@ -66,6 +74,7 @@ export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = 
   '3.5': MAIL_IN,
   '3.6': PAYMENTS,
   '3.7': PAYMENTS,
+  '3.8': EXISTING_OWNER,
   // Task 4
   '4.1': exhibitor('section-2--create-an-account'),
   '4.2': exhibitor('section-3--add-your-dog'),
@@ -86,14 +95,16 @@ export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = 
   '6.4': PULLS,
   '6.5': EDIT_SHOW,
   '6.7': exhibitor('section-5--track-your-entry'),
-  // Task 7. 7.2 links to the check-in sheet only: the catalog is not explained. No section for 7.3 (armband labels).
+  // Task 7. 7.2 asks for the check-in sheet and the catalog; it links to the catalog, the newer section.
   '7.1': SCORESHEETS,
-  '7.2': CHECK_IN_SHEETS,
+  '7.2': CATALOG,
+  '7.3': ARMBAND_LABELS,
   '7.4': ACCESS_CODES,
   '7.5': SHOW_READY,
-  // Task 8. No section for 8.3 (marking a dog absent).
+  // Task 8.
   '8.1': SHOW_READY,
   '8.2': CHECK_IN,
+  '8.3': MARK_ABSENT,
   '8.4': LATE_ENTRY,
   '8.5': judge('get-into-ringside'),
   '8.6': judge('score-a-dog'),
@@ -111,10 +122,10 @@ export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = 
   '11.3': POST_RESULTS,
   '11.4': JUDGES_RECORD,
   '11.5': PRINT_RESULTS,
-  // Task 12. 12.2 and 12.3 link to the reports list, which names the reports but does not walk through them.
+  // Task 12.
   '12.1': CLOSE_OUT,
-  '12.2': REPORTS,
-  '12.3': REPORTS,
+  '12.2': FINANCIAL_REPORT,
+  '12.3': AFTER_SHOW_REPORTS,
   '12.4': SUBMIT,
   '12.5': CLOSE_OUT,
 };

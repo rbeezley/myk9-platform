@@ -16,6 +16,9 @@
 --   6. A row the secretary added for Y reads 'listed': offering returns it without a second
 --      row, and a take-back removes nothing.
 --
+--   7. The show's last day is judged in the show's own zone: ended yesterday refused, last day
+--      accepted in UTC+14 and UTC-12 zones, the day after refused, and no rows from refusals.
+--
 -- Run with psql -X -v ON_ERROR_STOP=1 after migrations. All fixtures roll back.
 
 begin;
@@ -43,6 +46,22 @@ values
   ('00000000-0000-0000-0000-000002331102', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2331-y@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000002331103', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2331-s@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000002331104', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', null, '', null, now(), now(), '{}', '{}', false, false, true);
+
+-- Rework fixtures (trg_derive_show_dates sets end_date from the trial dates, so the trial date
+-- carries each case): the show's last day is judged in the show's own zone (first trial's).
+-- E = ended yesterday (UTC zone default); K = Kiritimati (UTC+14), last day = its local today;
+-- W = Etc/GMT+12 (UTC-12), last day = its local today; KY = Kiritimati, last day = its local yesterday.
+insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
+values
+  ('00000000-0000-0000-0000-000002331031', 'MYK9-2331 Ended', 'AKC', current_date - 3, current_date - 1, '00000000-0000-0000-0000-000002331001', 'published'),
+  ('00000000-0000-0000-0000-000002331032', 'MYK9-2331 Kiritimati last day', 'AKC', current_date - 3, (now() at time zone 'Pacific/Kiritimati')::date, '00000000-0000-0000-0000-000002331001', 'published'),
+  ('00000000-0000-0000-0000-000002331033', 'MYK9-2331 West last day', 'AKC', current_date - 3, (now() at time zone 'Etc/GMT+12')::date, '00000000-0000-0000-0000-000002331001', 'published'),
+  ('00000000-0000-0000-0000-000002331034', 'MYK9-2331 Kiritimati yesterday', 'AKC', current_date - 3, (now() at time zone 'Pacific/Kiritimati')::date - 1, '00000000-0000-0000-0000-000002331001', 'published');
+insert into public.trials (id, show_id, name, date, registry_id, timezone)
+values
+  ('00000000-0000-0000-0000-000002331041', '00000000-0000-0000-0000-000002331032', 'K', (now() at time zone 'Pacific/Kiritimati')::date, 'AKC', 'Pacific/Kiritimati'),
+  ('00000000-0000-0000-0000-000002331042', '00000000-0000-0000-0000-000002331033', 'W', (now() at time zone 'Etc/GMT+12')::date, 'AKC', 'Etc/GMT+12'),
+  ('00000000-0000-0000-0000-000002331043', '00000000-0000-0000-0000-000002331034', 'KY', (now() at time zone 'Pacific/Kiritimati')::date - 1, 'AKC', 'Pacific/Kiritimati');
 
 -- A trigger on auth.users creates each person's people row; name them for the assertions.
 update public.people set first_name = 'Xena', last_name = 'Offerer', email = 'myk9-2331-x@example.test'
@@ -143,6 +162,19 @@ begin
     pg_temp.run_as(z, 'authenticated', format('select public.offer_to_volunteer(%L)', p), true), '42501');
   perform pg_temp.expect('anon role is refused (permission denied)',
     pg_temp.run_as(x, 'anon', format('select public.offer_to_volunteer(%L)', p)), '42501');
+
+  -- 3b. the show's last day, in the show's own zone ---------------------------------------
+  perform pg_temp.expect('show that ended yesterday is refused',
+    pg_temp.run_as(x, 'authenticated', format('select public.offer_to_volunteer(%L)', '00000000-0000-0000-0000-000002331031')), '42501');
+  perform pg_temp.expect('last day in UTC+14 is accepted',
+    (pg_temp.run_as(x, 'authenticated', format('select public.offer_to_volunteer(%L)', '00000000-0000-0000-0000-000002331032')) ~ '^[0-9a-f-]{36}$')::text, 'true');
+  perform pg_temp.expect('last day in UTC-12 is accepted',
+    (pg_temp.run_as(x, 'authenticated', format('select public.offer_to_volunteer(%L)', '00000000-0000-0000-0000-000002331033')) ~ '^[0-9a-f-]{36}$')::text, 'true');
+  perform pg_temp.expect('day after the last day in UTC+14 is refused',
+    pg_temp.run_as(x, 'authenticated', format('select public.offer_to_volunteer(%L)', '00000000-0000-0000-0000-000002331034')), '42501');
+  select count(*) into n from public.volunteers where show_id in
+    ('00000000-0000-0000-0000-000002331031','00000000-0000-0000-0000-000002331034');
+  perform pg_temp.expect('refused offers created no rows', n::text, '0');
 
   -- 4. direct writes stay closed ---------------------------------------------------------
   perform pg_temp.expect('X cannot insert a volunteers row directly',

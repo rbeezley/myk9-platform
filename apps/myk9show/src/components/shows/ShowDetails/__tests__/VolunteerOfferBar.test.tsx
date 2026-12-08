@@ -79,11 +79,39 @@ describe('VolunteerOfferBar', () => {
   });
 
   it('only shows that are not over take offers', () => {
-    expect(showTakesVolunteerOffers('published')).toBe(true);
-    expect(showTakesVolunteerOffers('upcoming')).toBe(true);
-    expect(showTakesVolunteerOffers('in_progress')).toBe(true);
-    expect(showTakesVolunteerOffers('completed')).toBe(false);
-    expect(showTakesVolunteerOffers('draft')).toBe(false);
+    const open = (status: string) => ({ status, endDate: '2099-01-01' });
+    expect(showTakesVolunteerOffers(open('published'))).toBe(true);
+    expect(showTakesVolunteerOffers(open('upcoming'))).toBe(true);
+    expect(showTakesVolunteerOffers(open('in_progress'))).toBe(true);
+    expect(showTakesVolunteerOffers(open('completed'))).toBe(false);
+    expect(showTakesVolunteerOffers(open('draft'))).toBe(false);
     expect(showTakesVolunteerOffers(undefined)).toBe(false);
+  });
+
+  describe('the last day, in the show zone (MYK9-2331 rework)', () => {
+    // 2026-12-08 03:00 UTC: still Dec 7 in Chicago, already Dec 8 in Auckland.
+    const now = new Date('2026-12-08T03:00:00Z');
+    const show = (endDate: string, entryWindowTimeZone?: string) => ({
+      status: 'published',
+      endDate,
+      ...(entryWindowTimeZone ? { entryWindowTimeZone } : {}),
+    });
+
+    it('refuses a published show whose last day was yesterday', () => {
+      expect(showTakesVolunteerOffers(show('2026-12-06', 'America/Chicago'), now)).toBe(false);
+    });
+
+    it('accepts on the last day itself', () => {
+      expect(showTakesVolunteerOffers(show('2026-12-07', 'America/Chicago'), now)).toBe(true);
+    });
+
+    it('judges the day in the show zone, not the viewer’s', () => {
+      expect(showTakesVolunteerOffers(show('2026-12-07', 'Pacific/Auckland'), now)).toBe(false);
+      expect(showTakesVolunteerOffers(show('2026-12-08', 'Pacific/Auckland'), now)).toBe(true);
+    });
+
+    it('does not treat a show with no end date as over', () => {
+      expect(showTakesVolunteerOffers({ status: 'published', endDate: '' }, now)).toBe(true);
+    });
   });
 });

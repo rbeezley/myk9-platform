@@ -145,7 +145,7 @@ export function ShowExhibitorView({
           </div>
         }
       />
-      {!isManagementSection && showTakesVolunteerOffers(show.status) && (
+      {!isManagementSection && showTakesVolunteerOffers(show) && (
         <div className="mt-3">
           <VolunteerOfferBar showId={show.id} />
         </div>

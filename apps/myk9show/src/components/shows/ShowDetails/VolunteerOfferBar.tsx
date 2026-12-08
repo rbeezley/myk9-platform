@@ -1,3 +1,6 @@
+import { entryWindowDay } from '@/features/_shared/entryWindowMoment';
+import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
+import { todayInTimeZone } from '@/features/payments/entryCloseDeadline';
 import { HandHeart } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -12,8 +15,26 @@ import {
 /** A show that is over takes no more offers; the database refuses them too. */
 const OFFER_STATUSES = new Set(['published', 'upcoming', 'in_progress']);
 
-export function showTakesVolunteerOffers(status: string | null | undefined): boolean {
-  return Boolean(status && OFFER_STATUSES.has(status));
+type OfferShow = {
+  status?: string | null | undefined;
+  endDate?: string | null | undefined;
+} & Parameters<typeof showEntryWindow>[0];
+
+/**
+ * Whether the show still takes volunteer offers: an open status AND its last day, in the
+ * show's own time zone, has not passed (MYK9-2331). The zone is the one the entry window uses
+ * and the server's `private.show_time_zone`, so the page and `offer_to_volunteer` agree. A
+ * show with no end date is not treated as over.
+ */
+export function showTakesVolunteerOffers(
+  show: OfferShow | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!show?.status || !OFFER_STATUSES.has(show.status)) return false;
+  const lastDay = entryWindowDay(show.endDate);
+  if (!lastDay) return true;
+  const today = todayInTimeZone(now, showEntryWindow(show).timeZone);
+  return today === null || lastDay >= today;
 }
 
 interface VolunteerOfferBarProps {

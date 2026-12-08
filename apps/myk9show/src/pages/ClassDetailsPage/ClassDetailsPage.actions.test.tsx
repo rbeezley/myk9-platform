@@ -459,7 +459,7 @@ describe('ClassDetailsPage header actions', () => {
       expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
     });
 
-    it("holds the header's ? on the staff view while an operational secretary's scope settles", () => {
+    it("holds the header's ? on the staff view for a club admin with an operational role while the scope settles", () => {
       mockClubAdmin('club-1');
       mockManageScope({
         status: 'resolving',

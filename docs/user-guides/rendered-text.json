@@ -8234,11 +8234,7 @@
     {
       "screen": "show desk: dog menu",
       "role": "secretary",
-      "lines": [
-        "Auto-sort run order",
-        "Edit class",
-        "Score this class"
-      ]
+      "lines": ["Auto-sort run order", "Edit class", "Score this class"]
     },
     {
       "screen": "show desk: one class",

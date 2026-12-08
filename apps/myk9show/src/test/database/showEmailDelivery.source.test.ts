@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 const repoRoot = resolve(__dirname, '../../../../..');
 
@@ -12,7 +13,7 @@ const classifiedProductionResendWriters = {
   'apps/myk9show/supabase/functions/_shared/alertAdmin.ts': 'platform-operator',
   // The payout cron's club money emails send from this shared module (MYK9-1986).
   'apps/myk9show/supabase/functions/_shared/clubMoneyEmails.ts': 'club-finance',
-  'apps/myk9show/supabase/functions/stripe-webhook/index.ts': 'show-owned',
+  'apps/myk9show/supabase/functions/stripe-webhook/sendEntryConfirmation.ts': 'show-owned',
   // MYK9-2559: the admin reset link is emailed, never returned; both admin sends share one helper.
   'supabase/functions/_shared/adminAuthEmail.ts': 'platform-account',
   'supabase/functions/admin-generate-reset-link/index.ts': 'platform-account',
@@ -92,7 +93,7 @@ describe('MYK9-180 show email delivery source contract', () => {
   });
 
   it('records the legacy Stripe confirmation orchestrator against its server-loaded cart show', () => {
-    const contents = source('apps/myk9show/supabase/functions/stripe-webhook/index.ts');
+    const contents = readStripeWebhookSource();
     expect(contents).toContain("email_type: 'registration_confirmation'");
     expect(contents).toContain('show_id: cart.show_id');
     expect(contents).toContain('sendResendEmailWithRetry');

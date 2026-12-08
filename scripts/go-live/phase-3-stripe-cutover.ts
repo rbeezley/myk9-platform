@@ -126,9 +126,12 @@ export function checkStripePlatformRunbook(rootDir: string): Phase3Check {
 }
 
 export function checkConnectWebhookSource(rootDir: string): Phase3Check {
-  const webhook = readOptional(
-    path.join(rootDir, 'apps/myk9show/supabase/functions/stripe-webhook/index.ts')
-  );
+  // The event switch lives in index.ts; the secrets it boots with in webhookContext.ts (MYK9-2423).
+  const webhook = ['index.ts', 'webhookContext.ts']
+    .map(file =>
+      readOptional(path.join(rootDir, 'apps/myk9show/supabase/functions/stripe-webhook', file))
+    )
+    .join('\n');
   const requiredTokens = [
     'STRIPE_CONNECT_WEBHOOK_SECRET',
     'account.updated',

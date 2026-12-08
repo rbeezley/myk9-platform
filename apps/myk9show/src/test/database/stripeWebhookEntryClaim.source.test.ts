@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 /**
  * Regression contract for the stripe-webhook entry-payment cart claim.
@@ -22,10 +23,7 @@ import { describe, expect, it } from 'vitest';
  * assertions guard against anyone re-adding a PostgREST filter on `expires_at`
  * to the UPDATE.
  */
-const source = readFileSync(
-  resolve(__dirname, '../../../supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const source = readStripeWebhookSource();
 
 const migration = readFileSync(
   resolve(

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 /**
  * Regression contract for the withdrawal-policy SNAPSHOT wiring in stripe-webhook.
@@ -11,10 +10,7 @@ import { describe, expect, it } from 'vitest';
  * decoupled from the payment write (best-effort, never throws), and that it runs
  * with the correct show id per path.
  */
-const source = readFileSync(
-  resolve(__dirname, '../../../supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const source = readStripeWebhookSource();
 
 describe('stripe-webhook withdrawal snapshot wiring', () => {
   it('decides the snapshot via the pure helper (the precedence rule is unit-tested there)', () => {

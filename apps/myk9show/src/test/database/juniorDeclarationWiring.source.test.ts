@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 /**
  * MYK9-879 wiring pins for the three Deno edge functions that price an entry.
@@ -30,7 +31,7 @@ describe('junior declaration wiring (MYK9-879)', () => {
   });
 
   it('stripe-webhook prices per line from the same function and records the declaration', () => {
-    const src = read('stripe-webhook/index.ts');
+    const src = readStripeWebhookSource();
     expect(src).toContain('junior_fee_declared,');
     expect(src).toContain('junior_handler_fee');
     expect(src).toContain('priceCartItems(');
@@ -61,7 +62,7 @@ describe('junior declaration wiring (MYK9-879)', () => {
   });
 
   it('the webhook never rewrites a recovered entry fee, and the three select what they price from', () => {
-    const webhook = read('stripe-webhook/index.ts');
+    const webhook = readStripeWebhookSource();
     // A Finish Payment line was charged the fee FROZEN on its entry; the update
     // that marks it paid must not write entry_fee back.
     expect(webhook).not.toContain('entry_fee: lineAmountCents');

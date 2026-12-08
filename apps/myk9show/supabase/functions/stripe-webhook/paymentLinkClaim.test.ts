@@ -3,8 +3,6 @@
 // must name the claimant's stripe_customers row (the enrollment sync files the
 // order and its entry under the claimant's entry form from it), and the claimant
 // gets the same receipt as a cart checkout, with that form's confirmation number.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { settlePaymentLinkObligation, type RefundQueueDeps } from '../_shared/refundRequests';
 import { sendCartReceiptOnce } from './cartConfirmationReplay';
@@ -17,6 +15,7 @@ import {
   type PaymentLinkOrderRow,
   type PaymentLinkReceiptReads,
 } from './paymentLinkReceipt';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
 const CLAIM_ORDER: PaymentLinkOrderRow = {
   entry_ids: ['entry-claim'],
@@ -97,7 +96,7 @@ describe('claim payment order (MYK9-2681)', () => {
   });
 
   it('the webhook reads the session customer before any write and puts it on the order', () => {
-    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    const source = readStripeWebhookSource();
     const start = source.indexOf('async function handleEntryPaymentRequestCompleted(');
     const body = source.slice(start, source.indexOf('\nasync function ', start + 1));
     const read = body.indexOf('const linkCustomerId = await readLinkCustomerRowId(freshSession);');
@@ -223,7 +222,7 @@ describe('linkCustomerRowId (MYK9-2681)', () => {
   });
 
   it('the webhook reads the claimant from the fresh session, customer and metadata both', () => {
-    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    const source = readStripeWebhookSource();
     expect(source).toContain('const linkCustomerId = await readLinkCustomerRowId(freshSession);');
     expect(source).toContain(
       '{ customer: session.customer ?? null, metadata: session.metadata ?? null }'
@@ -341,7 +340,7 @@ describe('sendPaymentLinkReceipt (MYK9-2681)', () => {
 
 describe('unverified entry prices on the claim receipt (MYK9-2681)', () => {
   it('only the payment-link receipt omits unrecorded entry fees; the cart keeps its prices', () => {
-    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    const source = readStripeWebhookSource();
     expect(source).toContain('order => sendOrderReceipt(session, order, true)');
     expect(source).toContain('send: order => sendOrderReceipt(session, order),');
     expect(source).toContain(

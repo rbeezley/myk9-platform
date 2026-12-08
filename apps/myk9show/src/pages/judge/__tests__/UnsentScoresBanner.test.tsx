@@ -88,7 +88,29 @@ describe('UnsentScoresBanner', () => {
     ).toHaveAttribute('href', '/at-show/show-8/scores-not-sent');
   });
 
-  it('counts a score with no show in the text and offers no link for it', () => {
+  it('leads scores with no show to the list of an assigned show, which holds them too', () => {
+    mockUnsent.mockReturnValue(
+      known({ unsentScoreCount: 1, scores: [score('e1', undefined)] as never })
+    );
+    render(<UnsentScoresBanner fallbackShowId="show-3" />);
+    expect(screen.getByRole('link', { name: 'See unsent scores' })).toHaveAttribute(
+      'href',
+      '/at-show/show-3/scores-not-sent'
+    );
+  });
+
+  it('adds no extra link for a no-show score when a placed score already has one', () => {
+    mockUnsent.mockReturnValue(
+      known({
+        unsentScoreCount: 2,
+        scores: [score('e1', 'show-7'), score('e2', undefined)] as never,
+      })
+    );
+    render(<UnsentScoresBanner fallbackShowId="show-3" />);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('counts a no-show score in the text and has no link when the judge has no assigned show', () => {
     mockUnsent.mockReturnValue(
       known({ unsentScoreCount: 1, scores: [score('e1', undefined)] as never })
     );

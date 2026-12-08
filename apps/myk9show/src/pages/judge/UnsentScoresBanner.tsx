@@ -7,18 +7,24 @@ import { atShowScoresNotSentPath } from '@/features/at-show/scoresNotSent/scores
 interface UnsentScoresBannerProps {
   /** Show names by id, to tell the links apart when scores wait from more than one show. */
   showNames?: ReadonlyMap<string, string | undefined>;
+  /**
+   * A show the judge is assigned to. Every show's Scores not sent list also holds the scores the
+   * device cannot place in a show (`isScoreForShow`), so when ALL waiting scores are unplaced
+   * this show's list is a way to them that needs no live show.
+   */
+  fallbackShowId?: string | undefined;
 }
 
 /**
  * The judge home's warning that scores are still on this device (MYK9-2878). It reads the same
  * on-device queue as the Ringside header and links to the existing Scores not sent list; it
  * owns no list of its own. One link per show that has a score waiting, so no score is left
- * without a way to it. A score the device cannot place in any show has no list to open (the list
- * is per show; one across shows is MYK9-2888), so it is counted in the text and has no link.
- * Silent until a read has succeeded and found a score waiting, so an
+ * without a way to it. A score the device cannot place in a show is on every show's list, so it
+ * needs no link of its own while a placed score has one; when none is placed, the link goes to the
+ * judge's assigned show's list. One list across shows is MYK9-2888. Silent until a read has succeeded and found a score waiting, so an
  * unread queue is never shown as a fact either way.
  */
-export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
+export function UnsentScoresBanner({ showNames, fallbackShowId }: UnsentScoresBannerProps) {
   const { work, status } = useUnsentWorkState();
   if (status === 'loading' || work.unsentScoreCount === 0) return null;
   const count = work.unsentScoreCount;
@@ -29,6 +35,7 @@ export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
     if (score.showId) countByShow.set(score.showId, (countByShow.get(score.showId) ?? 0) + 1);
   }
   const shows = [...countByShow.entries()];
+  const placedElsewhere = shows.length === 0 && fallbackShowId ? fallbackShowId : undefined;
   const several = shows.length > 1;
 
   return (
@@ -53,6 +60,11 @@ export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
             </Link>
           </Button>
         ))}
+        {placedElsewhere && (
+          <Button asChild variant="outline" size="touch">
+            <Link to={atShowScoresNotSentPath(placedElsewhere)}>See unsent scores</Link>
+          </Button>
+        )}
       </div>
     </div>
   );

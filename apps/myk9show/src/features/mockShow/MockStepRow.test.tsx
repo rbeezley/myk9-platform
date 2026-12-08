@@ -19,4 +19,36 @@ describe('MockStepRow', () => {
     expect(onTick).toHaveBeenCalledWith('1.1', true);
     expect(screen.getByRole('checkbox', { name: /^1\.1 Create a new show\./ })).toBeInTheDocument();
   });
+
+  it('links a mapped step to its guide section in a new tab, and ticks nothing when clicked', async () => {
+    const onTick = vi.fn();
+    render(
+      <ul>
+        <MockStepRow step={step} ticked={false} onTick={onTick} />
+      </ul>
+    );
+
+    const link = screen.getByRole('link', { name: /Stuck on step 1\.1\?/ });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://help.myk9show.com/guides/secretary-guide#1--create-a-show-its-trials-and-its-classes'
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.closest('label')).toBeNull();
+  });
+
+  it('shows no guide link on a step with no guide section', () => {
+    render(
+      <ul>
+        <MockStepRow
+          step={{ id: '1.6', text: 'Set the starting armband.' }}
+          ticked={false}
+          onTick={vi.fn()}
+        />
+      </ul>
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });

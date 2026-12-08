@@ -280,6 +280,9 @@ export const SlideOverPanel: React.FC<SlideOverPanelProps> = ({
 
       // Focus trap: handle Tab key
       if (e.key === 'Tab') {
+        // Only the topmost open overlay traps focus. A panel opened over this one sits inside
+        // this panel's DOM, so without this the outer trap moves focus out from under it.
+        if (!isTopmostOverlay(panelId)) return;
         // A host may keep a form mounted but `hidden` and `inert` behind a
         // sub-mode (MYK9-1081); its controls are not stops, or Tab would land
         // on one and leave the modal.

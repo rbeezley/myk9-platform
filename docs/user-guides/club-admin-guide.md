@@ -183,8 +183,6 @@ _Onboarding incomplete?_ If you close the browser mid-way, return to **Payments*
 
 _Account under review?_ Stripe sometimes reviews new accounts before enabling payouts. The Payments tab will show **Under review by Stripe**, with an **Add missing information** button in case Stripe asked for more. This typically resolves within 1–2 business days. If it takes longer, contact Stripe directly — they handle verification, not myK9Show.
 
-For the full step-by-step treasurer walkthrough with screenshots, see [Club Treasurer Guide — Receiving Show Payouts](../operations/stripe-treasurer-guide.md).
-
 ---
 
 ## Section 5 — Payout Timing and History
@@ -350,22 +348,21 @@ Every active admin of the club gets these, and so does the club's own email addr
 
 More videos for club admins: [myK9Show - Clubs](https://www.youtube.com/playlist?list=PLaQC7JPEUmoE).
 
-- [Club Treasurer Guide — Receiving Show Payouts](../operations/stripe-treasurer-guide.md) — full Stripe walkthrough
-- [Secretary Guide](secretary-guide.md) — for the person managing show day
+- [Secretary Guide](https://help.myk9show.com/guides/secretary-guide) — for the person managing show day
 - Support: [support@myk9show.com](mailto:support@myk9show.com)
 
 ---
 
 ## Screenshot Checklist
 
-All shots to be captured and added to `docs/training/screenshot-shot-list.md`. Status as of 2026-10-28 (stale = the app no longer looks like the caption; recapture before `verified`):
+All shots to be captured and added to `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 (dates are each file's last capture in git) (stale = the app no longer looks like the caption; recapture before `verified`):
 
-| Shot ID | Section | Description                                                 | Status                                                               |
-| ------- | ------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
-| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-10-28 (MYK9-1462)                                      |
-| C-02    | § 2     | Club Admin → Shows list                                     | ready                                                                |
-| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-10-28 (MYK9-1462)                                      |
-| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | stale: shows the old payment-account button label                    |
-| C-05    | § 5     | Payments page — payout history table                        | stale: shows the old Paid badge, not the payout sentence (MYK9-1985) |
-| C-06    | § 7     | Club Members page — members list                            | captured 2026-10-28 (MYK9-1462)                                      |
-| C-07    | § 7     | Add Member dialog                                           | ready                                                                |
+| Shot ID | Section | Description                                                 | Status                          |
+| ------- | ------- | ----------------------------------------------------------- | ------------------------------- |
+| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-12-04 (MYK9-2758) |
+| C-02    | § 2     | Club Admin → Shows list                                     | captured 2026-12-04 (MYK9-2758) |
+| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-12-04 (MYK9-2758) |
+| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | captured 2026-12-04 (MYK9-2758) |
+| C-05    | § 5     | Payments page — payout history table                        | captured 2026-12-04 (MYK9-2758) |
+| C-06    | § 7     | Club Members page — members list                            | captured 2026-12-04 (MYK9-2758) |
+| C-07    | § 7     | Add Member dialog                                           | captured 2026-12-04 (MYK9-2758) |

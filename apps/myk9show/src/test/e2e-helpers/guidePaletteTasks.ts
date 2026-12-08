@@ -26,7 +26,7 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
     task: 'Message exhibitors',
     expects: /Choose a conversation from the list to view messages/i,
   },
-  { task: 'Email delivery', expects: /^Accepted entries$/i },
+  { task: 'Email delivery', expects: /^Delivery history$/i },
   { task: 'Lunch orders', expects: /^Lunch order for /i },
   { task: 'Judge supplies', expects: /Set what each judge is handed/i },
   { task: 'Tasks and notes', expects: /Keep show-specific reminders together/i },

@@ -1,4 +1,5 @@
 import { EXHIBITOR_PAGES } from './guideExhibitorPages';
+import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
 import { PALETTE_TASKS } from './guidePaletteTasks';
 
 /**
@@ -33,6 +34,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ),
   secretary('palette'),
   ...PALETTE_TASKS.map(t => secretary(`palette: ${t.task}`)),
+  secretary('palette: Email delivery, Scheduled email settings'),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
   { role: 'exhibitor', screen: 'exhibitor: show register' },
   ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>
@@ -41,4 +43,12 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   clubAdmin('club palette'),
   ...['Basic Info', 'Contact', 'Premium'].map(tab => clubAdmin(`club palette: Edit club, ${tab}`)),
   clubAdmin('club palette: Add show for this club'),
+  ...JUDGE_SCREENS.filter(s => s.screen !== 'judge: scoresheet').map(s => ({
+    role: 'judge',
+    screen: s.screen,
+  })),
+  { role: 'judge', screen: 'judge: scoresheet' },
+  ...JUDGE_RESULTS.map(result => ({ role: 'judge', screen: `judge: scoresheet, ${result}` })),
+  { role: 'judge', screen: 'judge: scoresheet, Qualified, before Save' },
+  { role: 'judge', screen: 'judge: Score Confirmation' },
 ];

@@ -8,6 +8,8 @@
  */
 export interface WalkedPage {
   path: string;
+  /** For an address that holds an id: the pattern the final path must match, in place of `path`. */
+  pathPattern?: RegExp;
   /** Text the page must show. */
   expects: RegExp;
 }
@@ -30,7 +32,7 @@ const BROKEN = /not found|something went wrong|access denied|not authorized|sign
 
 /** True when the page is the one asked for, shows its text, and shows no error text. */
 export function pageOpened(page: WalkedPage, finalPath: string, lines: readonly string[]): boolean {
-  if (finalPath !== page.path) return false;
+  if (page.pathPattern ? !page.pathPattern.test(finalPath) : finalPath !== page.path) return false;
   if (lines.some(line => BROKEN.test(line))) return false;
   return lines.some(line => page.expects.test(line.trim()));
 }

@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -1452,6 +1453,12 @@ describe('ShowDetailsPage', () => {
       expect(await screen.findByTestId('canonical-entries-child')).toBeInTheDocument();
     });
 
+    it("tells the header's ? it is on the manager view", () => {
+      renderPage();
+
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(true);
+    });
+
     it('gets the five-tab management strip, like a secretary', () => {
       renderPage();
 
@@ -1520,6 +1527,12 @@ describe('ShowDetailsPage', () => {
           },
         ],
       };
+    });
+
+    it("keeps the header's ? on the exhibitor view", () => {
+      renderPage();
+
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
     });
 
     it('gets no management tabs', () => {

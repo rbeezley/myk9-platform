@@ -10,7 +10,7 @@ import {
   describeReportAction,
   describeReportScope,
   REPORT_WHY,
-  REPORTS_ALSO_ON_OVERVIEW,
+  REPORTS_ALSO_ON_SHOW_DESK,
 } from '../reportCardCopy';
 
 // Partial mock: every test but one uses the REAL registry scoping. The empty-phase test swaps
@@ -238,9 +238,9 @@ describe('ReportPhaseSections', () => {
       render(<ReportPhaseSections {...defaultProps} trials={[]} />);
       const linked = screen
         .getAllByTestId('report-card')
-        .filter(el => within(el).queryByRole('link', { name: 'Also on Overview, per class' }))
+        .filter(el => within(el).queryByRole('link', { name: 'Also on Show Desk, per class' }))
         .map(el => el.getAttribute('data-report-id'));
-      expect(new Set(linked)).toEqual(REPORTS_ALSO_ON_OVERVIEW);
+      expect(new Set(linked)).toEqual(REPORTS_ALSO_ON_SHOW_DESK);
     });
 
     it('omits the Overview link when the show is not known', () => {
@@ -316,7 +316,7 @@ describe('report card copy', () => {
       returnTo: '/shows/show-1',
     });
     const offered = (map.get('class-1') ?? []).map(item => item.reportId);
-    expect(new Set(offered)).toEqual(REPORTS_ALSO_ON_OVERVIEW);
+    expect(new Set(offered)).toEqual(REPORTS_ALSO_ON_SHOW_DESK);
   });
 });
 

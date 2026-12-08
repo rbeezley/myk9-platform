@@ -171,13 +171,15 @@ sign-in's profile cannot simply be re-pointed.
   entered online), the other profile becomes the kept profile: its `person_id` and `auth_user_id` are
   set to the kept record and kept sign-in, and nothing below moves.
 - **The other profile** stays on the banned sign-in and the merged record, unchanged, so undo can
-  use it again. Its dependents move to the kept profile: `entry_carts.exhibitor_id`,
-  `cart_fulfillments.exhibitor_id`, and any `exhibitor_profiles.default_handler_id` that names the
-  merged record. Fields blank on the kept profile are filled from the other, as with contact
+  use it again. Its dependents move to the kept profile: every column that names a profile, which
+  today is `entry_carts.exhibitor_id`, `waitlist_entries.exhibitor_id` and
+  `cart_fulfillments.exhibitor_id` (no foreign key), plus any
+  `exhibitor_profiles.default_handler_id` that names the merged record. The table map from phase 1
+  lists profile columns too, and its CI test fails on an unmapped one. Fields blank on the kept profile are filled from the other, as with contact
   details. All of it is logged like any other move.
 - An open cart on either profile is already a block (money in flight), so the one-active-cart rule
   cannot collide.
-- **Undo** moves the carts and fulfillments back to the other profile, and restores any profile
+- **Undo** moves the carts, waitlist entries and fulfillments back to the other profile, and restores any profile
   fields that were filled in.
 - The other option, letting one record hold two sign-ins, needs a new accounts table and a change to
   every policy that reads `people.auth_user_id`. Not chosen.
@@ -193,15 +195,16 @@ existing email path and is logged like other system email.
 - New table **`person_merges`**: kept and merged record, kept and other sign-in, who ran it, when,
   the typed reason, the preview counts, and `undone_at` / `undone_by`.
 - New table **`person_merge_moves`**: one row per changed row: table, row id, column, old value,
-  new value, and the row's `version` (or `updated_at` where the table has no `version`) as the merge
-  left it; for dedupes, the action taken. This is the undo script.
+  new value, and a snapshot hash of the whole row as the merge left it (an md5 of the row's JSON);
+  for dedupes, the action taken. The hash works for every table, including those with no `version`
+  or `updated_at` such as `cart_fulfillments`. This is the undo script.
 - `activity_log` gets one line per merge and per undo; role changes also go to
   `permission_audit_log`.
 - **Undo** (site admin, step-up, from the merge's result screen or the merged person's page):
   replays `person_merge_moves` backwards, restores the merged record, lifts the ban on the other
   sign-in, and restores deduped rows. A row is put back only if its column still holds the logged
-  new value **and** its `version` (or `updated_at`) still equals the logged one, so any later edit to
-  the row is detected. Rows changed or created after the merge stay where they are, and the undo
+  new value **and** the row's hash still equals the logged one, so any later edit to the row is
+  detected. Rows changed or created after the merge stay where they are, and the undo
   screen lists them. Undo is refused if the kept record has since been merged into a third record
   (undo that first).
 - **Undo is refused by the same blocks as a merge**, checked again inside its transaction: money in
@@ -282,7 +285,7 @@ turning it on.
   Assert: every reference moves, each dedupe rule picks the documented row, each block refuses
   (and refuses inside the transaction when the preview was stale), anon and authenticated cannot
   call the function, money totals per show and per club payout are unchanged, both exhibitor
-  profile cases (kept sign-in with and without a profile) move carts and come back on undo, undo
+  profile cases (kept sign-in with and without a profile) move carts, waitlist entries and fulfillments and come back on undo, undo
   restores the exact before state for rows nobody touched since, undo leaves an edited row in place
   even when its person column still names the kept record, and undo refuses on every merge block.
 - **Edge function tests (phase 3):** non-admin refused, admin without step-up refused, the other

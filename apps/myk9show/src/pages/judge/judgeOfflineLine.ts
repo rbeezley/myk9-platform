@@ -1,7 +1,7 @@
 import type { OfflineReadiness } from '@/features/offline-readiness/computeOfflineReadiness';
 
 export interface JudgeOfflineLineText {
-  tone: 'ready' | 'warning' | 'unknown';
+  tone: 'ready' | 'warning';
   text: string;
 }
 

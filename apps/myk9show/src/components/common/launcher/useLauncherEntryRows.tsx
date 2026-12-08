@@ -29,7 +29,7 @@ export function entryRowLabel(entry: SecretaryEntry): string {
 /**
  * Entries in the open show that match the typed text (MYK9-2876). Staff only: the same
  * show-wide entry read Entry Forms uses, from the replica, so it works offline. Each row is a
- * deep link to Entry Forms with the search pre-applied; Entry Forms stays the owner of entry lists.
+ * deep link to Entry Forms that opens that entry's own form; Entry Forms stays the owner of entry lists.
  */
 export function useLauncherEntryRows(
   showId: string | undefined,
@@ -48,7 +48,6 @@ export function useLauncherEntryRows(
     const rows: LauncherRowData[] = [];
     for (const entry of data) {
       const label = entryRowLabel(entry);
-      const dogName = entryDogName(entry);
       const row: LauncherRowData = {
         id: `${ENTRY_ROW_PREFIX}${entry.id}`,
         kind: 'data',
@@ -60,7 +59,7 @@ export function useLauncherEntryRows(
         description: 'Entry in this show · Open in Entry Forms',
         select: () =>
           startTransition(() => {
-            navigate(getEntryManagementHref({ showId, search: entrySearch(entry, dogName) }));
+            navigate(getEntryManagementHref({ showId, entryId: entry.id }));
             onOpenChange(false);
           }),
       };
@@ -75,12 +74,4 @@ export function useLauncherEntryRows(
       .sort((a, b) => exact(b) - exact(a))
       .slice(0, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
-}
-
-/**
- * What Entry Forms' search gets for this entry: the dog plus its armband (or, with none, its
- * class), so a dog entered in several classes, or two dogs sharing a call name, land on the row chosen.
- */
-function entrySearch(entry: SecretaryEntry, dogName: string): string {
-  return [dogName, entry.armband || entry.class?.name].filter(Boolean).join(' ');
 }

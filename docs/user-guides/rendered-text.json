@@ -2,6 +2,168 @@
   "version": 1,
   "screens": [
     {
+      "screen": "club members: Add admin by email",
+      "role": "club-admin",
+      "lines": [
+        "Add admin",
+        "Add admin by email",
+        "Cancel",
+        "Close",
+        "Club admins can edit the club, manage members, appoint secretaries and open Payments. Add someone by the email on their myK9 account and they become an admin at once.",
+        "Email",
+        "name@example.com"
+      ]
+    },
+    {
+      "screen": "club members: Add committee member",
+      "role": "club-admin",
+      "lines": [
+        "Add committee member",
+        "Add member",
+        "Cancel",
+        "Close",
+        "Full name",
+        "Not on myK9Show? Type their name",
+        "Person",
+        "Search people by name or email...",
+        "Type a name, email or phone to find someone."
+      ]
+    },
+    {
+      "screen": "club members: Add member",
+      "role": "club-admin",
+      "lines": [
+        "Add Member",
+        "Cancel",
+        "Close",
+        "Membership Type",
+        "Membership TypeFull MemberAssociateJuniorHonorary",
+        "Person",
+        "Search by name or email...",
+        "Type a name, email or phone to find someone."
+      ]
+    },
+    {
+      "screen": "club members: Add menu",
+      "role": "club-admin",
+      "lines": ["Add admin by email", "Add member", "Add officer by name", "Appoint show secretary"]
+    },
+    {
+      "screen": "club members: Add officer by name",
+      "role": "club-admin",
+      "lines": [
+        "Assign Officer",
+        "Cancel",
+        "Close",
+        "Full name",
+        "Not on myK9Show? Type their name",
+        "Person",
+        "Position",
+        "PositionPresidentVice PresidentClub secretaryTreasurerBoard Member",
+        "Search people by name or email...",
+        "Type a name, email or phone to find someone."
+      ]
+    },
+    {
+      "screen": "club members: Appoint show secretary",
+      "role": "club-admin",
+      "lines": [
+        "Appoint",
+        "Appoint show secretary",
+        "Cancel",
+        "Close",
+        "Person",
+        "Search by name or email...",
+        "They will be able to create and run any of this club's shows. Club membership is not required.",
+        "Type a name, email or phone to find someone."
+      ]
+    },
+    {
+      "screen": "club members: Make admin",
+      "role": "club-admin",
+      "lines": [
+        "Add admin",
+        "Add judge@myk9t.com as an admin of Heartland Scent Work Club?",
+        "Cancel",
+        "They will be able to edit the club, manage members and open Payments."
+      ]
+    },
+    {
+      "screen": "club members: member menu",
+      "role": "club-admin",
+      "lines": [
+        "(current)",
+        "Active",
+        "Admin",
+        "Appoint show secretary",
+        "Associate",
+        "Change Status",
+        "Change Type",
+        "Full Member",
+        "Honorary",
+        "Junior",
+        "Lapsed",
+        "Make admin",
+        "Officer title",
+        "Remove Member",
+        "Resigned",
+        "Set officer title",
+        "Show secretary",
+        "Suspended"
+      ]
+    },
+    {
+      "screen": "club members: Remove member",
+      "role": "club-admin",
+      "lines": [
+        "Keep them",
+        "Remove member",
+        "Remove Pat Donovan from the club?",
+        "Their membership record, join date and dues history are deleted. This cannot be undone."
+      ]
+    },
+    {
+      "screen": "club members: secretary menu",
+      "role": "club-admin",
+      "lines": [
+        "(current)",
+        "Active",
+        "Admin",
+        "Associate",
+        "Change Status",
+        "Change Type",
+        "Full Member",
+        "Honorary",
+        "Junior",
+        "Lapsed",
+        "Make admin",
+        "Officer title",
+        "Remove Member",
+        "Resigned",
+        "Revoke show secretary",
+        "Set officer title",
+        "Show secretary",
+        "Suspended"
+      ]
+    },
+    {
+      "screen": "club members: Set officer title",
+      "role": "club-admin",
+      "lines": [
+        "Assign Officer",
+        "Cancel",
+        "Close",
+        "Position",
+        "PositionPresidentVice PresidentClub secretaryTreasurerBoard Member",
+        "Set officer title for Pat Donovan"
+      ]
+    },
+    {
+      "screen": "club members: View choices",
+      "role": "club-admin",
+      "lines": ["Admins (2)", "All (5)", "Officers (0)", "Show secretaries (2)"]
+    },
+    {
       "screen": "club page tab: About",
       "role": "club-admin",
       "lines": [
@@ -5756,13 +5918,13 @@
         "02",
         "03",
         "04",
-        "09",
+        "06",
+        "08",
         "100 Dog Show Lane, Tulsa, OK 74101",
-        "18",
-        "26",
         "38",
         "4",
         "4 trials",
+        "40",
         "515",
         "A member club of the American Kennel Club",
         "A service fee applies when you pay online. How fees work",
@@ -6398,7 +6560,7 @@
         "Search classes",
         "Sort classes",
         "Started 10:42 AM",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "To do",
         "Trial 1 · Tue, Dec 8, 2026",
         "Your ring"
@@ -6725,7 +6887,7 @@
         "All changes saved",
         "Armband",
         "Ask for help (AskQ)",
-        "Asked Dec 8, 8:30 PM",
+        "Asked Dec 8, 9:09 PM",
         "Back to entry forms",
         "Breadcrumb",
         "Browse",
@@ -6768,7 +6930,7 @@
         "Show Desk",
         "Showing all 1 request.",
         "Shows",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM."
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM."
       ]
     },
     {
@@ -7040,7 +7202,7 @@
         "Show Desk",
         "Shows",
         "There are no pulled entries for this show",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM."
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM."
       ]
     },
     {
@@ -7096,7 +7258,7 @@
         "Show Desk",
         "Shows",
         "These entries hold their place in the class but stay off the catalog, run sheet, scoresheets and packet until the dog has a registration number for the trial's registry.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM."
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM."
       ]
     },
     {
@@ -7140,7 +7302,7 @@
         "Choose whether full classes take a waitlist and how open spots are offered, and set judge daily capacity and mail-in rules.",
         "Club demo show",
         "Ctrl K",
-        "Dec 8, 8:30 PM",
+        "Dec 8, 9:09 PM",
         "Details",
         "Dog",
         "Dog, not sorted. Activate to sort ascending",
@@ -7195,7 +7357,7 @@
         "Show Desk",
         "Showing all 1 dog.",
         "Shows",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Trial 1 · Fri, Jan 22, 2027",
         "Use show default",
         "View Waitlist",
@@ -7279,7 +7441,6 @@
         "·",
         "(2)",
         "2 unread",
-        "7h ago",
         "8h ago",
         "Check-in opens at 8:00 AM at the main tent. Container Novice A starts at 9:00 AM. Please keep dogs crated until your armband is called.",
         "Close panel",
@@ -7308,7 +7469,6 @@
         "·",
         "(2)",
         "2 unread",
-        "7h ago",
         "8h ago",
         "Check-in opens at 8:00 AM at the main tent. Container Novice A starts at 9:00 AM. Please keep dogs crated until your armband is called.",
         "Close panel",
@@ -8224,7 +8384,7 @@
         "Show Desk",
         "Showing all 2 exhibitors.",
         "Shows",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "View:",
         "View: Check-in desk views",
         "Willow"
@@ -8948,7 +9108,7 @@
         "Ranger",
         "Reports",
         "Requirements",
-        "RequirementsTime limit: 3:00 · set 2:30 PM",
+        "RequirementsTime limit: 3:00 · set 3:09 PM",
         "Resize schedule and class",
         "Resolve 1 payment",
         "Result",
@@ -8980,9 +9140,9 @@
         "Started 4:15 AM",
         "Started 4:15 AM · Finished 4:18 AM",
         "still needs:",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Tick classes in one trial to assign a judge, change status, export or delete them together.",
-        "Time limit: 3:00 · set 2:30 PM",
+        "Time limit: 3:00 · set 3:09 PM",
         "Trial 1 · January 22",
         "Trial 2 · January 23",
         "Trial 3 · January 23",
@@ -9307,7 +9467,7 @@
         "The trial chair’s report to send in after the trial.",
         "The trial secretary’s certification page.",
         "The trial secretary’s report to send in after the trial.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Three landscape pages of AKC search setup values by element and level, for judges and secretaries.",
         "Trial",
         "Trial 1 · 1/22/2027",
@@ -9445,7 +9605,7 @@
         "The trial chair’s report to send in after the trial.",
         "The trial secretary’s certification page.",
         "The trial secretary’s report to send in after the trial.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Three landscape pages of AKC search setup values by element and level, for judges and secretaries.",
         "Trial 1 · 1/22/2027",
         "Trial 2 · 1/23/2027",
@@ -10307,7 +10467,7 @@
         "Started 4:15 AM",
         "Started 4:15 AM · Finished 4:18 AM",
         "still needs:",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Time",
         "Time limit: 4:00",
         "Trial 1 · January 22",
@@ -10927,7 +11087,7 @@
         "Ranger",
         "Reports",
         "Requirements",
-        "RequirementsTime limit: Area 1 3:00 · Area 2 3:00 · set 2:30 PM",
+        "RequirementsTime limit: Area 1 3:00 · Area 2 3:00 · set 3:09 PM",
         "Resize schedule and class",
         "Resolve 1 payment",
         "Result",
@@ -10954,8 +11114,8 @@
         "Started 4:15 AM",
         "Started 4:15 AM · Finished 4:18 AM",
         "still needs:",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
-        "Time limit: Area 1 3:00 · Area 2 3:00 · set 2:30 PM",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
+        "Time limit: Area 1 3:00 · Area 2 3:00 · set 3:09 PM",
         "Trial 1 · January 22",
         "Trial 2 · January 23",
         "Trial 3 · January 23",
@@ -11193,7 +11353,7 @@
         "Submission summary",
         "Submit Results",
         "This is a practice club, so results are not sent to AKC. Download the file to see what would be sent.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "View electronic-submission details",
         "When myK9 sends the XML successfully, it records the submission automatically. If you file outside myK9, mark it submitted here after sending."
       ]
@@ -11664,7 +11824,7 @@
         "Ranger",
         "Reports",
         "Requirements",
-        "RequirementsTime limit: 3:00 · set 2:30 PM",
+        "RequirementsTime limit: 3:00 · set 3:09 PM",
         "Resize schedule and class",
         "Resolve 1 payment",
         "Result",
@@ -11691,8 +11851,8 @@
         "Started 4:15 AM",
         "Started 4:15 AM · Finished 4:18 AM",
         "still needs:",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
-        "Time limit: 3:00 · set 2:30 PM",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
+        "Time limit: 3:00 · set 3:09 PM",
         "Trial 1 · January 22",
         "Trial 2 · January 23",
         "Trial 3 · January 23",
@@ -11842,8 +12002,8 @@
         "Maple",
         "Message Center 2 unread",
         "Mixed statuses",
-        "MK9-000001 · Dec 8, 8:30 PM",
-        "MK9-000002 · Dec 8, 8:30 PM",
+        "MK9-000001 · Dec 8, 9:09 PM",
+        "MK9-000002 · Dec 8, 9:09 PM",
         "More actions for Casey Morgan",
         "More payment options",
         "Move-up requested",
@@ -11854,7 +12014,7 @@
         "Needs review",
         "New note",
         "Next",
-        "No confirmation · Dec 8, 8:31 PM",
+        "No confirmation · Dec 8, 9:09 PM",
         "No filters applied",
         "No notes yet.",
         "Not paid yet",
@@ -11907,7 +12067,7 @@
         "Showing 1–50 of 506 forms",
         "Shows",
         "The payment record shows a balance.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "To finish this form",
         "Total $270.00 · paid $180.00",
         "View",
@@ -13457,7 +13617,7 @@
         "The trial chair’s report to send in after the trial.",
         "The trial secretary’s certification page.",
         "The trial secretary’s report to send in after the trial.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Three landscape pages of AKC search setup values by element and level, for judges and secretaries.",
         "Trial",
         "Trial 1 · 1/22/2027",
@@ -13567,7 +13727,7 @@
         "Shows",
         "Still running",
         "Submit to AKC",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM."
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM."
       ]
     },
     {
@@ -13654,7 +13814,7 @@
         "Show Desk",
         "Shows",
         "The default text, built from the policy fields and the show’s registry.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Total Entries",
         "View as exhibitor",
         "View on Google Maps",
@@ -13834,7 +13994,7 @@
         "Make free for Ranger",
         "Maple",
         "Message Center 2 unread",
-        "MK9-000001 · Dec 8, 8:30 PM",
+        "MK9-000001 · Dec 8, 9:09 PM",
         "More actions for Casey Morgan",
         "More payment options",
         "Move-up requested",
@@ -13845,7 +14005,7 @@
         "Needs review",
         "New note",
         "Next",
-        "No confirmation · Dec 8, 8:31 PM",
+        "No confirmation · Dec 8, 9:09 PM",
         "No notes yet.",
         "Not paid yet",
         "Notes",
@@ -13894,7 +14054,7 @@
         "Showing 64 of 506 forms.",
         "Shows",
         "The payment record shows a balance.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "To finish this form",
         "Total $270.00 · paid $180.00",
         "View",
@@ -13996,7 +14156,7 @@
         "Shows",
         "Still running",
         "Submit to AKC",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM."
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM."
       ]
     },
     {
@@ -14117,7 +14277,7 @@
         "The trial chair’s report to send in after the trial.",
         "The trial secretary’s certification page.",
         "The trial secretary’s report to send in after the trial.",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
         "Three landscape pages of AKC search setup values by element and level, for judges and secretaries.",
         "Trial",
         "Trial 1 · 1/22/2027",
@@ -14594,7 +14754,7 @@
         "Ranger",
         "Reports",
         "Requirements",
-        "RequirementsTime limit: 3:00 · set 2:30 PM",
+        "RequirementsTime limit: 3:00 · set 3:09 PM",
         "Resize schedule and class",
         "Resolve 1 payment",
         "Result",
@@ -14621,8 +14781,8 @@
         "Started 4:15 AM",
         "Started 4:15 AM · Finished 4:18 AM",
         "still needs:",
-        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 8:30 PM.",
-        "Time limit: 3:00 · set 2:30 PM",
+        "This show and your permissions are saved on this device. The oldest part was saved Dec 8, 9:09 PM.",
+        "Time limit: 3:00 · set 3:09 PM",
         "Trial 1 · January 22",
         "Trial 2 · January 23",
         "Trial 3 · January 23",

@@ -25,6 +25,7 @@ import { CheckInStatus } from '@/types/check-in-types';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { logger } from '@/services/LoggingService';
 import { getUserEntries, type UserEntriesSource } from '@/services/database/entries';
+import { saveEnteredShowsOffline } from '@/features/account-entry-read/saveEnteredShowsOffline';
 import {
   mapEntryStatus,
   mapPaymentStatus,
@@ -503,6 +504,9 @@ export function useMyEntriesData({
       loadedIdentityRef.current = identity;
       setIsError(false);
       recordOutcomeRef.current(rowSource);
+      // MYK9-601: only the server's own answer says which shows are worth
+      // keeping; a replica read is already what the device has.
+      if (rowSource.startsWith('confirmed')) saveEnteredShowsOffline(allRows);
     } catch (error) {
       if (!isCurrentRequest()) return;
       logger.error('Failed to load entries:', 'pages', {}, error as Error);

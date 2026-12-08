@@ -26,6 +26,8 @@ import { HighInTrialReport } from '@/components/reports/HighInTrialReport';
 import { AscaHighInTrialReport } from '@/components/reports/AscaHighInTrialReport';
 import { UKCSetupCheatSheetReport } from '@/components/reports/UKCSetupCheatSheetReport';
 import { AKCSetupCheatSheetReport } from '@/components/reports/AKCSetupCheatSheetReport';
+import { ShowActivityReport } from '@/components/reports/ShowActivityReport';
+import { ACTIVITY_FILTERS } from '@/features/show-activity/describe';
 import type React from 'react';
 
 /**
@@ -490,6 +492,20 @@ export const reportRegistry: ReportDefinition[] = [
     enabled: true,
     // Waitlisted dogs are in `waitlist_entries`, not `entries` (MYK9-717): a show
     // can have a waitlist and no confirmed entries yet.
+    rendersWithoutEntries: true,
+  },
+  {
+    id: 'show-activity',
+    name: 'Show Activity',
+    phase: 'after',
+    scopes: ['show'],
+    // Not a sort: the dropdown picks which kind of line to list (MYK9-1948).
+    sortLabel: 'Show',
+    sortOptions: ACTIVITY_FILTERS.map(f => ({ value: f.value, label: f.label })),
+    defaultSort: 'all',
+    component: ShowActivityReport,
+    enabled: true,
+    // Its lines come from kept records, not from entries: a show with none still has a history.
     rendersWithoutEntries: true,
   },
   {

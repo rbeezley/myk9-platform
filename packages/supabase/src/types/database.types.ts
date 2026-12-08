@@ -16915,6 +16915,20 @@ export type Database = {
           request_status: string
         }[]
       }
+      show_activity_timeline: {
+        Args: { p_limit?: number; p_show_id: string }
+        Returns: {
+          actor_name: string
+          class_id: string
+          class_name: string
+          detail: Json
+          dog_name: string
+          entry_id: string
+          kind: string
+          occurred_at: string
+          trial_id: string
+        }[]
+      }
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {

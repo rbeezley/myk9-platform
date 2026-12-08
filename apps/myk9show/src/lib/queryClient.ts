@@ -184,6 +184,8 @@ export const queryKeys = {
   showEntries: (showId: string) => ['shows', showId, 'entries'] as const,
   showFinancialSummary: (showId: string) => ['shows', showId, 'financial-summary'] as const,
   /** Under `show(id)`, so every waitlist mutation's show invalidation refreshes it (MYK9-717). */
+  /** MYK9-1948: the Show activity timeline (show_activity_timeline). */
+  showActivityTimeline: (showId: string) => ['shows', showId, 'activity-timeline'] as const,
   showWaitlistReport: (showId: string) => ['shows', showId, 'waitlist-report'] as const,
   /** MYK9-2710: the Financial Report's per-form money (financial_report_forms). */
   showFinancialReportForms: (showId: string) =>

@@ -113,6 +113,31 @@ export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [
     },
     shows: /Closeout guidance/,
   },
+
+  {
+    screen: 'show desk: dog row, Change class',
+    open: async page => {
+      await page
+        .getByRole('button', { name: /^Actions for #/ })
+        .first()
+        .click();
+      await menuItem(page, 'Change class');
+    },
+    shows: /^Select class$/,
+    scope: '[role="dialog"]',
+  },
+  {
+    screen: 'show desk: dog row, Change handler',
+    open: async page => {
+      await page
+        .getByRole('button', { name: /^Actions for #/ })
+        .first()
+        .click();
+      await menuItem(page, 'Change handler');
+    },
+    shows: /^Save Changes$/,
+    scope: '[role="dialog"]',
+  },
   {
     screen: 'show desk: Score this class',
     open: async page => {

@@ -455,6 +455,22 @@ describe('ClassDetailsPage header actions', () => {
 
       expect(usePageEditTargetStore.getState().target?.kind).toBe('class');
       expect(screen.getByTestId('class-edit-panel')).toHaveAttribute('data-delete-kind', 'class');
+      // They can manage, but the page shows the exhibitor view, so the header's ? follows the view.
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
+    });
+
+    it("holds the header's ? on the staff view while an operational secretary's scope settles", () => {
+      mockClubAdmin('club-1');
+      mockManageScope({
+        status: 'resolving',
+        canManage: false,
+        canOperate: false,
+        hasOperationalStaffRole: true,
+      });
+
+      renderClassDetailsPage();
+
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(true);
     });
 
     it('denies an admin of a different club', () => {

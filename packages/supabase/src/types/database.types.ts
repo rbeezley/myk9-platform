@@ -12097,6 +12097,7 @@ export type Database = {
           notes: string | null
           person_id: string | null
           phone: string | null
+          self_offered: boolean
           show_id: string | null
           updated_at: string | null
         }
@@ -12111,6 +12112,7 @@ export type Database = {
           notes?: string | null
           person_id?: string | null
           phone?: string | null
+          self_offered?: boolean
           show_id?: string | null
           updated_at?: string | null
         }
@@ -12124,6 +12126,7 @@ export type Database = {
           notes?: string | null
           person_id?: string | null
           phone?: string | null
+          self_offered?: boolean
           show_id?: string | null
           updated_at?: string | null
         }
@@ -15930,6 +15933,7 @@ export type Database = {
         Args: { p_waitlist_entry_id: string }
         Returns: string
       }
+      offer_to_volunteer: { Args: { p_show_id: string }; Returns: string }
       official_show_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       operator_page_recipients: {
         Args: Record<PropertyKey, never>
@@ -17160,6 +17164,7 @@ export type Database = {
           show_id: string
         }[]
       }
+      volunteer_offer_status: { Args: { p_show_id: string }; Returns: string }
       volunteer_show_id: { Args: { vol_id: string }; Returns: string }
       waitlist_class_trial_has_passed: {
         Args: { p_class_id: string }
@@ -17183,6 +17188,7 @@ export type Database = {
         Args: { p_reason: string; p_submission_id: string }
         Returns: undefined
       }
+      withdraw_volunteer_offer: { Args: { p_show_id: string }; Returns: boolean }
       withdraw_waitlist_offer_internal: {
         Args: { p_actor_auth_user_id: string; p_waitlist_entry_id: string }
         Returns: Json

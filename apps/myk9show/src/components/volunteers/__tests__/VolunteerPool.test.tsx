@@ -9,6 +9,7 @@ const makeVolunteer = (overrides: Partial<Volunteer> = {}): Volunteer => ({
   phone: null,
   notes: null,
   isAvailable: true,
+  selfOffered: false,
   showId: 'show-1',
   createdAt: '',
   updatedAt: '',
@@ -73,5 +74,18 @@ describe('VolunteerPool', () => {
       <VolunteerPool volunteers={[makeVolunteer()]} onAddClick={vi.fn()} onEditClick={vi.fn()} />
     );
     expect(screen.getByText('1 volunteer')).toBeInTheDocument();
+  });
+});
+
+describe('VolunteerPool self-offered marker (MYK9-2331)', () => {
+  it('marks a person who offered themself', () => {
+    render(
+      <VolunteerPool
+        volunteers={[makeVolunteer({ personId: 'p-9', selfOffered: true })]}
+        onAddClick={vi.fn()}
+        onEditClick={vi.fn()}
+      />
+    );
+    expect(screen.getByText('(offered)')).toBeInTheDocument();
   });
 });

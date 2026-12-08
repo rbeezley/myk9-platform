@@ -16,6 +16,7 @@ function mapVolunteerRow(row: Record<string, unknown>): Volunteer {
     phone: (row.phone as string) ?? null,
     notes: (row.notes as string) ?? null,
     isAvailable: (row.is_available as boolean) ?? true,
+    selfOffered: (row.self_offered as boolean) ?? false,
     showId: (row.show_id as string) ?? '',
     createdAt: (row.created_at as string) ?? '',
     updatedAt: (row.updated_at as string) ?? '',

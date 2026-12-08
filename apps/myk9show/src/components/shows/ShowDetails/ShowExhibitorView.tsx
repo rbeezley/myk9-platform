@@ -17,6 +17,7 @@ import { ShowResultsTab } from '@/components/results/ShowResultsTab';
 import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
+import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
 const ENTRY_STATUS_HERO_VARIANT: Record<
@@ -144,6 +145,11 @@ export function ShowExhibitorView({
           </div>
         }
       />
+      {!isManagementSection && showTakesVolunteerOffers(show.status) && (
+        <div className="mt-3">
+          <VolunteerOfferBar showId={show.id} />
+        </div>
+      )}
       {!entryStatus.canEnter && (
         <p data-testid="closed-message" className="mt-2 text-sm text-muted-foreground">
           {entryStatus.description}

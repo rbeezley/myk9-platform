@@ -48,6 +48,7 @@ const makeVol = (overrides: Partial<Volunteer> = {}): Volunteer => ({
   phone: null,
   notes: null,
   isAvailable: true,
+  selfOffered: false,
   showId: 'show-1',
   createdAt: '',
   updatedAt: '',

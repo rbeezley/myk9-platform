@@ -19,6 +19,8 @@ export interface Volunteer {
   phone: string | null;
   notes: string | null;
   isAvailable: boolean;
+  /** The person offered themself from the public show page (MYK9-2331). */
+  selfOffered: boolean;
   showId: string;
   createdAt: string;
   updatedAt: string;

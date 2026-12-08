@@ -24,6 +24,10 @@ const SAME_TAB_ALLOWLIST: Record<string, string> = {
     'Reached only through the ClassesTab -> list-toolkit barrel chain; the wizard never renders an empty state.',
   'features/delete/DeleteObjectDialogView.tsx':
     'Reached only through the panels/edit barrel; the delete dialog exists on edit panels, never in the wizard, and its blocked-action link is the recovery path that must navigate.',
+  'features/support/personSummary/PersonSummary.tsx':
+    "Reached only through UserEditPanel (the wizard's add-person form); the Support tab needs an existing person and a site admin, so the wizard never renders it.",
+  'features/support/personSummary/SummarySection.tsx':
+    'Same as PersonSummary: only the site admin Support tab of an existing person draws it.',
   'components/ui/DelightfulError.tsx':
     'Full-page error fallback ("Go home"): the wizard has already failed, so leaving it is the point.',
 };

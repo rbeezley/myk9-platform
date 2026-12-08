@@ -1,0 +1,133 @@
+import { screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '@/test/utils/testUtils';
+import { PersonSummary } from './PersonSummary';
+import * as hooks from './usePersonSummary';
+
+vi.mock('./usePersonSummary', async importOriginal => {
+  const actual = await importOriginal<typeof import('./usePersonSummary')>();
+  return {
+    ...actual,
+    usePersonDogs: vi.fn(),
+    usePersonEntries: vi.fn(),
+    usePersonMoney: vi.fn(),
+    usePersonEmails: vi.fn(),
+    usePersonTickets: vi.fn(),
+  };
+});
+
+const done = (data: unknown) => ({
+  data,
+  error: null,
+  isPending: false,
+  isError: false,
+  refetch: vi.fn(),
+});
+const failed = () => ({
+  data: undefined,
+  error: new Error('boom'),
+  isPending: false,
+  isError: true,
+  refetch: vi.fn(),
+});
+
+const group = {
+  show: { id: 'show-1', name: 'Fall Classic', startDate: '2026-10-01' },
+  entryCount: 2,
+  statusCounts: [{ status: 'confirmed', count: 2 }],
+};
+
+function mockAll(overrides: Record<string, unknown> = {}) {
+  vi.mocked(hooks.usePersonDogs).mockReturnValue(
+    (overrides.dogs ??
+      done({ dogs: [{ id: 'd1', name: 'Rex', breed: 'Beagle' }], capped: false })) as never
+  );
+  vi.mocked(hooks.usePersonEntries).mockReturnValue(
+    (overrides.entries ?? done({ groups: [group], entryCount: 2, capped: false })) as never
+  );
+  vi.mocked(hooks.usePersonMoney).mockReturnValue(
+    (overrides.money ?? {
+      ...done({ forms: 1, collected: 60, refunded: 10, net: 50, outstanding: 0 }),
+      omitted: 0,
+    }) as never
+  );
+  vi.mocked(hooks.usePersonEmails).mockReturnValue(
+    (overrides.emails ?? { ...done([]), omitted: 0, hasEmail: true }) as never
+  );
+  vi.mocked(hooks.usePersonTickets).mockReturnValue(
+    (overrides.tickets ?? { ...done({ tickets: [], errors: [] }), hasAccount: true }) as never
+  );
+}
+
+const ui = () => <PersonSummary personId="p1" authUserId="u1" email="pat@example.com" />;
+
+describe('PersonSummary (MYK9-2400)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('summarizes each section and links to the page that owns it', () => {
+    mockAll();
+    render(ui());
+    expect(screen.getByText('Rex')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open entries' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/entries'
+    );
+    expect(screen.getByText('$60.00')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Support Inbox/ })).toHaveAttribute(
+      'href',
+      '/admin/support'
+    );
+    expect(screen.getByRole('link', { name: 'Open email delivery' })).toHaveAttribute(
+      'href',
+      '/secretary/messages?showId=show-1&view=email'
+    );
+  });
+
+  it('says a section could not load instead of showing "none"', () => {
+    mockAll({ tickets: { ...failed(), hasAccount: true } });
+    render(ui());
+    expect(screen.getAllByRole('alert').length).toBe(2); // tickets and errors share the read
+    expect(screen.queryByText('No tickets.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No errors captured/)).not.toBeInTheDocument();
+  });
+
+  it('does not report no entries when the dog list failed', () => {
+    mockAll({ dogs: failed(), entries: { ...done(undefined), isPending: true } });
+    render(ui());
+    expect(screen.queryByText('No entries yet.')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('names a known fact when the person has no sign-in account or email', () => {
+    mockAll({
+      tickets: { ...done(undefined), isPending: false, hasAccount: false },
+      emails: { ...done(undefined), omitted: 0, hasEmail: false },
+    });
+    render(ui());
+    expect(screen.getByText('No sign-in account, so no tickets.')).toBeInTheDocument();
+    expect(
+      screen.getByText('No email address on file, so no emails were sent.')
+    ).toBeInTheDocument();
+  });
+
+  it('lists captured errors with a link to their ticket', () => {
+    mockAll({
+      tickets: {
+        ...done({
+          tickets: [],
+          errors: [
+            { message: 'Entry not found', timestamp: '2026-11-01T00:00:00Z', ticketId: 't9' },
+          ],
+        }),
+        hasAccount: true,
+      },
+    });
+    render(ui());
+    expect(screen.getByRole('link', { name: 'Entry not found' })).toHaveAttribute(
+      'href',
+      '/admin/support?ticketId=t9'
+    );
+  });
+});

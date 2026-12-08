@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { User, Phone, Award, CalendarDays } from 'lucide-react';
+import { User, Phone, Award, CalendarDays, LifeBuoy } from 'lucide-react';
+import { UserRole } from '@/types/auth-types';
+import { PersonSummary } from '@/features/support/personSummary/PersonSummary';
 import ProfilePhotoDialog from '@/components/users/ProfilePhotoDialog';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useRBAC } from '@/hooks/useRBAC';
@@ -43,6 +45,17 @@ export type { UserEditPanelProps, UserFormData } from './UserEditPanel.types';
 
 const TAB_TRIGGER_CLASS = 'gap-2 rounded-lg transition-all duration-300';
 
+function tabColumns(isJudge: boolean, hasSupport: boolean): string {
+  const count = 2 + (isJudge ? 2 : 0) + (hasSupport ? 1 : 0);
+  return count === 5
+    ? 'grid-cols-5'
+    : count === 4
+      ? 'grid-cols-4'
+      : count === 3
+        ? 'grid-cols-3'
+        : 'grid-cols-2';
+}
+
 // Form content component
 const UserEditForm: React.FC<{
   userId: string;
@@ -50,11 +63,14 @@ const UserEditForm: React.FC<{
   onTabChange: (tab: UserTabValue) => void;
   notice?: React.ReactNode;
   hideRoleAssignmentNote?: boolean | undefined;
-}> = ({ userId, activeTab, onTabChange, notice, hideRoleAssignmentNote }) => {
+  supportSummary?: UserEditPanelProps['supportSummary'];
+}> = ({ userId, activeTab, onTabChange, notice, hideRoleAssignmentNote, supportSummary }) => {
   const queryClient = useQueryClient();
   const { data, form, requestTab } = useEditPanel<UserFormData>();
-  const { user: currentUser } = useAuthContext();
+  const { user: currentUser, hasRole } = useAuthContext();
   const { hasPermission } = useRBAC();
+  // MYK9-2400: crosses clubs and carries support tickets and error logs: site admins only.
+  const showSupportTab = !!userId && !!supportSummary && hasRole(UserRole.SITE_ADMIN);
   const { loadUsers } = useUserStore();
 
   // Judge qualifications panel state
@@ -200,7 +216,7 @@ const UserEditForm: React.FC<{
         className="w-full"
       >
         <TabsList
-          className={`grid w-full ${isJudge ? 'grid-cols-4' : 'grid-cols-2'} bg-transparent bg-gradient-to-r from-muted/50 to-muted/30 border border-border/30 rounded-xl p-1 transition-all duration-300 ease-out`}
+          className={`grid w-full ${tabColumns(isJudge, showSupportTab)} bg-transparent bg-gradient-to-r from-muted/50 to-muted/30 border border-border/30 rounded-xl p-1 transition-all duration-300 ease-out`}
         >
           <TabsTrigger value="basic" className={TAB_TRIGGER_CLASS}>
             <User className="h-4 w-4" />
@@ -210,6 +226,12 @@ const UserEditForm: React.FC<{
             <Phone className="h-4 w-4" />
             Contact
           </TabsTrigger>
+          {showSupportTab && (
+            <TabsTrigger value="support" className={TAB_TRIGGER_CLASS}>
+              <LifeBuoy className="h-4 w-4" />
+              Support
+            </TabsTrigger>
+          )}
           {isJudge && (
             <TabsTrigger value="qualifications" className={TAB_TRIGGER_CLASS}>
               <Award className="h-4 w-4" />
@@ -250,6 +272,20 @@ const UserEditForm: React.FC<{
         >
           <ContactInfoTab canEditAdvancedFields={canEditAdvancedFields} isCreate={!userId} />
         </TabsContent>
+
+        {/* Support summary - site admins only (MYK9-2400) */}
+        {showSupportTab && supportSummary && (
+          <TabsContent
+            value="support"
+            className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
+          >
+            <PersonSummary
+              personId={userId}
+              authUserId={supportSummary.authUserId}
+              email={supportSummary.email}
+            />
+          </TabsContent>
+        )}
 
         {/* Qualifications Tab - Only for Judges */}
         {isJudge && (
@@ -353,12 +389,17 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
   onBeforeNext,
   onDataChange,
   hideRoleAssignmentNote,
+  supportSummary,
   // showAdvancedFields = false,
 }) => {
   const isCreateMode = !userId;
   // A failed save, or Next, moves to the tab holding the first invalid field.
   const { activeTab, setActiveTab, handleValidationFail } =
-    usePanelValidationNavigation<UserTabValue>('basic', locateUserField, open);
+    usePanelValidationNavigation<UserTabValue>(
+      supportSummary?.open ? 'support' : 'basic',
+      locateUserField,
+      open
+    );
   const title = isCreateMode ? 'Add Person' : 'Edit Person';
   const subtitle = isCreateMode ? 'Add a person profile' : `Editing profile for ${userName}`;
   // Convert user data to form data
@@ -433,6 +474,7 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
         onTabChange={setActiveTab}
         notice={notice}
         hideRoleAssignmentNote={hideRoleAssignmentNote}
+        supportSummary={supportSummary}
       />
     </EditPanelWrapper>
   );

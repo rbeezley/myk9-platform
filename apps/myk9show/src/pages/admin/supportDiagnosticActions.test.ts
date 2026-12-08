@@ -184,4 +184,26 @@ describe('buildSupportInvestigationModel', () => {
       expect.objectContaining({ id: 'permissions-users', href: '/admin/users?userId=owner-1' })
     );
   });
+
+  it('opens the sender summary (MYK9-2400) by person id, or by auth id without a person record', () => {
+    const withPerson = buildSupportInvestigationModel(
+      ticket({ ownerName: 'Jane Exhibitor', ownerPersonId: 'person-9' })
+    );
+    expect(withPerson.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'person-summary',
+        label: "Open Jane Exhibitor's summary",
+        href: '/admin/users?userId=person-9&panel=summary',
+      })
+    );
+
+    const withoutPerson = buildSupportInvestigationModel(ticket());
+    expect(withoutPerson.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'person-summary',
+        label: 'Open sender summary',
+        href: '/admin/users?userId=owner-1&panel=summary',
+      })
+    );
+  });
 });

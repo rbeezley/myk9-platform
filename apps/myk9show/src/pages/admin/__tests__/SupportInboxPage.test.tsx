@@ -309,7 +309,11 @@ describe('SupportInboxPage', () => {
 
     render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
 
-    expect(screen.getByText(/No direct route was captured/i)).toBeInTheDocument();
+    // MYK9-2400: even with no captured route, the sender's summary is one tap away.
+    expect(screen.getByRole('link', { name: /sender summary/i })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/admin\/users\?userId=.+&panel=summary$/)
+    );
     expect(screen.getByRole('link', { name: /Copy ticket link/i })).toHaveAttribute(
       'href',
       '/admin/support?ticketId=ticket-1'

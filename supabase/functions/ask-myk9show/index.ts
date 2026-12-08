@@ -21,6 +21,7 @@ import { classifyAskQFailure } from '../_shared/askq/askqFailure.ts';
 import { describeShowRegistries } from '../_shared/askq/showRegistries.ts';
 import { callerHasShowAccess } from '../_shared/askq/showAccess.ts';
 import { callerHoldsStaffRole } from '../_shared/askq/guideScope.ts';
+import { buildUnansweredQuestionRow } from '../_shared/askq/unansweredQuestion.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') ?? 'http://localhost:5173',
@@ -277,6 +278,19 @@ Deno.serve(async (req: Request) => {
           response_time_ms: responseTimeMs,
         })
         .eq('id', logRow.id);
+    }
+
+    // MYK9-2398: a question the guides refused feeds the weekly digest. Question text and route
+    // only, no user or show. Best effort: it must never fail or slow the answer.
+    if (answered.guideRefusal) {
+      try {
+        const { error: missError } = await serviceClient
+          .from('askq_unanswered_questions')
+          .insert(buildUnansweredQuestionRow(message, body.route));
+        if (missError) console.error('askq unanswered question not recorded', missError.message);
+      } catch (error) {
+        console.error('askq unanswered question not recorded', error);
+      }
     }
 
     if (supportAnswerEscalation) {

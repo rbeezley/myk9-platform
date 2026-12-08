@@ -47,6 +47,9 @@ export default defineConfig({
       // `supabase/` (not under apps/myk9show). Scoped to askq/ only — sibling
       // `_shared/http` modules use Deno-only `npm:` imports vitest can't load.
       '../../supabase/functions/_shared/askq/*.test.ts',
+      // MYK9-2398: question-bank drift and the weekly digest.
+      '../../supabase/functions/_shared/support/*.test.ts',
+      '../../supabase/functions/send-support-digest/*.test.ts',
       '../../supabase/functions/_shared/pushWebhookAuth.test.ts',
       '../../supabase/functions/_shared/showEveNudge.test.ts',
       '../../supabase/functions/_shared/roleValidity.test.ts',

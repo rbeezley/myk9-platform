@@ -153,6 +153,7 @@ export function useAskQ(sendQuery: AskQQuerySender = sendAskQQuery, history?: As
           // No mode: the server classifies the question. supportMode says this client can show
           // a support_escalation event, which the server then sends instead of an unverified guide answer.
           supportMode: true,
+          route: window.location.pathname,
         };
         const stream = await sendQuery(request, signal);
 

@@ -4,6 +4,7 @@ import {
   listSupportTickets,
   markSupportTicketMessagesRead,
   postSupportTicketMessage,
+  updateSupportTicketQuestionTag,
   updateSupportTicketStatus,
   type ListSupportTicketsOptions,
   type SupportTicketStatus,
@@ -70,6 +71,17 @@ export function useUpdateSupportTicketStatus(ticketId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (status: SupportTicketStatus) => updateSupportTicketStatus(ticketId, status),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: supportTicketKeys.all });
+    },
+  });
+}
+
+export function useUpdateSupportTicketQuestionTag(ticketId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (questionTag: string | null) =>
+      updateSupportTicketQuestionTag(ticketId, questionTag),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: supportTicketKeys.all });
     },

@@ -21,6 +21,12 @@ stays out of scope.
    - **D3. Tell the person: email both addresses.**
    - **D4. Shows under way: wait until after the show.**
 
+3. **Open, asked as decision cards (2026-12-08):**
+   - D5. When a merge needs the person's consent.
+   - D6. How the person asks for a merge.
+
+   The section "How a merge starts" is written to the recommended answers until the owner picks.
+
 ## The data today (checked against the live database, 2026-12-08)
 
 - `people` holds 64 live records; 43 have a sign-in (`people.auth_user_id`, unique). **One record has
@@ -48,6 +54,29 @@ stays out of scope.
 - **Merged record:** the row folded into it. It is never hard-deleted: it is soft-deleted and gets a
   new column `merged_into_id` pointing at the kept record.
 - **Kept sign-in / other sign-in:** the two `auth.users` rows, when both records have one.
+
+## How a merge starts [D5, D6]
+
+**Nothing scans for duplicates.** A "possible duplicates" list was offered and not chosen. A
+duplicate comes to light in one of two ways: the person tells us ("I have two accounts"), or an admin
+or secretary notices two records while looking someone up.
+
+**One account already holds every role.** A person's roles are the union of their `user_roles` rows:
+the same sign-in is an exhibitor, a secretary for one club and a judge at once, and the account page
+lists each role. Nobody needs a second sign-in to act in a second role. Some people may still keep
+one on purpose, most likely a shared club address (for example `secretary@club.org`) that passes to
+the next secretary. Merging that into a personal account would hand the club's role to the wrong
+person when the job changes hands. So the merge never assumes two sign-ins are a mistake.
+
+Recommended:
+
+- **Consent [D5].** When **both** records have a sign-in, a merge runs only when the person asked
+  for it, and the admin records where she asked (the support ticket, or the email) in the reason
+  field. When one or both records are **contact-only** (typed in by a secretary, no sign-in), the
+  admin may merge without asking; the email [D3] tells her.
+- **How she asks [D6].** Through the support form that already exists ("I have two accounts"),
+  naming both emails. The admin checks it is her (replying to both addresses) and runs the merge. No
+  new self-service screen.
 
 ## What the admin sees
 

@@ -1,6 +1,7 @@
 import { render } from '@/test/utils/testUtils';
 import { screen } from '@testing-library/react';
 import { TVClassCard } from '../TVClassCard';
+import { TV_NEXT_UP_LIMIT } from '../tvNextUp';
 import type { TVClass } from '../types';
 
 const mockClass: TVClass = {
@@ -93,5 +94,22 @@ describe('TVClassCard', () => {
   it('applies animate-pulse-border class when highlighted prop is true', () => {
     const { container } = render(<TVClassCard tvClass={mockClass} highlighted />);
     expect(container.firstChild).toHaveClass('animate-pulse-border');
+  });
+
+  it('lists up to TV_NEXT_UP_LIMIT upcoming dogs (MYK9-1511) and no more', () => {
+    const entries: TVClass['entries'] = Array.from({ length: 35 }, (_, n) => ({
+      id: `p${n}`,
+      armband: String(100 + n),
+      handler: `Handler ${n}`,
+      runOrder: n + 1,
+      isInRing: false,
+      isScored: false,
+      dog: { name: `Dog ${n}`, callName: `Dog${n}`, imageUrl: null },
+    }));
+    render(<TVClassCard tvClass={{ ...mockClass, entries }} />);
+    expect(screen.getAllByText(/#1\d\d /)).toHaveLength(TV_NEXT_UP_LIMIT);
+    expect(screen.getByText('NEXT')).toBeInTheDocument();
+    expect(screen.getByText(/#100 Dog0/)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(`#${100 + TV_NEXT_UP_LIMIT} `))).toBeNull();
   });
 });

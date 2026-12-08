@@ -13,8 +13,9 @@ interface UnsentScoresBannerProps {
  * The judge home's warning that scores are still on this device (MYK9-2878). It reads the same
  * on-device queue as the Ringside header and links to the existing Scores not sent list; it
  * owns no list of its own. One link per show that has a score waiting, so no score is left
- * without a way to it; scores the device cannot place in a show lead to Ringside, whose header
- * count opens the list. Silent until a read has succeeded and found a score waiting, so an
+ * without a way to it. A score the device cannot place in any show has no list to open (the list
+ * is per show; one across shows is MYK9-2888), so it is counted in the text and has no link.
+ * Silent until a read has succeeded and found a score waiting, so an
  * unread queue is never shown as a fact either way.
  */
 export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
@@ -23,14 +24,12 @@ export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
   const count = work.unsentScoreCount;
 
   const countByShow = new Map<string, number>();
-  let unplaced = 0;
   for (const score of work.scores) {
     if (score.state === 'superseded') continue;
     if (score.showId) countByShow.set(score.showId, (countByShow.get(score.showId) ?? 0) + 1);
-    else unplaced += 1;
   }
   const shows = [...countByShow.entries()];
-  const several = shows.length + (unplaced > 0 ? 1 : 0) > 1;
+  const several = shows.length > 1;
 
   return (
     <div
@@ -54,13 +53,6 @@ export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
             </Link>
           </Button>
         ))}
-        {unplaced > 0 && (
-          <Button asChild variant="outline" size="touch">
-            <Link to="/at-show">
-              {several ? `Open Ringside for ${unplaced} more` : 'Open Ringside to see them'}
-            </Link>
-          </Button>
-        )}
       </div>
     </div>
   );

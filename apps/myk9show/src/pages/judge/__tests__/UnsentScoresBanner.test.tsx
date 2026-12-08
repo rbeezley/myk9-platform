@@ -88,14 +88,12 @@ describe('UnsentScoresBanner', () => {
     ).toHaveAttribute('href', '/at-show/show-8/scores-not-sent');
   });
 
-  it('leads scores with no show to Ringside rather than offering no way in', () => {
+  it('counts a score with no show in the text and offers no link for it', () => {
     mockUnsent.mockReturnValue(
       known({ unsentScoreCount: 1, scores: [score('e1', undefined)] as never })
     );
     render(<UnsentScoresBanner />);
-    expect(screen.getByRole('link', { name: 'Open Ringside to see them' })).toHaveAttribute(
-      'href',
-      '/at-show'
-    );
+    expect(screen.getByText('1 score on this device has not been sent yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

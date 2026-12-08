@@ -18,6 +18,11 @@ vi.mock('@/hooks/queries/useJudgeAssignments', () => ({
   useJudgeAssignments: () => mockUseJudgeAssignments(),
 }));
 
+const mockHasSetupSheet = vi.hoisted(() => vi.fn(() => true));
+vi.mock('@/features/at-show/useShowHasSetupSheet', () => ({
+  useShowHasSetupSheet: () => mockHasSetupSheet(),
+}));
+
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
   useShowOfficials: () => ({
     data: {
@@ -84,6 +89,7 @@ const hookState = (overrides: Record<string, unknown> = {}) => ({
 describe('JudgeDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockHasSetupSheet.mockReturnValue(true);
   });
 
   it('shows a loading state while assignments are fetching', () => {
@@ -495,5 +501,29 @@ describe('JudgeDashboard', () => {
     render(<JudgeDashboard />);
 
     expect(screen.queryByTestId('judge-show-secretary')).not.toBeInTheDocument();
+  });
+
+  it('offers no Setup sheet link where the show has no setup sheet (ASCA)', () => {
+    mockHasSetupSheet.mockReturnValue(false);
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.queryByRole('link', { name: 'Setup sheet' })).not.toBeInTheDocument();
+  });
+
+  it('lists a class finished today under Today only, not again under Past', () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({
+        assignments: [
+          makeAssignment({ id: 'done-today', name: 'Done Today', status: 'completed' }),
+        ],
+      })
+    );
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getAllByText('Done Today')).toHaveLength(1);
+    expect(screen.getByTestId('judge-section-count-past')).toHaveTextContent('0 classes');
   });
 });

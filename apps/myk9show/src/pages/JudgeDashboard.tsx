@@ -51,6 +51,10 @@ const JudgeDashboard: React.FC = () => {
   const buckets = splitJudgeAssignments(assignments, now);
   const stats = deriveJudgeDashboardStats(buckets.today, now);
   const { nextClass, minutesUntilNext } = stats;
+  // A class finished today already sits under Today; Past is earlier show days only.
+  const showNames = new Map(assignments.map(c => [c.showId, c.showName]));
+  const todayIds = new Set(buckets.today.map(c => c.id));
+  const pastClasses = buckets.completed.filter(c => !todayIds.has(c.id));
   // One secretary line per show with a class today; named only when there is more than one.
   const todayShows = [
     ...new Map(
@@ -102,7 +106,7 @@ const JudgeDashboard: React.FC = () => {
       </div>
 
       <div className="px-5 pb-6">
-        <UnsentScoresBanner />
+        <UnsentScoresBanner showNames={showNames} />
         {isError ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <AlertCircle className="mb-4 h-12 w-12 text-warning" />
@@ -182,7 +186,7 @@ const JudgeDashboard: React.FC = () => {
             <JudgeAssignmentSection
               phase="past"
               title="Past"
-              count={buckets.completed.length}
+              count={pastClasses.length}
               defaultCollapsed
               empty={
                 <SectionEmpty
@@ -191,7 +195,7 @@ const JudgeDashboard: React.FC = () => {
                 />
               }
             >
-              {buckets.completed.map(judgeClass => (
+              {pastClasses.map(judgeClass => (
                 // Past rows stay reachable but never offer "Start Judging": not-started gets
                 // "Open class", in-progress keeps Continue, completed View Results.
                 <JudgeClassCard

@@ -62,4 +62,40 @@ describe('UnsentScoresBanner', () => {
     render(<UnsentScoresBanner />);
     expect(screen.getByText('1 score on this device has not been sent yet.')).toBeInTheDocument();
   });
+
+  it('links every show that has a score waiting, named when there are several', () => {
+    mockUnsent.mockReturnValue(
+      known({
+        unsentScoreCount: 3,
+        scores: [score('e1', 'show-7'), score('e2', 'show-7'), score('e3', 'show-8')] as never,
+      })
+    );
+    render(
+      <UnsentScoresBanner
+        showNames={
+          new Map([
+            ['show-7', 'Fall Classic'],
+            ['show-8', 'Harvest Nosework'],
+          ])
+        }
+      />
+    );
+    expect(
+      screen.getByRole('link', { name: 'See unsent scores: Fall Classic (2)' })
+    ).toHaveAttribute('href', '/at-show/show-7/scores-not-sent');
+    expect(
+      screen.getByRole('link', { name: 'See unsent scores: Harvest Nosework (1)' })
+    ).toHaveAttribute('href', '/at-show/show-8/scores-not-sent');
+  });
+
+  it('leads scores with no show to Ringside rather than offering no way in', () => {
+    mockUnsent.mockReturnValue(
+      known({ unsentScoreCount: 1, scores: [score('e1', undefined)] as never })
+    );
+    render(<UnsentScoresBanner />);
+    expect(screen.getByRole('link', { name: 'Open Ringside to see them' })).toHaveAttribute(
+      'href',
+      '/at-show'
+    );
+  });
 });

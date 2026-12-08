@@ -5,6 +5,7 @@ import { Chip } from '@/components/base/Chip';
 import { StatusBadge } from '@/components/status';
 import { formatTrialDate } from '@myk9/core';
 import { formatRingLabel } from '@/utils/ringLabel';
+import { useShowHasSetupSheet } from '@/features/at-show/useShowHasSetupSheet';
 import type { JudgeClass } from '../judgeStatsUtils';
 
 interface JudgeClassCardProps {
@@ -31,6 +32,8 @@ export function JudgeClassCard({
   onStartJudging,
   onViewResults,
 }: JudgeClassCardProps) {
+  // ASCA has no setup sheet, so a link is offered only where one exists (as Ringside's menu does).
+  const hasSetupSheet = useShowHasSetupSheet(judgeClass.showId);
   const ringLabel = formatRingLabel(judgeClass.ringNumber);
   const isCompleted = judgeClass.status === 'completed';
   const entryCountsAvailable = judgeClass.entryCountsAvailable !== false;
@@ -99,7 +102,7 @@ export function JudgeClassCard({
         <p className="mt-0.5 text-xs text-muted-foreground">{metaParts.join(' · ')}</p>
       </div>
       <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-        {!isPast && (
+        {!isPast && hasSetupSheet && (
           <Button asChild variant="outline" size="touch" className="shrink-0">
             <Link to={`/at-show/${judgeClass.showId}/setup-sheet`}>Setup sheet</Link>
           </Button>

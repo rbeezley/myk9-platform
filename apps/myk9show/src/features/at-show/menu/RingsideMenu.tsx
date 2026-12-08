@@ -22,7 +22,7 @@ import { useOnlineStatus } from '@/lib/networkUtils';
 import { cn } from '@/lib/utils';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import type { ClassMenuAction } from '@myk9/ringside';
-import { replicatedShowsTable, replicatedTrialsTable } from '@/services/replication';
+import { replicatedShowsTable } from '@/services/replication';
 import { useAnnouncementStore } from '@/store/announcementStore';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useMessageStore } from '@/store/messageStore';
@@ -30,7 +30,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { useDogViewerKind } from '../useStaffDogGate';
 import { isExhibitorOnlyForAtShow } from '../myAtShowEntryDetails.helpers';
-import { setupSheetRegistryIds } from '../setupSheetRegistries';
+import { useShowHasSetupSheet } from '../useShowHasSetupSheet';
 import {
   OFFLINE_ITEM_NOTICE,
   buildRingsideMenuItems,
@@ -83,15 +83,8 @@ export function RingsideMenu({
   const dogViewerKind = useDogViewerKind(showId);
   // Its own small read of the trials replica (works offline and on a cold
   // entry-list deep link, where the class list's cache is empty).
-  const trialsQuery = useQuery({
-    queryKey: ['at-show', 'trials', showId],
-    queryFn: () => replicatedTrialsTable.getTrialsByShow(showId as string),
-    enabled: !!showId,
-    networkMode: 'always',
-  });
-  const hasSetupSheet =
-    !isExhibitorOnlyForAtShow(hasRole) &&
-    setupSheetRegistryIds((trialsQuery.data ?? []).map(trial => ({ trial }))).length > 0;
+  const showHasSetupSheet = useShowHasSetupSheet(showId);
+  const hasSetupSheet = !isExhibitorOnlyForAtShow(hasRole) && showHasSetupSheet;
 
   const unread =
     useNotificationStore(s => s.unreadCount) +

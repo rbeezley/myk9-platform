@@ -4,17 +4,34 @@ import { Button } from '@/components/ui/button';
 import { useUnsentWorkState } from '@/hooks/useUnsentWork';
 import { atShowScoresNotSentPath } from '@/features/at-show/scoresNotSent/scoresNotSentPath';
 
+interface UnsentScoresBannerProps {
+  /** Show names by id, to tell the links apart when scores wait from more than one show. */
+  showNames?: ReadonlyMap<string, string | undefined>;
+}
+
 /**
  * The judge home's warning that scores are still on this device (MYK9-2878). It reads the same
  * on-device queue as the Ringside header and links to the existing Scores not sent list; it
- * owns no list of its own. Silent until a read has succeeded and found a score waiting, so an
+ * owns no list of its own. One link per show that has a score waiting, so no score is left
+ * without a way to it; scores the device cannot place in a show lead to Ringside, whose header
+ * count opens the list. Silent until a read has succeeded and found a score waiting, so an
  * unread queue is never shown as a fact either way.
  */
-export function UnsentScoresBanner() {
+export function UnsentScoresBanner({ showNames }: UnsentScoresBannerProps) {
   const { work, status } = useUnsentWorkState();
   if (status === 'loading' || work.unsentScoreCount === 0) return null;
   const count = work.unsentScoreCount;
-  const showId = work.scores.find(s => s.state !== 'superseded' && s.showId)?.showId;
+
+  const countByShow = new Map<string, number>();
+  let unplaced = 0;
+  for (const score of work.scores) {
+    if (score.state === 'superseded') continue;
+    if (score.showId) countByShow.set(score.showId, (countByShow.get(score.showId) ?? 0) + 1);
+    else unplaced += 1;
+  }
+  const shows = [...countByShow.entries()];
+  const several = shows.length + (unplaced > 0 ? 1 : 0) > 1;
+
   return (
     <div
       role="status"
@@ -27,11 +44,24 @@ export function UnsentScoresBanner() {
           ? '1 score on this device has not been sent yet.'
           : `${count} scores on this device have not been sent yet.`}
       </p>
-      {showId ? (
-        <Button asChild variant="outline" size="touch">
-          <Link to={atShowScoresNotSentPath(showId)}>See unsent scores</Link>
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {shows.map(([showId, n]) => (
+          <Button key={showId} asChild variant="outline" size="touch">
+            <Link to={atShowScoresNotSentPath(showId)}>
+              {several
+                ? `See unsent scores: ${showNames?.get(showId) ?? 'a show'} (${n})`
+                : 'See unsent scores'}
+            </Link>
+          </Button>
+        ))}
+        {unplaced > 0 && (
+          <Button asChild variant="outline" size="touch">
+            <Link to="/at-show">
+              {several ? `Open Ringside for ${unplaced} more` : 'Open Ringside to see them'}
+            </Link>
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

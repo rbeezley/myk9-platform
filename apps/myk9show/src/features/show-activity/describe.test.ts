@@ -142,8 +142,9 @@ describe('describeActor and email wording', () => {
   });
 
   it('labels blanks by why no person was recorded', () => {
-    expect(describeActor(row({ kind: 'email' }))).toBe('Automatic');
-    expect(describeActor(row({ kind: 'status_change' }))).toBe('Automatic');
+    // A missing name does not prove automation (a secretary's show message is also unnamed).
+    expect(describeActor(row({ kind: 'email' }))).toBe('Not recorded');
+    expect(describeActor(row({ kind: 'status_change' }))).toBe('Not recorded');
     expect(describeActor(row({ kind: 'show_closed' }))).toBe('Not recorded');
     expect(describeActor(row({ kind: 'score_change', detail: { tier: 'system' } }))).toBe('System');
     expect(describeActor(row({ kind: 'score_change', detail: { tier: 'passcode_judge' } }))).toBe(

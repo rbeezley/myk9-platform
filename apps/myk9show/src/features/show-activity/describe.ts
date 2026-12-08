@@ -134,10 +134,6 @@ const SCORE_TIER_LABELS: Record<string, string> = {
 export function describeActor(row: ShowActivityRow): string {
   if (row.actorName) return row.actorName;
   switch (row.kind) {
-    case 'email':
-      return 'Automatic';
-    case 'status_change':
-      return 'Automatic';
     case 'score_change':
       return SCORE_TIER_LABELS[str(row.detail.tier)] ?? 'Not recorded';
     default:

@@ -91,7 +91,7 @@ describe('buildRailEntries', () => {
   // Shows, Dogs, People and Clubs into one Browse item.
   it.each([
     ['exhibitor only', [UserRole.EXHIBITOR], 4],
-    ['judge only', [UserRole.JUDGE], 2],
+    ['judge only', [UserRole.JUDGE], 3],
     ['secretary + exhibitor', [UserRole.SECRETARY, UserRole.EXHIBITOR], 4],
     ['club admin + exhibitor', [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], 4],
     [
@@ -169,8 +169,8 @@ describe('rail order', () => {
     ).toEqual(['Home', 'Fall Classic', 'Ringside', 'Browse', 'My Entries', 'Admin', 'My Club']);
   });
 
-  it('starts a judge-only rail with Ringside', () => {
-    expect(railLabels([UserRole.JUDGE])[0]).toBe('Ringside');
+  it('starts a judge-only rail with Home, then Ringside', () => {
+    expect(railLabels([UserRole.JUDGE]).slice(0, 2)).toEqual(['Home', 'Ringside']);
   });
 });
 

@@ -25,27 +25,28 @@ import { signInAsJudge } from '../uat/shared/auth';
  */
 
 test.describe('Judge dashboard journey', () => {
-  test('shows judging assignments grouped by Today/Upcoming/Past', async ({ page }) => {
+  test('shows judging assignments grouped by Today/Upcoming/Past sections', async ({ page }) => {
     await signInAsJudge(page, '/judge/dashboard');
     await expect(page).toHaveURL(/\/judge\/dashboard/);
 
-    await expect(page.getByRole('heading', { name: 'Judging Assignments' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible({
       timeout: 15_000,
     });
 
-    // Tabs render — the dashboard buckets assignments client-side by date.
-    const todayTab = page.getByRole('tab', { name: /Today/i });
-    const upcomingTab = page.getByRole('tab', { name: /Upcoming/i });
-    const completedTab = page.getByRole('tab', { name: /Past/i });
-    await expect(todayTab).toBeVisible();
-    await expect(upcomingTab).toBeVisible();
-    await expect(completedTab).toBeVisible();
+    // Stacked sections (MYK9-2878): the dashboard buckets assignments client-side by date.
+    // Today starts open; Upcoming and Past start collapsed and open on a tap.
+    const todaySection = page.getByRole('button', { name: /^Today/i });
+    const upcomingSection = page.getByRole('button', { name: /^Upcoming/i });
+    const pastSection = page.getByRole('button', { name: /^Past/i });
+    await expect(todaySection).toHaveAttribute('aria-expanded', 'true');
+    await expect(upcomingSection).toHaveAttribute('aria-expanded', 'false');
+    await expect(pastSection).toHaveAttribute('aria-expanded', 'false');
 
-    await upcomingTab.click();
-    await expect(upcomingTab).toHaveAttribute('aria-selected', 'true');
+    await upcomingSection.click();
+    await expect(upcomingSection).toHaveAttribute('aria-expanded', 'true');
 
-    await completedTab.click();
-    await expect(completedTab).toHaveAttribute('aria-selected', 'true');
+    await pastSection.click();
+    await expect(pastSection).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('navigates to My Stats and shows assignment status', async ({ page }) => {

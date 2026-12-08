@@ -4,7 +4,7 @@
  * Builds a single SidebarConfig from the user's active roles.
  *
  * Section Ordering, top to bottom (MYK9-1490):
- * 1. Home (if SECRETARY)
+ * 1. Home (if SECRETARY, else if JUDGE)
  * 2. The current show (if the viewer manages one)
  * 3. Show Day / Ringside (staff roles; first for a judge)
  * 4. Browse (always visible for non-exhibitor-only users)
@@ -173,6 +173,13 @@ export function buildUnifiedSidebarConfig(
       groups.push({
         title: 'Home',
         items: [{ title: 'Home', href: '/secretary/dashboard', icon: House }],
+      });
+    } else if (hasAnyRole(userRoles, [UserRole.JUDGE])) {
+      // A judge's home is their assignments page (MYK9-2878). A secretary who also judges keeps
+      // the secretary Home, one Home per rail.
+      groups.push({
+        title: 'Home',
+        items: [{ title: 'Home', href: '/judge/dashboard', icon: House }],
       });
     }
 

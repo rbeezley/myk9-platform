@@ -391,12 +391,18 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
     expect(titles.indexOf('Show Day')).toBe(titles.indexOf('Home') + 1);
   });
 
-  it('judge-only sidebar starts with Ringside, having no Home section', () => {
+  it('judge-only sidebar starts with Home, the judge dashboard (MYK9-2878)', () => {
     const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
-    expect(config.groups[0]?.items[0]?.href).toBe('/at-show');
+    expect(config.groups[0]?.items[0]).toMatchObject({ title: 'Home', href: '/judge/dashboard' });
   });
 
-  it('judge-only sidebar surfaces Ringside even though it has no Home section', () => {
+  it('a secretary who also judges keeps the one secretary Home', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.JUDGE]);
+    const homes = config.groups.flatMap(g => g.items).filter(i => i.title === 'Home');
+    expect(homes.map(h => h.href)).toEqual(['/secretary/dashboard']);
+  });
+
+  it('judge-only sidebar surfaces Ringside after Home', () => {
     const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
     const hrefs = config.groups.flatMap(g => g.items.map(i => i.href));
     expect(hrefs).toContain('/at-show');

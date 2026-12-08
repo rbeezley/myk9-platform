@@ -7,9 +7,11 @@
 --      under unique rules (user_roles, club_members, and user_milestones' primary key), every
 --      role that changes hands, the blank contact field that is filled, the warnings, and the
 --      suggested kept record (the most recently used sign-in).
---   3. Each block appears with its fix: money in flight, a show running today or tomorrow,
+--   3. Each block appears with its fix: money in flight (also through someone else's cart), a
+--      show running today or tomorrow (with a day's slack for time zones),
 --      judging her own entry, the admin's own record, a merge chain, the same record, and an
 --      unmapped person column.
+--   4. A kept grant that is off now and turns back on is reported as turns_on.
 --
 -- All fixtures roll back.
 
@@ -286,6 +288,47 @@ SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '0000000
 RESET ROLE;
 ROLLBACK TO SAVEPOINT running;
 
+-- 3a2. Money in flight: Otto's open cart names Kim Merged as a handler.
+SAVEPOINT third_party_cart;
+INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+SELECT p.id, p.auth_user_id FROM public.people p
+WHERE p.id = '00000000-0000-0000-0000-000002884013'
+  AND NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles ep WHERE ep.person_id = p.id);
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT '00000000-0000-0000-0000-000002884040', ep.id, '00000000-0000-0000-0000-000002884002', 'active'
+FROM public.exhibitor_profiles ep WHERE ep.person_id = '00000000-0000-0000-0000-000002884013';
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents, handler_id)
+VALUES ('00000000-0000-0000-0000-000002884040', '00000000-0000-0000-0000-000002884020',
+        '00000000-0000-0000-0000-000002884005', 3000, '00000000-0000-0000-0000-000002884012');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
+SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '00000000-0000-0000-0000-000002884012',
+                                'money_in_flight', 'someone else''s open cart handled by either record blocks the merge');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT third_party_cart;
+
+-- 3b2. A show that ended yesterday (UTC) can still be running in a western time zone.
+SAVEPOINT ended_yesterday;
+UPDATE public.trials SET date = current_date - 1
+WHERE id = '00000000-0000-0000-0000-000002884003';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
+SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '00000000-0000-0000-0000-000002884012',
+                                'show_under_way', 'a show on yesterday''s date still blocks the merge');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT ended_yesterday;
+
+-- 3b3. A show three days gone no longer blocks.
+SAVEPOINT long_over;
+UPDATE public.trials SET date = current_date - 3
+WHERE id = '00000000-0000-0000-0000-000002884003';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
+SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '00000000-0000-0000-0000-000002884012',
+                                '', 'a show three days over does not block the merge');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT long_over;
+
 -- 3c. Judging her own entry: Kim Kept judges the class Kim Merged's dog is entered in.
 SAVEPOINT judging;
 INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status)
@@ -327,5 +370,37 @@ SELECT pg_temp.myk9_2884_expect('00000000-0000-0000-0000-000002884011', '0000000
                                 'unmapped_columns', 'an unmapped person column blocks every merge');
 RESET ROLE;
 ROLLBACK TO SAVEPOINT unmapped;
+
+
+-- ============================================================================
+-- 4. A kept grant that is off now turns back on: the preview says so.
+-- ============================================================================
+SAVEPOINT reactivate;
+INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id, club_id)
+SELECT p.id, r.id, false, p.auth_user_id, '00000000-0000-0000-0000-000002884001'
+FROM public.people p, public.roles r
+WHERE p.id = '00000000-0000-0000-0000-000002884011' AND r.name = 'secretary';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002884100', true);
+DO $$
+DECLARE
+  d jsonb := public.person_merge_preview('00000000-0000-0000-0000-000002884011',
+                                         '00000000-0000-0000-0000-000002884012');
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(d -> 'roles') r
+                 WHERE r ->> 'role' = 'secretary'
+                   AND (r ->> 'turns_on')::boolean
+                   AND NOT (r ->> 'kept_already_has')::boolean) THEN
+    RAISE EXCEPTION 'FAIL a switched-off kept grant that turns on: %', d -> 'roles';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(d -> 'roles') r
+             WHERE r ->> 'role' = 'exhibitor' AND (r ->> 'turns_on')::boolean) THEN
+    RAISE EXCEPTION 'FAIL an active kept grant is reported as turning on: %', d -> 'roles';
+  END IF;
+  RAISE NOTICE 'PASS a switched-off kept grant is reported as turning back on';
+END;
+$$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT reactivate;
 
 ROLLBACK;

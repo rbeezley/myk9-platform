@@ -178,8 +178,14 @@ BEGIN
   FROM (
     SELECT format('%s open cart%s', count(*), CASE WHEN count(*) = 1 THEN '' ELSE 's' END) AS reason
     FROM public.entry_carts c
-    WHERE c.exhibitor_id = ANY (v_profile_ids)
-      AND c.status IN ('active', 'fulfilling', 'refund_pending')
+    WHERE c.status IN ('active', 'fulfilling', 'refund_pending')
+      AND (
+        c.exhibitor_id = ANY (v_profile_ids)
+        -- Someone else's cart that names either record as a handler: the
+        -- merge re-points entry_cart_items.handler_id under that checkout.
+        OR EXISTS (SELECT 1 FROM public.entry_cart_items i
+                   WHERE i.cart_id = c.id AND i.handler_id = ANY (v_ids))
+      )
     HAVING count(*) > 0
     UNION ALL
     SELECT format('%s unpaid payment link%s', count(*), CASE WHEN count(*) = 1 THEN '' ELSE 's' END)
@@ -220,8 +226,11 @@ BEGIN
   SELECT string_agg(DISTINCT s.name, ', '), count(DISTINCT s.id) INTO v_list, v_count
   FROM public.shows s
   WHERE s.deleted_at IS NULL
-    AND s.start_date < now() + interval '2 days'
-    AND s.end_date > now() - interval '1 day'
+    -- Show dates are calendar days stored as midnight UTC, and the show runs
+    -- in its own time zone. Compare calendar days with a day's slack each
+    -- side, so "today or tomorrow" holds wherever the show is (D4).
+    AND s.start_date::date <= (now() AT TIME ZONE 'UTC')::date + 2
+    AND s.end_date::date >= (now() AT TIME ZONE 'UTC')::date - 1
     AND (
       EXISTS (SELECT 1 FROM public.entries e WHERE e.show_id = s.id AND e.id = ANY (v_entry_ids))
       OR EXISTS (SELECT 1 FROM public.judge_assignments ja
@@ -411,17 +420,24 @@ BEGIN
            'club', c.name,
            'show', s.name,
            'active', ur.is_active AND (ur.expires_at IS NULL OR ur.expires_at > now()),
-           'kept_already_has', EXISTS (
-             SELECT 1 FROM public.user_roles k
-             WHERE k.user_id = v_kept.id AND k.role_id = ur.role_id
-               AND k.club_id IS NOT DISTINCT FROM ur.club_id
-               AND k.show_id IS NOT DISTINCT FROM ur.show_id)
+           -- Phase 3 keeps the active grant of a pair, so a kept grant that
+           -- is off now turns back on when the merged one is active.
+           'kept_already_has', k.has_any AND (k.has_active OR NOT (ur.is_active AND (ur.expires_at IS NULL OR ur.expires_at > now()))),
+           'turns_on', k.has_any AND NOT k.has_active AND ur.is_active AND (ur.expires_at IS NULL OR ur.expires_at > now())
          ) ORDER BY r.name, c.name, s.name), '[]'::jsonb)
     INTO v_roles
   FROM public.user_roles ur
   JOIN public.roles r ON r.id = ur.role_id
   LEFT JOIN public.clubs c ON c.id = ur.club_id
   LEFT JOIN public.shows s ON s.id = ur.show_id
+  CROSS JOIN LATERAL (
+    SELECT count(*) > 0 AS has_any,
+           coalesce(bool_or(kr.is_active AND (kr.expires_at IS NULL OR kr.expires_at > now())), false) AS has_active
+    FROM public.user_roles kr
+    WHERE kr.user_id = v_kept.id AND kr.role_id = ur.role_id
+      AND kr.club_id IS NOT DISTINCT FROM ur.club_id
+      AND kr.show_id IS NOT DISTINCT FROM ur.show_id
+  ) k
   WHERE ur.user_id = v_merged.id;
 
   -- Blank contact fields on the kept record filled from the merged record.

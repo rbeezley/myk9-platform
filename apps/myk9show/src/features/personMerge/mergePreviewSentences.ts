@@ -47,6 +47,8 @@ function count(n: number, [one, many]: [string, string]): string {
 export function roleSentence(role: MergePreviewRole, keptName: string): string {
   const name = role.role.charAt(0).toUpperCase() + role.role.slice(1).replace(/_/g, ' ');
   const scope = role.show ? ` for ${role.show}` : role.club ? ` for ${role.club}` : '';
+  if (role.turnsOn)
+    return `${keptName}'s ${name} role${scope} is not active now and turns back on.`;
   if (role.keptAlreadyHas) return `${keptName} already has the ${name} role${scope}.`;
   const inactive = role.active ? '' : ' (not active)';
   return `The ${name} role${scope}${inactive} moves to ${keptName}.`;

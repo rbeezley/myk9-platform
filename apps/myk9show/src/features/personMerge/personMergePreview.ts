@@ -25,6 +25,8 @@ export interface MergePreviewRole {
   show: string | null;
   active: boolean;
   keptAlreadyHas: boolean;
+  /** The kept record's grant is off now and the merge turns it back on. */
+  turnsOn: boolean;
 }
 
 export interface MergePreviewNote {
@@ -95,6 +97,7 @@ export function parseMergePreview(data: unknown): MergePreview {
       show: str(r.show),
       active: r.active === true,
       keptAlreadyHas: r.kept_already_has === true,
+      turnsOn: r.turns_on === true,
     })),
     fills: list(doc.fills).map(f => ({ field: str(f.field) ?? '', value: str(f.value) ?? '' })),
     warnings: list(doc.warnings).map(note),

@@ -87,6 +87,27 @@ describe('mergePreviewSentences', () => {
     ]);
   });
 
+  it('says when a role the kept record has switched off turns back on', () => {
+    const words = mergePreviewSentences(
+      parseMergePreview({
+        ...base,
+        roles: [
+          {
+            role: 'trial_secretary',
+            club: 'Valley Club',
+            show: null,
+            active: true,
+            kept_already_has: false,
+            turns_on: true,
+          },
+        ],
+      })
+    );
+    expect(words.roles).toEqual([
+      "Kim Kept's Trial secretary role for Valley Club is not active now and turns back on.",
+    ]);
+  });
+
   it('describes duplicates set aside and blank fields filled', () => {
     const words = mergePreviewSentences(parseMergePreview(base));
     expect(words.dedupes).toEqual([

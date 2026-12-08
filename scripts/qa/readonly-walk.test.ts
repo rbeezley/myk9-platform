@@ -27,6 +27,13 @@ describe('decideRequest: what a read-only walk may send', () => {
     ['POST', '/rest/v1/rpc/get_show_entry_counts'],
     ['POST', '/rest/v1/rpc/tv_class_entry_counts'],
     ['POST', '/rest/v1/rpc/get_admin_user_list'],
+    // secretary panels (MYK9-1980): STABLE in the live catalog, one overload each
+    ['POST', '/rest/v1/rpc/list_open_refused_scores'],
+    ['POST', '/rest/v1/rpc/get_show_email_delivery_history'],
+    ['POST', '/rest/v1/rpc/show_activity_timeline'],
+    ['POST', '/rest/v1/rpc/get_show_judge_day_capacity_for_manager'],
+    ['POST', '/rest/v1/rpc/get_show_committee'],
+    ['POST', '/rest/v1/rpc/get_show_club_officers'],
     ['GET', '/rest/v1/rpc/get_show_judges?p_show_id=x'],
     ['POST', '/auth/v1/token?grant_type=password'],
     ['POST', '/auth/v1/token?grant_type=refresh_token'],
@@ -62,6 +69,9 @@ describe('decideRequest: what it must refuse', () => {
     // known writers
     ['POST', '/rest/v1/rpc/self_checkin_entry'],
     ['POST', '/rest/v1/rpc/move_up_entry'],
+    // siblings of the allowed refused-score read are VOLATILE writers
+    ['POST', '/rest/v1/rpc/report_refused_score'],
+    ['POST', '/rest/v1/rpc/mark_refused_score_handled'],
     ['POST', '/rest/v1/rpc/upsert_ringside_session'],
     // auth calls that write or send email
     ['POST', '/auth/v1/signup'],

@@ -62,20 +62,19 @@ test.describe('Cross-role workflow smoke', () => {
     await signIn(page, TEST_USERS.JUDGE.email, TEST_USERS.JUDGE.password, '/judge/dashboard');
 
     await expect(page).toHaveURL(/\/judge\/dashboard/);
-    await expect(page.getByText('Your judging assignments')).toBeVisible({
+    await expect(
+      page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })
+    ).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByText("Today's Classes")).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Judging Assignments', exact: true })
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
     // The seed's show-day fixture (section 19, MYK9-731) runs TODAY in
     // America/Chicago and assigns this judge its Container Novice A, so Today
     // is never empty on the seeded database this suite runs against. The old
     // "No Classes Today" assertion predated that fixture.
     // Today can list more than one Container Novice A for this judge, so match the first rather
     // than requiring exactly one (nightly run 45244034566: strict-mode violation, 2 headings).
-    const today = page.getByRole('tabpanel', { name: 'Today' });
+    const today = page.locator('#judge-section-today');
     await expect(today.getByRole('heading', { name: 'Container Novice A' }).first()).toBeVisible({
       timeout: 15000,
     });

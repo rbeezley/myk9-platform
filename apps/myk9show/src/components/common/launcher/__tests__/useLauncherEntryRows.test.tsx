@@ -98,7 +98,7 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     entries?.rows[0]?.select?.();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     await waitFor(() => expect(result.current.location.pathname).toBe('/shows/show-1/entries'));
-    expect(result.current.location.search).toBe('?search=Willow');
+    expect(result.current.location.search).toBe('?search=Willow+200');
     expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
   });
 
@@ -136,6 +136,28 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     );
     const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
     expect(rows[0]?.label.startsWith('Owie')).toBe(true);
+  });
+
+  it('keeps an exact name above longer names that start with it', async () => {
+    read.getEntriesForShow.mockResolvedValue({
+      data: [
+        entry('a', 'Willowbrook', '1', 'Container Novice A'),
+        entry('b', 'Willowbrook', '2', 'Interior Novice A'),
+        entry('c', 'Willowbrook', '3', 'Exterior Novice A'),
+        entry('d', 'Willow', '4', 'Container Novice A'),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.find(group => group.id === 'show-entries')).toBeDefined()
+    );
+    const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
+    expect(rows).toHaveLength(3);
+    expect(rows[0]?.id).toBe('launcher-entry-d');
   });
 
   it('offers none off a show page', () => {

@@ -60,13 +60,27 @@ export function useLauncherEntryRows(
         description: 'Entry in this show · Open in Entry Forms',
         select: () =>
           startTransition(() => {
-            navigate(getEntryManagementHref({ showId, search: dogName }));
+            navigate(getEntryManagementHref({ showId, search: entrySearch(entry, dogName) }));
             onOpenChange(false);
           }),
       };
       rows.push(row);
     }
-    // Rank every match first, then cut: an exact name must not lose its place to earlier loose ones.
-    return rankLauncherRows(rows, search, MAX_ENTRY_RESULTS);
+    // Rank every match first, then cut: an exact name must not lose its place to earlier loose
+    // ones, nor to longer names that merely start with it ("Willow" and "Willowbrook").
+    const term = search.trim().toLowerCase();
+    const exact = (row: LauncherRowData) =>
+      Number(row.label.toLowerCase().split(' · ')[0] === term);
+    return rankLauncherRows(rows, search, Number.POSITIVE_INFINITY)
+      .sort((a, b) => exact(b) - exact(a))
+      .slice(0, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
+}
+
+/**
+ * What Entry Forms' search gets for this entry: the dog plus its armband (or, with none, its
+ * class), so a dog entered in several classes, or two dogs sharing a call name, land on the row chosen.
+ */
+function entrySearch(entry: SecretaryEntry, dogName: string): string {
+  return [dogName, entry.armband || entry.class?.name].filter(Boolean).join(' ');
 }

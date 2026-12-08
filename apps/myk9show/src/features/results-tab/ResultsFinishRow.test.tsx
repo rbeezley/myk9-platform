@@ -110,7 +110,7 @@ describe('ResultsFinishRow', () => {
 
     expect(list.getByRole('link', { name: '2 classes to post' })).toHaveAttribute(
       'href',
-      '/shows/show-1?class=open-1%2Copen-2'
+      '/shows/show-1?class=open-1%2Copen-2&focus=open-1'
     );
     expect(list.getByRole('link', { name: '1 class with results to print' })).toHaveAttribute(
       'href',

@@ -7,6 +7,8 @@ export interface AskQRequest {
   showId?: string;
   /** True when the caller can show a `support_escalation` event (the human-handoff offer). */
   supportMode?: boolean;
+  /** The page the user is on; the server stores it, id-free, only for a question it cannot answer. */
+  route?: string;
 }
 
 export type AskQQuerySender = (

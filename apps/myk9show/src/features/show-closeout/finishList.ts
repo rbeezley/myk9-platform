@@ -149,7 +149,18 @@ function itemFor(
       if (line.open === null && line.classIds.length === 0) return null;
       return {
         ...base,
-        href: line.open !== false ? classListHref : null,
+        // MYK9-2877: open on the first class still to post (`classIds` lists those before the
+        // unknown ones), so the line lands on a class that has a Post button.
+        href:
+          line.open === true
+            ? getShowDeskClassSetHref({
+                showId,
+                classes: line.classIds.map(id => ({ id })),
+                ...(line.classIds[0] ? { focusedClassId: line.classIds[0] } : {}),
+              })
+            : line.open !== false
+              ? classListHref
+              : null,
         label: line.open === false ? 'Every class is posted' : line.label,
       };
     case 'to-print':

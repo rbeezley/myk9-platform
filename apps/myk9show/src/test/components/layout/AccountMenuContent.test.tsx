@@ -7,6 +7,7 @@ import { resetAllMockData } from '@/utils/debugUtils';
 import { clearDevelopmentCache } from '@/utils/clearDevelopmentCache';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { UserRole } from '@/types/auth-types';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { refreshApp } from '@/services/pwa/refreshApp';
 
 const { authState, networkState, syncState, signOutSpy, themeState, toggleThemeSpy } = vi.hoisted(
@@ -83,7 +84,7 @@ vi.mock('@/services/pwa/refreshApp', () => ({ refreshApp: vi.fn() }));
 
 const originalNodeEnv = process.env.NODE_ENV;
 
-function renderOpenAccountMenu() {
+function renderOpenAccountMenu(initialRoute?: string) {
   return render(
     <DropdownMenu open>
       <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
@@ -92,7 +93,8 @@ function renderOpenAccountMenu() {
         onGuardedSignOut={vi.fn()}
         onConfirmDevAction={vi.fn()}
       />
-    </DropdownMenu>
+    </DropdownMenu>,
+    initialRoute ? { initialRoute } : undefined
   );
 }
 
@@ -119,6 +121,48 @@ beforeEach(() => {
   toggleThemeSpy.mockClear();
   vi.mocked(refreshApp).mockClear();
   useAskQPanelStore.getState().close();
+});
+
+describe('AccountMenuContent page help (MYK9-2396)', () => {
+  it('offers the guide section for the manager view a page reports', () => {
+    function ReportsManagerView() {
+      usePublishPageManagerView(true);
+      return null;
+    }
+    render(
+      <>
+        <ReportsManagerView />
+        <DropdownMenu open>
+          <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
+          <AccountMenuContent
+            onAbout={vi.fn()}
+            onGuardedSignOut={vi.fn()}
+            onConfirmDevAction={vi.fn()}
+          />
+        </DropdownMenu>
+      </>,
+      { initialRoute: '/shows/abc' }
+    );
+    expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
+      'href',
+      'https://help.myk9show.com/guides/secretary-guide#check-the-show-is-ready'
+    );
+  });
+
+  it('keeps the exhibitor section for a secretary whose page reports no manager view (another club)', () => {
+    authState.roles.push(UserRole.SECRETARY);
+    renderOpenAccountMenu('/shows/abc');
+    expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
+      'href',
+      'https://help.myk9show.com/guides/exhibitor-guide#section-1--find-a-show'
+    );
+  });
+
+  it('offers nothing on a page without a guide section', () => {
+    authState.roles.push(UserRole.SITE_ADMIN);
+    renderOpenAccountMenu('/admin/users');
+    expect(screen.queryByRole('menuitem', { name: 'Help for this page' })).not.toBeInTheDocument();
+  });
 });
 
 describe('AccountMenuContent developer tools', () => {

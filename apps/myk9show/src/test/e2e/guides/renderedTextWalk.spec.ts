@@ -382,12 +382,16 @@ test('records the text the judge screens render', async ({ page }) => {
   await page.getByText('Club demo show').first().click();
   await seen('judge: show class list');
   await page.getByText('Interior Advanced').first().click();
-  await seen('judge: class entries, Pending');
+  const pendingTab = await seen('judge: class entries, Pending');
   await page
     .getByText(/^Completed/)
     .first()
     .click();
-  await seen('judge: class entries, Completed');
+  const completedTab = await seen('judge: class entries, Completed');
+  // The tab labels show on both tabs, so a click that changed nothing would record the same screen twice.
+  if (JSON.stringify(pendingTab) === JSON.stringify(completedTab)) {
+    missed.push('judge: class entries, Completed (the tab did not change the list)');
+  }
   await page
     .getByText(/^Pending/)
     .first()
@@ -405,12 +409,23 @@ test('records the text the judge screens render', async ({ page }) => {
     .getByRole('button', { name: /^stop$/i })
     .first()
     .click();
+  // Each result opens its own section (Non-Qualifying Reason, Excused Reason, ...), and no other
+  // result shows another's. Absent and Qualified have none, so they must show none of them.
+  const resultHeading: Record<string, RegExp | undefined> = {
+    NQ: /^Non-Qualifying Reason$/i,
+    Excused: /^Excused Reason$/i,
+    DQ: /^Disqualification Reason/i,
+  };
+  const allHeadings = Object.values(resultHeading) as RegExp[];
   for (const result of JUDGE_RESULTS) {
     await page
       .getByRole('button', { name: new RegExp(`^${result}$`) })
       .first()
       .click();
-    await seen('judge: scoresheet', `judge: scoresheet, ${result}`);
+    const lines = await seen('judge: scoresheet', `judge: scoresheet, ${result}`);
+    const own = resultHeading[result];
+    const wrong = allHeadings.some(h => lines.some(l => h.test(l)) !== (h === own));
+    if (wrong) missed.push(`judge: scoresheet, ${result} (showed the wrong result section)`);
   }
   await page
     .getByRole('button', { name: /^Qualified$/ })

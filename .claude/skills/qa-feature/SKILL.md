@@ -68,7 +68,7 @@ Use the harness's in-app Browser for local app recording when it is available. I
 
 Do not use the Playwright MCP/test driver from the monorepo root for this live walk. The root config has dependency/version coupling that can fail before the app is even opened; this workflow records with Browser/`playwright-cli`, then writes and runs the project Playwright spec from `apps/myk9show`.
 
-Accounts and the sign-in flow are canonical in the `audit-pages` skill (§ Setup): the `@myk9t.com` role accounts, passwords from `.env.local` (never typed into reports or commands you paste back), and the **two-step** form — the password field does not exist until you submit the email step.
+Accounts and the sign-in flow are canonical in the `audit-pages` skill (§ Setup): the `@myk9t.com` role accounts, passwords from `.env.local` (never typed into reports or commands you paste back), and the single sign-in form — the email and password fields are both on screen from the start; there is no Continue step for an email.
 
 `playwright-cli` flow:
 
@@ -77,8 +77,7 @@ The passwords are in `apps/myk9show/.env.local`, which the shell does not load o
 ```bash
 playwright-cli open http://localhost:5173/sign-in
 playwright-cli fill <credential-input-ref> "secretary@myk9t.com"
-playwright-cli click <continue-button-ref>      # reveals the password step in place
-playwright-cli snapshot                          # get the password-input ref
+playwright-cli snapshot                          # get the password-input ref (visible with the email field)
 (set -a; . apps/myk9show/.env.local; set +a; playwright-cli fill <password-input-ref> "$E2E_SECRETARY_PASSWORD")
 playwright-cli click <sign-in-button-ref>
 playwright-cli snapshot                          # confirm you left /sign-in

@@ -2,7 +2,7 @@
 
 ## Sign-in (SmartSignInPage)
 
-The sign-in page uses a two-step flow: email/passcode field first, then password revealed after.
+The sign-in page is one form: the email/passcode field and the password field are both visible from the start (MYK9-853). Only a passcode swaps Sign in for a Continue button.
 The credential input is `input#credential` (type="text"), **not** `input[type="email"]`.
 
 ```javascript
@@ -13,9 +13,8 @@ async function signIn(page, email, password) {
   const credInput = page.locator('#credential');
   await credInput.waitFor({ state: 'visible', timeout: 20000 });
   await credInput.fill(email);
-  await credInput.press('Enter');
 
-  // Password input appears after Enter on the credential field
+  // The password field is already visible beside the email field
   const pwInput = page.locator('input[type="password"]:visible').first();
   await pwInput.waitFor({ state: 'visible', timeout: 15000 });
   await pwInput.fill(password);

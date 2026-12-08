@@ -22,6 +22,6 @@ describe('mock show guide links', () => {
     expect(guideUrlForStep('8.6')).toBe(
       'https://help.myk9show.com/guides/judge-steward-guide#score-a-dog'
     );
-    expect(guideUrlForStep('1.6')).toBeNull();
+    expect(guideUrlForStep('1.8')).toBeNull();
   });
 });

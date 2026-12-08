@@ -15,6 +15,7 @@ import {
   type WalkedPage,
 } from '../../e2e-helpers/guideExhibitorPages';
 import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
+import { walkMessageScreens } from '../../e2e-helpers/guideMessageScreens';
 import { walkShowDeskScreens } from '../../e2e-helpers/guideShowDeskScreens';
 import { walkEntryFormScreens } from '../../e2e-helpers/guideEntryFormScreens';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from '../../e2e-helpers/guideJudgePages';
@@ -361,29 +362,23 @@ test('records the text the secretary report, label and show desk screens render'
     throw new Error(`Report and show screens not recorded: ${missed.join(', ')}`);
 });
 
-test('records the text the secretary entry form screens render', async ({ page }) => {
-  await installSharedStagingWriteGuard(page);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsSecretary(page, '/', { reuseSession: false });
-  const missed = await walkEntryFormScreens(
-    page,
-    LIVE_SECRETARY_SHOW_ID,
-    recorder(page, 'secretary')
-  );
-  if (missed.length > 0) throw new Error(`Entry form screens not recorded: ${missed.join(', ')}`);
-});
+// Each walk opens screens of one kind, reads them and closes them; one test apiece, so one failing
+// walk names itself. They share the module's record, and the last test writes it.
+const SECRETARY_WALKS = [
+  { name: 'entry form', walk: walkEntryFormScreens },
+  { name: 'Show Desk class', walk: walkShowDeskScreens },
+  { name: 'Message Center', walk: walkMessageScreens },
+] as const;
 
-test('records the text the secretary Show Desk class screens render', async ({ page }) => {
-  await installSharedStagingWriteGuard(page);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await signInAsSecretary(page, '/', { reuseSession: false });
-  const missed = await walkShowDeskScreens(
-    page,
-    LIVE_SECRETARY_SHOW_ID,
-    recorder(page, 'secretary')
-  );
-  if (missed.length > 0) throw new Error(`Show Desk screens not recorded: ${missed.join(', ')}`);
-});
+for (const { name, walk } of SECRETARY_WALKS) {
+  test(`records the text the secretary ${name} screens render`, async ({ page }) => {
+    await installSharedStagingWriteGuard(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signInAsSecretary(page, '/', { reuseSession: false });
+    const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, 'secretary'));
+    if (missed.length > 0) throw new Error(`${name} screens not recorded: ${missed.join(', ')}`);
+  });
+}
 
 test('records the text the judge screens render', async ({ page }) => {
   await installSharedStagingWriteGuard(page);

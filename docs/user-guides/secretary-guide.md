@@ -194,7 +194,9 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 
 > This works **after entries close** — you're the trial secretary, so the deadline doesn't block you.
 
-_Adding an owner who may already be in myK9Show._ If the owner is not on the list, choose **Add Person** and type their details. When you move on, myK9Show checks them against the people it already has. An owner with the same email, or the same name and street address, is treated as the same person. A phone number that matches adds weight too.
+### Add an owner who may already be in myK9Show
+
+If the owner is not on the list, choose **Add Person** and type their details. When you move on, myK9Show checks them against the people it already has. An owner with the same email, or the same name and street address, is treated as the same person. A phone number that matches adds weight too.
 
 1. An amber card appears with a count of the possible duplicates. It shows the person already there: name, email, phone and address, with a **Possible match** tag and the reasons it matched, such as _same name_ and _same address_.
 2. If it is the same person, choose **Use This Person**. You carry on with the existing owner, and no second record is made.

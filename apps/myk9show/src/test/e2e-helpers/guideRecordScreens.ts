@@ -4,6 +4,7 @@ import { ENTRY_FORM_SCREEN_NAMES } from './guideEntryFormScreens';
 import { SIGNED_OUT_SCREEN_NAMES, WIZARD_SCREEN_NAMES } from './guideExhibitorFlowScreens';
 import { MESSAGE_SCREEN_NAMES } from './guideMessageScreens';
 import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
+import { JUDGE_CHECK_IN_SCREEN } from './guideJudgeCheckIn';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
 import { PALETTE_TASKS } from './guidePaletteTasks';
 
@@ -60,6 +61,8 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
     role: 'judge',
     screen: s.screen,
   })),
+  { role: 'judge', screen: JUDGE_CHECK_IN_SCREEN },
+  ...SIGNED_OUT_SCREEN_NAMES.map(screen => ({ role: 'judge', screen })),
   { role: 'judge', screen: 'judge: scoresheet' },
   ...JUDGE_RESULTS.map(result => ({ role: 'judge', screen: `judge: scoresheet, ${result}` })),
   { role: 'judge', screen: 'judge: scoresheet, Qualified, before Save' },

@@ -112,7 +112,7 @@ export function describeActivity(row: ShowActivityRow): string {
       const type = words(d.email_type) || 'Email';
       const to = str(d.recipient);
       const status = words(d.status);
-      return `${type} email${to ? ` to ${to}` : ''}${status ? ` (${status.toLowerCase()})` : ''}`;
+      return `${type}${/email$/i.test(type) ? '' : ' email'}${to ? ` to ${to}` : ''}${status ? ` (${status.toLowerCase()})` : ''}`;
     }
     case 'show_closed':
       return 'Show closed';
@@ -120,6 +120,28 @@ export function describeActivity(row: ShowActivityRow): string {
       const reason = str(d.reason).trim();
       return `Show reopened${reason ? `: ${reason}` : ''}`;
     }
+  }
+}
+
+const SCORE_TIER_LABELS: Record<string, string> = {
+  system: 'System',
+  passcode_judge: 'Judge (passcode device)',
+  passcode_admin: 'Admin (passcode device)',
+  passcode_steward: 'Steward (passcode device)',
+};
+
+/** The Who cell: the recorded name, else a plain label for why none was recorded. */
+export function describeActor(row: ShowActivityRow): string {
+  if (row.actorName) return row.actorName;
+  switch (row.kind) {
+    case 'email':
+      return 'Automatic';
+    case 'status_change':
+      return 'Automatic';
+    case 'score_change':
+      return SCORE_TIER_LABELS[str(row.detail.tier)] ?? 'Not recorded';
+    default:
+      return 'Not recorded';
   }
 }
 

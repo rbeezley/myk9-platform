@@ -3,6 +3,7 @@ import {
   ACTIVITY_FILTERS,
   dayLabel,
   describeActivity,
+  describeActor,
   filterActivity,
   groupByDay,
   timeInZone,
@@ -98,7 +99,7 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
                           text
                         )}
                       </td>
-                      <td>{row.actorName ?? ''}</td>
+                      <td>{describeActor(row)}</td>
                     </tr>
                   );
                 })}

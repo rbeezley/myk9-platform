@@ -85,10 +85,19 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_admin_user_list',
   // 20260928034700_myk9_860_get_club_officials.sql
   'get_club_officials',
+  // 20261120010900_myk9_2199_club_first_show_published.sql (2418 only restates a
+  // different function; 2026-12-08 live catalog: STABLE, one overload)
+  'club_first_show_state',
+  // 20261031014300_myk9_1521_changed_since_caller_access.sql (latest of three;
+  // one overload with OUT params, live catalog STABLE)
+  'entry_results_changed_since',
   // 20260722120000_onboarding_notes_owner_isolation.sql
   'get_my_onboarding_requests',
   // 20260929133147_secretary_live_entry_count.sql
   'get_secretary_live_entry_count',
+  // 20260924231700_myk9_664_people_private.sql (a SQL SELECT of the stored flag;
+  // its sibling recompute_entry_handler_junior_flags writes and stays refused)
+  'recorded_entry_handler_junior_flags',
   // 20261022035300_myk9_1311_show_entry_counts.sql
   'get_show_entry_counts',
   // 20261004181900_myk9_1008_show_requires_club.sql

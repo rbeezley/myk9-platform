@@ -34,6 +34,9 @@ describe('decideRequest: what a read-only walk may send', () => {
     ['POST', '/rest/v1/rpc/get_show_judge_day_capacity_for_manager'],
     ['POST', '/rest/v1/rpc/get_show_committee'],
     ['POST', '/rest/v1/rpc/get_show_club_officers'],
+    ['POST', '/rest/v1/rpc/club_first_show_state'],
+    ['POST', '/rest/v1/rpc/entry_results_changed_since'],
+    ['POST', '/rest/v1/rpc/recorded_entry_handler_junior_flags'],
     ['GET', '/rest/v1/rpc/get_show_judges?p_show_id=x'],
     ['POST', '/auth/v1/token?grant_type=password'],
     ['POST', '/auth/v1/token?grant_type=refresh_token'],
@@ -70,6 +73,7 @@ describe('decideRequest: what it must refuse', () => {
     ['POST', '/rest/v1/rpc/self_checkin_entry'],
     ['POST', '/rest/v1/rpc/move_up_entry'],
     // siblings of the allowed refused-score read are VOLATILE writers
+    ['POST', '/rest/v1/rpc/recompute_entry_handler_junior_flags'],
     ['POST', '/rest/v1/rpc/report_refused_score'],
     ['POST', '/rest/v1/rpc/mark_refused_score_handled'],
     ['POST', '/rest/v1/rpc/upsert_ringside_session'],
@@ -123,10 +127,8 @@ describe('decideRequest: what it must refuse', () => {
 
 describe('isReadRpcName', () => {
   it('accepts an unlisted name only when the walk passes it', () => {
-    expect(isReadRpcName('entry_results_changed_since')).toBe(false);
-    expect(isReadRpcName('entry_results_changed_since', ['entry_results_changed_since'])).toBe(
-      true
-    );
+    expect(isReadRpcName('club_publish_blockers')).toBe(false);
+    expect(isReadRpcName('club_publish_blockers', ['club_publish_blockers'])).toBe(true);
   });
 });
 

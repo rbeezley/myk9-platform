@@ -38,6 +38,7 @@ export function JudgeOfflineLine({
   if (line.tone === 'ready') {
     return (
       <p
+        role="status"
         data-testid="judge-offline-readiness"
         className="flex items-center gap-2 text-sm text-success"
       >

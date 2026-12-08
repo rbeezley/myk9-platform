@@ -1,6 +1,7 @@
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
 import { friendlySaveError } from '@/utils/friendlySaveError';
+import { errorHelpAction } from '@/utils/errorHelp';
 import { PanelSaveHandledError, offlineAwareMessage } from './panelSaveErrors';
 
 /**
@@ -13,7 +14,8 @@ export function reportPanelSaveFailure(error: unknown): void {
   if (error instanceof PanelSaveHandledError) return;
   logger.error('Save failed:', 'components', {}, error as Error);
   const { title, description } = friendlySaveError(error);
-  notifications.error(title, { description });
+  const action = errorHelpAction(error);
+  notifications.error(title, action ? { description, action } : { description });
 }
 
 /** The success toast, when the panel has one: "‹Name› saved" / "‹Name› added". */

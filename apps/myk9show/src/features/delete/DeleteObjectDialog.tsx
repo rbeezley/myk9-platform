@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ensureError } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
+import { errorHelpUrl, helpLinkAction } from '@/utils/errorHelp';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { ForceDeleteOverride } from '@/components/dogs/common/ForceDeleteOverride';
@@ -104,7 +105,8 @@ export function DeleteObjectDialog({
       mountedRef.current = false;
     };
   }, [open]);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // One value, so a help link can never outlive the sentence it explains.
+  const [refusal, setRefusal] = useState<{ message: string; helpUrl: string | null } | null>(null);
   // Re-arms by mounting: callers render this only while open, so every open
   // starts unticked (same rule as DeleteDogDialog, MYK9-600).
   const [overrideArmed, setOverrideArmed] = useState(false);
@@ -129,7 +131,7 @@ export function DeleteObjectDialog({
   const armed = allowDogOverride ? overrideArmed : adminOverrideArmed;
 
   const close = () => {
-    setErrorMessage(null);
+    setRefusal(null);
     onOpenChange(false);
   };
 
@@ -144,7 +146,7 @@ export function DeleteObjectDialog({
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setIsDeleting(true);
-    setErrorMessage(null);
+    setRefusal(null);
     // Looked at again now, not trusted from when the dialog opened: work may
     // have been queued since, and a delete would purge it.
     const fresh = await unsaved.recheck();
@@ -157,7 +159,7 @@ export function DeleteObjectDialog({
     if (blockedMessage) {
       inFlightRef.current = false;
       setIsDeleting(false);
-      setErrorMessage(blockedMessage);
+      setRefusal({ message: blockedMessage, helpUrl: null });
       onDeleteFailed?.();
       return;
     }
@@ -189,7 +191,10 @@ export function DeleteObjectDialog({
         { kind, count: targets.length, code: (error as { code?: unknown } | null)?.code },
         ensureError(error)
       );
-      setErrorMessage(deleteGuardMessage(kind, targets.length, error));
+      setRefusal({
+        message: deleteGuardMessage(kind, targets.length, error),
+        helpUrl: targets.length > 1 ? null : (errorHelpUrl(error) ?? null),
+      });
       onDeleteFailed?.();
       return;
     }
@@ -202,11 +207,13 @@ export function DeleteObjectDialog({
       // Nothing went: stay open and say why, where the user is looking. In a bulk
       // delete, name the item the reason is about.
       const first = result.failed[0];
-      setErrorMessage(
+      setRefusal(
         first
-          ? targets.length > 1
-            ? `${first.target.name}: ${first.message}`
-            : first.message
+          ? {
+              message:
+                targets.length > 1 ? `${first.target.name}: ${first.message}` : first.message,
+              helpUrl: first.helpUrl ?? null,
+            }
           : null
       );
       onDeleteFailed?.();
@@ -225,6 +232,7 @@ export function DeleteObjectDialog({
     if (result.failed.length > 0) {
       notifications.error(partialFailureMessage(kind, result.failed.length, targets.length), {
         description: result.failed[0]?.message,
+        ...(result.failed[0]?.helpUrl ? { action: helpLinkAction(result.failed[0].helpUrl) } : {}),
       });
     }
     close();
@@ -245,7 +253,8 @@ export function DeleteObjectDialog({
       unsavedWork={unsaved.state}
       onRecheckUnsaved={() => void unsaved.recheck()}
       isDeleting={isDeleting}
-      errorMessage={errorMessage}
+      errorMessage={refusal?.message ?? null}
+      errorHelpUrl={refusal?.helpUrl ?? null}
       blockedAction={blockedActionFor(kind, liveTargets)}
       onBlockedAction={onBlockedAction}
       overrideArmed={armed}

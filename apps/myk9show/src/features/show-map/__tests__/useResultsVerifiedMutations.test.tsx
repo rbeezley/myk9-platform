@@ -148,7 +148,7 @@ describe('paper check mutations (online only)', () => {
       ).rejects.toThrow('Connect to save the check');
       result.current.undo({ classId: 'c1', trialId: 't1' });
     });
-    expect(toast.error).toHaveBeenCalledWith('Connect to save the check');
+    expect(toast.error).toHaveBeenCalledWith('Connect to save the check', { action: undefined });
 
     // Coming back online does not replay anything: nothing was queued or paused.
     network.online = true;
@@ -175,6 +175,24 @@ describe('paper check mutations (online only)', () => {
     expect(recordResultsVerified).toHaveBeenCalledTimes(1);
   });
 
+  it('MK018 (a tie still needs its coin flip) links to the guide answer', async () => {
+    recordResultsVerified.mockRejectedValue({ code: 'MK018', message: 'tie' });
+    const { result } = renderHook(() => useResultsVerifiedMutations(), { wrapper });
+
+    await act(async () => {
+      await result.current
+        .verifyAsync({ classId: 'c1', trialId: 't1', showId: 's1', canonical: 'TEXT' })
+        .catch(() => undefined);
+    });
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'A tie for a ribbon still needs its coin flip. Record the coin flip, then check the scores.',
+        { action: { label: 'What does this mean?', onClick: expect.any(Function) } }
+      )
+    );
+  });
+
   it('rejects on MK015 and says the scores changed', async () => {
     const refusal = { code: 'MK015', message: 'results changed' };
     recordResultsVerified.mockRejectedValue(refusal);
@@ -193,7 +211,8 @@ describe('paper check mutations (online only)', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'These results were just updated. Look them over, then try again.'
+        'These results were just updated. Look them over, then try again.',
+        { action: undefined }
       )
     );
   });
@@ -220,6 +239,6 @@ describe('paper check mutations (online only)', () => {
     await act(async () => {
       await result.current.verifyAsync(claim).catch(() => undefined);
     });
-    expect(toast.error).toHaveBeenCalledWith((thrown as Error).message);
+    expect(toast.error).toHaveBeenCalledWith((thrown as Error).message, { action: undefined });
   });
 });

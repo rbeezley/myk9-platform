@@ -19,13 +19,25 @@ import { QUERY_ROOTS_BY_KIND } from './deleteLocalStores';
 import { reconcileLocalDeletion, reconcileLocalRestore } from './deleteLocalState';
 import { restoreOnServer, softDeleteOnServer, type ServerDeleteOptions } from './deleteServer';
 import { describeRestoreClub } from '@/components/admin/DataLifecycleManagement/deletedEntityMappers';
+import { errorHelpUrl } from '@/utils/errorHelp';
 import { fetchDeletePreview } from './deletePreview';
 import { deviceHasUnsavedWork, stillSavingError } from './deleteUnsyncedWork';
 import { UNDO_WINDOW_MS, type DeleteObjectKind, type DeleteTarget } from './deleteTypes';
 
+function failure(kind: DeleteObjectKind, target: DeleteTarget, error: unknown): DeleteFailure {
+  const helpUrl = errorHelpUrl(error);
+  return {
+    target,
+    message: deleteErrorMessage(kind, error),
+    ...(helpUrl ? { helpUrl } : {}),
+  };
+}
+
 export interface DeleteFailure {
   target: DeleteTarget;
   message: string;
+  /** The help-site answer for this refusal, when the guide has one. */
+  helpUrl?: string;
   /** Restore only: true when pressing Undo again could succeed. */
   retryable?: boolean;
 }
@@ -79,7 +91,7 @@ export async function deleteRecords(
     return {
       deleted,
       alreadyGone,
-      failed: targets.map(target => ({ target, message: deleteErrorMessage(kind, refusal) })),
+      failed: targets.map(target => failure(kind, target, refusal)),
       deletedAt: Date.now(),
     };
   }
@@ -92,7 +104,7 @@ export async function deleteRecords(
       if (classifyDeleteError(error) === 'already-deleted') {
         alreadyGone.push(target);
       } else {
-        failed.push({ target, message: deleteErrorMessage(kind, error) });
+        failed.push(failure(kind, target, error));
         return;
       }
     }

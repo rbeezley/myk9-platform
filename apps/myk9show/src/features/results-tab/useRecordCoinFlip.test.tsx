@@ -35,9 +35,9 @@ describe('useRecordCoinFlip', () => {
   });
 
   it.each([
-    ['MK016', 'These dogs are no longer tied. Close this and look at the class again.'],
-    ['55P03', 'Someone is scoring this class right now. Try again in a moment.'],
-  ])('shows the plain-words message for %s', async (code, message) => {
+    ['MK016', 'These dogs are no longer tied. Close this and look at the class again.', true],
+    ['55P03', 'Someone is scoring this class right now. Try again in a moment.', false],
+  ])('shows the plain-words message for %s', async (code, message, hasHelp) => {
     recordCoinFlips.mockRejectedValue({ code });
     const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
 
@@ -45,7 +45,11 @@ describe('useRecordCoinFlip', () => {
       await result.current.save(input).catch(() => undefined);
     });
 
-    expect(toastError).toHaveBeenCalledWith(message);
+    expect(toastError).toHaveBeenCalledWith(message, {
+      action: hasHelp
+        ? { label: 'What does this mean?', onClick: expect.any(Function) }
+        : undefined,
+    });
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 });

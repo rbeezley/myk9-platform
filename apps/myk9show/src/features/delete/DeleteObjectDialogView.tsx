@@ -3,6 +3,7 @@
  * the three states (unknown, blocked, allowed) can be rendered and tested on
  * its own. `DeleteObjectDialog` connects it to the preview and the delete.
  */
+import { ERROR_HELP_LABEL } from '@/utils/errorHelp';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, RefreshCw, Trash2 } from 'lucide-react';
@@ -58,6 +59,8 @@ export interface DeleteObjectDialogViewProps {
   onRetry?: (() => void) | undefined;
   isDeleting?: boolean | undefined;
   errorMessage?: string | null | undefined;
+  /** The help-site answer for the refusal shown in `errorMessage`, when there is one. */
+  errorHelpUrl?: string | null | undefined;
   blockedAction?: DeleteBlockedAction | undefined;
   onBlockedAction?: (() => void) | undefined;
   /**
@@ -162,6 +165,7 @@ export function DeleteObjectDialogView({
   onRetry,
   isDeleting = false,
   errorMessage,
+  errorHelpUrl,
   blockedAction,
   onBlockedAction,
   overrideControl,
@@ -262,6 +266,19 @@ export function DeleteObjectDialogView({
           {errorMessage && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {errorMessage}
+              {errorHelpUrl && (
+                <>
+                  {' '}
+                  <a
+                    href={errorHelpUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-normal underline underline-offset-2"
+                  >
+                    {ERROR_HELP_LABEL}
+                  </a>
+                </>
+              )}
             </p>
           )}
         </div>

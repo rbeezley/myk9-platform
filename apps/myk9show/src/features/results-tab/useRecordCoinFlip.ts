@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
+import { errorHelpAction } from '@/utils/errorHelp';
 import { getUserFriendlyError, mappedErrorMessage } from '@/utils/errorMessages';
 
 /**
@@ -26,7 +27,8 @@ export function useRecordCoinFlip(showId: string) {
     onError: error =>
       toast.error(
         mappedErrorMessage(error) ??
-          getUserFriendlyError(error, 'The coin flip could not be saved. Try again.')
+          getUserFriendlyError(error, 'The coin flip could not be saved. Try again.'),
+        { action: errorHelpAction(error) }
       ),
     onSettled: (_data, _error, input) => {
       void sync?.triggerSync([

@@ -41,6 +41,12 @@ vi.mock('@/hooks/queries/useUsersQuery', () => ({
   usePermanentDeleteUserMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
+const liveMerge = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('@/features/personMerge/useUndoMerge', () => ({
+  useLiveMergeOf: () => ({ data: liveMerge.value }),
+  useUndoMerge: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+}));
+
 vi.mock('@/services/database/users', () => ({
   restoreUser: (...a: unknown[]) => restoreUser(...(a as [])),
 }));
@@ -86,6 +92,7 @@ describe('UserDetailsView — removed people', () => {
     usePageEditTargetStore.setState({ target: null, owner: null });
     hasPermission.mockReturnValue(true);
     restoreUser.mockResolvedValue({ data: {}, error: null });
+    liveMerge.value = null;
   });
 
   it('says nothing for a live person', () => {
@@ -108,6 +115,23 @@ describe('UserDetailsView — removed people', () => {
     // The same restoreUser the roster and Deleted Items call — three surfaces,
     // one restore path.
     await waitFor(() => expect(restoreUser).toHaveBeenCalledWith('p1'));
+  });
+
+  it('offers Undo merge, not Restore, on a record a merge retired (MYK9-2886)', () => {
+    liveMerge.value = {
+      id: 'm1',
+      keptPersonId: 'k1',
+      keptName: 'Ada King',
+      mergedAt: '2026-12-08T12:00:00Z',
+      reason: 'Ticket 12',
+    };
+    renderView(person({ deletedAt: '2026-12-08T12:00:00Z' } as Partial<User>));
+
+    expect(screen.getByRole('status')).toHaveTextContent(/was removed/i);
+    expect(screen.queryByRole('button', { name: /restore person/i })).not.toBeInTheDocument();
+    expect(usePageEditTargetStore.getState().target?.extras.map(e => e.label)).toEqual([
+      'Undo merge…',
+    ]);
   });
 
   it('offers no action at all on a removed record', () => {

@@ -21,6 +21,14 @@ vi.mock('./useRunMerge', () => ({
   }),
 }));
 
+const toastSuccess = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { success: toastSuccess, warning: vi.fn() } }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigate,
+}));
+
 vi.mock('@/components/common/PersonPicker', () => ({
   PersonPicker: ({ onChange }: { onChange: (id: string) => void }) => (
     <button type="button" onClick={() => onChange('other')}>
@@ -64,6 +72,8 @@ function previewFor(kept: string, merged: string, blocks: unknown[] = []) {
 beforeEach(() => {
   mergeSwitch.on = false;
   mutate.mockReset();
+  toastSuccess.mockReset();
+  navigate.mockReset();
   mockSupabase.rpc.mockReset();
   mockSupabase.rpc.mockImplementation(async (_name: string, args?: Record<string, unknown>) => ({
     data: previewFor(String(args?.p_kept_person_id), String(args?.p_merged_person_id)),
@@ -136,6 +146,27 @@ describe('MergePersonSheet', () => {
     expect(await screen.findByText('3 dogs move to Kim Here.')).toBeInTheDocument();
     expect(screen.getByLabelText(/why are you merging/i)).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  });
+
+  it('offers Undo on the result, opening the merged record with Undo ready', async () => {
+    mergeSwitch.on = true;
+    mutate.mockImplementation((_input, options: { onSuccess: (r: unknown) => void }) =>
+      options.onSuccess({ mergeId: 'm1', keptPersonId: 'other', emailed: 2, emailFailed: [] })
+    );
+    render(<MergePersonSheet open onOpenChange={vi.fn()} personId="me" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick the other record' }));
+    expect(await screen.findByText('3 dogs move to Kim There.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/why are you merging/i), 'Ticket 12');
+    await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
+
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toBe('Merged into Kim There. Both addresses were told.');
+    expect(options.action.label).toBe('Undo merge');
+    options.action.onClick();
+    expect(navigate).toHaveBeenCalledWith('/people/me', { state: { undoMerge: true } });
   });
 
   it('shows each block with its fix and never enables Merge', async () => {

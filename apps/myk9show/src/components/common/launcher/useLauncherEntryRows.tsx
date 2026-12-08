@@ -77,11 +77,15 @@ export function useLauncherEntryRows(
       };
       rows.push(row);
     }
-    // Rank every match first, then cut: an exact name must not lose its place to earlier loose
-    // ones, nor to longer names that merely start with it ("Willow" and "Willowbrook").
+    // Rank every match first, then cut: an exact name or armband must not lose its place to
+    // earlier loose ones, nor to longer ones that merely start with it ("Willow" and
+    // "Willowbrook", armband 20 and 200).
     const term = search.trim().toLowerCase();
     const exact = (row: LauncherRowData) =>
-      Number(row.label.toLowerCase().split(' · ')[0] === term);
+      Number(
+        row.label.toLowerCase().split(' · ')[0] === term ||
+          row.keywords.some(word => word.toLowerCase() === term)
+      );
     const ranked = rankLauncherRows(rows, search, Number.POSITIVE_INFINITY).sort(
       (a, b) => exact(b) - exact(a)
     );

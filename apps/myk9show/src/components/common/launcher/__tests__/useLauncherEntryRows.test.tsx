@@ -224,6 +224,29 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     expect(rows.some(row => row.label === 'Willow')).toBe(true);
   });
 
+  it('keeps an exact armband above longer armbands that start with it', async () => {
+    read.getEntriesForShow.mockResolvedValue({
+      data: [
+        entry('a', 'Bowie', '200', 'Container Novice A'),
+        entry('b', 'Rowie', '201', 'Container Novice A'),
+        entry('c', 'Zowie', '202', 'Container Novice A'),
+        entry('d', 'Owie', '20', 'Container Novice A'),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useLauncherRows('20', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.some(group => group.id.startsWith('show-entries'))).toBe(true)
+    );
+    const rows = result.current.results
+      .filter(group => group.id.startsWith('show-entries'))
+      .flatMap(group => group.rows);
+    expect(rows.map(row => row.id)).toContain('launcher-entry-d');
+  });
+
   it('offers none off a show page', () => {
     const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
       wrapper: wrapperAt('/dogs'),

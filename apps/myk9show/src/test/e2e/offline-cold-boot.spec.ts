@@ -331,6 +331,69 @@ test.describe('offline cold boot', () => {
     await expect(page.evaluate(() => navigator.onLine)).resolves.toBe(false);
     expect(interceptedCount()).toBeGreaterThan(0);
   });
+  // MYK9-601 (reopened 2026-12-08). The identity half was fixed in September, but
+  // the page still read "Getting your shows ready" offline: My Shows reads its
+  // entries from the server, and nothing had saved them on the device, so the
+  // offline fallback held nothing. Opening My Shows online must leave the entered
+  // shows saved, and a cold offline boot must list the same entries.
+  test('a cold offline boot lists the entries My Shows last showed online', async ({
+    page,
+    context,
+  }) => {
+    await signInAsExhibitor(page, '/exhibitor/entries');
+    await page.waitForURL('**/exhibitor/entries', { timeout: 30_000 });
+    const countStatus = page.getByRole('status').filter({ hasText: /class entr/i });
+    await expect(countStatus).toBeVisible({ timeout: 45_000 });
+    const onlineCount = await countStatus.innerText();
+
+    // The save runs in the background after the read: wait until the saved entry rows
+    // stop growing, so the offline reload below finds the whole account, not the
+    // first show to land.
+    const savedEntryRows = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>(resolve => {
+            const open = indexedDB.open('myK9_Replication');
+            open.onerror = () => resolve(0);
+            open.onsuccess = () => {
+              const rows = open.result
+                .transaction('replicated_tables')
+                .objectStore('replicated_tables')
+                .getAll();
+              rows.onsuccess = () =>
+                resolve(
+                  rows.result.filter((row: { tableName?: string }) => row.tableName === 'entries')
+                    .length
+                );
+              rows.onerror = () => resolve(0);
+            };
+          })
+      );
+    let previous = -1;
+    await expect
+      .poll(
+        async () => {
+          const current = await savedEntryRows();
+          const settled = current > 0 && current === previous;
+          previous = current;
+          return settled;
+        },
+        { timeout: 90_000, intervals: [3_000] }
+      )
+      .toBe(true);
+
+    const interceptedCount = await goOffline(context);
+    await reportOffline(context);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    await expect(countStatus).toBeVisible({ timeout: 90_000 });
+    await expect(countStatus).toHaveText(/^\d+ class entr/);
+    expect(await countStatus.innerText()).toContain(onlineCount.split(' class entr')[0]!);
+    await expect(page.getByText('Getting your shows ready')).toHaveCount(0);
+    await expect(page.evaluate(() => navigator.onLine)).resolves.toBe(false);
+    expect(interceptedCount()).toBeGreaterThan(0);
+  });
+
   // MYK9-365. The recovery half. `lib/queryClient.ts` sets
   // `refetchOnReconnect: 'always'`, and that option is dead: TanStack drives it
   // from `onlineManager`, which starts `#online = true` and only changes on a

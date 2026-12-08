@@ -156,6 +156,15 @@ describe('guide UI strings (fixture)', () => {
       expect(result.listProblems).toEqual([expect.stringContaining('no longer quotes')]);
     });
 
+    it('fails a list kept for a guide that no longer exists', () => {
+      const allow: Allowlist = {
+        nonUi: [],
+        unreachable: { 'docs/user-guides/gone-guide.md': [{ text: 'X', why: 'unreachable' }] },
+      };
+      const result = runList('Open **Show Desk**.\n', allow);
+      expect(result.listProblems).toEqual([expect.stringContaining('no such guide')]);
+    });
+
     it('does not apply one guide’s list to another guide', () => {
       writeFileSync(join(dir, 'guides', 'other-guide.md'), 'Press **Issue refund**.\n');
       const allow = listed('Issue refund');

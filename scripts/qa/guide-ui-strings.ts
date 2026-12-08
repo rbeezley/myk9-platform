@@ -16,7 +16,9 @@
  * Anything else is a finding with `file:line`. The app's source code is not consulted.
  *
  * Limits: a quoted span over 200 characters is skipped, a straight-quote pair can mis-pair across a
- * long quote, and a punctuation-only label such as **?** is checked as written.
+ * long quote, and a punctuation-only label such as **?** is checked as written. The record is only
+ * as fresh as the last walk: a label the app renames stays "confirmed" until someone re-runs the
+ * walk (`GUIDE_TEXT_OUT=... playwright test guides/renderedTextWalk.spec.ts`) and commits the result.
  *
  * Usage: tsx scripts/qa/guide-ui-strings.ts   (exit 1 on any unmatched span)
  */
@@ -228,7 +230,14 @@ export function runGuides(
   const findings: Finding[] = [];
   const listProblems: string[] = [];
   const unreachable: Record<string, number> = {};
-  for (const name of readdirSync(guideDir).sort()) {
+  const guides = readdirSync(guideDir).sort();
+  // A list kept for a guide that was deleted or renamed would be ignored without a word.
+  for (const path of Object.keys(allow.unreachable)) {
+    if (!guides.includes(path.replace(/^docs\/user-guides\//, ''))) {
+      listProblems.push(`${path}: no such guide. Remove its unreachable list from the allowlist.`);
+    }
+  }
+  for (const name of guides) {
     if (!name.endsWith('.md') || name.endsWith('-outline.md')) continue;
     if (!/-guide\.md$|quickstart\.md$/.test(name)) continue;
     const full = join(guideDir, name);

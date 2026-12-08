@@ -30,6 +30,7 @@ import {
   UserPlus,
   Users,
   Wrench,
+  Merge,
   type LucideIcon,
 } from 'lucide-react';
 import type { ActionIconName } from './actionRegistry';
@@ -70,4 +71,5 @@ export const ACTION_ICONS: Readonly<Record<ActionIconName, LucideIcon>> = {
   lunch: UtensilsCrossed,
   notes: StickyNote,
   incident: ShieldAlert,
+  merge: Merge,
 };

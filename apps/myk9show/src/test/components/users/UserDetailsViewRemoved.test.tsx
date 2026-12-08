@@ -134,6 +134,7 @@ describe('UserDetailsView — removed people', () => {
       'Change photo',
       'Send invitation',
       'Suspend account',
+      'Merge with another person…',
     ]);
     expect(screen.queryByRole('button', { name: /more actions/i })).not.toBeInTheDocument();
   });

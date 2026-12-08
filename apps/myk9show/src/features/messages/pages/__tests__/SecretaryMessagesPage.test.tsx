@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SecretaryMessagesPage from '../SecretaryMessagesPage';
 
@@ -306,6 +306,63 @@ describe('SecretaryMessagesPage — filtered mode', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'View: Communication view' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Email delivery' }));
     expect(screen.queryByText('Choose a show to see its scheduled emails')).not.toBeInTheDocument();
+  });
+
+  it('Email delivery keeps the scheduled settings in a slide-out panel, closed until asked', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&view=email');
+    expect(screen.queryByRole('heading', { name: 'Scheduled emails' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Scheduled email settings' }));
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+  });
+
+  it('the ?section=scheduled link opens Email delivery with the panel open', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&section=scheduled');
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+    expect(screen.getByTestId('email-delivery-history')).toBeInTheDocument();
+  });
+
+  it('the #scheduled-emails recovery link opens the panel', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&view=email#scheduled-emails');
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+  });
+
+  it('closing the panel opened by ?section=scheduled stays on Email delivery', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&section=scheduled');
+    await screen.findByRole('heading', { name: 'Scheduled emails' });
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Scheduled emails' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('email-delivery-history')).toBeInTheDocument();
+  });
+
+  it('closing the panel opened by the #scheduled-emails link clears the hash, so the link works again', async () => {
+    function Where() {
+      const { hash } = useLocation();
+      return <p data-testid="where">{hash || 'no-hash'}</p>;
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/secretary/messages?showId=show-1&view=email#scheduled-emails']}
+        >
+          <Where />
+          <Routes>
+            <Route path="/secretary/messages" element={<SecretaryMessagesPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await screen.findByRole('heading', { name: 'Scheduled emails' });
+    expect(screen.getByTestId('where')).toHaveTextContent('#scheduled-emails');
+
+    await userEvent.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('no-hash'));
   });
 
   it('search narrows the thread list by participant name', async () => {

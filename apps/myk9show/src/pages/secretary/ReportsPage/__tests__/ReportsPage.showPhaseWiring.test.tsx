@@ -349,11 +349,11 @@ describe('ReportsPage shows the report phases as visible sections', () => {
     });
   });
 
-  it('links a report the Overview also offers, and only those', () => {
+  it('links a report the Show Desk also offers, and only those', () => {
     renderPage();
 
     const link = within(card('check-in-sheet')).getByRole('link', {
-      name: 'Also on Overview, per class',
+      name: 'Also on Show Desk, per class',
     });
     expect(link).toHaveAttribute('href', '/shows/show-1');
     expect(within(card('show-flyer')).queryByRole('link')).not.toBeInTheDocument();

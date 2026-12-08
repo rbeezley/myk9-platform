@@ -54,11 +54,11 @@ export const REPORT_WHY: Record<string, string> = {
 };
 
 /**
- * Reports the Overview cockpit also offers, per class. Mirrors the `REPORTS`
+ * Reports the Show Desk cockpit also offers, per class. Mirrors the `REPORTS`
  * list in `features/show-map/cockpit/buildClassPaperworkMap.ts`; the pairing is
  * pinned by a test so the two cannot drift apart.
  */
-export const REPORTS_ALSO_ON_OVERVIEW: ReadonlySet<string> = new Set([
+export const REPORTS_ALSO_ON_SHOW_DESK: ReadonlySet<string> = new Set([
   'check-in-sheet',
   'scoresheet',
   'results-sheet',

@@ -10,7 +10,7 @@ import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import type { ReportPrintChip } from './buildReportPrintChips';
 import {
   REPORT_WHY,
-  REPORTS_ALSO_ON_OVERVIEW,
+  REPORTS_ALSO_ON_SHOW_DESK,
   describeReportAction,
   describeReportScope,
 } from './reportCardCopy';
@@ -133,12 +133,12 @@ function ReportCard({
           {action}
         </span>
       </div>
-      {showId && REPORTS_ALSO_ON_OVERVIEW.has(report.id) && (
+      {showId && REPORTS_ALSO_ON_SHOW_DESK.has(report.id) && (
         <Link
           to={getShowHomeHref({ showId, state: { selectedDays: [], statuses: [] } })}
           className="inline-flex min-h-[44px] items-center text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
-          Also on Overview, per class
+          Also on Show Desk, per class
         </Link>
       )}
     </li>

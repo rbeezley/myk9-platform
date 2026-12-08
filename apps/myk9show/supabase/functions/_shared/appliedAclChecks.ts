@@ -92,6 +92,8 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   people_private: 'SELECT',
   performance_metrics: 'SELECT,INSERT',
   permission_audit_log: 'SELECT,INSERT',
+  person_merge_moves: 'SELECT',
+  person_merges: 'SELECT',
   permissions: 'SELECT,INSERT,UPDATE,DELETE',
   platform_settings: 'SELECT,UPDATE',
   platform_waitlist: 'SELECT,INSERT',

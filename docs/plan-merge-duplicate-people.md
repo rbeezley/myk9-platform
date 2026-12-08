@@ -266,6 +266,13 @@ turning it on.
 1. **Schema and table map.** `people.merged_into_id`, `person_merges`, `person_merge_moves`, grants
    and RLS. The table map (moves / dedupes / history) as data, and the CI test that fails on an
    unmapped person column. No behaviour change.
+   _Built (MYK9-2883):_ the map is `private.person_merge_column_map`, one row per column with
+   `refers_to` (person, sign-in, exhibitor profile) and `rule`: `moves`, `dedupes`, `stays` (history,
+   and per-record data such as contact details and the sign-in columns the merge's sign-in step
+   handles itself) or `not_person` (a name that only looks like a person column).
+   `private.person_merge_unmapped_columns()` lists gaps and stale rows;
+   `supabase/tests/myk9_2883_person_merge_schema_test.sql` fails CI on any. Only the merge and undo
+   functions may write `merged_into_id` (a trigger refuses anon and authenticated).
 2. **Preview (read-only).** A database function that returns counts, dedupes and blocks for a pair,
    and the **Merge with another person…** sheet on the admin person page, with the Merge button
    disabled. Lets the owner look at real duplicates before anything writes.

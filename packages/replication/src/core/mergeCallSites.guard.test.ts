@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  */
 const REPO_ROOT = resolve(__dirname, '../../../..');
 const ROOTS = ['packages/replication/src', 'apps/myk9show/src'];
-const WRAPPER = 'packages/replication/src/core/ReplicatedTable.ts';
+const WRAPPER = 'packages/replication/src/core/ReplicatedTableQueueLink.ts';
 const CALL = /(?<!function\s+)\bmergeNonConflictingServerFields\s*(?:<[^>(]*>)?\(/g;
 
 function sourceFiles(dir: string): string[] {

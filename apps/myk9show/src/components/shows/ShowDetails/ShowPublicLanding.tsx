@@ -262,7 +262,7 @@ export function ShowPublicLanding({
     <>
       {isManagerDraftPreview && <PreviewExitBar showId={show.id} />}
       {!isManagerDraftPreview && <AllShowsBar />}
-      {!isManagerDraftPreview && showTakesVolunteerOffers(show.status) && (
+      {!isManagerDraftPreview && showTakesVolunteerOffers(show) && (
         <VolunteerOfferBar showId={show.id} />
       )}
       {styleEditorEnabled && (

@@ -52,7 +52,7 @@ const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * zone already validated by `getTrialTimezone`; the catch is a last resort
  * that degrades to the viewer's day rather than blanking the card.
  */
-function todayInTimeZone(instant: Date, timeZone: string): string | null {
+export function todayInTimeZone(instant: Date, timeZone: string): string | null {
   if (Number.isNaN(instant.getTime())) return null;
   try {
     return new Intl.DateTimeFormat('en-CA', {

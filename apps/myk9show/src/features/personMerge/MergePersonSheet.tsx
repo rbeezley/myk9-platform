@@ -172,6 +172,8 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
                 onChange={id => {
                   setOtherId(id);
                   setChosenKeptId(null);
+                  // A reason names one pair; a new pair needs its own.
+                  setReason('');
                 }}
                 placeholder="Search by name or email"
                 excludeId={personId}
@@ -182,7 +184,13 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
             {otherId && data?.kept && data.merged && (
               <div className="space-y-2">
                 <Label>Which record is kept?</Label>
-                <RadioGroup value={keptId} onValueChange={setChosenKeptId}>
+                <RadioGroup
+                  value={keptId}
+                  onValueChange={id => {
+                    setChosenKeptId(id);
+                    setReason('');
+                  }}
+                >
                   {[personId, otherId].map(id => (
                     <label key={id} className="flex items-center gap-2 text-sm">
                       <RadioGroupItem value={id} aria-label={records.get(id)?.name || 'Unnamed'} />

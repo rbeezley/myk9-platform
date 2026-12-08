@@ -6,8 +6,9 @@
 --      an actor who is not a site admin, and on every block re-checked inside the transaction
 --      (an entry waiting for payment; both records enrolled in the same show).
 --   2. Two sign-ins: dogs, entries, carts and roles move; the kept record's equal role is kept
---      and a switched-off one turns back on; a club membership both hold stays with the merged
---      record; milestones combine; show chat stays with the sign-in that wrote it; blank
+--      and a switched-off one turns back on while the merged copy is switched off; a club
+--      membership both hold is removed from the merged record (whole row logged); two
+--      volunteer offers for one show stop the merge; milestones combine; show chat stays with the sign-in that wrote it; blank
 --      fields fill; the fulfillment row is untouched; the merged record is retired with
 --      merged_into_id; the other sign-in is banned and signed out; every logged row's hash
 --      matches the row; show money totals are unchanged; audit lines are written.
@@ -230,6 +231,17 @@ SELECT pg_temp.myk9_2885_refused('00000000-0000-0000-0000-000002885011', '000000
 RESET ROLE;
 ROLLBACK TO SAVEPOINT enrolled;
 
+SAVEPOINT shared_volunteer;
+INSERT INTO public.volunteers (show_id, person_id, name, self_offered)
+VALUES ('00000000-0000-0000-0000-000002885002', '00000000-0000-0000-0000-000002885011', 'Kim Kept', true),
+       ('00000000-0000-0000-0000-000002885002', '00000000-0000-0000-0000-000002885012', 'Kim Merged', true);
+SET LOCAL ROLE service_role;
+SELECT pg_temp.myk9_2885_refused('00000000-0000-0000-0000-000002885011', '00000000-0000-0000-0000-000002885012',
+  '00000000-0000-0000-0000-000002885010', 'She asked in ticket 12', 'merge_blocked',
+  'a duplicate other rows depend on stops the merge');
+RESET ROLE;
+ROLLBACK TO SAVEPOINT shared_volunteer;
+
 -- ============================================================================
 -- 2. Two sign-ins: Kim Merged into Kim Kept.
 -- ============================================================================
@@ -291,10 +303,20 @@ BEGIN
   END IF;
 
   IF (SELECT count(*) FROM public.club_members WHERE club_id = '00000000-0000-0000-0000-000002885001'
-      AND person_id = k) <> 1
+      AND person_id IN (k, m)) <> 1
      OR NOT EXISTS (SELECT 1 FROM public.person_merge_moves WHERE merge_id = v_merge.id
-                    AND table_name = 'club_members' AND action = 'dedupe') THEN
-    RAISE EXCEPTION 'FAIL the club membership both held was not settled as a dedupe';
+                    AND table_name = 'club_members' AND action = 'dedupe' AND new_value = 'deleted'
+                    AND (detail -> 'old_row' ->> 'person_id')::uuid = m) THEN
+    RAISE EXCEPTION 'FAIL the club membership both held still counts twice, or was not logged whole';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = m AND is_active) THEN
+    RAISE EXCEPTION 'FAIL a role left with the merged record is still active';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.person_merge_moves WHERE merge_id = v_merge.id
+                 AND table_name = 'user_roles' AND action = 'fill'
+                 AND detail -> 'old_row' ? 'deactivated_at') THEN
+    RAISE EXCEPTION 'FAIL the turned-on role''s whole previous state was not logged';
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public.user_milestones WHERE user_id = '00000000-0000-0000-0000-000002885101'
@@ -359,7 +381,8 @@ BEGIN
     SELECT * INTO v_pk FROM private.person_merge_pk('public.' || v_log.table_name, 1);
     EXECUTE format('SELECT md5(to_jsonb(t.*)::text) FROM public.%I t WHERE %s', v_log.table_name, v_pk.where_expr)
       INTO v_hash USING v_log.row_id::jsonb;
-    IF v_hash IS DISTINCT FROM v_log.row_hash THEN
+    -- A retired duplicate is gone, so its hash is the empty one.
+    IF coalesce(v_hash, md5('')) IS DISTINCT FROM v_log.row_hash THEN
       RAISE EXCEPTION 'FAIL %.% hash % does not match the row (%)', v_log.table_name, v_log.row_id, v_log.row_hash, v_hash;
     END IF;
   END LOOP;

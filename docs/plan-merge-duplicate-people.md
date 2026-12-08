@@ -291,9 +291,12 @@ turning it on.
    never half-happens; `admin-merge-people` checks the site admin and step-up, calls it, then
    sends the notice. The switch is `platform_settings.person_merge_enabled` (off). Collisions
    are found by the database: each row moves in its own subtransaction, and a unique-key
-   clash means the kept record's row wins and the merged record's row stays with the merged
-   record (logged as a dedupe). `user_roles` keeps the active grant, turning the kept one
-   back on; `user_milestones` keeps the earliest and the dismissal. Three changes from the
+   clash means the kept record's row wins and the merged record's row is retired so nothing
+   counts the person twice: removed, with the whole row logged for undo. `user_roles` keeps
+   the active grant (turning the kept one back on) and switches the other off;
+   `user_milestones` keeps the earliest and the dismissal. When other rows depend on the
+   duplicate (`volunteers`, `show_passcodes`, `show_lifecycle_email_jobs`), the merge stops
+   and a person settles it by hand. Three changes from the
    table above, all technical: `cart_fulfillments` is immutable money history, so its
    `exhibitor_id` stays and the fulfillment follows the kept profile through its cart;
    show chat and support tickets are immutable too and stay with the sign-in that wrote

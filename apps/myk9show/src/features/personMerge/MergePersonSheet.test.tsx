@@ -123,6 +123,21 @@ describe('MergePersonSheet', () => {
     );
   });
 
+  it('clears the reason when the kept record changes', async () => {
+    mergeSwitch.on = true;
+    render(<MergePersonSheet open onOpenChange={vi.fn()} personId="me" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick the other record' }));
+    expect(await screen.findByText('3 dogs move to Kim There.')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/why are you merging/i), 'Support ticket 12');
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Kim Here' }));
+    expect(await screen.findByText('3 dogs move to Kim Here.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/why are you merging/i)).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+  });
+
   it('shows each block with its fix and never enables Merge', async () => {
     mergeSwitch.on = true;
     mockSupabase.rpc.mockImplementation(async (_name: string, args?: Record<string, unknown>) => ({

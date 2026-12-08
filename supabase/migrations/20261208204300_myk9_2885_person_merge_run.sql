@@ -13,8 +13,10 @@
 --
 -- Collisions are found by the database, not guessed: each row is moved in its own
 -- subtransaction and a unique_violation means "the kept record already has this". The kept
--- record's row wins and the merged record's row stays with the merged record, logged as a
--- dedupe. Two tables need more: user_roles keeps the active grant (turning the kept one back
+-- record's row wins and the merged record's row is retired so nothing counts the person twice:
+-- removed, with the whole row logged for undo (user_roles: switched off instead). When other
+-- rows depend on it (volunteers, show_passcodes, show_lifecycle_email_jobs), the merge stops
+-- and a person settles it by hand. Two tables need more: user_roles keeps the active grant (turning the kept one back
 -- on), and user_milestones keeps the earliest achievement and the dismissal.
 --
 -- Show chat and support tickets stay with the sign-in that wrote them. Their rows are
@@ -452,17 +454,26 @@ BEGIN
                                                    old_value, new_value, row_hash, detail)
             VALUES (v_merge_id, v_seq, 'user_roles', jsonb_build_object('id', v_hit.id)::text, 'is_active', 'fill',
                     v_hit.is_active::text, 'true', md5(''),
-                    jsonb_build_object('old_expires_at', v_hit.expires_at, 'from_row', v_key));
+                    jsonb_build_object('old_row', to_jsonb(v_hit), 'from_row', v_key));
             INSERT INTO public.permission_audit_log (user_id, action, target_type, target_id, old_value, new_value)
             VALUES (v_kept.id, 'person_merge_role_turned_on', 'user_role', v_hit.id,
                     jsonb_build_object('is_active', v_hit.is_active, 'merge_id', v_merge_id),
                     jsonb_build_object('is_active', true, 'merge_id', v_merge_id));
           END IF;
+          -- The merged record's equal grant is switched off, so nothing counts it twice.
+          UPDATE public.user_roles SET is_active = false WHERE id = (v_row.j ->> 'id')::uuid AND is_active;
           v_seq := v_seq + 1;
           INSERT INTO public.person_merge_moves (merge_id, seq, table_name, row_id, column_name, action,
                                                  old_value, new_value, row_hash, detail)
           VALUES (v_merge_id, v_seq, 'user_roles', v_key::text, 'user_id', 'dedupe',
-                  v_source::text, NULL, md5(''), jsonb_build_object('kept_row', jsonb_build_object('id', v_hit.id)));
+                  v_source::text, 'deactivated', md5(''),
+                  jsonb_build_object('kept_row', jsonb_build_object('id', v_hit.id), 'old_row', v_row.j));
+          IF (v_row.j ->> 'is_active')::boolean THEN
+            INSERT INTO public.permission_audit_log (user_id, action, target_type, target_id, old_value, new_value)
+            VALUES (v_merged.id, 'person_merge_role_deactivated', 'user_role', (v_row.j ->> 'id')::uuid,
+                    jsonb_build_object('is_active', true, 'merge_id', v_merge_id),
+                    jsonb_build_object('is_active', false, 'merge_id', v_merge_id));
+          END IF;
           CONTINUE;
         END IF;
       END IF;
@@ -508,11 +519,25 @@ BEGIN
                   NULL, 'fill', NULL, NULL, md5(''), jsonb_build_object('old', v_old));
         END IF;
 
+        -- The merged record's row is retired, so nothing counts the person twice: removed, with
+        -- the whole row logged for undo. A row other rows depend on is never removed (its
+        -- dependents would go with it or lose their link): the merge stops instead.
+        IF EXISTS (SELECT 1 FROM pg_constraint c
+                   WHERE c.contype = 'f' AND c.confrelid = ('public.' || v_map.table_name)::regclass) THEN
+          RAISE EXCEPTION 'Both records have a % row for the same thing, and other records depend on it.',
+                          replace(v_map.table_name, '_', ' ')
+            USING ERRCODE = 'P0001', HINT = 'merge_blocked',
+                  DETAIL = jsonb_build_array(jsonb_build_object(
+                    'code', 'shared_' || v_map.table_name,
+                    'message', format('Both records have a %s row for the same thing.', replace(v_map.table_name, '_', ' ')),
+                    'fix', 'Remove one of the two by hand first.'))::text;
+        END IF;
+        EXECUTE format('DELETE FROM public.%I t WHERE %s', v_map.table_name, v_pk.where_expr) USING NULL::uuid, v_key;
         v_seq := v_seq + 1;
         INSERT INTO public.person_merge_moves (merge_id, seq, table_name, row_id, column_name, action,
-                                               old_value, new_value, row_hash)
+                                               old_value, new_value, row_hash, detail)
         VALUES (v_merge_id, v_seq, v_map.table_name, v_key::text, v_map.column_name, 'dedupe',
-                v_source::text, NULL, md5(''));
+                v_source::text, 'deleted', md5(''), jsonb_build_object('old_row', v_row.j));
       END;
     END LOOP;
 

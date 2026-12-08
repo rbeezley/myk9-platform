@@ -135,6 +135,8 @@ export interface AskQShowRequest {
   supportMode?: boolean;
   questionMode?: AskQQuestionMode;
   rulebookScope?: AskQRulebookScope;
+  /** The page the asker was on; stored (id-free) only when the guides could not answer. */
+  route?: string;
 }
 
 export interface RateLimitInfo {

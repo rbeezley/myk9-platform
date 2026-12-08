@@ -199,7 +199,7 @@ describe('AskQPanel', () => {
 
     await waitFor(() => {
       expect(askqService.sendAskQQuery).toHaveBeenCalledWith(
-        { message: 'Where is my armband?', supportMode: true },
+        { message: 'Where is my armband?', supportMode: true, route: window.location.pathname },
         expect.any(AbortSignal)
       );
     });
@@ -317,6 +317,7 @@ describe('AskQPanel', () => {
           message: 'Schedule?',
           showId: 'show-1',
           supportMode: true,
+          route: window.location.pathname,
         },
         expect.any(AbortSignal)
       );

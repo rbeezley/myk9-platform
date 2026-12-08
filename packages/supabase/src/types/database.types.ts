@@ -685,6 +685,28 @@ export type Database = {
           },
         ]
       }
+      askq_unanswered_questions: {
+        Row: {
+          created_at: string
+          id: string
+          question: string
+          route: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          question: string
+          route?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question?: string
+          route?: string | null
+        }
+        Relationships: []
+      }
       calendar_feed_tokens: {
         Row: {
           created_at: string
@@ -10465,6 +10487,8 @@ export type Database = {
           id: string
           is_show_day_priority: boolean
           owner_id: string
+          question_tag: string | null
+          question_tagged_at: string | null
           show_id: string | null
           status: string
           subject: string
@@ -10477,6 +10501,8 @@ export type Database = {
           id?: string
           is_show_day_priority?: boolean
           owner_id: string
+          question_tag?: string | null
+          question_tagged_at?: string | null
           show_id?: string | null
           status?: string
           subject: string
@@ -10488,6 +10514,8 @@ export type Database = {
           id?: string
           is_show_day_priority?: boolean
           owner_id?: string
+          question_tag?: string | null
+          question_tagged_at?: string | null
           show_id?: string | null
           status?: string
           subject?: string
@@ -16352,6 +16380,10 @@ export type Database = {
         Returns: number
       }
       request_registry_deadline_reminders: {
+        Args: { p_base_url: string; p_secret: string }
+        Returns: undefined
+      }
+      request_support_question_digest: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined
       }

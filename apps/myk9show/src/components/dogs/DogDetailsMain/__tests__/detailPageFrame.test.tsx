@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { EmbeddedDetailProvider } from '@/components/layout/embeddedDetail';
+import { SidebarLayout } from '@/components/layout/SidebarLayout';
 import DogDetailsMain from '../index';
 import type { Dog } from '@/types/dog-types';
 import type { User } from '@/types/user-types';
@@ -157,5 +158,17 @@ describe('Dog detail page frame (MYK9-930)', () => {
     expect(within(rail).queryByText('Male')).toBeNull();
     expect(screen.getByText('Male')).toBeInTheDocument();
     expect(screen.getByText('Champion Test Dog')).toBeInTheDocument();
+  });
+
+  it('adds no second main landmark inside the app shell main (MYK9-2893)', () => {
+    render(
+      <SidebarLayout sidebar={<nav aria-label="Sidebar" />}>
+        <DogDetailsMain dog={mockDog} />
+      </SidebarLayout>
+    );
+
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(document.querySelectorAll('main main')).toHaveLength(0);
+    expect(screen.getByTestId('dog-tabs')).toBeInTheDocument();
   });
 });

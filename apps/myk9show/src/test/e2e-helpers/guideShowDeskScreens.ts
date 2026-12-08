@@ -95,6 +95,25 @@ export const SHOW_DESK_SCREENS: readonly ShowDeskScreen[] = [
     scope: '[role="dialog"]',
   },
   {
+    // A finished class shows its checklist: the post step and the print records.
+    screen: 'show desk: completed class checklist',
+    open: page =>
+      page
+        .getByRole('button', { name: /^Buried Excellent$/ })
+        .first()
+        .click(),
+    shows: /^Post and print results$/,
+  },
+  {
+    // The Finish tab's Submit results step, reached by its address.
+    screen: 'show desk: Submit results',
+    open: async page => {
+      await page.goto(`${new URL(page.url()).pathname}/results?step=submit`);
+      await page.getByText('Closeout guidance').first().waitFor();
+    },
+    shows: /Closeout guidance/,
+  },
+  {
     screen: 'show desk: Score this class',
     open: async page => {
       await classMenu(page);

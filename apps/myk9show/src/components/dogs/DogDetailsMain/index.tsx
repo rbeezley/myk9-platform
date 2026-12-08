@@ -379,13 +379,14 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
             role={isSecretary ? 'secretary' : 'exhibitor'}
             canOpenOwnerRecord={canOpenOwnerRecord}
           />
-          <main className="flex-1 min-w-0">
+          {/* A plain container, not a landmark: the app shell's <main> already owns that role (MYK9-2893). */}
+          <div className="flex-1 min-w-0">
             <DogDetailsTabs
               dog={updatedDog}
               role={isSecretary ? 'secretary' : 'exhibitor'}
               canEditRegistrations={canManageRegistrations}
             />
-          </main>
+          </div>
         </div>
       </PageShell>
 

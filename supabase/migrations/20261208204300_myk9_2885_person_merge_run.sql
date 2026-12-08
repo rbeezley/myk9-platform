@@ -306,7 +306,7 @@ BEGIN
         AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute c
                     WHERE c.attrelid = i.indrelid AND c.attnum = ANY (i.indkey)
                       AND c.attname = v_map.column_name)
-      GROUP BY i.indexrelid, i.indpred, i.indrelid
+      GROUP BY i.indexrelid, pg_catalog.pg_get_expr(i.indpred, i.indrelid)
     LOOP
       SELECT coalesce(string_agg(format('k.%1$I IS NOT DISTINCT FROM m.%1$I', col), ' AND '), 'true')
         INTO v_match

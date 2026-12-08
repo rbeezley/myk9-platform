@@ -187,6 +187,15 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
     });
   }
 
+  // MYK9-2400: the sender's dogs, entries, payments, emails, tickets and errors in one panel,
+  // one tap from the ticket. Same subject rule as the access links: the ticket's sender.
+  addUnique(actions, {
+    id: 'person-summary',
+    label: ticket.ownerName ? `Open ${ticket.ownerName}'s summary` : 'Open sender summary',
+    description: 'Dogs, entries, payments, emails, tickets and errors.',
+    href: `/admin/users?userId=${encodeId(ticket.ownerPersonId ?? ticket.ownerId)}&panel=summary`,
+  });
+
   return {
     actions,
     nextChecks,

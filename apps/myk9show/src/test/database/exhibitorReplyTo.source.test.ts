@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 // MYK9-2802: the exhibitor senders that are bare Deno entry points (no handler to call from a
 // unit test) must read the show's secretary_email and pass it through the one shared helper.
@@ -18,7 +19,7 @@ describe('exhibitor emails set reply_to through secretaryReplyTo', () => {
   });
 
   it('the card-payment receipt from the Stripe webhook', () => {
-    const text = source('apps/myk9show/supabase/functions/stripe-webhook/index.ts');
+    const text = readStripeWebhookSource();
     expect(text).toContain("from '../_shared/secretaryReplyTo.ts'");
     expect(text).toContain('...secretaryReplyTo(');
     expect(text).toContain('show.secretary_email');

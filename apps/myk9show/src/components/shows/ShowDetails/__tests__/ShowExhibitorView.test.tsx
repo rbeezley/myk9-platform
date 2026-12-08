@@ -53,6 +53,10 @@ vi.mock('@/components/shows/tabs/ExhibitorDetailsTab', () => ({
 vi.mock('@/components/shows/tabs/MyEntriesTab', () => ({
   MyEntriesTab: () => <div data-testid="my-entries-tab">my entries</div>,
 }));
+vi.mock('../VolunteerOfferBar', async importOriginal => ({
+  ...(await importOriginal<typeof import('../VolunteerOfferBar')>()),
+  VolunteerOfferBar: () => <div data-testid="volunteer-offer-bar" />,
+}));
 vi.mock('@/components/results/ShowResultsTab', () => ({
   ShowResultsTab: () => <div data-testid="results-tab">results</div>,
 }));
@@ -277,5 +281,20 @@ describe('ShowExhibitorView', () => {
   it('has no Overview, Trials or Classes body any more', () => {
     renderView({ tabs: makeTabs({ activeTab: 'trials' }) });
     expect(screen.queryByTestId('details-tab')).toBeNull();
+  });
+});
+
+describe('ShowExhibitorView volunteer offer (MYK9-2331)', () => {
+  it('shows the volunteer button to an exhibitor who already has entries', () => {
+    renderView({
+      hasUserEntries: true,
+      show: { ...makeShow(), status: 'published' } as Show,
+    });
+    expect(screen.getByTestId('volunteer-offer-bar')).toBeInTheDocument();
+  });
+
+  it('hides it once the show is over', () => {
+    renderView({ show: { ...makeShow(), status: 'completed' } as Show });
+    expect(screen.queryByTestId('volunteer-offer-bar')).not.toBeInTheDocument();
   });
 });

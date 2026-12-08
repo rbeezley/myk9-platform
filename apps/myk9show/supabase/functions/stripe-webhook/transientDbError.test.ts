@@ -5,8 +5,6 @@
 // so the handler's branching is composed here from the same helpers and the
 // real request handler, and its wiring is pinned from the file text (the
 // convention of unfulfilledCharge.source.test.ts).
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   NO_ROW_CODE,
@@ -17,8 +15,9 @@ import {
   type DbError,
 } from './transientDbError';
 import { createWebhookRequestHandler } from './webhookHandler';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
-const source = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const source = readStripeWebhookSource();
 
 const transient: DbError = {
   message: 'canceling statement due to statement timeout',

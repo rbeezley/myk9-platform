@@ -18,6 +18,29 @@ vi.mock('@/hooks/queries/useJudgeAssignments', () => ({
   useJudgeAssignments: () => mockUseJudgeAssignments(),
 }));
 
+const mockHasSetupSheet = vi.hoisted(() => vi.fn(() => true));
+vi.mock('@/features/at-show/useShowHasSetupSheet', () => ({
+  useShowHasSetupSheet: () => mockHasSetupSheet(),
+}));
+
+vi.mock('@/hooks/queries/useShowOfficials', () => ({
+  useShowOfficials: () => ({
+    data: {
+      secretaries: [
+        {
+          personId: 'p1',
+          firstName: 'Sam',
+          lastName: 'Lee',
+          email: 'sam@example.com',
+          role: 'secretary',
+        },
+      ],
+      chairmen: [],
+      stewards: [],
+    },
+  }),
+}));
+
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: { id: 'user-1' },
@@ -66,6 +89,7 @@ const hookState = (overrides: Record<string, unknown> = {}) => ({
 describe('JudgeDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockHasSetupSheet.mockReturnValue(true);
   });
 
   it('shows a loading state while assignments are fetching', () => {
@@ -122,7 +146,7 @@ describe('JudgeDashboard', () => {
     render(<JudgeDashboard />);
 
     for (const action of screen.getAllByRole('button', {
-      name: /open ringside scoring|start judging|view results/i,
+      name: /open ringside scoring|^start judging|view results/i,
     })) {
       expect(action.className).toContain('min-h-11');
       expect(action.className).toContain('sm:min-h-12');
@@ -134,7 +158,7 @@ describe('JudgeDashboard', () => {
 
     const { user } = render(<JudgeDashboard />);
 
-    await user.click(screen.getByRole('button', { name: /start judging/i }));
+    await user.click(screen.getByRole('button', { name: /^start judging/i }));
 
     expect(mockNavigate).toHaveBeenCalledWith('/at-show/show-1/class/class-1');
   });
@@ -155,9 +179,8 @@ describe('JudgeDashboard', () => {
 
     render(<JudgeDashboard />);
 
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/entry totals unavailable/i).length).toBeGreaterThan(0);
-    expect(screen.queryByText('0 judged')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 of 0 entries scored/)).not.toBeInTheDocument();
   });
 
   it('labels the action Continue Judging for an in-progress class', () => {
@@ -167,7 +190,7 @@ describe('JudgeDashboard', () => {
 
     render(<JudgeDashboard />);
 
-    expect(screen.getByRole('button', { name: /continue judging/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^continue judging/i })).toBeInTheDocument();
   });
 
   it('links View Results on a completed class to the ringside entry list', async () => {
@@ -214,20 +237,20 @@ describe('JudgeDashboard', () => {
     // its pointer to Upcoming (the e2e check of this state moved to the seeded
     // show-day class, so it lives here now).
     expect(screen.getByRole('heading', { name: 'No Classes Today' })).toBeInTheDocument();
-    expect(screen.getByText(/Check the Upcoming tab for your next assignment/)).toBeInTheDocument();
+    expect(screen.getByText(/Your next assignment is under Upcoming/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: /upcoming/i }));
+    await user.click(screen.getByRole('button', { name: /^upcoming/i }));
 
     expect(screen.getByText('Future Container Class')).toBeInTheDocument();
     const expectedDate = new Date('2099-01-05T09:00:00').toLocaleDateString([], {
       month: 'short',
       day: 'numeric',
     });
-    expect(screen.getByText(expectedDate)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /start judging/i })).not.toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${expectedDate} · `))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^start judging/i })).not.toBeInTheDocument();
   });
 
-  it('labels the past tab "Past" and offers no Start Judging but an Open class action on a past not-started class', async () => {
+  it('labels the past section "Past" and offers no Start Judging but an Open class action on a past not-started class', async () => {
     mockUseJudgeAssignments.mockReturnValue(
       hookState({
         assignments: [
@@ -248,11 +271,11 @@ describe('JudgeDashboard', () => {
 
     const { user } = render(<JudgeDashboard />);
 
-    expect(screen.queryByRole('tab', { name: /completed/i })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: /past/i }));
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^past/i }));
 
     expect(screen.getByText('Container Novice A')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /start judging/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^start judging/i })).not.toBeInTheDocument();
 
     const auditCallsBefore = vi.mocked(auditService.log).mock.calls.length;
     await user.click(screen.getByRole('button', { name: /open class/i }));
@@ -278,8 +301,8 @@ describe('JudgeDashboard', () => {
 
     const { user } = render(<JudgeDashboard />);
 
-    await user.click(screen.getByRole('tab', { name: /past/i }));
-    await user.click(screen.getByRole('button', { name: /continue judging/i }));
+    await user.click(screen.getByRole('button', { name: /^past/i }));
+    await user.click(screen.getByRole('button', { name: /^continue judging/i }));
 
     expect(mockNavigate).toHaveBeenCalledWith('/at-show/show-1/class/class-past-ip');
   });
@@ -300,7 +323,7 @@ describe('JudgeDashboard', () => {
 
     const { user } = render(<JudgeDashboard />);
 
-    await user.click(screen.getByRole('tab', { name: /upcoming/i }));
+    await user.click(screen.getByRole('button', { name: /^upcoming/i }));
 
     expect(screen.queryByText(/12:00/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\d{1,2}:\d{2}/)).not.toBeInTheDocument();
@@ -317,7 +340,9 @@ describe('JudgeDashboard', () => {
 
     render(<JudgeDashboard />);
 
-    expect(screen.getByText('Your judging assignments')).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 class today · 1 completed · 10 of 10 entries scored/)
+    ).toBeInTheDocument();
     expect(screen.queryByText(/manage your judging/i)).not.toBeInTheDocument();
     expect(screen.queryByText('On schedule')).not.toBeInTheDocument();
   });
@@ -369,7 +394,7 @@ describe('JudgeDashboard', () => {
     expect(screen.getByText(`Fall Classic · Trial 2 · ${dateText}`)).toBeInTheDocument();
   });
 
-  it('prints the trial date once on tabs whose meta line already shows it', async () => {
+  it('prints the trial date once in sections whose meta line already shows it', async () => {
     mockUseJudgeAssignments.mockReturnValue(
       hookState({
         assignments: [
@@ -385,7 +410,7 @@ describe('JudgeDashboard', () => {
     );
 
     const { user } = render(<JudgeDashboard />);
-    await user.click(screen.getByRole('tab', { name: /upcoming/i }));
+    await user.click(screen.getByRole('button', { name: /^upcoming/i }));
 
     expect(screen.getByText('Future Show · Trial 2')).toBeInTheDocument();
     expect(screen.queryByText(/Future Show · Trial 2 · /)).not.toBeInTheDocument();
@@ -397,5 +422,108 @@ describe('JudgeDashboard', () => {
     render(<JudgeDashboard />);
 
     expect(screen.queryByText(/Trial/)).not.toBeInTheDocument();
+  });
+
+  it('has no stat tiles, tabs or gradient greeting (MYK9-2878)', () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('bg-clip-text');
+    expect(screen.queryByText('Completion Rate')).not.toBeInTheDocument();
+    expect(screen.queryByText('Total Entries')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('summarizes the day in one line under the greeting', () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({
+        assignments: [
+          makeAssignment({ id: 'a1', totalEntries: 1, completedEntries: 1, status: 'completed' }),
+          makeAssignment({ id: 'a2', classId: 'class-2', totalEntries: 1, completedEntries: 0 }),
+        ],
+      })
+    );
+
+    render(<JudgeDashboard />);
+
+    expect(
+      screen.getByText('2 classes today · 1 completed · 1 of 2 entries scored')
+    ).toBeInTheDocument();
+  });
+
+  it('starts with Today open and Upcoming and Past collapsed', () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByRole('button', { name: /^today/i })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /^upcoming/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(screen.getByRole('button', { name: /^past/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('links a today class to its setup sheet and marks the next class', () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByRole('link', { name: 'Setup sheet' })).toHaveAttribute(
+      'href',
+      '/at-show/show-1/setup-sheet'
+    );
+    expect(screen.getByText(/Next up/)).toBeInTheDocument();
+  });
+
+  it("shows the show secretary with a mailto link under today's classes, and no phone (MYK9-2879)", () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByTestId('judge-show-secretary')).toHaveTextContent('Show secretary: Sam Lee');
+    expect(screen.getByRole('link', { name: 'sam@example.com' })).toHaveAttribute(
+      'href',
+      'mailto:sam@example.com'
+    );
+  });
+
+  it('shows no secretary line when there are no classes today', () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.queryByTestId('judge-show-secretary')).not.toBeInTheDocument();
+  });
+
+  it('offers no Setup sheet link where the show has no setup sheet (ASCA)', () => {
+    mockHasSetupSheet.mockReturnValue(false);
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.queryByRole('link', { name: 'Setup sheet' })).not.toBeInTheDocument();
+  });
+
+  it('lists a class finished today under Today only, not again under Past', () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({
+        assignments: [
+          makeAssignment({ id: 'done-today', name: 'Done Today', status: 'completed' }),
+        ],
+      })
+    );
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getAllByText('Done Today')).toHaveLength(1);
+    expect(screen.getByTestId('judge-section-count-past')).toHaveTextContent('0 classes');
   });
 });

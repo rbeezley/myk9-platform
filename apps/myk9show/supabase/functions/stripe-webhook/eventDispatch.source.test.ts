@@ -5,11 +5,10 @@
 // entrypoint that WAS extracted and is exercised behaviorally). Grep this
 // file before changing the switch in index.ts — see
 // docs/reference/source-text-regression-tests convention (#624).
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
-const source = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const source = readStripeWebhookSource();
 
 function handleEventBody(): string {
   const start = source.indexOf('async function handleEvent(event: Stripe.Event) {');

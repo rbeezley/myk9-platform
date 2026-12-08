@@ -336,6 +336,7 @@ const launchCriticalSqlTests = [
   'myk9_2598_premium_included_on_test.sql',
   'myk9_2786_entry_is_finished_test.sql',
   'myk9_2333_volunteer_rows_same_show_test.sql',
+  'myk9_2331_volunteer_self_offer_test.sql',
   'myk9_2845_payout_run_record_test.sql',
   'myk9_2846_waitlisted_entry_status_test.sql',
   'schema_security_invariants_test.sql',

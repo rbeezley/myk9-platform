@@ -12,6 +12,7 @@ import type { User } from '@/types/user-types';
 import type { UserRole as UserRoleType } from '@/types/user-types';
 import type { AdminUser } from '@/hooks/queries/useUsersQuery';
 import type { UserFilter, UserSort } from './UserManagementPage.types';
+import { personDeleteDetail } from '@/features/delete';
 import { getLeadRole } from '@/components/admin/users/UserTable/utils';
 
 /** End of the day, so "created before Jul 3" includes everything on Jul 3. */
@@ -210,4 +211,15 @@ export function exportUsersCSV(filteredUsers: User[]): void {
   a.download = `users-export-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** The panel's "Delete person" option for the person on screen. */
+export function personDeleteOption(user: User, name: string) {
+  return {
+    kind: 'person' as const,
+    objectLabel: 'person',
+    targets: [
+      { id: user.id, name, detail: personDeleteDetail({ email: user.email, town: user.city }) },
+    ],
+  };
 }

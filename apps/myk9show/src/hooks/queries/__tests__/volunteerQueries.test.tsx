@@ -65,6 +65,7 @@ describe('volunteerQueries', () => {
               phone: null,
               notes: null,
               isAvailable: true,
+              selfOffered: false,
               showId: SHOW_ID,
               createdAt: '',
               updatedAt: '',

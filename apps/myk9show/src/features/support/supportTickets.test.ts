@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildTicketSubject, createSupportTicket, listSupportTickets } from './supportTickets';
+import {
+  buildTicketSubject,
+  createSupportTicket,
+  listSupportTickets,
+  updateSupportTicketQuestionTag,
+} from './supportTickets';
 
 const mockFrom = vi.hoisted(() => vi.fn());
 const mockRpc = vi.hoisted(() => vi.fn());
@@ -155,5 +160,29 @@ describe('support tickets', () => {
 
     expect(tickets).toHaveLength(1);
     expect(tickets[0]).not.toHaveProperty('ownerName');
+  });
+
+  it('tags a ticket with a bank question and stamps when, and clears both together', async () => {
+    const eq = vi.fn().mockResolvedValue({ error: null });
+    const update = vi.fn().mockReturnValue({ eq });
+    mockFrom.mockReturnValue({ update });
+
+    await updateSupportTicketQuestionTag('ticket-1', 'S-06');
+    expect(mockFrom).toHaveBeenCalledWith('support_tickets');
+    expect(update).toHaveBeenLastCalledWith({
+      question_tag: 'S-06',
+      question_tagged_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    });
+    expect(eq).toHaveBeenCalledWith('id', 'ticket-1');
+
+    await updateSupportTicketQuestionTag('ticket-1', null);
+    expect(update).toHaveBeenLastCalledWith({ question_tag: null, question_tagged_at: null });
+  });
+
+  it('refuses a tag that is not in the question bank', async () => {
+    await expect(updateSupportTicketQuestionTag('ticket-1', 'free text')).rejects.toThrow(
+      'Choose a question from the list.'
+    );
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 });

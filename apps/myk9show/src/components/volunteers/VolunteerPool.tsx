@@ -27,6 +27,7 @@ export function VolunteerPool({ volunteers, onAddClick, onEditClick }: Volunteer
         >
           {formatVolunteerDisplayName(vol.name)}
           {!vol.personId && <span className="text-muted-foreground">(walk-up)</span>}
+          {vol.selfOffered && <span className="text-muted-foreground">(offered)</span>}
         </button>
       ))}
 

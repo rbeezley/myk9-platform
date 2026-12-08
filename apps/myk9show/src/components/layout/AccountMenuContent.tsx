@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   CircleAlert,
   CircleCheck,
+  CircleHelp,
   ClipboardCheck,
   Code2,
   Info,
@@ -27,6 +28,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
+import { usePageGuideUrl } from '@/features/admin-help/hooks/usePageGuideUrl';
 import { useTheme } from '@/hooks/useTheme';
 import { helpUrl } from '@/lib/help';
 import { resetAllMockData } from '@/utils/debugUtils';
@@ -76,6 +78,7 @@ export function AccountMenuContent({
   const globalSync = useGlobalSyncStatus();
   const networkStatus = useNetworkStatus();
   const { toggle: toggleAskQ } = useAskQPanelStore();
+  const pageHelpUrl = usePageGuideUrl();
   const { theme, toggleTheme } = useTheme();
   // MYK9-2022: temporary, only for managers of a test club.
   const mockShowTest = useMockShowTestAccess();
@@ -193,6 +196,20 @@ export function AccountMenuContent({
         {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
       </DropdownMenuItem>
+      {pageHelpUrl && (
+        // The header's "?" is md+ only; this is the same link for phones (MYK9-2396).
+        <DropdownMenuItem asChild className="md:hidden">
+          <a
+            href={pageHelpUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center gap-2 cursor-pointer"
+          >
+            <CircleHelp className="h-4 w-4" />
+            Help for this page
+          </a>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem asChild>
         <a
           href={helpUrl()}

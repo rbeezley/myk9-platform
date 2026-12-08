@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
+import { render, renderHook, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
@@ -496,6 +497,8 @@ describe('TrialDetailsPage', () => {
       ).not.toBeInTheDocument();
       expect(screen.getByTestId('trial-details-main')).toBeInTheDocument();
       expect(screen.queryByTestId('show-page')).not.toBeInTheDocument();
+      // The read-only view it fell through to is the exhibitor view, so the header's ? says so.
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
     });
 
     it('keeps a viewer scoped to another club on the public view', () => {

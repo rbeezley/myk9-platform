@@ -6,6 +6,7 @@ import SupportInboxPage from '../SupportInboxPage';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
 const mockMutate = vi.fn();
+const mockTagMutate = vi.fn();
 const mockRefetch = vi.fn();
 
 const hookState = vi.hoisted(() => ({
@@ -26,6 +27,11 @@ vi.mock('@/features/support/useSupportTickets', () => ({
     isFetching: hookState.isFetching,
     error: hookState.error,
     refetch: mockRefetch,
+  }),
+  useUpdateSupportTicketQuestionTag: () => ({
+    mutate: mockTagMutate,
+    isPending: false,
+    error: null,
   }),
   useUpdateSupportTicketStatus: () => ({
     mutate: mockMutate,
@@ -279,6 +285,17 @@ describe('SupportInboxPage', () => {
     await user.click(screen.getByRole('button', { name: /^Resolved$/ }));
 
     expect(mockMutate).toHaveBeenCalledWith('resolved');
+  });
+
+  it('tags the selected ticket with one choice from the question bank (MYK9-2398)', async () => {
+    const { user } = render(<SupportInboxPage />, {
+      initialRoute: '/admin/support?status=all&ticketId=ticket-1',
+    });
+
+    await user.click(screen.getByRole('combobox', { name: 'Question' }));
+    await user.click(await screen.findByRole('option', { name: /^S-06:/ }));
+
+    expect(mockTagMutate).toHaveBeenCalledWith('S-06');
   });
 
   it('shows a diagnostics empty state and copy action when no direct route exists', () => {

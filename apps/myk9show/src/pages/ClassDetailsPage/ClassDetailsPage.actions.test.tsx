@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
 import { screen, within } from '@/test/utils/testUtils';
+import { useIsPageManagerView } from '@/features/admin-help/pageManagerView';
 import { render } from '@/test/utils/testUtils';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
@@ -212,6 +214,13 @@ describe('ClassDetailsPage detail-page header (MYK9-930)', () => {
     );
   });
 
+  it("tells the header's ? it is on the staff view", () => {
+    mountSecretaryClass();
+    renderClassDetailsPage();
+
+    expect(renderHook(() => useIsPageManagerView()).result.current).toBe(true);
+  });
+
   it('lets the hero own the h1, so the breadcrumb header renders no title', () => {
     mountSecretaryClass();
     renderClassDetailsPage();
@@ -378,6 +387,12 @@ describe('ClassDetailsPage header actions', () => {
       });
     });
 
+    it("keeps the header's ? on the exhibitor view", () => {
+      renderClassDetailsPage();
+
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
+    });
+
     it('hides Edit Class and Delete Class, and mounts neither panel', () => {
       renderClassDetailsPage();
 
@@ -440,6 +455,22 @@ describe('ClassDetailsPage header actions', () => {
 
       expect(usePageEditTargetStore.getState().target?.kind).toBe('class');
       expect(screen.getByTestId('class-edit-panel')).toHaveAttribute('data-delete-kind', 'class');
+      // They can manage, but the page shows the exhibitor view, so the header's ? follows the view.
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(false);
+    });
+
+    it("holds the header's ? on the staff view for a club admin with an operational role while the scope settles", () => {
+      mockClubAdmin('club-1');
+      mockManageScope({
+        status: 'resolving',
+        canManage: false,
+        canOperate: false,
+        hasOperationalStaffRole: true,
+      });
+
+      renderClassDetailsPage();
+
+      expect(renderHook(() => useIsPageManagerView()).result.current).toBe(true);
     });
 
     it('denies an admin of a different club', () => {

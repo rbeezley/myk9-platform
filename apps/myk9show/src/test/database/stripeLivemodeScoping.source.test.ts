@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 const checkoutSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-checkout/index.ts'),
@@ -18,10 +19,7 @@ const connectSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-connect-onboard/index.ts'),
   'utf8'
 );
-const webhookSource = readFileSync(
-  resolve(__dirname, '../../../supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const webhookSource = readStripeWebhookSource();
 const paymentLinkSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-payment-link/index.ts'),
   'utf8'

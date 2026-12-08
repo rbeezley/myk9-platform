@@ -21,7 +21,10 @@ vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'user-1', email: 'jane@example.com' } }),
+  useAuthContext: () => ({
+    user: { id: 'user-1', email: 'jane@example.com' },
+    hasRole: () => false,
+  }),
 }));
 vi.mock('@/hooks/useProfileForm', () => ({
   useCurrentUserPerson: () => ({ data: { profileImage: null } }),

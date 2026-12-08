@@ -685,6 +685,28 @@ export type Database = {
           },
         ]
       }
+      askq_unanswered_questions: {
+        Row: {
+          created_at: string
+          id: string
+          question: string
+          route: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          question: string
+          route?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question?: string
+          route?: string | null
+        }
+        Relationships: []
+      }
       calendar_feed_tokens: {
         Row: {
           created_at: string
@@ -10465,6 +10487,8 @@ export type Database = {
           id: string
           is_show_day_priority: boolean
           owner_id: string
+          question_tag: string | null
+          question_tagged_at: string | null
           show_id: string | null
           status: string
           subject: string
@@ -10477,6 +10501,8 @@ export type Database = {
           id?: string
           is_show_day_priority?: boolean
           owner_id: string
+          question_tag?: string | null
+          question_tagged_at?: string | null
           show_id?: string | null
           status?: string
           subject: string
@@ -10488,6 +10514,8 @@ export type Database = {
           id?: string
           is_show_day_priority?: boolean
           owner_id?: string
+          question_tag?: string | null
+          question_tagged_at?: string | null
           show_id?: string | null
           status?: string
           subject?: string
@@ -12097,6 +12125,7 @@ export type Database = {
           notes: string | null
           person_id: string | null
           phone: string | null
+          self_offered: boolean
           show_id: string | null
           updated_at: string | null
         }
@@ -12111,6 +12140,7 @@ export type Database = {
           notes?: string | null
           person_id?: string | null
           phone?: string | null
+          self_offered?: boolean
           show_id?: string | null
           updated_at?: string | null
         }
@@ -12124,6 +12154,7 @@ export type Database = {
           notes?: string | null
           person_id?: string | null
           phone?: string | null
+          self_offered?: boolean
           show_id?: string | null
           updated_at?: string | null
         }
@@ -15930,6 +15961,7 @@ export type Database = {
         Args: { p_waitlist_entry_id: string }
         Returns: string
       }
+      offer_to_volunteer: { Args: { p_show_id: string }; Returns: string }
       official_show_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       operator_page_recipients: {
         Args: Record<PropertyKey, never>
@@ -16352,6 +16384,10 @@ export type Database = {
         Returns: number
       }
       request_registry_deadline_reminders: {
+        Args: { p_base_url: string; p_secret: string }
+        Returns: undefined
+      }
+      request_support_question_digest: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined
       }
@@ -17160,6 +17196,7 @@ export type Database = {
           show_id: string
         }[]
       }
+      volunteer_offer_status: { Args: { p_show_id: string }; Returns: string }
       volunteer_show_id: { Args: { vol_id: string }; Returns: string }
       waitlist_class_trial_has_passed: {
         Args: { p_class_id: string }
@@ -17183,6 +17220,7 @@ export type Database = {
         Args: { p_reason: string; p_submission_id: string }
         Returns: undefined
       }
+      withdraw_volunteer_offer: { Args: { p_show_id: string }; Returns: boolean }
       withdraw_waitlist_offer_internal: {
         Args: { p_actor_auth_user_id: string; p_waitlist_entry_id: string }
         Returns: Json

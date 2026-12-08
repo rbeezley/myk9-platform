@@ -4,6 +4,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { toTrialDetailClass } from './trialDetailClassProjection';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { canManageShowSurface } from '@/utils/roleScopes';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useTrialDetailData } from '@/hooks/useTrialDetailData';
 import TrialDetailsMain from '@/components/trials/TrialDetailsMain';
@@ -79,6 +80,7 @@ const TrialDetailsPage: React.FC = () => {
     userWithRoles,
     clubId: parentShow?.clubId,
   });
+  usePublishPageManagerView(canManageTrial);
   // A staff-role holder whose show is still being READ looks like a non-manager (the club is
   // unknown), so hold the skeleton instead of flashing the public view before the redirect. Once
   // that read has settled without a show (errored, not found, offline), fall through to the

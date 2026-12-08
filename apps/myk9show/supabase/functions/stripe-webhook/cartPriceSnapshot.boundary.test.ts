@@ -19,6 +19,7 @@ import {
 } from '../_shared/cartPriceSnapshot';
 import { stampPlatformFeeRates } from '../_shared/platformFee';
 import { createWebhookRequestHandler } from './webhookHandler';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
 const RATES = { percent: 5, flatCents: 0, minCents: 0 };
 const SESSION_METADATA = {
@@ -127,7 +128,7 @@ describe('testing phase 2 at the boundary: fees and subtotal raised to $40 toget
 });
 
 describe('index.ts and stripe-checkout wiring (source-pinned)', () => {
-  const webhook = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+  const webhook = readStripeWebhookSource();
   const start = webhook.indexOf('async function handleEntryPaymentCompleted(');
   const body = webhook.slice(start, webhook.indexOf('\nasync function ', start + 1));
   const checkout = readFileSync(resolve(__dirname, '../stripe-checkout/index.ts'), 'utf8');

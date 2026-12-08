@@ -2,6 +2,8 @@
 
 Common customer questions, seeded from UX journey audit findings, payment walkthrough notes, and expected first-club interactions. Use this as the master list for building macros, KB articles, and investigation-cookbook recipes.
 
+**Tags and the weekly digest (MYK9-2398):** the Support Inbox tags a ticket with an id from this list (or "new question"), and the Monday digest counts them. The picker reads `supabase/functions/_shared/support/questionBank.ts`; a test fails when that file and this one differ, so change both together.
+
 **Column definitions:**
 
 - **Question** — written in the customer's own words, including phrases they actually say

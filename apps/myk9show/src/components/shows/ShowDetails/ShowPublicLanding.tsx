@@ -33,6 +33,7 @@ import {
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { PreviewExitBar } from './PreviewExitBar';
 import { AllShowsBar, useScrollToTopOnShow } from './ShowPublicLanding.frame';
+import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
@@ -261,6 +262,9 @@ export function ShowPublicLanding({
     <>
       {isManagerDraftPreview && <PreviewExitBar showId={show.id} />}
       {!isManagerDraftPreview && <AllShowsBar />}
+      {!isManagerDraftPreview && showTakesVolunteerOffers(show.status) && (
+        <VolunteerOfferBar showId={show.id} />
+      )}
       {styleEditorEnabled && (
         <PremiumStylePreviewControls
           committedStyle={committedStyle}

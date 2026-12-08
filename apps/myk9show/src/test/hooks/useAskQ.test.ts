@@ -69,7 +69,12 @@ describe('useAskQ', () => {
     });
 
     expect(askqService.sendAskQQuery).toHaveBeenCalledWith(
-      { message: 'What is max time?', showId: 'show-1', supportMode: true },
+      {
+        message: 'What is max time?',
+        showId: 'show-1',
+        supportMode: true,
+        route: window.location.pathname,
+      },
       expect.any(AbortSignal)
     );
   });
@@ -85,7 +90,7 @@ describe('useAskQ', () => {
     });
 
     expect(askqService.sendAskQQuery).toHaveBeenCalledWith(
-      { message: 'test question', supportMode: true },
+      { message: 'test question', supportMode: true, route: window.location.pathname },
       expect.any(AbortSignal)
     );
   });

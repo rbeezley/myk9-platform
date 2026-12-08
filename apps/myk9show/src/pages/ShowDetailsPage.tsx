@@ -15,6 +15,7 @@ import { useNavigationPerformance } from '@/hooks/useNavigationPerformance';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { isAccountSession, isPublicGuest } from '@/hooks/guestServerRead';
 import { useShowManageGate } from './ShowDetailsPage.viewer';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { showBreadcrumbs } from './ShowDetailsPage.breadcrumbs';
 import { useTrialStore } from '@/store/trialStore';
 import { resolveEntryClassInventory } from './ShowDetailsPage.entryInventory';
@@ -138,6 +139,7 @@ const ShowDetailsPage: React.FC = () => {
   );
 
   const canManageShow = useShowManageGate(actualCurrentShow?.clubId);
+  usePublishPageManagerView(canManageShow);
   const {
     data: secretaryEntries,
     isSuccess: secretaryEntriesLoaded,

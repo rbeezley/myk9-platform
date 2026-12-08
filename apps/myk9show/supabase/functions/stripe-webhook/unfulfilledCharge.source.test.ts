@@ -5,12 +5,11 @@
 // tested in _shared/unfulfilledChargeRefund.test.ts; this pins that every
 // paid-got-nothing exit of the cart path QUEUES, and that no alert the
 // webhook still raises tells an operator to refund outside the queue.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { instructsManualRefund } from '../_shared/refundAlertCopy';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
-const source = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const source = readStripeWebhookSource();
 
 /** The argument text of every call to `name(`, matched by parenthesis depth. */
 function callArgs(name: string): string[] {

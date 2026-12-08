@@ -192,11 +192,21 @@ describe('late responses after a cancelled sync delete nothing (MYK9-1624)', () 
 // USER-initiated delete (never blocked by a pass) or sits inside a SyncCacheWriter
 // `guarded` call. A new sync-path delete that skips the writer changes a count
 // here and fails; route it through `cache`, or declare it with its reason.
-const sources = import.meta.glob('../Replicated*Table.ts', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+// The tables, and the layer files ReplicatedEntriesTable and ReplicatedClassesTable are split
+// into (MYK9-2423), so a delete moved into a layer stays counted.
+const sources = import.meta.glob(
+  [
+    '../Replicated*Table.ts',
+    '../ReplicatedEntriesTable.*.ts',
+    '../ReplicatedClassesSync.ts',
+    '!../*.test.ts',
+  ],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }
+) as Record<string, string>;
 
 const DECLARED_RAW_DELETES: Record<string, Record<string, number>> = {
   // confirmDeleted (user: a queued DELETE the server confirmed) + the guarded run().
@@ -205,8 +215,10 @@ const DECLARED_RAW_DELETES: Record<string, Record<string, number>> = {
     'pruneRegistrationsMissingFromServer(': 1,
     'this.delete(': 1,
   },
-  // moves, withdrawals and undo: user mutations.
-  'ReplicatedEntriesTable.ts': { 'this.delete(': 3 },
+  // moves, withdrawals and undo: user mutations (the pair refresh and a confirmed server
+  // deletion in the base layer, the reverse move-up in the table).
+  'ReplicatedEntriesTable.base.ts': { 'this.delete(': 2 },
+  'ReplicatedEntriesTable.ts': { 'this.delete(': 1 },
   'ReplicatedJudgeAssignmentsTable.ts': { 'this.delete(': 1 },
 };
 const RAW_SINKS = [

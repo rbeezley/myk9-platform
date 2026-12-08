@@ -17,6 +17,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   announcement_reads: 'SELECT',
   announcements: 'SELECT',
   armbands: 'SELECT,INSERT,UPDATE,DELETE',
+  askq_unanswered_questions: '',
   // SELECT only, deliberately: the webcal URL is the credential, so every write
   // goes through the SECURITY DEFINER RPCs (20260816130000). Widening this to
   // INSERT/UPDATE would reopen the token-choosing and existence-oracle holes

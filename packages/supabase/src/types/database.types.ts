@@ -15995,6 +15995,10 @@ export type Database = {
         Args: { p_person_id: string; p_show_id: string }
         Returns: string[]
       }
+      person_merge_preview: {
+        Args: { p_kept_person_id: string; p_merged_person_id: string }
+        Returns: Json
+      }
       promote_waitlist_entry: {
         Args: { p_deadline_hours?: number; p_waitlist_entry_id: string }
         Returns: string

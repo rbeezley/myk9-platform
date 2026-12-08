@@ -94,7 +94,8 @@ export type ActionIconName =
   | 'volunteers'
   | 'lunch'
   | 'notes'
-  | 'incident';
+  | 'incident'
+  | 'merge';
 
 /**
  * One more thing a detail page lets this viewer do to its object, beyond Edit: Change Photo,

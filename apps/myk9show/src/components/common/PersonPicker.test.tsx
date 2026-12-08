@@ -37,6 +37,18 @@ afterEach(() => {
 });
 
 describe('PersonPicker (MYK9-2647)', () => {
+  it('never offers the excluded person (MYK9-2884: the record being merged into)', async () => {
+    seedPeople([person('1', 'Jane', 'Smith'), person('2', 'Jane', 'Smithers')]);
+    const { user } = render(<PersonPicker id="other" value="" onChange={vi.fn()} excludeId="1" />);
+
+    await user.type(screen.getByRole('combobox'), 'jane');
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual([
+      expect.stringContaining('Smithers, Jane'),
+    ]);
+  });
+
   it('narrows the list as part of a first or last name is typed, shown as Last, First', async () => {
     seedPeople([
       person('1', 'Ann', 'Carter', { email: 'ann@example.com' }),

@@ -276,6 +276,13 @@ turning it on.
 2. **Preview (read-only).** A database function that returns counts, dedupes and blocks for a pair,
    and the **Merge with another person…** sheet on the admin person page, with the Merge button
    disabled. Lets the owner look at real duplicates before anything writes.
+   _Built (MYK9-2884):_ `public.person_merge_preview` (site admins only) reads the column map for
+   its counts and collisions (primary keys included), and `private.person_merge_blocks` holds the
+   blocks so phase 3 re-checks the same list in its transaction. "Running today or tomorrow" is
+   read with a day of slack each side (any US time zone). The same dog twice in one class needs
+   no block: `entries_dog_class_unique_idx` already forbids it. Payouts and financial reports
+   total by entry, cart and show, never by person, so re-pointing a person moves no money
+   between shows or clubs. The sheet lives in `src/features/personMerge/`.
 3. **Merge.** The merge database function, the `admin-merge-people` edge function (site admin,
    step-up, sign-in ban, session sign-out), exhibitor profiles, the audit lines, and the email [D3].
    Built behind the off setting; tested on staging only.

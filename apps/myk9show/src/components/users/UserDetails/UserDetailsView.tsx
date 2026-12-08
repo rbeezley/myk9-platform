@@ -40,6 +40,7 @@ import { useSignInActions } from './useSignInActions';
 import { signInStatusRows } from './signInStatusRows';
 import { usePersonSignInStatus } from '@/hooks/queries/usePersonSignInStatus';
 import { usePageEditAction } from '@/features/actions/pageEditTarget';
+import { useMergePersonAction } from '@/features/personMerge/useMergePersonAction';
 import '@/styles/myk9-user-details.css';
 import '@/styles/myk9-show-details.css';
 
@@ -117,6 +118,12 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
     isSiteAdmin: canInvite,
     query: signInStatus,
   });
+  const merge = useMergePersonAction({
+    personId: person.id,
+    isSiteAdmin: canInvite,
+    isRemoved,
+    isCurrentUser,
+  });
 
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -160,6 +167,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
                 },
               ]
             : []),
+          ...merge.actions,
         ],
   });
   const [isQualificationsPanelOpen, setIsQualificationsPanelOpen] = useState(false);
@@ -482,6 +490,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
           isUpdating={updateUserMutation.isPending}
         />
       )}
+      {merge.sheet}
     </>
   );
 };

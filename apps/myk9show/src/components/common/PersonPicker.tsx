@@ -30,6 +30,10 @@ interface PersonPickerProps {
   disabled?: boolean;
   /** Passed through to the control (aria-invalid and the like). */
   controlProps?: Partial<FormFieldInputProps>;
+  /** A person never offered, such as the record being merged into (MYK9-2884). */
+  excludeId?: string;
+  /** What the chosen person is, for the Change button's name. Defaults to "owner". */
+  noun?: string;
 }
 
 export function PersonPicker({
@@ -39,6 +43,8 @@ export function PersonPicker({
   placeholder = 'Search by name, email or phone',
   disabled = false,
   controlProps,
+  excludeId,
+  noun = 'owner',
 }: PersonPickerProps) {
   const localPeople = useUserStore(state => state.people);
   const directoryIncomplete = useUserStore(state => state.directoryIncomplete);
@@ -49,7 +55,14 @@ export function PersonPicker({
   const [picked, setPicked] = useState<User | null>(null);
 
   const found = usePersonSearch(search, localPeople, directoryIncomplete);
-  const picker = useMemo(() => filterPeoplePicker(search, found.people), [search, found.people]);
+  const picker = useMemo(
+    () =>
+      filterPeoplePicker(
+        search,
+        excludeId ? found.people.filter(p => p.id !== excludeId) : found.people
+      ),
+    [search, found.people, excludeId]
+  );
 
   const selected =
     (value && (localPeople.find(p => p.id === value) ?? (picked?.id === value ? picked : null))) ||
@@ -69,7 +82,7 @@ export function PersonPicker({
         <UserIcon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="font-medium">
-            {selected ? formatPersonLastFirst(selected) : 'Selected owner'}
+            {selected ? formatPersonLastFirst(selected) : `Selected ${noun}`}
           </div>
           {selected?.email && <div className="text-xs text-muted-foreground">{selected.email}</div>}
         </div>
@@ -80,7 +93,7 @@ export function PersonPicker({
           variant="outline"
           className="min-h-11"
           disabled={disabled}
-          aria-label="Change owner"
+          aria-label={`Change ${noun}`}
           onClick={() => setChanging(true)}
           {...controlProps}
         >

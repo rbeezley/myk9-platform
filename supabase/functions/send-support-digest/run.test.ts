@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { isSendTime, MISS_RETENTION_DAYS, runSupportDigest, type RunDeps } from './run.ts';
+import {
+  isSendTime,
+  MISS_RETENTION_DAYS,
+  previousDigestStart,
+  runSupportDigest,
+  type RunDeps,
+} from './run.ts';
 
 // 2026-12-07 is a Monday. Central is UTC-6 in December, so 14:00Z is 8 AM.
 const MONDAY_8AM = new Date('2026-12-07T14:00:00Z');
@@ -26,6 +32,23 @@ describe('isSendTime', () => {
     expect(isSendTime(new Date('2026-07-06T13:00:00Z'))).toBe(true);
     expect(isSendTime(new Date('2026-07-06T14:00:00Z'))).toBe(false);
     expect(isSendTime(new Date('2026-12-08T14:00:00Z'))).toBe(false);
+  });
+});
+
+describe('previousDigestStart', () => {
+  it('is 8 AM Central the Monday before, across both daylight-saving changes', () => {
+    // Plain week in standard time.
+    expect(previousDigestStart(new Date('2026-12-07T14:00:00Z'))).toEqual(
+      new Date('2026-11-30T14:00:00Z')
+    );
+    // Fall back (Nov 1 2026): last Monday was still CDT, so the window is 169 hours.
+    expect(previousDigestStart(new Date('2026-11-02T14:00:00Z'))).toEqual(
+      new Date('2026-10-26T13:00:00Z')
+    );
+    // Spring forward (Mar 8 2027): last Monday was CST, so the window is 167 hours.
+    expect(previousDigestStart(new Date('2027-03-15T13:00:00Z'))).toEqual(
+      new Date('2027-03-08T14:00:00Z')
+    );
   });
 });
 

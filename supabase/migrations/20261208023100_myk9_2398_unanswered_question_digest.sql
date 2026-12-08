@@ -24,6 +24,36 @@ alter table public.support_tickets
   add constraint support_tickets_question_tag_check
   check (question_tag is null or question_tag = 'new' or question_tag ~ '^[A-Z]{1,3}-[0-9]{2,3}$');
 
+-- The ticket owner may update their own ticket (status, replies), so RLS alone would let them set
+-- the tag. Only a site admin (or a server-side caller with no end user, such as service_role) may
+-- change either tag column.
+create or replace function public.support_tickets_guard_question_tag()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or (select public.is_site_admin()) then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.question_tag is not null or new.question_tagged_at is not null then
+      raise exception 'Only a site admin can tag a support ticket' using errcode = '42501';
+    end if;
+  elsif new.question_tag is distinct from old.question_tag
+    or new.question_tagged_at is distinct from old.question_tagged_at then
+    raise exception 'Only a site admin can tag a support ticket' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.support_tickets_guard_question_tag() from public, anon, authenticated;
+
+create trigger support_tickets_guard_question_tag
+  before insert or update on public.support_tickets
+  for each row execute function public.support_tickets_guard_question_tag();
+
 comment on column public.support_tickets.question_tag is
   'MYK9-2398: the question-bank id (docs/support/question-bank.md) this ticket is an instance of, or ''new'' when the bank has no entry yet. Set by a site admin in the Support Inbox.';
 

@@ -12,7 +12,6 @@ import { sendTrialPacketEmail } from '../_shared/trialPacket/email.ts';
 import { getSiteAdminRecipients } from '../push-trigger-support-message/recipients.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** AskQ misses are kept this long, then deleted by the run that follows. */
 export const MISS_RETENTION_DAYS = 90;
 const SEND_TIMEZONE = 'America/Chicago';
@@ -66,10 +65,30 @@ export function isSendTime(now: Date): boolean {
   return weekday === 'Mon' && hour === 8;
 }
 
+/**
+ * 8 AM Central on the Monday a week before `sendTime`. Subtracting 168 hours would be off by an
+ * hour across a daylight-saving change (a gap in the fall, an overlap in the spring).
+ */
+export function previousDigestStart(sendTime: Date): Date {
+  const [year, month, day] = chicagoParts(sendTime).date.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const targetDate = new Date(Date.UTC(year, month - 1, day - 7)).toISOString().slice(0, 10);
+  // 8 AM Central is 13:00 or 14:00 UTC; take the one that reads 8 AM Central on that date.
+  for (const utcHour of [13, 14]) {
+    const candidate = new Date(`${targetDate}T${String(utcHour).padStart(2, '0')}:00:00Z`);
+    const parts = chicagoParts(candidate);
+    if (parts.date === targetDate && parts.hour === 8) return candidate;
+  }
+  throw new Error(`No 8 AM Central instant on ${targetDate}`);
+}
+
 export async function runSupportDigest(deps: RunDeps): Promise<RunSummary> {
   if (!isSendTime(deps.now)) return { status: 'skipped', reason: 'not_monday_8am_central' };
 
-  const since = new Date(deps.now.getTime() - WEEK_MS);
+  const since = previousDigestStart(deps.now);
   const [tickets, misses] = await Promise.all([
     deps.loadTickets(since, deps.now),
     deps.loadMisses(since, deps.now),

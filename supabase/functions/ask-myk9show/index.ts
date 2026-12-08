@@ -283,11 +283,14 @@ Deno.serve(async (req: Request) => {
     // MYK9-2398: a question the guides refused feeds the weekly digest. Question text and route
     // only, no user or show. Best effort: it must never fail or slow the answer.
     if (answered.guideRefusal) {
-      await Promise.resolve(
-        serviceClient
+      try {
+        const { error: missError } = await serviceClient
           .from('askq_unanswered_questions')
-          .insert(buildUnansweredQuestionRow(message, body.route))
-      ).catch(error => console.error('askq unanswered question not recorded', error));
+          .insert(buildUnansweredQuestionRow(message, body.route));
+        if (missError) console.error('askq unanswered question not recorded', missError.message);
+      } catch (error) {
+        console.error('askq unanswered question not recorded', error);
+      }
     }
 
     if (supportAnswerEscalation) {

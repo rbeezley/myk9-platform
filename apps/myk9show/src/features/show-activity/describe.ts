@@ -92,9 +92,14 @@ export function describeActivity(row: ShowActivityRow): string {
     case 'payment': {
       const amount = typeof d.amount === 'number' ? d.amount : Number(d.amount);
       const money = Number.isFinite(amount) ? `$${Math.abs(amount).toFixed(2)}` : 'An amount';
-      const refund = str(d.payment_kind) === 'refund' || amount < 0;
+      const paymentKind = str(d.payment_kind);
       const method = str(d.method);
       const who = row.dogName ? ` for ${row.dogName}` : '';
+      // A reset to Payment Due writes a reversal of either sign: it undoes a record, it moves no cash.
+      if (paymentKind === 'reversal') {
+        return `${money} ${method ? `${method} ` : ''}payment record reversed${who}`;
+      }
+      const refund = paymentKind === 'refund' || amount < 0;
       return `${money} ${refund ? 'refunded' : 'received'}${method ? ` by ${method}` : ''}${who}`;
     }
     case 'incident': {

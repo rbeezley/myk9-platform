@@ -55,6 +55,16 @@ describe('describeActivity', () => {
     ).toBe('$25.00 received by check for Willow');
   });
 
+  it('describes a reversal as a corrected record, not a refund or a receipt', () => {
+    for (const amount of [-25, 25]) {
+      expect(
+        describeActivity(
+          row({ kind: 'payment', detail: { payment_kind: 'reversal', amount, method: 'cash' } })
+        )
+      ).toBe('$25.00 cash payment record reversed');
+    }
+  });
+
   it('describes registry sends, releases, sign-offs, close and reopen', () => {
     expect(describeActivity(row({ kind: 'registry_sent', detail: { organization: 'AKC' } }))).toBe(
       'Results file sent to AKC'

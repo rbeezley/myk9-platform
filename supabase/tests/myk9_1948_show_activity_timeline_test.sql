@@ -14,10 +14,12 @@
 
 begin;
 
-insert into auth.users (id, aud, role)
-values ('00000000-0000-0000-0000-000001948101', 'authenticated', 'authenticated');
+insert into auth.users (id, aud, role) values
+  ('00000000-0000-0000-0000-000001948101', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000001948103', 'authenticated', 'authenticated');
 -- A trigger gives a new auth user a person row; the fixture names its own below.
-delete from public.people where auth_user_id = '00000000-0000-0000-0000-000001948101';
+delete from public.people
+ where auth_user_id in ('00000000-0000-0000-0000-000001948101', '00000000-0000-0000-0000-000001948103');
 
 insert into public.people (id, first_name, last_name, auth_user_id) values
   ('00000000-0000-0000-0000-000001948011', 'Mgr', 'Admin', '00000000-0000-0000-0000-000001948101'),
@@ -70,7 +72,9 @@ values ('00000000-0000-0000-0000-000001948041', '00000000-0000-0000-0000-0000019
         'Mgr Admin', 'manager', '2026-12-01T16:30:00Z');
 insert into public.result_submissions (id, organization, show_id, sport_type, status, submitted_at, submitted_by)
 values ('00000000-0000-0000-0000-000001948071', 'AKC', '00000000-0000-0000-0000-000001948021',
-        'scent_work', 'submitted', '2026-12-01T19:00:00Z', '00000000-0000-0000-0000-000001948011');
+        'scent_work', 'submitted', '2026-12-01T19:00:00Z', '00000000-0000-0000-0000-000001948011'),
+       ('00000000-0000-0000-0000-000001948072', 'AKC', '00000000-0000-0000-0000-000001948021',
+        'scent_work', 'failed', '2026-12-01T19:30:00Z', '00000000-0000-0000-0000-000001948011');
 insert into public.show_payments (show_id, entry_id, kind, amount, method, received_on, recorded_by, created_at)
 values ('00000000-0000-0000-0000-000001948021', '00000000-0000-0000-0000-000001948041',
         'payment', 25, 'cash', '2026-12-01', '00000000-0000-0000-0000-000001948101', '2026-12-01T15:00:00Z');

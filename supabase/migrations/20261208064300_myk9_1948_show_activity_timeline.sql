@@ -17,15 +17,16 @@
 -- SECURITY DEFINER. Exhibitors, judges and anon get nothing: it names exhibitors and money.
 -- Actor names: auth uids (classes, show_payments) resolve through people.auth_user_id;
 -- people.id (status history, result_submissions) resolve directly. Never people.id = auth.uid().
--- Newest first, capped at p_limit rows (default 3000, max 10000) so a score-heavy show cannot
--- return an unbounded set. The caller can see it was capped when it receives p_limit rows.
+-- Newest first, capped at p_limit rows (default 1000, max 10000) so a score-heavy show cannot
+-- return an unbounded set. The default matches PostgREST's max_rows (1000), which would cut a
+-- longer answer silently; the caller knows it was capped when it receives p_limit rows.
 -- Times stay timestamptz; the app renders them in the show's time zone.
 -- Online-only look-back: not replicated.
 -- =============================================================================
 
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.show_activity_timeline(p_show_id uuid, p_limit integer DEFAULT 3000)
+CREATE OR REPLACE FUNCTION public.show_activity_timeline(p_show_id uuid, p_limit integer DEFAULT 1000)
 RETURNS TABLE (
   occurred_at timestamptz,
   kind text,
@@ -44,7 +45,7 @@ SET search_path = ''
 AS $$
 #variable_conflict use_column
 DECLARE
-  v_limit integer := least(greatest(coalesce(p_limit, 3000), 1), 10000);
+  v_limit integer := least(greatest(coalesce(p_limit, 1000), 1), 10000);
 BEGIN
   IF p_show_id IS NULL OR NOT (SELECT public.can_manage_show(p_show_id)) THEN
     RAISE EXCEPTION 'not allowed to read this show''s activity' USING ERRCODE = '42501';
@@ -114,7 +115,7 @@ BEGIN
              jsonb_build_object('organization', s.organization, 'status', s.status)
         FROM public.result_submissions s
         LEFT JOIN public.people sp ON sp.id = s.submitted_by
-       WHERE s.show_id = p_show_id
+       WHERE s.show_id = p_show_id AND s.status IN ('sent', 'submitted')
 
       UNION ALL
       -- ... and taken back.

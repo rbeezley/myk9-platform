@@ -27,5 +27,5 @@ export interface ShowActivityRow {
   detail: Record<string, unknown>;
 }
 
-/** How many lines the server returns at most; a result this long may be cut off. */
-export const SHOW_ACTIVITY_LIMIT = 3000;
+/** How many lines the server returns at most (PostgREST's max_rows); a result this long may be cut off. */
+export const SHOW_ACTIVITY_LIMIT = 1000;

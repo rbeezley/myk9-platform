@@ -1,7 +1,6 @@
 import { render, screen, within } from '@/test/utils/testUtils';
-import { ShowActivityReport } from '../ShowActivityReport';
-import type { ReportProps } from '@/lib/reports/types';
-import type { ShowActivityRow } from '@/features/show-activity/types';
+import { ShowActivityReport, type ShowActivityReportProps } from './ShowActivityReport';
+import type { ShowActivityRow } from './types';
 
 const rows: ShowActivityRow[] = [
   {
@@ -28,12 +27,11 @@ const rows: ShowActivityRow[] = [
   },
 ];
 
-const baseProps: ReportProps = {
+const baseProps: ShowActivityReportProps = {
   showId: 's1',
   showName: 'Winter Scent Trial',
-  sortOrder: 'all',
-  entries: [],
-  showActivity: { data: rows, isLoading: false, isError: false, timeZone: 'America/Chicago' },
+  filter: 'all',
+  showActivity: { data: rows, isError: false, timeZone: 'America/Chicago' },
 };
 
 describe('ShowActivityReport (MYK9-1948)', () => {
@@ -47,8 +45,8 @@ describe('ShowActivityReport (MYK9-1948)', () => {
     expect(within(screen.getAllByRole('row')[1]!).getByText('Richard Beezley')).toBeInTheDocument();
   });
 
-  it('applies the kind filter from sortOrder', () => {
-    render(<ShowActivityReport {...baseProps} sortOrder="money" />);
+  it('applies the kind filter', () => {
+    render(<ShowActivityReport {...baseProps} filter="money" />);
     expect(screen.getByText(/Nothing has been recorded/)).toBeInTheDocument();
   });
 
@@ -56,7 +54,7 @@ describe('ShowActivityReport (MYK9-1948)', () => {
     render(
       <ShowActivityReport
         {...baseProps}
-        showActivity={{ data: [], isLoading: false, isError: true, timeZone: 'UTC' }}
+        showActivity={{ data: [], isError: true, timeZone: 'UTC' }}
       />
     );
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t load/);

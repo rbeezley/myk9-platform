@@ -11,7 +11,6 @@ import type { DogRegistrationLike, MappedDogRegistrationLike } from '@/features/
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import type { RegistryId } from '@/features/registries';
-import type { ShowActivityRow } from '@/features/show-activity/types';
 import type { ProjectedEntryHandler } from '@/services/database/entries/entryHandlerProjection';
 
 export const REPORT_ENTRY_SOURCE = {
@@ -319,8 +318,6 @@ export interface ReportProps {
   entryFormData?: ReportEntryFormData;
   judgeSupplies?: ReportAsyncData<unknown[]>;
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
-  /** MYK9-1948: the Show activity timeline's lines and the show's time zone, resolved by the host. */
-  showActivity?: ReportAsyncData<ShowActivityRow[]> & { timeZone: string };
   /** Hospitality plan days (MYK9-1695), resolved by the host. */
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   /**
@@ -400,8 +397,6 @@ export interface ReportDefinition {
   defaultSort: string;
   component: React.ComponentType<ReportProps>;
   enabled: boolean;
-  /** The Sort dropdown's label when the options are not a sort (Show activity: "Show"). */
-  sortLabel?: string;
   /**
    * Registry-specific forms are only useful for trials sanctioned by this
    * registry. Generic reports omit this field and remain available everywhere.

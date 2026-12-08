@@ -40,8 +40,6 @@ export const REPORT_WHY: Record<string, string> = {
   'breed-entry-counts': 'Entries counted by breed.',
   'judge-entry-counts': 'Entries counted by judge.',
   'waitlist-report': 'Who is on a waitlist.',
-  'show-activity':
-    'What happened on the show, newest first: entry changes, scores, results, payments, incidents and emails.',
   'steward-report': 'The steward’s report for the trial.',
   'result-labels': 'Result labels for a finished class.',
   'akc-judge-report': 'The AKC judge’s report for the trial.',

@@ -18,6 +18,8 @@ import {
   ShowAboutWithdrawal,
 } from '@/components/shows/about/ShowAboutFacts';
 import { ShowAboutAccessCodesLink } from '@/components/shows/about/ShowAboutAccessCodesLink';
+import { ShowActivitySection } from '@/features/show-activity/ShowActivitySection';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showManagementOutlet';
 
 /**
@@ -34,7 +36,7 @@ import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showMana
  * land here and scroll to the right card. The trade-off: off Details there is no publish shortcut.
  */
 export default function ShowAboutPage() {
-  const { show, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
+  const { show, trials, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
   const { hash, key } = useLocation();
   const anchor = publishAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
@@ -96,6 +98,13 @@ export default function ShowAboutPage() {
       <AboutThisShowCard show={show} judges={judges} />
       {canManageShow && (
         <ShowAboutAccessCodesLink showId={show.id} usesDeviceScoring={liveShow.usesDeviceScoring} />
+      )}
+      {canManageShow && (
+        <ShowActivitySection
+          showId={show.id}
+          showName={show.name}
+          timeZone={getEntryWindowTimezone(trials)}
+        />
       )}
       <Link
         to={`/secretary/messages?showId=${show.id}&view=email`}

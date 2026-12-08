@@ -51,8 +51,6 @@ import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
-import { getShowActivity } from '@/features/show-activity/api';
-import type { ShowActivityRow } from '@/features/show-activity/types';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 import type { ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
 
@@ -64,9 +62,6 @@ export const JUDGE_SUPPLY_REPORT_IDS = new Set(['judge-supply-checklist']);
 
 /** Report ids whose component needs waitlist rows passed in. */
 export const WAITLIST_REPORT_IDS = new Set(['waitlist-report']);
-
-/** Report ids whose component needs the show's activity lines passed in (MYK9-1948). */
-export const SHOW_ACTIVITY_REPORT_IDS = new Set(['show-activity']);
 
 /** Report ids whose component needs the Hospitality plan days passed in (MYK9-1695). */
 export const HOSPITALITY_REPORT_IDS = new Set(['hospitality-plan']);
@@ -88,15 +83,12 @@ export interface HostedReportDataOptions {
   trials?: readonly HospitalityTrialRef[] | undefined;
   /** The report's own entry rows; a change re-reads the Financial Report's money (MYK9-2710). */
   sourceEntries?: unknown;
-  /** The show's IANA time zone; the Show activity report prints its times in it (MYK9-1948). */
-  timeZone?: string;
 }
 
 export interface HostedReportData {
   entryFormData?: ReportEntryFormData;
   judgeSupplies?: ReportAsyncData<unknown[]>;
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
-  showActivity?: ReportAsyncData<ShowActivityRow[]> & { timeZone: string };
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   formMoney?: ReportAsyncData<FormMoneyRead>;
   officials?: TrialOfficials;
@@ -122,7 +114,6 @@ export function useHostedReportData({
   classIds,
   trials,
   sourceEntries,
-  timeZone,
 }: HostedReportDataOptions): HostedReportData {
   const queryClient = useQueryClient();
   const needsEntryForm = ENTRY_FORM_REPORT_IDS.has(reportType) && Boolean(showId);
@@ -162,18 +153,6 @@ export function useHostedReportData({
 
   const waitlistQuery = useWaitlistReportQuery(showId, classIds, needsWaitlist);
 
-  // MYK9-1948: an online-only look-back (the default 'online' network mode): offline it pauses,
-  // and a paused read with no rows is `unavailable`. Never a cached answer: it is a record.
-  const needsActivity = SHOW_ACTIVITY_REPORT_IDS.has(reportType) && Boolean(showId);
-  const activityQuery = useQuery({
-    queryKey: queryKeys.showActivityTimeline(showId ?? ''),
-    queryFn: () => getShowActivity(showId as string),
-    enabled: needsActivity,
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
-  });
-
   const needsHospitality = HOSPITALITY_REPORT_IDS.has(reportType) && Boolean(showId);
   const hospitalityQuery = useHospitalityPlan(showId, trials ?? [], needsHospitality);
 
@@ -203,7 +182,6 @@ export function useHostedReportData({
         ]
       : []),
     ...(needsWaitlist ? [readinessOf(waitlistQuery)] : []),
-    ...(needsActivity ? [readinessOf(activityQuery)] : []),
     ...(needsHospitality ? [hospitalityQuery.readiness] : []),
     ...formMoneyRead.readiness,
     // MYK9-1386: a failed or offline officials read prints the form's blank
@@ -260,22 +238,6 @@ export function useHostedReportData({
     [needsWaitlist, waitlistRows, waitlistLoading, waitlistError]
   );
 
-  const { data: activityRows, isLoading: activityLoading, isError: activityError } = activityQuery;
-  const showActivity = useMemo<
-    (ReportAsyncData<ShowActivityRow[]> & { timeZone: string }) | undefined
-  >(
-    () =>
-      needsActivity
-        ? {
-            data: activityRows ?? [],
-            isLoading: activityLoading,
-            isError: activityError,
-            timeZone: timeZone ?? 'UTC',
-          }
-        : undefined,
-    [needsActivity, activityRows, activityLoading, activityError, timeZone]
-  );
-
   const { days: hospitalityDays, isLoading: hospitalityLoading } = hospitalityQuery;
   const { isError: hospitalityError } = hospitalityQuery;
   const hospitalityPlan = useMemo<ReportAsyncData<HospitalityPlanDay[]> | undefined>(
@@ -291,7 +253,6 @@ export function useHostedReportData({
     ...formMoneyRead.hosted,
     ...(judgeSupplies ? { judgeSupplies } : {}),
     ...(waitlist ? { waitlist } : {}),
-    ...(showActivity ? { showActivity } : {}),
     ...(hospitalityPlan ? { hospitalityPlan } : {}),
     ...(needsOfficials && officialsQuery.data ? { officials: officialsQuery.data } : {}),
     hostedState,
@@ -306,7 +267,6 @@ export function useHostedReportData({
       if (needsOfficials) void officialsQuery.refetch();
       if (needsHospitality) hospitalityQuery.refetch();
       formMoneyRead.refetch();
-      if (needsActivity) void activityQuery.refetch();
       if (needsWaitlist) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.showWaitlistReport(showId ?? ''),

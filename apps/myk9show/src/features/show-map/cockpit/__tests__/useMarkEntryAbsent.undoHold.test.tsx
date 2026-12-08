@@ -109,6 +109,9 @@ describe('Mark absent Undo held while a score is queued (MYK9-2773)', () => {
     // the Toaster unmounts. Left to run, it fires after this file's jsdom is gone and React reads
     // `window` ("window is not defined", attributed to the last file the worker ran). Let it
     // finish while the page still exists.
+    // Sonner starts the dismissal on an animation frame, and an async `act` holds the resulting
+    // update back until it resolves, so flush the dismissal first and only then wait out removal.
+    await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))));
     await act(() => new Promise(resolve => setTimeout(resolve, SONNER_REMOVAL_MS + 100)));
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();

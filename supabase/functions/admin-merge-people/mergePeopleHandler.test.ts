@@ -58,7 +58,7 @@ function makeSupabase(opts: Opts = {}) {
 }
 
 function makeDeps(ok = true) {
-  const sendEmail = vi.fn(
+  const sendEmail = vi.fn<MergeDeps['sendEmail']>(
     async () => new Response(JSON.stringify({ id: 'resend-1' }), { status: ok ? 200 : 500 })
   );
   const deps: MergeDeps = {

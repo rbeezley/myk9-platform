@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { UndoMergeSheet } from './UndoMergeSheet';
-import { leftInPlaceLine } from './undoMergeLines';
+import { addedSinceLine, leftInPlaceLine } from './undoMergeLines';
 import type { UndoMergeResult } from './useUndoMerge';
 
 const mutate = vi.hoisted(() => vi.fn());
@@ -37,6 +37,17 @@ describe('UndoMergeSheet', () => {
           column: 'owner_id',
           action: 'move',
           note: 'the row was changed since the merge',
+          rowId: { id: 'd1' },
+          label: 'Bolty',
+        },
+      ],
+      addedSince: [
+        {
+          table: 'dogs',
+          column: 'owner_id',
+          rowId: { id: 'abcdef12-0000-0000-0000-000000000000' },
+          label: null,
+          createdAt: '2026-12-09T15:00:00Z',
         },
       ],
       signInRestored: true,
@@ -62,8 +73,10 @@ describe('UndoMergeSheet', () => {
       await screen.findByText(/9 change\(s\) went back. Kim Merged can sign in again./)
     ).toBeInTheDocument();
     expect(
-      screen.getByText('dogs (owner id): the row was changed since the merge')
+      screen.getByText('dogs "Bolty" (owner id): the row was changed since the merge')
     ).toBeInTheDocument();
+    expect(screen.getByText(/These were added to Kim Kept after the merge/)).toBeInTheDocument();
+    expect(screen.getByText(/^dogs #abcdef12 \(owner id\), added /)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo merge' })).not.toBeInTheDocument();
   });
 
@@ -76,5 +89,18 @@ describe('UndoMergeSheet', () => {
         note: null,
       })
     ).toBe('sign-in (banned until): changed since the merge');
+  });
+
+  it('tells two unnamed rows apart by their short id', () => {
+    const line = (id: string) =>
+      addedSinceLine({
+        table: 'entries',
+        column: 'handler_id',
+        rowId: { id },
+        label: null,
+        createdAt: '2026-12-09T15:00:00Z',
+      });
+    expect(line('11111111-aaaa')).toMatch(/^entries #11111111 \(handler id\), added /);
+    expect(line('11111111-aaaa')).not.toBe(line('22222222-bbbb'));
   });
 });

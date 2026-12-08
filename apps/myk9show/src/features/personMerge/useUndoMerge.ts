@@ -47,11 +47,26 @@ export function useLiveMergeOf(mergedPersonId: string, enabled: boolean) {
   });
 }
 
+/** A row's primary key, as the merge log keeps it (usually `{ id }`). */
+export type RowId = Record<string, string | number | null>;
+
 export interface LeftInPlace {
   table: string;
   column: string | null;
   action: string;
   note: string | null;
+  rowId?: RowId | null;
+  /** A recognizable name for the row (a dog's call name), when the table has one. */
+  label?: string | null;
+}
+
+/** A row created for the kept record after the merge: undo cannot tell whose it is. */
+export interface AddedSince {
+  table: string;
+  column: string;
+  rowId: RowId | null;
+  label: string | null;
+  createdAt: string;
 }
 
 export interface UndoMergeResult {
@@ -59,7 +74,37 @@ export interface UndoMergeResult {
   mergedPersonId: string;
   restored: number;
   leftInPlace: LeftInPlace[];
+  addedSince: AddedSince[];
   signInRestored: boolean;
+}
+
+interface RawUndoResult extends Omit<UndoMergeResult, 'leftInPlace' | 'addedSince'> {
+  leftInPlace?: Array<Omit<LeftInPlace, 'rowId'> & { row_id?: RowId | null }>;
+  addedSince?: Array<{
+    table: string;
+    column: string;
+    row_id?: RowId | null;
+    label?: string | null;
+    created_at: string;
+  }>;
+}
+
+/** The database answers in snake_case inside the lists; the screen reads camelCase. */
+export function toUndoMergeResult(raw: RawUndoResult): UndoMergeResult {
+  return {
+    ...raw,
+    leftInPlace: (raw.leftInPlace ?? []).map(({ row_id, ...item }) => ({
+      ...item,
+      rowId: row_id ?? null,
+    })),
+    addedSince: (raw.addedSince ?? []).map(item => ({
+      table: item.table,
+      column: item.column,
+      rowId: item.row_id ?? null,
+      label: item.label ?? null,
+      createdAt: item.created_at,
+    })),
+  };
 }
 
 export function useUndoMerge() {
@@ -70,7 +115,7 @@ export function useUndoMerge() {
         body: { action: 'undo', ...input },
       });
       if (error) throw await edgeError(error, 'The undo did not run. Nothing was changed.');
-      return data as UndoMergeResult;
+      return toUndoMergeResult(data as RawUndoResult);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });

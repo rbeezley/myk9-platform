@@ -244,6 +244,11 @@ RESET ROLE;
 
 -- Someone edits the merged dog after the merge: it must stay with the kept record.
 UPDATE public.dogs SET call_name = 'Bolty' WHERE id = '00000000-0000-0000-0000-000002886022';
+-- And a dog is added to the kept record after the merge: undo cannot tell whose it is, so it
+-- stays and is reported.
+INSERT INTO public.dogs (id, name, call_name, breed, owner_id, created_at)
+VALUES ('00000000-0000-0000-0000-000002886025', 'Pip', 'Pip', 'Collie',
+        '00000000-0000-0000-0000-000002886011', now() + interval '1 minute');
 
 SET LOCAL ROLE service_role;
 SELECT pg_temp.myk9_2886_refused((SELECT merge_id FROM myk9_2886_vars), '00000000-0000-0000-0000-000002886010',
@@ -265,7 +270,7 @@ BEGIN
     (SELECT k, v FROM myk9_2886_before EXCEPT SELECT k, v FROM pg_temp.myk9_2886_snap())
     UNION
     (SELECT k, v FROM pg_temp.myk9_2886_snap() EXCEPT SELECT k, v FROM myk9_2886_before)
-  ) d WHERE k <> 'dogs 00000000-0000-0000-0000-000002886022';
+  ) d WHERE k NOT IN ('dogs 00000000-0000-0000-0000-000002886022', 'dogs 00000000-0000-0000-0000-000002886025');
   IF v_diff IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL untouched rows differ from before the merge: %', v_diff;
   END IF;
@@ -279,6 +284,19 @@ BEGIN
   END IF;
   IF jsonb_array_length(r -> 'left_in_place') <> 1 THEN
     RAISE EXCEPTION 'FAIL only the edited dog should be left in place: %', r -> 'left_in_place';
+  END IF;
+  IF r -> 'left_in_place' -> 0 ->> 'label' IS DISTINCT FROM 'Bolty' THEN
+    RAISE EXCEPTION 'FAIL the left-in-place dog is not named: %', r -> 'left_in_place';
+  END IF;
+  IF jsonb_array_length(r -> 'added_since') <> 1
+     OR r -> 'added_since' -> 0 -> 'row_id' ->> 'id' <> '00000000-0000-0000-0000-000002886025'
+     OR r -> 'added_since' -> 0 ->> 'label' <> 'Pip'
+     OR r -> 'added_since' -> 0 ->> 'column' <> 'owner_id' THEN
+    RAISE EXCEPTION 'FAIL the dog added after the merge is not reported (and only it): %', r -> 'added_since';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.dogs WHERE id = '00000000-0000-0000-0000-000002886025'
+                 AND owner_id = '00000000-0000-0000-0000-000002886011') THEN
+    RAISE EXCEPTION 'FAIL the dog added after the merge did not stay with the kept record';
   END IF;
   IF NOT (r ->> 'sign_in_restored')::boolean THEN
     RAISE EXCEPTION 'FAIL the other sign-in''s ban was not lifted';
@@ -376,6 +394,9 @@ DECLARE
 BEGIN
   IF jsonb_array_length(r -> 'left_in_place') <> 0 THEN
     RAISE EXCEPTION 'FAIL nothing should be left in place: %', r -> 'left_in_place';
+  END IF;
+  IF jsonb_array_length(r -> 'added_since') <> 0 THEN
+    RAISE EXCEPTION 'FAIL nothing was added after this merge: %', r -> 'added_since';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.people WHERE id = '00000000-0000-0000-0000-000002886013'
                  AND auth_user_id IS NULL AND email = 'myk9-2886-contact@example.test') THEN

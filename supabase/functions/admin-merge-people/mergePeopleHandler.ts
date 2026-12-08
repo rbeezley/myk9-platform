@@ -42,6 +42,7 @@ interface UndoResult {
   merged_person_id: string;
   restored: number;
   left_in_place: unknown[];
+  added_since?: unknown[];
   sign_in_restored: boolean;
 }
 
@@ -97,6 +98,7 @@ async function undoMerge(
     mergedPersonId: result.merged_person_id,
     restored: result.restored,
     leftInPlace: result.left_in_place ?? [],
+    addedSince: result.added_since ?? [],
     signInRestored: result.sign_in_restored,
   };
 }

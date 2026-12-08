@@ -309,7 +309,11 @@ turning it on.
    `admin-merge-people` with `action: 'undo'` after the same site admin and step-up checks. Every
    logged row's hash is read before anything goes back, then the log replays last change first;
    each row is put back in its own subtransaction and a row that cannot go back is marked
-   `left_in_place` with a note and listed on the undo sheet. Retired duplicates are re-inserted
+   `left_in_place` with a note and listed on the undo sheet, named by the row's call name or
+   title (else its short id). Rows that point at the kept record and were created after the merge
+   are listed too, under "added after the merge" (at most 100, from the column map's moving
+   columns, leaving out notifications and quota counters); they stay with the kept record. The
+   sheet stays up after the undo until the admin closes it. Retired duplicates are re-inserted
    from the logged row; switched-off roles turn back on. Four technical calls: the sign-in
    pointers (`people.auth_user_id` and email, the exhibitor profile's owner, the ban) are
    checked on their own column, not the whole-row hash, so an edit to the kept record's phone

@@ -12,6 +12,7 @@ import type { PageExtraAction } from '@/features/actions/pageEditTarget';
 import { MergePersonSheet } from './MergePersonSheet';
 import { UndoMergeSheet } from './UndoMergeSheet';
 import { useLiveMergeOf } from './useUndoMerge';
+import type { LiveMerge } from './useUndoMerge';
 
 interface MergePersonActionInput {
   personId: string;
@@ -31,11 +32,15 @@ export function useMergePersonAction({
   const [open, setOpen] = useState(false);
   // null until the admin opens or closes it: arriving from the result toast opens it.
   const [undoChoice, setUndoChoice] = useState<boolean | null>(null);
+  // The merge just undone. Undoing ends the merge and brings the record back, which would drop
+  // the sheet before the admin has read what to fix by hand; this keeps it up until closed.
+  const [undoneMerge, setUndoneMerge] = useState<LiveMerge | null>(null);
   const location = useLocation();
   const offered = isSiteAdmin && !isRemoved;
   const liveMerge = useLiveMergeOf(personId, isSiteAdmin && isRemoved).data ?? null;
   const askedToUndo = (location.state as { undoMerge?: boolean } | null)?.undoMerge === true;
-  const undoOpen = undoChoice ?? (askedToUndo && liveMerge !== null);
+  const undoOpen = undoneMerge !== null || (undoChoice ?? (askedToUndo && liveMerge !== null));
+  const undoMerge = undoneMerge ?? liveMerge;
 
   const actions: PageExtraAction[] = offered
     ? [
@@ -53,16 +58,26 @@ export function useMergePersonAction({
       ? [{ id: 'undo-merge', label: 'Undo merge…', icon: 'merge', run: () => setUndoChoice(true) }]
       : [];
 
-  const sheet = offered ? (
-    <MergePersonSheet open={open} onOpenChange={setOpen} personId={personId} />
-  ) : liveMerge ? (
+  const undoSheet = undoMerge ? (
     <UndoMergeSheet
       open={undoOpen}
-      onOpenChange={setUndoChoice}
-      merge={liveMerge}
+      onOpenChange={next => {
+        setUndoChoice(next);
+        if (!next) setUndoneMerge(null);
+      }}
+      onUndone={() => setUndoneMerge(undoMerge)}
+      merge={undoMerge}
       personName={personName}
     />
   ) : null;
+
+  const sheet =
+    offered || undoSheet ? (
+      <>
+        {offered && <MergePersonSheet open={open} onOpenChange={setOpen} personId={personId} />}
+        {undoSheet}
+      </>
+    ) : null;
 
   // A merged record comes back through undo only (the ordinary Restore would leave it pointing
   // at the kept record).

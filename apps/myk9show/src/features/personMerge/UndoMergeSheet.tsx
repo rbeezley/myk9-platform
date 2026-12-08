@@ -1,7 +1,8 @@
 /**
  * "Undo merge…" on a merged record's page (MYK9-2886). Says which record this one was folded
  * into and why, asks why it is being undone, and undoes it. Rows changed after the merge stay
- * where they are; the sheet then lists them so the admin can move them by hand.
+ * where they are; the sheet then lists them, with the rows added to the kept record since the
+ * merge, so the admin can move them by hand. The result stays up until the admin closes it.
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -21,7 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getUserFriendlyError } from '@/utils/errorMessages';
 import { formatShortDate } from '@/lib/format/dates';
 import type { LiveMerge, UndoMergeResult } from './useUndoMerge';
-import { leftInPlaceLine } from './undoMergeLines';
+import { addedSinceLine, leftInPlaceLine } from './undoMergeLines';
 import { useUndoMerge } from './useUndoMerge';
 
 const REASON_MAX = 1000;
@@ -31,9 +32,17 @@ interface UndoMergeSheetProps {
   onOpenChange: (open: boolean) => void;
   merge: LiveMerge;
   personName: string;
+  /** Called once the undo has run, so the page keeps this sheet up after the merge is gone. */
+  onUndone?: () => void;
 }
 
-export function UndoMergeSheet({ open, onOpenChange, merge, personName }: UndoMergeSheetProps) {
+export function UndoMergeSheet({
+  open,
+  onOpenChange,
+  merge,
+  personName,
+  onUndone,
+}: UndoMergeSheetProps) {
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<UndoMergeResult | null>(null);
   const undo = useUndoMerge();
@@ -54,11 +63,13 @@ export function UndoMergeSheet({ open, onOpenChange, merge, personName }: UndoMe
       {
         onSuccess: done => {
           setResult(done);
-          if (done.leftInPlace.length === 0) {
+          onUndone?.();
+          const toCheck = done.leftInPlace.length + done.addedSince.length;
+          if (toCheck === 0) {
             toast.success(`${personName} is a separate record again.`);
           } else {
             toast.warning(
-              `${personName} is a separate record again. ${done.leftInPlace.length} changed item(s) stayed with ${merge.keptName}.`
+              `${personName} is a separate record again. ${toCheck} item(s) stayed with ${merge.keptName}; the list is on screen.`
             );
           }
         },
@@ -101,6 +112,19 @@ export function UndoMergeSheet({ open, onOpenChange, merge, personName }: UndoMe
                     <ul className="list-disc space-y-1 pl-5 text-sm">
                       {result.leftInPlace.map((item, index) => (
                         <li key={index}>{leftInPlaceLine(item)}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {result.addedSince.length > 0 && (
+                  <>
+                    <p className="text-sm font-medium">
+                      These were added to {merge.keptName} after the merge. Check whose they are and
+                      move any that belong to {personName}:
+                    </p>
+                    <ul className="list-disc space-y-1 pl-5 text-sm">
+                      {result.addedSince.map((item, index) => (
+                        <li key={index}>{addedSinceLine(item)}</li>
                       ))}
                     </ul>
                   </>

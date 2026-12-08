@@ -16,10 +16,144 @@
 -- edit to the kept record's phone must not strand the other sign-in on the wrong record.
 --
 -- Anything left in place is marked undo_result = 'left_in_place' on its log row and returned,
--- so the undo screen can list it. Undo is refused while the kept record has since been merged
+-- so the undo screen can list it, each with a recognizable label. Rows that point at the kept
+-- record and were created after the merge are returned too ('added_since'): undo cannot tell
+-- whose they are, so they stay and the screen lists them. Undo is refused while the kept record has since been merged
 -- into a third record, and by the merge's own show-day and money blocks.
 
 BEGIN;
+
+-- A short, recognizable name for one row of a person-linked table, for the undo report: the
+-- first name-like column the table has (a dog's call name, a goal's title), else the name of the
+-- dog the row is about, else NULL (the screen then shows the row's short id). p_row_id is the
+-- row's primary key as JSON, as person_merge_moves logs it.
+CREATE FUNCTION private.person_merge_row_label(p_table text, p_row_id jsonb)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SET search_path TO ''
+AS $$
+DECLARE
+  v_where text;
+  v_col text;
+  v_label text;
+BEGIN
+  IF p_table IS NULL OR p_row_id IS NULL OR jsonb_typeof(p_row_id) <> 'object'
+     OR to_regclass(format('public.%I', p_table)) IS NULL THEN
+    RETURN NULL;
+  END IF;
+  SELECT string_agg(format('t.%I::text = %L', k.key, k.value), ' AND ')
+  INTO v_where
+  FROM jsonb_each_text(p_row_id) k;
+  IF v_where IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT c.column_name INTO v_col
+  FROM information_schema.columns c
+  JOIN unnest(ARRAY['call_name', 'registered_name', 'name', 'title', 'subject']) WITH ORDINALITY AS o(name, ord)
+    ON o.name = c.column_name
+  WHERE c.table_schema = 'public' AND c.table_name = p_table
+  ORDER BY o.ord
+  LIMIT 1;
+
+  IF v_col IS NOT NULL THEN
+    EXECUTE format('SELECT left(t.%I::text, 80) FROM public.%I t WHERE %s', v_col, p_table, v_where)
+      INTO v_label;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.columns c
+                WHERE c.table_schema = 'public' AND c.table_name = p_table AND c.column_name = 'dog_id') THEN
+    EXECUTE format(
+      'SELECT left(coalesce(d.call_name, d.registered_name), 80) FROM public.%I t JOIN public.dogs d ON d.id = t.dog_id WHERE %s',
+      p_table, v_where)
+      INTO v_label;
+  END IF;
+  RETURN nullif(btrim(v_label), '');
+EXCEPTION WHEN OTHERS THEN
+  -- A label is a courtesy: never let it stop an undo.
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_row_label(text, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- Rows that point at the kept record and were created after the merge (plan: "rows changed or
+-- created after the merge stay where they are, and the undo screen lists them"). Undo cannot know
+-- whose they are, so it leaves them with the kept record and reports them. Read from the column
+-- map's moving columns on tables with a created_at; machine-written tables (notifications,
+-- queues, quota counters) are left out. At most 100 rows, newest first.
+CREATE FUNCTION private.person_merge_added_since(p_merge_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SET search_path TO ''
+AS $$
+DECLARE
+  v_merge public.person_merges%ROWTYPE;
+  v_kept public.people%ROWTYPE;
+  v_map record;
+  v_pk text;
+  v_rows jsonb;
+  v_out jsonb := '[]'::jsonb;
+BEGIN
+  SELECT * INTO v_merge FROM public.person_merges WHERE id = p_merge_id;
+  SELECT * INTO v_kept FROM public.people WHERE id = v_merge.kept_person_id;
+  IF v_merge.id IS NULL OR v_kept.id IS NULL THEN
+    RETURN v_out;
+  END IF;
+
+  FOR v_map IN
+    SELECT m.table_name, m.column_name, m.refers_to
+    FROM private.person_merge_column_map m
+    WHERE m.rule IN ('moves', 'dedupes')
+      AND m.refers_to IN ('person', 'sign_in', 'exhibitor_profile')
+      AND m.table_name NOT IN ('notifications', 'notification_queue', 'premium_generation_attempts')
+      AND to_regclass(format('public.%I', m.table_name)) IS NOT NULL
+      AND EXISTS (SELECT 1 FROM information_schema.columns c
+                  WHERE c.table_schema = 'public' AND c.table_name = m.table_name
+                    AND c.column_name = 'created_at')
+    ORDER BY m.table_name, m.column_name
+  LOOP
+    IF v_map.refers_to = 'sign_in' AND v_kept.auth_user_id IS NULL THEN
+      CONTINUE;
+    END IF;
+    SELECT string_agg(format('%L, t.%I', a.attname, a.attname), ', ' ORDER BY k.ord)
+    INTO v_pk
+    FROM pg_catalog.pg_index i
+    CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+    WHERE i.indrelid = format('public.%I', v_map.table_name)::regclass AND i.indisprimary;
+    IF v_pk IS NULL THEN
+      CONTINUE;
+    END IF;
+
+    EXECUTE format(
+      'SELECT coalesce(jsonb_agg(jsonb_build_object(''table'', %L, ''column'', %L, ''row_id'', x.row_id, ''created_at'', x.created_at) ORDER BY x.created_at DESC), ''[]''::jsonb)
+         FROM (SELECT jsonb_build_object(%s) AS row_id, t.created_at
+                 FROM public.%I t
+                WHERE t.%I::text = ANY ($1) AND t.created_at > $2
+                ORDER BY t.created_at DESC LIMIT 100) x',
+      v_map.table_name, v_map.column_name, v_pk, v_map.table_name, v_map.column_name)
+    INTO v_rows
+    USING (CASE v_map.refers_to
+             WHEN 'person' THEN ARRAY[v_kept.id::text]
+             WHEN 'sign_in' THEN ARRAY[v_kept.auth_user_id::text]
+             ELSE ARRAY(SELECT ep.id::text FROM public.exhibitor_profiles ep WHERE ep.person_id = v_kept.id)
+           END),
+          v_merge.merged_at;
+    v_out := v_out || v_rows;
+  END LOOP;
+
+  RETURN coalesce((
+    SELECT jsonb_agg(e.item || jsonb_build_object(
+             'label', private.person_merge_row_label(e.item ->> 'table', e.item -> 'row_id'))
+           ORDER BY (e.item ->> 'created_at')::timestamptz DESC)
+    FROM (SELECT item FROM jsonb_array_elements(v_out) AS j(item)
+          ORDER BY (item ->> 'created_at')::timestamptz DESC LIMIT 100) e
+  ), '[]'::jsonb);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_added_since(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION public.person_merge_undo(
   p_merge_id uuid,
@@ -296,7 +430,8 @@ BEGIN
     ELSE
       v_left := v_left || jsonb_build_object(
         'table', v_log.table_name, 'column', v_log.column_name, 'action', v_log.action,
-        'row_id', v_log.row_id::jsonb, 'note', v_note);
+        'row_id', v_log.row_id::jsonb, 'note', v_note,
+        'label', private.person_merge_row_label(v_log.table_name, v_log.row_id::jsonb));
     END IF;
   END LOOP;
 
@@ -337,6 +472,7 @@ BEGIN
     'merged_name', btrim(concat_ws(' ', v_merged.first_name, v_merged.last_name)),
     'restored', v_restored,
     'left_in_place', v_left,
+    'added_since', private.person_merge_added_since(v_merge.id),
     'sign_in_restored', v_unbanned
   );
 END;

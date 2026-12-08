@@ -54,7 +54,7 @@ including safe show and entry CRUD.”
    record an `environment coverage gap` naming the missing variable or failed preflight without
    exposing its value. Do not substitute another identity, recreate an account, rotate credentials,
    or diagnose the product flow from that failed authentication.
-6. Follow the real two-step sign-in flow. Verify the active role and scope after authentication.
+6. Follow the real sign-in flow (email and password in one form, then Sign in). Verify the active role and scope after authentication.
 
 The canonical admin account can carry both site-admin and club-admin capabilities. Never use global
 site-admin access as proof of club-admin authorization or isolation. Mark contaminated checks

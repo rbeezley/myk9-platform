@@ -46,12 +46,13 @@ canonical accounts).
 
 Passwords live in `.env.local` (all e2e accounts share one secret), not `.env`; CI reads them from secrets.
 
-**Two-step sign-in flow (SmartSignInPage).** The password field does not exist in the DOM until you advance past the email step, so log in in this order:
+**Sign-in flow (SmartSignInPage, one form).** The email field and the password field are on screen together from the start (MYK9-853); there is no Continue step for an email. Log in in this order:
 
 1. Fill the `credential-input` field with the email
-2. Click the Continue button (`continue-button`) — this reveals the password step in place
-3. Fill the `password-input` field (now visible) with the password
-4. Click the `sign-in-button` and wait for navigation off `/sign-in`
+2. Fill the `password-input` field with the password
+3. Click the `sign-in-button` and wait for navigation off `/sign-in`
+
+`continue-button` appears only when the credential field holds a passcode (it swaps with `sign-in-button`); role accounts never use it.
 
 ## Known Noise (do not re-log)
 

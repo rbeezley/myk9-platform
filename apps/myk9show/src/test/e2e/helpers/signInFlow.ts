@@ -1,6 +1,6 @@
 /**
  * The Playwright half of the canonical sign-in: navigating to `/sign-in`,
- * driving the two-step credential form, and classifying whatever went wrong.
+ * driving the single credential form, and classifying whatever went wrong.
  *
  * Split out of `testUsers.ts` (MYK9-541) so that file stays an account
  * registry and a set of role wrappers. Nothing here reads `TEST_USERS`, so the

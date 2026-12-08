@@ -4,7 +4,7 @@ import { signIn, TEST_USERS } from './helpers/testUsers';
 /**
  * Simple authentication test to verify the login flow works correctly
  * This test validates that the shared signIn() helper drives the real
- * SmartSignInPage two-step flow.
+ * SmartSignInPage sign-in flow.
  */
 
 test.describe('Authentication Flow Test', () => {

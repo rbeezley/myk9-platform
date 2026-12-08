@@ -19,7 +19,7 @@ export interface SignInFailureSnapshot {
   elapsedMs: number;
   /** Where the page was sitting when the budget expired. */
   finalUrl: string;
-  /** Whether the two-step form advanced far enough to accept a password. */
+  /** Whether the password field was visible and ready to accept a password. */
   passwordStepReached: boolean;
   /** Whether a Supabase session token was in localStorage at the deadline. */
   authTokenPresent: boolean;

@@ -150,17 +150,22 @@ describe('ClubPaymentsCard', () => {
     expect(mockedStartOnboarding).not.toHaveBeenCalled();
   });
 
-  it('Continue to Stripe calls the onboard function with the club id and return path', async () => {
+  it('Continue to Stripe calls the onboard function with the club id, return path and EIN answer', async () => {
     mockAccountState(null);
     mockedStartOnboarding.mockResolvedValue('https://connect.stripe.com/setup/x');
     const user = userEvent.setup();
     render(<ClubPaymentsCard clubId="club-1" />);
 
     await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /yes, the club has an ein/i }));
     await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     await waitFor(() => {
-      expect(mockedStartOnboarding).toHaveBeenCalledWith('club-1', '/club-admin/payments/club-1');
+      expect(mockedStartOnboarding).toHaveBeenCalledWith(
+        'club-1',
+        '/club-admin/payments/club-1',
+        true
+      );
     });
     expect(window.location.assign).toHaveBeenCalledWith('https://connect.stripe.com/setup/x');
   });
@@ -172,11 +177,98 @@ describe('ClubPaymentsCard', () => {
     render(<ClubPaymentsCard clubId="club-1" />);
 
     await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
     await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     expect(await screen.findByText(/stripe is unavailable/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     expect(window.location.assign).not.toHaveBeenCalled();
+    // The checklist's own button is the retry, still enabled.
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeEnabled();
+  });
+
+  it('a retry sends the EIN answer shown now, after the treasurer changes it', async () => {
+    mockAccountState(null);
+    mockedStartOnboarding.mockRejectedValue(new Error('Stripe is unavailable'));
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
+    await screen.findByText(/stripe is unavailable/i);
+
+    await user.click(screen.getByRole('radio', { name: /yes, the club has an ein/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
+
+    await waitFor(() => expect(mockedStartOnboarding).toHaveBeenCalledTimes(2));
+    expect(mockedStartOnboarding).toHaveBeenLastCalledWith(
+      'club-1',
+      '/club-admin/payments/club-1',
+      true
+    );
+  });
+
+  it('fail, Not now, reopen: no old error, no old answer, Continue waits for a new answer', async () => {
+    mockAccountState(null);
+    mockedStartOnboarding.mockRejectedValue(new Error('Stripe is unavailable'));
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
+    await screen.findByText(/stripe is unavailable/i);
+
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText(/stripe is unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    expect(screen.getByRole('radio', { name: /no, the club doesn’t have one/i })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeDisabled();
+    expect(mockedStartOnboarding).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about the EIN before Stripe, and Continue waits for an answer (MYK9-1954)', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+
+    expect(
+      screen.getByText(/does your club have its own tax id number \(ein\)\?/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeDisabled();
+  });
+
+  it('each EIN answer is a full-width tap row at least 44px high, and tapping the words selects it', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+
+    for (const name of [/yes, the club has an ein/i, /no, the club doesn’t have one/i]) {
+      const row = screen.getByRole('radio', { name }).closest('label');
+      expect(row).toHaveClass('min-h-[44px]', 'w-full');
+    }
+    await user.click(screen.getByText('Yes, the club has an EIN'));
+    expect(screen.getByRole('radio', { name: /yes, the club has an ein/i })).toBeChecked();
+  });
+
+  it('No EIN: says plainly the account is in the treasurer’s own name, and drops the EIN item', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+
+    expect(screen.getByText(/stripe sets the account up in your own name/i)).toBeInTheDocument();
+    expect(screen.getByText(/getting an ein is free/i)).toBeInTheDocument();
+    expect(screen.queryByText(/called an EIN/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeEnabled();
   });
 
   it('onboarding incomplete: offers resume without the checklist', () => {

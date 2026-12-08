@@ -158,7 +158,7 @@ Before your club can receive entry fee revenue, a treasurer needs to complete St
 
 **Have this ready before you start:**
 
-- Your club's EIN (it's on the club's tax paperwork)
+- Your club's EIN (it's on the club's tax paperwork). No EIN? You can still connect: see step 3.
 - The club's legal name and mailing address
 - One of the club's checks — use the club's bank account, not a personal one
 - The treasurer's name, date of birth, home address, and Social Security number (at least the last 4 digits)
@@ -169,9 +169,10 @@ Before your club can receive entry fee revenue, a treasurer needs to complete St
 
 1. In the sidebar, open **My Club**, then **Payments**. Your club's page opens on its **Payments** tab, in a card called **Bank account**.
 2. The card reads "No bank account is connected yet, so your club can't receive entry fees. Connecting takes about 10 minutes." Click **Connect bank account**.
-3. Review the checklist on screen — confirm you have everything listed above. It says myK9Show never sees or stores the identity details, and that this takes about 10 minutes; you can stop and resume later.
-4. Click **Continue to Stripe** → you leave myK9Show and enter Stripe's onboarding form.
-5. Fill in your club's details as prompted. When you finish, Stripe returns you to myK9Show.
+3. Answer **Does your club have its own tax ID number (EIN)?** with **Yes, the club has an EIN** or **No, the club doesn't have one**. Your answer tells Stripe what kind of account to set up, so Stripe does not ask you to choose a type of business. With **No**, Stripe sets the account up in the treasurer's own name, with their Social Security number. Getting an EIN is free on the IRS website, and most clubs prefer to keep club money under the club's own tax ID.
+4. Review the checklist on screen — confirm you have everything listed. It says myK9Show never sees or stores the identity details, and that this takes about 10 minutes; you can stop and resume later.
+5. Click **Continue to Stripe** → you leave myK9Show and enter Stripe's onboarding form.
+6. Fill in the rest as prompted. When you finish, Stripe returns you to myK9Show.
 
 ![C-04: Payments tab — Bank account card with the Connect bank account button](../screenshots/C-04.png)
 

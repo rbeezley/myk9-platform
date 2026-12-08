@@ -5,6 +5,7 @@ import { requireStripeLivemode } from '../_shared/stripeMode.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { classifyOnboardError } from './classifyOnboardError.ts';
 import { findOrCreateClubStripeAccount } from './clubStripeAccount.ts';
+import { createClubAccount } from './createClubAccount.ts';
 import { decideOnboardAuthorization } from './onboardAuthorization.ts';
 import { parseOnboardRequest } from './onboardRequest.ts';
 import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
@@ -64,7 +65,7 @@ Deno.serve(async req => {
     if (!parsedBody.ok) {
       return corsResponse(corsHeaders, { error: parsedBody.error }, 400);
     }
-    const { club_id, return_path } = parsedBody.value;
+    const { club_id, return_path, has_ein } = parsedBody.value;
 
     // Verify the caller is a club admin for this club using the canonical SQL
     // predicate, evaluated AS THE CALLER so auth.uid() resolves to them. This
@@ -98,18 +99,11 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: 'Invalid return path or origin' }, 400);
     }
 
-    // Reuse the club's existing Express account or create one (MYK9-2445: a failed
+    // Reuse the club's existing account or create one (MYK9-2445: a failed
     // lookup never creates a second account; a 23505 insert race uses the saved row).
-    // TODO (pre-launch): Stripe now recommends Accounts v2 (controller-based)
-    // instead of type:'express' for new Connect integrations. Migration path:
-    // drop `type` and pass `controller: { stripe_dashboard: { type: 'express' },
-    // fees: { payer: 'application' }, losses: { payments: 'application' } }`.
-    // Express accounts created here still work but are considered legacy.
-    // Migrate before opening club onboarding to real users.
-    //
-    // Stripe rejects transfers-only capability requests for Express
-    // (capabilities_cannot_have_transfers_without_card_payments_unless_payee);
-    // both must be requested even though clubs never take card payments.
+    // New accounts use controller properties equal to Express, with what the app
+    // knows pre-filled (MYK9-1955, MYK9-1954; see clubAccountParams.ts). Accounts
+    // made earlier with `type: 'express'` keep working unchanged.
     const account = await findOrCreateClubStripeAccount({
       findExisting: () =>
         supabase
@@ -118,18 +112,25 @@ Deno.serve(async req => {
           .eq('club_id', club_id)
           .eq('livemode', stripeLivemode)
           .maybeSingle(),
-      createAccount: async () =>
-        (
-          await stripe.accounts.create({
-            type: 'express',
-            country: 'US',
-            capabilities: {
-              card_payments: { requested: true },
-              transfers: { requested: true },
-            },
-            metadata: { club_id },
-          })
-        ).id,
+      createAccount: async () => {
+        // Pre-fill only: a failed club read sends no name or website, and Stripe asks for them.
+        const { data: club, error: clubError } = await supabase
+          .from('clubs')
+          .select('name, website')
+          .eq('id', club_id)
+          .maybeSingle();
+        if (clubError) console.error(`[club ${club_id}] club read for pre-fill failed:`, clubError);
+        return await createClubAccount(
+          { createAccount: async params => (await stripe.accounts.create(params)).id },
+          {
+            clubId: club_id,
+            clubName: club?.name ?? null,
+            clubWebsite: club?.website ?? null,
+            contactEmail: user.email ?? null,
+            hasEin: has_ein,
+          }
+        );
+      },
       insertRow: stripeAccountId =>
         supabase.from('club_stripe_accounts').insert({
           club_id,

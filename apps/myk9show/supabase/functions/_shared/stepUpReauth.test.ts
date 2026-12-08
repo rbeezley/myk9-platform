@@ -142,7 +142,9 @@ describe('money functions refuse before doing anything when the re-auth is stale
       after: 'if (!authorization.ok) {',
       before: [
         ".from('club_stripe_accounts')",
-        'stripe.accounts.create(',
+        // MYK9-1955: the account is created through Accounts v2 (createClubAccount.ts).
+        ".from('clubs')",
+        'createClubAccount(',
         'stripe.accountLinks.create(',
       ],
     },

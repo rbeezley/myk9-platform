@@ -13,22 +13,14 @@ import { useConnectReturn, useClearConnectParam } from './useConnectReturn';
 import { ClubFinancialReconciliationCard } from '@/features/financial/components/ClubFinancialReconciliationCard';
 import { ClubBankStatusCard } from './ClubBankStatusCard';
 import { useIsThisClubsAdmin } from './useCanOpenClubPayments';
+import { ConnectBankChecklist } from './ConnectBankChecklist';
 
 // stripe-connect-onboard appends `?connect=return|refresh` to this path, so it must carry no query of
 // its own. The club rides as a path segment; ClubAdminRedirect turns it into /clubs/:id?tab=payments,
 // so a multi-club admin lands on the club being onboarded, not the store's selected one (MYK9-1293).
 const returnPathFor = (clubId: string) => `/club-admin/payments/${clubId}`;
 
-// INTENT: The pre-flight checklist exists to pre-answer the SSN fear and
-// prevent mid-form abandonment by non-technical club treasurers. Do not
-// collapse the connect button into a direct redirect — the treasurer must see
-// what they'll need BEFORE leaving for Stripe's hosted form.
-const CHECKLIST_ITEMS = [
-  'Your club’s tax ID number, called an EIN (it’s on the club’s tax paperwork)',
-  'The club’s legal name and mailing address',
-  'One of the club’s checks, so you can use the club’s bank account, not a personal one',
-  'The treasurer’s name, date of birth, home address, and the last 4 digits of their Social Security number',
-];
+// The pre-flight checklist and its EIN question live in ConnectBankChecklist (see its INTENT).
 
 interface ClubPaymentsCardProps {
   clubId: string;
@@ -78,13 +70,18 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   // the same reason the poll used to exit early: the row is never missing.
   const showLinkExpired = connectReturnStatus === 'link-expired' && !account?.onboarding_complete;
 
-  const handleContinueToStripe = async () => {
+  // `hasEin` is the checklist's answer, sent only from the checklist, when the club's
+  // account is first created (MYK9-1954). Resume paths send none: the account exists.
+  const handleContinueToStripe = async (hasEin?: boolean) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setIsStartingOnboarding(true);
     setConnectError(null);
     try {
-      const url = await startConnectOnboarding(clubId, returnPathFor(clubId));
+      const url =
+        hasEin === undefined
+          ? await startConnectOnboarding(clubId, returnPathFor(clubId))
+          : await startConnectOnboarding(clubId, returnPathFor(clubId), hasEin);
       window.location.assign(url);
     } catch (error) {
       setConnectError(error instanceof Error ? error.message : 'Something went wrong');
@@ -98,6 +95,12 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   };
 
   const notConnected = !account;
+  const checklistOpen =
+    accountQuery.isSuccess &&
+    notConnected &&
+    !awaitingStripeConfirmation &&
+    !showLinkExpired &&
+    showChecklist;
   const onboardingIncomplete = !!account && !account.onboarding_complete;
   const inReview = !!account && account.onboarding_complete && !account.payouts_enabled;
 
@@ -176,14 +179,21 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
               <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertDescription className="space-y-3">
                 <p>{connectError}</p>
-                <Button
-                  variant="outline"
-                  size="touch"
-                  onClick={handleContinueToStripe}
-                  disabled={isStartingOnboarding}
-                >
-                  {isStartingOnboarding ? 'Opening Stripe' : 'Try again'}
-                </Button>
+                {/* While the checklist is open, its own Continue button is the retry, so the
+                    EIN answer sent is always the one on screen (MYK9-1954). Remembering an
+                    earlier answer for a separate retry button sent stale answers. */}
+                {checklistOpen ? (
+                  <p>Check your answer below, then choose Continue to Stripe again.</p>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    onClick={() => void handleContinueToStripe()}
+                    disabled={isStartingOnboarding}
+                  >
+                    {isStartingOnboarding ? 'Opening Stripe' : 'Try again'}
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -204,7 +214,7 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                     2026-06-10 walkthrough finding. */}
                   <Button
                     variant="outline"
-                    onClick={handleContinueToStripe}
+                    onClick={() => void handleContinueToStripe()}
                     disabled={isStartingOnboarding}
                   >
                     {isStartingOnboarding ? 'Opening Stripe' : 'Add missing information'}
@@ -218,7 +228,10 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                     Your setup with Stripe isn&apos;t finished yet. You can pick up right where you
                     left off.
                   </p>
-                  <Button onClick={handleContinueToStripe} disabled={isStartingOnboarding}>
+                  <Button
+                    onClick={() => void handleContinueToStripe()}
+                    disabled={isStartingOnboarding}
+                  >
                     {isStartingOnboarding ? 'Opening Stripe' : 'Finish setting up'}
                   </Button>
                 </div>
@@ -250,7 +263,10 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                     Your Stripe setup link expired before you finished. Nothing you entered was
                     lost, and you can pick up where you left off.
                   </p>
-                  <Button onClick={handleContinueToStripe} disabled={isStartingOnboarding}>
+                  <Button
+                    onClick={() => void handleContinueToStripe()}
+                    disabled={isStartingOnboarding}
+                  >
                     {isStartingOnboarding ? 'Opening Stripe' : 'Continue to Stripe'}
                   </Button>
                 </div>
@@ -269,32 +285,15 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                   </div>
                 )}
 
-              {notConnected && !awaitingStripeConfirmation && !showLinkExpired && showChecklist && (
-                <div className="space-y-4 rounded-lg border p-4">
-                  <div>
-                    <h3 className="font-medium">Before you start, have these four things ready:</h3>
-                    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-                      {CHECKLIST_ITEMS.map(item => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Stripe is required by federal banking law to verify the identity of the person
-                    opening the account. myK9Show never sees or stores this information.
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    This takes about 10 minutes. You can safely stop and resume later.
-                  </p>
-                  <div className="flex gap-2">
-                    <Button onClick={handleContinueToStripe} disabled={isStartingOnboarding}>
-                      {isStartingOnboarding ? 'Opening Stripe' : 'Continue to Stripe'}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setShowChecklist(false)}>
-                      Not now
-                    </Button>
-                  </div>
-                </div>
+              {checklistOpen && (
+                <ConnectBankChecklist
+                  isStarting={isStartingOnboarding}
+                  onContinue={hasEin => void handleContinueToStripe(hasEin)}
+                  onCancel={() => {
+                    setShowChecklist(false);
+                    setConnectError(null);
+                  }}
+                />
               )}
             </>
           )}

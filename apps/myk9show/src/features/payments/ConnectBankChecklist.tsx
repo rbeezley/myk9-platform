@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 // INTENT: The pre-flight checklist exists to pre-answer the SSN fear and
@@ -53,14 +52,16 @@ export function ConnectBankChecklist({
           value={answer ?? undefined}
           onValueChange={(value: EinAnswer) => setAnswer(value)}
         >
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="yes" id={`${id}-ein-yes`} />
-            <Label htmlFor={`${id}-ein-yes`}>Yes, the club has an EIN</Label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="no" id={`${id}-ein-no`} />
-            <Label htmlFor={`${id}-ein-no`}>No, the club doesn’t have one</Label>
-          </div>
+          {/* INTENT: each answer is a full-width row at least 44px high, so a
+              treasurer on a touchscreen can tap the words, not just the dot. */}
+          <label className="flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted/50">
+            <RadioGroupItem value="yes" />
+            <span>Yes, the club has an EIN</span>
+          </label>
+          <label className="flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted/50">
+            <RadioGroupItem value="no" />
+            <span>No, the club doesn’t have one</span>
+          </label>
         </RadioGroup>
         <p className="text-sm text-muted-foreground">
           An EIN is the nine-digit number the IRS gives an organization, like 12-3456789. If you are

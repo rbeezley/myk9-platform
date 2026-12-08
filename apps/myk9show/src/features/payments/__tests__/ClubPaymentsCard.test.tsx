@@ -242,6 +242,21 @@ describe('ClubPaymentsCard', () => {
     expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeDisabled();
   });
 
+  it('each EIN answer is a full-width tap row at least 44px high, and tapping the words selects it', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+
+    for (const name of [/yes, the club has an ein/i, /no, the club doesn’t have one/i]) {
+      const row = screen.getByRole('radio', { name }).closest('label');
+      expect(row).toHaveClass('min-h-[44px]', 'w-full');
+    }
+    await user.click(screen.getByText('Yes, the club has an EIN'));
+    expect(screen.getByRole('radio', { name: /yes, the club has an ein/i })).toBeChecked();
+  });
+
   it('No EIN: says plainly the account is in the treasurer’s own name, and drops the EIN item', async () => {
     mockAccountState(null);
     const user = userEvent.setup();

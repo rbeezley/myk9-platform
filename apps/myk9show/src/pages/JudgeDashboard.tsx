@@ -107,10 +107,7 @@ const JudgeDashboard: React.FC = () => {
       </div>
 
       <div className="px-5 pb-6">
-        <UnsentScoresBanner
-          showNames={showNames}
-          fallbackShowId={(nextClass ?? buckets.today[0] ?? assignments[0])?.showId}
-        />
+        <UnsentScoresBanner showNames={showNames} />
         {isError ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <AlertCircle className="mb-4 h-12 w-12 text-warning" />

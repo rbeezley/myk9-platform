@@ -9,6 +9,7 @@ import { databaseManager, REPLICATION_STORES, type PendingMutation } from '@myk9
 import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { RINGSIDE_RPC_FUNCTION } from '@/services/replication/ringsideEntryRpc';
 import { AtShowScoresNotSentPage } from './AtShowScoresNotSentPage';
+import { JudgeScoresNotSentPage } from './JudgeScoresNotSentPage';
 
 const queue = vi.hoisted(() => ({
   mine: [] as string[],
@@ -145,6 +146,15 @@ function renderPage() {
       <Route path="/at-show/:showId/scores-not-sent" element={<AtShowScoresNotSentPage />} />
     </Routes>,
     { initialRoute: '/at-show/show-1/scores-not-sent' }
+  );
+}
+
+function renderAllShowsPage() {
+  return render(
+    <Routes>
+      <Route path="/judge/scores-not-sent" element={<JudgeScoresNotSentPage />} />
+    </Routes>,
+    { initialRoute: '/judge/scores-not-sent' }
   );
 }
 
@@ -447,5 +457,27 @@ describe('AtShowScoresNotSentPage', () => {
     expect(row).toHaveAttribute('data-state', 'superseded');
     expect(within(row).queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(within(row).getByRole('button', { name: 'Remove' })).toBeVisible();
+  });
+
+  describe('across all shows (MYK9-2888)', () => {
+    it('lists scores of every show and a score with no show, needing no show', async () => {
+      await seed([
+        refusedScore(0),
+        { ...refusedScore(1), showId: 'show-2' },
+        { ...refusedScore(2), showId: undefined as never },
+      ]);
+      renderAllShowsPage();
+      const rows = await screen.findAllByTestId('score-not-sent-row');
+      expect(rows).toHaveLength(3);
+      expect(screen.getByRole('link', { name: /My assignments/ })).toHaveAttribute(
+        'href',
+        '/judge/dashboard'
+      );
+    });
+
+    it('says every score on this phone is sent when the device holds none', async () => {
+      renderAllShowsPage();
+      expect(await screen.findByText('Every score on this phone is sent.')).toBeInTheDocument();
+    });
   });
 });

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 const ROLE_VALIDITY_PATHS = [
   '../admin-generate-reset-link/generateResetLinkHandler.ts',
   '../admin-delete-user/deleteUserHandler.ts',
+  '../admin-merge-people/mergePeopleHandler.ts',
   '../admin-invite-user/inviteUserHandler.ts',
   '../push-trigger-chat-message/recipients.ts',
   '../push-trigger-support-message/recipients.ts',

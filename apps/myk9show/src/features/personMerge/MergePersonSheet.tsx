@@ -1,9 +1,12 @@
 /**
- * "Merge with another person…" (MYK9-2560, phase 2 MYK9-2884): pick the other record, choose
- * which record is kept, and read in plain words what a merge would do. Read-only for now:
- * the Merge button stays disabled until undo and the late-write guard exist (plan, Phases).
+ * "Merge with another person…" (MYK9-2560; preview MYK9-2884, merge MYK9-2885): pick the other
+ * record, choose which record is kept, read in plain words what a merge would do, say why, and
+ * merge. The Merge button works only while platform_settings.person_merge_enabled is on, which
+ * stays off until undo and the late-write guard exist (plan, Phases).
  */
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { AlertTriangle, Ban, Loader2, Merge } from 'lucide-react';
 import {
   Sheet,
@@ -16,15 +19,18 @@ import {
 } from '@myk9/ui';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PersonPicker } from '@/components/common/PersonPicker';
 import { getUserFriendlyError } from '@/utils/errorMessages';
 import { useMergePreview } from './useMergePreview';
 import { mergePreviewSentences } from './mergePreviewSentences';
 import type { MergePreview } from './personMergePreview';
+import { useMergeSwitch, useRunMerge } from './useRunMerge';
 
 export const MERGE_SWITCHED_OFF =
   'Merging is switched off until undo is ready. This preview changes nothing.';
+export const REASON_MAX = 1000;
 
 interface MergePersonSheetProps {
   open: boolean;
@@ -88,11 +94,17 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
   const [otherId, setOtherId] = useState('');
   // The admin's choice of kept record; null follows the server's suggestion.
   const [chosenKeptId, setChosenKeptId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const navigate = useNavigate();
+  const switchOn = useMergeSwitch().data === true;
+  const runMerge = useRunMerge();
 
   const close = (next: boolean) => {
     if (!next) {
       setOtherId('');
       setChosenKeptId(null);
+      setReason('');
+      runMerge.reset();
     }
     onOpenChange(next);
   };
@@ -107,6 +119,35 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
 
   const data = preview.data;
   const records = new Map([data?.kept, data?.merged].flatMap(p => (p ? [[p.id, p] as const] : [])));
+  const twoSignIns = Boolean(data?.kept?.hasSignIn && data?.merged?.hasSignIn);
+  const canMerge =
+    switchOn &&
+    !!data?.kept &&
+    !!data.merged &&
+    data.blocks.length === 0 &&
+    reason.trim().length > 0 &&
+    !runMerge.isPending;
+
+  const merge = () => {
+    if (!canMerge || !data?.kept || !data.merged) return;
+    runMerge.mutate(
+      { keptPersonId: data.kept.id, mergedPersonId: data.merged.id, reason: reason.trim() },
+      {
+        onSuccess: result => {
+          const keptName = data.kept?.name || 'the kept record';
+          if (result.emailFailed.length > 0) {
+            toast.warning(
+              `Merged into ${keptName}. The notice did not reach ${result.emailFailed.join(', ')}.`
+            );
+          } else {
+            toast.success(`Merged into ${keptName}. Both addresses were told.`);
+          }
+          close(false);
+          if (result.keptPersonId !== personId) navigate(`/people/${result.keptPersonId}`);
+        },
+      }
+    );
+  };
 
   return (
     <Sheet open={open} onOpenChange={close}>
@@ -131,6 +172,8 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
                 onChange={id => {
                   setOtherId(id);
                   setChosenKeptId(null);
+                  // A reason names one pair; a new pair needs its own.
+                  setReason('');
                 }}
                 placeholder="Search by name or email"
                 excludeId={personId}
@@ -141,7 +184,13 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
             {otherId && data?.kept && data.merged && (
               <div className="space-y-2">
                 <Label>Which record is kept?</Label>
-                <RadioGroup value={keptId} onValueChange={setChosenKeptId}>
+                <RadioGroup
+                  value={keptId}
+                  onValueChange={id => {
+                    setChosenKeptId(id);
+                    setReason('');
+                  }}
+                >
                   {[personId, otherId].map(id => (
                     <label key={id} className="flex items-center gap-2 text-sm">
                       <RadioGroupItem value={id} aria-label={records.get(id)?.name || 'Unnamed'} />
@@ -172,14 +221,51 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
               </p>
             )}
             {data && <PreviewBody preview={data} />}
+
+            {switchOn && data?.kept && data.merged && data.blocks.length === 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="merge-reason">Why are you merging these records?</Label>
+                <Textarea
+                  id="merge-reason"
+                  value={reason}
+                  maxLength={REASON_MAX}
+                  onChange={event => setReason(event.target.value)}
+                  placeholder={
+                    twoSignIns
+                      ? 'Where they asked, for example: support ticket from 3 March'
+                      : 'For example: typed in twice by the secretary'
+                  }
+                />
+                {twoSignIns && (
+                  <p className="text-sm text-muted-foreground">
+                    Both records sign in. Merge only when the person asked, and say where.
+                  </p>
+                )}
+              </div>
+            )}
+            {runMerge.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {getUserFriendlyError(
+                  runMerge.error,
+                  'The merge did not run. Nothing was changed.'
+                )}
+              </p>
+            )}
           </div>
         </SheetBody>
         <SheetFooter>
-          <p className="mr-auto text-sm text-muted-foreground">{MERGE_SWITCHED_OFF}</p>
+          {!switchOn && (
+            <p className="mr-auto text-sm text-muted-foreground">{MERGE_SWITCHED_OFF}</p>
+          )}
           <Button variant="outline" onClick={() => close(false)}>
             Close
           </Button>
-          <Button disabled title={MERGE_SWITCHED_OFF}>
+          <Button
+            disabled={!canMerge}
+            title={switchOn ? undefined : MERGE_SWITCHED_OFF}
+            onClick={merge}
+          >
+            {runMerge.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             Merge
           </Button>
         </SheetFooter>

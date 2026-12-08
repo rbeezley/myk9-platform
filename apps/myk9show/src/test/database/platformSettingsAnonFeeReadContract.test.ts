@@ -220,9 +220,12 @@ describe('the column set the anonymous-session trade-off was judged against', ()
     'payouts_require_approval_changed_at',
     'payouts_require_approval_changed_by',
     'premium_included',
+    // MYK9-2885: the merge-people switch. Authenticated reads it through the table grant (the
+    // sheet shows whether Merge is on); anon gets no column grant.
+    'person_merge_enabled',
   ];
 
-  it('is exactly the columns reviewed in MYK9-229 (plus stripe_livemode, its cutover time, the payout brake and the Premium switch)', () => {
+  it('is exactly the columns reviewed in MYK9-229 (plus stripe_livemode, its cutover time, the payout brake, the Premium switch and the merge switch)', () => {
     const added = ALL_STATEMENTS.flatMap(({ statement }) => {
       if (!/^ALTER\s+TABLE\s+(?:public\.)?platform_settings\b/i.test(statement)) return [];
       return [...statement.matchAll(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_]+)"?/gi)].map(
@@ -247,6 +250,7 @@ describe('the column set the anonymous-session trade-off was judged against', ()
         'payouts_require_approval',
         'payouts_require_approval_changed_at',
         'payouts_require_approval_changed_by',
+        'person_merge_enabled',
         'premium_included',
         'stripe_livemode',
         'stripe_livemode_since',

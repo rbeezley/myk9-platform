@@ -346,6 +346,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2846_waitlisted_entry_status_test.sql"
   "$TEST_DIR/myk9_2883_person_merge_schema_test.sql"
   "$TEST_DIR/myk9_2884_person_merge_preview_test.sql"
+  "$TEST_DIR/myk9_2885_person_merge_run_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

@@ -168,6 +168,7 @@ export const queryKeys = {
     signInStatus: (personId: string) => ['users', personId, 'sign-in-status'] as const,
     mergePreview: (keptId: string, mergedId: string) =>
       ['users', keptId, 'merge-preview', mergedId] as const,
+    mergeSwitch: () => ['users', 'merge-switch'] as const,
   },
 
   // Legacy aliases — still in use by useUsersDatabase / useDogsDatabase.

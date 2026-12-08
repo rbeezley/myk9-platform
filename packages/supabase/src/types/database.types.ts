@@ -5942,6 +5942,7 @@ export type Database = {
           payouts_require_approval: boolean
           payouts_require_approval_changed_at: string | null
           payouts_require_approval_changed_by: string | null
+          person_merge_enabled: boolean
           platform_fee_flat_cents: number
           platform_fee_min_cents: number
           platform_fee_percent: number
@@ -5957,6 +5958,7 @@ export type Database = {
           payouts_require_approval?: boolean
           payouts_require_approval_changed_at?: string | null
           payouts_require_approval_changed_by?: string | null
+          person_merge_enabled?: boolean
           platform_fee_flat_cents?: number
           platform_fee_min_cents?: number
           platform_fee_percent?: number
@@ -5971,6 +5973,7 @@ export type Database = {
           payouts_require_approval?: boolean
           payouts_require_approval_changed_at?: string | null
           payouts_require_approval_changed_by?: string | null
+          person_merge_enabled?: boolean
           platform_fee_flat_cents?: number
           platform_fee_min_cents?: number
           platform_fee_percent?: number
@@ -15997,6 +16000,15 @@ export type Database = {
       }
       person_merge_preview: {
         Args: { p_kept_person_id: string; p_merged_person_id: string }
+        Returns: Json
+      }
+      person_merge_run: {
+        Args: {
+          p_actor_person_id: string
+          p_kept_person_id: string
+          p_merged_person_id: string
+          p_reason: string
+        }
         Returns: Json
       }
       promote_waitlist_entry: {

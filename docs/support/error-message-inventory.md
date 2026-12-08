@@ -4,6 +4,8 @@ User-facing strings a customer might quote to support. Organized by what trigger
 
 **How to use:** Ctrl+F the exact phrase the customer quoted → find its row → follow the Action column.
 
+**Guide links:** an error with a guide answer shows a "What does this mean?" link beside it. The list is `ERROR_HELP` in `apps/myk9show/src/utils/errorHelp.ts`; errors not in it show no link.
+
 **Sourced from:** codebase grep of `apps/myk9show/src/` (2026-06-19). Strings marked ⚠️ may churn as the UI evolves — re-verify during Phase 6.
 
 **Full raw inventory:** The grep agent captured 300+ strings including internal/admin-only toasts. This file curates the subset a customer would quote to support. The full list is available in the agent transcript for reference.

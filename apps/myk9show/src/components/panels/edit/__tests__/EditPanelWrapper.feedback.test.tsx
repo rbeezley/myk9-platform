@@ -92,6 +92,27 @@ describe('EditPanelWrapper feedback', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Rexy');
   });
 
+  it('offers "What does this mean?" only for an error that has a guide answer', async () => {
+    const user = userEvent.setup();
+    renderPanel(
+      vi.fn().mockRejectedValue({
+        code: 'MK002',
+        message: 'This dog has paid or scored entries. Pull or refund them before deleting.',
+      })
+    );
+    await editAndSave(user);
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
+    expect(mocks.error.mock.calls[0][1]?.action?.label).toBe('What does this mean?');
+  });
+
+  it('shows no help link when the error has no guide answer', async () => {
+    const user = userEvent.setup();
+    renderPanel(vi.fn().mockRejectedValue(new Error('boom')));
+    await editAndSave(user);
+    await waitFor(() => expect(mocks.error).toHaveBeenCalled());
+    expect(mocks.error.mock.calls[0][1]?.action).toBeUndefined();
+  });
+
   it('does not tell a refused user to try again', async () => {
     const user = userEvent.setup();
     renderPanel(vi.fn().mockRejectedValue({ code: '42501', message: 'permission denied' }));

@@ -17,6 +17,10 @@ import { JudgeCheckInRedirect } from './JudgeCheckInRedirect';
 // Judge page lazy imports
 const JudgeDashboard = lazyWithRetry(() => import('@/pages/JudgeDashboard'));
 
+const JudgeScoresNotSentPage = lazyWithRetry(
+  () => import('@/features/at-show/scoresNotSent/JudgeScoresNotSentPage')
+);
+
 const JudgeStatsPage = lazyWithRetry(() => import('@/pages/judge/JudgeStatsPage'));
 
 /** Routes rendered INSIDE UnifiedAppLayout (with sidebar) */
@@ -41,6 +45,19 @@ export const JudgeSidebarRoutes = () => (
           <SuspenseWrapper>
             <PageTransition>
               <JudgeStatsPage />
+            </PageTransition>
+          </SuspenseWrapper>
+        </ProtectedRoute>
+      }
+    />
+    {/* MYK9-2888: every unsent score on this device, whatever its show; needs no show. */}
+    <Route
+      path="/judge/scores-not-sent"
+      element={
+        <ProtectedRoute requiredRole={[UserRole.JUDGE, UserRole.SITE_ADMIN]}>
+          <SuspenseWrapper>
+            <PageTransition>
+              <JudgeScoresNotSentPage />
             </PageTransition>
           </SuspenseWrapper>
         </ProtectedRoute>

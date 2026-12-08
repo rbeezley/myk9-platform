@@ -43,11 +43,16 @@ async function readMyFailedIds(): Promise<ReadonlySet<string>> {
   }
 }
 
+/** The list's scope: one show, or every score on this device whatever its show (MYK9-2888). */
+export const ALL_SHOWS = 'all-shows';
+export type ScoresNotSentScope = string | typeof ALL_SHOWS;
+
 export async function buildScoresNotSentRows(
-  showId: string,
+  scope: ScoresNotSentScope,
   work: UnsentWork
 ): Promise<ScoresNotSentRow[]> {
-  const scores = work.scores.filter(s => isScoreForShow(s, showId));
+  const scores =
+    scope === ALL_SHOWS ? work.scores : work.scores.filter(s => isScoreForShow(s, scope));
   if (scores.length === 0) return [];
   const classIds = new Set(scores.flatMap(s => s.entry?.classId ?? []));
   const classNames = new Map<string, string>();
@@ -59,14 +64,32 @@ export async function buildScoresNotSentRows(
     })
   );
   // MYK9-2813: the show decides whether the Nationals-only fields are shown. A failed read
-  // only hides those rows; every score field a club trial records still shows.
-  const show = await replicatedShowsTable.getShowById(showId).catch(() => null);
-  const isNationals = showIsNationals(show);
+  // only hides those rows; every score field a club trial records still shows. A score with no
+  // show stamp (only possible on the all-shows list, or a show's own) is read as a club trial.
+  const showIds = new Set(scores.map(s => s.showId ?? (scope === ALL_SHOWS ? undefined : scope)));
+  const nationalsByShow = new Map<string, boolean>();
+  await Promise.all(
+    [...showIds].flatMap(id =>
+      id
+        ? [
+            replicatedShowsTable
+              .getShowById(id)
+              .catch(() => null)
+              .then(show => void nationalsByShow.set(id, showIsNationals(show))),
+          ]
+        : []
+    )
+  );
   const mine = await readMyFailedIds();
   return scores.map(score => {
     const classId = score.entry?.classId;
     const className = classId ? (classNames.get(classId) ?? null) : null;
-    const row = toUnsentScoreRow(score, className, isNationals);
+    const showId = score.showId ?? (scope === ALL_SHOWS ? undefined : scope);
+    const row = toUnsentScoreRow(
+      score,
+      className,
+      showId ? (nationalsByShow.get(showId) ?? false) : false
+    );
     const ids = [...row.retryIds, ...row.removeIds];
     return { ...row, canAct: ids.length > 0 && ids.every(id => mine.has(id)) };
   });
@@ -79,7 +102,7 @@ interface ReadState {
   key: string | undefined;
 }
 
-export function useScoresNotSent(showId: string | undefined): ScoresNotSentState {
+export function useScoresNotSent(showId: ScoresNotSentScope | undefined): ScoresNotSentState {
   const [state, setState] = useState<ReadState>({
     rows: [],
     loading: true,

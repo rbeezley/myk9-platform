@@ -3,6 +3,9 @@ export function atShowScoresNotSentPath(showId: string): string {
   return `/at-show/${encodeURIComponent(showId)}/scores-not-sent`;
 }
 
+/** Route of the Scores not sent list across every show on this device (MYK9-2888). */
+export const ALL_SHOWS_SCORES_NOT_SENT_PATH = '/judge/scores-not-sent';
+
 /** Where a "not sent yet" count leads: the list, when there is a show and a score to show. */
 export function scoresNotSentHref(
   showId: string | undefined,

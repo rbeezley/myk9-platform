@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 
 /**
  * MYK9-2415: what the guide check will compare guide quotes with, text the app really renders.
@@ -40,7 +40,7 @@ export function upsertScreen(record: RenderedTextRecord, next: ScreenText): Rend
 }
 
 /** Visible text and names on the current page, for the walk to hand to `upsertScreen`. */
-export async function readScreenLines(page: Page, scope?: string): Promise<string[]> {
+export async function readScreenLines(page: Page | Frame, scope?: string): Promise<string[]> {
   return page.evaluate(selector => {
     // With a scope (a dialog or sheet that is open) only its text counts, not the page behind it.
     const root = (selector ? document.querySelector(selector) : null) ?? document.body;

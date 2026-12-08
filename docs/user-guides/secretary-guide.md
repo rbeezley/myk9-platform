@@ -84,6 +84,16 @@ The wizard creates all three in one pass. From **Home**, choose **Actions → Ad
 
 > **Entries closing on the show's first day is allowed** — normal for day-of entry.
 
+### Set the starting armband number
+
+Armbands are handed out for you. The first dog whose entry is accepted gets the starting armband number, and each dog after it gets the next number up. If you set nothing, the first armband is 100.
+
+- _While you create the show:_ on Step 1, open **More options** and fill in **Starting Armband Number**.
+- _After the show is saved:_ **Edit show → Fees**, under **Armband Settings**, fill in **Starting Armband Number**.
+- It must be a whole number, 1 or higher.
+
+Set it before you accept the first entry. The starting number only matters until the first armband is handed out. After that, a new dog gets one more than the highest number already given, so changing the starting number later renumbers no one. Close **Edit show** and open it again to check that the number stayed.
+
 ## 2 · Publish the show
 
 On the show page, open the **status pill** under the show's name and choose **Publish Show**. Exhibitors can find and enter the show once it is published.
@@ -101,6 +111,17 @@ On the show page, open the **status pill** under the show's name and choose **Pu
 **If you are not a club admin.** You cannot connect the bank yourself. While the payouts line waits on a club admin, it says so, and it can name them and offer **Email them the link**. It opens an email draft addressed to them, with the link to the club's Payments tab in its body, for you to send. The admin follows that link; the button does not open the Payments tab for you. When the line reads "Stripe is reviewing your club's bank account.", there is nothing to send: wait for Stripe. If your treasurer is not an admin yet, a club admin adds them (see the [Club Admin Guide](https://help.myk9show.com/guides/club-admin-guide)).
 
 **The premium list.** On the wizard's **Review** step, before the show is saved, the premium line has no link: there is no show to publish a premium for yet. Choose **Add Show**, then publish the premium from the saved show's **Details** tab. Once the show is saved, next to the status, a line in amber reads "premium list not yet published" until you publish one. Choose it and you land on **Details**, on the **Premium List** card. **Generate & publish premium** builds the premium list from the show's details and publishes it. If your club shares its own premium list, switch on **We publish our own premium list** (card 3) and that reminder goes away. For a show that uses a public landing page, the same card then offers **Publish landing page**, and the line reads "landing page not yet published" until you do. If you add a trial or change the times after the premium is published, open **Edit show**, then **Premium**: under **Show Hours** and **Trial Information**, **Use the show's current details** rebuilds that one section from the show as saved (save any change to the show's name or location first). It appears only when the text differs and you are online, and your other edits stay as they are.
+
+### See the show the way a stranger does
+
+Every published show has its own page and its own link. To open it signed out, as an exhibitor who has never signed in would:
+
+1. Open the show and look at **Details**. The **About this show** card has a **Share This Event** box. Its link button copies the show's link. You can also copy the web address from your browser's address bar while you are on the show.
+2. Open a private browser window (a private or incognito window), so you are not signed in, and paste the link.
+
+You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Actions**. **View as exhibitor** on the same card shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
+
+_A practice show is not on the public list._ **Find Shows** leaves out shows that belong to a test or demo club, so a signed-out visitor will not find a practice show by searching. They can still open it from its link. Use the link, never the list, to check a practice show.
 
 ## 3 · Edit a show, or reassign a judge
 
@@ -172,6 +193,14 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 **Actions → Add entry** (**Actions** is in the top bar, on any page of the show). Or open the exhibitor's form on **Entry Forms** and choose **Add entry for** them from its **⋯** menu. Pick the dog (or create it), choose classes, and record payment. The handler is the dog's owner. The only handler question is when one owner has two dogs in the same class: it names the two dogs and the class and asks who handles the second one. Type a name or choose **Decide at the show**. For a paper form that names a different handler, choose **Change handler…** on the entry afterwards (on **Entry Forms**, or the dog's row on **Show Desk**). The same flow enters your own dog: search for it like any other. A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**. The exception is a full class: the dog may go on its waitlist instead, and one class can place while another waitlists. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
 
 > This works **after entries close** — you're the trial secretary, so the deadline doesn't block you.
+
+_Adding an owner who may already be in myK9Show._ If the owner is not on the list, choose **Add Person** and type their details. When you move on, myK9Show checks them against the people it already has. An owner with the same email, or the same name and street address, is treated as the same person. A phone number that matches adds weight too.
+
+1. An amber card appears with a count of the possible duplicates. It shows the person already there: name, email, phone and address, with a **Possible match** tag and the reasons it matched, such as _same name_ and _same address_.
+2. If it is the same person, choose **Use This Person**. You carry on with the existing owner, and no second record is made.
+3. If it is a different person who happens to look alike (a parent and child at one address, say), choose **Add Person Anyway**.
+
+Look at the address and phone on the card before you choose. If you add the same person twice, their dogs and entries are split across two records.
 
 **Adding a dog that isn't in myK9Show yet.** Add Dog starts with the registration number, so you don't add the same dog twice:
 
@@ -342,6 +371,26 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 
 To have the class checklist track what you printed, print the class's sheets from **Show Desk** instead (card 14).
 
+### Print the catalog
+
+**Reports → Show Catalog.** Choose the whole show or one trial, pick how to sort it, then print. **Sort** offers **Armband #** (the default), **Handler Name** and **Breed**. The catalog lists every entry that is on paper, with its class and armband. Entries held for a missing registration number are left off until the number is added (card 5).
+
+Print it after entries close and again if anything changes. A catalog printed early will not show a late entry.
+
+### Print armband labels
+
+**Reports → Armband Labels.** Labels are optional: skip this if your club does not use them. The page opens on a **Label setup** box with these choices, then you print:
+
+- **Which labels.** Pick a **Day**, or one **Dog**, or leave both on _Every dog_. **Only labels added since the last print** prints the labels you have not printed yet, plus any label whose details changed since, such as a corrected armband or handler name. A late entry does not mean a whole new sheet, but count on a few extra labels if you fixed anything.
+- **Label Size.** Pick the Avery label sheet you bought. Each choice shows how many labels fit on a sheet.
+- **Select Armbands to Print.** Tick **Early Entries**, **Day of Show Entries**, or both. For one or two dogs, type their numbers into **Specific Armbands**, for example `101, 105-110`.
+- **Include on Label.** Tick what to print on each label: **Dog's Call Name**, **Dog's Breed**, **Trial Date**, **Handler's Name**, **Show Access Code** and **Venue Wi-Fi** (the Wi-Fi line needs the show's Wi-Fi saved in **Edit show → Venue & policies**).
+- _The label sheet picture._ If you are reusing a part-used sheet, tap the first unused label on the picture. The ones before it show as used and are skipped. A line under the picture says how many labels print and on how many pages.
+
+Print a first page on plain paper and hold it against a label sheet. If the labels do not line up, open **Printer Calibration** and adjust **Top Offset**, **Left Offset** or **Row Pitch**. The change is saved in that browser only.
+
+A single dog's label (a lost label, or a late entry) is quicker from **Show Desk → click the class → ⋯ → Print armband label** on the dog's row.
+
 ## 13 · Print scoresheets
 
 > **Watch:** [How to print check-in sheets and scoresheets (1 min 40 s)](https://youtu.be/oE4_EAOAz14) Scoresheets are the second half.
@@ -424,6 +473,21 @@ The **Check-in desk** is the one list of exhibitors, with armband, class, time a
 On a show day you can also check in from an exhibitor's form on **Entry Forms**. **To finish this form** gets a "N runs to check in" card with **Check in all**, and each entry's **⋯** menu has **Check in**.
 
 For one class, **Show Desk → click the class** lists its entries in the panel on the right, with a check-in status on every dog's row.
+
+### Mark a dog absent, or pull it, at check-in
+
+A dog that has not come by the time its class runs is either **absent** or **pulled**. Pick by what you want on the record.
+
+| Choose            | When                                                                                         | What it does                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Mark absent**   | The dog was entered and is expected, but did not show up for its run.                        | Records the result **Absent** for the dog in that class, as the judge would. It is one tap and has no question to answer.            |
+| **Pull** (Pulled) | The dog is not competing, for any reason: lame, handler left, or the owner called to say so. | The judge skips the dog and the entry is marked pulled. Any refund is decided later by a person (card 8). Nothing refunds by itself. |
+
+_To mark a dog absent:_ **Show Desk → click the class**, find the dog's row, open its **⋯** menu and choose **Mark absent**. A message says the dog was marked absent in that class, with **Undo**. **Undo** stays for about eight seconds. **Mark absent** is offered only to the trial secretary, only for a dog that can still run, and only until the class is complete. If the dog already has a score, it is not offered. To change an Absent after **Undo** has gone, use **⋯ → Edit result** on the same row.
+
+_To pull a dog:_ on the dog's row, press the dog's check-in status (the button that reads, for example, **Not checked in**). Choose **Pulled** in the list. A box asks you to confirm the Pull, with an optional reason. Choose **Pull** to confirm. The message that follows has **Undo**, and a pulled dog can be put back from its row while nothing has been refunded. The same Pull is on the **Check-in desk** and on the exhibitor's form (card 8).
+
+Neither one refunds the exhibitor by itself. An entry paid online for a dog that did not run waits for your refund decision on **Entry Forms → Actions → Pulls** (card 8).
 
 **Show Desk → Actions → Self check-in** lets exhibitors check themselves in, by show, trial or class.
 
@@ -530,6 +594,39 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 | UKC      | UKC Nosework Trial Report · UKC Nosework Judges Book: Element Trial · UKC Nosework Judges Book: Handler Discrimination                                                 |
 
 Each renders the registry's own instructions and layout.
+
+### Read the Financial Report
+
+**Reports → Financial Report** (it is listed under **Anytime**, and it covers the whole show). It tells you what was charged, what came in, what went back out and what is still owed. Print it after you have counted your own money, so you can compare the two.
+
+It has three parts, in this order:
+
+1. _Each entry form, with its dogs._ Every dog's line shows its trial, class, status, gross fee and any discount. Under the form is one line: _Collected · Refunded · Outstanding · Net_, then the ways that form paid, for example Cash or Online with the amount of each.
+2. _The summary table._ One row for the show: **Entries**, **Gross Fees**, **Discounts**, **Free entries**, **Collected**, **Refunded**, **Outstanding** and **Net Retained**.
+3. **Payment Method Breakdown.** One row for each way people paid, with the number of entry forms and the net amount. Net means collected less refunded.
+
+The methods are:
+
+| Row                                             | What it holds                                                                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Cash** and **Check**                          | What you recorded at the desk or on a mail-in form.                                                                     |
+| **Online**                                      | Every card payment taken through myK9Show, net of any card refund. Card payments are listed as **Online**, not as card. |
+| **Refunded in Stripe, not matched to an entry** | A refund made in Stripe that myK9Show cannot tie to an entry form. It still counts in the totals.                       |
+| **Not recorded by method**                      | Money recorded with no way of paying. Open the form and record the method.                                              |
+| **Marked paid online (amount not recorded)**    | A form marked paid online with no amount on file. No number is made up for it.                                          |
+
+To check your count, set your cash box against **Cash**, your cheques against **Check**, and your card receipts against **Online**. A difference can mean a payment or refund was recorded on a different form than you expected: open the form lines above to find it. Stripe's own service fees are not entry money, so they are not in these totals. When the report cannot read the money, it says so and prints no totals at all. It never prints $0 for money it could not read.
+
+### Reports to keep or post after a show
+
+On **Reports**, **After the show** lists the reports that make sense once classes are scored. Which of them you keep, post or send is up to your club and your registry. These are the usual ones:
+
+- **Results Sheet** and **Result Catalog**: the results, to post at the show or send to exhibitors (cards 22 and 23).
+- **High in Trial**, if your registry has one (card 27).
+- _Your registry's own trial reports_, from the table above, for your registry. Card 24 covers sending results to the registry.
+- **Financial Report**: for your club's own records.
+
+Print or download each one as you finish it, before you close the show (card 26). If a report you expect is missing from the list, write down which one, so it can be added.
 
 ## 26 · Close out the show
 

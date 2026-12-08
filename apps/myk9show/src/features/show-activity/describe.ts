@@ -141,22 +141,25 @@ export function dayInZone(iso: string, timeZone: string): string {
 }
 
 export function timeInZone(iso: string, timeZone: string): string {
+  const instant = new Date(iso);
   return new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
-  }).format(new Date(iso));
+  }).format(instant);
 }
 
 export function dayLabel(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
+  // A calendar day, not an instant: built at UTC midnight and read back in UTC.
+  const calendarDay = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
   return new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-  }).format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)));
+  }).format(calendarDay);
 }
 
 /** Newest day first, newest line first inside each day (the server's order is kept). */

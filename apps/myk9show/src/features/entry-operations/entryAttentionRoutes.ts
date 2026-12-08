@@ -9,6 +9,8 @@ export interface EntryManagementHrefInput {
     'all' | 'pending' | 'paid_online' | 'paid_by_check' | 'paid_by_cash' | 'waived' | 'refunded';
   mode?: 'review' | 'day-of';
   tab?: 'entries' | 'move-ups' | 'pulls' | 'waitlist';
+  /** Open this entry's own form (Entry Forms resolves the entry to its registration). */
+  entryId?: string;
 }
 
 export function getEntryManagementHref(input: EntryManagementHrefInput): string {
@@ -19,6 +21,7 @@ export function getEntryManagementHref(input: EntryManagementHrefInput): string 
   if (input.payment && input.payment !== 'all') params.set('payment', input.payment);
   if (input.trialId) params.set('trial', input.trialId);
   if (input.classId) params.set('class', input.classId);
+  if (input.entryId) params.set('entry', input.entryId);
   // A bare trial/class link means "this scope's forms", so name the queue that shows them all.
   // The cockpit opens on every form when no queue is named (MYK9-1594), so this is explicit
   // rather than required; show-wide links stay bare.

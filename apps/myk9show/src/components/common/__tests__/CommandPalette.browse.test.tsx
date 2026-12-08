@@ -16,6 +16,12 @@ import type { CommandAction } from '@/features/command-menu/commandPaletteAdapte
 
 const state = vi.hoisted(() => ({ actions: [] as unknown[], records: [] as unknown[] }));
 
+// Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
+vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
+  ENTRY_ROW_PREFIX: 'launcher-entry-',
+  useLauncherEntryRows: () => [],
+}));
+
 vi.mock('@/features/actions/useCurrentActions', () => ({
   useCurrentActions: () => {
     const actions = state.actions as AppAction[];

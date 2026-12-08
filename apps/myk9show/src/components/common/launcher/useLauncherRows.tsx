@@ -22,10 +22,12 @@ import { buildContextualNavigationCommands } from '@/features/command-menu/conte
 import {
   groupRankedRows,
   launcherMatch,
+  MAX_DATA_RESULTS,
   rankLauncherRows,
 } from '@/features/command-menu/launcherModel';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
+import { ENTRY_ROW_PREFIX, useLauncherEntryRows } from './useLauncherEntryRows';
 import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
 
 const ICON_CLASS = 'h-5 w-5';
@@ -110,6 +112,7 @@ const POST_RESULTS_ROW = {
 
 /** Typed places and a registered page's lists share one heading; records another (MYK9-2764). */
 const GO_TO_GROUP = { id: 'go-to', heading: 'Go to' } as const;
+const ENTRIES_GROUP = { id: 'show-entries', heading: 'Entries in this show' } as const;
 const RECORDS_GROUP = { id: 'records', heading: 'Dogs, people, shows and clubs' } as const;
 
 export interface LauncherRows {
@@ -252,6 +255,7 @@ export function useLauncherRows(
   );
 
   const records = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange);
+  const entryRows = useLauncherEntryRows(postShowId, search, onOpenChange);
   const recordRows = useMemo<LauncherRowData[]>(
     () =>
       records.map(record => ({
@@ -279,17 +283,33 @@ export function useLauncherRows(
 
   const results = useMemo<LauncherGroupData[]>(() => {
     if (!search.trim()) return [];
+    // Entries (at most three, capped in their hook) and directory records each keep their own
+    // limit, so a dog with several entries never pushes its profile out of the results.
+    let records = 0;
     const ranked = rankLauncherRows(
-      [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
-      search
+      [
+        ...groups.flatMap(group => group.rows),
+        ...contextual,
+        ...places,
+        ...entryRows,
+        ...recordRows,
+      ],
+      search,
+      Number.POSITIVE_INFINITY
+    ).filter(
+      row =>
+        row.kind !== 'data' || row.id.startsWith(ENTRY_ROW_PREFIX) || ++records <= MAX_DATA_RESULTS
     );
     // Prefix matches form the first band, so they stay on top once grouped.
     return groupRankedRows(
       ranked,
-      row => (row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP)),
+      row => {
+        if (row.id.startsWith(ENTRY_ROW_PREFIX)) return ENTRIES_GROUP;
+        return row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP);
+      },
       row => (launcherMatch(row, search)?.prefix ? 0 : 1)
     ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
-  }, [actionGroup, contextual, groups, places, recordRows, search]);
+  }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
 
   return { groups, results };
 }

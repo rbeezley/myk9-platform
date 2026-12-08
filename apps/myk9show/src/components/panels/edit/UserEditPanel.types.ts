@@ -30,6 +30,12 @@ export interface UserEditPanelProps {
    * note. The entry flow adds an exhibitor or handler; roles are not its business.
    */
   hideRoleAssignmentNote?: boolean | undefined;
+  /**
+   * MYK9-2400: opens the panel on the site admin's Support summary tab and shows it. Passed
+   * only by Admin > User Management; the tab also checks the viewer is a site admin. `open`
+   * starts the panel on that tab (the Support Inbox deep link).
+   */
+  supportSummary?: { email: string | null; open?: boolean | undefined } | undefined;
 }
 
 // Form data interface matching PersonEditDialog expectations

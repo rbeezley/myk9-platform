@@ -1,6 +1,6 @@
 import type { FieldLocation } from './usePanelValidationNavigation';
 
-export type UserTabValue = 'basic' | 'contact' | 'qualifications' | 'availability';
+export type UserTabValue = 'basic' | 'contact' | 'qualifications' | 'availability' | 'support';
 
 /** Tabs of the create walk: a person has no judge tabs until it is a judge. */
 export const USER_CREATE_TABS: ReadonlyArray<{ value: UserTabValue; label: string }> = [

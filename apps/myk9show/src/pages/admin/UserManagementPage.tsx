@@ -36,17 +36,22 @@ import {
   userListParamsToSearch,
   type UserListParams,
 } from './userListParams';
-import { filterUsers, sortUsers, exportUsersCSV } from './UserManagementPage.helpers';
+import {
+  filterUsers,
+  sortUsers,
+  exportUsersCSV,
+  personDeleteOption,
+} from './UserManagementPage.helpers';
 import { UserListToolbar } from './UserListToolbar';
 import { useRefreshingNow } from './useRefreshingNow';
 import { useDeepLinkedUser } from './useDeepLinkedUser';
+import { useSupportSummaryLink, supportSummaryFor } from './useSupportSummaryLink';
 import { DeepLinkLookupAlerts } from './DeepLinkLookupAlerts';
 // Shared primitives
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
-import { personDeleteDetail } from '@/features/delete';
 
 // Re-export types so external consumers keep working
 export type { UserFilter, SelectedUser } from './UserManagementPage.types';
@@ -235,11 +240,6 @@ const UserManagementPage: React.FC = () => {
     [navigate, searchTerm, filters, sort, currentPage, pageSize]
   );
 
-  const handleEditUser = useCallback((user: User) => {
-    setSelectedUser(user);
-    setShowUserEditPanel(true);
-  }, []);
-
   const handleManageRoles = useCallback((user: User) => {
     setRoleAssignTarget(user);
   }, []);
@@ -250,7 +250,31 @@ const UserManagementPage: React.FC = () => {
 
   // Row-click selection wins over the deep link; the deep link only fills in
   // when nothing has been explicitly selected.
-  const roleDialogTarget = roleAssignTarget ?? deepLinkUser;
+  const { isSummaryLink, summaryTarget, clearSummaryLink } = useSupportSummaryLink(
+    searchParams,
+    setSearchParams,
+    deepLinkUser,
+    roleAssignTarget
+  );
+  const roleDialogTarget = roleAssignTarget ?? (isSummaryLink ? null : deepLinkUser);
+  const panelUser = summaryTarget ?? selectedUser;
+  const panelName =
+    `${panelUser?.firstName || ''} ${panelUser?.lastName || ''}`.trim() || 'Unknown User';
+
+  const closeEditPanel = useCallback(() => {
+    setShowUserEditPanel(false);
+    clearSummaryLink();
+  }, [clearSummaryLink]);
+
+  // Picking a row takes over from the Support Inbox's summary link.
+  const handleEditUser = useCallback(
+    (user: User) => {
+      clearSummaryLink();
+      setSelectedUser(user);
+      setShowUserEditPanel(true);
+    },
+    [clearSummaryLink]
+  );
 
   // Closing clears whichever source opened the dialog. When the deep link was
   // the source, strip ?userId= from the URL so the dialog cannot be resurrected
@@ -291,14 +315,14 @@ const UserManagementPage: React.FC = () => {
   );
 
   const handleEditPanelSave = async (userData: Partial<User>) => {
-    if (!selectedUser) return;
+    if (!panelUser) return;
     try {
       const updatedUser = await updateUserMutation.mutateAsync({
-        id: selectedUser.id,
+        id: panelUser.id,
         updates: userData,
       });
       setSelectedUser(updatedUser);
-      setShowUserEditPanel(false);
+      closeEditPanel();
     } catch (err) {
       logger.error('Failed to update user:', 'pages', {}, err as Error);
       throw err;
@@ -444,31 +468,17 @@ const UserManagementPage: React.FC = () => {
       />
 
       {/* User Edit Panel */}
-      {selectedUser && (
+      {panelUser && (
         <UserEditPanel
-          open={showUserEditPanel}
-          onClose={() => setShowUserEditPanel(false)}
-          userId={selectedUser.id}
-          userName={
-            `${selectedUser.firstName || ''} ${selectedUser.lastName || ''}`.trim() ||
-            'Unknown User'
-          }
-          initialUserData={selectedUser}
+          open={!!summaryTarget || showUserEditPanel}
+          onClose={closeEditPanel}
+          userId={panelUser.id}
+          userName={panelName}
+          initialUserData={panelUser}
           onSave={handleEditPanelSave}
+          supportSummary={supportSummaryFor(panelUser, !!summaryTarget)}
           // This page is site-admin only, which is the widest soft_delete_person gate.
-          onDelete={{
-            kind: 'person',
-            objectLabel: 'person',
-            targets: [
-              {
-                id: selectedUser.id,
-                name:
-                  `${selectedUser.firstName || ''} ${selectedUser.lastName || ''}`.trim() ||
-                  'Unknown User',
-                detail: personDeleteDetail({ email: selectedUser.email, town: selectedUser.city }),
-              },
-            ],
-          }}
+          onDelete={personDeleteOption(panelUser, panelName)}
         />
       )}
 

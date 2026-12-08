@@ -24,7 +24,9 @@ const known = (work: Partial<UnsentWork>) => ({
 });
 
 describe('UnsentScoresBanner', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('says nothing while the first read has not finished', () => {
     mockUnsent.mockReturnValue({ status: 'loading', work: EMPTY_UNSENT_WORK });

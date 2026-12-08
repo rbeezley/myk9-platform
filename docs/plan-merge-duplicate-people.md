@@ -21,11 +21,10 @@ stays out of scope.
    - **D3. Tell the person: email both addresses.**
    - **D4. Shows under way: wait until after the show.**
 
-3. **Open, asked as decision cards (2026-12-08):**
-   - D5. When a merge needs the person's consent.
-   - D6. How the person asks for a merge.
-
-   The section "How a merge starts" is written to the recommended answers until the owner picks.
+3. **2026-12-08, by decision card:**
+   - **D5. Consent: when both records have a sign-in, she asks; contact-only records need no ask.**
+   - **D6. How she asks: through the support form.** No self-service screen.
+4. **2026-12-08: plan approved.** Phase issues filed: MYK9-2883 to MYK9-2887.
 
 ## The data today (checked against the live database, 2026-12-08)
 
@@ -68,7 +67,7 @@ one on purpose, most likely a shared club address (for example `secretary@club.o
 the next secretary. Merging that into a personal account would hand the club's role to the wrong
 person when the job changes hands. So the merge never assumes two sign-ins are a mistake.
 
-Recommended:
+Decided:
 
 - **Consent [D5].** When **both** records have a sign-in, a merge runs only when the person asked
   for it, and the admin records where she asked (the support ticket, or the email) in the reason
@@ -225,7 +224,7 @@ anon`, and RLS with site-admin read only.
   has.
 - The block on shows under way [D4] keeps this rare.
 
-## Phases (proposed issues)
+## Phases (issues MYK9-2883 to MYK9-2887)
 
 Each phase is one issue and one PR. Phases 1 and 3 add migrations and follow `db-push`; phases 3 and
 4 are money- and security-adjacent and take the independent review tier. Nothing ships to users until

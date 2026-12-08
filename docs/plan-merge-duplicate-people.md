@@ -108,7 +108,7 @@ table map as either "moves", "dedupes" or "history, stays".
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dogs                           | `dogs.owner_id`, `co_owner_id`, `breeder_id`                                                                                    | Move. If the same dog exists under both records, both dogs move and the preview says "these two dogs may be the same dog"; merging dogs is a separate job and out of scope. |
 | Entries and enrollments        | `entries.handler_id`, `enrollments.handler_id`, `waitlist_entries`, `entry_cart_items`                                          | Move. Armbands, scores, payment and refund fields are not touched.                                                                                                          |
-| Carts and payment history      | `entry_carts.exhibitor_id`, `cart_fulfillments.exhibitor_id`                                                                    | Move to the kept record's exhibitor profile.                                                                                                                                |
+| Carts and payment history      | `entry_carts.exhibitor_id`, `cart_fulfillments.exhibitor_id`                                                                    | Move to the kept exhibitor profile (see "Exhibitor profiles").                                                                                                              |
 | Roles and access               | `user_roles`, `club_members`, `club_officers`, committee tables, `show_officials`, `volunteers`                                 | Move, then dedupe (below). Every role that changes hands is listed by name in the preview and written to `permission_audit_log`.                                            |
 | Judge records                  | `judge_qualifications`, `judge_certifications`, `judge_assignments`, `judge_availability`, `show_passcodes`                     | Move, then dedupe.                                                                                                                                                          |
 | Requests and messages          | `role_requests`, `club_access_requests`, `club_membership_requests`, `show_message_threads`, `support_tickets`                  | Move. Two message threads for the same show are combined into the kept one.                                                                                                 |
@@ -156,8 +156,29 @@ Decided: **keep one sign-in and turn the other off.**
   `auth.users` row is **banned, not deleted**, and its sessions are signed out. It is kept so the
   merge can be undone. Its email stays on the merged record, so it cannot be reused for a new
   account by mistake while undo is possible.
-- `exhibitor_profiles.auth_user_id`, `user_roles.auth_user_id` and the other copies of the sign-in id
-  are updated to the kept sign-in.
+- If the kept sign-in belongs to the merged record (the kept record is contact-only), the sign-in
+  moves: `people.auth_user_id` is cleared on the merged record and set on the kept record, and that
+  sign-in's exhibitor profile has its `person_id` moved with it.
+- `user_roles.auth_user_id` and the other copies of the sign-in id on moved rows are set to the kept
+  sign-in.
+
+### Exhibitor profiles
+
+`exhibitor_profiles.auth_user_id` is unique, so a sign-in has at most one profile, and the other
+sign-in's profile cannot simply be re-pointed.
+
+- **The kept profile** is the kept sign-in's profile. If it has none (the kept sign-in never
+  entered online), the other profile becomes the kept profile: its `person_id` and `auth_user_id` are
+  set to the kept record and kept sign-in, and nothing below moves.
+- **The other profile** stays on the banned sign-in and the merged record, unchanged, so undo can
+  use it again. Its dependents move to the kept profile: `entry_carts.exhibitor_id`,
+  `cart_fulfillments.exhibitor_id`, and any `exhibitor_profiles.default_handler_id` that names the
+  merged record. Fields blank on the kept profile are filled from the other, as with contact
+  details. All of it is logged like any other move.
+- An open cart on either profile is already a block (money in flight), so the one-active-cart rule
+  cannot collide.
+- **Undo** moves the carts and fulfillments back to the other profile, and restores any profile
+  fields that were filled in.
 - The other option, letting one record hold two sign-ins, needs a new accounts table and a change to
   every policy that reads `people.auth_user_id`. Not chosen.
 
@@ -172,14 +193,21 @@ existing email path and is logged like other system email.
 - New table **`person_merges`**: kept and merged record, kept and other sign-in, who ran it, when,
   the typed reason, the preview counts, and `undone_at` / `undone_by`.
 - New table **`person_merge_moves`**: one row per changed row: table, row id, column, old value,
-  and for dedupes the action taken. This is the undo script.
+  new value, and the row's `version` (or `updated_at` where the table has no `version`) as the merge
+  left it; for dedupes, the action taken. This is the undo script.
 - `activity_log` gets one line per merge and per undo; role changes also go to
   `permission_audit_log`.
 - **Undo** (site admin, step-up, from the merge's result screen or the merged person's page):
   replays `person_merge_moves` backwards, restores the merged record, lifts the ban on the other
-  sign-in, and restores deduped rows. A row is put back only if it still points at the kept record;
-  rows created or changed after the merge stay where they are, and the undo screen lists them.
-  Undo is refused if the kept record has since been merged into a third record (undo that first).
+  sign-in, and restores deduped rows. A row is put back only if its column still holds the logged
+  new value **and** its `version` (or `updated_at`) still equals the logged one, so any later edit to
+  the row is detected. Rows changed or created after the merge stay where they are, and the undo
+  screen lists them. Undo is refused if the kept record has since been merged into a third record
+  (undo that first).
+- **Undo is refused by the same blocks as a merge**, checked again inside its transaction: money in
+  flight on either record or profile, a show running today or tomorrow [D4], and judging her own
+  entry. Undo moves entries and carts just as a merge does, so it carries the same show-day and
+  payment risk.
 - No time limit on undo. The log is small.
 
 ## Who can run it [D1]
@@ -227,8 +255,10 @@ anon`, and RLS with site-admin read only.
 ## Phases (issues MYK9-2883 to MYK9-2887)
 
 Each phase is one issue and one PR. Phases 1 and 3 add migrations and follow `db-push`; phases 3 and
-4 are money- and security-adjacent and take the independent review tier. Nothing ships to users until
-phase 3.
+4 are money- and security-adjacent and take the independent review tier. **The Merge button stays
+off until phases 3, 4 and 5 have all passed acceptance**, so no merge can run before undo and the
+late-write guard exist. Phase 3 builds the merge behind a site setting that is off; phase 5 ends by
+turning it on.
 
 1. **Schema and table map.** `people.merged_into_id`, `person_merges`, `person_merge_moves`, grants
    and RLS. The table map (moves / dedupes / history) as data, and the CI test that fails on an
@@ -237,9 +267,11 @@ phase 3.
    and the **Merge with another person…** sheet on the admin person page, with the Merge button
    disabled. Lets the owner look at real duplicates before anything writes.
 3. **Merge.** The merge database function, the `admin-merge-people` edge function (site admin,
-   step-up, sign-in ban, session sign-out), the audit lines, and the email [D3]. Turns the button on.
+   step-up, sign-in ban, session sign-out), exhibitor profiles, the audit lines, and the email [D3].
+   Built behind the off setting; tested on staging only.
 4. **Undo.** Replay of the move log, lift of the ban, the undo screen with the "left in place" list.
-5. **Late writes.** The mapping trigger on the hot columns and the nightly check.
+5. **Late writes, then switch on.** The mapping trigger on the hot columns and the nightly check.
+   Once phases 3 to 5 pass acceptance, turn the setting on.
 
 ## Testing phase
 
@@ -249,8 +281,10 @@ phase 3.
   two shows, a shared show, roles that collide, a judge record, a cart history and two sign-ins.
   Assert: every reference moves, each dedupe rule picks the documented row, each block refuses
   (and refuses inside the transaction when the preview was stale), anon and authenticated cannot
-  call the function, money totals per show and per club payout are unchanged, and undo restores the
-  exact before state for rows nobody touched since.
+  call the function, money totals per show and per club payout are unchanged, both exhibitor
+  profile cases (kept sign-in with and without a profile) move carts and come back on undo, undo
+  restores the exact before state for rows nobody touched since, undo leaves an edited row in place
+  even when its person column still names the kept record, and undo refuses on every merge block.
 - **Edge function tests (phase 3):** non-admin refused, admin without step-up refused, the other
   sign-in is banned and its sessions revoked, the email is sent to both addresses.
 - **Replication test (phase 5):** a device holding the merged record offline syncs and shows the

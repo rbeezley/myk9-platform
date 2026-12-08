@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { SupportDiagnosticBundle } from './supportDiagnostics';
+import { isValidQuestionTag } from '../../../../../supabase/functions/_shared/support/questionBank';
 
 export interface CreateSupportTicketInput {
   ownerId: string;
@@ -29,6 +30,8 @@ export interface SupportTicket {
   isShowDayPriority: boolean;
   diagnostics: SupportDiagnosticBundle;
   showId: string | null;
+  /** A question-bank id, 'new', or null while the owner has not tagged it (MYK9-2398). */
+  questionTag?: string | null | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -79,7 +82,7 @@ type SupportQueryBuilder = PromiseLike<{
 };
 
 const TICKET_COLUMNS =
-  'id, owner_id, subject, status, is_show_day_priority, diagnostics, show_id, created_at, updated_at';
+  'id, owner_id, subject, status, is_show_day_priority, diagnostics, show_id, question_tag, created_at, updated_at';
 const MESSAGE_COLUMNS = 'id, ticket_id, sender_id, body, is_from_operator, read_at, created_at';
 
 export async function createSupportTicket(
@@ -215,6 +218,25 @@ export async function updateSupportTicketStatus(
   if (error) throw new Error(error.message);
 }
 
+/** Tags a ticket with the question-bank entry it is an instance of, 'new', or null to clear. */
+export async function updateSupportTicketQuestionTag(
+  ticketId: string,
+  questionTag: string | null
+): Promise<void> {
+  if (questionTag !== null && !isValidQuestionTag(questionTag)) {
+    throw new Error('Choose a question from the list.');
+  }
+  const client = supabase as unknown as SupportTableClient;
+  const { error } = await client
+    .from('support_tickets')
+    .update({
+      question_tag: questionTag,
+      question_tagged_at: questionTag === null ? null : new Date().toISOString(),
+    })
+    .eq('id', ticketId);
+  if (error) throw new Error(error.message);
+}
+
 export function buildTicketSubject(body: string): string {
   const firstLine = body.split(/\r?\n/)[0]?.trim() ?? '';
   const sentence = firstLine.split(/(?<=[.!?])\s+/)[0]?.trim() ?? firstLine;
@@ -231,6 +253,7 @@ function mapSupportTicket(row: Record<string, unknown>): SupportTicket {
     isShowDayPriority: row.is_show_day_priority === true,
     diagnostics: row.diagnostics as SupportDiagnosticBundle,
     showId: typeof row.show_id === 'string' ? row.show_id : null,
+    questionTag: typeof row.question_tag === 'string' ? row.question_tag : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

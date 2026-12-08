@@ -7,9 +7,11 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PageShell } from '@/components/common/PageShell';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { formatShortDate } from '@/lib/format/dates';
+import { SupportQuestionTagSelect } from '@/features/support/SupportQuestionTagSelect';
 import { SupportTicketThread } from '@/features/support/SupportTicketThread';
 import {
   useSupportTickets,
+  useUpdateSupportTicketQuestionTag,
   useUpdateSupportTicketStatus,
 } from '@/features/support/useSupportTickets';
 import type { SupportTicket, SupportTicketStatus } from '@/features/support/supportTickets';
@@ -45,6 +47,7 @@ export default function SupportInboxPage() {
   const selectedTicket =
     availableTickets.find(ticket => ticket.id === selectedTicketId) ?? filteredTickets[0] ?? null;
   const statusMutation = useUpdateSupportTicketStatus(selectedTicket?.id ?? '');
+  const tagMutation = useUpdateSupportTicketQuestionTag(selectedTicket?.id ?? '');
   const views = useMemo(
     () => buildSupportViews(ticketDataAvailable ? availableTickets : null),
     [ticketDataAvailable, availableTickets]
@@ -221,6 +224,22 @@ export default function SupportInboxPage() {
                     ))}
                   </div>
                 </div>
+
+                <SupportQuestionTagSelect
+                  value={selectedTicket.questionTag}
+                  disabled={tagMutation.isPending}
+                  onChange={tag => tagMutation.mutate(tag)}
+                />
+
+                {tagMutation.error && (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      {tagMutation.error instanceof Error
+                        ? tagMutation.error.message
+                        : 'Could not tag the ticket.'}
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 {statusMutation.error && (
                   <Alert variant="destructive">

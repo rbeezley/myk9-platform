@@ -23,6 +23,14 @@ vi.mock('@/features/at-show/useShowHasSetupSheet', () => ({
   useShowHasSetupSheet: () => mockHasSetupSheet(),
 }));
 
+vi.mock('@/features/offline-readiness/useOfflineReadiness', () => ({
+  useOfflineReadiness: () => ({
+    readiness: null,
+    priming: false,
+    primeFailed: false,
+    prime: vi.fn(),
+  }),
+}));
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
   useShowOfficials: () => ({
     data: {

@@ -18,6 +18,7 @@ import { JudgeAssignmentSection } from './judge/JudgeAssignmentSection';
 import { JudgeClassCard } from './judge/JudgeClassCard';
 import { UnsentScoresBanner } from './judge/UnsentScoresBanner';
 import { ShowSecretaryLine } from './judge/ShowSecretaryLine';
+import { JudgeOfflineLine } from './judge/JudgeOfflineLine';
 import { judgeSummaryLine } from './judge/judgeSummaryLine';
 
 const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }) => (
@@ -159,13 +160,25 @@ const JudgeDashboard: React.FC = () => {
                   onViewResults={handleViewResults}
                 />
               ))}
-              {todayShows.map(show => (
-                <ShowSecretaryLine
-                  key={show.id}
-                  showId={show.id}
-                  showName={todayShows.length > 1 ? show.name : undefined}
-                />
-              ))}
+              {todayShows.map(show => {
+                const showClasses = buckets.today.filter(c => c.showId === show.id);
+                const showName = todayShows.length > 1 ? show.name : undefined;
+                return (
+                  <React.Fragment key={show.id}>
+                    <JudgeOfflineLine
+                      showId={show.id}
+                      showName={showName}
+                      classCount={showClasses.length}
+                      dogCount={
+                        showClasses.every(c => c.entryCountsAvailable !== false)
+                          ? showClasses.reduce((sum, c) => sum + c.totalEntries, 0)
+                          : null
+                      }
+                    />
+                    <ShowSecretaryLine showId={show.id} showName={showName} />
+                  </React.Fragment>
+                );
+              })}
             </JudgeAssignmentSection>
 
             <JudgeAssignmentSection

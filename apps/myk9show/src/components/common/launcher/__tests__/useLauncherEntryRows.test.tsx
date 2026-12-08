@@ -156,8 +156,9 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
       expect(result.current.results.find(group => group.id === 'show-entries')).toBeDefined()
     );
     const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows[0]?.id).toBe('launcher-entry-d');
+    expect(rows[3]?.label).toBe('Willow · see all 4 entries');
   });
 
   it('links each class entry of one dog, sharing an armband, to its own entry', async () => {
@@ -177,6 +178,36 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     );
     const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
     expect(rows.map(row => row.id)).toEqual(['launcher-entry-a', 'launcher-entry-b']);
+  });
+
+  it('says which trial when one class is entered in two, and keeps the rest reachable', async () => {
+    const withTrial = (id: string, trialNumber: string) => ({
+      ...entry(id, 'Willow', '200', 'Container Novice A'),
+      trial: { trial_number: trialNumber, trial_date: null },
+    });
+    read.getEntriesForShow.mockResolvedValue({
+      data: [
+        withTrial('a', '1'),
+        withTrial('b', '2'),
+        entry('c', 'Willow', '200', 'Interior Novice A'),
+        entry('d', 'Willow', '200', 'Exterior Novice A'),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.find(group => group.id === 'show-entries')).toBeDefined()
+    );
+    const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
+    expect(rows.map(row => row.label)).toEqual([
+      'Willow · armband 200 · Container Novice A · Trial 1',
+      'Willow · armband 200 · Container Novice A · Trial 2',
+      'Willow · armband 200 · Interior Novice A',
+      'Willow · see all 4 entries',
+    ]);
   });
 
   it('offers none off a show page', () => {

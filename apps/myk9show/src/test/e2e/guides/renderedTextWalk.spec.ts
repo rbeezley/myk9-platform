@@ -16,6 +16,7 @@ import {
 } from '../../e2e-helpers/guideExhibitorPages';
 import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
 import { SCREEN_WALKS } from '../../e2e-helpers/guideScreenWalks';
+import { walkJudgeCheckIn } from '../../e2e-helpers/guideJudgeCheckIn';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from '../../e2e-helpers/guideJudgePages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
@@ -415,6 +416,8 @@ test('records the text the judge screens render', async ({ page }) => {
     .getByText(/^Pending/)
     .first()
     .click();
+
+  missed.push(...(await walkJudgeCheckIn(page, capture)));
 
   // The scoresheet, up to Score Confirmation. Nothing is confirmed, so nothing is saved.
   await page.getByText('Bear', { exact: true }).first().click();

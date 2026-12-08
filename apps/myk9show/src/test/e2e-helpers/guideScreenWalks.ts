@@ -33,6 +33,7 @@ export const SCREEN_WALKS = [
     walk: walkMessageScreens,
   },
   { name: 'signed-out', role: 'exhibitor', signIn: undefined, walk: walkSignedOutScreens },
+  { name: 'judge signed-out', role: 'judge', signIn: undefined, walk: walkSignedOutScreens },
   {
     name: 'exhibitor entry actions',
     role: 'exhibitor',

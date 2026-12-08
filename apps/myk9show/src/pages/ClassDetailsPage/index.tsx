@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatTrialLabel } from '@myk9/core';
 import { ClipboardList } from 'lucide-react';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import ClassDetailsMain from '@/components/classes/ClassDetailsMain';
 import { ClassEditPanel } from '@/components/panels/edit/ClassEditPanel';
 import { ClassCompactHeader } from '@/components/classes/ClassCompactHeader';
@@ -91,6 +92,7 @@ const ClassDetailsPage: React.FC = () => {
   // Reuse the page's single ownership gate rather than recomputing it — the two
   // copies drifted apart repeatedly while this was two independent calls.
   const canManageClass = manageScope.canManage;
+  usePublishPageManagerView(canManageClass);
   // Staff see the same class page an exhibitor sees (MYK9-2119); a class is run on Show Desk, and
   // `isStaff` only decides whether the Show Desk link and the readiness strip render. Operational
   // staff are held as staff while the scope is still settling so a legitimate secretary never

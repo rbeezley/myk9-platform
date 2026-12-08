@@ -7,6 +7,7 @@ import { resetAllMockData } from '@/utils/debugUtils';
 import { clearDevelopmentCache } from '@/utils/clearDevelopmentCache';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { UserRole } from '@/types/auth-types';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { refreshApp } from '@/services/pwa/refreshApp';
 
 const { authState, networkState, syncState, signOutSpy, themeState, toggleThemeSpy } = vi.hoisted(
@@ -123,17 +124,33 @@ beforeEach(() => {
 });
 
 describe('AccountMenuContent page help (MYK9-2396)', () => {
-  it('offers the guide section for the page on screen, chosen for the viewer role', () => {
-    authState.roles.push(UserRole.SECRETARY);
-    renderOpenAccountMenu('/shows/abc');
+  it('offers the guide section for the manager view a page reports', () => {
+    function ReportsManagerView() {
+      usePublishPageManagerView(true);
+      return null;
+    }
+    render(
+      <>
+        <ReportsManagerView />
+        <DropdownMenu open>
+          <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
+          <AccountMenuContent
+            onAbout={vi.fn()}
+            onGuardedSignOut={vi.fn()}
+            onConfirmDevAction={vi.fn()}
+          />
+        </DropdownMenu>
+      </>,
+      { initialRoute: '/shows/abc' }
+    );
     expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
       'href',
       'https://help.myk9show.com/guides/secretary-guide#check-the-show-is-ready'
     );
   });
 
-  it('offers the exhibitor section on the same page to an exhibitor', () => {
-    authState.roles.push(UserRole.EXHIBITOR);
+  it('keeps the exhibitor section for a secretary whose page reports no manager view (another club)', () => {
+    authState.roles.push(UserRole.SECRETARY);
     renderOpenAccountMenu('/shows/abc');
     expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
       'href',

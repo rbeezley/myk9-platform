@@ -49,11 +49,11 @@ values
 
 -- Rework fixtures (trg_derive_show_dates sets end_date from the trial dates, so the trial date
 -- carries each case): the show's last day is judged in the show's own zone (first trial's).
--- E = ended yesterday (UTC zone default); K = Kiritimati (UTC+14), last day = its local today;
+-- E = ended yesterday in the default zone (America/New_York, no trial); K = Kiritimati (UTC+14), last day = its local today;
 -- W = Etc/GMT+12 (UTC-12), last day = its local today; KY = Kiritimati, last day = its local yesterday.
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
 values
-  ('00000000-0000-0000-0000-000002331031', 'MYK9-2331 Ended', 'AKC', current_date - 3, current_date - 1, '00000000-0000-0000-0000-000002331001', 'published'),
+  ('00000000-0000-0000-0000-000002331031', 'MYK9-2331 Ended', 'AKC', current_date - 3, (now() at time zone 'America/New_York')::date - 1, '00000000-0000-0000-0000-000002331001', 'published'),
   ('00000000-0000-0000-0000-000002331032', 'MYK9-2331 Kiritimati last day', 'AKC', current_date - 3, (now() at time zone 'Pacific/Kiritimati')::date, '00000000-0000-0000-0000-000002331001', 'published'),
   ('00000000-0000-0000-0000-000002331033', 'MYK9-2331 West last day', 'AKC', current_date - 3, (now() at time zone 'Etc/GMT+12')::date, '00000000-0000-0000-0000-000002331001', 'published'),
   ('00000000-0000-0000-0000-000002331034', 'MYK9-2331 Kiritimati yesterday', 'AKC', current_date - 3, (now() at time zone 'Pacific/Kiritimati')::date - 1, '00000000-0000-0000-0000-000002331001', 'published');

@@ -23,6 +23,11 @@ vi.mock('@/features/at-show/useShowHasSetupSheet', () => ({
   useShowHasSetupSheet: () => mockHasSetupSheet(),
 }));
 
+const mockOfflineReadiness = vi.hoisted(() => vi.fn());
+vi.mock('@/features/offline-readiness/useOfflineReadiness', () => ({
+  useOfflineReadiness: () => mockOfflineReadiness(),
+}));
+
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
   useShowOfficials: () => ({
     data: {
@@ -90,6 +95,46 @@ describe('JudgeDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockHasSetupSheet.mockReturnValue(true);
+    mockOfflineReadiness.mockReturnValue({
+      readiness: { ready: true, missing: [], asOf: 1 },
+      priming: false,
+      primeFailed: false,
+      prime: vi.fn(),
+    });
+  });
+
+  it('says how many classes and dogs are saved for offline when the device is ready', () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({
+        assignments: [
+          makeAssignment({ totalEntries: 8 }),
+          makeAssignment({ id: 'assignment-2', classId: 'class-2', totalEntries: 6 }),
+        ],
+      })
+    );
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByTestId('judge-offline-readiness')).toHaveTextContent(
+      'Ready for offline: 2 classes, 14 dogs saved'
+    );
+  });
+
+  it('warns and offers a save when the device is not ready', async () => {
+    const prime = vi.fn();
+    mockOfflineReadiness.mockReturnValue({
+      readiness: { ready: false, missing: ['entries'], asOf: null },
+      priming: false,
+      primeFailed: false,
+      prime,
+    });
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    const { user } = render(<JudgeDashboard />);
+
+    expect(screen.getByTestId('judge-offline-readiness')).toHaveTextContent(/not saved/i);
+    await user.click(screen.getByRole('button', { name: 'Save to this device' }));
+    expect(prime).toHaveBeenCalledTimes(1);
   });
 
   it('shows a loading state while assignments are fetching', () => {

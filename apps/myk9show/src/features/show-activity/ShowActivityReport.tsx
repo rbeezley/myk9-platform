@@ -1,5 +1,4 @@
 import React from 'react';
-import type { ReportProps } from '@/lib/reports/types';
 import {
   ACTIVITY_FILTERS,
   dayLabel,
@@ -7,18 +6,27 @@ import {
   filterActivity,
   groupByDay,
   timeInZone,
-} from '@/features/show-activity/describe';
-import { SHOW_ACTIVITY_LIMIT } from '@/features/show-activity/types';
+} from './describe';
+import { SHOW_ACTIVITY_LIMIT, type ShowActivityRow } from './types';
 
 /**
  * MYK9-1948: what happened on the show, newest first. It only reads: the host resolves the
  * lines from `show_activity_timeline`, which unions records kept for their own purpose, and
- * nothing here writes. Times print in the show's time zone. `sortOrder` carries the kind filter.
+ * nothing here writes. Times print in the show's time zone. The Details tab's section renders it
+ * into a frame and prints that frame, so what is read is what is printed.
  */
-export const ShowActivityReport: React.FC<ReportProps> = ({
+export interface ShowActivityReportProps {
+  showId?: string;
+  showName: string;
+  /** One of `ACTIVITY_FILTERS`' values. */
+  filter: string;
+  showActivity?: { data: ShowActivityRow[]; isError: boolean; timeZone: string };
+}
+
+export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
   showId,
   showName,
-  sortOrder,
+  filter: filterValue,
   showActivity,
 }) => {
   const header = (
@@ -41,7 +49,7 @@ export const ShowActivityReport: React.FC<ReportProps> = ({
     );
   }
 
-  const filter = ACTIVITY_FILTERS.find(f => f.value === sortOrder) ?? ACTIVITY_FILTERS[0];
+  const filter = ACTIVITY_FILTERS.find(f => f.value === filterValue) ?? ACTIVITY_FILTERS[0];
   const rows = filterActivity(showActivity.data, filter.value);
   const days = groupByDay(rows, showActivity.timeZone);
   const mayBeCutOff = showActivity.data.length >= SHOW_ACTIVITY_LIMIT;

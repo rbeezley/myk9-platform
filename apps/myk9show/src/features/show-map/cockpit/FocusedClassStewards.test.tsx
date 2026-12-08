@@ -39,6 +39,7 @@ const volunteer = (id: string, name: string, personId: string | null = null): Vo
   phone: null,
   notes: null,
   isAvailable: true,
+  selfOffered: false,
   showId: 'show-1',
   createdAt: '',
   updatedAt: '',

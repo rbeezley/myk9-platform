@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import { StatusBadge } from '@/components/status';
 import { TVClass, TVEntry, getTVStatusLabel, getDisplayName, formatArmband } from './types';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
-import { tvNextUp } from './tvNextUp';
+import { tvNextUp, TV_NEXT_UP_LIMIT } from './tvNextUp';
 
 interface TVClassCardProps {
   tvClass: TVClass;
@@ -44,7 +44,7 @@ function NextUpEntry({ entry, isNext }: { entry: TVEntry; isNext: boolean }) {
   );
 }
 
-export function TVClassCard({ tvClass, highlighted, maxNextUp = 5 }: TVClassCardProps) {
+export function TVClassCard({ tvClass, highlighted, maxNextUp = TV_NEXT_UP_LIMIT }: TVClassCardProps) {
   const statusLabel = getTVStatusLabel(tvClass.status, tvClass.startTime);
   const inRingEntry = tvClass.entries.find(e => e.isInRing);
   const pendingEntries = tvNextUp(tvClass.entries, maxNextUp);

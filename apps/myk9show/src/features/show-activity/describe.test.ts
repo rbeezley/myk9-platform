@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dayInZone, describeActivity, filterActivity, groupByDay, timeInZone } from './describe';
+import {
+  dayInZone,
+  describeActivity,
+  describeActor,
+  filterActivity,
+  groupByDay,
+  timeInZone,
+} from './describe';
 import type { ShowActivityRow } from './types';
 
 function row(partial: Partial<ShowActivityRow> & Pick<ShowActivityRow, 'kind'>): ShowActivityRow {
@@ -110,5 +117,41 @@ describe('filterActivity', () => {
     expect(filterActivity(rows, 'all')).toHaveLength(3);
     expect(filterActivity(rows, 'scores').map(r => r.kind)).toEqual(['score_change']);
     expect(filterActivity(rows, 'results')).toHaveLength(0);
+  });
+});
+
+describe('describeActor and email wording', () => {
+  it('does not repeat the word email', () => {
+    expect(
+      describeActivity(
+        row({
+          kind: 'email',
+          detail: { email_type: 'show_lifecycle_email', recipient: 'a@b.c', status: 'delivered' },
+        })
+      )
+    ).toBe('Show lifecycle email to a@b.c (delivered)');
+    expect(
+      describeActivity(row({ kind: 'email', detail: { email_type: 'heritage_confirmation' } }))
+    ).toBe('Heritage confirmation email');
+  });
+
+  it('keeps a recorded name', () => {
+    expect(describeActor(row({ kind: 'score_change', actorName: 'Jordan Ellis' }))).toBe(
+      'Jordan Ellis'
+    );
+  });
+
+  it('labels blanks by why no person was recorded', () => {
+    // A missing name does not prove automation (a secretary's show message is also unnamed).
+    expect(describeActor(row({ kind: 'email' }))).toBe('Not recorded');
+    expect(describeActor(row({ kind: 'status_change' }))).toBe('Not recorded');
+    expect(describeActor(row({ kind: 'show_closed' }))).toBe('Not recorded');
+    expect(describeActor(row({ kind: 'score_change', detail: { tier: 'system' } }))).toBe('System');
+    expect(describeActor(row({ kind: 'score_change', detail: { tier: 'passcode_judge' } }))).toBe(
+      'Judge (passcode device)'
+    );
+    expect(describeActor(row({ kind: 'score_change', detail: { tier: 'manager' } }))).toBe(
+      'Not recorded'
+    );
   });
 });

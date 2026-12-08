@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ensureError } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
+import { errorHelpUrl, helpLinkAction } from '@/utils/errorHelp';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { ForceDeleteOverride } from '@/components/dogs/common/ForceDeleteOverride';
@@ -105,6 +106,7 @@ export function DeleteObjectDialog({
     };
   }, [open]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorHelpLink, setErrorHelpLink] = useState<string | null>(null);
   // Re-arms by mounting: callers render this only while open, so every open
   // starts unticked (same rule as DeleteDogDialog, MYK9-600).
   const [overrideArmed, setOverrideArmed] = useState(false);
@@ -190,6 +192,7 @@ export function DeleteObjectDialog({
         ensureError(error)
       );
       setErrorMessage(deleteGuardMessage(kind, targets.length, error));
+      setErrorHelpLink(targets.length > 1 ? null : (errorHelpUrl(error) ?? null));
       onDeleteFailed?.();
       return;
     }
@@ -202,6 +205,7 @@ export function DeleteObjectDialog({
       // Nothing went: stay open and say why, where the user is looking. In a bulk
       // delete, name the item the reason is about.
       const first = result.failed[0];
+      setErrorHelpLink(first?.helpUrl ?? null);
       setErrorMessage(
         first
           ? targets.length > 1
@@ -225,6 +229,7 @@ export function DeleteObjectDialog({
     if (result.failed.length > 0) {
       notifications.error(partialFailureMessage(kind, result.failed.length, targets.length), {
         description: result.failed[0]?.message,
+        ...(result.failed[0]?.helpUrl ? { action: helpLinkAction(result.failed[0].helpUrl) } : {}),
       });
     }
     close();
@@ -246,6 +251,7 @@ export function DeleteObjectDialog({
       onRecheckUnsaved={() => void unsaved.recheck()}
       isDeleting={isDeleting}
       errorMessage={errorMessage}
+      errorHelpUrl={errorHelpLink}
       blockedAction={blockedActionFor(kind, liveTargets)}
       onBlockedAction={onBlockedAction}
       overrideArmed={armed}

@@ -54,6 +54,8 @@ import {
   type ListData,
   type MoveUpRequest,
 } from './classChangeListData';
+import { MOVE_UP_FULL_HELP, helpLinkAction } from '@/utils/errorHelp';
+import { helpSectionUrl } from '@/lib/help';
 import { useClassChangeFeeQuotes } from './useClassChangeFeeQuotes';
 import { useListLoadRecovery } from './useListLoadRecovery';
 
@@ -234,7 +236,13 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
       );
       if (approveError) {
         const full = approveError.message?.includes('full');
-        toast.error(full ? MOVE_UP_COPY.targetFull : MOVE_UP_COPY.approveFailed);
+        if (full) {
+          toast.error(MOVE_UP_COPY.targetFull, {
+            action: helpLinkAction(helpSectionUrl(MOVE_UP_FULL_HELP)),
+          });
+        } else {
+          toast.error(MOVE_UP_COPY.approveFailed);
+        }
       } else {
         toast.success('Class change accepted');
         await afterChange();

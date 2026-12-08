@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { errorHelpAction } from '@/utils/errorHelp';
 import { getUserFriendlyError, mappedErrorMessage } from '@/utils/errorMessages';
 import {
   clearResultsVerified,
@@ -79,7 +80,9 @@ export function useResultsVerifiedMutations() {
       refreshClass(claim.trialId);
     },
     onError: (error, claim) => {
-      if (!claim.quiet) toast.error(messageFor(error, VERIFY_FALLBACK));
+      if (!claim.quiet) {
+        toast.error(messageFor(error, VERIFY_FALLBACK), { action: errorHelpAction(error) });
+      }
       // The server says the scores moved: this device's copy of them is stale (the app-wide sync
       // has no entries scope of its own), so pull the show's entries again, or the next tick would
       // resend the same stale fingerprint forever.
@@ -101,7 +104,9 @@ export function useResultsVerifiedMutations() {
       refreshClass(trialId);
     },
     onError: error => {
-      toast.error(messageFor(error, 'The check could not be removed. Try again.'));
+      toast.error(messageFor(error, 'The check could not be removed. Try again.'), {
+        action: errorHelpAction(error),
+      });
     },
   });
 

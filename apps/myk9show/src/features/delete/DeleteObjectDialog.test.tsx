@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
+import { helpSectionUrl } from '@/lib/help';
+import { ERROR_HELP } from '@/utils/errorHelp';
 import { logger } from '@/services/LoggingService';
 import type { DeleteObjectKind, DeletePreview, DeleteTarget } from './deleteTypes';
 import type { DeleteRecordsResult } from './deleteRecords';
@@ -413,6 +415,28 @@ describe('DeleteObjectDialog delete, Undo and refusals', () => {
     expect(mocks.purge).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('a dog refused with MK002 offers the guide answer beside the sentence', async () => {
+    mocks.preview.mockResolvedValue(counts());
+    mocks.remove.mockRejectedValue({ code: 'MK002', message: 'raw database text' });
+    const { user } = renderDialog('dog', [{ id: 'd1', name: 'Biscuit' }]);
+
+    const dialog = await confirmDelete(user, 'Delete dog');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('has paid or scored entries');
+    const link = within(alert).getByRole('link', { name: 'What does this mean?' });
+    expect(link).toHaveAttribute('href', helpSectionUrl(ERROR_HELP.MK002));
+  });
+
+  it('a refusal with no guide answer shows no link', async () => {
+    mocks.preview.mockResolvedValue(counts());
+    mocks.remove.mockRejectedValue({ code: 'MK011', message: 'raw' });
+    const { user } = renderDialog('club', [{ id: 'x1', name: 'X' }]);
+
+    const dialog = await confirmDelete(user, 'Delete club');
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: 'What does this mean?' })).toBeNull();
   });
 
   it.each([

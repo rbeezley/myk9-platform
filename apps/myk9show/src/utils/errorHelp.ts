@@ -40,12 +40,8 @@ export function errorHelpUrl(error: unknown): string | undefined {
   return section ? helpSectionUrl(section) : undefined;
 }
 
-/** A toast action opening the answer in a new tab; offline it just fails to load there. */
-export function errorHelpAction(
-  error: unknown
-): { label: string; onClick: () => void } | undefined {
-  const url = errorHelpUrl(error);
-  if (!url) return undefined;
+/** A toast action opening a help-site link in a new tab; offline it just fails to load there. */
+export function helpLinkAction(url: string): { label: string; onClick: () => void } {
   return {
     label: ERROR_HELP_LABEL,
     onClick: () => {
@@ -53,3 +49,20 @@ export function errorHelpAction(
     },
   };
 }
+
+/** The toast action for an error, or undefined when it has no guide answer. */
+export function errorHelpAction(
+  error: unknown
+): { label: string; onClick: () => void } | undefined {
+  const url = errorHelpUrl(error);
+  return url ? helpLinkAction(url) : undefined;
+}
+
+/**
+ * "Target class is full": raised from a message, not a code, so it is listed apart.
+ * The secretary guide's waitlist section covers what to do.
+ */
+export const MOVE_UP_FULL_HELP: GuideSection = {
+  guide: 'secretary-guide',
+  anchor: '7--manage-the-waitlist',
+};

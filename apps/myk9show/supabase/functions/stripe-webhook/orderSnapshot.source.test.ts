@@ -6,8 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
-const webhookSource = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const webhookSource = readStripeWebhookSource();
 const processingFeeSource = readFileSync(resolve(__dirname, '../_shared/processingFee.ts'), 'utf8');
 const migrationSource = readFileSync(
   resolve(

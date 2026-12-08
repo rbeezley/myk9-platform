@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
-const webhookSource = readFileSync(
-  resolve(__dirname, '../../../supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const webhookSource = readStripeWebhookSource();
 // MP-04: the request-level webhook envelope (verify signature, dispatch to
 // the handler, map crashes to a 500) was extracted from index.ts into
 // webhookHandler.ts (MYK9-41). The "await the handler so a crash yields a

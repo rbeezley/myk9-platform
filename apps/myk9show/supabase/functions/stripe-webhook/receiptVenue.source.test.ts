@@ -6,8 +6,6 @@
 // index.ts reads Deno.env at module scope and cannot be imported under plain vitest, so the
 // query is pinned against the file text (the source-text convention, #624), and the render is
 // tested through the same two functions the webhook calls.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { formatVenueLines } from '../_shared/exhibitorEmailDetails.ts';
@@ -15,8 +13,9 @@ import {
   renderStripeEntryConfirmationEmail,
   type StripeEntryConfirmationEmailData,
 } from './entryConfirmationEmail.ts';
+import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
 
-const webhookSource = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const webhookSource = readStripeWebhookSource();
 
 /** Every column `formatVenueLines` reads. A show query that feeds it must select them all. */
 const VENUE_COLUMNS = ['location', 'venue_name', 'address', 'city', 'state', 'zip_code'];

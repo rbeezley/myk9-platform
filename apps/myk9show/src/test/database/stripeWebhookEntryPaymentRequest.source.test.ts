@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 /**
  * Regression contract for the stripe-webhook `entry_payment_request` branch
@@ -11,10 +12,7 @@ import { describe, expect, it } from 'vitest';
  * a pure helper can't: that the webhook dispatches to the branch, anchors on the
  * persisted link row (anti-tamper + idempotency), and records payment history.
  */
-const source = readFileSync(
-  resolve(__dirname, '../../../supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const source = readStripeWebhookSource();
 
 const lineItemSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/_shared/entryPaymentLineItems.ts'),

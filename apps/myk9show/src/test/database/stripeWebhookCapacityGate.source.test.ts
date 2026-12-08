@@ -1,12 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStripeWebhookSource } from '../utils/stripeWebhookSource';
 
 const root = resolve(__dirname, '../../../../..');
-const webhookSource = readFileSync(
-  resolve(root, 'apps/myk9show/supabase/functions/stripe-webhook/index.ts'),
-  'utf8'
-);
+const webhookSource = readStripeWebhookSource();
 const allMigrationSql = readdirSync(resolve(root, 'supabase/migrations'))
   .filter(file => file.endsWith('.sql'))
   .sort()

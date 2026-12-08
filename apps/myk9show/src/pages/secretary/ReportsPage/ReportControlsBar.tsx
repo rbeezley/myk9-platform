@@ -252,7 +252,7 @@ export function ReportControlsBar({
       {hasSortOptions && selectedReport && (
         <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
           <label htmlFor="sort-select" className="text-xs font-medium text-muted-foreground">
-            Sort
+            {selectedReport.sortLabel ?? 'Sort'}
           </label>
           <Select value={sortOrder} onValueChange={onSortChange}>
             <SelectTrigger id="sort-select" className="h-11 w-full sm:w-[160px]">

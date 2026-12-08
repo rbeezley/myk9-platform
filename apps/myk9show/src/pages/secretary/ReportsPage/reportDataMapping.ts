@@ -357,6 +357,7 @@ export function buildShowReportProps({
   | 'entryFormData'
   | 'judgeSupplies'
   | 'waitlist'
+  | 'showActivity'
   | 'hospitalityPlan'
   | 'formMoney'
   | 'catalogProfilesReadComplete'

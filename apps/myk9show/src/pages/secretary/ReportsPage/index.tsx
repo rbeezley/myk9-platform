@@ -115,6 +115,21 @@ export default function ReportsPage() {
     trialId,
     classId,
   });
+  // During a paused/loading or cold-replica report-trials query, retain the
+  // show detail's already-loaded trials for timezone and registry scope. The
+  // show detail and report query share the same show, so a non-empty detail row
+  // is the only useful answer when the scoped query has no rows yet.
+  const resolvedTrials = useMemo(
+    () => trials ?? currentShow?.trials ?? [],
+    [currentShow?.trials, trials]
+  );
+  const showTimeZone = getEntryWindowTimezone(
+    resolvedTrials as Array<{
+      id?: string | null;
+      date?: string | null;
+      timezone?: string | null;
+    }>
+  );
   // MYK9-280: the page owns the hosted fetch; MYK9-721: Print and the preview
   // gate on the same readiness for it as for the report rows.
   const reportClassIds = useMemo(
@@ -136,23 +151,9 @@ export default function ReportsPage() {
     classIds: reportClassIds,
     trials: hospitalityTrials,
     sourceEntries: entries,
+    timeZone: showTimeZone,
   });
   const printReadiness = resolvePrintReadiness(dataState, hosted.hostedState);
-  // During a paused/loading or cold-replica report-trials query, retain the
-  // show detail's already-loaded trials for timezone and registry scope. The
-  // show detail and report query share the same show, so a non-empty detail row
-  // is the only useful answer when the scoped query has no rows yet.
-  const resolvedTrials = useMemo(
-    () => trials ?? currentShow?.trials ?? [],
-    [currentShow?.trials, trials]
-  );
-  const showTimeZone = getEntryWindowTimezone(
-    resolvedTrials as Array<{
-      id?: string | null;
-      date?: string | null;
-      timezone?: string | null;
-    }>
-  );
   const showTimePhase = resolveShowTimePhase(currentShow, new Date(), showTimeZone);
 
   const { trialOptions, classOptions } = useReportScopeOptions(resolvedTrials, classes);

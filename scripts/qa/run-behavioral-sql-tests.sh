@@ -297,6 +297,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2402_report_show_day_problem_test.sql"
   "$TEST_DIR/myk9_2847_payout_waiting_page_test.sql"
   "$TEST_DIR/myk9_2017_refused_scores_test.sql"
+  "$TEST_DIR/myk9_1948_show_activity_timeline_test.sql"
   "$TEST_DIR/myk9_2454_club_show_payout_figures_test.sql"
   "$TEST_DIR/myk9_2539_site_admin_club_reconciliation_test.sql"
   "$TEST_DIR/myk9_2131_show_dates_from_trials_test.sql"

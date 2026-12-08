@@ -117,6 +117,27 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     expect(read.getEntriesForShow).not.toHaveBeenCalled();
   });
 
+  it('ranks every match before cutting, so an exact name is not crowded out by loose ones', async () => {
+    read.getEntriesForShow.mockResolvedValue({
+      data: [
+        entry('a', 'Bowie', '1', 'Container Novice A'),
+        entry('b', 'Rowie', '2', 'Container Novice A'),
+        entry('c', 'Zowie', '3', 'Container Novice A'),
+        entry('d', 'Owie', '4', 'Container Novice A'),
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => useLauncherRows('Owie', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.find(group => group.id === 'show-entries')).toBeDefined()
+    );
+    const rows = result.current.results.find(group => group.id === 'show-entries')?.rows ?? [];
+    expect(rows[0]?.label.startsWith('Owie')).toBe(true);
+  });
+
   it('offers none off a show page', () => {
     const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
       wrapper: wrapperAt('/dogs'),

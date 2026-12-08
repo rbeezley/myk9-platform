@@ -1,13 +1,12 @@
 import { useMemo, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { ClipboardList } from 'lucide-react';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
-import { getEntriesForShow } from '@/services/database/entries/secretary';
+import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
 import type { SecretaryEntry } from '@/services/database/entries/secretaryTypes';
 import { entryDogName } from '@/hooks/entryDisplayNames';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
-import { launcherMatch } from '@/features/command-menu/launcherModel';
+import { rankLauncherRows } from '@/features/command-menu/launcherModel';
 import type { LauncherRowData } from './launcherTypes';
 
 /** Entry results a typed search lists at most, so the dog's own profile result keeps its place. */
@@ -42,16 +41,7 @@ export function useLauncherEntryRows(
   const typed = search.trim() !== '';
   const enabled = Boolean(showId) && typed && scope.status === 'resolved' && scope.canOperate;
 
-  const { data } = useQuery({
-    queryKey: ['launcher-show-entries', showId],
-    enabled,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { data: rows, error } = await getEntriesForShow(showId ?? '');
-      if (error) throw error;
-      return (rows ?? []) as SecretaryEntry[];
-    },
-  });
+  const { data } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
 
   return useMemo(() => {
     if (!enabled || !showId || !data) return [];
@@ -74,10 +64,9 @@ export function useLauncherEntryRows(
             onOpenChange(false);
           }),
       };
-      if (launcherMatch(row, search) === null) continue;
       rows.push(row);
-      if (rows.length === MAX_ENTRY_RESULTS) break;
     }
-    return rows;
+    // Rank every match first, then cut: an exact name must not lose its place to earlier loose ones.
+    return rankLauncherRows(rows, search, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
 }

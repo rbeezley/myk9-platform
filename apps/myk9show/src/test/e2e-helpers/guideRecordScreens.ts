@@ -1,5 +1,6 @@
 import { EXHIBITOR_PAGES } from './guideExhibitorPages';
 import { ENTRY_FORM_SCREEN_NAMES } from './guideEntryFormScreens';
+import { SIGNED_OUT_SCREEN_NAMES, WIZARD_SCREEN_NAMES } from './guideExhibitorFlowScreens';
 import { MESSAGE_SCREEN_NAMES } from './guideMessageScreens';
 import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
@@ -43,6 +44,10 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...MESSAGE_SCREEN_NAMES.map(secretary),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
   { role: 'exhibitor', screen: 'exhibitor: show register' },
+  ...[...SIGNED_OUT_SCREEN_NAMES, ...WIZARD_SCREEN_NAMES].map(screen => ({
+    role: 'exhibitor',
+    screen,
+  })),
   ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>
     clubAdmin(`club page tab: ${tab}`)
   ),

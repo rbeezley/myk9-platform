@@ -88,6 +88,7 @@ export async function walkWizardScreens(
  * MYK9-2415: the exhibitor's entries page, one entry's three actions: Change class, Requirements
  * and Pull or withdraw. Each opens a dialog that is read and closed; nothing is changed.
  */
+const POPUP = '[role="dialog"], [role="alertdialog"]';
 const ENTRY_ACTIONS = [
   ['Change class', /^Change class: /],
   ['Requirements', /^Requirements for /],
@@ -108,9 +109,8 @@ export async function walkEntryActionScreens(
     await page.goto('/exhibitor/entries');
     await waitForScreenText(page);
     await page.getByRole('button', { name: button }).first().click();
-    const dialog = page.getByRole('dialog');
-    await dialog.first().waitFor();
-    const lines = await capture(`exhibitor entries: ${name}`, '[role="dialog"]');
+    await page.locator(POPUP).first().waitFor();
+    const lines = await capture(`exhibitor entries: ${name}`, POPUP);
     if (lines.length < 2) missed.push(`exhibitor entries: ${name} (the dialog is empty)`);
     await page.keyboard.press('Escape');
   }

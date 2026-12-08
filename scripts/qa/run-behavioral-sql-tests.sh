@@ -344,6 +344,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2331_volunteer_self_offer_test.sql"
   "$TEST_DIR/myk9_2845_payout_run_record_test.sql"
   "$TEST_DIR/myk9_2846_waitlisted_entry_status_test.sql"
+  "$TEST_DIR/myk9_2883_person_merge_schema_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

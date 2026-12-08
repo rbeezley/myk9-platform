@@ -117,6 +117,10 @@ BEGIN
     ('permissions','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('platform_settings','SELECT,UPDATE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('platform_waitlist','SELECT,INSERT','INSERT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    -- MYK9-2883: the person-merge audit. Site admins read through RLS; only the merge and
+    -- undo functions (SECURITY DEFINER) write.
+    ('person_merge_moves','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('person_merges','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('premium_generation_attempts','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('premium_generations','SELECT,INSERT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('push_notification_queue','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -266,7 +270,7 @@ BEGIN
       'nationals_rankings','nationals_scores','notification_preferences','notification_queue',
       'notifications','ofa_screenings','offline_scoring','onboarding_requests','operator_alerts','operator_page_tests',
       'organization_agreements','paperwork_prints','pedigree_ancestors','people','people_private',
-      'performance_metrics','permission_audit_log','permissions','platform_settings',
+      'performance_metrics','permission_audit_log','person_merge_moves','person_merges','permissions','platform_settings',
       'platform_waitlist','premium_generation_attempts','premium_generations',
       'push_notification_queue','push_subscriptions','refund_request_attempts','refund_requests','registry_deadline_reminders','result_submissions',
       'ringside_containment','ringside_containment_audit','ringside_refused_scores','ringside_sessions',

@@ -92,7 +92,6 @@ const ClassDetailsPage: React.FC = () => {
   // Reuse the page's single ownership gate rather than recomputing it — the two
   // copies drifted apart repeatedly while this was two independent calls.
   const canManageClass = manageScope.canManage;
-  usePublishPageManagerView(canManageClass);
   // Staff see the same class page an exhibitor sees (MYK9-2119); a class is run on Show Desk, and
   // `isStaff` only decides whether the Show Desk link and the readiness strip render. Operational
   // staff are held as staff while the scope is still settling so a legitimate secretary never
@@ -100,6 +99,8 @@ const ClassDetailsPage: React.FC = () => {
   const isStaff =
     manageScope.canOperate ||
     (manageScope.hasOperationalStaffRole && manageScope.status !== 'resolved');
+  // The header's "?" follows the view this page actually shows, which `isStaff` decides.
+  usePublishPageManagerView(isStaff);
   // A SCOPE failure is not an entry-load failure: when ownership was never verified, any rows
   // present came from the PUBLIC query, so the readiness strip must not report them as staff data.
   const scopeUnverified = manageScope.status === 'unavailable';

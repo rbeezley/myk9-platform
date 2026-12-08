@@ -79,11 +79,11 @@ for each account that receives money. That is all it is for.
 
 ### If your club does not have an EIN
 
-Some small clubs have never applied for one. You can still be paid: in step 3 you would choose
-"Individual" and use your own Social Security number, and deposits would go to whichever bank
-account you enter. Most clubs prefer to keep club money under the club's own tax ID. Getting an EIN
-is free and takes a few minutes on the IRS website (search for "apply for an EIN online"). We
-recommend doing that first.
+Some small clubs have never applied for one. You can still be paid. When myK9Show asks whether the
+club has its own tax ID, answer **No**: Stripe then sets the account up in your own name, using
+your own Social Security number, and deposits go to whichever bank account you enter. Most clubs
+prefer to keep club money under the club's own tax ID. Getting an EIN is free and takes a few
+minutes on the IRS website (search for "apply for an EIN online"). We recommend doing that first.
 
 ---
 
@@ -101,9 +101,13 @@ club can't receive entry fees."
 ### Step 2. Start the connection
 
 1. Choose **Connect bank account**.
-2. myK9Show shows the same checklist as above. When you have everything, choose
+2. myK9Show asks one question first: **Does your club have its own tax ID number (EIN)?** Choose
+   **Yes, the club has an EIN**, or **No, the club doesn't have one** (see "If your club does not
+   have an EIN" above). Your answer tells Stripe what kind of account to set up, so Stripe does not
+   ask you to choose a type of business.
+3. myK9Show shows the same checklist as above. When you have everything, choose
    **Continue to Stripe**.
-3. myK9Show may ask you to type your myK9Show password again. This is a safety check, because you
+4. myK9Show may ask you to type your myK9Show password again. This is a safety check, because you
    are about to choose where the club's money goes.
 
 Your browser now leaves myK9Show and opens Stripe's pages. The address at the top of the screen

@@ -286,10 +286,17 @@ export function mapConnectOnboardingError(raw: string | undefined | null): strin
  * On failure this throws an Error whose message is already plain-English and
  * calm — callers can surface `error.message` directly without further mapping.
  */
-export async function startConnectOnboarding(clubId: string, returnPath: string): Promise<string> {
-  const { data, error } = await supabase.functions.invoke('stripe-connect-onboard', {
-    body: { club_id: clubId, return_path: returnPath },
-  });
+export async function startConnectOnboarding(
+  clubId: string,
+  returnPath: string,
+  hasEin?: boolean
+): Promise<string> {
+  // has_ein (MYK9-1954) is sent only when the treasurer answered the checklist's question.
+  const body =
+    hasEin === undefined
+      ? { club_id: clubId, return_path: returnPath }
+      : { club_id: clubId, return_path: returnPath, has_ein: hasEin };
+  const { data, error } = await supabase.functions.invoke('stripe-connect-onboard', { body });
 
   if (error) {
     // supabase-js surfaces a non-2xx response as a FunctionsHttpError whose

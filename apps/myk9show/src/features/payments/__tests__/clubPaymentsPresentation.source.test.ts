@@ -133,7 +133,10 @@ describe('the page has a heading outline, not a jump from h1 to h4', () => {
   });
 
   it('section headings sit at h3, under the card titles', () => {
-    const source = read('features/payments/ClubPaymentsCard.tsx');
+    // The checklist's heading moved into ConnectBankChecklist (MYK9-1954); it renders inside the card.
+    const source =
+      read('features/payments/ClubPaymentsCard.tsx') +
+      read('features/payments/ConnectBankChecklist.tsx');
     expect(source).not.toMatch(/<h4[\s>]/);
     expect(source).toMatch(/<h3[\s>]/);
   });

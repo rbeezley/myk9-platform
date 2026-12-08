@@ -150,17 +150,22 @@ describe('ClubPaymentsCard', () => {
     expect(mockedStartOnboarding).not.toHaveBeenCalled();
   });
 
-  it('Continue to Stripe calls the onboard function with the club id and return path', async () => {
+  it('Continue to Stripe calls the onboard function with the club id, return path and EIN answer', async () => {
     mockAccountState(null);
     mockedStartOnboarding.mockResolvedValue('https://connect.stripe.com/setup/x');
     const user = userEvent.setup();
     render(<ClubPaymentsCard clubId="club-1" />);
 
     await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /yes, the club has an ein/i }));
     await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     await waitFor(() => {
-      expect(mockedStartOnboarding).toHaveBeenCalledWith('club-1', '/club-admin/payments/club-1');
+      expect(mockedStartOnboarding).toHaveBeenCalledWith(
+        'club-1',
+        '/club-admin/payments/club-1',
+        true
+      );
     });
     expect(window.location.assign).toHaveBeenCalledWith('https://connect.stripe.com/setup/x');
   });
@@ -172,11 +177,48 @@ describe('ClubPaymentsCard', () => {
     render(<ClubPaymentsCard clubId="club-1" />);
 
     await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
     await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     expect(await screen.findByText(/stripe is unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     expect(window.location.assign).not.toHaveBeenCalled();
+
+    // Try again sends the same EIN answer: the account was never created.
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(mockedStartOnboarding).toHaveBeenCalledTimes(2));
+    expect(mockedStartOnboarding).toHaveBeenLastCalledWith(
+      'club-1',
+      '/club-admin/payments/club-1',
+      false
+    );
+  });
+
+  it('asks about the EIN before Stripe, and Continue waits for an answer (MYK9-1954)', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+
+    expect(
+      screen.getByText(/does your club have its own tax id number \(ein\)\?/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeDisabled();
+  });
+
+  it('No EIN: says plainly the account is in the treasurer’s own name, and drops the EIN item', async () => {
+    mockAccountState(null);
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+
+    expect(screen.getByText(/stripe sets the account up in your own name/i)).toBeInTheDocument();
+    expect(screen.getByText(/getting an ein is free/i)).toBeInTheDocument();
+    expect(screen.queryByText(/called an EIN/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeEnabled();
   });
 
   it('onboarding incomplete: offers resume without the checklist', () => {

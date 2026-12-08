@@ -249,6 +249,11 @@ UPDATE public.dogs SET call_name = 'Bolty' WHERE id = '00000000-0000-0000-0000-0
 INSERT INTO public.dogs (id, name, call_name, breed, owner_id, created_at)
 VALUES ('00000000-0000-0000-0000-000002886025', 'Pip', 'Pip', 'Collie',
         '00000000-0000-0000-0000-000002886011', now() + interval '1 minute');
+-- And an admin grants the kept record a role (roles carry granted_at, not created_at).
+INSERT INTO public.user_roles (id, user_id, role_id, is_active, auth_user_id, granted_at)
+SELECT '00000000-0000-0000-0000-000002886026', p.id, r.id, true, p.auth_user_id, now() + interval '2 minutes'
+FROM public.people p, public.roles r
+WHERE p.id = '00000000-0000-0000-0000-000002886011' AND r.name = 'judge';
 
 SET LOCAL ROLE service_role;
 SELECT pg_temp.myk9_2886_refused((SELECT merge_id FROM myk9_2886_vars), '00000000-0000-0000-0000-000002886010',
@@ -270,7 +275,8 @@ BEGIN
     (SELECT k, v FROM myk9_2886_before EXCEPT SELECT k, v FROM pg_temp.myk9_2886_snap())
     UNION
     (SELECT k, v FROM pg_temp.myk9_2886_snap() EXCEPT SELECT k, v FROM myk9_2886_before)
-  ) d WHERE k NOT IN ('dogs 00000000-0000-0000-0000-000002886022', 'dogs 00000000-0000-0000-0000-000002886025');
+  ) d WHERE k NOT IN ('dogs 00000000-0000-0000-0000-000002886022', 'dogs 00000000-0000-0000-0000-000002886025',
+                     'user_roles 00000000-0000-0000-0000-000002886026');
   IF v_diff IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL untouched rows differ from before the merge: %', v_diff;
   END IF;
@@ -288,11 +294,22 @@ BEGIN
   IF r -> 'left_in_place' -> 0 ->> 'label' IS DISTINCT FROM 'Bolty' THEN
     RAISE EXCEPTION 'FAIL the left-in-place dog is not named: %', r -> 'left_in_place';
   END IF;
-  IF jsonb_array_length(r -> 'added_since') <> 1
-     OR r -> 'added_since' -> 0 -> 'row_id' ->> 'id' <> '00000000-0000-0000-0000-000002886025'
-     OR r -> 'added_since' -> 0 ->> 'label' <> 'Pip'
-     OR r -> 'added_since' -> 0 ->> 'column' <> 'owner_id' THEN
-    RAISE EXCEPTION 'FAIL the dog added after the merge is not reported (and only it): %', r -> 'added_since';
+  -- Newest first: the role granted after the merge, then the dog added after it, and nothing else.
+  IF jsonb_array_length(r -> 'added_since') <> 2
+     OR r -> 'added_since' -> 0 ->> 'table' <> 'user_roles'
+     OR r -> 'added_since' -> 0 -> 'row_id' ->> 'id' <> '00000000-0000-0000-0000-000002886026'
+     OR r -> 'added_since' -> 0 ->> 'label' <> 'judge'
+     OR r -> 'added_since' -> 1 -> 'row_id' ->> 'id' <> '00000000-0000-0000-0000-000002886025'
+     OR r -> 'added_since' -> 1 ->> 'label' <> 'Pip'
+     OR r -> 'added_since' -> 1 ->> 'column' <> 'owner_id' THEN
+    RAISE EXCEPTION 'FAIL the role and dog added after the merge are not reported (and only they): %', r -> 'added_since';
+  END IF;
+  -- The report is kept with the merge, so the person page can show it after a refresh.
+  IF (SELECT undo_report FROM public.person_merges WHERE id = (SELECT merge_id FROM myk9_2886_vars))
+     IS DISTINCT FROM jsonb_build_object('restored', r -> 'restored', 'left_in_place', r -> 'left_in_place',
+                                         'added_since', r -> 'added_since',
+                                         'sign_in_restored', r -> 'sign_in_restored') THEN
+    RAISE EXCEPTION 'FAIL the undo report is not kept with the merge';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.dogs WHERE id = '00000000-0000-0000-0000-000002886025'
                  AND owner_id = '00000000-0000-0000-0000-000002886011') THEN
@@ -415,5 +432,25 @@ BEGIN
 END;
 $$;
 ROLLBACK TO SAVEPOINT contact_only;
+
+-- ============================================================================
+-- Every person-linked table the merge moves or dedupes is either in the undo report (it has a
+-- created_at, granted_at or achieved_at) or left out on purpose by name. A new table with some
+-- other date column must be added to one or the other, never dropped silently.
+-- ============================================================================
+DO $$
+DECLARE
+  v_missing text;
+BEGIN
+  SELECT string_agg(DISTINCT m.table_name, ', ') INTO v_missing
+  FROM private.person_merge_column_map m
+  WHERE m.rule IN ('moves', 'dedupes') AND m.refers_to IN ('person', 'sign_in', 'exhibitor_profile')
+    AND private.person_merge_made_at_column(m.table_name) IS NULL
+    AND m.table_name <> ALL (private.person_merge_report_skips());
+  IF v_missing IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL mapped tables the undo report cannot date: %', v_missing;
+  END IF;
+  RAISE NOTICE 'PASS every moved or deduped table is in the undo report or skipped by name';
+END $$;
 
 ROLLBACK;

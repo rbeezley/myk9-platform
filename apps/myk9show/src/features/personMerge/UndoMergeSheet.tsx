@@ -1,8 +1,9 @@
 /**
  * "Undo merge…" on a merged record's page (MYK9-2886). Says which record this one was folded
- * into and why, asks why it is being undone, and undoes it. Rows changed after the merge stay
- * where they are; the sheet then lists them, with the rows added to the kept record since the
- * merge, so the admin can move them by hand. The result stays up until the admin closes it.
+ * into and why, asks why it is being undone, and undoes it. Rows changed after the merge, and
+ * rows added to the kept record since, stay where they are; the undo keeps that list with the
+ * merge and the person page shows it (UndoReportCard), so closing this sheet or a refresh
+ * never loses it.
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -21,8 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { getUserFriendlyError } from '@/utils/errorMessages';
 import { formatShortDate } from '@/lib/format/dates';
-import type { LiveMerge, UndoMergeResult } from './useUndoMerge';
-import { addedSinceLine, leftInPlaceLine } from './undoMergeLines';
+import type { LiveMerge } from './useUndoMerge';
 import { useUndoMerge } from './useUndoMerge';
 
 const REASON_MAX = 1000;
@@ -32,25 +32,15 @@ interface UndoMergeSheetProps {
   onOpenChange: (open: boolean) => void;
   merge: LiveMerge;
   personName: string;
-  /** Called once the undo has run, so the page keeps this sheet up after the merge is gone. */
-  onUndone?: () => void;
 }
 
-export function UndoMergeSheet({
-  open,
-  onOpenChange,
-  merge,
-  personName,
-  onUndone,
-}: UndoMergeSheetProps) {
+export function UndoMergeSheet({ open, onOpenChange, merge, personName }: UndoMergeSheetProps) {
   const [reason, setReason] = useState('');
-  const [result, setResult] = useState<UndoMergeResult | null>(null);
   const undo = useUndoMerge();
 
   const close = (next: boolean) => {
     if (!next) {
       setReason('');
-      setResult(null);
       undo.reset();
     }
     onOpenChange(next);
@@ -62,16 +52,15 @@ export function UndoMergeSheet({
       { mergeId: merge.id, reason: reason.trim() },
       {
         onSuccess: done => {
-          setResult(done);
-          onUndone?.();
           const toCheck = done.leftInPlace.length + done.addedSince.length;
           if (toCheck === 0) {
             toast.success(`${personName} is a separate record again.`);
           } else {
             toast.warning(
-              `${personName} is a separate record again. ${toCheck} item(s) stayed with ${merge.keptName}; the list is on screen.`
+              `${personName} is a separate record again. ${toCheck} item(s) stayed with ${merge.keptName}; they are listed on this page.`
             );
           }
+          close(false);
         },
       }
     );
@@ -97,51 +86,16 @@ export function UndoMergeSheet({
               {merge.reason}
             </p>
 
-            {result ? (
-              <div className="space-y-2">
-                <p className="text-sm">
-                  {result.restored} change(s) went back.
-                  {result.signInRestored && ` ${personName} can sign in again.`}
-                </p>
-                {result.leftInPlace.length > 0 && (
-                  <>
-                    <p className="text-sm font-medium">
-                      These were changed after the merge, so they stayed with {merge.keptName}. Move
-                      them by hand if they belong to {personName}:
-                    </p>
-                    <ul className="list-disc space-y-1 pl-5 text-sm">
-                      {result.leftInPlace.map((item, index) => (
-                        <li key={index}>{leftInPlaceLine(item)}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {result.addedSince.length > 0 && (
-                  <>
-                    <p className="text-sm font-medium">
-                      These were added to {merge.keptName} after the merge. Check whose they are and
-                      move any that belong to {personName}:
-                    </p>
-                    <ul className="list-disc space-y-1 pl-5 text-sm">
-                      {result.addedSince.map((item, index) => (
-                        <li key={index}>{addedSinceLine(item)}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="undo-merge-reason">Why are you undoing this merge?</Label>
-                <Textarea
-                  id="undo-merge-reason"
-                  value={reason}
-                  maxLength={REASON_MAX}
-                  onChange={event => setReason(event.target.value)}
-                  placeholder="For example: these are two different people"
-                />
-              </div>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="undo-merge-reason">Why are you undoing this merge?</Label>
+              <Textarea
+                id="undo-merge-reason"
+                value={reason}
+                maxLength={REASON_MAX}
+                onChange={event => setReason(event.target.value)}
+                placeholder="For example: these are two different people"
+              />
+            </div>
 
             {undo.isError && (
               <p role="alert" className="text-sm text-destructive">
@@ -154,12 +108,10 @@ export function UndoMergeSheet({
           <Button variant="outline" onClick={() => close(false)}>
             Close
           </Button>
-          {!result && (
-            <Button disabled={!reason.trim() || undo.isPending} onClick={run}>
-              {undo.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              Undo merge
-            </Button>
-          )}
+          <Button disabled={!reason.trim() || undo.isPending} onClick={run}>
+            {undo.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            Undo merge
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

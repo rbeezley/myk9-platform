@@ -50,15 +50,15 @@ reversible. Undo only replays rows that are unchanged since the merge.
 
 ## Categories Checked
 
-| Category                    | Files Examined | Findings | Skipped                       |
-| --------------------------- | -------------- | -------- | ----------------------------- |
-| RLS Policy Integrity        | 1              | 0        | —                             |
-| Edge Function Auth          | 2              | 0        | —                             |
-| RBAC & Privilege Escalation | 2              | 1        | —                             |
-| Client Auth Patterns        | 3              | 0        | —                             |
-| Data Exposure               | 4              | 0        | —                             |
-| Payment Security            | 0              | 0        | No Stripe or payment changes  |
-| Input Validation            | 3              | 0        | —                             |
+| Category                    | Files Examined | Findings | Skipped                      |
+| --------------------------- | -------------- | -------- | ---------------------------- |
+| RLS Policy Integrity        | 1              | 0        | —                            |
+| Edge Function Auth          | 2              | 0        | —                            |
+| RBAC & Privilege Escalation | 2              | 1        | —                            |
+| Client Auth Patterns        | 3              | 0        | —                            |
+| Data Exposure               | 4              | 0        | —                            |
+| Payment Security            | 0              | 0        | No Stripe or payment changes |
+| Input Validation            | 3              | 0        | —                            |
 
 ## Previous Audit Comparison
 

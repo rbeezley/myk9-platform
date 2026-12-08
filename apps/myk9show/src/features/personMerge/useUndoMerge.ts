@@ -78,33 +78,84 @@ export interface UndoMergeResult {
   signInRestored: boolean;
 }
 
-interface RawUndoResult extends Omit<UndoMergeResult, 'leftInPlace' | 'addedSince'> {
-  leftInPlace?: Array<Omit<LeftInPlace, 'rowId'> & { row_id?: RowId | null }>;
-  addedSince?: Array<{
-    table: string;
-    column: string;
-    row_id?: RowId | null;
-    label?: string | null;
-    created_at: string;
-  }>;
+type RawRow = {
+  table: string;
+  column: string | null;
+  row_id?: RowId | null;
+  label?: string | null;
+};
+interface RawLists {
+  left_in_place?: Array<RawRow & { action: string; note: string | null }> | undefined;
+  added_since?: Array<RawRow & { created_at: string }> | undefined;
 }
 
 /** The database answers in snake_case inside the lists; the screen reads camelCase. */
-export function toUndoMergeResult(raw: RawUndoResult): UndoMergeResult {
+function toLists(raw: RawLists): Pick<UndoMergeResult, 'leftInPlace' | 'addedSince'> {
   return {
-    ...raw,
-    leftInPlace: (raw.leftInPlace ?? []).map(({ row_id, ...item }) => ({
-      ...item,
-      rowId: row_id ?? null,
-    })),
-    addedSince: (raw.addedSince ?? []).map(item => ({
+    leftInPlace: (raw.left_in_place ?? []).map(item => ({
       table: item.table,
       column: item.column,
+      action: item.action,
+      note: item.note,
+      rowId: item.row_id ?? null,
+      label: item.label ?? null,
+    })),
+    addedSince: (raw.added_since ?? []).map(item => ({
+      table: item.table,
+      column: item.column ?? '',
       rowId: item.row_id ?? null,
       label: item.label ?? null,
       createdAt: item.created_at,
     })),
   };
+}
+
+/** What an undo left for the admin to check by hand, kept with the merge (person_merges.undo_report). */
+export interface UndoReport {
+  mergeId: string;
+  keptName: string;
+  undoneAt: string;
+  leftInPlace: LeftInPlace[];
+  addedSince: AddedSince[];
+}
+
+/** How long the person page keeps showing an undo's report. */
+const REPORT_DAYS = 30;
+
+/**
+ * The latest undo of a merge that retired this record, within the last 30 days, when it left
+ * something to check by hand (site admins only). Read from the database, so a refresh or a
+ * later visit shows it again.
+ */
+export function useUndoReportOf(personId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.users.undoReport(personId),
+    enabled,
+    queryFn: async (): Promise<UndoReport | null> => {
+      const since = new Date(Date.now() - REPORT_DAYS * 86_400_000).toISOString();
+      const { data, error } = await supabase
+        .from('person_merges')
+        .select(
+          'id, undone_at, undo_report, kept:people!person_merges_kept_person_id_fkey(first_name, last_name)'
+        )
+        .eq('merged_person_id', personId)
+        .gte('undone_at', since)
+        .order('undone_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data?.undone_at || !data.undo_report) return null;
+      const lists = toLists(data.undo_report as RawLists);
+      if (lists.leftInPlace.length + lists.addedSince.length === 0) return null;
+      const kept = data.kept as { first_name: string | null; last_name: string | null } | null;
+      return {
+        mergeId: data.id,
+        keptName: [kept?.first_name, kept?.last_name].filter(Boolean).join(' ') || 'Unnamed',
+        undoneAt: data.undone_at,
+        ...lists,
+      };
+    },
+  });
 }
 
 export function useUndoMerge() {
@@ -115,7 +166,14 @@ export function useUndoMerge() {
         body: { action: 'undo', ...input },
       });
       if (error) throw await edgeError(error, 'The undo did not run. Nothing was changed.');
-      return toUndoMergeResult(data as RawUndoResult);
+      const raw = data as Omit<UndoMergeResult, 'leftInPlace' | 'addedSince'> & {
+        leftInPlace?: RawLists['left_in_place'];
+        addedSince?: RawLists['added_since'];
+      };
+      return {
+        ...raw,
+        ...toLists({ left_in_place: raw.leftInPlace, added_since: raw.addedSince }),
+      };
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });

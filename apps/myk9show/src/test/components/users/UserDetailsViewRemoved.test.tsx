@@ -45,6 +45,7 @@ const liveMerge = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock('@/features/personMerge/useUndoMerge', () => ({
   useLiveMergeOf: () => ({ data: liveMerge.value }),
   useUndoMerge: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+  useUndoReportOf: () => ({ data: null }),
 }));
 
 vi.mock('@/services/database/users', () => ({

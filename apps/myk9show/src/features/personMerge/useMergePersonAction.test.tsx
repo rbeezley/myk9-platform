@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render as renderUi, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/test/utils/testUtils';
@@ -15,25 +15,8 @@ const liveMerge = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock('./useUndoMerge', () => ({
   useLiveMergeOf: (_id: string, enabled: boolean) => ({ data: enabled ? liveMerge.value : null }),
   useUndoMerge: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+  useUndoReportOf: () => ({ data: null }),
 }));
-
-const undoSheetProps = vi.hoisted(() => ({
-  value: null as null | {
-    open: boolean;
-    merge: { id: string };
-    onOpenChange: (open: boolean) => void;
-    onUndone?: () => void;
-  },
-}));
-vi.mock('./UndoMergeSheet', () => ({
-  UndoMergeSheet: (props: NonNullable<typeof undoSheetProps.value>) => {
-    undoSheetProps.value = props;
-    return null;
-  },
-}));
-
-/** Read through a call, so TypeScript does not narrow the mock's last props to null. */
-const lastUndoSheet = () => undoSheetProps.value;
 
 const input = {
   personId: 'p1',
@@ -57,7 +40,6 @@ function render(change: Partial<typeof input> = {}) {
 
 beforeEach(() => {
   liveMerge.value = null;
-  undoSheetProps.value = null;
 });
 
 const merge = {
@@ -75,6 +57,7 @@ describe('useMergePersonAction', () => {
       ['merge', 'Merge with another person…', 'merge', undefined],
     ]);
     expect(result.current.sheet).not.toBeNull();
+    expect(result.current.report).not.toBeNull();
     expect(result.current.isMergedAway).toBe(false);
   });
 
@@ -83,6 +66,7 @@ describe('useMergePersonAction', () => {
       const { result } = render(change);
       expect(result.current.actions).toEqual([]);
       expect(result.current.sheet).toBeNull();
+      expect(result.current.report).toBeNull();
     }
   });
 
@@ -104,40 +88,5 @@ describe('useMergePersonAction', () => {
 
     const { result: other } = render({ isRemoved: true, isSiteAdmin: false });
     expect(other.current.actions).toEqual([]);
-  });
-
-  it('keeps the undo result up after the record comes back, until the admin closes it', () => {
-    liveMerge.value = merge;
-    let props = { ...input, isRemoved: true };
-    function Page() {
-      const { actions, sheet } = useMergePersonAction(props);
-      return (
-        <>
-          {actions.map(a => (
-            <button key={a.id} onClick={a.run}>
-              {a.label}
-            </button>
-          ))}
-          {sheet}
-        </>
-      );
-    }
-    const view = renderUi(<Page />, { wrapper });
-    act(() => view.getByText('Undo merge…').click());
-    expect(undoSheetProps.value?.open).toBe(true);
-
-    // The undo runs: the merge is no longer live and the record is live again.
-    act(() => undoSheetProps.value?.onUndone?.());
-    liveMerge.value = null;
-    props = { ...input, isRemoved: false };
-    undoSheetProps.value = null;
-    view.rerender(<Page />);
-    expect(undoSheetProps.value).toMatchObject({ open: true, merge: { id: 'm1' } });
-
-    const shown = lastUndoSheet();
-    act(() => shown?.onOpenChange(false));
-    undoSheetProps.value = null;
-    view.rerender(<Page />);
-    expect(undoSheetProps.value).toBeNull();
   });
 });

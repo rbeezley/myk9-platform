@@ -366,6 +366,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
 
   const centerContent = (
     <div className="space-y-6">
+      {merge.report}
       {(person.roles?.includes(UserRole.JUDGE) || (!isRemoved && canAddQualifications)) && (
         <JudgeQualificationsCard
           personId={person.id}
@@ -397,9 +398,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
             <PersonLifecycleBanner
               deletedAt={person.deletedAt}
               status={accountStatus}
-              {...(isRemoved && canRestore && !merge.isMergedAway
-                ? { onRestore: handleRestore }
-                : {})}
+              onRestore={isRemoved && canRestore && !merge.isMergedAway ? handleRestore : undefined}
               isRestoring={isRestoring}
             />
           }

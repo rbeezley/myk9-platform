@@ -23,9 +23,15 @@
 
 BEGIN;
 
+-- What the undo did, kept with the merge so the person page can show it after any refresh or
+-- visit: {restored, left_in_place[], added_since[], sign_in_restored}. NULL until undone.
+ALTER TABLE public.person_merges ADD COLUMN undo_report jsonb;
+COMMENT ON COLUMN public.person_merges.undo_report IS
+  'MYK9-2886: what the undo put back, left in place, and found added since the merge; shown on the person page.';
+
 -- A short, recognizable name for one row of a person-linked table, for the undo report: the
--- first name-like column the table has (a dog's call name, a goal's title), else the name of the
--- dog the row is about, else NULL (the screen then shows the row's short id). p_row_id is the
+-- first name-like column the table has (a dog's call name, a goal's title), else the role's
+-- name, else the name of the dog the row is about, else NULL (the screen then shows the row's short id). p_row_id is the
 -- row's primary key as JSON, as person_merge_moves logs it.
 CREATE FUNCTION private.person_merge_row_label(p_table text, p_row_id jsonb)
 RETURNS text
@@ -61,6 +67,12 @@ BEGIN
     EXECUTE format('SELECT left(t.%I::text, 80) FROM public.%I t WHERE %s', v_col, p_table, v_where)
       INTO v_label;
   ELSIF EXISTS (SELECT 1 FROM information_schema.columns c
+                WHERE c.table_schema = 'public' AND c.table_name = p_table AND c.column_name = 'role_id') THEN
+    EXECUTE format(
+      'SELECT replace(r.name, ''_'', '' '') FROM public.%I t JOIN public.roles r ON r.id = t.role_id WHERE %s',
+      p_table, v_where)
+      INTO v_label;
+  ELSIF EXISTS (SELECT 1 FROM information_schema.columns c
                 WHERE c.table_schema = 'public' AND c.table_name = p_table AND c.column_name = 'dog_id') THEN
     EXECUTE format(
       'SELECT left(coalesce(d.call_name, d.registered_name), 80) FROM public.%I t JOIN public.dogs d ON d.id = t.dog_id WHERE %s',
@@ -76,11 +88,46 @@ $$;
 
 REVOKE ALL ON FUNCTION private.person_merge_row_label(text, jsonb) FROM PUBLIC, anon, authenticated;
 
--- Rows that point at the kept record and were created after the merge (plan: "rows changed or
+-- The column that says when a row of a person-linked table was made, for the undo report:
+-- created_at, else granted_at (roles), else achieved_at (milestones). NULL for the tables the
+-- report leaves out on purpose: machine-written rows (notifications, queues, email jobs, quota
+-- counters) and read receipts. The behavioral test fails when any other mapped table has none,
+-- so a new table cannot drop out of the report unnoticed.
+-- Tables the undo report leaves out on purpose (see person_merge_made_at_column).
+CREATE FUNCTION private.person_merge_report_skips()
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+SET search_path TO ''
+AS $$
+  SELECT ARRAY['notifications', 'notification_queue', 'show_lifecycle_email_jobs',
+               'premium_generation_attempts', 'announcement_reads', 'show_announcement_reads']
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_report_skips() FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION private.person_merge_made_at_column(p_table text)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path TO ''
+AS $$
+  SELECT c.column_name::text
+  FROM information_schema.columns c
+  JOIN unnest(ARRAY['created_at', 'granted_at', 'achieved_at']) WITH ORDINALITY AS o(name, ord)
+    ON o.name = c.column_name
+  WHERE c.table_schema = 'public' AND c.table_name = p_table
+    AND p_table <> ALL (private.person_merge_report_skips())
+  ORDER BY o.ord
+  LIMIT 1
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_made_at_column(text) FROM PUBLIC, anon, authenticated;
+
+-- Rows that point at the kept record and were made after the merge (plan: "rows changed or
 -- created after the merge stay where they are, and the undo screen lists them"). Undo cannot know
 -- whose they are, so it leaves them with the kept record and reports them. Read from the column
--- map's moving columns on tables with a created_at; machine-written tables (notifications,
--- queues, quota counters) are left out. At most 100 rows, newest first.
+-- map's moving and deduping columns. At most 100 rows, newest first.
 CREATE FUNCTION private.person_merge_added_since(p_merge_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -93,6 +140,7 @@ DECLARE
   v_map record;
   v_pk text;
   v_rows jsonb;
+  v_made text;
   v_out jsonb := '[]'::jsonb;
 BEGIN
   SELECT * INTO v_merge FROM public.person_merges WHERE id = p_merge_id;
@@ -102,17 +150,18 @@ BEGIN
   END IF;
 
   FOR v_map IN
-    SELECT m.table_name, m.column_name, m.refers_to
+    SELECT m.table_name, m.column_name, m.refers_to,
+           private.person_merge_made_at_column(m.table_name) AS made_at
     FROM private.person_merge_column_map m
     WHERE m.rule IN ('moves', 'dedupes')
       AND m.refers_to IN ('person', 'sign_in', 'exhibitor_profile')
-      AND m.table_name NOT IN ('notifications', 'notification_queue', 'premium_generation_attempts')
       AND to_regclass(format('public.%I', m.table_name)) IS NOT NULL
-      AND EXISTS (SELECT 1 FROM information_schema.columns c
-                  WHERE c.table_schema = 'public' AND c.table_name = m.table_name
-                    AND c.column_name = 'created_at')
     ORDER BY m.table_name, m.column_name
   LOOP
+    v_made := v_map.made_at;
+    IF v_made IS NULL THEN
+      CONTINUE;
+    END IF;
     IF v_map.refers_to = 'sign_in' AND v_kept.auth_user_id IS NULL THEN
       CONTINUE;
     END IF;
@@ -127,12 +176,13 @@ BEGIN
     END IF;
 
     EXECUTE format(
-      'SELECT coalesce(jsonb_agg(jsonb_build_object(''table'', %L, ''column'', %L, ''row_id'', x.row_id, ''created_at'', x.created_at) ORDER BY x.created_at DESC), ''[]''::jsonb)
-         FROM (SELECT jsonb_build_object(%s) AS row_id, t.created_at
+      'SELECT coalesce(jsonb_agg(jsonb_build_object(''table'', %L, ''column'', %L, ''row_id'', x.row_id, ''created_at'', x.made_at) ORDER BY x.made_at DESC), ''[]''::jsonb)
+         FROM (SELECT jsonb_build_object(%s) AS row_id, t.%I AS made_at
                  FROM public.%I t
-                WHERE t.%I::text = ANY ($1) AND t.created_at > $2
-                ORDER BY t.created_at DESC LIMIT 100) x',
-      v_map.table_name, v_map.column_name, v_pk, v_map.table_name, v_map.column_name)
+                WHERE t.%I::text = ANY ($1) AND t.%I > $2
+                ORDER BY t.%I DESC LIMIT 100) x',
+      v_map.table_name, v_map.column_name, v_pk, v_made, v_map.table_name, v_map.column_name,
+      v_made, v_made)
     INTO v_rows
     USING (CASE v_map.refers_to
              WHEN 'person' THEN ARRAY[v_kept.id::text]
@@ -147,7 +197,10 @@ BEGIN
     SELECT jsonb_agg(e.item || jsonb_build_object(
              'label', private.person_merge_row_label(e.item ->> 'table', e.item -> 'row_id'))
            ORDER BY (e.item ->> 'created_at')::timestamptz DESC)
-    FROM (SELECT item FROM jsonb_array_elements(v_out) AS j(item)
+    FROM (SELECT item
+          FROM (SELECT DISTINCT ON (j.item ->> 'table', j.item -> 'row_id') j.item
+                FROM jsonb_array_elements(v_out) AS j(item)
+                ORDER BY j.item ->> 'table', j.item -> 'row_id', j.item ->> 'column') one_per_row
           ORDER BY (item ->> 'created_at')::timestamptz DESC LIMIT 100) e
   ), '[]'::jsonb);
 END;
@@ -184,6 +237,7 @@ DECLARE
   v_note text;
   v_old jsonb;
   v_unbanned boolean := false;
+  v_report jsonb;
 BEGIN
   IF char_length(v_reason) NOT BETWEEN 1 AND 1000 THEN
     RAISE EXCEPTION 'Say why this merge is being undone.' USING ERRCODE = '22023', HINT = 'reason_required';
@@ -451,8 +505,15 @@ BEGIN
   END;
   UPDATE public.people SET updated_at = now() WHERE id = v_kept.id;
 
+  v_report := jsonb_build_object(
+    'restored', v_restored,
+    'left_in_place', v_left,
+    'added_since', private.person_merge_added_since(v_merge.id),
+    'sign_in_restored', v_unbanned);
+
   UPDATE public.person_merges
-  SET undone_at = now(), undone_by_person_id = v_actor.id, undo_reason = v_reason
+  SET undone_at = now(), undone_by_person_id = v_actor.id, undo_reason = v_reason,
+      undo_report = v_report
   WHERE id = v_merge.id;
 
   INSERT INTO public.activity_log (action_type, description, actor_id, actor_name, metadata, record_type, record_id)
@@ -472,7 +533,7 @@ BEGIN
     'merged_name', btrim(concat_ws(' ', v_merged.first_name, v_merged.last_name)),
     'restored', v_restored,
     'left_in_place', v_left,
-    'added_since', private.person_merge_added_since(v_merge.id),
+    'added_since', v_report -> 'added_since',
     'sign_in_restored', v_unbanned
   );
 END;

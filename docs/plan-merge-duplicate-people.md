@@ -310,10 +310,13 @@ turning it on.
    logged row's hash is read before anything goes back, then the log replays last change first;
    each row is put back in its own subtransaction and a row that cannot go back is marked
    `left_in_place` with a note and listed on the undo sheet, named by the row's call name or
-   title (else its short id). Rows that point at the kept record and were created after the merge
-   are listed too, under "added after the merge" (at most 100, from the column map's moving
-   columns, leaving out notifications and quota counters); they stay with the kept record. The
-   sheet stays up after the undo until the admin closes it. Retired duplicates are re-inserted
+   title, else the role or dog it is about, else its short id). Rows that point at the kept record
+   and were made after the merge are listed too, under "added after the merge" (at most 100,
+   dated by `created_at`, else `granted_at` or `achieved_at`; machine-written rows and read
+   receipts are left out by name, and a SQL test fails when a mapped table has neither). They
+   stay with the kept record. The report is saved on the merge (`person_merges.undo_report`), and
+   the person page shows it to site admins for 30 days after the undo, so a refresh cannot lose
+   it. Retired duplicates are re-inserted
    from the logged row; switched-off roles turn back on. Four technical calls: the sign-in
    pointers (`people.auth_user_id` and email, the exhibitor profile's owner, the ban) are
    checked on their own column, not the whole-row hash, so an edit to the kept record's phone

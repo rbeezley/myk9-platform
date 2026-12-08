@@ -1,6 +1,6 @@
 /**
- * MYK9-2886: the undo sheet says what the record was merged into, asks why, undoes, and then
- * lists the changes that stayed with the kept record.
+ * MYK9-2886: the undo sheet says what the record was merged into, asks why, undoes, says how
+ * many items stayed with the kept record and closes; the page's report card lists them.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
@@ -9,6 +9,8 @@ import { addedSinceLine, leftInPlaceLine } from './undoMergeLines';
 import type { UndoMergeResult } from './useUndoMerge';
 
 const mutate = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
 vi.mock('./useUndoMerge', () => ({
   useUndoMerge: () => ({ mutate, reset: vi.fn(), isPending: false, isError: false, error: null }),
 }));
@@ -23,10 +25,12 @@ const merge = {
 
 beforeEach(() => {
   mutate.mockReset();
+  toast.success.mockReset();
+  toast.warning.mockReset();
 });
 
 describe('UndoMergeSheet', () => {
-  it('undoes with the typed reason, then lists what stayed', async () => {
+  it('undoes with the typed reason, says how many stayed, and closes', async () => {
     const done: UndoMergeResult = {
       mergeId: 'merge-1',
       mergedPersonId: 'm1',
@@ -55,7 +59,10 @@ describe('UndoMergeSheet', () => {
     mutate.mockImplementation((_input, options: { onSuccess: (r: UndoMergeResult) => void }) =>
       options.onSuccess(done)
     );
-    render(<UndoMergeSheet open onOpenChange={vi.fn()} merge={merge} personName="Kim Merged" />);
+    const onOpenChange = vi.fn();
+    render(
+      <UndoMergeSheet open onOpenChange={onOpenChange} merge={merge} personName="Kim Merged" />
+    );
 
     expect(screen.getByText(/Kim Merged was merged into Kim Kept/)).toBeInTheDocument();
     expect(screen.getByText('Support ticket 12')).toBeInTheDocument();
@@ -69,15 +76,10 @@ describe('UndoMergeSheet', () => {
       { mergeId: 'merge-1', reason: 'Two people' },
       expect.anything()
     );
-    expect(
-      await screen.findByText(/9 change\(s\) went back. Kim Merged can sign in again./)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('dogs "Bolty" (owner id): the row was changed since the merge')
-    ).toBeInTheDocument();
-    expect(screen.getByText(/These were added to Kim Kept after the merge/)).toBeInTheDocument();
-    expect(screen.getByText(/^dogs #abcdef12 \(owner id\), added /)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Undo merge' })).not.toBeInTheDocument();
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Kim Merged is a separate record again. 2 item(s) stayed with Kim Kept; they are listed on this page.'
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('names a sign-in plainly in the left-in-place list', () => {

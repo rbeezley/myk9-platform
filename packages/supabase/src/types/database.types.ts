@@ -5947,6 +5947,7 @@ export type Database = {
           other_auth_user_id: string | null
           preview: Json
           reason: string
+          undo_report: Json | null
           undo_reason: string | null
           undone_at: string | null
           undone_by_person_id: string | null
@@ -5962,6 +5963,7 @@ export type Database = {
           other_auth_user_id?: string | null
           preview?: Json
           reason: string
+          undo_report?: Json | null
           undo_reason?: string | null
           undone_at?: string | null
           undone_by_person_id?: string | null
@@ -5976,6 +5978,7 @@ export type Database = {
           other_auth_user_id?: string | null
           preview?: Json
           reason?: string
+          undo_report?: Json | null
           undo_reason?: string | null
           undone_at?: string | null
           undone_by_person_id?: string | null

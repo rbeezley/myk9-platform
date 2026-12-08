@@ -128,3 +128,40 @@ export async function walkClubAdminScreens(
   await closeAll();
   return missed;
 }
+
+/**
+ * MYK9-2415: the same club admin on the show page of one of the club's shows: each tab, and the
+ * Actions and search panel. The tabs are only read; nothing on them is pressed.
+ */
+export const CLUB_SHOW_TABS = ['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details'] as const;
+export const CLUB_SHOW_SCREEN_NAMES: readonly string[] = [
+  ...CLUB_SHOW_TABS.map(tab => `club show tab: ${tab}`),
+  'club show: Actions and search',
+];
+
+export async function walkClubShowScreens(
+  page: Page,
+  showId: string,
+  capture: Capture
+): Promise<string[]> {
+  const missed: string[] = [];
+  await page.goto(`/shows/${showId}`);
+  await waitForScreenText(page);
+  for (const tab of CLUB_SHOW_TABS) {
+    const control = page.getByRole('tab', { name: new RegExp(`^${tab}`, 'i') }).first();
+    await control.click();
+    await page.waitForTimeout(800);
+    const lines = await capture(`club show tab: ${tab}`);
+    if ((await control.getAttribute('aria-selected')) !== 'true') missed.push(`tab ${tab}`);
+    if (lines.length === 0) missed.push(`club show tab: ${tab} (empty)`);
+  }
+  await page
+    .getByRole('button', { name: /actions and search/i })
+    .first()
+    .click();
+  await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
+  const lines = await capture('club show: Actions and search', '[role="dialog"]');
+  if (!lines.some(line => /^Edit show$/.test(line))) missed.push('club show: Actions and search');
+  await page.keyboard.press('Escape');
+  return missed;
+}

@@ -83,3 +83,36 @@ export async function walkWizardScreens(
   );
   return missed;
 }
+
+/**
+ * MYK9-2415: the exhibitor's entries page, one entry's three actions: Change class, Requirements
+ * and Pull or withdraw. Each opens a dialog that is read and closed; nothing is changed.
+ */
+const POPUP = '[role="dialog"], [role="alertdialog"]';
+const ENTRY_ACTIONS = [
+  ['Change class', /^Change class: /],
+  ['Requirements', /^Requirements for /],
+  ['Pull or withdraw', /^Pull or withdraw: /],
+] as const;
+
+export const ENTRY_ACTION_SCREEN_NAMES: readonly string[] = ENTRY_ACTIONS.map(
+  ([name]) => `exhibitor entries: ${name}`
+);
+
+export async function walkEntryActionScreens(
+  page: Page,
+  _showId: string,
+  capture: Capture
+): Promise<string[]> {
+  const missed: string[] = [];
+  for (const [name, button] of ENTRY_ACTIONS) {
+    await page.goto('/exhibitor/entries');
+    await waitForScreenText(page);
+    await page.getByRole('button', { name: button }).first().click();
+    await page.locator(POPUP).first().waitFor();
+    const lines = await capture(`exhibitor entries: ${name}`, POPUP);
+    if (lines.length < 2) missed.push(`exhibitor entries: ${name} (the dialog is empty)`);
+    await page.keyboard.press('Escape');
+  }
+  return missed;
+}

@@ -1,6 +1,10 @@
-import { walkClubAdminScreens } from './guideClubAdminScreens';
+import { walkClubAdminScreens, walkClubShowScreens } from './guideClubAdminScreens';
 import { walkEntryFormScreens } from './guideEntryFormScreens';
-import { walkSignedOutScreens, walkWizardScreens } from './guideExhibitorFlowScreens';
+import {
+  walkEntryActionScreens,
+  walkSignedOutScreens,
+  walkWizardScreens,
+} from './guideExhibitorFlowScreens';
 import { walkMessageScreens } from './guideMessageScreens';
 import { walkShowDeskScreens } from './guideShowDeskScreens';
 
@@ -31,6 +35,12 @@ export const SCREEN_WALKS = [
   { name: 'signed-out', role: 'exhibitor', signIn: undefined, walk: walkSignedOutScreens },
   { name: 'judge signed-out', role: 'judge', signIn: undefined, walk: walkSignedOutScreens },
   {
+    name: 'exhibitor entry actions',
+    role: 'exhibitor',
+    signIn: 'exhibitor',
+    walk: walkEntryActionScreens,
+  },
+  {
     name: 'exhibitor entry wizard',
     role: 'exhibitor',
     signIn: 'exhibitor',
@@ -41,5 +51,11 @@ export const SCREEN_WALKS = [
     role: 'club-admin',
     signIn: 'club-admin',
     walk: walkClubAdminScreens,
+  },
+  {
+    name: 'club admin show page',
+    role: 'club-admin',
+    signIn: 'club-admin',
+    walk: walkClubShowScreens,
   },
 ] as const;

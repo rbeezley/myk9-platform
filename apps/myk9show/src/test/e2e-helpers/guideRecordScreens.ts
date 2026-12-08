@@ -1,7 +1,11 @@
 import { EXHIBITOR_PAGES } from './guideExhibitorPages';
-import { CLUB_ADMIN_SCREEN_NAMES } from './guideClubAdminScreens';
+import { CLUB_ADMIN_SCREEN_NAMES, CLUB_SHOW_SCREEN_NAMES } from './guideClubAdminScreens';
 import { ENTRY_FORM_SCREEN_NAMES } from './guideEntryFormScreens';
-import { SIGNED_OUT_SCREEN_NAMES, WIZARD_SCREEN_NAMES } from './guideExhibitorFlowScreens';
+import {
+  ENTRY_ACTION_SCREEN_NAMES,
+  SIGNED_OUT_SCREEN_NAMES,
+  WIZARD_SCREEN_NAMES,
+} from './guideExhibitorFlowScreens';
 import { MESSAGE_SCREEN_NAMES } from './guideMessageScreens';
 import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
 import { JUDGE_CHECK_IN_SCREEN } from './guideJudgeCheckIn';
@@ -46,10 +50,12 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...MESSAGE_SCREEN_NAMES.map(secretary),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
   { role: 'exhibitor', screen: 'exhibitor: show register' },
-  ...[...SIGNED_OUT_SCREEN_NAMES, ...WIZARD_SCREEN_NAMES].map(screen => ({
-    role: 'exhibitor',
-    screen,
-  })),
+  ...[...SIGNED_OUT_SCREEN_NAMES, ...WIZARD_SCREEN_NAMES, ...ENTRY_ACTION_SCREEN_NAMES].map(
+    screen => ({
+      role: 'exhibitor',
+      screen,
+    })
+  ),
   ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>
     clubAdmin(`club page tab: ${tab}`)
   ),
@@ -57,6 +63,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...['Basic Info', 'Contact', 'Premium'].map(tab => clubAdmin(`club palette: Edit club, ${tab}`)),
   clubAdmin('club palette: Add show for this club'),
   ...CLUB_ADMIN_SCREEN_NAMES.map(clubAdmin),
+  ...CLUB_SHOW_SCREEN_NAMES.map(clubAdmin),
   ...JUDGE_SCREENS.filter(s => s.screen !== 'judge: scoresheet').map(s => ({
     role: 'judge',
     screen: s.screen,

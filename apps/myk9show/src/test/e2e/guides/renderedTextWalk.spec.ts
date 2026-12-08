@@ -15,9 +15,7 @@ import {
   type WalkedPage,
 } from '../../e2e-helpers/guideExhibitorPages';
 import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
-import { walkMessageScreens } from '../../e2e-helpers/guideMessageScreens';
-import { walkShowDeskScreens } from '../../e2e-helpers/guideShowDeskScreens';
-import { walkEntryFormScreens } from '../../e2e-helpers/guideEntryFormScreens';
+import { SCREEN_WALKS } from '../../e2e-helpers/guideScreenWalks';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from '../../e2e-helpers/guideJudgePages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
@@ -364,18 +362,15 @@ test('records the text the secretary report, label and show desk screens render'
 
 // Each walk opens screens of one kind, reads them and closes them; one test apiece, so one failing
 // walk names itself. They share the module's record, and the last test writes it.
-const SECRETARY_WALKS = [
-  { name: 'entry form', walk: walkEntryFormScreens },
-  { name: 'Show Desk class', walk: walkShowDeskScreens },
-  { name: 'Message Center', walk: walkMessageScreens },
-] as const;
 
-for (const { name, walk } of SECRETARY_WALKS) {
-  test(`records the text the secretary ${name} screens render`, async ({ page }) => {
+for (const { name, role, signIn, walk } of SCREEN_WALKS) {
+  test(`records the text the ${name} screens render`, async ({ page }) => {
     await installSharedStagingWriteGuard(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await signInAsSecretary(page, '/', { reuseSession: false });
-    const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, 'secretary'));
+    if (role === 'secretary') await signInAsSecretary(page, '/', { reuseSession: false });
+    if (name === 'exhibitor entry wizard')
+      await signInAsExhibitor(page, '/', { reuseSession: false });
+    const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, role));
     if (missed.length > 0) throw new Error(`${name} screens not recorded: ${missed.join(', ')}`);
   });
 }

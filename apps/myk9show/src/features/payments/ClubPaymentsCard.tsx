@@ -45,9 +45,6 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const [connectError, setConnectError] = useState<string | null>(null);
   const [isStartingOnboarding, setIsStartingOnboarding] = useState(false);
   const inFlightRef = useRef(false);
-  // The checklist's EIN answer as currently selected, so "Try again" after a failed first
-  // attempt sends the answer on screen, even if the treasurer changed it since.
-  const einAnswerRef = useRef<boolean | undefined>(undefined);
 
   // Returning from Stripe (?connect=return|refresh): the account row is written
   // by a webhook, so absence right after the redirect means "not yet", not "no".
@@ -73,9 +70,9 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   // the same reason the poll used to exit early: the row is never missing.
   const showLinkExpired = connectReturnStatus === 'link-expired' && !account?.onboarding_complete;
 
-  // `hasEin` is the checklist's answer, sent only when the club's account is first
-  // created (MYK9-1954). Resume and retry paths send none: the account exists.
-  const handleContinueToStripe = async (hasEin: boolean | undefined = einAnswerRef.current) => {
+  // `hasEin` is the checklist's answer, sent only from the checklist, when the club's
+  // account is first created (MYK9-1954). Resume paths send none: the account exists.
+  const handleContinueToStripe = async (hasEin?: boolean) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setIsStartingOnboarding(true);
@@ -98,6 +95,12 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   };
 
   const notConnected = !account;
+  const checklistOpen =
+    accountQuery.isSuccess &&
+    notConnected &&
+    !awaitingStripeConfirmation &&
+    !showLinkExpired &&
+    showChecklist;
   const onboardingIncomplete = !!account && !account.onboarding_complete;
   const inReview = !!account && account.onboarding_complete && !account.payouts_enabled;
 
@@ -176,14 +179,21 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
               <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertDescription className="space-y-3">
                 <p>{connectError}</p>
-                <Button
-                  variant="outline"
-                  size="touch"
-                  onClick={() => void handleContinueToStripe()}
-                  disabled={isStartingOnboarding}
-                >
-                  {isStartingOnboarding ? 'Opening Stripe' : 'Try again'}
-                </Button>
+                {/* While the checklist is open, its own Continue button is the retry, so the
+                    EIN answer sent is always the one on screen (MYK9-1954). Remembering an
+                    earlier answer for a separate retry button sent stale answers. */}
+                {checklistOpen ? (
+                  <p>Check your answer below, then choose Continue to Stripe again.</p>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    onClick={() => void handleContinueToStripe()}
+                    disabled={isStartingOnboarding}
+                  >
+                    {isStartingOnboarding ? 'Opening Stripe' : 'Try again'}
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -275,14 +285,14 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                   </div>
                 )}
 
-              {notConnected && !awaitingStripeConfirmation && !showLinkExpired && showChecklist && (
+              {checklistOpen && (
                 <ConnectBankChecklist
                   isStarting={isStartingOnboarding}
                   onContinue={hasEin => void handleContinueToStripe(hasEin)}
-                  onAnswerChange={hasEin => {
-                    einAnswerRef.current = hasEin;
+                  onCancel={() => {
+                    setShowChecklist(false);
+                    setConnectError(null);
                   }}
-                  onCancel={() => setShowChecklist(false)}
                 />
               )}
             </>

@@ -181,20 +181,12 @@ describe('ClubPaymentsCard', () => {
     await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     expect(await screen.findByText(/stripe is unavailable/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
     expect(window.location.assign).not.toHaveBeenCalled();
-
-    // Try again sends the same EIN answer: the account was never created.
-    await user.click(screen.getByRole('button', { name: /try again/i }));
-    await waitFor(() => expect(mockedStartOnboarding).toHaveBeenCalledTimes(2));
-    expect(mockedStartOnboarding).toHaveBeenLastCalledWith(
-      'club-1',
-      '/club-admin/payments/club-1',
-      false
-    );
+    // The checklist's own button is the retry, still enabled.
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeEnabled();
   });
 
-  it('Try again sends the answer shown now, after the treasurer changes it', async () => {
+  it('a retry sends the EIN answer shown now, after the treasurer changes it', async () => {
     mockAccountState(null);
     mockedStartOnboarding.mockRejectedValue(new Error('Stripe is unavailable'));
     const user = userEvent.setup();
@@ -206,7 +198,7 @@ describe('ClubPaymentsCard', () => {
     await screen.findByText(/stripe is unavailable/i);
 
     await user.click(screen.getByRole('radio', { name: /yes, the club has an ein/i }));
-    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
 
     await waitFor(() => expect(mockedStartOnboarding).toHaveBeenCalledTimes(2));
     expect(mockedStartOnboarding).toHaveBeenLastCalledWith(
@@ -214,6 +206,27 @@ describe('ClubPaymentsCard', () => {
       '/club-admin/payments/club-1',
       true
     );
+  });
+
+  it('fail, Not now, reopen: no old error, no old answer, Continue waits for a new answer', async () => {
+    mockAccountState(null);
+    mockedStartOnboarding.mockRejectedValue(new Error('Stripe is unavailable'));
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
+    await screen.findByText(/stripe is unavailable/i);
+
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText(/stripe is unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    expect(screen.getByRole('radio', { name: /no, the club doesn’t have one/i })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: /continue to stripe/i })).toBeDisabled();
+    expect(mockedStartOnboarding).toHaveBeenCalledTimes(1);
   });
 
   it('asks about the EIN before Stripe, and Continue waits for an answer (MYK9-1954)', async () => {

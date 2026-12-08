@@ -29,15 +29,12 @@ const WITHOUT_EIN_ITEMS = [
 interface ConnectBankChecklistProps {
   isStarting: boolean;
   onContinue: (hasEin: boolean) => void;
-  /** Every change of answer, so a retry elsewhere on the card sends the answer shown now. */
-  onAnswerChange: (hasEin: boolean) => void;
   onCancel: () => void;
 }
 
 export function ConnectBankChecklist({
   isStarting,
   onContinue,
-  onAnswerChange,
   onCancel,
 }: ConnectBankChecklistProps) {
   const [answer, setAnswer] = useState<EinAnswer | null>(null);
@@ -54,10 +51,7 @@ export function ConnectBankChecklist({
         <RadioGroup
           aria-labelledby={questionId}
           value={answer ?? undefined}
-          onValueChange={(value: EinAnswer) => {
-            setAnswer(value);
-            onAnswerChange(value === 'yes');
-          }}
+          onValueChange={(value: EinAnswer) => setAnswer(value)}
         >
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="yes" id={`${id}-ein-yes`} />

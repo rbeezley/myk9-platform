@@ -48,6 +48,9 @@ vi.mock('@/hooks/useOptimisticScoring', () => ({
 
 import { useMarkEntryAbsent } from '../useMarkEntryAbsent';
 
+/** Sonner's delay between a toast being dismissed and its removal from the stack. */
+const SONNER_REMOVAL_MS = 200;
+
 const ROW = {
   id: 'entry-1',
   show_id: 'show-1',
@@ -102,6 +105,11 @@ describe('Mark absent Undo held while a score is queued (MYK9-2773)', () => {
       toast.dismiss();
     });
     vi.useRealTimers();
+    // MYK9-2807: dismissing starts sonner's own 200 ms removal timeout, and nothing clears it when
+    // the Toaster unmounts. Left to run, it fires after this file's jsdom is gone and React reads
+    // `window` ("window is not defined", attributed to the last file the worker ran). Let it
+    // finish while the page still exists.
+    await act(() => new Promise(resolve => setTimeout(resolve, SONNER_REMOVAL_MS + 100)));
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
   });

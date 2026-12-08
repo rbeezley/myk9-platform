@@ -41,9 +41,10 @@ export function upsertScreen(record: RenderedTextRecord, next: ScreenText): Rend
 
 /** Visible text and names on the current page, for the walk to hand to `upsertScreen`. */
 export async function readScreenLines(page: Page | Frame, scope?: string): Promise<string[]> {
-  return page.evaluate(selector => {
+  const read = await page.evaluate(selector => {
     // With a scope (a dialog or sheet that is open) only its text counts, not the page behind it.
-    const root = (selector ? document.querySelector(selector) : null) ?? document.body;
+    const root = selector ? document.querySelector(selector) : document.body;
+    if (!root) return { found: false, out: [] as string[] };
     const out: string[] = [];
     const visible = (el: Element) => {
       const rect = (el as HTMLElement).getBoundingClientRect();
@@ -76,8 +77,19 @@ export async function readScreenLines(page: Page | Frame, scope?: string): Promi
         if (value) out.push(value);
       }
     }
-    return out;
+    return { found: true, out };
   }, scope ?? null);
+  return linesFromRead(read, scope);
+}
+
+/**
+ * A scope that matches nothing (the dialog never opened) is an error, never a read of the page
+ * behind it: that text would be recorded under the dialog's name and could confirm a guide quote
+ * the dialog does not show.
+ */
+export function linesFromRead(read: { found: boolean; out: string[] }, scope?: string): string[] {
+  if (!read.found) throw new Error(`Nothing on the page matches the scope "${scope}"`);
+  return read.out;
 }
 
 /**

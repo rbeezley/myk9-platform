@@ -105,7 +105,12 @@ test('records the text the secretary screens render', async ({ page }) => {
         .getByText(task, { exact: true })
         .first()
         .click({ timeout: 5_000 });
-      const lines = await capture(`palette: ${task}`, '[role="dialog"]');
+      // A task that opens a panel leaves a dialog open, so only that dialog is read. One that goes to
+      // a page closes the palette and leaves none, so the page is read: the choice is made here,
+      // in the open, not by a capture that quietly falls back to the page behind a missing dialog.
+      await settle(page);
+      const panelOpen = (await page.locator('[role="dialog"]').count()) > 0;
+      const lines = await capture(`palette: ${task}`, panelOpen ? '[role="dialog"]' : undefined);
       const before = record.screens.find(r => r.screen === 'show-page')?.lines ?? [];
       if (!opensExpectedPanel(lines, expects, before)) {
         skipped.push(`${task} (opened, but ${expects} is not on screen)`);

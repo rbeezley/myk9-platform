@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLines, upsertScreen, type RenderedTextRecord } from './renderedText';
+import { cleanLines, linesFromRead, upsertScreen, type RenderedTextRecord } from './renderedText';
 
 describe('rendered text record', () => {
   it('cleans, de-duplicates and sorts lines', () => {
@@ -18,5 +18,19 @@ describe('rendered text record', () => {
       ['dashboard', ['Hi']],
       ['reports', ['New']],
     ]);
+  });
+});
+
+describe('linesFromRead', () => {
+  it('hands back what a found scope held', () => {
+    expect(linesFromRead({ found: true, out: ['Edit Club'] }, '[role="dialog"]')).toEqual([
+      'Edit Club',
+    ]);
+  });
+
+  it('fails when the scope matched nothing, instead of reading the page behind it', () => {
+    expect(() => linesFromRead({ found: false, out: [] }, '[role="dialog"]')).toThrow(
+      /matches the scope/
+    );
   });
 });

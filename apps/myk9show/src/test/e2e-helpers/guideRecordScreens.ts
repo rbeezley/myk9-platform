@@ -22,6 +22,15 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
     secretary(`show-tab: ${tab}`)
   ),
   ...['entries', 'reports', 'results', 'register'].map(page => secretary(`show-page: ${page}`)),
+  ...['Show Catalog', 'Financial Report'].flatMap(name => [
+    secretary(`report: ${name}`),
+    secretary(`report page: ${name}`),
+  ]),
+  secretary('report page: Armband Labels'),
+  ...['one class', 'dog menu', 'check-in picker'].map(part => secretary(`show desk: ${part}`)),
+  ...['Basic Info', 'Officials', 'Judges', 'Fees', 'Venue & policies', 'Premium'].map(tab =>
+    secretary(`edit show: ${tab}`)
+  ),
   secretary('palette'),
   ...PALETTE_TASKS.map(t => secretary(`palette: ${t.task}`)),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),

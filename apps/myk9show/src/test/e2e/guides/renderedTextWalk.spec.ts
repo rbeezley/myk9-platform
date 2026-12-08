@@ -221,6 +221,110 @@ test('records the text the club admin screens render', async ({ page }) => {
   if (missed.length > 0) throw new Error(`Club admin pages not recorded: ${missed.join(', ')}`);
 });
 
+test('records the text the secretary report, label and show desk screens render', async ({
+  page,
+}) => {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  const capture = recorder(page, 'secretary');
+  const missed: string[] = [];
+
+  // Each report is chosen from its card on Reports. The printable ones render in a frame.
+  const reportCard = (name: string) =>
+    page.getByTestId('report-card').filter({ hasText: name }).first();
+  const openReport = async (name: string) => {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/reports`);
+    await settle(page);
+    await reportCard(name).getByRole('button').first().click();
+    await settle(page);
+  };
+  for (const name of ['Show Catalog', 'Financial Report']) {
+    try {
+      await openReport(name);
+      const frame = page.frameLocator('iframe[title="Report Preview"]');
+      await frame.getByRole('heading', { level: 1 }).waitFor({ timeout: 15_000 });
+      const handle = await page.locator('iframe[title="Report Preview"]').elementHandle();
+      const inner = await handle?.contentFrame();
+      if (!inner) throw new Error('no frame');
+      await page.waitForTimeout(1_500);
+      const lines = await readScreenLines(inner);
+      record = upsertScreen(record, { screen: `report: ${name}`, role: 'secretary', lines });
+      await capture(`report page: ${name}`);
+    } catch {
+      missed.push(name);
+    }
+  }
+  try {
+    await openReport('Armband Labels');
+    await page
+      .getByText('Printer Calibration')
+      .first()
+      .click({ timeout: 5_000 })
+      .catch(() => undefined);
+    await capture('report page: Armband Labels');
+  } catch {
+    missed.push('Armband Labels');
+  }
+
+  // Edit show, each tab (the palette walk records only the first).
+  try {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
+    await settle(page);
+    await page
+      .getByRole('button', { name: /actions and search/i })
+      .first()
+      .click();
+    await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
+    await page.getByRole('dialog').getByText('Edit show', { exact: true }).first().click();
+    const editTabs = page.getByRole('dialog').getByRole('tab');
+    await editTabs.first().waitFor();
+    for (let index = 0; index < (await editTabs.count()); index += 1) {
+      const tab = editTabs.nth(index);
+      const name = ((await tab.innerText()) ?? '').trim();
+      await tab.click();
+      await capture(`edit show: ${name}`, '[role="dialog"]');
+    }
+  } catch {
+    missed.push('Edit show tabs');
+  }
+
+  // Show Desk, one class focused: the per-dog menu and the check-in picker (opened, never saved).
+  try {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
+    await settle(page);
+    const focusLink = page.locator('a[href*="focus="]').first();
+    if (await focusLink.count()) {
+      await focusLink.click();
+    } else {
+      await page
+        .getByRole('button', { name: /^(Buried|Interior) (Novice|Advanced)$/ })
+        .first()
+        .click();
+    }
+    const rowMenu = page.getByRole('button', { name: /^Actions for / }).first();
+    await rowMenu.waitFor({ timeout: 20_000 });
+    await settle(page);
+    await capture('show desk: one class');
+    await rowMenu.click();
+    await page.getByRole('menu').waitFor();
+    await capture('show desk: dog menu', '[role="menu"]');
+    await page.keyboard.press('Escape');
+    await page
+      .getByRole('button', { name: /^Change check-in for / })
+      .first()
+      .click();
+    await page.getByRole('dialog').waitFor();
+    await capture('show desk: check-in picker', '[role="dialog"]');
+    await page.keyboard.press('Escape');
+  } catch (error) {
+    missed.push(`Show Desk one class: ${String(error).slice(0, 300)}`);
+  }
+
+  if (missed.length > 0)
+    throw new Error(`Report and show screens not recorded: ${missed.join(', ')}`);
+});
+
 test('writes the record', () => {
   const out = process.env.GUIDE_TEXT_OUT;
   if (!out) return;

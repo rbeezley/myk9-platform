@@ -175,7 +175,7 @@ describe('RecordPageLayout', () => {
     it('renders an empty center panel when neither tabs nor tabsContent is provided', () => {
       const { container } = render(<RecordPageLayout />);
 
-      const mainPanel = container.querySelector('main');
+      const mainPanel = container.querySelector('[data-record-center]');
       expect(mainPanel).toBeInTheDocument();
       expect(mainPanel?.children.length).toBe(0);
     });
@@ -197,8 +197,19 @@ describe('RecordPageLayout', () => {
       // "associations" sidebar was removed once its only caller went away, so a
       // second aside here would mean it had crept back.
       expect(container.querySelectorAll('aside').length).toBe(1);
-      expect(container.querySelector('main')).toBeInTheDocument();
+      expect(container.querySelector('[data-record-center]')).toBeInTheDocument();
     });
+  });
+
+  it('adds no main landmark of its own, so it nests safely in the app shell (MYK9-2893)', () => {
+    const { container } = render(
+      <main>
+        <RecordPageLayout properties={createProperties(1)} tabs={createTabs(1)} />
+      </main>
+    );
+
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(container.querySelectorAll('main main')).toHaveLength(0);
   });
 
   describe('optional props', () => {
@@ -209,7 +220,7 @@ describe('RecordPageLayout', () => {
       const outerDiv = container.firstElementChild as HTMLElement;
       expect(outerDiv).toBeInTheDocument();
 
-      const mainEl = container.querySelector('main');
+      const mainEl = container.querySelector('[data-record-center]');
       expect(mainEl).toBeInTheDocument();
     });
 

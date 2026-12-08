@@ -68,8 +68,8 @@ export function RecordPageLayout({
           </aside>
         )}
 
-        {/* Center panel — tabs */}
-        <main className="flex-1 min-w-0">
+        {/* Center panel — tabs. A plain container: the app shell's <main> owns the landmark (MYK9-2893). */}
+        <div data-record-center className="flex-1 min-w-0">
           {tabsContent}
           {tabs && !tabsContent && (
             <div className="space-y-6">
@@ -78,7 +78,7 @@ export function RecordPageLayout({
               ))}
             </div>
           )}
-        </main>
+        </div>
       </div>
     </div>
   );

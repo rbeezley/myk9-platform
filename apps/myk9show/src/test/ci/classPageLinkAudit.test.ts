@@ -30,6 +30,8 @@ const CLASS_PAGE_URL_EVERY = new RegExp(CLASS_PAGE_URL.source, 'g');
 /** Files that define or route the class page itself; they are the destination, not a link to it. */
 const DESTINATION: Record<string, number> = {
   'features/admin-help/data/pageDirectory.ts': 1,
+  // Route patterns keyed to guide sections (MYK9-2396): the page's own path, not a link to it.
+  'features/admin-help/data/pageGuideSections.ts': 2,
   'features/admin-help/utils/resolveExamplePath.ts': 3,
   'features/show-map/showMapRoutes.ts': 2,
   'pages/ClassDetailsPage/index.tsx': 2,

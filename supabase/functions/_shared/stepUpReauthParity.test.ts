@@ -39,6 +39,8 @@ const GATED_CALLERS = [
   // Site-admin account administration (MYK9-1393)
   'supabase/functions/admin-delete-user/deleteUserHandler.ts',
   'supabase/functions/admin-invite-user/inviteUserHandler.ts',
+  // Merging duplicate people (MYK9-2885)
+  'supabase/functions/admin-merge-people/mergePeopleHandler.ts',
 ];
 
 const CALL = /\bstepUpRefusal\(/g;

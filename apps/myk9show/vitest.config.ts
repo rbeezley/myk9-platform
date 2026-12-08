@@ -137,6 +137,7 @@ export default defineConfig({
       '../../supabase/functions/generate-premium/*.test.ts',
       '../../supabase/functions/get-premium-download/*.test.ts',
       '../../supabase/functions/admin-delete-user/*.test.ts',
+      '../../supabase/functions/admin-merge-people/*.test.ts',
       '../../supabase/functions/admin-generate-reset-link/*.test.ts',
       '../../supabase/functions/admin-invite-user/*.test.ts',
       '../../supabase/functions/sentry-dashboard-metrics/metrics.test.ts',

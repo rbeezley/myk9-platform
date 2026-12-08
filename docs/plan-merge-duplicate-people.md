@@ -286,6 +286,20 @@ turning it on.
 3. **Merge.** The merge database function, the `admin-merge-people` edge function (site admin,
    step-up, sign-in ban, session sign-out), exhibitor profiles, the audit lines, and the email [D3].
    Built behind the off setting; tested on staging only.
+   _Built (MYK9-2885):_ `public.person_merge_run` (service role only) does the whole merge in one
+   transaction, including the ban (`auth.users.banned_until`) and the session sign-out, so it
+   never half-happens; `admin-merge-people` checks the site admin and step-up, calls it, then
+   sends the notice. The switch is `platform_settings.person_merge_enabled` (off). Collisions
+   are found by the database: each row moves in its own subtransaction, and a unique-key
+   clash means the kept record's row wins and the merged record's row stays with the merged
+   record (logged as a dedupe). `user_roles` keeps the active grant, turning the kept one
+   back on; `user_milestones` keeps the earliest and the dismissal. Three changes from the
+   table above, all technical: `cart_fulfillments` is immutable money history, so its
+   `exhibitor_id` stays and the fulfillment follows the kept profile through its cart;
+   show chat and support tickets are immutable too and stay with the sign-in that wrote
+   them (moving a thread without its messages would show her own words as someone
+   else's); and both records enrolled in the same show is a block, because each
+   enrollment holds its own payments.
 4. **Undo.** Replay of the move log, lift of the ban, the undo screen with the "left in place" list.
 5. **Late writes, then switch on.** The mapping trigger on the hot columns and the nightly check.
    Once phases 3 to 5 pass acceptance, turn the setting on.

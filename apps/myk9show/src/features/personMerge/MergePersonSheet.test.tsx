@@ -1,12 +1,25 @@
 /**
- * MYK9-2884: the merge sheet previews a pair and never merges. It asks the server for the
- * preview with the pair in the order chosen, takes the suggested kept record, shows blocks
- * with their fix, and keeps the Merge button disabled in this phase.
+ * MYK9-2884/2885: the merge sheet asks the server for the preview with the pair in the order
+ * chosen, takes the suggested kept record and shows blocks with their fix. Merge works only
+ * while the switch is on, the preview has no block and a reason is given.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, userEvent } from '@/test/utils/testUtils';
 import { mockSupabase } from '@/test/mocks/supabase';
 import { MergePersonSheet, MERGE_SWITCHED_OFF } from './MergePersonSheet';
+
+const mergeSwitch = vi.hoisted(() => ({ on: false }));
+const mutate = vi.hoisted(() => vi.fn());
+vi.mock('./useRunMerge', () => ({
+  useMergeSwitch: () => ({ data: mergeSwitch.on }),
+  useRunMerge: () => ({
+    mutate,
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+}));
 
 vi.mock('@/components/common/PersonPicker', () => ({
   PersonPicker: ({ onChange }: { onChange: (id: string) => void }) => (
@@ -49,6 +62,8 @@ function previewFor(kept: string, merged: string, blocks: unknown[] = []) {
 }
 
 beforeEach(() => {
+  mergeSwitch.on = false;
+  mutate.mockReset();
   mockSupabase.rpc.mockReset();
   mockSupabase.rpc.mockImplementation(async (_name: string, args?: Record<string, unknown>) => ({
     data: previewFor(String(args?.p_kept_person_id), String(args?.p_merged_person_id)),
@@ -79,7 +94,37 @@ describe('MergePersonSheet', () => {
     expect(screen.getByText('(signed in most recently)')).toBeInTheDocument();
   });
 
+  it('keeps Merge off while merging is switched off', async () => {
+    render(<MergePersonSheet open onOpenChange={vi.fn()} personId="me" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick the other record' }));
+
+    expect(await screen.findByText('3 dogs move to Kim There.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+    expect(screen.getByText(MERGE_SWITCHED_OFF)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/why are you merging/i)).not.toBeInTheDocument();
+  });
+
+  it('merges the previewed pair once a reason is given', async () => {
+    mergeSwitch.on = true;
+    render(<MergePersonSheet open onOpenChange={vi.fn()} personId="me" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick the other record' }));
+
+    expect(await screen.findByText('3 dogs move to Kim There.')).toBeInTheDocument();
+    expect(screen.queryByText(MERGE_SWITCHED_OFF)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
+    expect(screen.getByText(/merge only when the person asked/i)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/why are you merging/i), '  Support ticket 12 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      { keptPersonId: 'other', mergedPersonId: 'me', reason: 'Support ticket 12' },
+      expect.anything()
+    );
+  });
+
   it('shows each block with its fix and never enables Merge', async () => {
+    mergeSwitch.on = true;
     mockSupabase.rpc.mockImplementation(async (_name: string, args?: Record<string, unknown>) => ({
       data: previewFor(String(args?.p_kept_person_id), String(args?.p_merged_person_id), [
         {
@@ -98,7 +143,7 @@ describe('MergePersonSheet', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Merge after the show is over.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Merge' })).toBeDisabled();
-    expect(screen.getByText(MERGE_SWITCHED_OFF)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/why are you merging/i)).not.toBeInTheDocument();
   });
 
   it('says when the preview cannot be read', async () => {

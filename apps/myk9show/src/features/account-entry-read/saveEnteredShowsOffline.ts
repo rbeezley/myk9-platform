@@ -21,24 +21,32 @@ import { logger } from '@/services/LoggingService';
 export const MAX_SHOWS_SAVED_OFFLINE = 6;
 
 /**
- * The shows worth saving: entered, and not over. A show with no end date is
- * kept, because dropping it would hide entries rather than save work.
+ * The shows worth saving: entered, and not over, nearest first so the cap drops
+ * the farthest-off shows rather than the next event. A show with no end date is
+ * kept and ranked as running now, because dropping it would hide entries.
+ *
+ * `cutoff` is a `YYYY-MM-DD` day: shows that ended before it are skipped. The
+ * caller passes yesterday's UTC date so a show still running on its last local
+ * day is kept in every US time zone (UTC midnight comes first); keeping one
+ * ended show a day too long costs one sync.
  */
 export function pickShowsToSaveOffline(
   rows: ReadonlyArray<Record<string, unknown>>,
-  today: string
+  cutoff: string
 ): string[] {
-  const showIds = new Set<string>();
+  const endByShow = new Map<string, string>();
   for (const row of rows) {
     const showId = row.show_id;
     if (typeof showId !== 'string' || !showId) continue;
     const show = row.show as { end_date?: string | null } | null | undefined;
-    const endDate = show?.end_date;
-    if (typeof endDate === 'string' && endDate < today) continue;
-    showIds.add(showId);
-    if (showIds.size >= MAX_SHOWS_SAVED_OFFLINE) break;
+    const endDate = typeof show?.end_date === 'string' ? show.end_date : cutoff;
+    if (endDate < cutoff) continue;
+    endByShow.set(showId, endDate);
   }
-  return [...showIds];
+  return [...endByShow.entries()]
+    .sort(([, a], [, b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, MAX_SHOWS_SAVED_OFFLINE)
+    .map(([showId]) => showId);
 }
 
 /** Save the entered, not-yet-over shows for offline use. Never throws. */
@@ -46,8 +54,8 @@ export function saveEnteredShowsOffline(
   rows: ReadonlyArray<Record<string, unknown>>,
   now: Date = new Date()
 ): void {
-  const today = now.toISOString().slice(0, 10);
-  for (const showId of pickShowsToSaveOffline(rows, today)) {
+  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  for (const showId of pickShowsToSaveOffline(rows, cutoff)) {
     void Promise.resolve()
       .then(() => syncAtShowData(showId))
       .catch(error => {

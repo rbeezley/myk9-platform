@@ -15,8 +15,9 @@ const row = (showId: unknown, endDate?: string | null) => ({
 });
 
 describe('pickShowsToSaveOffline', () => {
-  it('keeps each entered show once, and skips shows that are over', () => {
+  it('keeps each entered show once, nearest first, and skips shows that are over', () => {
     const rows = [
+      row('late', '2026-12-20'),
       row('a', '2026-12-10'),
       row('a', '2026-12-10'),
       row('b', '2026-12-08'),
@@ -24,12 +25,15 @@ describe('pickShowsToSaveOffline', () => {
       row('nodate'),
       row(null, '2027-01-01'),
     ];
-    expect(pickShowsToSaveOffline(rows, '2026-12-08')).toEqual(['a', 'b', 'nodate']);
+    expect(pickShowsToSaveOffline(rows, '2026-12-08')).toEqual(['b', 'nodate', 'a', 'late']);
   });
 
-  it('caps the number of shows', () => {
-    const rows = Array.from({ length: 20 }, (_, i) => row(`s${i}`, '2027-01-01'));
-    expect(pickShowsToSaveOffline(rows, '2026-12-08')).toHaveLength(MAX_SHOWS_SAVED_OFFLINE);
+  it('keeps the nearest shows when the cap bites, whatever order the rows arrive in', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row(`s${i}`, `2027-01-${20 - i}`));
+    const picked = pickShowsToSaveOffline(rows, '2026-12-08');
+    expect(picked).toHaveLength(MAX_SHOWS_SAVED_OFFLINE);
+    expect(picked[0]).toBe('s9');
+    expect(picked).not.toContain('s0');
   });
 });
 
@@ -53,5 +57,14 @@ describe('saveEnteredShowsOffline', () => {
     (syncAtShowData as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('offline'));
     expect(() => saveEnteredShowsOffline([row('a')], new Date('2026-12-08'))).not.toThrow();
     await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("saveEnteredShowsOffline on a show's last day", () => {
+  it('still saves a show that ends today at a US venue, though UTC is already tomorrow', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    // 8pm Central on Dec 8 is 02:00 UTC on Dec 9.
+    saveEnteredShowsOffline([row('last-day', '2026-12-08')], new Date('2026-12-09T02:00:00Z'));
+    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledWith('last-day'));
   });
 });

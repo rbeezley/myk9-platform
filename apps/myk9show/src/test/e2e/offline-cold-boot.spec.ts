@@ -387,8 +387,11 @@ test.describe('offline cold boot', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await expect(countStatus).toBeVisible({ timeout: 90_000 });
-    await expect(countStatus).toHaveText(/^\d+ class entr/);
-    expect(await countStatus.innerText()).toContain(onlineCount.split(' class entr')[0]!);
+    // Exact, not a substring: "12" must not pass for "2". The demo exhibitor has no
+    // ended shows (the page's Completed filter reads 0), so every online entry is
+    // one the save keeps; the offline copy drops the waitlist clause only.
+    const entryCount = (text: string) => /^(\d+) class entr/.exec(text)?.[1];
+    expect(entryCount(await countStatus.innerText())).toBe(entryCount(onlineCount));
     await expect(page.getByText('Getting your shows ready')).toHaveCount(0);
     await expect(page.evaluate(() => navigator.onLine)).resolves.toBe(false);
     expect(interceptedCount()).toBeGreaterThan(0);

@@ -5,7 +5,7 @@ import { requireStripeLivemode } from '../_shared/stripeMode.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { classifyOnboardError } from './classifyOnboardError.ts';
 import { findOrCreateClubStripeAccount } from './clubStripeAccount.ts';
-import { createClubAccount, StripeV2Error } from './createClubAccount.ts';
+import { createClubAccount } from './createClubAccount.ts';
 import { decideOnboardAuthorization } from './onboardAuthorization.ts';
 import { parseOnboardRequest } from './onboardRequest.ts';
 import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
@@ -101,10 +101,9 @@ Deno.serve(async req => {
 
     // Reuse the club's existing account or create one (MYK9-2445: a failed
     // lookup never creates a second account; a 23505 insert race uses the saved row).
-    // New accounts are Accounts v2 recipients with what the app knows pre-filled
-    // (MYK9-1955, MYK9-1954; see clubAccountParams.ts). Accounts made before that
-    // (v1 Express) keep working: everything below this call is the v1 API, which
-    // accepts either.
+    // New accounts use controller properties equal to Express, with what the app
+    // knows pre-filled (MYK9-1955, MYK9-1954; see clubAccountParams.ts). Accounts
+    // made earlier with `type: 'express'` keep working unchanged.
     const account = await findOrCreateClubStripeAccount({
       findExisting: () =>
         supabase
@@ -121,28 +120,16 @@ Deno.serve(async req => {
           .eq('id', club_id)
           .maybeSingle();
         if (clubError) console.error(`[club ${club_id}] club read for pre-fill failed:`, clubError);
-        try {
-          return await createClubAccount(
-            { secretKey: stripeSecret, fetch },
-            {
-              clubId: club_id,
-              clubName: club?.name ?? null,
-              clubWebsite: club?.website ?? null,
-              contactEmail: user.email ?? '',
-              hasEin: has_ein,
-            },
-            crypto.randomUUID()
-          );
-        } catch (error) {
-          if (error instanceof StripeV2Error) {
-            console.error(
-              `[club ${club_id}] Stripe v2 create refused:`,
-              error.statusCode,
-              error.code
-            );
+        return await createClubAccount(
+          { createAccount: async params => (await stripe.accounts.create(params)).id },
+          {
+            clubId: club_id,
+            clubName: club?.name ?? null,
+            clubWebsite: club?.website ?? null,
+            contactEmail: user.email ?? null,
+            hasEin: has_ein,
           }
-          throw error;
-        }
+        );
       },
       insertRow: stripeAccountId =>
         supabase.from('club_stripe_accounts').insert({

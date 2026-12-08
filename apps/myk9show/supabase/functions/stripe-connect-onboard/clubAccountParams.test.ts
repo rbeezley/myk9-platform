@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildClubAccountRequest,
   normalizeClubWebsite,
+  CLUB_MCC,
   CLUB_PRODUCT_DESCRIPTION,
   type ClubAccountFacts,
 } from './clubAccountParams';
@@ -15,81 +16,76 @@ const facts: ClubAccountFacts = {
 };
 
 describe('buildClubAccountRequest (MYK9-1954, MYK9-1955)', () => {
-  it('creates a transfers-only recipient with the Express Dashboard and platform responsibilities', () => {
-    const body = buildClubAccountRequest(facts);
-    expect(body).toMatchObject({
-      contact_email: 'treasurer@example.com',
-      dashboard: 'express',
-      configuration: {
-        recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+  it('uses controller properties equal to Express, not the legacy type', () => {
+    const params = buildClubAccountRequest(facts);
+    expect(params).toMatchObject({
+      country: 'US',
+      controller: {
+        stripe_dashboard: { type: 'express' },
+        fees: { payer: 'application' },
+        losses: { payments: 'application' },
       },
-      defaults: {
-        currency: 'usd',
-        responsibilities: { fees_collector: 'application', losses_collector: 'application' },
-      },
+      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
       metadata: { club_id: 'club-1' },
     });
-    // Recipient only: no merchant configuration, so no card_payments, MCC or statement descriptor.
-    expect(body.configuration).not.toHaveProperty('merchant');
+    expect(params).not.toHaveProperty('type');
   });
 
   it('never puts losses on Stripe', () => {
     for (const hasEin of [true, false, undefined]) {
-      const body = buildClubAccountRequest({ ...facts, hasEin }) as {
-        defaults: { responsibilities: { losses_collector: string } };
-      };
-      expect(body.defaults.responsibilities.losses_collector).toBe('application');
+      expect(buildClubAccountRequest({ ...facts, hasEin }).controller.losses.payments).toBe(
+        'application'
+      );
     }
   });
 
-  it('with an EIN: a non-profit, its name as the starting legal name, and the description', () => {
+  it('with an EIN: non-profit, the club name as a starting legal name, industry and description', () => {
     expect(buildClubAccountRequest(facts)).toMatchObject({
-      display_name: 'Heartland Scent Work Club',
-      identity: {
-        country: 'us',
-        entity_type: 'non_profit',
-        business_details: { registered_name: 'Heartland Scent Work Club' },
-      },
-      defaults: {
-        profile: {
-          doing_business_as: 'Heartland Scent Work Club',
-          business_url: 'https://heartlandscent.org/',
-          product_description: CLUB_PRODUCT_DESCRIPTION,
-        },
+      business_type: 'non_profit',
+      company: { name: 'Heartland Scent Work Club' },
+      email: 'treasurer@example.com',
+      business_profile: {
+        name: 'Heartland Scent Work Club',
+        mcc: CLUB_MCC,
+        url: 'https://heartlandscent.org/',
+        product_description: CLUB_PRODUCT_DESCRIPTION,
       },
     });
+    expect(CLUB_MCC).toBe('8699');
   });
 
-  it('without an EIN: an individual, and no business legal name', () => {
-    const body = buildClubAccountRequest({ ...facts, hasEin: false }) as {
-      identity: Record<string, unknown>;
-    };
-    expect(body.identity).toEqual({ country: 'us', entity_type: 'individual' });
+  it('without an EIN: an individual, and no company', () => {
+    const params = buildClubAccountRequest({ ...facts, hasEin: false });
+    expect(params.business_type).toBe('individual');
+    expect(params).not.toHaveProperty('company');
+    expect(params.business_profile.name).toBe('Heartland Scent Work Club');
   });
 
   it('unanswered: no business type, so Stripe asks as before', () => {
-    const body = buildClubAccountRequest({ ...facts, hasEin: undefined }) as {
-      identity: Record<string, unknown>;
-    };
-    expect(body.identity).toEqual({ country: 'us' });
+    const params = buildClubAccountRequest({ ...facts, hasEin: undefined });
+    expect(params).not.toHaveProperty('business_type');
+    expect(params).not.toHaveProperty('company');
   });
 
-  it('leaves out a blank name and a missing website', () => {
-    const body = buildClubAccountRequest({ ...facts, clubName: '  ', clubWebsite: null }) as {
-      identity: Record<string, unknown>;
-      defaults: { profile: Record<string, unknown> };
-    };
-    expect(body).not.toHaveProperty('display_name');
-    expect(body.identity).not.toHaveProperty('business_details');
-    expect(body.defaults.profile).toEqual({ product_description: CLUB_PRODUCT_DESCRIPTION });
+  it('leaves out a blank name, email and a missing website', () => {
+    const params = buildClubAccountRequest({
+      ...facts,
+      clubName: '  ',
+      clubWebsite: null,
+      contactEmail: null,
+    });
+    expect(params).not.toHaveProperty('company');
+    expect(params).not.toHaveProperty('email');
+    expect(params.business_profile).toEqual({
+      mcc: CLUB_MCC,
+      product_description: CLUB_PRODUCT_DESCRIPTION,
+    });
   });
 
   it('omitWebsite drops the website only', () => {
-    const body = buildClubAccountRequest(facts, { omitWebsite: true }) as {
-      defaults: { profile: Record<string, unknown> };
-    };
-    expect(body.defaults.profile).not.toHaveProperty('business_url');
-    expect(body.defaults.profile.doing_business_as).toBe('Heartland Scent Work Club');
+    const params = buildClubAccountRequest(facts, { omitWebsite: true });
+    expect(params.business_profile).not.toHaveProperty('url');
+    expect(params.business_profile.name).toBe('Heartland Scent Work Club');
   });
 });
 

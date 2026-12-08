@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createClubAccount, StripeV2Error, STRIPE_V2_API_VERSION } from './createClubAccount';
-import { classifyOnboardError } from './classifyOnboardError';
+import { createClubAccount, type CreateClubAccountDeps } from './createClubAccount';
 import type { ClubAccountFacts } from './clubAccountParams';
 
 const facts: ClubAccountFacts = {
@@ -11,106 +10,58 @@ const facts: ClubAccountFacts = {
   hasEin: true,
 };
 
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status });
-}
-
-function sentBody(fetchMock: ReturnType<typeof vi.fn>, call: number) {
-  return JSON.parse((fetchMock.mock.calls[call][1] as RequestInit).body as string);
+function stripeError(fields: Record<string, unknown>) {
+  return Object.assign(new Error('Not a valid URL'), { type: 'StripeInvalidRequestError' }, fields);
 }
 
 describe('createClubAccount (MYK9-1955)', () => {
-  it('posts to the v2 accounts endpoint with a GA version and returns the id', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { id: 'acct_123' }));
+  it('creates the account with the pre-filled params and returns its id', async () => {
+    const createAccount = vi
+      .fn<CreateClubAccountDeps['createAccount']>()
+      .mockResolvedValue('acct_1');
 
-    const id = await createClubAccount(
-      { secretKey: 'sk_test_x', fetch: fetchMock },
-      facts,
-      'idem-1'
-    );
-
-    expect(id).toBe('acct_123');
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.stripe.com/v2/core/accounts',
+    await expect(createClubAccount({ createAccount }, facts)).resolves.toBe('acct_1');
+    expect(createAccount).toHaveBeenCalledWith(
       expect.objectContaining({
-        method: 'POST',
-        headers: expect.objectContaining({
-          Authorization: 'Bearer sk_test_x',
-          'Stripe-Version': STRIPE_V2_API_VERSION,
-          'Idempotency-Key': 'idem-1',
-        }),
+        business_type: 'non_profit',
+        business_profile: expect.objectContaining({ url: 'https://heartlandscent.org/' }),
       })
     );
-    expect(STRIPE_V2_API_VERSION).not.toMatch(/preview/);
-    expect(sentBody(fetchMock, 0).identity.entity_type).toBe('non_profit');
   });
 
-  it('retries once without the website when Stripe refuses it', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(400, { error: { code: 'url_invalid' } }))
-      .mockResolvedValueOnce(jsonResponse(200, { id: 'acct_456' }));
+  it.each([{ code: 'url_invalid' }, { param: 'business_profile[url]' }])(
+    'retries once without the website when Stripe refuses it (%j)',
+    async fields => {
+      const createAccount = vi
+        .fn<CreateClubAccountDeps['createAccount']>()
+        .mockRejectedValueOnce(stripeError(fields))
+        .mockResolvedValueOnce('acct_2');
 
-    const id = await createClubAccount(
-      { secretKey: 'sk_test_x', fetch: fetchMock },
-      facts,
-      'idem-2'
-    );
-
-    expect(id).toBe('acct_456');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(sentBody(fetchMock, 0).defaults.profile.business_url).toBe(
-      'https://heartlandscent.org/'
-    );
-    expect(sentBody(fetchMock, 1).defaults.profile).not.toHaveProperty('business_url');
-  });
+      await expect(createClubAccount({ createAccount }, facts)).resolves.toBe('acct_2');
+      expect(createAccount).toHaveBeenCalledTimes(2);
+      expect(createAccount.mock.calls[1][0].business_profile).not.toHaveProperty('url');
+    }
+  );
 
   it('does not retry any other refusal', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        jsonResponse(400, { error: { code: 'capability_not_available_in_country' } })
-      );
+    const refusal = stripeError({ code: 'parameter_invalid_empty', param: 'email' });
+    const createAccount = vi
+      .fn<CreateClubAccountDeps['createAccount']>()
+      .mockRejectedValue(refusal);
 
-    const failure = createClubAccount(
-      { secretKey: 'sk_test_x', fetch: fetchMock },
-      facts,
-      'idem-3'
-    );
-
-    await expect(failure).rejects.toMatchObject({
-      statusCode: 400,
-      code: 'capability_not_available_in_country',
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(createClubAccount({ createAccount }, facts)).rejects.toBe(refusal);
+    expect(createAccount).toHaveBeenCalledTimes(1);
   });
 
-  it('a capability refusal is "onboarding failed", not "Stripe is still verifying"', () => {
-    const error = new StripeV2Error(400, 'capability_not_available_in_country');
-    expect(error.message).not.toMatch(/capabilit/);
-    expect(classifyOnboardError(error)).toBe('onboarding_failed');
-  });
+  it('does not retry a url refusal when no website was sent', async () => {
+    const refusal = stripeError({ code: 'url_invalid' });
+    const createAccount = vi
+      .fn<CreateClubAccountDeps['createAccount']>()
+      .mockRejectedValue(refusal);
 
-  it.each([
-    [500, 'stripe_unavailable'],
-    [429, 'stripe_unavailable'],
-    [400, 'onboarding_failed'],
-  ] as const)('HTTP %i classifies as %s', (status, expected) => {
-    expect(classifyOnboardError(new StripeV2Error(status, undefined))).toBe(expected);
-  });
-
-  it('a network failure classifies as unreachable', async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
-    const failure = createClubAccount({ secretKey: 'sk_test_x', fetch: fetchMock }, facts, 'i');
-    await expect(failure).rejects.toThrow();
-    const error = await failure.catch(e => e);
-    expect(classifyOnboardError(error)).toBe('stripe_unavailable');
-  });
-
-  it('a 200 without an account id is a failure', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}));
     await expect(
-      createClubAccount({ secretKey: 'sk_test_x', fetch: fetchMock }, facts, 'i')
-    ).rejects.toMatchObject({ code: 'missing_account_id' });
+      createClubAccount({ createAccount }, { ...facts, clubWebsite: null })
+    ).rejects.toBe(refusal);
+    expect(createAccount).toHaveBeenCalledTimes(1);
   });
 });

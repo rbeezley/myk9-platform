@@ -22,6 +22,7 @@ import { buildContextualNavigationCommands } from '@/features/command-menu/conte
 import {
   groupRankedRows,
   launcherMatch,
+  MAX_DATA_RESULTS,
   rankLauncherRows,
 } from '@/features/command-menu/launcherModel';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
@@ -282,6 +283,9 @@ export function useLauncherRows(
 
   const results = useMemo<LauncherGroupData[]>(() => {
     if (!search.trim()) return [];
+    // Entries (at most three, capped in their hook) and directory records each keep their own
+    // limit, so a dog with several entries never pushes its profile out of the results.
+    let records = 0;
     const ranked = rankLauncherRows(
       [
         ...groups.flatMap(group => group.rows),
@@ -290,7 +294,11 @@ export function useLauncherRows(
         ...entryRows,
         ...recordRows,
       ],
-      search
+      search,
+      Number.POSITIVE_INFINITY
+    ).filter(
+      row =>
+        row.kind !== 'data' || row.id.startsWith(ENTRY_ROW_PREFIX) || ++records <= MAX_DATA_RESULTS
     );
     // Prefix matches form the first band, so they stay on top once grouped.
     return groupRankedRows(

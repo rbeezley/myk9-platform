@@ -85,25 +85,6 @@ export function useLauncherEntryRows(
     const ranked = rankLauncherRows(rows, search, Number.POSITIVE_INFINITY).sort(
       (a, b) => exact(b) - exact(a)
     );
-    const shown = ranked.slice(0, MAX_ENTRY_RESULTS);
-    if (ranked.length <= MAX_ENTRY_RESULTS) return shown;
-    // The rest stay reachable: one row into Entry Forms with the search applied.
-    const text = search.trim();
-    return [
-      ...shown,
-      {
-        id: `${ENTRY_ROW_PREFIX}more`,
-        kind: 'data',
-        label: `${text} · see all ${ranked.length} entries`,
-        keywords: [],
-        icon: <ClipboardList className="h-4 w-4" aria-hidden="true" />,
-        description: 'Open in Entry Forms',
-        select: () =>
-          startTransition(() => {
-            navigate(getEntryManagementHref({ showId, search: text }));
-            onOpenChange(false);
-          }),
-      },
-    ];
+    return ranked.slice(0, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
 }

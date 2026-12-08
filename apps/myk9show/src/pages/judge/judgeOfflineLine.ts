@@ -27,7 +27,7 @@ export function judgeOfflineLineText({
   showName?: string | undefined;
 }): JudgeOfflineLineText | null {
   if (readiness === null) return null;
-  const prefix = showName ? `${showName}: ` : '';
+  const prefix = showName ? `${showName} · ` : '';
   if (readiness.ready) {
     const classes = `${classCount} ${classCount === 1 ? 'class' : 'classes'}`;
     // Dog totals are the judge's class counts, left out (never shown as 0) when unavailable.

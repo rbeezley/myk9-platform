@@ -71,7 +71,7 @@ export function JudgeOfflineLine({
           ) : primeFailed ? (
             'Try again'
           ) : (
-            'Save to this device'
+            'Save for show day'
           )}
         </button>
       )}

@@ -26,7 +26,7 @@ describe('judgeOfflineLineText', () => {
         dogCount: 1,
         showName: 'Spring Trial',
       })?.text
-    ).toBe('Spring Trial: Ready for offline: 1 class, 1 dog saved');
+    ).toBe('Spring Trial · Ready for offline: 1 class, 1 dog saved');
   });
 
   it('warns plainly when the device is not ready', () => {

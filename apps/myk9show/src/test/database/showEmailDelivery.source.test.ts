@@ -20,6 +20,8 @@ const classifiedProductionResendWriters = {
   // The handler sends through _shared/adminAuthEmail.ts and no longer names the Resend
   // sender itself, so it is not a writer here; the "remains platform-scoped" rows still read it.
   'supabase/functions/admin-invite-user/index.ts': 'platform-account',
+  // MYK9-2885: the notice that two records were merged goes to the person's own addresses.
+  'supabase/functions/admin-merge-people/index.ts': 'platform-account',
   'supabase/functions/_shared/trialPacket/email.ts': 'show-owned',
   'supabase/functions/push-trigger-support-message/index.ts': 'platform-support',
   'supabase/functions/push-trigger-waitlist/index.ts': 'show-owned',
@@ -176,6 +178,8 @@ describe('MYK9-180 show email delivery source contract', () => {
     'supabase/functions/send-waitlist-invite/index.ts',
     'supabase/functions/admin-invite-user/index.ts',
     'supabase/functions/admin-invite-user/inviteUserHandler.ts',
+    'supabase/functions/admin-merge-people/index.ts',
+    'supabase/functions/admin-merge-people/mergePeopleHandler.ts',
     'apps/myk9show/supabase/functions/_shared/alertAdmin.ts',
     'apps/myk9show/supabase/functions/cron-process-payouts/index.ts',
     'apps/myk9show/supabase/functions/cron-process-payouts/processShow.ts',

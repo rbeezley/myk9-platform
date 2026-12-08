@@ -45,7 +45,8 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const [connectError, setConnectError] = useState<string | null>(null);
   const [isStartingOnboarding, setIsStartingOnboarding] = useState(false);
   const inFlightRef = useRef(false);
-  // The checklist's EIN answer, kept so "Try again" after a failed first attempt sends it again.
+  // The checklist's EIN answer as currently selected, so "Try again" after a failed first
+  // attempt sends the answer on screen, even if the treasurer changed it since.
   const einAnswerRef = useRef<boolean | undefined>(undefined);
 
   // Returning from Stripe (?connect=return|refresh): the account row is written
@@ -76,7 +77,6 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   // created (MYK9-1954). Resume and retry paths send none: the account exists.
   const handleContinueToStripe = async (hasEin: boolean | undefined = einAnswerRef.current) => {
     if (inFlightRef.current) return;
-    einAnswerRef.current = hasEin;
     inFlightRef.current = true;
     setIsStartingOnboarding(true);
     setConnectError(null);
@@ -279,6 +279,9 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
                 <ConnectBankChecklist
                   isStarting={isStartingOnboarding}
                   onContinue={hasEin => void handleContinueToStripe(hasEin)}
+                  onAnswerChange={hasEin => {
+                    einAnswerRef.current = hasEin;
+                  }}
                   onCancel={() => setShowChecklist(false)}
                 />
               )}

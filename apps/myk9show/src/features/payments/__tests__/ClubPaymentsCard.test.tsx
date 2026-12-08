@@ -194,6 +194,28 @@ describe('ClubPaymentsCard', () => {
     );
   });
 
+  it('Try again sends the answer shown now, after the treasurer changes it', async () => {
+    mockAccountState(null);
+    mockedStartOnboarding.mockRejectedValue(new Error('Stripe is unavailable'));
+    const user = userEvent.setup();
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    await user.click(screen.getByRole('button', { name: /connect bank account/i }));
+    await user.click(screen.getByRole('radio', { name: /no, the club doesn’t have one/i }));
+    await user.click(screen.getByRole('button', { name: /continue to stripe/i }));
+    await screen.findByText(/stripe is unavailable/i);
+
+    await user.click(screen.getByRole('radio', { name: /yes, the club has an ein/i }));
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+
+    await waitFor(() => expect(mockedStartOnboarding).toHaveBeenCalledTimes(2));
+    expect(mockedStartOnboarding).toHaveBeenLastCalledWith(
+      'club-1',
+      '/club-admin/payments/club-1',
+      true
+    );
+  });
+
   it('asks about the EIN before Stripe, and Continue waits for an answer (MYK9-1954)', async () => {
     mockAccountState(null);
     const user = userEvent.setup();

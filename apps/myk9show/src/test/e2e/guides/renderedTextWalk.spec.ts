@@ -2,7 +2,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test, type Page } from '@playwright/test';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
-import { signInAsExhibitor, signInAsSecretary, signInAsTestUser } from '../helpers/testUsers';
+import {
+  signInAsExhibitor,
+  signInAsJudge,
+  signInAsSecretary,
+  signInAsTestUser,
+} from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 import {
   EXHIBITOR_PAGES,
@@ -10,6 +15,7 @@ import {
   type WalkedPage,
 } from '../../e2e-helpers/guideExhibitorPages';
 import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
+import { JUDGE_RESULTS, JUDGE_SCREENS } from '../../e2e-helpers/guideJudgePages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
 import {
   readScreenLines,
@@ -123,6 +129,23 @@ test('records the text the secretary screens render', async ({ page }) => {
   // never written over a complete one.
   if (skipped.length > 0) {
     throw new Error(`Palette tasks not recorded: ${skipped.join(', ')}`);
+  }
+
+  // Email delivery's scheduled-email settings sit in a slide-out since MYK9-2863.
+  await openPalette();
+  await page.getByRole('dialog').getByText('Email delivery', { exact: true }).first().click();
+  await settle(page);
+  await page
+    .getByRole('button', { name: /scheduled email settings/i })
+    .first()
+    .click();
+  await page.getByRole('dialog').first().waitFor();
+  const scheduled = await capture(
+    'palette: Email delivery, Scheduled email settings',
+    '[role="dialog"]'
+  );
+  if (!scheduled.some(line => /^Accepted entries$/i.test(line))) {
+    throw new Error('Scheduled email settings did not open with its lifecycle emails');
   }
 
   test.info().annotations.push({
@@ -334,6 +357,83 @@ test('records the text the secretary report, label and show desk screens render'
 
   if (missed.length > 0)
     throw new Error(`Report and show screens not recorded: ${missed.join(', ')}`);
+});
+
+test('records the text the judge screens render', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  // The judge scores on a phone, so this walk reads the phone layout.
+  await page.setViewportSize({ width: 430, height: 900 });
+  await signInAsJudge(page, '/', { reuseSession: false });
+  const capture = recorder(page, 'judge');
+  const missed: string[] = [];
+  const seen = async (name: string, recordAs = name): Promise<string[]> => {
+    const walked = JUDGE_SCREENS.find(s => s.screen === name);
+    if (!walked) throw new Error(`No judge screen named ${name}`);
+    const lines = await capture(recordAs);
+    const finalPath = new URL(page.url()).pathname;
+    if (!pageOpened(walked, finalPath, lines)) missed.push(`${recordAs} (ended on ${finalPath})`);
+    return lines;
+  };
+
+  await page.goto('/judge/dashboard');
+  await seen('judge: dashboard');
+  await page.goto('/at-show');
+  await seen('judge: Ringside, pick a show');
+  await page.getByText('Club demo show').first().click();
+  await seen('judge: show class list');
+  await page.getByText('Interior Advanced').first().click();
+  await seen('judge: class entries, Pending');
+  await page
+    .getByText(/^Completed/)
+    .first()
+    .click();
+  await seen('judge: class entries, Completed');
+  await page
+    .getByText(/^Pending/)
+    .first()
+    .click();
+
+  // The scoresheet, up to Score Confirmation. Nothing is confirmed, so nothing is saved.
+  await page.getByText('Bear', { exact: true }).first().click();
+  await seen('judge: scoresheet');
+  await page
+    .getByRole('button', { name: /^start$/i })
+    .first()
+    .click();
+  await page.waitForTimeout(1_000);
+  await page
+    .getByRole('button', { name: /^stop$/i })
+    .first()
+    .click();
+  for (const result of JUDGE_RESULTS) {
+    await page
+      .getByRole('button', { name: new RegExp(`^${result}$`) })
+      .first()
+      .click();
+    await seen('judge: scoresheet', `judge: scoresheet, ${result}`);
+  }
+  await page
+    .getByRole('button', { name: /^Qualified$/ })
+    .first()
+    .click();
+  const beforeSave = await capture('judge: scoresheet, Qualified, before Save');
+  await page
+    .getByRole('button', { name: /^save$/i })
+    .first()
+    .click();
+  const confirmation = await capture('judge: Score Confirmation');
+  const shows = (lines: string[]) => lines.some(line => /^Confirm & Submit$/i.test(line));
+  if (!shows(confirmation) || shows(beforeSave)) missed.push('Score Confirmation');
+
+  // Signed in, the sign-in page offers the passcode route.
+  await page.goto('/sign-in');
+  await seen('judge: sign-in page, signed in');
+  await page
+    .getByText(/join a show with a passcode/i)
+    .first()
+    .click();
+  await seen('judge: join a show with a passcode');
+  if (missed.length > 0) throw new Error(`Judge screens not recorded: ${missed.join(', ')}`);
 });
 
 test('writes the record', () => {

@@ -1,5 +1,6 @@
 import { EXHIBITOR_PAGES } from './guideExhibitorPages';
 import { ENTRY_FORM_SCREEN_NAMES } from './guideEntryFormScreens';
+import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
 import { PALETTE_TASKS } from './guidePaletteTasks';
 
@@ -37,6 +38,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...PALETTE_TASKS.map(t => secretary(`palette: ${t.task}`)),
   secretary('palette: Email delivery, Scheduled email settings'),
   ...ENTRY_FORM_SCREEN_NAMES.map(secretary),
+  ...SHOW_DESK_SCREEN_NAMES.map(secretary),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
   { role: 'exhibitor', screen: 'exhibitor: show register' },
   ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>

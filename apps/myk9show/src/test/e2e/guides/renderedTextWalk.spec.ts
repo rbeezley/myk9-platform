@@ -15,6 +15,7 @@ import {
   type WalkedPage,
 } from '../../e2e-helpers/guideExhibitorPages';
 import { EXPECTED_SCREENS } from '../../e2e-helpers/guideRecordScreens';
+import { walkShowDeskScreens } from '../../e2e-helpers/guideShowDeskScreens';
 import { walkEntryFormScreens } from '../../e2e-helpers/guideEntryFormScreens';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from '../../e2e-helpers/guideJudgePages';
 import { PALETTE_TASKS, opensExpectedPanel } from '../../e2e-helpers/guidePaletteTasks';
@@ -370,6 +371,18 @@ test('records the text the secretary entry form screens render', async ({ page }
     recorder(page, 'secretary')
   );
   if (missed.length > 0) throw new Error(`Entry form screens not recorded: ${missed.join(', ')}`);
+});
+
+test('records the text the secretary Show Desk class screens render', async ({ page }) => {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  const missed = await walkShowDeskScreens(
+    page,
+    LIVE_SECRETARY_SHOW_ID,
+    recorder(page, 'secretary')
+  );
+  if (missed.length > 0) throw new Error(`Show Desk screens not recorded: ${missed.join(', ')}`);
 });
 
 test('records the text the judge screens render', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { walkClubAdminScreens } from './guideClubAdminScreens';
 import { walkEntryFormScreens } from './guideEntryFormScreens';
 import { walkSignedOutScreens, walkWizardScreens } from './guideExhibitorFlowScreens';
 import { walkMessageScreens } from './guideMessageScreens';
@@ -33,5 +34,11 @@ export const SCREEN_WALKS = [
     role: 'exhibitor',
     signIn: 'exhibitor',
     walk: walkWizardScreens,
+  },
+  {
+    name: 'club admin Members',
+    role: 'club-admin',
+    signIn: 'club-admin',
+    walk: walkClubAdminScreens,
   },
 ] as const;

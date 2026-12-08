@@ -368,6 +368,10 @@ for (const { name, role, signIn, walk } of SCREEN_WALKS) {
     await installSharedStagingWriteGuard(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     if (signIn === 'secretary') await signInAsSecretary(page, '/', { reuseSession: false });
+    if (signIn === 'club-admin') {
+      test.skip(!process.env.E2E_CLUB_ADMIN_PASSWORD, 'Needs E2E_CLUB_ADMIN_PASSWORD');
+      await signInAsTestUser(page, 'CLUB_ADMIN');
+    }
     if (signIn === 'exhibitor') await signInAsExhibitor(page, '/', { reuseSession: false });
     const missed = await walk(page, LIVE_SECRETARY_SHOW_ID, recorder(page, role));
     if (missed.length > 0) throw new Error(`${name} screens not recorded: ${missed.join(', ')}`);

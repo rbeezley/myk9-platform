@@ -13,27 +13,36 @@ export interface JudgeOfflineLineText {
 export function judgeOfflineLineText({
   readiness,
   primeFailed,
+  isOnline = true,
   classCount,
   dogCount,
   showName,
 }: {
   readiness: OfflineReadiness | null;
   primeFailed: boolean;
+  /** Offline, a save cannot work, so the warning says so instead of offering it. */
+  isOnline?: boolean;
   classCount: number;
-  dogCount: number;
+  dogCount: number | null;
   showName?: string | undefined;
 }): JudgeOfflineLineText | null {
   if (readiness === null) return null;
   const prefix = showName ? `${showName}: ` : '';
   if (readiness.ready) {
     const classes = `${classCount} ${classCount === 1 ? 'class' : 'classes'}`;
-    const dogs = `${dogCount} ${dogCount === 1 ? 'dog' : 'dogs'}`;
-    return { tone: 'ready', text: `${prefix}Ready for offline: ${classes}, ${dogs} saved` };
+    // Dog totals are the judge's class counts, left out (never shown as 0) when unavailable.
+    const text =
+      dogCount === null
+        ? `${classes} saved`
+        : `${classes}, ${dogCount} ${dogCount === 1 ? 'dog' : 'dogs'} saved`;
+    return { tone: 'ready', text: `${prefix}Ready for offline: ${text}` };
   }
   return {
     tone: 'warning',
-    text: primeFailed
-      ? `${prefix}Couldn't save today's classes to this device yet. Try again with a connection.`
-      : `${prefix}Today's classes are not saved on this device yet. Save them before you lose signal.`,
+    text: !isOnline
+      ? `${prefix}Today's classes are not saved on this device, and you are offline.`
+      : primeFailed
+        ? `${prefix}Couldn't save today's classes to this device yet. Try again with a connection.`
+        : `${prefix}Today's classes are not saved on this device yet. Save them before you lose signal.`,
   };
 }

@@ -169,7 +169,11 @@ const JudgeDashboard: React.FC = () => {
                       showId={show.id}
                       showName={showName}
                       classCount={showClasses.length}
-                      dogCount={showClasses.reduce((sum, c) => sum + c.totalEntries, 0)}
+                      dogCount={
+                        showClasses.every(c => c.entryCountsAvailable !== false)
+                          ? showClasses.reduce((sum, c) => sum + c.totalEntries, 0)
+                          : null
+                      }
                     />
                     <ShowSecretaryLine showId={show.id} showName={showName} />
                   </React.Fragment>

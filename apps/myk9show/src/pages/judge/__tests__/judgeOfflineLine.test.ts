@@ -47,3 +47,24 @@ describe('judgeOfflineLineText', () => {
     ).toMatch(/Couldn't save/);
   });
 });
+
+describe('judgeOfflineLineText edge cases', () => {
+  it('leaves the dog count out when entry counts are unavailable', () => {
+    expect(
+      judgeOfflineLineText({ readiness: ready, primeFailed: false, classCount: 2, dogCount: null })
+        ?.text
+    ).toBe('Ready for offline: 2 classes saved');
+  });
+
+  it('says it is offline instead of offering a save that cannot work', () => {
+    expect(
+      judgeOfflineLineText({
+        readiness: notReady,
+        primeFailed: false,
+        isOnline: false,
+        classCount: 2,
+        dogCount: 14,
+      })?.text
+    ).toMatch(/you are offline/);
+  });
+});

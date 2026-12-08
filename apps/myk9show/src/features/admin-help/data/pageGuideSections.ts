@@ -83,3 +83,21 @@ export const PAGE_GUIDE_SECTIONS: Readonly<Record<string, GuideSection | null>> 
 
   '/judge/dashboard': judge('find-your-class'),
 };
+
+/**
+ * Pages every role can open but that mean different things to the people running the show: the
+ * guide section a secretary, club admin or site admin needs is not the exhibitor's. Same
+ * contract as above; `null` shows no link to a manager.
+ */
+export const MANAGER_PAGE_GUIDE_SECTIONS: Readonly<Record<string, GuideSection | null>> = {
+  '/shows/:id': secretary('check-the-show-is-ready'),
+  '/shows/:showId/trials/:trialId': secretary('check-the-show-is-ready'),
+  '/trials/:trialId': secretary('check-the-show-is-ready'),
+  '/shows/:showId/trials/:trialId/classes/:classId': secretary(
+    '17--run-a-class-status-start-time-delays'
+  ),
+  '/classes/:classId': secretary('17--run-a-class-status-start-time-delays'),
+  '/shows/:showId/trials/:trialId/classes/:classId/results': secretary(
+    '22--print-the-results-sheet'
+  ),
+};

@@ -20,7 +20,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { HeaderActions } from '@/components/layout/HeaderActions';
 import { AddEntryShowPicker } from '@/features/actions/AddEntryShowPicker';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
-import { pageGuideUrl } from '@/features/admin-help/utils/pageGuide';
+import { usePageGuideUrl } from '@/features/admin-help/hooks/usePageGuideUrl';
 import { useAppShellMobileNav } from './useAppShellMobileNav';
 import { useIsGuestLanding } from './useIsGuestLanding';
 
@@ -55,7 +55,7 @@ const AppHeader: React.FC = () => {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
-  const pageHelpUrl = pageGuideUrl(location.pathname);
+  const pageHelpUrl = usePageGuideUrl();
   const { isMobileNavOpen, openMobileNav } = useAppShellMobileNav();
   const isMobileSidebarViewport = useIsMobileSidebarViewport();
   // The marketing landing renders its own editorial sticky header
@@ -210,9 +210,6 @@ const AppHeader: React.FC = () => {
                   </Button>
                 )}
 
-                {/* Help (AskQ), labelled so it does not read as feedback or chat (MYK9-2764).
-                    From md up only; the account menu's "Ask for help" covers phone widths with
-                    the same handler. Light/dark lives in the account menu at every width. */}
                 {!isOnboardingRoute && pageHelpUrl && (
                   // The guide section for this page (MYK9-2396). A plain link, so it renders
                   // offline; the help site says it needs a connection. Phones use the account menu.
@@ -234,6 +231,9 @@ const AppHeader: React.FC = () => {
                     </a>
                   </Button>
                 )}
+                {/* Help (AskQ), labelled so it does not read as feedback or chat (MYK9-2764).
+                    From md up only; the account menu's "Ask for help" covers phone widths with
+                    the same handler. Light/dark lives in the account menu at every width. */}
                 {!isOnboardingRoute && (
                   <Button
                     variant="ghost"

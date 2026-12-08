@@ -381,7 +381,7 @@ Print it after entries close and again if anything changes. A catalog printed ea
 
 **Reports → Armband Labels.** Labels are optional: skip this if your club does not use them. The page opens on a **Label setup** box with these choices, then you print:
 
-- **Which labels.** Pick a **Day**, or one **Dog**, or leave both on _Every dog_. **Only labels added since the last print** prints just the dogs entered since you last printed, so a late entry does not mean a whole new sheet.
+- **Which labels.** Pick a **Day**, or one **Dog**, or leave both on _Every dog_. **Only labels added since the last print** prints the labels you have not printed yet, plus any label whose details changed since, such as a corrected armband or handler name. A late entry does not mean a whole new sheet, but count on a few extra labels if you fixed anything.
 - **Label Size.** Pick the Avery label sheet you bought. Each choice shows how many labels fit on a sheet.
 - **Select Armbands to Print.** Tick **Early Entries**, **Day of Show Entries**, or both. For one or two dogs, type their numbers into **Specific Armbands**, for example `101, 105-110`.
 - **Include on Label.** Tick what to print on each label: **Dog's Call Name**, **Dog's Breed**, **Trial Date**, **Handler's Name**, **Show Access Code** and **Venue Wi-Fi** (the Wi-Fi line needs the show's Wi-Fi saved in **Edit show → Venue & policies**).

@@ -283,7 +283,17 @@ test('records the text the secretary report, label and show desk screens render'
       const tab = editTabs.nth(index);
       const name = ((await tab.innerText()) ?? '').trim();
       await tab.click();
-      await capture(`edit show: ${name}`, '[role="dialog"]');
+      let lines = await capture(`edit show: ${name}`, '[role="dialog"]');
+      for (
+        let tries = 0;
+        tries < 10 && lines.some(line => /loading|building from/i.test(line));
+        tries += 1
+      ) {
+        await page.waitForTimeout(1_500);
+        lines = await capture(`edit show: ${name}`, '[role="dialog"]');
+      }
+      if (lines.some(line => /loading|building from/i.test(line)))
+        missed.push(`edit show: ${name} still loading`);
     }
   } catch {
     missed.push('Edit show tabs');
@@ -302,13 +312,14 @@ test('records the text the secretary report, label and show desk screens render'
         .first()
         .click();
     }
-    const rowMenu = page.getByRole('button', { name: /^Actions for / }).first();
+    const rowMenu = page.getByRole('button', { name: /^Actions for #/ }).first();
     await rowMenu.waitFor({ timeout: 20_000 });
     await settle(page);
     await capture('show desk: one class');
     await rowMenu.click();
     await page.getByRole('menu').waitFor();
-    await capture('show desk: dog menu', '[role="menu"]');
+    const menuLines = await capture('show desk: dog menu', '[role="menu"]');
+    if (!menuLines.includes('Change handler')) throw new Error('dog menu is not the dog row menu');
     await page.keyboard.press('Escape');
     await page
       .getByRole('button', { name: /^Change check-in for / })

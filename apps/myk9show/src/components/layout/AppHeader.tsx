@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { ClipboardList, Menu, Moon, Sun } from 'lucide-react';
+import { CircleHelp, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CommandPalette } from '@/components/common/CommandPalette';
 import { shortcutHint } from '@/components/common/shortcutKeyLabels';
@@ -20,6 +20,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { HeaderActions } from '@/components/layout/HeaderActions';
 import { AddEntryShowPicker } from '@/features/actions/AddEntryShowPicker';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
+import { usePageGuideUrl } from '@/features/admin-help/hooks/usePageGuideUrl';
 import { useAppShellMobileNav } from './useAppShellMobileNav';
 import { useIsGuestLanding } from './useIsGuestLanding';
 
@@ -54,6 +55,7 @@ const AppHeader: React.FC = () => {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
+  const pageHelpUrl = usePageGuideUrl();
   const { isMobileNavOpen, openMobileNav } = useAppShellMobileNav();
   const isMobileSidebarViewport = useIsMobileSidebarViewport();
   // The marketing landing renders its own editorial sticky header
@@ -208,6 +210,27 @@ const AppHeader: React.FC = () => {
                   </Button>
                 )}
 
+                {!isOnboardingRoute && pageHelpUrl && (
+                  // The guide section for this page (MYK9-2396). A plain link, so it renders
+                  // offline; the help site says it needs a connection. Phones use the account menu.
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="hidden md:flex min-h-11 min-w-11 rounded-lg p-2"
+                  >
+                    <a
+                      href={pageHelpUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Help for this page (opens the guide in a new tab)"
+                      title="Help for this page"
+                      data-testid="page-help-link"
+                    >
+                      <CircleHelp className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  </Button>
+                )}
                 {/* Help (AskQ), labelled so it does not read as feedback or chat (MYK9-2764).
                     From md up only; the account menu's "Ask for help" covers phone widths with
                     the same handler. Light/dark lives in the account menu at every width. */}

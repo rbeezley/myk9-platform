@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatTrialLabel } from '@myk9/core';
 import { ClipboardList } from 'lucide-react';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import ClassDetailsMain from '@/components/classes/ClassDetailsMain';
 import { ClassEditPanel } from '@/components/panels/edit/ClassEditPanel';
 import { ClassCompactHeader } from '@/components/classes/ClassCompactHeader';
@@ -98,6 +99,8 @@ const ClassDetailsPage: React.FC = () => {
   const isStaff =
     manageScope.canOperate ||
     (manageScope.hasOperationalStaffRole && manageScope.status !== 'resolved');
+  // The header's "?" follows the view this page actually shows, which `isStaff` decides.
+  usePublishPageManagerView(isStaff);
   // A SCOPE failure is not an entry-load failure: when ownership was never verified, any rows
   // present came from the PUBLIC query, so the readiness strip must not report them as staff data.
   const scopeUnverified = manageScope.status === 'unavailable';

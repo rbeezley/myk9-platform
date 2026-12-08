@@ -1,44 +1,13 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { HelpGuideSlug } from '@/lib/help';
+import { guideAnchors } from '@/test/utils/guideAnchors';
 import { MOCK_SHOW_GUIDE_SECTIONS, guideUrlForStep } from './mockShowGuideLinks';
 import { MOCK_SHOW_TASKS } from './mockShowSheet';
-
-const GUIDE_FILES: Record<HelpGuideSlug, string> = {
-  'secretary-guide': 'secretary-guide.md',
-  'exhibitor-guide': 'exhibitor-guide.md',
-  'club-admin-guide': 'club-admin-guide.md',
-  'judge-steward-guide': 'judge-steward-quickstart.md',
-};
-
-/** The help site's heading slug (GitHub style): lower case, punctuation dropped, spaces to hyphens. */
-const slugOf = (heading: string) =>
-  heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M} _-]/gu, '')
-    .replace(/ /g, '-');
-
-const anchorsOf = (guide: HelpGuideSlug) => {
-  const markdown = readFileSync(
-    resolve(import.meta.dirname, '../../../../../docs/user-guides', GUIDE_FILES[guide]),
-    'utf8'
-  );
-  const anchors: string[] = [];
-  let inFence = false;
-  for (const line of markdown.split('\n')) {
-    if (line.startsWith('```')) inFence = !inFence;
-    const heading = inFence ? null : /^#{1,6}\s+(.+?)\s*$/.exec(line);
-    if (heading) anchors.push(slugOf(heading[1]));
-  }
-  return anchors;
-};
 
 describe('mock show guide links', () => {
   it('points every mapped step at a heading that exists in its guide', () => {
     const missing = Object.entries(MOCK_SHOW_GUIDE_SECTIONS)
-      .filter(([, { guide, anchor }]) => !anchorsOf(guide).includes(anchor))
+      .filter(([, { guide, anchor }]) => !guideAnchors(guide).includes(anchor))
       .map(([stepId, { guide, anchor }]) => `${stepId}: ${guide}#${anchor}`);
     expect(missing).toEqual([]);
   });

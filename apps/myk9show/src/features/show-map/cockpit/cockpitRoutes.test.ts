@@ -371,6 +371,20 @@ describe('getShowDeskClassSetHref (MYK9-2693)', () => {
     expect(state.focusedClassId).toBe('c1');
   });
 
+  it('opens a set focused on one of its classes (MYK9-2877), and ignores a focus outside it', () => {
+    const classes = [{ id: 'c1' }, { id: 'c2' }];
+    const state = normalizeCockpitUrlState(
+      new URLSearchParams(
+        getShowDeskClassSetHref({ showId: 's1', classes, focusedClassId: 'c2' }).split('?')[1]
+      )
+    );
+    expect(state.classIds).toEqual(['c1', 'c2']);
+    expect(state.focusedClassId).toBe('c2');
+    expect(getShowDeskClassSetHref({ showId: 's1', classes, focusedClassId: 'zz' })).toBe(
+      '/shows/s1?class=c1%2Cc2'
+    );
+  });
+
   it('lists a lone class whose day is unknown instead of losing it', () => {
     expect(getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1' }] })).toBe(
       '/shows/s1?class=c1'

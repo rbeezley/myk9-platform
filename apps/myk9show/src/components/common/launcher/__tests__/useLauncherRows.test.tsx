@@ -77,6 +77,41 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     expect(rows.some(row => /publish premium/i.test(row.label))).toBe(false);
   });
 
+  it.each(['release', 'post', 'publish results'])(
+    'finds Post results when a secretary types "%s", and opens Show Desk (MYK9-2877)',
+    term => {
+      const onOpenChange = vi.fn();
+      const { result } = renderHook(
+        () => ({ rows: useLauncherRows(term, onOpenChange), location: useLocation() }),
+        { wrapper: wrapperAt('/shows/show-1/results') }
+      );
+
+      const rows = result.current.rows.results.flatMap(group => group.rows);
+      const post = rows.find(row => row.id === 'show-post-results');
+      expect(post?.label).toBe('Post results');
+      act(() => post?.select?.());
+      expect(result.current.location.pathname).toBe('/shows/show-1');
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    }
+  );
+
+  it('offers Post results only to someone who can operate the show, and only on a show', () => {
+    viewer.canOperate = false;
+    const denied = renderHook(() => useLauncherRows('release', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    expect(denied.result.current.results.flatMap(g => g.rows).map(r => r.id)).not.toContain(
+      'show-post-results'
+    );
+    viewer.canOperate = true;
+    const off = renderHook(() => useLauncherRows('release', vi.fn()), {
+      wrapper: wrapperAt('/dogs'),
+    });
+    expect(off.result.current.results.flatMap(g => g.rows).map(r => r.id)).not.toContain(
+      'show-post-results'
+    );
+  });
+
   it('keeps an item the registry greys out, with its reason and nothing to run', () => {
     viewer.canOperate = false;
     const { result } = renderHook(() => useLauncherRows('', vi.fn()), {

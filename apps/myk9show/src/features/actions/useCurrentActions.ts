@@ -27,6 +27,8 @@ export interface CurrentActions {
   groups: ActionGroup[];
   /** The show page's attention glance, while it is mounted and registered; else null. */
   showToolsAttention: ShowToolsRegistration['attention'] | null;
+  /** Holds the operational (trial-secretary or site-admin) role over the show on screen (MYK9-2877). */
+  canOperateShow: boolean;
 }
 
 /**
@@ -202,5 +204,6 @@ export function useCurrentActions(): CurrentActions {
       ? (showToolsRegistration?.attention ?? null)
       : null;
 
-  return { route, actions, groups, showToolsAttention };
+  const canOperateShow = scope.status === 'resolved' && scope.canOperate;
+  return { route, actions, groups, showToolsAttention, canOperateShow };
 }

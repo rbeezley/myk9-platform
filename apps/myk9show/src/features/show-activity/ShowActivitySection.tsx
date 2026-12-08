@@ -51,18 +51,29 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
   });
 
   const srcDoc = useMemo(() => {
-    if (!open || query.isPending) return null;
+    // Never a frame to read or print while the rows are being replaced or the read failed.
+    if (!open || query.isPending || query.isFetching || query.isError) return null;
     return renderReportToHtml(
       ReactDOMServer.renderToStaticMarkup(
         <ShowActivityReport
           showId={showId}
           showName={showName}
           filter={filter}
-          showActivity={{ data: query.data ?? [], isError: query.isError, timeZone }}
+          showActivity={{ data: query.data ?? [], isError: false, timeZone }}
         />
       )
     );
-  }, [open, query.isPending, query.data, query.isError, showId, showName, filter, timeZone]);
+  }, [
+    open,
+    query.isPending,
+    query.isFetching,
+    query.isError,
+    query.data,
+    showId,
+    showName,
+    filter,
+    timeZone,
+  ]);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-md border bg-card">
@@ -116,7 +127,21 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
                   Print
                 </Button>
               </div>
-              {srcDoc === null ? (
+              {query.isError && !query.isFetching ? (
+                <div role="alert" className="space-y-2 text-sm">
+                  <p>
+                    We couldn&apos;t load this show&apos;s activity. Nothing is shown or printed.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => void query.refetch()}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : srcDoc === null ? (
                 <p role="status" className="text-sm text-muted-foreground">
                   Loading show activity…
                 </p>

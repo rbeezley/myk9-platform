@@ -49,4 +49,17 @@ describe('ShowActivitySection (MYK9-1948)', () => {
     expect(markup).toContain('Richard Beezley');
     expect(screen.getByRole('button', { name: /Print/ })).toBeEnabled();
   });
+
+  it('shows no frame and a retry when the read fails, then recovers', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getShowActivity).mockRejectedValueOnce(new Error('offline'));
+    render(<ShowActivitySection showId="s1" showName="Winter Trial" timeZone="America/Chicago" />);
+    await user.click(screen.getByRole('button', { name: /Show activity/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t load/);
+    expect(screen.queryByTitle('Show activity')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Print/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Try again/ }));
+    expect(await screen.findByTitle('Show activity')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Print/ })).toBeEnabled();
+  });
 });

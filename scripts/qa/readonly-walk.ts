@@ -75,7 +75,9 @@ export type WalkLog = {
  * the migration named beside it, where its latest definition is declared
  * STABLE, and cross-checked against the live catalog (`pg_proc.provolatile`,
  * one overload each) on 2026-11-14. Adding one: same procedure as
- * `AUDIT_READ_ONLY_RPCS`.
+ * `AUDIT_READ_ONLY_RPCS`. The six secretary-panel RPCs below were added
+ * 2026-12-08 (MYK9-1980) the same way: latest definition read, then
+ * `pg_proc.provolatile = 's'` and one overload each confirmed on the live catalog.
  */
 export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   // 20261128041700_myk9_2515_admin_user_list_stable.sql (declares it STABLE; the
@@ -91,10 +93,24 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_show_entry_counts',
   // 20261004181900_myk9_1008_show_requires_club.sql
   'get_show_officials',
+  // 20261115213700_myk9_2045_club_officers_typed_name.sql
+  'get_show_club_officers',
+  // 20261115231300_myk9_2064_event_committee.sql
+  'get_show_committee',
+  // 20261129021900_myk9_1977_judge_record_in_delivery_history.sql (latest of six
+  // redefinitions; one overload: uuid, integer, timestamptz, uuid, text)
+  'get_show_email_delivery_history',
+  // 20261005163700_myk9_1005_manager_judge_day_capacity.sql
+  'get_show_judge_day_capacity_for_manager',
   // 20261027213700_myk9_1450_batched_show_enrichment_rpcs.sql
   'get_shows_class_hide_counts',
   // 20261027213700_myk9_1450_batched_show_enrichment_rpcs.sql
   'get_shows_judges',
+  // 20261206231300_myk9_2017_refused_scores_on_show_desk.sql (its sibling
+  // report_refused_score and mark_refused_score_handled are VOLATILE: stay refused)
+  'list_open_refused_scores',
+  // 20261208064300_myk9_1948_show_activity_timeline.sql
+  'show_activity_timeline',
   // 20260913131500_harden_public_entry_metadata.sql
   'tv_class_entry_counts',
 ]);

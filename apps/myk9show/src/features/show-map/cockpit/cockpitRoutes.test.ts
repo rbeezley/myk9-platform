@@ -385,6 +385,12 @@ describe('getShowDeskClassSetHref (MYK9-2693)', () => {
     );
   });
 
+  it('focuses a lone class whose day is unknown when asked to (MYK9-2877)', () => {
+    expect(
+      getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1' }], focusedClassId: 'c1' })
+    ).toBe('/shows/s1?class=c1&focus=c1');
+  });
+
   it('lists a lone class whose day is unknown instead of losing it', () => {
     expect(getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1' }] })).toBe(
       '/shows/s1?class=c1'

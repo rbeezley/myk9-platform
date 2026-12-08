@@ -231,7 +231,7 @@ export function getShowDeskClassSetHref({
   classes: readonly { id: string; day?: string | null | undefined }[];
   /**
    * MYK9-2877: a member of the set to open focused (the first unposted class). With no `day` the
-   * schedule spans every day, so the focus needs none. Ignored for a one-class set, which focuses itself.
+   * schedule spans every day, so the focus needs none. A one-class set whose day is known focuses itself on that day instead.
    */
   focusedClassId?: string | undefined;
 }): string {
@@ -243,7 +243,7 @@ export function getShowDeskClassSetHref({
       statuses: [],
       classIds: classes.map(c => c.id),
       ...(only && onlyDay ? { selectedDays: [onlyDay], focusedClassId: only.id } : {}),
-      ...(!only && focusedClassId && classes.some(c => c.id === focusedClassId)
+      ...(!(only && onlyDay) && focusedClassId && classes.some(c => c.id === focusedClassId)
         ? { focusedClassId }
         : {}),
     },

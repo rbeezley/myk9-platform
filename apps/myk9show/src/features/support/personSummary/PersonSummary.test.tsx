@@ -55,11 +55,11 @@ function mockAll(overrides: Record<string, unknown> = {}) {
     (overrides.emails ?? { ...done([]), omitted: 0, hasEmail: true }) as never
   );
   vi.mocked(hooks.usePersonTickets).mockReturnValue(
-    (overrides.tickets ?? { ...done({ tickets: [], errors: [] }), hasAccount: true }) as never
+    (overrides.tickets ?? done({ hasAccount: true, tickets: [], errors: [] })) as never
   );
 }
 
-const ui = () => <PersonSummary personId="p1" authUserId="u1" email="pat@example.com" />;
+const ui = () => <PersonSummary personId="p1" email="pat@example.com" />;
 
 describe('PersonSummary (MYK9-2400)', () => {
   beforeEach(() => {
@@ -86,7 +86,7 @@ describe('PersonSummary (MYK9-2400)', () => {
   });
 
   it('says a section could not load instead of showing "none"', () => {
-    mockAll({ tickets: { ...failed(), hasAccount: true } });
+    mockAll({ tickets: failed() });
     render(ui());
     expect(screen.getAllByRole('alert').length).toBe(2); // tickets and errors share the read
     expect(screen.queryByText('No tickets.')).not.toBeInTheDocument();
@@ -102,7 +102,7 @@ describe('PersonSummary (MYK9-2400)', () => {
 
   it('names a known fact when the person has no sign-in account or email', () => {
     mockAll({
-      tickets: { ...done(undefined), isPending: false, hasAccount: false },
+      tickets: done({ hasAccount: false, tickets: [], errors: [] }),
       emails: { ...done(undefined), omitted: 0, hasEmail: false },
     });
     render(ui());
@@ -116,12 +116,12 @@ describe('PersonSummary (MYK9-2400)', () => {
     mockAll({
       tickets: {
         ...done({
+          hasAccount: true,
           tickets: [],
           errors: [
             { message: 'Entry not found', timestamp: '2026-11-01T00:00:00Z', ticketId: 't9' },
           ],
         }),
-        hasAccount: true,
       },
     });
     render(ui());
@@ -129,5 +129,15 @@ describe('PersonSummary (MYK9-2400)', () => {
       'href',
       '/admin/support?ticketId=t9'
     );
+  });
+
+  it('retries the failed dog list, not the entries, from the payments section', () => {
+    const dogs = failed();
+    mockAll({ dogs, entries: { ...done(undefined), isPending: true } });
+    render(ui());
+    const retry = screen.getAllByRole('button', { name: 'Try again' });
+    retry.forEach(button => button.click());
+    expect(dogs.refetch).toHaveBeenCalled();
+    expect(vi.mocked(hooks.usePersonEntries).mock.results[0]?.value.refetch).not.toHaveBeenCalled();
   });
 });

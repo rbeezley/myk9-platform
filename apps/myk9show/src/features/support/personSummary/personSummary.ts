@@ -40,7 +40,9 @@ function newestFirst(a: PersonSummaryShow, b: PersonSummaryShow): number {
 /** Entries grouped by show, newest show first, with a count per entry status. */
 export function groupEntriesByShow(
   entries: readonly PersonSummaryEntry[],
-  shows: readonly PersonSummaryShow[]
+  shows: readonly PersonSummaryShow[],
+  /** Shows to list even with no active entry (an enrollment remains). */
+  extraShowIds: readonly string[] = []
 ): ShowEntryGroup[] {
   const byId = new Map(shows.map(show => [show.id, show]));
   const groups = new Map<string, ShowEntryGroup>();
@@ -57,6 +59,11 @@ export function groupEntriesByShow(
     if (existing) existing.count += 1;
     else group.statusCounts.push({ status, count: 1 });
     groups.set(show.id, group);
+  }
+  for (const showId of extraShowIds) {
+    const show = byId.get(showId);
+    if (show && !groups.has(show.id))
+      groups.set(show.id, { show, entryCount: 0, statusCounts: [] });
   }
   return [...groups.values()].sort((a, b) => newestFirst(a.show, b.show));
 }

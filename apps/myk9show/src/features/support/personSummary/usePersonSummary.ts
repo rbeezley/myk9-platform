@@ -31,8 +31,6 @@ const EMAILS_PER_SHOW = 5;
 
 export interface PersonSummaryTarget {
   personId: string;
-  /** The person's sign-in id (`people.auth_user_id`); null when they have no account. */
-  authUserId: string | null;
   email: string | null;
 }
 
@@ -95,7 +93,20 @@ export function usePersonEntries(personId: string, dogIds: readonly string[] | u
           entryStatus: row.entry_status ?? null,
           paymentStatus: row.payment_status ?? null,
         }));
-      const showIds = [...new Set(entries.map(entry => entry.showId))];
+      // A show where they once entered stays in the summary after every entry is removed:
+      // the Financial Report keeps that show's payments and refunds.
+      const { data: enrollments, error: enrollmentError } = await supabase
+        .from('enrollments')
+        .select('show_id')
+        .eq('handler_id', personId)
+        .limit(SUMMARY_ROW_CAP);
+      if (enrollmentError) throw new Error(enrollmentError.message);
+      const showIds = [
+        ...new Set([
+          ...entries.map(entry => entry.showId),
+          ...(enrollments ?? []).flatMap(row => (row.show_id ? [row.show_id] : [])),
+        ]),
+      ];
       let shows: PersonSummaryShow[] = [];
       if (showIds.length > 0) {
         const { data: showRows, error: showError } = await supabase
@@ -109,7 +120,7 @@ export function usePersonEntries(personId: string, dogIds: readonly string[] | u
           startDate: show.start_date ?? null,
         }));
       }
-      const groups = groupEntriesByShow(entries, shows);
+      const groups = groupEntriesByShow(entries, shows, showIds);
       return { groups, entryCount: entries.length, capped: entries.length >= SUMMARY_ROW_CAP };
     },
   });
@@ -178,15 +189,23 @@ export function usePersonEmails(
   return { ...query, omitted, hasEmail: emails.length > 0 };
 }
 
-export function usePersonTickets(personId: string, authUserId: string | null) {
-  const query = useQuery({
-    queryKey: key(personId, 'tickets', authUserId),
+export function usePersonTickets(personId: string) {
+  return useQuery({
+    queryKey: key(personId, 'tickets'),
     ...FRESH,
-    enabled: authUserId !== null,
     queryFn: async () => {
-      const tickets = await listSupportTickets(undefined, { ownerId: authUserId as string });
-      return { tickets, errors: collectClientErrors(tickets) };
+      // The roster does not carry the sign-in id, so read it from the person record. A failed
+      // read throws (the section says so); only a person with no account answers "no account".
+      const { data, error } = await supabase
+        .from('people')
+        .select('auth_user_id')
+        .eq('id', personId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const authUserId = (data?.auth_user_id as string | null | undefined) ?? null;
+      if (!authUserId) return { hasAccount: false, tickets: [], errors: [] };
+      const tickets = await listSupportTickets(undefined, { ownerId: authUserId });
+      return { hasAccount: true, tickets, errors: collectClientErrors(tickets) };
     },
   });
-  return { ...query, hasAccount: authUserId !== null };
 }

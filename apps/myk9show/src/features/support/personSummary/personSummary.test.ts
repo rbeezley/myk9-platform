@@ -57,6 +57,13 @@ describe('groupEntriesByShow', () => {
     expect(groups[0]?.statusCounts).toEqual([{ status: 'unknown', count: 1 }]);
   });
 
+  it('lists a show with only an enrollment left, with no active entries', () => {
+    const groups = groupEntriesByShow([], [{ id: 'a', name: 'Spring', startDate: null }], ['a']);
+    expect(groups).toEqual([
+      { show: { id: 'a', name: 'Spring', startDate: null }, entryCount: 0, statusCounts: [] },
+    ]);
+  });
+
   it('keeps an entry whose show was not read, labelled as unknown', () => {
     const [group] = groupEntriesByShow(
       [{ id: 'e1', showId: 'gone', entryStatus: 'confirmed', paymentStatus: null }],

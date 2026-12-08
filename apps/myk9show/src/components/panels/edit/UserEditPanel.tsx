@@ -279,11 +279,7 @@ const UserEditForm: React.FC<{
             value="support"
             className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
           >
-            <PersonSummary
-              personId={userId}
-              authUserId={supportSummary.authUserId}
-              email={supportSummary.email}
-            />
+            <PersonSummary personId={userId} email={supportSummary.email} />
           </TabsContent>
         )}
 

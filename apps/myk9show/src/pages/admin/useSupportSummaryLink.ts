@@ -36,5 +36,5 @@ export function useSupportSummaryLink(
 
 /** What the person panel needs for its Support tab; `open` starts it on that tab. */
 export function supportSummaryFor(user: User, open: boolean) {
-  return { authUserId: user.user_id ?? null, email: user.email ?? null, open };
+  return { email: user.email ?? null, open };
 }

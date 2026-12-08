@@ -27,7 +27,7 @@ function more(total: number, shown: number): string | null {
   return total > shown ? `and ${total - shown} more` : null;
 }
 
-export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarget) {
+export function PersonSummary({ personId, email }: PersonSummaryTarget) {
   const dogs = usePersonDogs(personId);
   const entries = usePersonEntries(
     personId,
@@ -36,9 +36,18 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
   const groups = entries.data?.groups;
   const money = usePersonMoney(personId, groups);
   const emails = usePersonEmails(personId, email, groups);
-  const tickets = usePersonTickets(personId, authUserId);
+  const tickets = usePersonTickets(personId);
 
   const entriesBlocked = dogs.isError;
+  // Money, emails and entries all start from the dog list, then the entries: retry whichever
+  // of those failed first, so the retry clears the error the section is showing.
+  /** Retries the failed prerequisite and says whether there was one. */
+  const retryPrerequisite = (): boolean => {
+    if (dogs.isError) void dogs.refetch();
+    else if (entries.isError) void entries.refetch();
+    else return false;
+    return true;
+  };
   const omittedNote = (omitted: number) =>
     omitted > 0 ? (
       <p className={`mt-2 text-xs ${MUTED}`}>
@@ -82,7 +91,7 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
         title="Entries"
         isPending={entries.isPending && !entriesBlocked}
         error={entries.error ?? (entriesBlocked ? dogs.error : null)}
-        onRetry={() => void (entriesBlocked ? dogs.refetch() : entries.refetch())}
+        onRetry={() => void (retryPrerequisite() || entries.refetch())}
       >
         {entries.data && entries.data.groups.length === 0 && (
           <p className={`text-sm ${MUTED}`}>No entries yet.</p>
@@ -129,7 +138,7 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
         title="Payments and refunds"
         isPending={money.isPending && !entries.isError && !entriesBlocked}
         error={money.error ?? entries.error ?? (entriesBlocked ? dogs.error : null)}
-        onRetry={() => void (money.isError ? money.refetch() : entries.refetch())}
+        onRetry={() => void (retryPrerequisite() || money.refetch())}
         notice={
           entries.data && entries.data.groups.length === 0
             ? 'No entries, so no payments.'
@@ -188,7 +197,7 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
         }
         isPending={emails.isPending && emails.hasEmail && !entriesBlocked && !entries.isError}
         error={emails.error ?? entries.error ?? (entriesBlocked ? dogs.error : null)}
-        onRetry={() => void (emails.isError ? emails.refetch() : entries.refetch())}
+        onRetry={() => void (retryPrerequisite() || emails.refetch())}
         notice={
           !emails.hasEmail
             ? 'No email address on file, so no emails were sent.'
@@ -220,10 +229,12 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
       <SummarySection
         title="Support tickets"
         link={{ href: '/admin/support', label: 'Open Support Inbox' }}
-        isPending={tickets.isPending && tickets.hasAccount}
+        isPending={tickets.isPending}
         error={tickets.error}
         onRetry={() => void tickets.refetch()}
-        notice={tickets.hasAccount ? undefined : 'No sign-in account, so no tickets.'}
+        notice={
+          tickets.data?.hasAccount !== false ? undefined : 'No sign-in account, so no tickets.'
+        }
       >
         {tickets.data && tickets.data.tickets.length === 0 && (
           <p className={`text-sm ${MUTED}`}>No tickets.</p>
@@ -253,10 +264,14 @@ export function PersonSummary({ personId, authUserId, email }: PersonSummaryTarg
 
       <SummarySection
         title="Recent errors"
-        isPending={tickets.isPending && tickets.hasAccount}
+        isPending={tickets.isPending}
         error={tickets.error}
         onRetry={() => void tickets.refetch()}
-        notice={tickets.hasAccount ? undefined : 'No sign-in account, so no captured errors.'}
+        notice={
+          tickets.data?.hasAccount !== false
+            ? undefined
+            : 'No sign-in account, so no captured errors.'
+        }
       >
         {tickets.data && tickets.data.errors.length === 0 && (
           <p className={`text-sm ${MUTED}`}>No errors captured with their tickets.</p>

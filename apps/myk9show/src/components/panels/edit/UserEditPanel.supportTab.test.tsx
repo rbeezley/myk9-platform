@@ -25,11 +25,7 @@ vi.mock('@/features/support/personSummary/PersonSummary', () => ({
   PersonSummary: () => <div>person summary body</div>,
 }));
 
-const panel = (supportSummary?: {
-  authUserId: string | null;
-  email: string | null;
-  open?: boolean;
-}) => (
+const panel = (supportSummary?: { email: string | null; open?: boolean }) => (
   <UserEditPanel
     open
     onClose={() => {}}
@@ -47,14 +43,14 @@ describe('UserEditPanel Support tab (MYK9-2400)', () => {
 
   it('is offered to a site admin and opens on it for the deep link', () => {
     hasRole.mockImplementation((role: UserRole) => role === UserRole.SITE_ADMIN);
-    render(panel({ authUserId: 'u1', email: 'pat@example.com', open: true }));
+    render(panel({ email: 'pat@example.com', open: true }));
     expect(screen.getByRole('tab', { name: /support/i })).toBeInTheDocument();
     expect(screen.getByText('person summary body')).toBeInTheDocument();
   });
 
   it('is never offered to someone who is not a site admin', () => {
     hasRole.mockReturnValue(false);
-    render(panel({ authUserId: 'u1', email: 'pat@example.com', open: true }));
+    render(panel({ email: 'pat@example.com', open: true }));
     expect(screen.queryByRole('tab', { name: /support/i })).not.toBeInTheDocument();
     expect(screen.queryByText('person summary body')).not.toBeInTheDocument();
   });

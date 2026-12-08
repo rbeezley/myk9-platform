@@ -35,8 +35,7 @@ export interface UserEditPanelProps {
    * only by Admin > User Management; the tab also checks the viewer is a site admin. `open`
    * starts the panel on that tab (the Support Inbox deep link).
    */
-  supportSummary?:
-    { authUserId: string | null; email: string | null; open?: boolean | undefined } | undefined;
+  supportSummary?: { email: string | null; open?: boolean | undefined } | undefined;
 }
 
 // Form data interface matching PersonEditDialog expectations

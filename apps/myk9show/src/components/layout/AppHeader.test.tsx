@@ -100,6 +100,17 @@ describe('AppHeader phone-width header consolidation', () => {
     expect(help).toHaveTextContent(/^Help$/);
   });
 
+  it('links the current page to its guide section, and shows nothing where none exists', () => {
+    const { unmount } = render(<AppHeader />, { initialRoute: '/shows/abc/entries' });
+    expect(screen.getByTestId('page-help-link')).toHaveAttribute(
+      'href',
+      'https://help.myk9show.com/guides/secretary-guide#4--approve-or-accept-online-entries'
+    );
+    unmount();
+    render(<AppHeader />, { initialRoute: '/admin/users' });
+    expect(screen.queryByTestId('page-help-link')).not.toBeInTheDocument();
+  });
+
   it('keeps the account trigger in the header on mobile but hides it on desktop', () => {
     render(<AppHeader />);
 

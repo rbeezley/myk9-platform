@@ -9,13 +9,7 @@
  *
  * INTENT: temporary with the rest of this folder; delete it when the first real show has run.
  */
-import { helpUrl, type HelpGuideSlug } from '@/lib/help';
-
-interface GuideSection {
-  guide: HelpGuideSlug;
-  /** The heading's slug on the help site. */
-  anchor: string;
-}
+import { helpSectionUrl, type GuideSection } from '@/lib/help';
 
 const secretary = (anchor: string): GuideSection => ({ guide: 'secretary-guide', anchor });
 const exhibitor = (anchor: string): GuideSection => ({ guide: 'exhibitor-guide', anchor });
@@ -122,5 +116,5 @@ export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = 
 /** The help site link for a step, or null when no guide section answers it. */
 export function guideUrlForStep(stepId: string): string | null {
   const section = MOCK_SHOW_GUIDE_SECTIONS[stepId];
-  return section ? helpUrl(section.guide, section.anchor) : null;
+  return section ? helpSectionUrl(section) : null;
 }

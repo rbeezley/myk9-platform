@@ -298,7 +298,7 @@ test('records the text the secretary report, label and show desk screens render'
   }
 
   // Edit show, each tab but Premium. Premium builds its text on open and can record a failure
-  // (Codex rounds 1 and 2 on PR 5020), so it is left out; the guide's Premium quotes stay source-only.
+  // (Codex rounds 1 and 2 on PR 5020), so it is left out; the guide's Premium quotes stay on the unreachable list.
   try {
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
     await settle(page);

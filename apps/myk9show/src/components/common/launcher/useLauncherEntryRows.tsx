@@ -16,18 +16,20 @@ export const MAX_ENTRY_RESULTS = 3;
 export const ENTRY_ROW_PREFIX = 'launcher-entry-';
 
 /**
- * "Willow · armband 200 · Container Novice A". `withTrial` adds the trial ("Trial 2", else its
- * date) for the one case the rest cannot tell apart: the same class entered in two trials.
+ * "Willow · armband 200 · Container Novice A". `withTrial` adds the trial ("Trial 2 2026-12-12": its number and date) for the one case the rest cannot tell apart: the same class entered in two trials.
  */
 export function entryRowLabel(entry: SecretaryEntry, withTrial = false): string {
-  const trial = entry.trial?.trial_number
-    ? `Trial ${entry.trial.trial_number}`
-    : (entry.trial?.trial_date ?? null);
+  const trial = [
+    entry.trial?.trial_number ? `Trial ${entry.trial.trial_number}` : null,
+    entry.trial?.trial_date ?? null,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return [
     entryDogName(entry),
     entry.armband ? `armband ${entry.armband}` : null,
     entry.class?.name || null,
-    withTrial ? trial : null,
+    withTrial && trial ? trial : null,
   ]
     .filter(Boolean)
     .join(' · ');

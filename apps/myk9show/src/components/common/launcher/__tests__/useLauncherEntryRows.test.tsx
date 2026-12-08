@@ -247,6 +247,31 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     expect(rows.map(row => row.id)).toContain('launcher-entry-d');
   });
 
+  it('adds the date when two trials share a number', async () => {
+    const onDay = (id: string, date: string) => ({
+      ...entry(id, 'Willow', '200', 'Container Novice A'),
+      trial: { trial_number: '1', trial_date: date },
+    });
+    read.getEntriesForShow.mockResolvedValue({
+      data: [onDay('a', '2026-12-12'), onDay('b', '2026-12-13')],
+      error: null,
+    });
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+
+    await waitFor(() =>
+      expect(result.current.results.some(group => group.id.startsWith('show-entries'))).toBe(true)
+    );
+    const labels = result.current.results
+      .filter(group => group.id.startsWith('show-entries'))
+      .flatMap(group => group.rows.map(row => row.label));
+    expect(labels).toEqual([
+      'Willow · armband 200 · Container Novice A · Trial 1 2026-12-12',
+      'Willow · armband 200 · Container Novice A · Trial 1 2026-12-13',
+    ]);
+  });
+
   it('offers none off a show page', () => {
     const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
       wrapper: wrapperAt('/dogs'),

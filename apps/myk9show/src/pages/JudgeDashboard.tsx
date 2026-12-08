@@ -17,6 +17,7 @@ import { useJudgeAssignments } from '@/hooks/queries/useJudgeAssignments';
 import { JudgeAssignmentSection } from './judge/JudgeAssignmentSection';
 import { JudgeClassCard } from './judge/JudgeClassCard';
 import { UnsentScoresBanner } from './judge/UnsentScoresBanner';
+import { ShowSecretaryLine } from './judge/ShowSecretaryLine';
 import { judgeSummaryLine } from './judge/judgeSummaryLine';
 
 const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }) => (
@@ -50,6 +51,12 @@ const JudgeDashboard: React.FC = () => {
   const buckets = splitJudgeAssignments(assignments, now);
   const stats = deriveJudgeDashboardStats(buckets.today, now);
   const { nextClass, minutesUntilNext } = stats;
+  // One secretary line per show with a class today; named only when there is more than one.
+  const todayShows = [
+    ...new Map(
+      buckets.today.map(c => [c.showId, { id: c.showId, name: c.showName ?? 'Show' }])
+    ).values(),
+  ];
 
   const handleStartJudging = (judgeClass: JudgeClass) => {
     // Audit is fire-and-forget; never block the judge's path to the ring on it.
@@ -143,6 +150,13 @@ const JudgeDashboard: React.FC = () => {
                   nextInMinutes={nextClass?.id === judgeClass.id ? minutesUntilNext : null}
                   onStartJudging={handleStartJudging}
                   onViewResults={handleViewResults}
+                />
+              ))}
+              {todayShows.map(show => (
+                <ShowSecretaryLine
+                  key={show.id}
+                  showId={show.id}
+                  showName={todayShows.length > 1 ? show.name : undefined}
                 />
               ))}
             </JudgeAssignmentSection>

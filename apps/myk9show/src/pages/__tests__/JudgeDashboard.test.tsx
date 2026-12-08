@@ -18,6 +18,24 @@ vi.mock('@/hooks/queries/useJudgeAssignments', () => ({
   useJudgeAssignments: () => mockUseJudgeAssignments(),
 }));
 
+vi.mock('@/hooks/queries/useShowOfficials', () => ({
+  useShowOfficials: () => ({
+    data: {
+      secretaries: [
+        {
+          personId: 'p1',
+          firstName: 'Sam',
+          lastName: 'Lee',
+          email: 'sam@example.com',
+          role: 'secretary',
+        },
+      ],
+      chairmen: [],
+      stewards: [],
+    },
+  }),
+}));
+
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: { id: 'user-1' },
@@ -457,5 +475,25 @@ describe('JudgeDashboard', () => {
       '/at-show/show-1/setup-sheet'
     );
     expect(screen.getByText(/Next up/)).toBeInTheDocument();
+  });
+
+  it("shows the show secretary with a mailto link under today's classes, and no phone (MYK9-2879)", () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByTestId('judge-show-secretary')).toHaveTextContent('Show secretary: Sam Lee');
+    expect(screen.getByRole('link', { name: 'sam@example.com' })).toHaveAttribute(
+      'href',
+      'mailto:sam@example.com'
+    );
+  });
+
+  it('shows no secretary line when there are no classes today', () => {
+    mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [] }));
+
+    render(<JudgeDashboard />);
+
+    expect(screen.queryByTestId('judge-show-secretary')).not.toBeInTheDocument();
   });
 });

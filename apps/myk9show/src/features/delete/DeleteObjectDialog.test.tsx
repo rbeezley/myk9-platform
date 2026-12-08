@@ -429,6 +429,21 @@ describe('DeleteObjectDialog delete, Undo and refusals', () => {
     expect(link).toHaveAttribute('href', helpSectionUrl(ERROR_HELP.MK002));
   });
 
+  it("a retry that fails differently does not keep the earlier refusal's link", async () => {
+    mocks.preview.mockResolvedValue(counts());
+    mocks.remove
+      .mockRejectedValueOnce({ code: 'MK002', message: 'raw' })
+      .mockRejectedValueOnce({ code: '42501', message: 'raw' });
+    const { user } = renderDialog('dog', [{ id: 'd1', name: 'Biscuit' }]);
+
+    const dialog = await confirmDelete(user, 'Delete dog');
+    await within(dialog).findByRole('link', { name: 'What does this mean?' });
+    await confirmDelete(user, 'Delete dog');
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('permission'));
+    expect(within(dialog).queryByRole('link', { name: 'What does this mean?' })).toBeNull();
+  });
+
   it('a refusal with no guide answer shows no link', async () => {
     mocks.preview.mockResolvedValue(counts());
     mocks.remove.mockRejectedValue({ code: 'MK011', message: 'raw' });

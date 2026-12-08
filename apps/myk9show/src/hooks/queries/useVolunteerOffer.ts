@@ -22,6 +22,8 @@ export function useVolunteerOfferStatus(showId: string, enabled: boolean) {
   return useQuery({
     queryKey: offerKey(showId),
     enabled,
+    networkMode: 'always',
+    retry: false,
     queryFn: async (): Promise<VolunteerOfferStatus> => {
       const { data, error } = await supabase.rpc('volunteer_offer_status', { p_show_id: showId });
       if (error) throw error;
@@ -41,6 +43,7 @@ export function useVolunteerOfferActions(showId: string) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.volunteers(showId) });
   };
   const offer = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       const { error } = await supabase.rpc('offer_to_volunteer', { p_show_id: showId });
       if (error) throw error;
@@ -48,6 +51,7 @@ export function useVolunteerOfferActions(showId: string) {
     onSuccess: refresh,
   });
   const withdraw = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       const { error } = await supabase.rpc('withdraw_volunteer_offer', { p_show_id: showId });
       if (error) throw error;

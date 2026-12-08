@@ -55,14 +55,20 @@ export function saveEnteredShowsOffline(
   now: Date = new Date()
 ): void {
   const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  for (const showId of pickShowsToSaveOffline(rows, cutoff)) {
-    void Promise.resolve()
-      .then(() => syncAtShowData(showId))
-      .catch(error => {
+  const showIds = pickShowsToSaveOffline(rows, cutoff);
+  // One show at a time: every at-show sync also refreshes the account-wide
+  // armbands, so the first run does the full read and each later one only asks
+  // what changed since, instead of all of them reading the whole table at once.
+  void (async () => {
+    for (const showId of showIds) {
+      try {
+        await syncAtShowData(showId);
+      } catch (error) {
         logger.warn('Could not save an entered show for offline use', 'database', {
           showId,
           error: error instanceof Error ? error.message : String(error),
         });
-      });
-  }
+      }
+    }
+  })();
 }

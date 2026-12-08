@@ -369,18 +369,14 @@ test.describe('offline cold boot', () => {
             };
           })
       );
-    let previous = -1;
+    // Wait for the coverage the page promised, not for the count to stop moving:
+    // the saved rows must reach at least the number of entries shown online (the
+    // copy also holds withdrawn and wait-list rows, so it can run slightly over).
+    const onlineEntries = Number(/^(\d+) class entr/.exec(onlineCount)?.[1]);
+    expect(onlineEntries).toBeGreaterThan(0);
     await expect
-      .poll(
-        async () => {
-          const current = await savedEntryRows();
-          const settled = current > 0 && current === previous;
-          previous = current;
-          return settled;
-        },
-        { timeout: 90_000, intervals: [3_000] }
-      )
-      .toBe(true);
+      .poll(savedEntryRows, { timeout: 120_000, intervals: [3_000] })
+      .toBeGreaterThanOrEqual(onlineEntries);
 
     const interceptedCount = await goOffline(context);
     await reportOffline(context);

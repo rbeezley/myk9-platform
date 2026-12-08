@@ -68,3 +68,20 @@ describe("saveEnteredShowsOffline on a show's last day", () => {
     await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledWith('last-day'));
   });
 });
+
+describe('saveEnteredShowsOffline ordering', () => {
+  it('starts each show only after the one before has settled', async () => {
+    let finishFirst: (value: unknown) => void = () => {};
+    (syncAtShowData as ReturnType<typeof vi.fn>)
+      .mockReturnValueOnce(new Promise(resolve => (finishFirst = resolve)))
+      .mockResolvedValue({});
+    saveEnteredShowsOffline(
+      [row('a', '2026-12-10'), row('b', '2026-12-11')],
+      new Date('2026-12-08')
+    );
+    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(1));
+    expect(syncAtShowData).toHaveBeenCalledWith('a');
+    finishFirst({});
+    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledWith('b'));
+  });
+});

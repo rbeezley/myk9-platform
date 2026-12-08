@@ -23,7 +23,7 @@ import {
   summarizePersonMoney,
   type PersonSummaryEntry,
   type PersonSummaryShow,
-} from './personSummary';
+} from './personSummaryModel';
 
 /** PostgREST returns at most this many rows; reaching it means there may be more. */
 export const SUMMARY_ROW_CAP = 1000;

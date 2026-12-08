@@ -17,7 +17,7 @@ import {
   usePersonTickets,
   type PersonSummaryTarget,
 } from './usePersonSummary';
-import { SUMMARY_SHOW_LIMIT } from './personSummary';
+import { SUMMARY_SHOW_LIMIT } from './personSummaryModel';
 
 const LIST = 'space-y-1 text-sm';
 const MUTED = 'text-muted-foreground';

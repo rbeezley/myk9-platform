@@ -1,7 +1,7 @@
 import { CloudDownload, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { useOfflineReadiness } from '@/features/offline-readiness/useOfflineReadiness';
-import { judgeOfflineLineText } from './judgeOfflineLine';
+import { judgeOfflineLineText } from './judgeOfflineLineText';
 
 interface JudgeOfflineLineProps {
   showId: string;

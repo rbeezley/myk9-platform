@@ -6,7 +6,7 @@ import {
   groupEntriesByShow,
   limitShows,
   summarizePersonMoney,
-} from './personSummary';
+} from './personSummaryModel';
 
 const form = (overrides: Record<string, unknown>): FormMoneyRow =>
   toFormMoneyRow({

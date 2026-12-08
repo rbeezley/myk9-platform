@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgeOfflineLineText } from '../judgeOfflineLine';
+import { judgeOfflineLineText } from '../judgeOfflineLineText';
 
 const ready = { ready: true, missing: [], asOf: 1 };
 const notReady = { ready: false, missing: ['entries'], asOf: null };

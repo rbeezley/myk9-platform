@@ -15,14 +15,11 @@ stays out of scope.
 ## Owner decisions
 
 1. **2026-12-08: design plan first.** Nothing is built until the owner approves this plan.
-2. **Open, asked as decision cards in the project thread (2026-12-08):**
-   - D1. Who can run a merge.
-   - D2. What happens when both records have their own sign-in.
-   - D3. Whether the person is told by email.
-   - D4. Whether a merge may run while either record is entered in a show that is under way.
-
-   The plan below is written to the recommended answer for each, marked **[D1]** to **[D4]**. It is
-   updated when the owner answers.
+2. **2026-12-08, by decision card:**
+   - **D1. Who can merge: site admins only.**
+   - **D2. Two sign-ins: keep one, turn the other off** (switched off, not deleted, so undo works).
+   - **D3. Tell the person: email both addresses.**
+   - **D4. Shows under way: wait until after the show.**
 
 ## The data today (checked against the live database, 2026-12-08)
 
@@ -124,7 +121,7 @@ transaction, so a block cannot be skipped by a stale screen.
 
 ## Sign-in [D2]
 
-Recommended: **keep one sign-in and turn the other off.**
+Decided: **keep one sign-in and turn the other off.**
 
 - When only one record has a sign-in, it is the kept sign-in, whichever record is kept.
 - When both do, the admin picks the kept sign-in (default: the one used most recently). The other
@@ -134,11 +131,11 @@ Recommended: **keep one sign-in and turn the other off.**
 - `exhibitor_profiles.auth_user_id`, `user_roles.auth_user_id` and the other copies of the sign-in id
   are updated to the kept sign-in.
 - The other option, letting one record hold two sign-ins, needs a new accounts table and a change to
-  every policy that reads `people.auth_user_id`. It is not recommended before launch.
+  every policy that reads `people.auth_user_id`. Not chosen.
 
 ## Telling the person [D3]
 
-Recommended: one plain email to **both** addresses: "Your two myK9 accounts were combined. Sign in
+Decided: one plain email to **both** addresses: "Your two myK9 accounts were combined. Sign in
 with jane@example.com from now on. Didn't expect this? Reply to this email." It goes through the
 existing email path and is logged like other system email.
 
@@ -159,7 +156,7 @@ existing email path and is logged like other system email.
 
 ## Who can run it [D1]
 
-Recommended: **site admins only.** A merge can hand one person's roles, dogs and contact details to
+Decided: **site admins only.** A merge can hand one person's roles, dogs and contact details to
 another person's sign-in, which is an account-takeover path if it is ever pointed at the wrong
 pair. Club secretaries and club admins cannot merge; they can report a duplicate through support.
 

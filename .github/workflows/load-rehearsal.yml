@@ -138,9 +138,14 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
-          metrics="$(curl --fail --silent --show-error \
+          # Idle-baseline latency for the same endpoint the sampler polls during load.
+          # Run 48369516674 timed out on 12 of 14 samples under load; compare this
+          # figure with the per-attempt "[platform-sampler] metrics api" log lines.
+          metrics="$(curl --fail --silent --show-error --max-time 60 \
+            --write-out '\n__metrics_total_seconds=%{time_total}\n' \
             --user "username:${SUPABASE_SERVICE_ROLE_KEY}" \
             "https://${LOAD_TEST_PROJECT_REF}.supabase.co/customer/v1/privileged/metrics")"
+          grep '^__metrics_total_seconds=' <<<"$metrics" | sed 's/^__metrics_total_seconds=/Metrics API idle latency (s): /'
           grep -q 'node_cpu_seconds_total' <<<"$metrics" || {
             echo "Supabase Metrics API did not provide CPU counters." >&2
             exit 1

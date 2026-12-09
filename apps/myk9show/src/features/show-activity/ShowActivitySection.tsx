@@ -37,6 +37,8 @@ interface ShowActivitySectionProps {
  */
 export function ShowActivitySection({ showId, showName, timeZone }: ShowActivitySectionProps) {
   const [open, setOpen] = useState(false);
+  // When this section was last opened. Only a read that finished after that may show or print.
+  const [openedAt, setOpenedAt] = useState(0);
   const [filter, setFilter] = useState<string>('all');
   const frameRef = useRef<HTMLIFrameElement>(null);
   const isOnline = useOnlineStatus();
@@ -50,9 +52,12 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
     refetchOnMount: 'always',
   });
 
+  // Rows cached from an earlier open (the observer outlives a collapse) are not a current read.
+  const hasFreshRead = query.isSuccess && query.dataUpdatedAt >= openedAt;
+
   const srcDoc = useMemo(() => {
-    // Never a frame to read or print while the rows are being replaced or the read failed.
-    if (!open || query.isPending || query.isFetching || query.isError) return null;
+    // Never a frame to read or print while the rows are being replaced, stale, or the read failed.
+    if (!open || !hasFreshRead || query.isFetching || query.isError) return null;
     return renderReportToHtml(
       ReactDOMServer.renderToStaticMarkup(
         <ShowActivityReport
@@ -65,7 +70,7 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
     );
   }, [
     open,
-    query.isPending,
+    hasFreshRead,
     query.isFetching,
     query.isError,
     query.data,
@@ -76,7 +81,14 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
   ]);
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-md border bg-card">
+    <Collapsible
+      open={open}
+      onOpenChange={next => {
+        if (next) setOpenedAt(Date.now());
+        setOpen(next);
+      }}
+      className="rounded-md border bg-card"
+    >
       <CollapsibleTrigger className="min-h-12 px-4 py-3">
         <span className="flex items-center gap-2">
           {open ? (
@@ -90,7 +102,7 @@ export function ShowActivitySection({ showId, showName, timeZone }: ShowActivity
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="space-y-3 px-4">
-          {!isOnline && query.data === undefined ? (
+          {!isOnline && !hasFreshRead ? (
             <p role="status" className="text-sm text-muted-foreground">
               Show activity needs a connection. Reconnect, then open this section again.
             </p>

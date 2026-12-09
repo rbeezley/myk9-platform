@@ -1,10 +1,16 @@
 import { vi } from 'vitest';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { ShowActivitySection } from './ShowActivitySection';
 import { getShowActivity } from './api';
 import type { ShowActivityRow } from './types';
 
+const online = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/networkUtils', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/networkUtils')>()),
+  useOnlineStatus: () => online.value,
+}));
 vi.mock('./api', () => ({ getShowActivity: vi.fn() }));
 
 const rows: ShowActivityRow[] = [
@@ -23,6 +29,8 @@ const rows: ShowActivityRow[] = [
 
 describe('ShowActivitySection (MYK9-1948)', () => {
   beforeEach(() => {
+    online.value = true;
+    onlineManager.setOnline(true);
     vi.mocked(getShowActivity).mockReset();
     vi.mocked(getShowActivity).mockResolvedValue(rows);
   });
@@ -61,5 +69,41 @@ describe('ShowActivitySection (MYK9-1948)', () => {
     await user.click(screen.getByRole('button', { name: /Try again/ }));
     expect(await screen.findByTitle('Show activity')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Print/ })).toBeEnabled();
+  });
+
+  it('after a collapse, reopening offline shows the connection message and no printable frame, then only the new read', async () => {
+    const user = userEvent.setup();
+    const second: ShowActivityRow[] = [{ ...rows[0], detail: { organization: 'UKC' } }];
+    vi.mocked(getShowActivity).mockResolvedValueOnce(rows).mockResolvedValueOnce(second);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <ShowActivitySection showId="s1" showName="Winter Trial" timeZone="America/Chicago" />,
+      { queryClient }
+    );
+    const trigger = screen.getByRole('button', { name: /Show activity/ });
+    await user.click(trigger);
+    expect(await screen.findByTitle('Show activity')).toBeInTheDocument();
+    await user.click(trigger);
+
+    online.value = false;
+    onlineManager.setOnline(false);
+    rerender(
+      <ShowActivitySection showId="s1" showName="Winter Trial" timeZone="America/Chicago" />
+    );
+    await user.click(trigger);
+    expect(await screen.findByRole('status')).toHaveTextContent(/needs a connection/);
+    expect(screen.queryByTitle('Show activity')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Print/ })).not.toBeInTheDocument();
+
+    online.value = true;
+    onlineManager.setOnline(true);
+    rerender(
+      <ShowActivitySection showId="s1" showName="Winter Trial" timeZone="America/Chicago" />
+    );
+    const frame = (await screen.findByTitle('Show activity')) as HTMLIFrameElement;
+    const markup = frame.getAttribute('srcdoc') ?? '';
+    expect(markup).toContain('Results file sent to UKC');
+    expect(markup).not.toContain('Results file sent to AKC');
+    expect(getShowActivity).toHaveBeenCalledTimes(2);
   });
 });

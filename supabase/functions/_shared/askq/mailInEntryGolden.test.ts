@@ -43,7 +43,7 @@ describe('MYK9-2901 "How do I add a mail-in entry?" (secretary, guides source)',
         '2. Pick the dog (or create it).',
         '3. Choose classes.',
         '4. Record payment.',
-        '5. Choose the button that saves the entry: Submit entry, or Join waitlist if every class you picked is full. With a payment method chosen, its label can name the payment instead, such as Submit & pay.',
+        '5. Choose the button at the bottom that saves the entry. Its label names how the payment was recorded.',
         "6. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.",
       ].join('\n')
     );

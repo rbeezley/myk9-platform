@@ -194,7 +194,7 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 2. Pick the dog (or create it).
 3. Choose classes.
 4. Record payment.
-5. Choose the button that saves the entry: Submit entry, or Join waitlist if every class you picked is full. With a payment method chosen, its label can name the payment instead, such as Submit & pay.
+5. Choose the button at the bottom that saves the entry. Its label names how the payment was recorded.
 6. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
 
 The handler is the dog's owner. The only handler question is when one owner has two dogs in the same class: it names the two dogs and the class and asks who handles the second one. Type a name or choose **Decide at the show**. For a paper form that names a different handler, choose **Change handler…** on the entry afterwards (on **Entry Forms**, or the dog's row on **Show Desk**).

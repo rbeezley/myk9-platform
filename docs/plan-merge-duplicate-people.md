@@ -328,6 +328,17 @@ turning it on.
 5. **Late writes, then switch on.** The mapping trigger on the hot columns and the nightly check.
    Once phases 3 to 5 pass acceptance, turn the setting on.
 
+   _Built (MYK9-2887):_ trigger `a_00_map_merged_person` on `entries.handler_id`, `dogs.owner_id`
+   and `enrollments.handler_id` maps a merged id to the live record it ended up in (following
+   merges of merges); its name sorts first so the ownership and money guards see the kept record.
+   Undo switches it off for its own transaction (`myk9.person_merge_undo`), since undo puts rows
+   back on the merged record on purpose. `private.person_merge_late_write_check()` runs nightly
+   (pg_cron, 2:47 AM Central) over every moved or deduped person column (active roles only) and
+   keeps one open `operator_alerts` warning (source `person-merge-late-writes`, on /admin/health)
+   while any row still names a merged record; it resolves the alert once none do. The device side
+   needs no new code: the merge bumps each moved row's replication version, so a device that was
+   offline pulls the kept record on its next sync (asserted in the SQL test).
+
 ## Testing phase
 
 - **Table-map test (CI, phase 1):** every column that names a person is mapped; adding one without a

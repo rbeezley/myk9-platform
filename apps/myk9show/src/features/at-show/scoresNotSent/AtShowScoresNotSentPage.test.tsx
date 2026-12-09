@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUti
 import { RINGSIDE_RPC_FUNCTION } from '@/services/replication/ringsideEntryRpc';
 import { AtShowScoresNotSentPage } from './AtShowScoresNotSentPage';
 import { JudgeScoresNotSentPage } from './JudgeScoresNotSentPage';
+import { SidebarLayout } from '@/components/layout/SidebarLayout';
 
 const queue = vi.hoisted(() => ({
   mine: [] as string[],
@@ -473,6 +474,26 @@ describe('AtShowScoresNotSentPage', () => {
         'href',
         '/judge/dashboard'
       );
+    });
+
+    it('adds no second main landmark inside the app shell main (MYK9-2896)', async () => {
+      render(
+        <Routes>
+          <Route
+            path="/judge/scores-not-sent"
+            element={
+              <SidebarLayout sidebar={<nav aria-label="Sidebar" />}>
+                <JudgeScoresNotSentPage />
+              </SidebarLayout>
+            }
+          />
+        </Routes>,
+        { initialRoute: '/judge/scores-not-sent' }
+      );
+      expect(await screen.findByText('Every score on this phone is sent.')).toBeInTheDocument();
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+      expect(document.querySelectorAll('main main')).toHaveLength(0);
+      expect(screen.getByRole('link', { name: /My assignments/ })).toBeInTheDocument();
     });
 
     it('says every score on this phone is sent when the device holds none', async () => {

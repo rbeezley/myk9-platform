@@ -16097,6 +16097,12 @@ export type Database = {
         }
         Returns: Json
       }
+      person_live_id: {
+        Args: {
+          p_person_id: string
+        }
+        Returns: string
+      }
       promote_waitlist_entry: {
         Args: { p_deadline_hours?: number; p_waitlist_entry_id: string }
         Returns: string

@@ -45,6 +45,19 @@ async function updateEnrollmentPaymentDetails(
 }
 
 /**
+ * The enrollment that beat our insert. MYK9-2887: when the handler id is from before a person
+ * merge, the database mapped the insert onto the kept record, so the row that exists is under
+ * the kept record's id; look there when nothing is under the id we were given.
+ */
+async function findAfterUniqueViolation(showId: string, handlerId: string) {
+  const found = await getRegistrationByShowAndHandler(showId, handlerId);
+  if (found.error || found.data) return found;
+  const { data: liveId, error } = await supabase.rpc('person_live_id', { p_person_id: handlerId });
+  if (error || !liveId || liveId === handlerId) return found;
+  return getRegistrationByShowAndHandler(showId, liveId);
+}
+
+/**
  * Get or create the person's enrollment for a show. The DB trigger
  * auto-generates the confirmation number. Payment details, when given, are
  * written onto it (only the ones given). If a concurrent insert wins the
@@ -85,7 +98,7 @@ export const createShowRegistration = async (
     if (error) {
       // Concurrent insert race: return the existing registration
       if (error.code === POSTGRES_UNIQUE_VIOLATION) {
-        const existingAfterRace = await getRegistrationByShowAndHandler(showId, handlerId);
+        const existingAfterRace = await findAfterUniqueViolation(showId, handlerId);
         if (existingAfterRace.error || !existingAfterRace.data) {
           return existingAfterRace;
         }

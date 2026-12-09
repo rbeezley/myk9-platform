@@ -11,8 +11,9 @@
 --   M4 an id that was never merged is unchanged (a line naming K)
 --   M5 a wait-list row written straight to the table with M's id and no signed-in caller (the
 --      service role) lands on K, so no wait-list row keeps a merged id
---   M6 privacy (Codex round 1): an exhibitor who may not read K gets M back from the wait-list
---      write and from a submission's ownership error, never K's id
+--   M6 privacy (Codex rounds 1 and 3): an exhibitor who may not read K is refused on a wait-list
+--      write naming M, and on a submission naming M, by messages that never name K (a wait-list
+--      row never keeps M or shows K to them)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -222,13 +223,23 @@ SELECT set_config('request.jwt.claim.sub', pg_temp.id('017')::text, true);
 SELECT set_config('request.jwt.claims',
   jsonb_build_object('sub', pg_temp.id('017'), 'role', 'authenticated')::text, true);
 
-INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, handler_id, position, status)
-SELECT pg_temp.id('303'), ep.id, pg_temp.id('409'), pg_temp.id('013'), 2, 'waiting'
-FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('017');
+DO $$
+BEGIN
+  INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, handler_id, position, status)
+  SELECT pg_temp.id('303'), ep.id, pg_temp.id('409'), pg_temp.id('013'), 2, 'waiting'
+  FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('017');
+  RAISE EXCEPTION 'FAIL M6 the wait-list write should have been refused';
+EXCEPTION WHEN OTHERS THEN
+  IF SQLSTATE <> '22023' OR SQLERRM LIKE '%' || pg_temp.id('011')::text || '%'
+     OR SQLERRM LIKE '%' || pg_temp.id('013')::text || '%' THEN
+    RAISE EXCEPTION 'FAIL M6 got % (%)', SQLSTATE, SQLERRM;
+  END IF;
+  RAISE NOTICE 'PASS M6 a caller who cannot read the kept record is refused, naming neither record';
+END;
+$$;
 SELECT pg_temp.expect_eq(
-  (SELECT w.handler_id::text FROM public.waitlist_entries w
-    WHERE w.dog_id = pg_temp.id('409') AND w.class_id = pg_temp.id('303')),
-  pg_temp.id('013')::text, 'M6 a caller who cannot read the kept record keeps the id they sent on the wait-list row');
+  (SELECT count(*)::text FROM public.waitlist_entries w WHERE w.handler_id = pg_temp.id('013')),
+  '0', 'M6 the refused write left no wait-list row naming the merged record');
 
 DO $$
 BEGIN

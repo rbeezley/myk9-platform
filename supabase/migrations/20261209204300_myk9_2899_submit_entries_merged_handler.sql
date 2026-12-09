@@ -18,10 +18,11 @@
 --
 -- Privacy (Codex round 1 on PR 5069, the rule Richard chose for MYK9-2887): a caller learns where
 -- a merged id went only if they may already read that kept record (their own record, or show
--- staff: can_read_dog_directory). Otherwise the id is left as sent, so neither an error message
--- nor a wait-list row the caller can read names the kept record. Writes with no signed-in caller
--- (service role: cart fulfillment, the nightly jobs) are always mapped. An exhibitor who cannot
--- read the kept record is refused at the ownership check with the id they sent.
+-- staff: can_read_dog_directory). A wait-list write from a caller who may not is refused with a
+-- plain message that names neither record (round 3, Richard's choice: refuse stale ids), and the
+-- submission path leaves the id as sent, so the ownership check refuses it naming only the id the
+-- caller sent. Writes with no signed-in caller (service role: cart fulfillment, the nightly jobs)
+-- and writes by staff are always mapped to the kept record.
 --
 -- Needs MYK9-2887 (20261209011700): private.person_merge_resolve and public.person_live_id.
 -- Behavioral coverage (CI only): supabase/tests/myk9_2899_submit_entries_merged_handler_test.sql
@@ -32,8 +33,8 @@
 BEGIN;
 
 -- Like private.person_merge_map_late_write, but a signed-in caller who may not read the kept
--- record leaves the id as sent (the same visibility test as public.person_live_id; keep in step
--- with people_select). An undo in progress is left alone, as there.
+-- record is refused (the same visibility test as public.person_live_id; keep in step with
+-- people_select). An undo in progress is left alone, as there.
 CREATE FUNCTION private.person_merge_map_waitlist_handler()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -56,6 +57,12 @@ BEGIN
       AND (p.auth_user_id = (SELECT auth.uid()) OR (SELECT public.can_read_dog_directory()))
   ) THEN
     NEW.handler_id := v_kept;
+  ELSE
+    -- A signed-in caller who may not read the kept record holds a merged id: refuse the write
+    -- rather than store the retired id (a wait-list report would look up a removed person) or the
+    -- kept id (the caller can read their own row). The message names neither record.
+    RAISE EXCEPTION 'That handler is no longer available. Remove the handler and add it again.'
+      USING ERRCODE = '22023', HINT = 'handler_unavailable';
   END IF;
   RETURN NEW;
 END;

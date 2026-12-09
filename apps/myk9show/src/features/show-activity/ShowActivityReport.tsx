@@ -67,7 +67,11 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
         </p>
       )}
       {days.length === 0 ? (
-        <p className="report-empty-state">Nothing has been recorded for this show yet.</p>
+        <p className="report-empty-state">
+          {showActivity.data.length > 0
+            ? `No loaded activity matches "${filter.label}". Choose a different filter to see the rest.`
+            : 'Nothing has been recorded for this show yet.'}
+        </p>
       ) : (
         days.map(({ day, rows: dayRows }) => (
           <div key={day} className="catalog-trial-section">

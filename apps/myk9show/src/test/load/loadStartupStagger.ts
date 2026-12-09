@@ -33,12 +33,24 @@ const RETRY_BACKOFF_JITTER_MS = 20_000;
  */
 export const MIN_BARRIER_SLACK_AFTER_RETRY_MS = 4 * 60_000;
 
-/** The 16-shard stagger spans 3 min 45 s, well inside the 25-minute minimum delay. */
-export function startupStaggerMs(shardIndex: number): number {
+/**
+ * Slots are anchored to the barrier, not to when a runner happens to become ready.
+ * A per-runner sleep of `index * step` charged a late runner (slow allocation or
+ * production build) the whole stagger again on top of the time it had already
+ * lost, and could push an otherwise-ready shard past the barrier (review of
+ * PR 5067). Shard `n` signs in at `startAt - 15 min + n * step`; a runner already
+ * past its slot goes immediately. Setup is ready ~22 min before the barrier on the
+ * 25-minute window, so slots start after readiness and leave >= 11 min of slack.
+ */
+export const STARTUP_SLOT_ORIGIN_BEFORE_BARRIER_MS = 15 * 60_000;
+
+export function startupSlotDelayMs(shardIndex: number, startAtMs: number, nowMs: number): number {
   if (!Number.isInteger(shardIndex) || shardIndex < 0) {
     throw new Error('Shard index must be a non-negative integer.');
   }
-  return shardIndex * STARTUP_STAGGER_STEP_MS;
+  const slotAtMs =
+    startAtMs - STARTUP_SLOT_ORIGIN_BEFORE_BARRIER_MS + shardIndex * STARTUP_STAGGER_STEP_MS;
+  return Math.max(0, slotAtMs - nowMs);
 }
 
 const TRANSIENT_SETUP_FAILURE_PATTERNS: readonly RegExp[] = [
@@ -48,6 +60,8 @@ const TRANSIENT_SETUP_FAILURE_PATTERNS: readonly RegExp[] = [
   /PGRST00[03]/,
   // GoTrue/PostgREST gateway or server errors, as the sign-in diagnostics word them.
   /returned 50[0234]\b/,
+  // The same failures worded by supabase-js, with the status the harness now keeps.
+  /\(HTTP 50[0234]\)|\bHTTP 50[0234]\b|bad gateway|gateway time-?out/i,
   /\[auth-never-returned\]/,
   // supabase-js surfaces a gateway failure as a bare status or a fetch failure.
   /\b50[0234]\b.*(gateway|service unavailable|timeout)/i,
@@ -60,7 +74,12 @@ const TRANSIENT_SETUP_FAILURE_PATTERNS: readonly RegExp[] = [
  */
 export function isTransientSetupFailure(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  if (/returned 4\d\d\b/.test(message) || /\[rejected\]/.test(message)) return false;
+  if (
+    /returned 4\d\d\b/.test(message) ||
+    /\(HTTP 4\d\d\)/.test(message) ||
+    /\[rejected\]/.test(message)
+  )
+    return false;
   return TRANSIENT_SETUP_FAILURE_PATTERNS.some(pattern => pattern.test(message));
 }
 

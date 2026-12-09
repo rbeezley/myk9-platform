@@ -415,14 +415,18 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
     if (!response.ok) throw new ResourceSampleError('http', response.status);
     const text = await response.text();
     try {
+      const counters = parsePrometheusResourceCounters(text);
       logMetricsAttempt('ok', startedAt);
-      return parsePrometheusResourceCounters(text);
+      return counters;
     } catch {
+      logMetricsAttempt('invalid-counters', startedAt);
       throw new ResourceSampleError('invalid-counters');
     }
   } catch (error) {
     if (error instanceof ResourceSampleError) {
-      logMetricsAttempt(`${error.kind}${error.status ? ` ${error.status}` : ''}`, startedAt);
+      if (error.kind !== 'invalid-counters') {
+        logMetricsAttempt(`${error.kind}${error.status ? ` ${error.status}` : ''}`, startedAt);
+      }
       throw error;
     }
     logMetricsAttempt(error instanceof Error ? error.name : 'unknown', startedAt);

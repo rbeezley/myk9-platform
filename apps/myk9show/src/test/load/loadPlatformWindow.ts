@@ -1,7 +1,12 @@
 // The sampler takes its baseline before load starts so the first statement
 // snapshot excludes rehearsal traffic, and keeps sampling past the scenario so
 // the closing snapshot covers work still draining.
-export const PLATFORM_BASELINE_LEAD_MS = 15_000;
+//
+// 90 s, not 15 s: the baseline is the statement snapshot plus one Metrics API read
+// with its retry (2 x 25 s) and the scheduled-write snapshot. At 15 s a response
+// that was merely slow (20 s) finished after the barrier and discarded the whole
+// platform artifact (review of PR 5067).
+export const PLATFORM_BASELINE_LEAD_MS = 90_000;
 // Each session's teardown can still be hitting the database for
 // QUEUE_DRAIN_TIMEOUT_MS (90s) plus three queue probes at QUEUE_PROBE_DEADLINE_MS
 // (20s each): one before the drain, one the drain itself may start just under its

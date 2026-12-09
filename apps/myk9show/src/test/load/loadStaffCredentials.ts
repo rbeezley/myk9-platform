@@ -135,13 +135,21 @@ export async function authenticateAndResolveScope(
     password: credential.password,
   });
   if (error || !data.session) {
-    throw new Error(`Could not sign in ${credential.email}: ${error?.message ?? 'no session'}`);
+    const status =
+      error && 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+    throw new Error(
+      `Could not sign in ${credential.email}: ${error?.message ?? 'no session'}${status ? ` (HTTP ${status})` : ''}`
+    );
   }
 
-  const { data: shows, error: rpcError } = await client.rpc('manageable_show_ids');
+  const {
+    data: shows,
+    error: rpcError,
+    status: rpcStatus,
+  } = await client.rpc('manageable_show_ids');
   if (rpcError) {
     throw new Error(
-      `Could not resolve manageable shows for ${credential.email}: ${rpcError.message}`
+      `Could not resolve manageable shows for ${credential.email}: ${rpcError.message} (HTTP ${rpcStatus})`
     );
   }
 

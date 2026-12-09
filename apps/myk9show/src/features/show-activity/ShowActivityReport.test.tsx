@@ -47,6 +47,17 @@ describe('ShowActivityReport (MYK9-1948)', () => {
 
   it('applies the kind filter', () => {
     render(<ShowActivityReport {...baseProps} filter="money" />);
+    expect(screen.getByText(/No loaded activity matches/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing has been recorded/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the show-level empty copy when there is no activity at all', () => {
+    render(
+      <ShowActivityReport
+        {...baseProps}
+        showActivity={{ data: [], isError: false, timeZone: 'UTC' }}
+      />
+    );
     expect(screen.getByText(/Nothing has been recorded/)).toBeInTheDocument();
   });
 

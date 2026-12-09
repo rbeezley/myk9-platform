@@ -52,7 +52,7 @@ describe('AskQPanel', () => {
       vi.stubGlobal(
         'matchMedia',
         vi.fn().mockImplementation((query: string) => ({
-          matches: query === '(min-width: 1024px)',
+          matches: query === '(min-width: 1280px)',
           media: query,
           addEventListener: vi.fn(),
           removeEventListener: vi.fn(),
@@ -76,6 +76,21 @@ describe('AskQPanel', () => {
       expect(useAskQPanelStore.getState().isOpen).toBe(true);
 
       await view.user.click(screen.getByRole('button', { name: 'Close panel' }));
+      expect(useAskQPanelStore.getState().isOpen).toBe(false);
+    });
+
+    it('stays a slide-out for the ringside instance', () => {
+      act(() => useAskQPanelStore.getState().open());
+      render(<AskQPanel portal />);
+      expect(screen.queryByTestId('docked-panel')).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('closes the store when the docked instance goes away, so nothing pops open later', () => {
+      act(() => useAskQPanelStore.getState().open());
+      const view = render(<AskQPanel />);
+      expect(screen.getByTestId('docked-panel')).toBeInTheDocument();
+      view.unmount();
       expect(useAskQPanelStore.getState().isOpen).toBe(false);
     });
   });

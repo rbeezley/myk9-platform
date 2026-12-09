@@ -18,7 +18,7 @@ export function ScoreSubmitErrorBanner({
     <div
       role="alert"
       aria-live="assertive"
-      className="fixed top-0 left-0 right-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] z-50 flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-center text-sm font-medium text-destructive-foreground"
+      className="fixed top-0 left-0 right-0 z-50 flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-center text-sm font-medium text-destructive-foreground"
     >
       <AlertCircle className="h-4 w-4 shrink-0" />
       <span>{message}</span>

@@ -1,7 +1,12 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DockedPanel, DOCKED_PANEL_ROOT_CLASS } from './DockedPanel';
-import { lockBodyScroll, popOpenOverlay, pushOpenOverlay } from '@/lib/overlayStack';
+import {
+  lockBodyScroll,
+  popOpenOverlay,
+  pushOpenOverlay,
+  releaseBodyScrollIfNoOverlays,
+} from '@/lib/overlayStack';
 
 function Page({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -95,6 +100,9 @@ describe('DockedPanel', () => {
     });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    act(() => popOpenOverlay(dialogId));
+    act(() => {
+      popOpenOverlay(dialogId);
+      releaseBodyScrollIfNoOverlays();
+    });
   });
 });

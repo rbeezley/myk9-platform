@@ -953,3 +953,6 @@ html[data-accent='heather'].theme-dark {
 html.has-docked-panel body {
   padding-right: var(--docked-panel-width);
 }
+html.has-docked-panel [data-sonner-toaster] {
+  --offset-right: calc(var(--docked-panel-width) + 1rem) !important;
+}

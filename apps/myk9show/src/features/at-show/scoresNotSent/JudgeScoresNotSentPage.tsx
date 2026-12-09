@@ -11,7 +11,7 @@ import { ALL_SHOWS } from './useScoresNotSent';
 
 export function JudgeScoresNotSentPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-4">
+    <div className="mx-auto max-w-2xl px-4 py-4">
       <Button asChild variant="ghost" size="touch" className="mb-2 -ml-2">
         <Link to="/judge/dashboard">
           <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
@@ -19,7 +19,7 @@ export function JudgeScoresNotSentPage() {
         </Link>
       </Button>
       <ScoresNotSentList scope={ALL_SHOWS} />
-    </main>
+    </div>
   );
 }
 

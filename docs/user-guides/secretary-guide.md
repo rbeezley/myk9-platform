@@ -199,9 +199,7 @@ The handler is the dog's owner. The only handler question is when one owner has 
 
 The same flow enters your own dog: search for it like any other.
 
-A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**.
-
-If the class is full, the dog may go on its waitlist instead, and one class can place while another waitlists. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
+A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**. If the class is full, the dog may go on its waitlist instead, and one class can place while another waitlists. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
 
 > This works **after entries close** — you're the trial secretary, so the deadline doesn't block you.
 

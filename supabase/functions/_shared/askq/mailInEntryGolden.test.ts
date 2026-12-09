@@ -50,6 +50,6 @@ describe('MYK9-2901 "How do I add a mail-in entry?" (secretary, guides source)',
   });
 
   it('tells the model to lead with the answering block, not neighbouring sections', () => {
-    expect(systemPrompt).toContain('Lead with the single block that answers the question');
+    expect(systemPrompt).toContain('Lead with the block that answers the question');
   });
 });

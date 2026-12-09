@@ -6,7 +6,8 @@
 --   2. After merging M into K, the merge's own changes bumped the replication version of the
 --      moved dog and entry, so a device that was offline pulls them on its next sync.
 --   3. A late write that still names M (a device's queued new dog, a new day-of entry, a new
---      enrollment, an edit that sets an entry's handler) lands on K.
+--      enrollment, an edit that sets an entry's handler) lands on K. A second enrollment naming
+--      M collides with K's, and person_live_id (signed-in callers only) says where M went.
 --   4. After K is merged on into P, a late write naming M lands on P (merges of merges).
 --   5. Undo still puts rows back on M (the mapping steps aside during an undo), and once undone
 --      a write naming M stays on M.
@@ -225,6 +226,29 @@ BEGIN
     RAISE EXCEPTION 'FAIL a late enrollment naming the merged handler did not land on the kept record';
   END IF;
   RAISE NOTICE 'PASS late writes naming the merged record land on the kept record';
+END;
+$$;
+
+-- The kept record now has an enrollment for the show. A second late enrollment naming M maps
+-- onto K and collides; the client then asks where M went (person_live_id) to find K's row.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.enrollments (show_id, handler_id)
+    VALUES ('00000000-0000-0000-0000-000002887002', '00000000-0000-0000-0000-000002887012');
+    RAISE EXCEPTION 'FAIL a second enrollment for the kept record did not collide';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+  IF has_function_privilege('anon', 'public.person_live_id(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.person_live_id(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL person_live_id must be for signed-in callers only';
+  END IF;
+  IF public.person_live_id('00000000-0000-0000-0000-000002887012') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011'
+     OR public.person_live_id('00000000-0000-0000-0000-000002887011') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011' THEN
+    RAISE EXCEPTION 'FAIL person_live_id does not map the merged id to the kept one';
+  END IF;
+  RAISE NOTICE 'PASS a colliding late enrollment can be found under the kept record';
 END;
 $$;
 

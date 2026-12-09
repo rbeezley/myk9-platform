@@ -4,12 +4,14 @@ import { createShowRegistration } from './reads';
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
+  rpc: vi.fn(),
   logQuery: vi.fn(),
 }));
 
 vi.mock('../supabaseClient', () => ({
   supabase: {
     from: mocks.from,
+    rpc: mocks.rpc,
   },
   logQuery: mocks.logQuery,
   createDatabaseError,
@@ -206,5 +208,44 @@ describe('createShowRegistration', () => {
     expect(result.error).toBeNull();
     expect(result.data?.id).toBe('enrollment-existing');
     expect(mocks.from).toHaveBeenCalledTimes(1);
+  });
+
+  // MYK9-2887: a cached handler id from before a person merge. The database maps the insert
+  // onto the kept record, which already has an enrollment for this show.
+  it('finds the kept record’s enrollment when a merged handler id collides', async () => {
+    const lookupMerged = makeNewEnrollmentQuery();
+    lookupMerged.single.mockResolvedValue({
+      data: null,
+      error: { code: '23505', message: 'duplicate key' },
+    });
+    const retryMerged = makeNewEnrollmentQuery();
+    const lookupKept = makeExistingEnrollmentQuery();
+    mocks.from
+      .mockReturnValueOnce(lookupMerged)
+      .mockReturnValueOnce(lookupMerged)
+      .mockReturnValueOnce(retryMerged)
+      .mockReturnValueOnce(lookupKept);
+    mocks.rpc.mockResolvedValue({ data: 'handler-kept', error: null });
+
+    const result = await createShowRegistration('show-1', 'handler-merged');
+
+    expect(mocks.rpc).toHaveBeenCalledWith('person_live_id', { p_person_id: 'handler-merged' });
+    expect(lookupKept.eq).toHaveBeenCalledWith('handler_id', 'handler-kept');
+    expect(result.error).toBeNull();
+    expect(result.data?.id).toBe('enrollment-existing');
+  });
+
+  it('does not ask for a live id when the ordinary race finds the row', async () => {
+    const lookup = makeNewEnrollmentQuery();
+    lookup.single.mockResolvedValue({ data: null, error: { code: '23505', message: 'dup' } });
+    mocks.from
+      .mockReturnValueOnce(lookup)
+      .mockReturnValueOnce(lookup)
+      .mockReturnValueOnce(makeExistingEnrollmentQuery());
+
+    const result = await createShowRegistration('show-1', 'handler-1');
+
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(result.data?.id).toBe('enrollment-existing');
   });
 });

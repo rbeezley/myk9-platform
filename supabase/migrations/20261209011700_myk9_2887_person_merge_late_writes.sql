@@ -9,6 +9,8 @@
 --      Its name sorts first, so the ownership and money guards that follow see the kept record.
 --      An undo in progress (set_config myk9.person_merge_undo, set below) is left alone: undo
 --      puts rows back on the merged record on purpose.
+--      public.person_live_id() lets a signed-in client resolve a cached id the same way, so the
+--      registration path can find the kept record's enrollment after a mapped insert collides.
 --   2. private.person_merge_late_write_check(): nightly (pg_cron, 08:47 UTC = 2:47 AM Central).
 --      Counts rows in every column the merge moves or dedupes that still name a merged record,
 --      and raises one operator_alerts row (source 'person-merge-late-writes', shown on
@@ -20,7 +22,7 @@
 -- before the merge row is locked and back on before it returns.
 --
 -- Behavioral coverage (CI only): supabase/tests/myk9_2887_person_merge_late_writes_test.sql
--- Rollback: drop the three triggers and both functions, unschedule 'person-merge-late-writes',
+-- Rollback: drop the three triggers and the four functions, unschedule 'person-merge-late-writes',
 -- and re-create person_merge_undo from 20261208231900.
 
 BEGIN;
@@ -49,6 +51,24 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION private.person_merge_resolve(uuid) FROM PUBLIC, anon, authenticated;
+
+-- For a signed-in client holding a person id from before a merge (a cached record): the id of
+-- the live record it now stands for, or the same id. The registration path uses it when its
+-- insert was mapped onto the kept record and hit the kept record's existing enrollment, so it
+-- can find that enrollment (createShowRegistration). It tells the caller only where an id they
+-- already hold was merged to, which the mapped insert itself would return.
+CREATE FUNCTION public.person_live_id(p_person_id uuid)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT private.person_merge_resolve(p_person_id)
+$$;
+
+REVOKE ALL ON FUNCTION public.person_live_id(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.person_live_id(uuid) TO authenticated, service_role;
 
 -- TG_ARGV[0] names the person column. SECURITY DEFINER so a device's write (authenticated) can
 -- read merged_into_id on a soft-deleted person it may not see.

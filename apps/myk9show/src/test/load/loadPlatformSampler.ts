@@ -23,13 +23,6 @@ class ResourceSampleError extends Error {
   }
 }
 
-/**
- * Two attempts (`readResourceCountersWithRetry`) must fit inside the 60 s sampling
- * interval, or `sampleResources` skips the next tick. 25 s was 15 s until run
- * 48369516674; raised because 12 of 14 attempts timed out at 15 s and nothing
- * shows yet whether the endpoint is slow or dead under load.
- */
-const METRICS_API_TIMEOUT_MS = 25_000;
 const execFileAsync = promisify(execFile);
 const STATEMENT_SNAPSHOT_SQL = `
 SELECT queryid::text, calls, rows, total_exec_time
@@ -409,7 +402,7 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
       `https://${projectRef}.supabase.co/customer/v1/privileged/metrics`,
       {
         headers: { Authorization: `Basic ${authorization}` },
-        signal: AbortSignal.timeout(METRICS_API_TIMEOUT_MS),
+        signal: AbortSignal.timeout(15_000),
       }
     );
     if (!response.ok) throw new ResourceSampleError('http', response.status);

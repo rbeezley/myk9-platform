@@ -43,10 +43,14 @@ describe('MYK9-2901 "How do I add a mail-in entry?" (secretary, guides source)',
         '2. Pick the dog (or create it).',
         '3. Choose classes.',
         '4. Record payment.',
+        '5. Choose the button that saves the entry: Submit entry, or Join waitlist if every class you picked is full. With a payment method chosen, its label can name the payment instead, such as Submit & pay.',
+        "6. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.",
       ].join('\n')
     );
     expect(parsed.answerText).not.toContain('Add Person');
     expect(parsed.answerText).not.toContain('registration number');
+    expect(parsed.answerText).not.toContain('waitlist instead');
+    expect(parsed.answerText).not.toContain('waitlist instead');
   });
 
   it('tells the model to lead with the answering block, not neighbouring sections', () => {

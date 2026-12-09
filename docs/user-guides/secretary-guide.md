@@ -194,12 +194,14 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 2. Pick the dog (or create it).
 3. Choose classes.
 4. Record payment.
+5. Choose the button that saves the entry: Submit entry, or Join waitlist if every class you picked is full. With a payment method chosen, its label can name the payment instead, such as Submit & pay.
+6. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
 
 The handler is the dog's owner. The only handler question is when one owner has two dogs in the same class: it names the two dogs and the class and asks who handles the second one. Type a name or choose **Decide at the show**. For a paper form that names a different handler, choose **Change handler…** on the entry afterwards (on **Entry Forms**, or the dog's row on **Show Desk**).
 
 The same flow enters your own dog: search for it like any other.
 
-A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**. If the class is full, the dog may go on its waitlist instead, and one class can place while another waitlists. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
+A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**. If the class is full, the dog may go on its waitlist instead, and one class can place while another waitlists.
 
 > This works **after entries close** — you're the trial secretary, so the deadline doesn't block you.
 

@@ -9,24 +9,64 @@
 --   * a full class's capacity decision wrote the stale id to waitlist_entries, which had no
 --     mapping trigger.
 -- Two changes:
---   1. submit_show_entries reads each line's handler_id through private.person_merge_resolve
---      before any check. Re-created from 20261204031700_myk9_2753_waitlist_handler_name.sql
---      (the latest definition); the only change is that one assignment.
---   2. waitlist_entries.handler_id gets the same mapping trigger as entries/dogs/enrollments, so
---      no wait-list row keeps a merged id whichever function writes it (add_to_waitlist and
---      evaluate_entry_capacity take a handler id from the caller too).
+--   1. submit_show_entries reads each line's handler_id through public.person_live_id before any
+--      check. Re-created from 20261204031700_myk9_2753_waitlist_handler_name.sql (the latest
+--      definition); the only change is that one assignment.
+--   2. waitlist_entries.handler_id gets a mapping trigger, so no wait-list row keeps a merged id
+--      whichever function writes it (add_to_waitlist and evaluate_entry_capacity take a handler
+--      id from the caller too).
 --
--- Needs MYK9-2887 (20261209011700): private.person_merge_resolve and the mapping trigger function.
+-- Privacy (Codex round 1 on PR 5069, the rule Richard chose for MYK9-2887): a caller learns where
+-- a merged id went only if they may already read that kept record (their own record, or show
+-- staff: can_read_dog_directory). Otherwise the id is left as sent, so neither an error message
+-- nor a wait-list row the caller can read names the kept record. Writes with no signed-in caller
+-- (service role: cart fulfillment, the nightly jobs) are always mapped. An exhibitor who cannot
+-- read the kept record is refused at the ownership check with the id they sent.
+--
+-- Needs MYK9-2887 (20261209011700): private.person_merge_resolve and public.person_live_id.
 -- Behavioral coverage (CI only): supabase/tests/myk9_2899_submit_entries_merged_handler_test.sql
--- Rollback: drop trigger a_00_map_merged_person on public.waitlist_entries and re-create
+-- Rollback: drop trigger a_00_map_merged_person on public.waitlist_entries, drop
+-- private.person_merge_map_waitlist_handler, and re-create
 -- submit_show_entries from 20261204031700.
 
 BEGIN;
 
+-- Like private.person_merge_map_late_write, but a signed-in caller who may not read the kept
+-- record leaves the id as sent (the same visibility test as public.person_live_id; keep in step
+-- with people_select). An undo in progress is left alone, as there.
+CREATE FUNCTION private.person_merge_map_waitlist_handler()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_kept uuid;
+BEGIN
+  IF coalesce(pg_catalog.current_setting('myk9.person_merge_undo', true), '') = 'on' THEN
+    RETURN NEW;
+  END IF;
+  v_kept := private.person_merge_resolve(NEW.handler_id);
+  IF v_kept IS NULL OR v_kept = NEW.handler_id THEN
+    RETURN NEW;
+  END IF;
+  IF (SELECT auth.uid()) IS NULL OR EXISTS (
+    SELECT 1 FROM public.people p
+    WHERE p.id = v_kept AND p.deleted_at IS NULL
+      AND (p.auth_user_id = (SELECT auth.uid()) OR (SELECT public.can_read_dog_directory()))
+  ) THEN
+    NEW.handler_id := v_kept;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_map_waitlist_handler() FROM PUBLIC, anon, authenticated;
+
 CREATE TRIGGER a_00_map_merged_person
   BEFORE INSERT OR UPDATE OF handler_id ON public.waitlist_entries
   FOR EACH ROW WHEN (NEW.handler_id IS NOT NULL)
-  EXECUTE FUNCTION private.person_merge_map_late_write('handler_id');
+  EXECUTE FUNCTION private.person_merge_map_waitlist_handler();
 
 CREATE OR REPLACE FUNCTION public.submit_show_entries(p_show_id uuid, p_registration_id uuid, p_entries jsonb, p_submission_id uuid, p_payment_method text, p_payment jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb
@@ -311,9 +351,10 @@ BEGIN
     v_handler_name := v_entry->>'handler_name';
     -- MYK9-2899: a cart or device that still holds a merged person's id as the handler is read
     -- as the record that person was merged into, BEFORE the handler, ownership and capacity
-    -- checks below (and so before a waitlist row is written). private.person_merge_resolve gives
-    -- an id that was never merged back unchanged.
-    v_handler_person_id := private.person_merge_resolve(NULLIF(v_entry->>'handler_id', '')::uuid);
+    -- checks below (and so before a waitlist row is written). public.person_live_id gives an id
+    -- that was never merged back unchanged, and also leaves it unchanged for a caller who may not
+    -- read the kept record, so no error message below names a record the caller cannot see.
+    v_handler_person_id := public.person_live_id(NULLIF(v_entry->>'handler_id', '')::uuid);
     v_client_cents := (v_entry->>'client_fee_cents')::int;
     -- MYK9-878: optional, default false, so older clients behave as before.
     -- Only a show secretary / site admin may set it (private.price_entry_fee

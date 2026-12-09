@@ -9,8 +9,10 @@
 --   M3 a site admin submitting a line naming M for a full class (no ownership check for staff):
 --      the wait-list row names K, not M
 --   M4 an id that was never merged is unchanged (a line naming K)
---   M5 a wait-list row written straight to the table with M's id (the add_to_waitlist path)
---      lands on K, so no wait-list row keeps a merged id
+--   M5 a wait-list row written straight to the table with M's id and no signed-in caller (the
+--      service role) lands on K, so no wait-list row keeps a merged id
+--   M6 privacy (Codex round 1): an exhibitor who may not read K gets M back from the wait-list
+--      write and from a submission's ownership error, never K's id
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -41,6 +43,7 @@ UPDATE public.clubs SET is_demo = true WHERE id = pg_temp.id('021');
 
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES (pg_temp.id('011'), 'Kim', 'Kept2899', 'myk9-2899-kept@example.test'),
+       (pg_temp.id('016'), 'Other', 'Exhibitor2899', 'myk9-2899-other@example.test'),
        (pg_temp.id('014'), 'Ada', 'Admin2899', 'myk9-2899-admin@example.test');
 
 INSERT INTO auth.users (
@@ -56,7 +59,7 @@ VALUES (pg_temp.id('012'), '00000000-0000-0000-0000-000000000000', 'authenticate
 DO $$
 BEGIN
   IF (SELECT count(*) FROM public.people
-       WHERE id IN (pg_temp.id('011'), pg_temp.id('014')) AND auth_user_id IS NOT NULL) <> 2 THEN
+       WHERE id IN (pg_temp.id('011'), pg_temp.id('014'), pg_temp.id('016')) AND auth_user_id IS NOT NULL) <> 3 THEN
     RAISE EXCEPTION 'FIXTURE handle_new_user did not adopt the seeded people by email';
   END IF;
 END;
@@ -102,8 +105,6 @@ VALUES
   (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, true),
   (pg_temp.id('304'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30, 1, true);
 
-INSERT INTO public.people (id, first_name, last_name, email)
-VALUES (pg_temp.id('016'), 'Other', 'Exhibitor2899', 'myk9-2899-other@example.test');
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-2899 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
@@ -125,7 +126,8 @@ SELECT pg_temp.id('5' || right(c, 2)), pg_temp.id('101'), pg_temp.id('201'), pg_
 FROM unnest(ARRAY['302', '303', '304']) AS c;
 
 INSERT INTO public.enrollments (id, show_id, handler_id)
-VALUES (pg_temp.id('801'), pg_temp.id('101'), pg_temp.id('011'));
+VALUES (pg_temp.id('801'), pg_temp.id('101'), pg_temp.id('011')),
+       (pg_temp.id('802'), pg_temp.id('101'), pg_temp.id('016'));
 
 -- ---------------------------------------------------------------------------
 -- M1, M2, M4: the exhibitor (K's sign-in) submits lines that name M, then K
@@ -206,5 +208,44 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.waitlist_entries w WHERE w.handler_id = pg_temp.id('013')),
   '0', 'M5 no wait-list row names the merged record');
+
+-- ---------------------------------------------------------------------------
+-- M6: the other exhibitor (016, sign-in 017) cannot read K
+-- ---------------------------------------------------------------------------
+INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+SELECT pg_temp.id('016'), pg_temp.id('017')
+WHERE NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles WHERE auth_user_id = pg_temp.id('017'));
+
+SELECT set_config('request.jwt.claim.sub', pg_temp.id('017')::text, true);
+SELECT set_config('request.jwt.claims',
+  jsonb_build_object('sub', pg_temp.id('017'), 'role', 'authenticated')::text, true);
+
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, handler_id, position, status)
+SELECT pg_temp.id('303'), ep.id, pg_temp.id('409'), pg_temp.id('013'), 2, 'waiting'
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('017');
+SELECT pg_temp.expect_eq(
+  (SELECT w.handler_id::text FROM public.waitlist_entries w
+    WHERE w.dog_id = pg_temp.id('409') AND w.class_id = pg_temp.id('303')),
+  pg_temp.id('013')::text, 'M6 a caller who cannot read the kept record keeps the id they sent on the wait-list row');
+
+DO $$
+BEGIN
+  PERFORM public.submit_show_entries(
+    pg_temp.id('101'), pg_temp.id('802'),
+    jsonb_build_array(jsonb_build_object('dog_id', pg_temp.id('409'), 'class_id', pg_temp.id('301'),
+                                         'handler_id', pg_temp.id('013'))),
+    pg_temp.id('904'), 'check');
+  RAISE EXCEPTION 'FAIL M6 the submission should have been refused';
+EXCEPTION WHEN OTHERS THEN
+  IF SQLSTATE <> '42501' OR SQLERRM LIKE '%' || pg_temp.id('011')::text || '%'
+     OR SQLERRM NOT LIKE '%' || pg_temp.id('013')::text || '%' THEN
+    RAISE EXCEPTION 'FAIL M6 got % (%)', SQLSTATE, SQLERRM;
+  END IF;
+  RAISE NOTICE 'PASS M6 the ownership error names the id sent, not the kept record';
+END;
+$$;
+
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '', true);
 
 ROLLBACK;

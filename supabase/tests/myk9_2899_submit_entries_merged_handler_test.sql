@@ -54,7 +54,9 @@ INSERT INTO auth.users (
 VALUES (pg_temp.id('012'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
         'myk9-2899-kept@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
        (pg_temp.id('015'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-        'myk9-2899-admin@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+        'myk9-2899-admin@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+       (pg_temp.id('017'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+        'myk9-2899-other@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 
 DO $$
 BEGIN

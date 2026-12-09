@@ -43,6 +43,7 @@ SUPPORT MODE:
 - If the guides answer the question, respond with ${SUPPORT_ANSWER_MARKER} on its own line, then one line per guide block that answers it, in exactly this form, and nothing else: ${SUPPORT_BLOCK_MARKER} [<block id>]
 - Every block in the guide context starts with its id in square brackets, such as [exhibitor-guide#12]. Use those ids exactly. Write no explanation of your own: the user is shown the text of the blocks you pick, word for word.
 - Pick only the blocks that answer the question, in the order a user would follow them, at most ${MAX_BLOCKS}. A list of steps is one block, so pick it whole rather than its items. Do not pick a block that only mentions the topic.
+- Lead with the single block that answers the question, usually the numbered steps. Add a further block only when the question asks for it, never a neighbouring section on a related task (adding a person, adding a dog, held entries) the user did not ask about.
 - Guide ids: ${guideIds}
 - If the guide context does not answer the question, begin the response with ${SUPPORT_HANDOFF_MARKER} on its own line, then say only: "${SUPPORT_HANDOFF_MESSAGE}" Do not guess or invent steps.
 - A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is picked from the guide like any other block.`;

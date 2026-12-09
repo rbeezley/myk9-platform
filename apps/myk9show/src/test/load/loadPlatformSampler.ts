@@ -376,6 +376,17 @@ function isRetryableHttpStatus(status: number | undefined): boolean {
   return status === 408 || status === 429 || (status !== undefined && status >= 500);
 }
 
+/**
+ * Run 48369516674 lost 12 of 14 Metrics API samples to timeouts with no record of
+ * how long any attempt took, so "slow", "starved" and "blocked" were
+ * indistinguishable. One log line per attempt (to the platform job log, not the
+ * artifact) makes the next run answer it: compare with the 2 s connection probes,
+ * which answered 100% of the time over the same window.
+ */
+function logMetricsAttempt(outcome: string, startedAt: number): void {
+  console.warn(`[platform-sampler] metrics api ${outcome} after ${Date.now() - startedAt} ms`);
+}
+
 async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCounters> {
   const projectRef = env.LOAD_TEST_SUPABASE_PROJECT_REF;
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
@@ -385,6 +396,7 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
   if (!serviceKey) throw new Error('Missing Supabase Metrics API credential.');
 
   const authorization = Buffer.from(`username:${serviceKey}`).toString('base64');
+  const startedAt = Date.now();
   try {
     const response = await fetch(
       `https://${projectRef}.supabase.co/customer/v1/privileged/metrics`,
@@ -396,12 +408,21 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
     if (!response.ok) throw new ResourceSampleError('http', response.status);
     const text = await response.text();
     try {
-      return parsePrometheusResourceCounters(text);
+      const counters = parsePrometheusResourceCounters(text);
+      logMetricsAttempt('ok', startedAt);
+      return counters;
     } catch {
+      logMetricsAttempt('invalid-counters', startedAt);
       throw new ResourceSampleError('invalid-counters');
     }
   } catch (error) {
-    if (error instanceof ResourceSampleError) throw error;
+    if (error instanceof ResourceSampleError) {
+      if (error.kind !== 'invalid-counters') {
+        logMetricsAttempt(`${error.kind}${error.status ? ` ${error.status}` : ''}`, startedAt);
+      }
+      throw error;
+    }
+    logMetricsAttempt(error instanceof Error ? error.name : 'unknown', startedAt);
     throw new ResourceSampleError(
       error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)
         ? 'timeout'

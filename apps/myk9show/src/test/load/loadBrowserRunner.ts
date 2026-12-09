@@ -35,6 +35,7 @@ import { startLoadPlatformSampler, type LoadPlatformSampler } from './loadPlatfo
 import { countPersistedScores } from './loadPersistence';
 import type { LoadScenario } from './loadScenario';
 import { LoadSessionLifecycle } from './loadSessionLifecycle';
+import { runSetupWithBoundedRetry, startupSlotDelayMs } from './loadStartupStagger';
 import { scheduledStartDelayMs, selectShardAssignments, type LoadShard } from './loadShard';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
 import type { ResolvedLoadTarget } from './loadTarget';
@@ -144,21 +145,45 @@ export async function runBrowserLoad(
     assertStaffCredentialsComplete(staff);
     const supabaseUrl = requiredEnv('VITE_SUPABASE_URL');
     const anonKey = requiredEnv('VITE_SUPABASE_ANON_KEY');
-    const staffAuth = await Promise.all(
-      staff.credentials.map(credential =>
-        authenticateAndResolveScope(supabaseUrl, anonKey, credential)
-      )
-    );
+    // Sixteen shards starting this block together signed ~110 grants into the two
+    // shared accounts at once and lost five shards before the barrier (run
+    // 48369516674). Stagger by shard, sign in one credential at a time, and retry
+    // a transient failure while the barrier still leaves slack. Nothing here is
+    // measured: the timed window opens at the barrier.
+    if (options.shard) {
+      await delay(startupSlotDelayMs(options.shard.index, options.shard.startAtMs, Date.now()));
+    }
+    // Each step carries its own retry budget, so a late failure replays only
+    // itself instead of every earlier grant on the shared accounts.
+    const step = <T>(label: string, run: () => Promise<T>): Promise<T> =>
+      options.shard
+        ? runSetupWithBoundedRetry(`shard ${options.shard.index} ${label}`, run, {
+            startAtMs: options.shard.startAtMs,
+          })
+        : run();
+    const staffAuth: Awaited<ReturnType<typeof authenticateAndResolveScope>>[] = [];
+    for (const credential of staff.credentials) {
+      staffAuth.push(
+        await step(`staff sign-in ${credential.showIndex}`, () =>
+          authenticateAndResolveScope(supabaseUrl, anonKey, credential)
+        )
+      );
+    }
     // Scope comes from the database, never the fixture: manageable_show_ids()
     // resolves through four arms and one of them is club-scoped.
     assertScopedToOwnShow(staffAuth.map(entry => entry.scope));
+    const secretaryState = await step('secretary browser sign-in', () =>
+      createAuthState(browser, target.baseUrl, 'secretary')
+    );
+    const exhibitorState = await step('exhibitor browser sign-in', () =>
+      createAuthState(browser, target.baseUrl, 'exhibitor')
+    );
+    const exhibitorAccessToken = await step('exhibitor token', () =>
+      exhibitorAccessTokenFor(supabaseUrl, anonKey)
+    );
     const secretaryTokens = new Map(
       staffAuth.map(entry => [entry.scope.showIndex, entry.accessToken])
     );
-
-    const secretaryState = await createAuthState(browser, target.baseUrl, 'secretary');
-    const exhibitorState = await createAuthState(browser, target.baseUrl, 'exhibitor');
-    const exhibitorAccessToken = await exhibitorAccessTokenFor(supabaseUrl, anonKey);
     const preparedSessions = await mapWithConcurrency(
       generation.browser,
       SESSION_PREPARATION_CONCURRENCY,

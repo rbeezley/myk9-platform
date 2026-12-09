@@ -9,8 +9,9 @@
 --      Its name sorts first, so the ownership and money guards that follow see the kept record.
 --      An undo in progress (set_config myk9.person_merge_undo, set below) is left alone: undo
 --      puts rows back on the merged record on purpose.
---      public.person_live_id() lets a signed-in client resolve a cached id the same way, so the
---      registration path can find the kept record's enrollment after a mapped insert collides.
+--      public.person_live_id() lets a signed-in client resolve a cached id the same way, only to a
+--      record it may already read, so the registration path can find the kept record's
+--      enrollment after a mapped insert collides.
 --   2. private.person_merge_late_write_check(): nightly (pg_cron, 08:47 UTC = 2:47 AM Central).
 --      Counts rows in every column the merge moves or dedupes that still name a merged record,
 --      and raises one operator_alerts row (source 'person-merge-late-writes', shown on
@@ -53,18 +54,34 @@ $$;
 REVOKE ALL ON FUNCTION private.person_merge_resolve(uuid) FROM PUBLIC, anon, authenticated;
 
 -- For a signed-in client holding a person id from before a merge (a cached record): the id of
--- the live record it now stands for, or the same id. The registration path uses it when its
--- insert was mapped onto the kept record and hit the kept record's existing enrollment, so it
--- can find that enrollment (createShowRegistration). It tells the caller only where an id they
--- already hold was merged to, which the mapped insert itself would return.
+-- the live record it now stands for, but only when the caller may already read that record under
+-- people's own select policy (its own record, or show staff: can_read_dog_directory). Anyone
+-- else gets their id back unchanged, the same answer as for an id that was never merged, so the
+-- merge history stays private (Richard's choice at Codex round 2 on PR 5066). The registration
+-- path uses it when its insert was mapped onto the kept record and hit that record's existing
+-- enrollment (createShowRegistration). Keep the visibility test in step with people_select.
 CREATE FUNCTION public.person_live_id(p_person_id uuid)
 RETURNS uuid
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path TO ''
 AS $$
-  SELECT private.person_merge_resolve(p_person_id)
+DECLARE
+  v_live uuid := private.person_merge_resolve(p_person_id);
+BEGIN
+  IF v_live IS NULL OR v_live = p_person_id THEN
+    RETURN p_person_id;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.people p
+    WHERE p.id = v_live AND p.deleted_at IS NULL
+      AND (p.auth_user_id = (SELECT auth.uid()) OR (SELECT public.can_read_dog_directory()))
+  ) THEN
+    RETURN v_live;
+  END IF;
+  RETURN p_person_id;
+END;
 $$;
 
 REVOKE ALL ON FUNCTION public.person_live_id(uuid) FROM PUBLIC, anon;

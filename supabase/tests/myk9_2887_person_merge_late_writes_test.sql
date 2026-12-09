@@ -244,11 +244,42 @@ BEGIN
      OR NOT has_function_privilege('authenticated', 'public.person_live_id(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL person_live_id must be for signed-in callers only';
   END IF;
-  IF public.person_live_id('00000000-0000-0000-0000-000002887012') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011'
-     OR public.person_live_id('00000000-0000-0000-0000-000002887011') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011' THEN
-    RAISE EXCEPTION 'FAIL person_live_id does not map the merged id to the kept one';
+  RAISE NOTICE 'PASS a second late enrollment naming the merged record collides with the kept one';
+END;
+$$;
+
+-- person_live_id answers only to a caller who may already read the kept record.
+CREATE FUNCTION pg_temp.myk9_2887_live_id_as(p_auth uuid, p_person uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v uuid;
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+                     jsonb_build_object('sub', p_auth, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  v := public.person_live_id(p_person);
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '', true);
+  RETURN v;
+END;
+$$;
+
+DO $$
+BEGIN
+  -- Kim Kept's own sign-in (also a secretary since the merge) gets the mapping.
+  IF pg_temp.myk9_2887_live_id_as('00000000-0000-0000-0000-000002887101', '00000000-0000-0000-0000-000002887012') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011' THEN
+    RAISE EXCEPTION 'FAIL the kept record''s own sign-in does not get the mapping';
   END IF;
-  RAISE NOTICE 'PASS a colliding late enrollment can be found under the kept record';
+  -- Pat Plain, an unrelated exhibitor, learns nothing: the id comes back unchanged.
+  IF pg_temp.myk9_2887_live_id_as('00000000-0000-0000-0000-000002887104', '00000000-0000-0000-0000-000002887012') IS DISTINCT FROM '00000000-0000-0000-0000-000002887012' THEN
+    RAISE EXCEPTION 'FAIL an unrelated signed-in user learned where the merged record went';
+  END IF;
+  IF pg_temp.myk9_2887_live_id_as('00000000-0000-0000-0000-000002887104', '00000000-0000-0000-0000-000002887011') IS DISTINCT FROM '00000000-0000-0000-0000-000002887011' THEN
+    RAISE EXCEPTION 'FAIL a live id must come back unchanged';
+  END IF;
+  RAISE NOTICE 'PASS person_live_id maps an old id only for a caller who may read the kept record';
 END;
 $$;
 

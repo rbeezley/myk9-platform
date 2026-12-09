@@ -305,6 +305,26 @@ turning it on.
    else's); and both records enrolled in the same show is a block, because each
    enrollment holds its own payments.
 4. **Undo.** Replay of the move log, lift of the ban, the undo screen with the "left in place" list.
+   _Built (MYK9-2886):_ `public.person_merge_undo` (service role only), called by
+   `admin-merge-people` with `action: 'undo'` after the same site admin and step-up checks. Every
+   logged row's hash is read before anything goes back, then the log replays last change first;
+   each row is put back in its own subtransaction and a row that cannot go back is marked
+   `left_in_place` with a note and listed on the undo sheet, named by the row's call name or
+   title, else the role or dog it is about, else its short id). Rows that point at the kept record
+   and were made after the merge are listed too, under "added after the merge" (at most 100,
+   dated by `created_at`, else `granted_at` or `achieved_at`; machine-written rows and read
+   receipts are left out by name, and a SQL test fails when a mapped table has neither). They
+   stay with the kept record. The report is saved on the merge (`person_merges.undo_report`), and
+   the person page shows it to site admins for 30 days after the undo, so a refresh cannot lose
+   it (Richard chose this at Codex round 2's convergence stop, 2026-12-09). Retired duplicates are re-inserted
+   from the logged row; switched-off roles turn back on. Four technical calls: the sign-in
+   pointers (`people.auth_user_id` and email, the exhibitor profile's owner, the ban) are
+   checked on their own column, not the whole-row hash, so an edit to the kept record's phone
+   cannot strand the other sign-in; undo works while the merge switch is off, so a bad merge
+   can always be reversed; undo sends no email (the sheet tells the admin what stayed); and a
+   trigger stops the ordinary Restore from bringing back a merged record, which only undo may
+   do. "Undo merge…" is in the merged record's Actions menu, and the merge's result toast has
+   an Undo merge button that opens it.
 5. **Late writes, then switch on.** The mapping trigger on the hot columns and the nightly check.
    Once phases 3 to 5 pass acceptance, turn the setting on.
 

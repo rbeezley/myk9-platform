@@ -120,6 +120,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   });
   const merge = useMergePersonAction({
     personId: person.id,
+    personName: fullName,
     isSiteAdmin: canInvite,
     isRemoved,
     isCurrentUser,
@@ -141,7 +142,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
     run: () => setIsEditModalOpen(true),
     title: fullName,
     extras: isRemoved
-      ? []
+      ? merge.actions
       : [
           ...(canEditPerson
             ? [
@@ -365,6 +366,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
 
   const centerContent = (
     <div className="space-y-6">
+      {merge.report}
       {(person.roles?.includes(UserRole.JUDGE) || (!isRemoved && canAddQualifications)) && (
         <JudgeQualificationsCard
           personId={person.id}
@@ -396,7 +398,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
             <PersonLifecycleBanner
               deletedAt={person.deletedAt}
               status={accountStatus}
-              {...(isRemoved && canRestore ? { onRestore: handleRestore } : {})}
+              onRestore={isRemoved && canRestore && !merge.isMergedAway ? handleRestore : undefined}
               isRestoring={isRestoring}
             />
           }

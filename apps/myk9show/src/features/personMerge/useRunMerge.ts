@@ -40,7 +40,10 @@ export interface RunMergeResult {
 }
 
 /** The edge function's refusal text ({ error }), else the client error itself. */
-async function edgeError(error: unknown): Promise<Error> {
+export async function edgeError(
+  error: unknown,
+  fallback = 'The merge did not run. Nothing was changed.'
+): Promise<Error> {
   if (await isEdgeStepUpRefusal(error)) return stepUpRefusalError();
   const context = (error as { context?: Response } | null)?.context;
   if (context && typeof context.clone === 'function') {
@@ -54,7 +57,7 @@ async function edgeError(error: unknown): Promise<Error> {
       // Not JSON: fall through.
     }
   }
-  return error instanceof Error ? error : new Error('The merge did not run. Nothing was changed.');
+  return error instanceof Error ? error : new Error(fallback);
 }
 
 export function useRunMerge() {

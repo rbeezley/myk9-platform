@@ -169,6 +169,8 @@ export const queryKeys = {
     mergePreview: (keptId: string, mergedId: string) =>
       ['users', keptId, 'merge-preview', mergedId] as const,
     mergeSwitch: () => ['users', 'merge-switch'] as const,
+    liveMerge: (mergedPersonId: string) => ['users', mergedPersonId, 'live-merge'] as const,
+    undoReport: (personId: string) => ['users', personId, 'undo-report'] as const,
   },
 
   // Legacy aliases — still in use by useUsersDatabase / useDogsDatabase.

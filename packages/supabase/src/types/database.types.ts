@@ -5936,6 +5936,84 @@ export type Database = {
         }
         Relationships: []
       }
+      person_merges: {
+        Row: {
+          id: string
+          kept_auth_user_id: string | null
+          kept_person_id: string
+          merged_at: string
+          merged_by_person_id: string
+          merged_person_id: string
+          other_auth_user_id: string | null
+          preview: Json
+          reason: string
+          undo_report: Json | null
+          undo_reason: string | null
+          undone_at: string | null
+          undone_by_person_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kept_auth_user_id?: string | null
+          kept_person_id: string
+          merged_at?: string
+          merged_by_person_id: string
+          merged_person_id: string
+          other_auth_user_id?: string | null
+          preview?: Json
+          reason: string
+          undo_report?: Json | null
+          undo_reason?: string | null
+          undone_at?: string | null
+          undone_by_person_id?: string | null
+        }
+        Update: {
+          id?: string
+          kept_auth_user_id?: string | null
+          kept_person_id?: string
+          merged_at?: string
+          merged_by_person_id?: string
+          merged_person_id?: string
+          other_auth_user_id?: string | null
+          preview?: Json
+          reason?: string
+          undo_report?: Json | null
+          undo_reason?: string | null
+          undone_at?: string | null
+          undone_by_person_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "person_merges_kept_person_id_fkey"
+            columns: ["kept_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "person_merges_merged_by_person_id_fkey"
+            columns: ["merged_by_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "person_merges_merged_person_id_fkey"
+            columns: ["merged_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "person_merges_undone_by_person_id_fkey"
+            columns: ["undone_by_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_settings: {
         Row: {
           id: boolean
@@ -16007,6 +16085,14 @@ export type Database = {
           p_actor_person_id: string
           p_kept_person_id: string
           p_merged_person_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
+      person_merge_undo: {
+        Args: {
+          p_actor_person_id: string
+          p_merge_id: string
           p_reason: string
         }
         Returns: Json

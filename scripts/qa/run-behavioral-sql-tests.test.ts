@@ -344,6 +344,7 @@ const launchCriticalSqlTests = [
   'myk9_2883_person_merge_schema_test.sql',
   'myk9_2884_person_merge_preview_test.sql',
   'myk9_2885_person_merge_run_test.sql',
+  'myk9_2886_person_merge_undo_test.sql',
   'schema_security_invariants_test.sql',
 ];
 

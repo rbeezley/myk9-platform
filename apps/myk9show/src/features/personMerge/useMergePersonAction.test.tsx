@@ -1,34 +1,92 @@
 /**
- * MYK9-2884: "Merge with another person…" is offered to site admins only (owner decision D1),
- * on a live record, and is unavailable on the admin's own record.
+ * MYK9-2884/2886: "Merge with another person…" is offered to site admins only (owner decision
+ * D1), on a live record, and is unavailable on the admin's own record. On a record retired by
+ * a merge that is not undone, site admins get "Undo merge…" instead, and no ordinary Restore.
  */
-import { describe, expect, it } from 'vitest';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createTestQueryClient } from '@/test/utils/testUtils';
 import { useMergePersonAction } from './useMergePersonAction';
 
-const input = { personId: 'p1', isSiteAdmin: true, isRemoved: false, isCurrentUser: false };
+const liveMerge = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('./useUndoMerge', () => ({
+  useLiveMergeOf: (_id: string, enabled: boolean) => ({ data: enabled ? liveMerge.value : null }),
+  useUndoMerge: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+  useUndoReportOf: () => ({ data: null }),
+}));
+
+const input = {
+  personId: 'p1',
+  personName: 'Kim Merged',
+  isSiteAdmin: true,
+  isRemoved: false,
+  isCurrentUser: false,
+};
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={createTestQueryClient()}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+function render(change: Partial<typeof input> = {}) {
+  return renderHook(() => useMergePersonAction({ ...input, ...change }), { wrapper });
+}
+
+beforeEach(() => {
+  liveMerge.value = null;
+});
+
+const merge = {
+  id: 'm1',
+  keptPersonId: 'k1',
+  keptName: 'Kim Kept',
+  mergedAt: '2026-12-08T12:00:00Z',
+  reason: 'Ticket 12',
+};
 
 describe('useMergePersonAction', () => {
   it('offers the action and its sheet to a site admin on a live record', () => {
-    const { result } = renderHook(() => useMergePersonAction(input));
+    const { result } = render();
     expect(result.current.actions.map(a => [a.id, a.label, a.icon, a.disabledReason])).toEqual([
       ['merge', 'Merge with another person…', 'merge', undefined],
     ]);
     expect(result.current.sheet).not.toBeNull();
+    expect(result.current.report).not.toBeNull();
+    expect(result.current.isMergedAway).toBe(false);
   });
 
-  it('offers nothing to anyone else, or on a removed record', () => {
+  it('offers nothing to anyone else, or on a removed record that was not merged', () => {
     for (const change of [{ isSiteAdmin: false }, { isRemoved: true }]) {
-      const { result } = renderHook(() => useMergePersonAction({ ...input, ...change }));
+      const { result } = render(change);
       expect(result.current.actions).toEqual([]);
       expect(result.current.sheet).toBeNull();
+      expect(result.current.report).toBeNull();
     }
   });
 
   it("is unavailable on the admin's own record, with the reason", () => {
-    const { result } = renderHook(() => useMergePersonAction({ ...input, isCurrentUser: true }));
+    const { result } = render({ isCurrentUser: true });
     expect(result.current.actions[0].disabledReason).toBe(
       'Another site admin must merge your own record'
     );
+  });
+
+  it('offers Undo merge on a record a merge retired, and marks it merged away', () => {
+    liveMerge.value = merge;
+    const { result } = render({ isRemoved: true });
+    expect(result.current.actions.map(a => [a.id, a.label])).toEqual([
+      ['undo-merge', 'Undo merge…'],
+    ]);
+    expect(result.current.sheet).not.toBeNull();
+    expect(result.current.isMergedAway).toBe(true);
+
+    const { result: other } = render({ isRemoved: true, isSiteAdmin: false });
+    expect(other.current.actions).toEqual([]);
   });
 });

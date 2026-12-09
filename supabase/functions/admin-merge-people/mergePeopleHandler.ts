@@ -13,8 +13,11 @@ import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts
 import { buildMergeEmailHtml, MERGE_EMAIL_SUBJECT, MERGE_EMAIL_TYPE } from './mergeEmail.ts';
 
 export interface MergePeopleRequest {
-  keptPersonId: string;
-  mergedPersonId: string;
+  /** 'undo' undoes the merge named by mergeId (MYK9-2886); anything else runs a merge. */
+  action?: 'merge' | 'undo';
+  keptPersonId?: string;
+  mergedPersonId?: string;
+  mergeId?: string;
   reason: string;
 }
 
@@ -34,6 +37,15 @@ interface MergeRunResult {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+interface UndoResult {
+  merge_id: string;
+  merged_person_id: string;
+  restored: number;
+  left_in_place: unknown[];
+  added_since?: unknown[];
+  sign_in_restored: boolean;
+}
+
 /** Maps the database's refusals to answers the sheet can show. */
 function refusal(error: { code?: string; message?: string; hint?: string }): HttpError {
   if (error.hint === 'merge_switched_off') return new HttpError(409, 'merge_switched_off');
@@ -43,6 +55,52 @@ function refusal(error: { code?: string; message?: string; hint?: string }): Htt
   if (error.code === '42501') return new HttpError(403, 'Only a site admin can merge people.');
   console.error('person_merge_run failed', { code: error.code });
   return new HttpError(500, 'The merge did not run. Nothing was changed.');
+}
+
+/** The undo's refusals (MYK9-2886). */
+function undoRefusal(error: { code?: string; message?: string; hint?: string }): HttpError {
+  if (error.hint === 'undo_blocked') return new HttpError(409, error.message ?? 'undo_blocked');
+  if (error.hint === 'undo_done') return new HttpError(409, 'This merge was already undone.');
+  if (error.hint === 'undo_not_found') return new HttpError(404, 'That merge was not found.');
+  if (error.hint === 'reason_required')
+    return new HttpError(400, error.message ?? 'reason_required');
+  if (error.code === '42501') return new HttpError(403, 'Only a site admin can undo a merge.');
+  console.error('person_merge_undo failed', { code: error.code });
+  return new HttpError(500, 'The undo did not run. Nothing was changed.');
+}
+
+/** Undoes one merge (MYK9-2886). No email: the undo screen tells the admin what stayed. */
+async function undoMerge(
+  supabase: HandlerCtx<MergePeopleRequest>['supabase'],
+  body: MergePeopleRequest,
+  callerPersonId: string
+) {
+  const mergeId = typeof body.mergeId === 'string' ? body.mergeId : '';
+  const undoReason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (!UUID.test(mergeId)) {
+    throw new HttpError(400, 'Pick the merge to undo.');
+  }
+  if (!undoReason || undoReason.length > 1000) {
+    throw new HttpError(400, 'Say why this merge is being undone.');
+  }
+  const { data: undone, error: undoError } = await supabase.rpc('person_merge_undo', {
+    p_merge_id: mergeId,
+    p_actor_person_id: callerPersonId,
+    p_reason: undoReason,
+  });
+  if (undoError) {
+    throw undoRefusal(undoError);
+  }
+  const result = undone as UndoResult;
+  return {
+    ok: true,
+    mergeId: result.merge_id,
+    mergedPersonId: result.merged_person_id,
+    restored: result.restored,
+    leftInPlace: result.left_in_place ?? [],
+    addedSince: result.added_since ?? [],
+    signInRestored: result.sign_in_restored,
+  };
 }
 
 export async function mergePeopleHandler(
@@ -77,6 +135,10 @@ export async function mergePeopleHandler(
   // last five minutes, as for deleting a person (MYK9-1208).
   if (stepUpRefusal(req.headers.get('Authorization') ?? '')) {
     throw new HttpError(403, STEP_UP_REQUIRED_CODE);
+  }
+
+  if (body?.action === 'undo') {
+    return undoMerge(supabase, body, callerPerson.id);
   }
 
   const keptPersonId = typeof body?.keptPersonId === 'string' ? body.keptPersonId : '';

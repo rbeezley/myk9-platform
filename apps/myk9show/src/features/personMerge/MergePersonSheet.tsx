@@ -135,12 +135,21 @@ export function MergePersonSheet({ open, onOpenChange, personId }: MergePersonSh
       {
         onSuccess: result => {
           const keptName = data.kept?.name || 'the kept record';
+          const mergedId = data.merged?.id;
+          // The result's way back (MYK9-2886): the merged record's page, with Undo open.
+          const action = mergedId
+            ? {
+                label: 'Undo merge',
+                onClick: () => navigate(`/people/${mergedId}`, { state: { undoMerge: true } }),
+              }
+            : undefined;
           if (result.emailFailed.length > 0) {
             toast.warning(
-              `Merged into ${keptName}. The notice did not reach ${result.emailFailed.join(', ')}.`
+              `Merged into ${keptName}. The notice did not reach ${result.emailFailed.join(', ')}.`,
+              { action }
             );
           } else {
-            toast.success(`Merged into ${keptName}. Both addresses were told.`);
+            toast.success(`Merged into ${keptName}. Both addresses were told.`, { action });
           }
           close(false);
           if (result.keptPersonId !== personId) navigate(`/people/${result.keptPersonId}`);

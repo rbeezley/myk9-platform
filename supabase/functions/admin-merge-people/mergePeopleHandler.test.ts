@@ -5,6 +5,7 @@ import { MERGE_EMAIL_SUBJECT } from './mergeEmail.ts';
 
 const KEPT = '00000000-0000-0000-0000-000000000011';
 const MERGED = '00000000-0000-0000-0000-000000000012';
+const MERGE_ID = '00000000-0000-0000-0000-000000000099';
 
 // A Bearer request whose JWT says the caller signed in `ageSeconds` ago.
 function reqSignedIn(ageSeconds: number): Request {
@@ -165,6 +166,39 @@ describe('mergePeopleHandler', () => {
       status: 409,
       message: 'Money is still moving: 1 open cart.',
     });
+  });
+
+  it('undoes a merge as the caller, needs a fresh step-up, and sends no email', async () => {
+    const { supabase, rpc } = makeSupabase();
+    const { deps, sendEmail } = makeDeps();
+    const undo = { action: 'undo', mergeId: MERGE_ID, reason: 'Merged by mistake' };
+
+    await expect(invoke(supabase, deps, 3600, undo)).rejects.toMatchObject({
+      status: 403,
+      message: 'step_up_required',
+    });
+    expect(rpc).not.toHaveBeenCalled();
+
+    await invoke(supabase, deps, 10, undo);
+    expect(rpc).toHaveBeenCalledWith('person_merge_undo', {
+      p_merge_id: MERGE_ID,
+      p_actor_person_id: 'caller-1',
+      p_reason: 'Merged by mistake',
+    });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('passes an undo block through as a 409 and requires an undo reason', async () => {
+    const { supabase, rpc } = makeSupabase({
+      rpcError: { code: 'P0001', hint: 'undo_blocked', message: 'Undo that later merge first.' },
+    });
+    await expect(
+      invoke(supabase, makeDeps().deps, 10, { action: 'undo', mergeId: MERGE_ID, reason: ' ' })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(rpc).not.toHaveBeenCalled();
+    await expect(
+      invoke(supabase, makeDeps().deps, 10, { action: 'undo', mergeId: MERGE_ID, reason: 'Oops' })
+    ).rejects.toMatchObject({ status: 409, message: 'Undo that later merge first.' });
   });
 
   it('says merging is switched off', async () => {

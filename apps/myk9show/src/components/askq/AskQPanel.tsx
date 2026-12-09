@@ -1,6 +1,8 @@
 import { useCallback, useMemo, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
+import { DockedPanel } from '@/components/panels/DockedPanel';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useAskQ } from '@/hooks/useAskQ';
 import { useThreadPinning } from './useThreadPinning';
@@ -22,11 +24,16 @@ import { AskQSendToPerson } from './AskQSendToPerson';
 import { holdsStaffRole } from '@/pages/onboarding/onboardingSteps';
 import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
+/** At lg and wider the panel docks beside the page; below it stays the slide-out sheet. */
+const DOCK_MEDIA_QUERY = '(min-width: 1024px)';
+
 export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   const { isOpen, close, suggestedPrompt, promptRequestId, clearSuggestedPrompt } =
     useAskQPanelStore();
   const { isPremium, premiumIncluded } = useSubscriptionGate();
   const location = useLocation();
+  // Wide screens dock the panel beside the page so it stays open while you work (MYK9-2902).
+  const docked = useMediaQuery(DOCK_MEDIA_QUERY);
   const { user, userWithRoles } = useAuthContext();
   const support = useSupportHelp(user, userWithRoles);
   const isStaff = holdsStaffRole(userWithRoles?.roles ?? []);
@@ -296,6 +303,28 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
     </>
   );
 
+  const remainingChip = (
+    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+      {remaining} of {limit} remaining
+    </span>
+  );
+  const body = <div className="space-y-4 p-4">{content}</div>;
+
+  if (docked) {
+    return (
+      <DockedPanel
+        open={isOpen}
+        onClose={handleClose}
+        title="Ask for help"
+        subtitle="AskQ"
+        headerActions={remainingChip}
+        footer={footer}
+      >
+        {body}
+      </DockedPanel>
+    );
+  }
+
   return (
     <SlideOverPanel
       open={isOpen}
@@ -304,14 +333,10 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
       title="Ask for help"
       subtitle="AskQ"
       size="sm"
-      headerActions={
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          {remaining} of {limit} remaining
-        </span>
-      }
+      headerActions={remainingChip}
       footer={footer}
     >
-      <div className="space-y-4 p-4">{content}</div>
+      {body}
     </SlideOverPanel>
   );
 }

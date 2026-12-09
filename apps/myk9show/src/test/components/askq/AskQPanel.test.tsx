@@ -47,6 +47,39 @@ describe('AskQPanel', () => {
     expect(screen.getByText('AskQ')).toBeInTheDocument();
   });
 
+  describe('on a wide screen (MYK9-2902)', () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn().mockImplementation((query: string) => ({
+          matches: query === '(min-width: 1024px)',
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+        }))
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('docks beside the page and stays open when the page is clicked', async () => {
+      act(() => useAskQPanelStore.getState().open());
+      const view = render(<AskQPanel />);
+      expect(screen.getByTestId('docked-panel')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await view.user.click(document.body);
+      expect(useAskQPanelStore.getState().isOpen).toBe(true);
+
+      await view.user.click(screen.getByRole('button', { name: 'Close panel' }));
+      expect(useAskQPanelStore.getState().isOpen).toBe(false);
+    });
+  });
+
   describe('reaching a person when AskQ cannot answer', () => {
     async function askOnShowPage(text: string) {
       act(() => useAskQPanelStore.getState().open());

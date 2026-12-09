@@ -51,6 +51,40 @@ describe('DockedPanel', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('ignores Escape aimed at the page', async () => {
+    const onClose = vi.fn();
+    const { user } = render(<Page open onClose={onClose} />);
+    await user.click(screen.getByRole('button', { name: 'Page button' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Page button' }), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+
+    // A popup that already handled Escape marks the event.
+    screen.getByRole('button', { name: 'Close panel' }).focus();
+    const handled = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    handled.preventDefault();
+    document.dispatchEvent(handled);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('moves focus into the panel on open and back to the opener on close', () => {
+    function Host({ open }: { open: boolean }) {
+      return (
+        <div>
+          <button type="button">Opener</button>
+          <DockedPanel open={open} onClose={vi.fn()} title="Ask for help">
+            <p>Step 1</p>
+          </DockedPanel>
+        </div>
+      );
+    }
+    const { rerender } = render(<Host open={false} />);
+    screen.getByRole('button', { name: 'Opener' }).focus();
+    rerender(<Host open />);
+    expect(screen.getByRole('complementary', { name: 'Ask for help' })).toHaveFocus();
+    rerender(<Host open={false} />);
+    expect(screen.getByRole('button', { name: 'Opener' })).toHaveFocus();
+  });
+
   it('leaves Escape to a dialog opened over the page', () => {
     const onClose = vi.fn();
     render(<Page open onClose={onClose} />);

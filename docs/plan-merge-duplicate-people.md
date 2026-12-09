@@ -316,7 +316,7 @@ turning it on.
    receipts are left out by name, and a SQL test fails when a mapped table has neither). They
    stay with the kept record. The report is saved on the merge (`person_merges.undo_report`), and
    the person page shows it to site admins for 30 days after the undo, so a refresh cannot lose
-   it. Retired duplicates are re-inserted
+   it (Richard chose this at Codex round 2's convergence stop, 2026-12-09). Retired duplicates are re-inserted
    from the logged row; switched-off roles turn back on. Four technical calls: the sign-in
    pointers (`people.auth_user_id` and email, the exhibitor profile's owner, the ban) are
    checked on their own column, not the whole-row hash, so an edit to the kept record's phone

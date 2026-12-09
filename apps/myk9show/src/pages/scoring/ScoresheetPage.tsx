@@ -308,7 +308,7 @@ export function ScoresheetPage() {
         <div
           role="alert"
           aria-live="assertive"
-          className="fixed top-0 left-0 right-0 z-50 flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-center text-sm font-medium text-destructive-foreground"
+          className="fixed top-0 left-0 right-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] z-50 flex items-center justify-center gap-2 bg-destructive px-4 py-2 text-center text-sm font-medium text-destructive-foreground"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>Score not saved: {submitError.message}</span>
@@ -318,7 +318,7 @@ export function ScoresheetPage() {
         </div>
       )}
       {(isSyncing || hasSyncError) && (
-        <div className="fixed top-0 left-0 right-0 z-50 px-4 py-2 text-center text-sm">
+        <div className="fixed top-0 left-0 right-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] z-50 px-4 py-2 text-center text-sm">
           {isSyncing && (
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-100 text-amber-800 rounded-full">
               <Loader2 className="h-4 w-4 animate-spin" />

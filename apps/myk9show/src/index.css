@@ -945,3 +945,14 @@ html[data-accent='heather'].theme-dark {
   --accent-glow: rgba(123, 90, 166, 0.4);
   --ring: #7b5aa6;
 }
+
+/* A docked panel (DockedPanel, MYK9-2902) takes the right edge; the page gives it room. */
+:root {
+  --docked-panel-width: 26rem;
+}
+html.has-docked-panel body {
+  padding-right: var(--docked-panel-width);
+}
+html.has-docked-panel [data-sonner-toaster] {
+  --offset-right: calc(var(--docked-panel-width) + 1rem) !important;
+}

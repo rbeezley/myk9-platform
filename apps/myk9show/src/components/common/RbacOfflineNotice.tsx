@@ -42,7 +42,7 @@ export const RbacOfflineNotice: React.FC = () => {
   });
 
   return (
-    <div className="pointer-events-none fixed bottom-24 left-4 right-4 z-50 md:left-auto md:right-4 md:max-w-sm">
+    <div className="pointer-events-none fixed bottom-24 left-4 right-4 z-50 md:left-auto md:right-4 [html.has-docked-panel_&]:md:right-[calc(var(--docked-panel-width)+1rem)] md:max-w-sm">
       <Alert className="pointer-events-none relative border-orange-200 bg-orange-50 pr-12">
         <ShieldAlert className="h-4 w-4 text-orange-600" />
         <AlertDescription>

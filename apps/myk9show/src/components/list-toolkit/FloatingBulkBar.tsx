@@ -91,7 +91,7 @@ export function FloatingBulkBar({
             : { height: `calc(${barHeight}px + max(1rem, env(safe-area-inset-bottom)) + 1.5rem)` }
         }
       />
-      <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
+      <div className="pointer-events-none fixed inset-x-0 [html.has-docked-panel_&]:right-[var(--docked-panel-width)] bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
         <div
           ref={barRef}
           role="toolbar"

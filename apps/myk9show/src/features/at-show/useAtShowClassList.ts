@@ -107,7 +107,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  const showDownload = useShowDownloadState(showId, () => {
+  const { state: showDownload, retry: retryShowDownload } = useShowDownloadState(showId, () => {
     // Re-ask whether the counts are knowable the moment the sync settles,
     // NOT only when a replication notify arrives. A sync that writes zero
     // rows never notifies, so a genuinely empty show would otherwise sit on
@@ -218,6 +218,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // Hydration metadata has its own key and does not refetch merely because
     // the unchanged group structure was fetched again.
     refresh: async () => {
+      retryShowDownload();
       await Promise.all([
         groupsQuery.refetch(),
         showQuery.refetch(),

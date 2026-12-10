@@ -395,7 +395,7 @@ export const AtShowClassListPage: React.FC = () => {
         clubId={clubId}
         readySlot={readySlot}
         neverReachedDevice={classDataNeverReachedDevice}
-        syncFailed={classSyncFailed}
+        syncFailed={classSyncFailed || showDownload === 'unconfirmed'}
         onRetry={refresh}
       />
     );

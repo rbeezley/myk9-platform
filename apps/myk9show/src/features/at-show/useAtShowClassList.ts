@@ -21,7 +21,7 @@ import {
   refreshAtShowClassListEntries,
   type AtShowClassGroup,
 } from './atShowClassListAdapter';
-import { syncAtShowData } from './atShowDataAdapter';
+import { useShowDownloadPending } from './useShowDownloadPending';
 import type { AtShowNextUpPreview } from './atShowNextUpPreview';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
@@ -40,6 +40,8 @@ export interface UseAtShowClassListResult {
   /** Owning club, needed to match the show-desk route's club-scoped gate. */
   clubId: string | undefined;
   isLoading: boolean;
+  /** True until this show's FIRST show-specific download settles (MYK9-2917); never again after. */
+  showDownloadPending: boolean;
   error: Error | null;
   /**
    * False while this show's entry replica has never been read on this device.
@@ -105,25 +107,15 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  useEffect(() => {
-    if (!showId) return;
-    void Promise.resolve()
-      .then(() => syncAtShowData(showId))
-      .catch(() => {})
-      .finally(() => {
-        // Re-ask whether the counts are knowable the moment the sync settles,
-        // NOT only when a replication notify arrives. A sync that writes zero
-        // rows never notifies -- `batchSet` is skipped with nothing to cache
-        // and `removeStaleEntries` notifies only when it removed something --
-        // so a genuinely empty show would otherwise sit on the unknown dash
-        // for the page's whole lifetime. Fires on failure too: the answer is
-        // then still "unknown", and re-asking costs one IndexedDB metadata
-        // read.
-        void queryClient.invalidateQueries({
-          queryKey: ['at-show', 'classlist-entry-counts', showId],
-        });
-      });
-  }, [queryClient, showId]);
+  const showDownloadPending = useShowDownloadPending(showId, () => {
+    // Re-ask whether the counts are knowable the moment the sync settles,
+    // NOT only when a replication notify arrives. A sync that writes zero
+    // rows never notifies, so a genuinely empty show would otherwise sit on
+    // the unknown dash for the page's whole lifetime. Fires on failure too.
+    void queryClient.invalidateQueries({
+      queryKey: ['at-show', 'classlist-entry-counts', showId],
+    });
+  });
 
   const groupsQuery = useQuery({
     queryKey: ['at-show', 'classlist', showId],
@@ -213,6 +205,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // not group/render with the default ('') before the show metadata lands.
     entryCountsAvailable: hasAnyCountedEntries || entryCountsQuery.data === true,
     isLoading: groupsQuery.isLoading || showQuery.isLoading,
+    showDownloadPending,
     error: (groupsQuery.error as Error | null) ?? (showQuery.error as Error | null) ?? null,
     classDataHydration: !shouldCheckClassHydration
       ? 'not-needed'

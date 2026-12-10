@@ -64,6 +64,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
+import { resetShowDownloadSettled } from './useShowDownloadPending';
 
 function makeClient(): QueryClient {
   return new QueryClient({
@@ -79,6 +80,7 @@ function wrapper(client: QueryClient) {
 
 describe('useAtShowClassList entry refresh', () => {
   beforeEach(() => {
+    resetShowDownloadSettled();
     vi.clearAllMocks();
     subscriptions.classes = null;
     subscriptions.trials = null;

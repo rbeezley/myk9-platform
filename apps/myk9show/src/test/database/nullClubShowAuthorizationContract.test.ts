@@ -64,6 +64,9 @@ const REVIEWED_CLUB_HELPER_CALL_SITES: readonly string[] = [
   'can_manage_show -> is_trial_secretary',
   'can_manage_trial -> is_club_admin',
   'can_manage_trial -> is_trial_secretary',
+  // SAFE: s is shows, NOT NULL club_id (MYK9-1008); MYK9-2916 moved these calls out of classes_select.
+  'classes_visible_trial_ids -> is_club_admin',
+  'classes_visible_trial_ids -> is_trial_secretary',
   'manageable_show_ids -> is_club_admin',
   'manageable_show_ids -> is_trial_secretary',
   'get_entries_for_export -> is_trial_secretary',
@@ -252,8 +255,6 @@ const REVIEWED_CLUB_HELPER_POLICY_SITES: readonly string[] = [
   'class_visibility_insert -> is_trial_secretary',
   'class_visibility_update -> is_club_admin',
   'class_visibility_update -> is_trial_secretary',
-  'classes_select -> is_club_admin',
-  'classes_select -> is_trial_secretary',
   'messages_insert -> is_club_admin',
   'messages_insert -> is_trial_secretary',
   'messages_select -> is_club_admin',

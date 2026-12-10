@@ -195,6 +195,10 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
       ).not.toBeInTheDocument()
     );
     expect(screen.queryByText(/This show has no classes yet/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/classes could not be loaded onto this device/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('goes back to the skeleton when a settled empty read is re-read after a download lands', async () => {

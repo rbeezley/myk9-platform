@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle, Globe, Loader2, RefreshCw } from 'lucide-react';
 import {
   Dialog,
@@ -15,44 +15,71 @@ interface AboutDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-type UpdateStatus = 'idle' | 'checking' | 'up-to-date' | 'update-available' | 'updating';
+type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'offline'
+  | 'update-available'
+  | 'updating';
 
 export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) => {
   const [status, setStatus] = useState<UpdateStatus>('idle');
 
-  // Subscribe to update events while the dialog is open so the button reflects live state.
+  // Bumped on every check and on close, so a slow check that finishes after the
+  // dialog closed (or after a newer check started) cannot overwrite the status.
+  const checkRunRef = useRef(0);
+
+  const runCheck = useCallback(async () => {
+    const run = ++checkRunRef.current;
+    // A check cannot reach the server offline; saying "up to date" would be a guess.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setStatus('offline');
+      return;
+    }
+    setStatus('checking');
+    const hasUpdate = await checkForPwaUpdate();
+    if (run !== checkRunRef.current) return;
+    setStatus(hasUpdate ? 'update-available' : 'up-to-date');
+  }, []);
+
+  // Subscribe to update events while the dialog is open so the row reflects live state,
+  // then check for an update automatically (INTENT: opening About answers "am I current?"
+  // without a tap, and the answer stays on screen).
   useEffect(() => {
     if (!open) return;
-    const unsubscribe = onUpdateAvailable(() => setStatus('update-available'));
+    const unsubscribe = onUpdateAvailable(() => {
+      checkRunRef.current++;
+      setStatus('update-available');
+    });
 
-    // Also check current SW state on open in case an update is already waiting.
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then(reg => {
-          if (reg?.waiting) setStatus('update-available');
-        })
-        .catch(() => {
-          /* ignore */
-        });
-    }
+    const start = async () => {
+      const run = checkRunRef.current + 1;
+      // An update that is already waiting needs no network check.
+      if ('serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (checkRunRef.current >= run) return;
+          if (reg?.waiting) {
+            checkRunRef.current = run;
+            setStatus('update-available');
+            return;
+          }
+        } catch {
+          /* fall through to a normal check */
+        }
+      }
+      if (checkRunRef.current >= run) return;
+      await runCheck();
+    };
+    void start();
 
     return () => {
+      checkRunRef.current++;
       unsubscribe();
       setStatus('idle');
     };
-  }, [open]);
-
-  const handleCheck = useCallback(async () => {
-    setStatus('checking');
-    const hasUpdate = await checkForPwaUpdate();
-    if (hasUpdate) {
-      setStatus('update-available');
-      return;
-    }
-    setStatus('up-to-date');
-    setTimeout(() => setStatus(prev => (prev === 'up-to-date' ? 'idle' : prev)), 4000);
-  }, []);
+  }, [open, runCheck]);
 
   const handleApply = useCallback(async () => {
     setStatus('updating');
@@ -83,7 +110,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
           <p className="text-sm text-muted-foreground">Build: {formattedBuildLabel}</p>
         </div>
 
-        <UpdateRow status={status} onCheck={handleCheck} onApply={handleApply} />
+        <UpdateRow status={status} onCheck={runCheck} onApply={handleApply} />
 
         {/* Links */}
         <a
@@ -138,11 +165,25 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
     );
   }
 
-  if (status === 'up-to-date') {
+  if (status === 'up-to-date' || status === 'offline') {
+    const offline = status === 'offline';
     return (
       <div className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-muted-foreground">
-        <CheckCircle className="h-4 w-4 text-emerald-500" />
-        You're up to date
+        {offline ? (
+          "Can't check while offline"
+        ) : (
+          <>
+            <CheckCircle className="h-4 w-4 text-emerald-500" />
+            You're up to date
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onCheck}
+          className="ml-1 text-xs font-normal underline underline-offset-2 hover:text-foreground"
+        >
+          Check again
+        </button>
       </div>
     );
   }

@@ -82,6 +82,7 @@ export default function ShowAboutPage() {
             showStaleBadge={true}
             canManageShow={canManageShow}
             entryCount={managerEntryCount}
+            showStyle={getShowStyle(show)}
           />
         )}
         <LandingPageCard showId={show.id} showStyle={getShowStyle(show)} />

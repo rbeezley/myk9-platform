@@ -29,13 +29,9 @@ import {
 } from './classEnrichmentCache';
 import { readClassTrials, type ClassTrialRow } from './resolveClassTrials';
 import { writeEnrichmentOverlays } from './classEnrichmentOverlay';
+import { fetchOwedClassRows } from './fetchOwedClassRows';
 import type { ClassEnrichment } from './classEnrichmentCache';
-import {
-  markHideCountsOwed,
-  OWED_CLASS_FETCH_CHUNK,
-  owedHideCountClassIds,
-  settleHideCountsOwed,
-} from './hideCountsOwed';
+import { markHideCountsOwed, owedHideCountClassIds, settleHideCountsOwed } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
 import {
@@ -120,47 +116,6 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   /** Bumped on entry and exit of `clearCachedHideCounts`, so a lookup that spans it can tell. */
   protected hideCountBoundaryGeneration = 0;
   protected hideCountBoundaryActive = false;
-
-  /** Owed classes in this scope that the incremental fetch did not already return (MYK9-1458). */
-  private async fetchOwedClassRows(
-    fetched: ClassRow[],
-    scope: { value?: string | undefined }
-  ): Promise<ClassRow[]> {
-    const have = new Set(fetched.map(row => String(row.id)));
-    const owed = owedHideCountClassIds(scope.value).filter(id => !have.has(id));
-    const rows: ClassRow[] = [];
-    // Chunked so a long owed list stays under URL and row caps; best-effort so a failed retry
-    // never holds the sync it rides on. Its ids simply stay owed for the next one.
-    for (let start = 0; start < owed.length; start += OWED_CLASS_FETCH_CHUNK) {
-      const chunk = owed.slice(start, start + OWED_CLASS_FETCH_CHUNK);
-      try {
-        const { data, error } = await supabase
-          .from('classes')
-          .select(classReplicationSelect())
-          .in('id', chunk);
-        if (error) throw new Error(error.message);
-        const fetched = (data ?? []) as unknown as ClassRow[];
-        // A class the server no longer returns (deleted, or no longer visible) is owed nothing,
-        // but only when this same read returned some row: that proves it can see this scope. An
-        // entirely empty answer with no error is also what an expired token or an RLS miss
-        // gives, so it settles nothing and its ids stay owed for the next sync.
-        if (fetched.length > 0) {
-          const returned = new Set(fetched.map(row => String(row.id)));
-          settleHideCountsOwed(chunk.filter(id => !returned.has(id)));
-        }
-        rows.push(...fetched);
-      } catch (error) {
-        logger.warn(
-          `[${this.getTableName()}] Owed hide-count retry skipped this sync`,
-          'replication',
-          {
-            message: error instanceof Error ? error.message : String(error),
-          }
-        );
-      }
-    }
-    return rows;
-  }
 
   /** The hide counts this device persisted for `rows`, keyed by class id; absent ones omitted. */
   private async savedHideCounts(rows: ClassRow[]): Promise<Map<string, number>> {
@@ -266,7 +221,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   private async enrichOrDefer(
     rows: ClassRow[],
     answered: Set<string>,
-    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined,
+    committed: Promise<void>
   ): Promise<EnrichedClassRow[]> {
     const sequence = ++this.fetchSequence;
     for (const row of rows) this.latestFetchOfClass.set(String(row.id), sequence);
@@ -280,7 +236,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     const warm = rows.filter(isWarm);
     const cold = rows.filter(row => !isWarm(row));
     const { enrichment, missed } = peekClassEnrichment(cold);
-    if (missed.length > 0) this.deferEnrichment(missed, sequence, trialsHint);
+    if (missed.length > 0) this.deferEnrichment(missed, sequence, trialsHint, committed);
     const warmRows = warm.length > 0 ? await this.enrichClassRows(warm, answered, trialsHint) : [];
     return [...warmRows, ...this.withEnrichment(cold, enrichment)];
   }
@@ -288,13 +244,18 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   private deferEnrichment(
     rows: ClassRow[],
     sequence: number,
-    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined,
+    committed: Promise<void>
   ): void {
     const boundary = this.hideCountBoundaryGeneration;
     const userId = readPersistedAuthUserId();
     const task: Promise<void> = (async () => {
       try {
-        const enriched = await this.enrichClassRows(rows, undefined, trialsHint);
+        // Looked up now, written only once the sync has saved the rows themselves.
+        const [enriched] = await Promise.all([
+          this.enrichClassRows(rows, undefined, trialsHint),
+          committed,
+        ]);
         await this.landDeferredEnrichment(enriched, sequence, {
           keepHideCounts:
             !this.hideCountBoundaryActive && boundary === this.hideCountBoundaryGeneration,
@@ -384,6 +345,12 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
+    let rowsCommitted!: () => void;
+    const committed = {
+      promise: new Promise<void>(resolve => {
+        rowsCommitted = resolve;
+      }),
+    };
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
 
     const adapter: SyncReplicatedTableAdapter<EnrichedClassRow, ReplicatedClass> = {
@@ -427,8 +394,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
           signal,
           scope: query => (scope.value ? query.eq('trial_id', scope.value) : query),
         })) as unknown as ClassRow[];
-        const owed = await this.fetchOwedClassRows(rows, scope);
-        return this.enrichOrDefer([...rows, ...owed], answered, trialsHint);
+        const owed = await fetchOwedClassRows(this.getTableName(), rows, scope);
+        return this.enrichOrDefer([...rows, ...owed], answered, trialsHint, committed.promise);
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
@@ -450,7 +417,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
         ...(options?.signal ? { signal: options.signal } : {}),
       }
-    );
+    ).finally(rowsCommitted);
 
     if (result.success) await this.settleAppliedOwed(answered, dirtyAtStart);
 

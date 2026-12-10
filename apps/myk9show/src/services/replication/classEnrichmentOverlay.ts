@@ -7,13 +7,14 @@ import type { ReplicatedRow } from '@myk9/replication';
 import { rowToClass, type EnrichedClassRow, type ReplicatedClass } from './replicatedClassRow';
 
 export function enrichmentOverlay(
+  current: ReplicatedClass,
   looked: ReplicatedClass,
   row: EnrichedClassRow,
   keepHideCounts: boolean
 ): Partial<ReplicatedClass> {
   const overlay: Partial<ReplicatedClass> = {};
   // `_judgeResolved` false means the lookup never answered, not "no judge" (MYK9-494).
-  if (row._judgeResolved === true) {
+  if (row._judgeResolved === true && looked.judgeId === current.judgeId) {
     overlay.judgeName = looked.judgeName;
     overlay.judgeFirstName = looked.judgeFirstName;
     overlay.judgeLastName = looked.judgeLastName;
@@ -49,7 +50,11 @@ export async function writeEnrichmentOverlays(
     if (!options.isLatest(id)) continue;
     const local = (await store.get([tableName, id])) as ReplicatedRow<ReplicatedClass> | undefined;
     if (!local || local.isDirty || local.conflict) continue;
-    const overlay = enrichmentOverlay(rowToClass(row), row, options.keepHideCounts);
+    const looked = rowToClass(row);
+    // Another tab may have saved a newer copy since this fetch: an answer for other inputs
+    // (or another judge) is not this row's.
+    if (!sameLookupInputs(local.data, looked)) continue;
+    const overlay = enrichmentOverlay(local.data, looked, row, options.keepHideCounts);
     if (Object.keys(overlay).length === 0) continue;
     const next: ReplicatedRow<ReplicatedClass> = { ...local, data: { ...local.data, ...overlay } };
     if (local.baseData) next.baseData = { ...local.baseData, ...overlay };
@@ -57,4 +62,19 @@ export async function writeEnrichmentOverlays(
     wrote = true;
   }
   return wrote;
+}
+
+/** The class columns the lookups are keyed on; a saved row that differs was edited since. */
+const LOOKUP_INPUTS = [
+  'trialId',
+  'element',
+  'level',
+  'section',
+  'timeLimitSeconds',
+  'timeLimitArea2Seconds',
+  'timeLimitArea3Seconds',
+] as const;
+
+function sameLookupInputs(saved: ReplicatedClass, looked: ReplicatedClass): boolean {
+  return LOOKUP_INPUTS.every(key => saved[key] === looked[key]);
 }

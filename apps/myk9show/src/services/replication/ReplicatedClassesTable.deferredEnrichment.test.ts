@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * judge name, hide count and other lookups land afterwards. The `trials` read starts beside the
  * class fetch. A class already on the device keeps the lookup-first path.
  */
-const { mockFrom, mockRpc, resolvers, captured, order } = vi.hoisted(() => ({
+const { mockFrom, mockRpc, resolvers, captured, order, commit } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
   mockRpc: vi.fn(),
   resolvers: {
@@ -17,6 +17,7 @@ const { mockFrom, mockRpc, resolvers, captured, order } = vi.hoisted(() => ({
   },
   captured: [] as Array<Record<string, (...args: unknown[]) => Promise<unknown[]>>>,
   order: [] as string[],
+  commit: { hold: Promise.resolve() as Promise<unknown> },
 }));
 
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -43,6 +44,7 @@ vi.mock('@myk9/replication', async importOriginal => ({
   ...(await importOriginal<typeof import('@myk9/replication')>()),
   syncReplicatedTable: vi.fn(async (_table: unknown, adapter: (typeof captured)[number]) => {
     captured.push(adapter);
+    await commit.hold;
     return { success: true };
   }),
 }));
@@ -87,7 +89,7 @@ function setup(local: Record<string, unknown> = {}) {
   const puts: unknown[] = [];
   const stored: Record<string, unknown> = {};
   for (const id of ['class-1', 'class-2']) {
-    stored[id] = { id, isDirty: false, data: { id }, ...(local[`row:${id}`] as object) };
+    stored[id] = { id, isDirty: false, data: { id, trialId: 'trial-1' }, ...(local[`row:${id}`] as object) };
   }
   vi.spyOn(
     table as unknown as { runTransaction: (...args: unknown[]) => Promise<unknown> },
@@ -105,6 +107,10 @@ function setup(local: Record<string, unknown> = {}) {
 
 async function fetchRows(table: ReplicatedClassesTable) {
   await table.sync('trial-1');
+  return readAdapterRows(table);
+}
+
+async function readAdapterRows(_table: ReplicatedClassesTable) {
   const adapter = captured.at(-1)!;
   return adapter.fetchRemoteRows!({ scope: { value: 'trial-1' }, since: 0 }) as Promise<
     Array<Record<string, unknown>>
@@ -116,6 +122,7 @@ describe('cold class rows apply before their lookups answer (MYK9-2907)', () => 
     vi.clearAllMocks();
     captured.length = 0;
     order.length = 0;
+    commit.hold = Promise.resolve();
     invalidateClassEnrichment();
     mockFrom.mockImplementation((name: string) => {
       if (name === 'classes') return classesBuilder(ROWS);
@@ -209,5 +216,47 @@ describe('cold class rows apply before their lookups answer (MYK9-2907)', () => 
     judges.resolve(new Map([['class-1', JUDGE]]));
     const rows = await pending;
     expect(rows.find(row => row.id === 'class-1')).toMatchObject({ _judgeResolved: true });
+  });
+
+  it('writes the answers only after the sync has saved the rows', async () => {
+    const release = deferred<void>();
+    commit.hold = release.promise;
+    const { table, puts } = setup();
+
+    const syncing = table.sync('trial-1');
+    await vi.waitFor(() => expect(captured).toHaveLength(1));
+    await readAdapterRows(table);
+    await vi.waitFor(() => expect(resolvers.judges).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(puts).toHaveLength(0);
+
+    release.resolve();
+    await syncing;
+    await table.whenEnrichmentSettled();
+    expect(puts).toHaveLength(2);
+  });
+
+  it('leaves a row another tab saved with different lookup inputs alone', async () => {
+    const { table, puts } = setup({
+      'row:class-1': { data: { id: 'class-1', trialId: 'trial-1', element: 'Buried' } },
+    });
+    // class-1 was fetched with no element; the saved copy now says Buried.
+    await fetchRows(table);
+    await table.whenEnrichmentSettled();
+
+    expect(puts.map(row => (row as { id: string }).id)).toEqual(['class-2']);
+  });
+
+  it('never saves a judge name beside a different judge id', async () => {
+    const { table, puts } = setup({
+      'row:class-1': { data: { id: 'class-1', trialId: 'trial-1', judgeId: 'someone-else' } },
+    });
+    await fetchRows(table);
+    await table.whenEnrichmentSettled();
+
+    const saved = puts.find(row => (row as { id: string }).id === 'class-1') as {
+      data: Record<string, unknown>;
+    };
+    expect(saved?.data.judgeFirstName).toBeUndefined();
   });
 });

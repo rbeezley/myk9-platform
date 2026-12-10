@@ -32,6 +32,15 @@ export const CART_ERROR = {
     'Something went wrong with your entry. Restart the app to see what is in it, then try again.',
 } as const;
 
+/**
+ * MYK9-2903: add_to_waitlist refused a line's handler (HINT handler_unavailable): that person's
+ * record was merged into another. The line has to be added again with the handler chosen fresh.
+ */
+export function handlerUnavailableMessage(className: string | null): string {
+  const where = className?.trim() ? ` for ${className.trim()}` : '';
+  return `The handler you chose${where} is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.`;
+}
+
 /** Sentences the cart store writes to `error` on purpose, for the exhibitor to read. */
 const STORE_WORDED = new Set<string>([
   RECOVERY_FAILED_MESSAGE,

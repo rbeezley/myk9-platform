@@ -143,12 +143,21 @@ export interface WaitlistEntryResult {
   className?: string | undefined;
 }
 
+/** MYK9-2903: add_to_waitlist's HINT when a line's handler record was merged out of sight. */
+export const HANDLER_UNAVAILABLE_HINT = 'handler_unavailable';
+
 // Result of a checkout that may include waitlisted entries
 export interface CheckoutResult {
   /** Entry IDs that were confirmed normally */
   confirmed: string[];
   /** Waitlist entries for full classes */
   waitlisted: WaitlistEntryResult[];
+  /**
+   * MYK9-2903: `add_to_waitlist` refused a line because its handler record was merged into one
+   * the exhibitor cannot see (HINT `handler_unavailable`). The loop stopped at that line;
+   * `waitlisted` holds the requests saved before it. `className` names the refused line's class.
+   */
+  handlerUnavailable?: { className: string | null };
 }
 
 /**

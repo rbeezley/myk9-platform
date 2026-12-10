@@ -14,6 +14,12 @@
 --   M6 privacy (Codex rounds 1 and 3): an exhibitor who may not read K is refused on a wait-list
 --      write naming M, and on a submission naming M, by messages that never name K (a wait-list
 --      row never keeps M or shows K to them)
+--   M7 MYK9-2903: promoting a wait-list row that still names M (a row left by an undo, or written
+--      before the wait-list trigger) offers an entry under K
+--   M8 MYK9-2903 (Richard 2026-12-10, "Drop it, fix checkout message"): rows written for the
+--      exhibitor by staff (M3), the service role (M5) and a promote (M7) all read as K to the
+--      exhibitor, as the merge itself does for rows it moves. Hiding K from the exhibitor is not
+--      a goal: the merge moves the exhibitor's own entries and wait-list rows to K.
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -258,6 +264,51 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '', true);
+
+-- ---------------------------------------------------------------------------
+-- M7: a wait-list row that still names M is promoted (the service role's path)
+-- ---------------------------------------------------------------------------
+-- The mapping trigger would put K on the row, so write it as an undo does (mapping off).
+SELECT set_config('myk9.person_merge_undo', 'on', true);
+INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, handler_id, position, status)
+SELECT pg_temp.id('701'), pg_temp.id('301'), ep.id, pg_temp.id('404'), pg_temp.id('013'), 1, 'waiting'
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+SELECT set_config('myk9.person_merge_undo', '', true);
+SELECT pg_temp.expect_eq(
+  (SELECT w.handler_id::text FROM public.waitlist_entries w WHERE w.id = pg_temp.id('701')),
+  pg_temp.id('013')::text, 'M7 fixture: the wait-list row still names the merged record');
+
+SELECT public.promote_waitlist_entry_internal(pg_temp.id('701'), NULL);
+SELECT pg_temp.expect_eq(
+  (SELECT e.handler_id::text FROM public.entries e
+    JOIN public.waitlist_entries w ON w.promoted_entry_id = e.id
+    WHERE w.id = pg_temp.id('701')),
+  pg_temp.id('011')::text, 'M7 the promoted entry is under the kept record');
+
+-- ---------------------------------------------------------------------------
+-- M8: the exhibitor (K's sign-in) reads the staff, service-role and promote rows as K
+-- ---------------------------------------------------------------------------
+SELECT set_config('request.jwt.claim.sub', pg_temp.id('012')::text, true);
+SELECT set_config('request.jwt.claims',
+  jsonb_build_object('sub', pg_temp.id('012'), 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.expect_eq(
+  (SELECT w.handler_id::text FROM public.waitlist_entries w
+    WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('303')),
+  pg_temp.id('011')::text, 'M8 the exhibitor reads the staff-written wait-list row as the kept record');
+SELECT pg_temp.expect_eq(
+  (SELECT w.handler_id::text FROM public.waitlist_entries w
+    WHERE w.dog_id = pg_temp.id('401') AND w.class_id = pg_temp.id('304')),
+  pg_temp.id('011')::text, 'M8 the exhibitor reads the service-role wait-list row as the kept record');
+SELECT pg_temp.expect_eq(
+  (SELECT e.handler_id::text FROM public.entries e
+    WHERE e.dog_id = pg_temp.id('404') AND e.class_id = pg_temp.id('301')),
+  pg_temp.id('011')::text, 'M8 the exhibitor reads the promoted entry as the kept record');
+
+RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT set_config('request.jwt.claims', '', true);
 

@@ -22,7 +22,11 @@
 
 import type { CartItemWithDetails, CheckoutResult, WaitlistEntryResult } from '@/store/cartStore';
 import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
-import { CART_ERROR, reportCheckoutFailure } from '@/pages/cartErrorCopy';
+import {
+  CART_ERROR,
+  handlerUnavailableMessage,
+  reportCheckoutFailure,
+} from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
 import { describeBlockedCheckout } from './cartFullReasonCopy';
@@ -170,6 +174,15 @@ export async function startCartCheckout({
       return failed(CART_ERROR.waitlistFailed);
     }
     savedWaitlist = splitResult.waitlisted;
+
+    // MYK9-2903: a line's handler can't be used; say how to fix it. Lines saved before it stay
+    // on their wait lists (a retry finds them and does not add them twice).
+    if (splitResult.handlerUnavailable) {
+      const message = handlerUnavailableMessage(splitResult.handlerUnavailable.className);
+      return savedWaitlist.length > 0
+        ? { kind: 'failed', message, status: null, savedWaitlist }
+        : failed(message);
+    }
 
     for (const itemId of Array.from(splitDecision.waitlistItemIds)) {
       const removed = await removeItem(itemId);

@@ -32,13 +32,17 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
       attempt();
     };
     const attempt = () => {
+      if (cancelled) return;
       void ensureShowLoaded(showId)
         .catch((): PastShowLoadState => 'failed')
         .then(value => {
           if (cancelled) return;
           if (value === 'pending') {
             const delay = PENDING_RETRY_MS[pendingRetries++];
-            if (delay !== undefined) timer = setTimeout(attempt, delay);
+            if (delay !== undefined) {
+              if (timer) clearTimeout(timer);
+              timer = setTimeout(attempt, delay);
+            }
             return;
           }
           setState({ showId, value });

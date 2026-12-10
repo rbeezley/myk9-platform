@@ -7,6 +7,7 @@ import { auditServerIdentityPlugin } from './vite-plugins/auditServerIdentityPlu
 import { visualizer } from 'rollup-plugin-visualizer';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
+import { ON_DEMAND_CHUNKS } from './scripts/check-bundle-budget.js';
 // import { terser } from '@rollup/plugin-terser'; // Not needed with current config
 
 const shouldUploadSentrySourceMaps = Boolean(
@@ -60,7 +61,11 @@ export default defineConfig({
         // No `pdf`: registry forms are fetched on demand and cached at runtime by
         // sw-custom.ts (CacheFirst), not precached for every first visit (MYK9-1356).
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
-        globIgnores: ['landing/**'],
+        globIgnores: [
+          'landing/**',
+          // MYK9-2585: the PDF libraries and site-admin pages are cached on first use, not on first visit.
+          ...ON_DEMAND_CHUNKS.map(name => `assets/scripts/${name}-????????.js`),
+        ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB limit for large chunks
       },
       includeAssets: [

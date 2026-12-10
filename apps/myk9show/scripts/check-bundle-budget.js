@@ -68,7 +68,7 @@ export const BUDGETS = {
   // because it is no longer the largest chunk and `maxChunkKb` alone would let 120 KB (framer-motion,
   // MYK9-2586) come back unnoticed. About 10% above 1109.6 KB.
   routerChunkKb: 1220,
-  precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit
+  precacheTotalKb: 10752, // everything the service worker fetches on first visit; MYK9-2585 measured 10414.7 (was 12675.3) with react-pdf, pdf-lib and the site-admin pages cached on first use
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 
@@ -80,6 +80,44 @@ export const BUDGETS = {
  * `check-bundle-budget.test.ts` fails if supabaseClient.ts stops using this wording.
  */
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
+
+/**
+ * Chunks the service worker does NOT precache (MYK9-2585). They are fetched the first time a
+ * page needs them and kept by the `CacheFirst` route in sw-custom.ts, so a phone that only ever
+ * opens ringside pages never downloads them. `vite.config.ts` turns each name into a
+ * `globIgnores` pattern (`assets/scripts/<name>-<8-character hash>.js`); the budget below fails
+ * if one is precached or no longer exists (a rename would silently put it back).
+ *
+ * Why each is safe offline:
+ * - react-pdf, pdf-lib and html2canvas (about 1.9 MB) are leaf chunks whose hash did not change
+ *   across builds of different app code. The small app chunks that use them (packets, entry
+ *   blanks, premium) stay precached and update with every deploy. A device that has printed
+ *   once online keeps printing offline; a device that never has gets a plain message
+ *   (onDemandChunkNotice.ts). jsPDF (363 KB) STAYS precached on purpose: it imports shared app
+ *   chunks, so its hash changes between deploys, and the emergency and judge packets that need
+ *   it are the show-day printouts. Do not add it here.
+ * - The site-admin pages open only for site admins, who work online.
+ */
+export const ON_DEMAND_CHUNKS = [
+  'react-pdf.browser',
+  'es', // pdf-lib (carries the `fontkit` marker); the only chunk with this name
+  'html2canvas.esm',
+  'AdminDashboard',
+  'PayoutLedgerPage',
+  'SupportInboxPage',
+  'TemplateManagementPage',
+  'PermissionManagementPage',
+  'RoleEditPage',
+  'CreateRolePage',
+  'CloneRolePage',
+  'DataLifecycleManagement',
+  'SystemHealthPage',
+  'JudgeAnalyticsPage',
+  'UserManagementPage',
+  'RoleRequestsPage',
+  'OnboardingInboxPage',
+  'admin-help',
+];
 
 /**
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive
@@ -270,12 +308,15 @@ export function collectBundleStats(distDir) {
     .map(chunk => chunk.file);
 
   const swPath = path.join(distDir, 'sw-custom.js');
+  const precachedUrls = fs.existsSync(swPath)
+    ? parsePrecacheUrls(fs.readFileSync(swPath, 'utf8'))
+    : [];
   const precache = fs.existsSync(swPath)
-    ? {
-        precacheManifestFound: true,
-        ...measurePrecache(distDir, parsePrecacheUrls(fs.readFileSync(swPath, 'utf8'))),
-      }
+    ? { precacheManifestFound: true, ...measurePrecache(distDir, precachedUrls) }
     : { precacheManifestFound: false };
+  const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
+  const onDemandPrecached = precachedUrls.filter(url => ON_DEMAND_CHUNKS.includes(chunkName(url)));
+  const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
   return {
     builtWithoutEnvironmentFiles: scriptChunks
@@ -283,6 +324,8 @@ export function collectBundleStats(distDir) {
       .map(chunk => chunk.file),
     pdfChunkFiles,
     pdfStaticImports: findPdfStaticImports(scriptChunks),
+    onDemandPrecached,
+    onDemandMissing,
     ...precache,
     initialJsKb: Math.round(initialJs.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
     initialCssKb: Math.round(initialCss.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
@@ -353,6 +396,24 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: 'Precache total',
       actual: stats.precacheTotalKb,
       budget: budgets.precacheTotalKb,
+    });
+  }
+  for (const file of stats.onDemandPrecached ?? []) {
+    violations.push({
+      metric: 'On-demand chunk precached',
+      actual: 1,
+      budget: 0,
+      file,
+      message: `${file} is listed in ON_DEMAND_CHUNKS but is in the precache, so every first visit downloads it. Check the globIgnores in vite.config.ts.`,
+    });
+  }
+  for (const name of stats.onDemandMissing ?? []) {
+    violations.push({
+      metric: 'On-demand chunk not found in the build',
+      actual: 0,
+      budget: 1,
+      file: name,
+      message: `No built chunk is named ${name}. It was renamed or removed, so the ignore pattern no longer holds anything back. Update ON_DEMAND_CHUNKS.`,
     });
   }
   const heavy = stats.largestNonCodePrecached;

@@ -5,6 +5,7 @@ import path from 'path';
 import {
   BUDGETS,
   ENV_MISSING_MARKER,
+  ON_DEMAND_CHUNKS,
   PDF_CHUNK_POLICY,
   chunkName,
   evaluateBudgets,
@@ -314,6 +315,9 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
       write('router-Rt1.js', 'console.log(2)');
       write('react-pdf.browser-DK2aTDOG.js', 'export{a as Text};let yogaNode=1');
       write('ShowDetailsPage-hFmFCtUs.js', pageSource);
+      for (const name of ON_DEMAND_CHUNKS) {
+        if (name !== 'react-pdf.browser') write(`${name}-Ab12Cd34.js`, 'console.log(3)');
+      }
       return dist;
     }
 
@@ -361,6 +365,9 @@ describe('check-bundle-budget — the build measured must be the app', () => {
     );
     fs.writeFileSync(path.join(dist, 'assets/scripts', 'index-AbC123xy.js'), entrySource);
     fs.writeFileSync(path.join(dist, 'assets/scripts', 'router-Rt1.js'), 'console.log(2)');
+    for (const name of ON_DEMAND_CHUNKS) {
+      fs.writeFileSync(path.join(dist, 'assets/scripts', `${name}-Ab12Cd34.js`), 'console.log(3)');
+    }
     return dist;
   }
 
@@ -439,11 +446,11 @@ describe('check-bundle-budget — precache rules', () => {
     largestNonCodePrecached: { file: 'pwa-512x512.png', kb: 40 },
   };
 
-  // The total was 12288 (MYK9-1356) until MYK9-2150: that figure was recorded on a build made
-  // without the environment, which lacked about 1.7 MB of the app. 13312 is the same rule on
-  // the real build, not a relaxation; it only comes down from here.
+  // The total was 12288 (MYK9-1356) until MYK9-2150, then 13312 on the real build, then 10752
+  // (MYK9-2585) once react-pdf, pdf-lib and the site-admin pages left the first download.
+  // It only comes down from here.
   it('pins the precache ceilings', () => {
-    expect(BUDGETS.precacheTotalKb).toBe(13312);
+    expect(BUDGETS.precacheTotalKb).toBe(10752);
     expect(BUDGETS.precacheNonCodeFileKb).toBe(1024);
   });
 
@@ -511,6 +518,7 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
     write('stats.html', 4500);
     write('pwa-192x192.png', 20);
     write('not-precached.pdf', 3000); // on disk but absent from the manifest
+    for (const name of ON_DEMAND_CHUNKS) write(`assets/scripts/${name}-Ab12Cd34.js`, 1);
     fs.writeFileSync(
       path.join(distDir, 'index.html'),
       '<!doctype html><script type="module" src="/assets/scripts/index-A.js"></script>'
@@ -537,6 +545,41 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
   it('turns a precached treemap into a budget violation end to end', () => {
     const v = evaluateBudgets(collectBundleStats(distDir), BUDGETS);
     expect(v.map(x => x.metric)).toEqual(['Largest non-code precached file (stats.html)']);
+  });
+
+  it('passes when every on-demand chunk is built and none is precached', () => {
+    const stats = collectBundleStats(distDir);
+    expect(stats.onDemandPrecached).toEqual([]);
+    expect(stats.onDemandMissing).toEqual([]);
+  });
+
+  it('flags an on-demand chunk that is precached, and one that no longer exists', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-ondemand-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'assets/scripts'), { recursive: true });
+      const [precachedName, ...rest] = ON_DEMAND_CHUNKS;
+      const missingName = rest.pop() as string;
+      for (const name of [precachedName, ...rest]) {
+        fs.writeFileSync(path.join(dir, `assets/scripts/${name}-Ab12Cd34.js`), 'x');
+      }
+      fs.writeFileSync(path.join(dir, 'assets/scripts/router-Rt1.js'), 'x');
+      fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
+      fs.writeFileSync(
+        path.join(dir, 'sw-custom.js'),
+        `precache([{"url":"assets/scripts/${precachedName}-Ab12Cd34.js"}])`
+      );
+      const v = evaluateBudgets(collectBundleStats(dir), BUDGETS);
+      expect(v.map(x => [x.metric, x.file])).toEqual([
+        ['On-demand chunk precached', `assets/scripts/${precachedName}-Ab12Cd34.js`],
+        ['On-demand chunk not found in the build', missingName],
+      ]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps jsPDF precached: its hash moves with shared app chunks, so a cached copy goes stale', () => {
+    expect(ON_DEMAND_CHUNKS).not.toContain('jspdf.es.min');
   });
 
   it('reports no manifest when dist has no sw-custom.js', () => {

@@ -2,9 +2,21 @@
 import { createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
+import { ExpirationPlugin } from 'workbox-expiration';
 import { installSkipWaitingHandler } from '@myk9/pwa-update/sw';
 import { getNotificationActionUrl, routeNotificationClick } from './swClickNavigation';
+import {
+  ON_DEMAND_CHUNK_CACHE,
+  ON_DEMAND_CHUNK_MAX_ENTRIES,
+  cacheableChunkResponse,
+  isScriptChunkRequest,
+  notifyChunkUnavailable,
+} from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
+
+type ChunkCachePlugin = NonNullable<
+  NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
+>[number];
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
@@ -21,6 +33,29 @@ precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/pdf/'),
   new CacheFirst({ cacheName: 'registry-form-pdfs' })
+);
+
+// Script chunks that are not precached (the PDF libraries and site-admin pages, MYK9-2585) are
+// stored the first time a page loads them. Precached chunks never reach this route: the precache
+// route above answers them first. A device that never loaded one and has no signal gets a plain
+// message from the page (onDemandChunkNotice.ts).
+registerRoute(
+  ({ url, sameOrigin, request }) => isScriptChunkRequest(url, sameOrigin, request.destination),
+  new CacheFirst({
+    cacheName: ON_DEMAND_CHUNK_CACHE,
+    plugins: [
+      { cacheWillUpdate: async ({ response }) => cacheableChunkResponse(response) },
+      // workbox-expiration's typings omit `undefined` from optional hooks, which
+      // exactOptionalPropertyTypes rejects; the plugin itself is fine.
+      new ExpirationPlugin({ maxEntries: ON_DEMAND_CHUNK_MAX_ENTRIES }) as ChunkCachePlugin,
+      {
+        handlerDidError: async ({ request }) => {
+          await notifyChunkUnavailable(self.clients, request.url);
+          return undefined;
+        },
+      },
+    ],
+  })
 );
 
 // A full reload requests the deep-link document, not /index.html. The handler

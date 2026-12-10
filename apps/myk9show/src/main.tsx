@@ -17,6 +17,7 @@ import { QueryProvider } from './providers/QueryProvider';
 import { logger } from '@/services/LoggingService';
 import { initializeSettings } from './store/settingsStore';
 import { setupPwa, applyPwaUpdate } from '@/services/pwa/pwaUpdate';
+import { installOnDemandChunkNotice } from '@/services/pwa/onDemandChunkNotice';
 import { monitoring } from './services/MonitoringService';
 import { setupRouterPageViewTracking } from './services/RouterPageViewTracking';
 import { UPDATE_THE_APP_LABEL } from './lib/offlineCopy';
@@ -63,6 +64,7 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
       logger.debug('Error clearing service workers:', 'app', { data: error });
     });
 } else if (!import.meta.env.DEV) {
+  installOnDemandChunkNotice();
   setupPwa({
     onPrompt: () => {
       toast('A new version of myK9Show is available', {

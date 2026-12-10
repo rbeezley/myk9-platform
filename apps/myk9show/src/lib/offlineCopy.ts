@@ -28,3 +28,8 @@ export const CONFLICT_KEEP_LOCAL_LABEL = 'Keep my change';
 /** A choice refused because the row changed while the person chose (MYK9-2357). */
 export const CONFLICT_CHANGED_WHILE_CHOOSING =
   'That changed again while you were choosing, so nothing was saved. Please choose again.';
+
+/** Shown when a page needs a part of the app this device has not downloaded yet and there is no signal (MYK9-2585). */
+export const NOT_DOWNLOADED_YET_TITLE = 'This part of the app is not on this device yet';
+export const NOT_DOWNLOADED_YET_DESCRIPTION =
+  'Connect to the internet and try again. After that it works without a signal.';

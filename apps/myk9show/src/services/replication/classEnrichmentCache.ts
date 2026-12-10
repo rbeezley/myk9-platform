@@ -128,6 +128,11 @@ export interface ClassEnrichmentDeps {
   /** The max-time rules already on this device, used when the live lookup fails. */
   localTimeLimitRules: (ids: string[]) => Promise<Map<string, TimeLimitRule>>;
   tableName: string;
+  /**
+   * A `trials` read already on the wire (MYK9-2907: started beside the class fetch). Used when
+   * it covers every trial of the rows; otherwise the resolver reads `trials` itself as before.
+   */
+  trialsHint?: Promise<ClassTrialRow[] | undefined>;
 }
 
 /**
@@ -255,29 +260,29 @@ function remember(
   }
 }
 
-/**
- * The enrichment for these class rows: cached values for classes of a fresh show entry, the
- * four lookups (one `trials` read, shared) for everything else. The trial-to-show map is itself
- * cached, so a delta of known classes issues no request at all.
- */
-export async function resolveClassEnrichment(
+/** The trials of `rows` from the hint when it covers them all, else a read of their own. */
+async function readTrials(
   rows: ClassRow[],
   deps: ClassEnrichmentDeps
-): Promise<ClassEnrichment> {
-  const userId = readPersistedAuthUserId() ?? 'anon';
-  const startedGeneration = generation;
-  let trials: ClassTrialRow[] | undefined;
-  if (distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
-    trials = await readClassTrials(rows);
-    // A failed read leaves each resolver to read `trials` itself, uncached, as before.
-    if (!trials) {
-      const outcome = await runResolvers(rows, undefined, deps);
-      if (outcome.hideCountsFailed) throw new HideCountLookupFailedError(outcome.enrichment);
-      return outcome.enrichment;
-    }
-    for (const trial of trials) showByTrial.set(trial.id, trial.show_id);
+): Promise<ClassTrialRow[] | undefined> {
+  const hinted = deps.trialsHint ? await deps.trialsHint : undefined;
+  if (hinted) {
+    const have = new Set(hinted.map(trial => trial.id));
+    if (distinctTrialIds(rows).every(id => have.has(id))) return hinted;
   }
+  return readClassTrials(rows);
+}
 
+/** True when this device already knows the show of `trialId` (no `trials` read is needed). */
+export function knowsClassTrial(trialId: string): boolean {
+  return showByTrial.has(trialId);
+}
+
+/** The values already cached for `rows`, and the rows that still need a lookup. */
+function collectCached(
+  rows: ClassRow[],
+  userId: string
+): { result: ClassEnrichment; missed: ClassRow[] } {
   const at = nowMs();
   const result: ClassEnrichment = {
     visibility: new Map(),
@@ -300,6 +305,46 @@ export async function resolveClassEnrichment(
     if (hit.hideCount !== undefined) result.hideCounts.set(id, hit.hideCount);
     if (hit.timeLimitRule) result.timeLimitRules.set(id, hit.timeLimitRule);
   }
+  return { result, missed };
+}
+
+/**
+ * MYK9-2907: what the cache holds for these rows, with no request. A class sync that applies
+ * rows before their lookups answer uses it for the classes it already knows; `missed` are the
+ * rows whose enrichment is still owed.
+ */
+export function peekClassEnrichment(rows: ClassRow[]): {
+  enrichment: ClassEnrichment;
+  missed: ClassRow[];
+} {
+  const { result, missed } = collectCached(rows, readPersistedAuthUserId() ?? 'anon');
+  return { enrichment: result, missed };
+}
+
+/**
+ * The enrichment for these class rows: cached values for classes of a fresh show entry, the
+ * four lookups (one `trials` read, shared) for everything else. The trial-to-show map is itself
+ * cached, so a delta of known classes issues no request at all.
+ */
+export async function resolveClassEnrichment(
+  rows: ClassRow[],
+  deps: ClassEnrichmentDeps
+): Promise<ClassEnrichment> {
+  const userId = readPersistedAuthUserId() ?? 'anon';
+  const startedGeneration = generation;
+  let trials: ClassTrialRow[] | undefined;
+  if (distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
+    trials = await readTrials(rows, deps);
+    // A failed read leaves each resolver to read `trials` itself, uncached, as before.
+    if (!trials) {
+      const outcome = await runResolvers(rows, undefined, deps);
+      if (outcome.hideCountsFailed) throw new HideCountLookupFailedError(outcome.enrichment);
+      return outcome.enrichment;
+    }
+    for (const trial of trials) showByTrial.set(trial.id, trial.show_id);
+  }
+
+  const { result, missed } = collectCached(rows, userId);
   if (missed.length === 0) return result;
 
   const outcome = await runResolvers(

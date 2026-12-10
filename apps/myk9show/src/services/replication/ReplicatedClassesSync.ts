@@ -4,6 +4,7 @@
  * (MYK9-2423 split from ReplicatedClassesTable.ts).
  */
 import {
+  REPLICATION_STORES,
   ReplicatedTable,
   syncReplicatedTable,
   parseUpdatedAtMs,
@@ -22,8 +23,12 @@ import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId
 import {
   HideCountLookupFailedError,
   invalidateClassEnrichment,
+  knowsClassTrial,
+  peekClassEnrichment,
   resolveClassEnrichment,
 } from './classEnrichmentCache';
+import { readClassTrials, type ClassTrialRow } from './resolveClassTrials';
+import { writeEnrichmentOverlays } from './classEnrichmentOverlay';
 import type { ClassEnrichment } from './classEnrichmentCache';
 import {
   markHideCountsOwed,
@@ -186,7 +191,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    */
   private async enrichClassRows(
     rows: ClassRow[],
-    answered?: Set<string>
+    answered?: Set<string>,
+    trialsHint?: Promise<ClassTrialRow[] | undefined>
   ): Promise<EnrichedClassRow[]> {
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
@@ -195,6 +201,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         shareRead: this.shareShowRead,
         localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
         tableName: this.getTableName(),
+        ...(trialsHint ? { trialsHint } : {}),
       });
       for (const row of rows) answered?.add(String(row.id));
     } catch (error) {
@@ -208,6 +215,11 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         for (const [id, count] of saved) enrichment.hideCounts.set(id, count);
       }
     }
+    return this.withEnrichment(rows, enrichment);
+  }
+
+  /** The rows carrying `enrichment`; a class it never answered for reads as unresolved. */
+  private withEnrichment(rows: ClassRow[], enrichment: ClassEnrichment): EnrichedClassRow[] {
     const {
       visibility: visibilityByClassId,
       hideCounts: hideCountByClassId,
@@ -226,6 +238,94 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       _visibilityPreset: visibilityByClassId.get(String(row.id))?.visibilityPreset,
       _timeLimitRule: timeLimitRuleByClassId.get(String(row.id)),
     }));
+  }
+
+  /** MYK9-2907: a deferred enrichment lands only on rows no later fetch replaced. */
+  private fetchSequence = 0;
+  private readonly latestFetchOfClass = new Map<string, number>();
+  private readonly deferredEnrichments = new Set<Promise<void>>();
+
+  /** Resolves once every deferred enrichment started so far has landed or given up. */
+  async whenEnrichmentSettled(): Promise<void> {
+    while (this.deferredEnrichments.size > 0) {
+      await Promise.all([...this.deferredEnrichments]);
+    }
+  }
+
+  /** The scope's trial read, started beside the class fetch. */
+  private startTrialsRead(trialId: string | undefined) {
+    if (!trialId || knowsClassTrial(trialId)) return undefined;
+    return readClassTrials([{ trial_id: trialId }]);
+  }
+
+  /**
+   * MYK9-2907: a class this device never held is applied at once with what the cache knows; its
+   * judge, hide count, visibility and time limit follow (`landDeferredEnrichment`). A class
+   * already here keeps the lookup-first path, so saved values are never blanked meanwhile.
+   */
+  private async enrichOrDefer(
+    rows: ClassRow[],
+    answered: Set<string>,
+    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+  ): Promise<EnrichedClassRow[]> {
+    const sequence = ++this.fetchSequence;
+    for (const row of rows) this.latestFetchOfClass.set(String(row.id), sequence);
+    // An owed class settles on this sync's own answer, so it is never deferred.
+    const owed = new Set(owedHideCountClassIds(undefined));
+    const stored = await this.getReplicatedRowsIncludingOtherAccounts(
+      rows.map(row => String(row.id))
+    ).catch(() => null);
+    const isWarm = (row: ClassRow) =>
+      !stored || stored.has(String(row.id)) || owed.has(String(row.id));
+    const warm = rows.filter(isWarm);
+    const cold = rows.filter(row => !isWarm(row));
+    const { enrichment, missed } = peekClassEnrichment(cold);
+    if (missed.length > 0) this.deferEnrichment(missed, sequence, trialsHint);
+    const warmRows = warm.length > 0 ? await this.enrichClassRows(warm, answered, trialsHint) : [];
+    return [...warmRows, ...this.withEnrichment(cold, enrichment)];
+  }
+
+  private deferEnrichment(
+    rows: ClassRow[],
+    sequence: number,
+    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+  ): void {
+    const boundary = this.hideCountBoundaryGeneration;
+    const userId = readPersistedAuthUserId();
+    const task: Promise<void> = (async () => {
+      try {
+        const enriched = await this.enrichClassRows(rows, undefined, trialsHint);
+        await this.landDeferredEnrichment(enriched, sequence, {
+          keepHideCounts:
+            !this.hideCountBoundaryActive && boundary === this.hideCountBoundaryGeneration,
+          sameAccount: userId === readPersistedAuthUserId(),
+        });
+      } catch (error) {
+        logger.warn(`[${this.getTableName()}] Deferred class enrichment skipped`, 'replication', {
+          message: String(error),
+        });
+      }
+    })().finally(() => this.deferredEnrichments.delete(task));
+    this.deferredEnrichments.add(task);
+  }
+
+  /** Write looked-up values onto rows the sync already applied (local-only, nothing queued). */
+  private async landDeferredEnrichment(
+    enriched: EnrichedClassRow[],
+    sequence: number,
+    gate: { keepHideCounts: boolean; sameAccount: boolean }
+  ): Promise<void> {
+    if (!gate.sameAccount) return;
+    const changed = await this.runTransaction(
+      REPLICATION_STORES.REPLICATED_TABLES,
+      'readwrite',
+      store =>
+        writeEnrichmentOverlays(store, this.getTableName(), enriched, {
+          isLatest: id => this.latestFetchOfClass.get(id) === sequence,
+          keepHideCounts: gate.keepHideCounts,
+        })
+    );
+    if (changed) await this.notifyListeners();
   }
 
   /** The max-time rules already cached on this device, by class id. */
@@ -320,16 +420,15 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       fetchRemoteRows: async ({ scope, since, forceFullSync, signal }) => {
         // A full sync re-derives everything; never answer it from the enrichment cache.
         if (forceFullSync) invalidateClassEnrichment();
+        const trialsHint = this.startTrialsRead(scope.value);
         const rows = (await fetchKeysetPages({
           base: () => supabase.from('classes').select(classReplicationSelect()),
           since,
           signal,
           scope: query => (scope.value ? query.eq('trial_id', scope.value) : query),
         })) as unknown as ClassRow[];
-        return this.enrichClassRows(
-          [...rows, ...(await this.fetchOwedClassRows(rows, scope))],
-          answered
-        );
+        const owed = await this.fetchOwedClassRows(rows, scope);
+        return this.enrichOrDefer([...rows, ...owed], answered, trialsHint);
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>

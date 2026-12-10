@@ -11,6 +11,7 @@ import {
 import type { PublishBlocker } from '@/features/publishing/publishBlockers';
 import { useClubQuery } from '@/hooks/queries/useClubsDatabase';
 import { useClubPublishBlockers } from '@/features/publishing/usePublishBlockers';
+import { ClubSetupChecklist } from './ClubSetupChecklist';
 import { useClubAdminEmail } from '@/features/publishing/useClubAdminEmail';
 
 interface FirstShowCardProps {
@@ -101,6 +102,7 @@ export function FirstShowCard({ clubId, draftShowId }: FirstShowCardProps) {
           </p>
         ) : null}
       </div>
+      {canOpenPayments ? <ClubSetupChecklist clubId={clubId} /> : null}
       <Button asChild className="mt-3 min-h-11">
         {draftShowId ? (
           <Link to={`/shows/${draftShowId}`}>Continue your draft show</Link>

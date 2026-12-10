@@ -190,15 +190,29 @@ export async function startLoadPlatformSampler(
 
   let connectionInterval: NodeJS.Timeout | undefined;
   let resourceInterval: NodeJS.Timeout | undefined;
+  let begun = false;
   const beginSampling = () => {
+    begun = true;
+    if (baselineAtBarrier) {
+      // Re-base the resource diff on the barrier itself. The pre-barrier read can
+      // be a minute old, and diffing the first in-load sample against it would
+      // average the idle lead into the first minute of load, the minute most
+      // likely to peak. Uncounted; if it fails, the earlier baseline still holds.
+      const rebase = readResourceCountersWithRetry(env)
+        .then(counters => {
+          previousResources = counters;
+          previousResourceSampleAt = Date.now();
+        })
+        .catch(() => undefined)
+        .finally(() => pendingSamples.delete(rebase));
+      pendingSamples.add(rebase);
+    }
     sampleConnections();
     connectionInterval = setInterval(sampleConnections, 2_000);
     resourceInterval = setInterval(sampleResources, 60_000);
   };
-  // Until the barrier nothing is sampled, so no pre-start attempt or peak exists
-  // to leak into the verdict. The first resource sample after it diffs against
-  // the baseline, a window that includes the idle lead; that only dilutes a peak
-  // (a lower bound, as with any retained partial sample), never inflates one.
+  // Until the barrier nothing is counted, so no pre-start attempt or peak exists
+  // to leak into the verdict.
   const barrierWaitMs = Math.max(0, (options.loadStartAtMs ?? 0) - Date.now());
   let barrierTimer: NodeJS.Timeout | undefined;
   if (barrierWaitMs > 0) barrierTimer = setTimeout(beginSampling, barrierWaitMs);
@@ -212,8 +226,12 @@ export async function startLoadPlatformSampler(
       clearInterval(resourceInterval);
       stopPromise = (async () => {
         await Promise.all(pendingSamples);
-        sampleConnections();
-        sampleResources();
+        // Stopped before the barrier: only idle-project data exists, and it must
+        // not read as complete coverage.
+        if (begun || !baselineAtBarrier) {
+          sampleConnections();
+          sampleResources();
+        }
         await Promise.all(pendingSamples);
 
         const [finalSnapshot, finalScheduledWrites] = await Promise.all([

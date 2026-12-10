@@ -76,6 +76,30 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
     expect(result.connectionSampling?.attempts).toBe(3);
   });
 
+  it('re-bases the resource diff at the barrier so the idle lead is not averaged in', async () => {
+    vi.useFakeTimers();
+    mockSamples();
+    const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
+    const sampler = await startLoadPlatformSampler(testEnv, 60, { loadStartAtMs });
+    await vi.advanceTimersByTimeAsync(PLATFORM_BASELINE_LEAD_MS + 60_000);
+    const result = await sampler.stop();
+
+    expect(result.resourceSeries?.[0]?.intervalSeconds).toBe(60);
+    expect(result.resourceSampling).toMatchObject({ attempts: 2, succeeded: 2 });
+  });
+
+  it('reports no samples when stopped before the barrier', async () => {
+    vi.useFakeTimers();
+    mockSamples();
+    const sampler = await startLoadPlatformSampler(testEnv, 60, {
+      loadStartAtMs: Date.now() + PLATFORM_BASELINE_LEAD_MS,
+    });
+    const result = await sampler.stop();
+
+    expect(result.resourceSampling).toMatchObject({ attempts: 0, succeeded: 0 });
+    expect(result.connectionSampling).toMatchObject({ attempts: 0, succeeded: 0 });
+  });
+
   it('keeps the baseline as a counted sample when load starts with the sampler', async () => {
     mockSamples();
     const sampler = await startLoadPlatformSampler(testEnv, 60);

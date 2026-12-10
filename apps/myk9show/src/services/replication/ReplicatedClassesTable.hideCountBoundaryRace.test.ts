@@ -20,7 +20,7 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
 }));
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), log: vi.fn(), error: vi.fn() } }));
 
-import { ReplicatedClassesTable, type ReplicatedClass } from './ReplicatedClassesTable';
+import { ReplicatedClassesTable } from './ReplicatedClassesTable';
 import { invalidateClassEnrichment } from './classEnrichmentCache';
 import { clearHideCountsOwed } from './hideCountsOwed';
 

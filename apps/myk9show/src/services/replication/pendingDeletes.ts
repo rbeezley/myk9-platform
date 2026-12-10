@@ -59,12 +59,14 @@ export class PendingDeletes {
    * No show (an unscoped sync) means every show. Empty when the queue cannot
    * be read, which reads as NOT covered — never the other way.
    */
-  async coveredIds(showId?: string): Promise<Set<string>> {
+  async coveredIds(showId?: string, excludeShowIds?: ReadonlySet<string>): Promise<Set<string>> {
     const ids = new Set<string>();
     for (const mutation of await this.read()) {
       const deletedFrom = mutation.data[DELETED_ROW_SHOW_KEY];
       if (typeof deletedFrom !== 'string' || !deletedFrom) continue;
       if (showId && deletedFrom !== showId) continue;
+      // MYK9-2913: a show an unscoped pass leaves out is not in the server count either.
+      if (excludeShowIds?.has(deletedFrom)) continue;
       ids.add(String(mutation.rowId));
     }
     return ids;

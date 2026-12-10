@@ -64,7 +64,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
-import { resetShowDownloadSettled } from './useShowDownloadState';
+import { resetShowDownloadSettled } from './useShowDownloadPending';
 
 function makeClient(): QueryClient {
   return new QueryClient({
@@ -124,6 +124,9 @@ describe('useAtShowClassList entry refresh', () => {
 
     await waitFor(() => expect(result.current.groups[0]?.classes[0]?.entry_count).toBe(1));
     expect(subscriptions.entryOptions).toEqual({ emitCurrent: false });
+    // The picker re-reads the list once more after the show download settles (MYK9-2917);
+    // let that finish so the baseline below is stable.
+    await waitFor(() => expect(result.current.showDownloadPending).toBe(false));
     // Baselines, not absolute counts: the MYK9-637 show-scoped hydration reads
     // trials once of its own accord. What this test pins is that DELIVERING a
     // snapshot re-reads nothing, so measure the delta across that delivery.
@@ -154,13 +157,12 @@ describe('useAtShowClassList entry refresh', () => {
     expect(replicatedClassesTable.getClassesByTrial).toHaveBeenCalledTimes(
       readsBeforeSnapshot.classes
     );
-    // And the initial reads really were the expected ones: one entries read and
-    // one classes read from `fetchAtShowClassList`, and TWO trials reads --
-    // that same fetch plus the show-scoped hydration, which needs the trial
-    // list to scope its per-trial class sync.
-    expect(readsBeforeSnapshot.entries).toBe(1);
-    expect(readsBeforeSnapshot.classes).toBe(1);
-    expect(readsBeforeSnapshot.trials).toBe(2);
+    // And the reads really were the expected ones: `fetchAtShowClassList` ran twice (the
+    // initial read, then the re-read after the show download settles, MYK9-2917), and the
+    // show-scoped hydration read the trial list once more to scope its per-trial class sync.
+    expect(readsBeforeSnapshot.entries).toBe(2);
+    expect(readsBeforeSnapshot.classes).toBe(2);
+    expect(readsBeforeSnapshot.trials).toBe(3);
 
     unmount();
     expect(stops.entries).toHaveBeenCalledTimes(1);

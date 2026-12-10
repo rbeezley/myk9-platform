@@ -21,7 +21,7 @@ import {
   refreshAtShowClassListEntries,
   type AtShowClassGroup,
 } from './atShowClassListAdapter';
-import { useShowDownloadState, type ShowDownloadState } from './useShowDownloadState';
+import { useShowDownloadPending } from './useShowDownloadPending';
 import type { AtShowNextUpPreview } from './atShowNextUpPreview';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
@@ -40,8 +40,8 @@ export interface UseAtShowClassListResult {
   /** Owning club, needed to match the show-desk route's club-scoped gate. */
   clubId: string | undefined;
   isLoading: boolean;
-  /** First show-specific download: 'pending' until it settles (MYK9-2917), 'unconfirmed' when it failed or stalled. */
-  showDownload: ShowDownloadState;
+  /** True until this show's FIRST show-specific download settles and the list is re-read (MYK9-2917); never again after. */
+  showDownloadPending: boolean;
   error: Error | null;
   /**
    * False while this show's entry replica has never been read on this device.
@@ -107,7 +107,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  const { state: showDownload, retry: retryShowDownload } = useShowDownloadState(showId, () => {
+  const showDownloadPending = useShowDownloadPending(showId, async () => {
     // Re-ask whether the counts are knowable the moment the sync settles,
     // NOT only when a replication notify arrives. A sync that writes zero
     // rows never notifies, so a genuinely empty show would otherwise sit on
@@ -115,6 +115,9 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     void queryClient.invalidateQueries({
       queryKey: ['at-show', 'classlist-entry-counts', showId],
     });
+    // Hold the picker's first-download wait until the class list has been re-read from the
+    // replica; the table notification can land after the download itself settles.
+    await queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist', showId] });
   });
 
   const groupsQuery = useQuery({
@@ -205,7 +208,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // not group/render with the default ('') before the show metadata lands.
     entryCountsAvailable: hasAnyCountedEntries || entryCountsQuery.data === true,
     isLoading: groupsQuery.isLoading || showQuery.isLoading,
-    showDownload,
+    showDownloadPending,
     error: (groupsQuery.error as Error | null) ?? (showQuery.error as Error | null) ?? null,
     classDataHydration: !shouldCheckClassHydration
       ? 'not-needed'
@@ -218,7 +221,6 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // Hydration metadata has its own key and does not refetch merely because
     // the unchanged group structure was fetched again.
     refresh: async () => {
-      retryShowDownload();
       await Promise.all([
         groupsQuery.refetch(),
         showQuery.refetch(),

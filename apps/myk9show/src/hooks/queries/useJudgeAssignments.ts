@@ -236,7 +236,7 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
       const all = await replicatedJudgeAssignmentsTable.getAllOrThrow();
       // Cold store (initial sync hasn't landed) — defer to the live query so a
       // judge with assignments never sees a false empty state on first load.
-      if (all.length === 0) return fetchFromPostgrest(personId);
+      if (all.length === 0) return withoutDraftShows(await fetchFromPostgrest(personId));
 
       // The embedded class snapshot rides the judge_assignments cursor, which
       // does NOT advance on class-only scoring updates. Overlay live mutable

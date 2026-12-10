@@ -73,7 +73,26 @@ describe('AboutDialog update check', () => {
   it('does not claim "up to date" while offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderOpen();
-    expect(await screen.findByText("Couldn't check for updates")).toBeInTheDocument();
+    expect(await screen.findByText("Can't check while offline")).toBeInTheDocument();
     expect(pwa.checkForPwaUpdateResult).not.toHaveBeenCalled();
+  });
+
+  it('keeps keyboard focus on Check again after a retry finishes', async () => {
+    renderOpen();
+    const retry = await screen.findByRole('button', { name: 'Check again' });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(2));
+    const again = await screen.findByRole('button', { name: 'Check again' });
+    await waitFor(() => expect(again).toHaveFocus());
+  });
+
+  it('says it is offline instead of spinning when Update Now is tapped offline', async () => {
+    pwa.checkForPwaUpdateResult.mockResolvedValue('available');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValueOnce(true).mockReturnValue(false);
+    renderOpen();
+    await userEvent.click(await screen.findByText('Update Now'));
+    expect(await screen.findByText("Can't check while offline")).toBeInTheDocument();
+    expect(pwa.applyPwaUpdate).not.toHaveBeenCalled();
   });
 });

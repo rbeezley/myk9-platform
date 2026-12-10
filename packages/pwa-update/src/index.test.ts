@@ -262,6 +262,67 @@ describe('@myk9/pwa-update', () => {
     await expect(ctrl.checkForUpdateResult()).resolves.toBe('unknown');
   });
 
+  it('checkForUpdateResult waits for an installing worker before reporting available', async () => {
+    const { registerSW } = makeRegisterSWMock();
+    const ctrl = setupPwaUpdate({ registerSW, version: 'v1', onPrompt: vi.fn() });
+    const listeners: Array<() => void> = [];
+    const worker = {
+      state: 'installing',
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    };
+    const registration: Record<string, unknown> = {
+      update: vi.fn().mockResolvedValue(undefined),
+      waiting: null,
+      installing: worker,
+    };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        getRegistration: vi.fn().mockResolvedValue(registration),
+      },
+    });
+    const result = ctrl.checkForUpdateResult();
+    await Promise.resolve();
+    await Promise.resolve();
+    worker.state = 'installed';
+    registration.waiting = worker;
+    listeners.forEach(fn => fn());
+    await expect(result).resolves.toBe('available');
+  });
+
+  it('checkForUpdateResult is unknown when an installing worker becomes redundant', async () => {
+    const { registerSW } = makeRegisterSWMock();
+    const ctrl = setupPwaUpdate({ registerSW, version: 'v1', onPrompt: vi.fn() });
+    const listeners: Array<() => void> = [];
+    const worker = {
+      state: 'installing',
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    };
+    const registration = {
+      update: vi.fn().mockResolvedValue(undefined),
+      waiting: null,
+      installing: worker,
+    };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        getRegistration: vi.fn().mockResolvedValue(registration),
+      },
+    });
+    const result = ctrl.checkForUpdateResult();
+    await Promise.resolve();
+    await Promise.resolve();
+    worker.state = 'redundant';
+    listeners.forEach(fn => fn());
+    await expect(result).resolves.toBe('unknown');
+  });
+
   it('unsubscribe stops the handler from firing', () => {
     const { registerSW, captured } = makeRegisterSWMock();
     const ctrl = setupPwaUpdate({ registerSW, version: 'v1', onPrompt: vi.fn() });

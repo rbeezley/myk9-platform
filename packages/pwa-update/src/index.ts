@@ -122,6 +122,25 @@ export const __resetPwaUpdateSingleton = (): void => {
   activeController = undefined;
 };
 
+const INSTALL_WAIT_MS = 15_000;
+
+/** Resolves true once the worker has installed (or activated), false if it fails or times out. */
+const waitForInstall = (worker: ServiceWorker): Promise<boolean> =>
+  new Promise(resolve => {
+    const done = (ok: boolean): void => {
+      clearTimeout(timer);
+      worker.removeEventListener('statechange', onChange);
+      resolve(ok);
+    };
+    const onChange = (): void => {
+      if (worker.state === 'installed' || worker.state === 'activated') done(true);
+      else if (worker.state === 'redundant') done(false);
+    };
+    const timer = setTimeout(() => done(false), INSTALL_WAIT_MS);
+    worker.addEventListener('statechange', onChange);
+    onChange();
+  });
+
 export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController => {
   if (activeController) return activeController;
   const log = opts.logger ?? noopLogger;
@@ -309,8 +328,13 @@ export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController
       const registration = activeRegistration ?? (await navigator.serviceWorker.getRegistration());
       if (!registration) return 'unknown';
       await registration.update();
-      updateKnownAvailable =
-        updateKnownAvailable || Boolean(registration.waiting || registration.installing);
+      // A worker that is still installing is not applyable yet: wait for it to
+      // finish, and report 'unknown' if it fails or takes too long.
+      if (!registration.waiting && registration.installing) {
+        const installed = await waitForInstall(registration.installing);
+        if (!installed && !registration.waiting) return 'unknown';
+      }
+      if (registration.waiting) updateKnownAvailable = true;
       return updateKnownAvailable ? 'available' : 'current';
     } catch (error) {
       log.warn('[PWA] manual update check failed', {

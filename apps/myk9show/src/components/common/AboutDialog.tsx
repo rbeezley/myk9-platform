@@ -20,7 +20,7 @@ interface AboutDialogProps {
 }
 
 type UpdateStatus =
-  'idle' | 'checking' | 'up-to-date' | 'unavailable' | 'update-available' | 'updating';
+  'idle' | 'checking' | 'up-to-date' | 'unavailable' | 'offline' | 'update-available' | 'updating';
 
 export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) => {
   const [status, setStatus] = useState<UpdateStatus>('idle');
@@ -28,12 +28,11 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
   // Bumped on every check and on close, so a slow check that finishes after the
   // dialog closed (or after a newer check started) cannot overwrite the status.
   const checkRunRef = useRef(0);
-
   const runCheck = useCallback(async () => {
     const run = ++checkRunRef.current;
     // A check cannot reach the server offline; saying "up to date" would be a guess.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setStatus('unavailable');
+      setStatus('offline');
       return;
     }
     setStatus('checking');
@@ -47,6 +46,25 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
           : 'unavailable'
     );
   }, []);
+
+  // "Check again" unmounts while the check runs; put keyboard focus back on the new one.
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const refocusRetryRef = useRef(false);
+
+  const retryCheck = useCallback(() => {
+    refocusRetryRef.current = document.activeElement === retryRef.current;
+    void runCheck();
+  }, [runCheck]);
+
+  useEffect(() => {
+    if (
+      (status === 'up-to-date' || status === 'unavailable' || status === 'offline') &&
+      refocusRetryRef.current
+    ) {
+      refocusRetryRef.current = false;
+      retryRef.current?.focus();
+    }
+  }, [status]);
 
   // Subscribe to update events while the dialog is open so the row reflects live state,
   // then check for an update automatically (INTENT: opening About answers "am I current?"
@@ -87,6 +105,11 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
   }, [open, runCheck]);
 
   const handleApply = useCallback(async () => {
+    // The updater does nothing offline; say so instead of spinning forever.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setStatus('offline');
+      return;
+    }
     setStatus('updating');
     await applyPwaUpdate();
   }, []);
@@ -115,7 +138,13 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
           <p className="text-sm text-muted-foreground">Build: {formattedBuildLabel}</p>
         </div>
 
-        <UpdateRow status={status} onCheck={runCheck} onApply={handleApply} />
+        <UpdateRow
+          status={status}
+          onCheck={runCheck}
+          onRetry={retryCheck}
+          retryRef={retryRef}
+          onApply={handleApply}
+        />
 
         {/* Links */}
         <a
@@ -142,10 +171,12 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
 interface UpdateRowProps {
   status: UpdateStatus;
   onCheck: () => void;
+  onRetry: () => void;
+  retryRef: React.Ref<HTMLButtonElement>;
   onApply: () => void;
 }
 
-const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
+const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onRetry, retryRef, onApply }) => {
   if (status === 'update-available' || status === 'updating') {
     const updating = status === 'updating';
     return (
@@ -170,14 +201,15 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
     );
   }
 
-  if (status === 'up-to-date' || status === 'unavailable') {
-    const offline = status === 'unavailable';
+  if (status === 'up-to-date' || status === 'unavailable' || status === 'offline') {
     return (
       <div
         role="status"
         className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-muted-foreground"
       >
-        {offline ? (
+        {status === 'offline' ? (
+          "Can't check while offline"
+        ) : status === 'unavailable' ? (
           "Couldn't check for updates"
         ) : (
           <>
@@ -187,8 +219,9 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
         )}
         <button
           type="button"
-          onClick={onCheck}
-          className="ml-1 rounded px-2 py-1 text-xs font-normal underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          ref={retryRef}
+          onClick={onRetry}
+          className="ml-1 min-h-11 min-w-11 rounded px-2 py-1 text-xs font-normal underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
           Check again
         </button>

@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const syncAtShowData = vi.hoisted(() => vi.fn());
 vi.mock('./atShowDataAdapter', () => ({ syncAtShowData }));
 
-import { resetShowDownloadSettled, useShowDownloadPending } from './useShowDownloadPending';
+import {
+  resetShowDownloadSettled,
+  SHOW_DOWNLOAD_PENDING_MAX_MS,
+  useShowDownloadPending,
+} from './useShowDownloadPending';
 
 describe('useShowDownloadPending (MYK9-2917)', () => {
   beforeEach(() => {
@@ -50,5 +54,20 @@ describe('useShowDownloadPending (MYK9-2917)', () => {
     syncAtShowData.mockReturnValue(new Promise(() => {}));
     expect(renderHook(() => useShowDownloadPending(undefined, vi.fn())).result.current).toBe(false);
     expect(renderHook(() => useShowDownloadPending('show-2', vi.fn())).result.current).toBe(true);
+  });
+
+  it('stops being pending after the max wait when the download never settles', () => {
+    vi.useFakeTimers();
+    try {
+      syncAtShowData.mockReturnValue(new Promise(() => {}));
+      const { result } = renderHook(() => useShowDownloadPending('show-1', vi.fn()));
+      expect(result.current).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(SHOW_DOWNLOAD_PENDING_MAX_MS);
+      });
+      expect(result.current).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -111,6 +111,7 @@ TEST_FILES=(
   "$TEST_DIR/judge_assignment_private_read_test.sql"
   "$TEST_DIR/myk9_2577_judge_assignments_select_hoist_test.sql"
   "$TEST_DIR/myk9_2905_armbands_select_hoist_test.sql"
+  "$TEST_DIR/myk9_2908_waitlist_select_hoist_test.sql"
   "$TEST_DIR/myk9_1540_nationals_leaderboard_inputs_test.sql"
   "$TEST_DIR/judge_assignment_touches_class_test.sql"
   "$TEST_DIR/myk9_1300_armbands_updated_at_test.sql"

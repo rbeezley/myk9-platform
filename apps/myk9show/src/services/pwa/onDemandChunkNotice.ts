@@ -1,12 +1,15 @@
 import { toast } from 'sonner';
 import { ON_DEMAND_CHUNK_UNAVAILABLE } from '@/swOnDemandChunks';
+import { PAGE_SCOPED_TOAST_ID_PREFIX } from '@/components/layout/toastScope';
 import {
   NOT_DOWNLOADED_YET_DESCRIPTION,
   NOT_DOWNLOADED_YET_TITLE,
   RESTART_THE_APP_LABEL,
 } from '@/lib/offlineCopy';
 
-const TOAST_ID = 'on-demand-chunk-unavailable';
+// Page-scoped (toastScope.ts): the toast and its Restart button go when the person leaves the
+// screen where loading failed, so Restart can never reload a different screen mid-task.
+const TOAST_ID = `${PAGE_SCOPED_TOAST_ID_PREFIX}on-demand-chunk-unavailable`;
 
 /** True for the worker's "this chunk is not cached and the network failed" message. */
 function isChunkUnavailableMessage(data: unknown): boolean {

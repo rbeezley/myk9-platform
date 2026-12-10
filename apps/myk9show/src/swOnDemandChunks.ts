@@ -41,8 +41,8 @@ export type ChunkNoticeClients = {
 
 /**
  * Tell the tab that asked for the chunk that it could not be loaded, so one plain message can be
- * shown there. A request with no client id (or a tab that has since closed) falls back to every
- * open window.
+ * shown there. A tab that has since closed is not replaced by the others: the message is dropped.
+ * Only a request that names no tab at all goes to every open window.
  */
 export async function notifyChunkUnavailable(
   clients: ChunkNoticeClients,
@@ -50,35 +50,77 @@ export async function notifyChunkUnavailable(
   clientId?: string
 ) {
   const message = { type: ON_DEMAND_CHUNK_UNAVAILABLE, url };
-  const requester = clientId ? await clients.get(clientId) : undefined;
-  if (requester) {
-    requester.postMessage(message);
+  if (clientId) {
+    const requester = await clients.get(clientId);
+    requester?.postMessage(message);
     return;
   }
   const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const client of windows) client.postMessage(message);
 }
 
+/** The page asks the worker to download the PDF code now, while the device is online. */
+export const ON_DEMAND_WARM_REQUEST = 'myk9:warm-on-demand-chunks';
+
+export type ManifestEntry = { url: string; revision: string | null };
+
+const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** True for `assets/scripts/<name>-<8-character hash>.js` where `<name>` is one of `names`. */
+export function isOnDemandChunkUrl(url: string, names: readonly string[]): boolean {
+  if (names.length === 0) return false;
+  const pattern = new RegExp(
+    `^/?assets/scripts/(?:${names.map(escapeForRegExp).join('|')})-[A-Za-z0-9_-]{8}\\.js$`
+  );
+  return pattern.test(url);
+}
+
 /**
- * Chunk URLs that earlier versions of the app kept in the precache but this one leaves out
- * (`names` is ON_DEMAND_CHUNKS). The upgrade would delete them, so they are copied into the
- * on-demand cache first: a secretary who printed before the update can still print offline.
+ * Split the build's manifest: the entries a first visit downloads, and the on-demand chunks of
+ * this exact build (their hashed URLs are only known here, which is how a warm-up fetches the
+ * current ones after an update).
  */
-export async function carryForwardPrecachedChunks(
-  cacheStorage: Pick<CacheStorage, 'keys' | 'open'>,
-  names: readonly string[]
-): Promise<void> {
-  const escaped = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const pattern = new RegExp(`^/assets/scripts/(?:${escaped.join('|')})-[A-Za-z0-9_-]{8}\\.js$`);
-  const target = await cacheStorage.open(ON_DEMAND_CHUNK_CACHE);
-  for (const cacheName of await cacheStorage.keys()) {
-    if (!cacheName.startsWith('workbox-precache')) continue;
-    const source = await cacheStorage.open(cacheName);
-    for (const request of await source.keys()) {
-      if (!pattern.test(new URL(request.url).pathname)) continue;
-      if (await target.match(request)) continue;
-      const response = await source.match(request);
-      if (response) await target.put(request, response.clone());
+export function splitManifest(manifest: readonly ManifestEntry[], names: readonly string[]) {
+  const precache: ManifestEntry[] = [];
+  const onDemand: ManifestEntry[] = [];
+  for (const entry of manifest) {
+    (isOnDemandChunkUrl(entry.url, names) ? onDemand : precache).push(entry);
+  }
+  return { precache, onDemand };
+}
+
+/**
+ * Throws unless the network answered with JavaScript. Used so a 503, or the index.html that
+ * Vercel returns for a removed chunk, takes the failure path (and shows the notice) instead of
+ * being handed to the page as a module.
+ */
+export function assertChunkResponse(response: Response): Response {
+  if (!cacheableChunkResponse(response)) {
+    throw new Error(`Chunk answered ${response.status} ${response.headers.get('content-type')}`);
+  }
+  return response;
+}
+
+/**
+ * Download chunks that are not in the cache yet, one at a time. A failure (offline, a bad
+ * answer) skips that chunk; the page asks again the next time the app starts.
+ */
+export async function warmOnDemandChunks(
+  cache: Pick<Cache, 'match' | 'put'>,
+  urls: readonly string[],
+  fetchChunk: (url: string) => Promise<Response> = url => fetch(url)
+): Promise<number> {
+  let stored = 0;
+  for (const url of urls) {
+    try {
+      if (await cache.match(url)) continue;
+      const response = cacheableChunkResponse(await fetchChunk(url));
+      if (!response) continue;
+      await cache.put(url, response);
+      stored += 1;
+    } catch {
+      // Offline or refused: leave it for the next start.
     }
   }
+  return stored;
 }

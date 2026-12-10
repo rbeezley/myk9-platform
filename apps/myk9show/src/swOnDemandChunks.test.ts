@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  ON_DEMAND_CHUNK_CACHE,
   ON_DEMAND_CHUNK_UNAVAILABLE,
-  carryForwardPrecachedChunks,
+  assertChunkResponse,
+  isOnDemandChunkUrl,
+  splitManifest,
+  warmOnDemandChunks,
   cacheableChunkResponse,
   isScriptChunkRequest,
   notifyChunkUnavailable,
@@ -61,72 +63,115 @@ describe('notifyChunkUnavailable', () => {
     expect(other.postMessage).not.toHaveBeenCalled();
   });
 
-  it('falls back to every open window when the requester is unknown or gone', async () => {
-    const a = { postMessage: vi.fn() };
-    const b = { postMessage: vi.fn() };
+  it('drops the message when the asking tab has closed, rather than telling other tabs', async () => {
+    const other = { postMessage: vi.fn() };
     const clients = {
       get: vi.fn().mockResolvedValue(undefined),
-      matchAll: vi.fn().mockResolvedValue([a, b]),
+      matchAll: vi.fn().mockResolvedValue([other]),
     };
     await notifyChunkUnavailable(clients, chunkUrl, 'gone');
+    expect(other.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('tells every open window only when the request names no tab', async () => {
+    const a = { postMessage: vi.fn() };
+    const b = { postMessage: vi.fn() };
+    const clients = { get: vi.fn(), matchAll: vi.fn().mockResolvedValue([a, b]) };
     await notifyChunkUnavailable(clients, chunkUrl);
     expect(clients.matchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: true });
-    expect(a.postMessage).toHaveBeenCalledTimes(2);
+    expect(a.postMessage).toHaveBeenCalledWith(message);
     expect(b.postMessage).toHaveBeenCalledWith(message);
   });
 });
 
-describe('carryForwardPrecachedChunks', () => {
-  function fakeCaches(precached: string[], alreadyKept: string[] = []) {
-    const stores = new Map<string, Map<string, Response>>();
-    const store = (name: string) => {
-      if (!stores.has(name)) stores.set(name, new Map());
-      return stores.get(name)!;
-    };
-    for (const path of precached) {
-      store('workbox-precache-v2-https://myk9show.com/').set(
-        `https://myk9show.com${path}`,
-        new Response(path)
-      );
-    }
-    store('unrelated-cache').set(
-      'https://myk9show.com/assets/scripts/es-zzzzzzzz.js',
-      new Response('no')
-    );
-    for (const path of alreadyKept)
-      store(ON_DEMAND_CHUNK_CACHE).set(`https://myk9show.com${path}`, new Response('kept'));
-    const open = async (name: string) => {
-      const entries = store(name);
-      return {
-        keys: async () => [...entries.keys()].map(url => new Request(url)),
-        match: async (request: Request) => entries.get(request.url)?.clone(),
-        put: async (request: Request, response: Response) =>
-          void entries.set(request.url, response),
-      } as unknown as Cache;
-    };
-    return { stores, caches: { keys: async () => [...stores.keys()], open } };
-  }
+describe('splitManifest', () => {
+  const entry = (url: string) => ({ url, revision: null });
 
-  it('copies the precached on-demand chunks across and nothing else', async () => {
-    const { stores, caches } = fakeCaches([
-      '/assets/scripts/react-pdf.browser-AbCd1234.js',
-      '/assets/scripts/es-AbCd1234.js',
-      '/assets/scripts/es-419-AbCd1234.js',
-      '/assets/scripts/index-AbCd1234.js',
+  it('keeps the named on-demand chunks out of the first download and lists them apart', () => {
+    const { precache, onDemand } = splitManifest(
+      [
+        entry('assets/scripts/react-pdf.browser-AbCd1234.js'),
+        entry('assets/scripts/es-AbCd1234.js'),
+        entry('assets/scripts/es-419-AbCd1234.js'),
+        entry('assets/scripts/index-AbCd1234.js'),
+        entry('index.html'),
+      ],
+      ['react-pdf.browser', 'es']
+    );
+    expect(onDemand.map(e => e.url)).toEqual([
+      'assets/scripts/react-pdf.browser-AbCd1234.js',
+      'assets/scripts/es-AbCd1234.js',
     ]);
-    await carryForwardPrecachedChunks(caches, ['react-pdf.browser', 'es']);
-    expect([...stores.get(ON_DEMAND_CHUNK_CACHE)!.keys()].sort()).toEqual([
-      'https://myk9show.com/assets/scripts/es-AbCd1234.js',
-      'https://myk9show.com/assets/scripts/react-pdf.browser-AbCd1234.js',
+    expect(precache.map(e => e.url)).toEqual([
+      'assets/scripts/es-419-AbCd1234.js',
+      'assets/scripts/index-AbCd1234.js',
+      'index.html',
     ]);
   });
 
-  it('leaves an entry that is already kept untouched', async () => {
-    const path = '/assets/scripts/es-AbCd1234.js';
-    const { stores, caches } = fakeCaches([path], [path]);
-    await carryForwardPrecachedChunks(caches, ['es']);
-    expect(
-      await stores.get(ON_DEMAND_CHUNK_CACHE)!.get(`https://myk9show.com${path}`)!.text()
-    ).toBe('kept');
+  it('matches a leading slash and puts everything in the precache when no names are given', () => {
+    expect(isOnDemandChunkUrl('/assets/scripts/es-AbCd1234.js', ['es'])).toBe(true);
+    expect(splitManifest([entry('assets/scripts/es-AbCd1234.js')], []).precache).toHaveLength(1);
+  });
+});
+
+describe('assertChunkResponse', () => {
+  const reply = (status: number, type: string) =>
+    new Response('x', { status, headers: { 'content-type': type } });
+
+  it('passes JavaScript through', () => {
+    const ok = reply(200, 'text/javascript');
+    expect(assertChunkResponse(ok)).toBe(ok);
+  });
+
+  it('throws for a 503 and for the index.html a removed chunk is rewritten to', () => {
+    expect(() => assertChunkResponse(reply(503, 'text/javascript'))).toThrow();
+    expect(() => assertChunkResponse(reply(200, 'text/html'))).toThrow();
+  });
+});
+
+describe('warmOnDemandChunks', () => {
+  function fakeCache(kept: string[] = []) {
+    const store = new Map<string, Response>(kept.map(url => [url, new Response('kept')]));
+    return {
+      store,
+      match: async (url: RequestInfo | URL) => store.get(String(url))?.clone(),
+      put: async (url: RequestInfo | URL, response: Response) =>
+        void store.set(String(url), response),
+    };
+  }
+  const js = () =>
+    new Response('code', { status: 200, headers: { 'content-type': 'text/javascript' } });
+
+  it('downloads the chunks that are missing and skips the ones already kept', async () => {
+    const cache = fakeCache(['https://x/a.js']);
+    const fetchChunk = vi.fn(async () => js());
+    const stored = await warmOnDemandChunks(
+      cache,
+      ['https://x/a.js', 'https://x/b.js'],
+      fetchChunk
+    );
+    expect(stored).toBe(1);
+    expect(fetchChunk).toHaveBeenCalledTimes(1);
+    expect(fetchChunk).toHaveBeenCalledWith('https://x/b.js');
+    expect([...cache.store.keys()].sort()).toEqual(['https://x/a.js', 'https://x/b.js']);
+  });
+
+  it('does not keep a bad answer, and carries on after a failed download', async () => {
+    const cache = fakeCache();
+    const fetchChunk = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(
+        new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })
+      )
+      .mockResolvedValueOnce(js());
+    const stored = await warmOnDemandChunks(
+      cache,
+      ['https://x/a.js', 'https://x/b.js', 'https://x/c.js'],
+      fetchChunk
+    );
+    expect(stored).toBe(1);
+    expect([...cache.store.keys()]).toEqual(['https://x/c.js']);
   });
 });

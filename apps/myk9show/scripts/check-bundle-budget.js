@@ -82,20 +82,22 @@ export const BUDGETS = {
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
 
 /**
- * Chunks the service worker does NOT precache (MYK9-2585). They are fetched the first time a
- * page needs them and kept by the `CacheFirst` route in sw-custom.ts, so a phone that only ever
- * opens ringside pages never downloads them. `vite.config.ts` turns each name into a
- * `globIgnores` pattern (`assets/scripts/<name>-<8-character hash>.js`); the budget below fails
- * if one is precached or no longer exists (a rename would silently put it back).
+ * Chunks the service worker does NOT download on a first visit (MYK9-2585). They are listed in
+ * its manifest so it knows this build's hashed names, but `splitManifest` in sw-custom.ts keeps
+ * them out of the precache; a `CacheFirst` route stores them the first time a page loads them,
+ * so a phone that only ever opens ringside pages never downloads them. The budget below counts
+ * the precache without them, and fails if a listed name no longer exists (a rename would
+ * silently put the chunk back into the first download).
  *
  * Why each is safe offline:
- * - react-pdf, pdf-lib and html2canvas (about 1.9 MB) are leaf chunks whose hash did not change
- *   across builds of different app code. The small app chunks that use them (packets, entry
- *   blanks, premium) stay precached and update with every deploy. A device that has printed
- *   once online keeps printing offline; a device that never has gets a plain message
- *   (onDemandChunkNotice.ts). jsPDF (363 KB) STAYS precached on purpose: it imports shared app
- *   chunks, so its hash changes between deploys, and the emergency and judge packets that need
- *   it are the show-day printouts. Do not add it here.
+ * - react-pdf, pdf-lib and html2canvas (about 1.9 MB), the PDF libraries (ON_DEMAND_PDF_CHUNKS):
+ *   a signed-in secretary, judge or site admin's device downloads them ahead of time while online,
+ *   on every app start, so an update that renames one is followed by the new file (see
+ *   warmOfflinePdfCode.ts). The small app chunks that use them (packets, entry blanks, premium)
+ *   stay precached. A device that never ran that warm-up gets a plain message instead of a
+ *   broken page (onDemandChunkNotice.ts). jsPDF (363 KB) STAYS precached: the emergency and
+ *   judge packets that need it are the show-day printouts, and the warm-up must never be the
+ *   only thing between a judge and a packet. Do not add it here.
  * - The site-admin pages open only for site admins, who work online.
  */
 export const ON_DEMAND_CHUNKS = [
@@ -118,6 +120,9 @@ export const ON_DEMAND_CHUNKS = [
   'OnboardingInboxPage',
   'admin-help',
 ];
+
+/** The PDF libraries among ON_DEMAND_CHUNKS: the ones a print role downloads ahead of time. */
+export const ON_DEMAND_PDF_CHUNKS = ['react-pdf.browser', 'es', 'html2canvas.esm'];
 
 /**
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive
@@ -312,10 +317,16 @@ export function collectBundleStats(distDir) {
     ? parsePrecacheUrls(fs.readFileSync(swPath, 'utf8'))
     : [];
   const precache = fs.existsSync(swPath)
-    ? { precacheManifestFound: true, ...measurePrecache(distDir, precachedUrls) }
+    ? {
+        precacheManifestFound: true,
+        // What a first visit downloads: the manifest without the on-demand chunks (sw-custom.ts).
+        ...measurePrecache(
+          distDir,
+          precachedUrls.filter(url => !ON_DEMAND_CHUNKS.includes(chunkName(url)))
+        ),
+      }
     : { precacheManifestFound: false };
   const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
-  const onDemandPrecached = precachedUrls.filter(url => ON_DEMAND_CHUNKS.includes(chunkName(url)));
   const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
   return {
@@ -324,7 +335,6 @@ export function collectBundleStats(distDir) {
       .map(chunk => chunk.file),
     pdfChunkFiles,
     pdfStaticImports: findPdfStaticImports(scriptChunks),
-    onDemandPrecached,
     onDemandMissing,
     ...precache,
     initialJsKb: Math.round(initialJs.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
@@ -396,15 +406,6 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: 'Precache total',
       actual: stats.precacheTotalKb,
       budget: budgets.precacheTotalKb,
-    });
-  }
-  for (const file of stats.onDemandPrecached ?? []) {
-    violations.push({
-      metric: 'On-demand chunk precached',
-      actual: 1,
-      budget: 0,
-      file,
-      message: `${file} is listed in ON_DEMAND_CHUNKS but is in the precache, so every first visit downloads it. Check the globIgnores in vite.config.ts.`,
     });
   }
   for (const name of stats.onDemandMissing ?? []) {

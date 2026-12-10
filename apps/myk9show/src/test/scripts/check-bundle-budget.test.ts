@@ -6,6 +6,7 @@ import {
   BUDGETS,
   ENV_MISSING_MARKER,
   ON_DEMAND_CHUNKS,
+  ON_DEMAND_PDF_CHUNKS,
   PDF_CHUNK_POLICY,
   chunkName,
   evaluateBudgets,
@@ -547,35 +548,56 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
     expect(v.map(x => x.metric)).toEqual(['Largest non-code precached file (stats.html)']);
   });
 
-  it('passes when every on-demand chunk is built and none is precached', () => {
-    const stats = collectBundleStats(distDir);
-    expect(stats.onDemandPrecached).toEqual([]);
-    expect(stats.onDemandMissing).toEqual([]);
+  it('passes when every on-demand chunk is built', () => {
+    expect(collectBundleStats(distDir).onDemandMissing).toEqual([]);
   });
 
-  it('flags an on-demand chunk that is precached, and one that no longer exists', () => {
+  it('does not count on-demand chunks in the manifest toward the first download', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-ondemand-'));
     try {
       fs.mkdirSync(path.join(dir, 'assets/scripts'), { recursive: true });
-      const [precachedName, ...rest] = ON_DEMAND_CHUNKS;
-      const missingName = rest.pop() as string;
-      for (const name of [precachedName, ...rest]) {
+      for (const name of ON_DEMAND_CHUNKS) {
+        fs.writeFileSync(path.join(dir, `assets/scripts/${name}-Ab12Cd34.js`), Buffer.alloc(2048));
+      }
+      fs.writeFileSync(path.join(dir, 'assets/scripts/index-A.js'), Buffer.alloc(1024));
+      fs.writeFileSync(path.join(dir, 'assets/scripts/router-Rt1.js'), 'x');
+      fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
+      const manifest = [
+        ...ON_DEMAND_CHUNKS.map(name => `{"url":"assets/scripts/${name}-Ab12Cd34.js"}`),
+        '{"url":"assets/scripts/index-A.js"}',
+      ];
+      fs.writeFileSync(path.join(dir, 'sw-custom.js'), `precache([${manifest.join(',')}])`);
+      const stats = collectBundleStats(dir);
+      expect(stats.precacheFileCount).toBe(1);
+      expect(stats.precacheTotalKb).toBe(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('flags an on-demand chunk name that no build carries any more', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-budget-missing-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'assets/scripts'), { recursive: true });
+      const [missingName, ...present] = ON_DEMAND_CHUNKS;
+      for (const name of present) {
         fs.writeFileSync(path.join(dir, `assets/scripts/${name}-Ab12Cd34.js`), 'x');
       }
       fs.writeFileSync(path.join(dir, 'assets/scripts/router-Rt1.js'), 'x');
       fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
-      fs.writeFileSync(
-        path.join(dir, 'sw-custom.js'),
-        `precache([{"url":"assets/scripts/${precachedName}-Ab12Cd34.js"}])`
-      );
+      fs.writeFileSync(path.join(dir, 'sw-custom.js'), 'precache([])');
       const v = evaluateBudgets(collectBundleStats(dir), BUDGETS);
       expect(v.map(x => [x.metric, x.file])).toEqual([
-        ['On-demand chunk precached', `assets/scripts/${precachedName}-Ab12Cd34.js`],
         ['On-demand chunk not found in the build', missingName],
       ]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('downloads ahead of time only chunks that are on-demand, and never jsPDF', () => {
+    for (const name of ON_DEMAND_PDF_CHUNKS) expect(ON_DEMAND_CHUNKS).toContain(name);
+    expect(ON_DEMAND_PDF_CHUNKS).not.toContain('jspdf.es.min');
   });
 
   it('keeps jsPDF precached: its hash moves with shared app chunks, so a cached copy goes stale', () => {

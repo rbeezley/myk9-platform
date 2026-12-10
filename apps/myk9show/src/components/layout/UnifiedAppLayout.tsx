@@ -24,6 +24,7 @@ import { useCurrentShow } from './sidebar/useCurrentShow';
 import { useRememberBrowseList } from './sidebar/useRememberBrowseList';
 import type { ClubContext } from './sidebar/unifiedSidebarConfig';
 import { useCurrentValidatedClubContext } from '@/hooks/useValidatedClubContext';
+import { useWarmOfflinePdfCode } from '@/services/pwa/warmOfflinePdfCode';
 
 // Desktop shows the labeled icon rail; below `md` the same config opens as the
 // full-width drawer (docs/plan-sidebar-browse-pane.md, phase 1).
@@ -33,6 +34,8 @@ const DRAWER_WIDTH_PX = 240;
 export const UnifiedAppLayout: React.FC = () => {
   const { user, getUserRoles, firstName } = useAuthContext();
   const roles = getUserRoles();
+  // MYK9-2585: secretaries, judges and site admins keep the PDF code on the device for offline printing.
+  useWarmOfflinePdfCode(roles);
   const ensureClubsReady = useClubStore(s => s.ensureClubsReady);
   const validatedClubContext = useCurrentValidatedClubContext();
 

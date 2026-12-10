@@ -4,6 +4,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 import { toast } from 'sonner';
 import { ON_DEMAND_CHUNK_UNAVAILABLE } from '@/swOnDemandChunks';
+import { PAGE_SCOPED_TOAST_ID_PREFIX, survivesPageChange } from '@/components/layout/toastScope';
 import {
   NOT_DOWNLOADED_YET_DESCRIPTION,
   NOT_DOWNLOADED_YET_TITLE,
@@ -30,11 +31,19 @@ describe('installOnDemandChunkNotice', () => {
     installOnDemandChunkNotice(container as unknown as ServiceWorkerContainer);
     container.send({ type: ON_DEMAND_CHUNK_UNAVAILABLE, url: 'https://x/assets/scripts/es-a.js' });
     expect(toast.error).toHaveBeenCalledWith(NOT_DOWNLOADED_YET_TITLE, {
-      id: 'on-demand-chunk-unavailable',
+      id: `${PAGE_SCOPED_TOAST_ID_PREFIX}on-demand-chunk-unavailable`,
       description: NOT_DOWNLOADED_YET_DESCRIPTION,
       duration: Infinity,
       action: { label: RESTART_THE_APP_LABEL, onClick: expect.any(Function) },
     });
+  });
+
+  it('clears when the person leaves the screen, because the toast is page-scoped', () => {
+    const container = fakeContainer();
+    installOnDemandChunkNotice(container as unknown as ServiceWorkerContainer);
+    container.send({ type: ON_DEMAND_CHUNK_UNAVAILABLE, url: 'https://x/assets/scripts/es-a.js' });
+    const [, options] = vi.mocked(toast.error).mock.calls[0]!;
+    expect(survivesPageChange({ id: options!.id!, duration: options!.duration })).toBe(false);
   });
 
   it('ignores every other service worker message', () => {

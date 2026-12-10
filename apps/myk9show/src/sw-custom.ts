@@ -9,7 +9,11 @@ import {
   ON_DEMAND_CHUNK_CACHE,
   ON_DEMAND_CHUNK_MAX_ENTRIES,
   cacheableChunkResponse,
-  carryForwardPrecachedChunks,
+  ON_DEMAND_WARM_REQUEST,
+  assertChunkResponse,
+  splitManifest,
+  warmOnDemandChunks,
+  isOnDemandChunkUrl,
   isScriptChunkRequest,
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
@@ -23,8 +27,17 @@ declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
 };
 
-// Workbox precaching — vite-plugin-pwa injects the manifest here
-precacheAndRoute(self.__WB_MANIFEST);
+// Workbox precaching — vite-plugin-pwa injects the manifest here. The on-demand chunks (the PDF
+// libraries and site-admin pages, MYK9-2585) are in the manifest so this build knows their hashed
+// names, but are not downloaded on a first visit.
+const isWarmChunkUrl = (url: string) =>
+  isOnDemandChunkUrl(new URL(url).pathname, __ON_DEMAND_PDF_CHUNKS__);
+
+const { precache: precacheManifest, onDemand: onDemandManifest } = splitManifest(
+  self.__WB_MANIFEST,
+  __ON_DEMAND_CHUNKS__
+);
+precacheAndRoute(precacheManifest);
 
 // Registry form PDFs (/assets/pdf/*) are NOT precached. Secretaries download
 // them on demand, so a ~3.4 MB install cost for every exhibitor and judge on
@@ -44,8 +57,14 @@ registerRoute(
   ({ url, sameOrigin, request }) => isScriptChunkRequest(url, sameOrigin, request.destination),
   new CacheFirst({
     cacheName: ON_DEMAND_CHUNK_CACHE,
+    // Module scripts are CORS requests that send an Origin header, and the host answers with
+    // `Vary: Origin`. Chunks stored by the warm-up (a plain fetch, no Origin) would never match.
+    matchOptions: { ignoreVary: true },
     plugins: [
       { cacheWillUpdate: async ({ response }) => cacheableChunkResponse(response) },
+      // A 503, or the index.html Vercel returns for a removed chunk, must fail here so the page is
+      // told, instead of reaching the page as a module that then fails silently.
+      { fetchDidSucceed: async ({ response }) => assertChunkResponse(response) },
       // workbox-expiration's typings omit `undefined` from optional hooks, which
       // exactOptionalPropertyTypes rejects; the plugin itself is fine.
       new ExpirationPlugin({ maxEntries: ON_DEMAND_CHUNK_MAX_ENTRIES }) as ChunkCachePlugin,
@@ -60,16 +79,17 @@ registerRoute(
   })
 );
 
-// The first visit's page is not controlled by the worker until it claims it, so a chunk that page
-// loads would skip the cache above. Claim it once the worker is active.
-self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
-});
-
-// Earlier versions kept these chunks in the precache and the upgrade deletes them there: copy
-// them across first so a device that has printed before still prints offline.
-self.addEventListener('install', event => {
-  event.waitUntil(carryForwardPrecachedChunks(caches, __ON_DEMAND_CHUNKS__).catch(() => undefined));
+// A signed-in secretary, judge or site admin's page asks for the PDF code while online (on every
+// start, so it also follows an update). Done here, not when a page first prints, so it works for
+// a page the worker does not control yet and for a chunk whose hash changed in this build.
+self.addEventListener('message', event => {
+  if (event.data?.type !== ON_DEMAND_WARM_REQUEST) return;
+  const urls = onDemandManifest
+    .map(entry => new URL(entry.url, self.location.origin).href)
+    .filter(url => isWarmChunkUrl(url));
+  event.waitUntil(
+    caches.open(ON_DEMAND_CHUNK_CACHE).then(cache => warmOnDemandChunks(cache, urls))
+  );
 });
 
 // A full reload requests the deep-link document, not /index.html. The handler

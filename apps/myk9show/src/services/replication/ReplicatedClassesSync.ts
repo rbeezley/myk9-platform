@@ -33,6 +33,7 @@ import {
 } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
+import { excludeIds, getPastShowsFilter } from './pastShowsFilter';
 import {
   CLASS_DIRTY_ROW_COMPARE_POLICY,
   LEGACY_OMITTED_CLASS_KEYS_SERVER_WINS,
@@ -285,6 +286,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
+    // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
+    const past = await getPastShowsFilter(syncScopeId);
 
     const adapter: SyncReplicatedTableAdapter<EnrichedClassRow, ReplicatedClass> = {
       ...this.getRowRefetchAdapter(),
@@ -295,6 +298,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
           if (scope.value) {
             query = query.eq('trial_id', scope.value);
           }
+          query = excludeIds(query, 'trial_id', past?.trialIds);
 
           if (signal) query = query.abortSignal(signal);
           const { count, error } = await query;
@@ -324,7 +328,12 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
           base: () => supabase.from('classes').select(classReplicationSelect()),
           since,
           signal,
-          scope: query => (scope.value ? query.eq('trial_id', scope.value) : query),
+          scope: query =>
+            excludeIds(
+              scope.value ? query.eq('trial_id', scope.value) : query,
+              'trial_id',
+              past?.trialIds
+            ),
         })) as unknown as ClassRow[];
         return this.enrichClassRows(
           [...rows, ...(await this.fetchOwedClassRows(rows, scope))],
@@ -333,7 +342,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
-        scope.value ? rows.filter(r => r.trialId === scope.value) : rows,
+        scope.value
+          ? rows.filter(r => r.trialId === scope.value)
+          : rows.filter(r => !(r.trialId && past?.trialIds.has(r.trialId))),
       localScopeIndex: 'trial',
       resolveConflict: (local, remote) => this.resolveConflict(local, remote),
       // MYK9-2346: hard-deleted classes must leave the replica on a full sync. The engine

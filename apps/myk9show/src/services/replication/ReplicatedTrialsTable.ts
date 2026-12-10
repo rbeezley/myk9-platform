@@ -18,6 +18,7 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { fetchKeysetPages } from './keysetPager';
+import { excludeIds, getPastShowsFilter } from './pastShowsFilter';
 import { supabase } from '@/services/database/supabaseClient';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { PendingDeletes } from './pendingDeletes';
@@ -257,6 +258,8 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
     // bring back a trial this device deleted before the DELETE uploads.
     let queuedDeleteIds = new Set<string>();
     const skippedTombstoneIds = new Set<string>();
+    // MYK9-2913: an unscoped pass leaves completed shows out (null when it leaves nothing out).
+    const past = await getPastShowsFilter(syncScopeId);
 
     const adapter: SyncReplicatedTableAdapter<TrialRow, ReplicatedTrial> = {
       ...this.getRowRefetchAdapter(),
@@ -274,6 +277,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
           if (scope.value) {
             query = query.eq('show_id', scope.value);
           }
+          query = excludeIds(query, 'show_id', past?.showIds);
 
           const { count, error } = await query;
           if (error) {
@@ -300,7 +304,12 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
           base: () => supabase.from('trials').select('*'),
           since,
           signal,
-          scope: query => (scope.value ? query.eq('show_id', scope.value) : query),
+          scope: query =>
+            excludeIds(
+              scope.value ? query.eq('show_id', scope.value) : query,
+              'show_id',
+              past?.showIds
+            ),
         })) as unknown as TrialRow[];
 
         // Tombstones are positive server evidence, including when the last active
@@ -330,7 +339,12 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
         Boolean(remote.deleted_at && (!local || skippedTombstoneIds.has(String(remote.id)))),
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
-        rows.filter(r => !r.deletedAt && (!scope.value || r.showId === scope.value)),
+        rows.filter(
+          r =>
+            !r.deletedAt &&
+            (!scope.value || r.showId === scope.value) &&
+            !(r.showId && past?.showIds.has(r.showId))
+        ),
       localScopeIndex: 'show',
       resolveConflict: (_local, remote) => remote,
       // Retain cleanup for legacy hard deletes (MYK9-762). The

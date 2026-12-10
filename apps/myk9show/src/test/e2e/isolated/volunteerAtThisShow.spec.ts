@@ -185,15 +185,22 @@ test('offer, secretary sees (offered), take it back, secretary no longer sees it
     await signInAsSecretary(secretaryPage, `/secretary/volunteers?showId=${OPEN_SHOW_ID}`);
     const offered = secretaryPage.getByRole('button', { name: /\(offered\)/ });
     await expect(offered).toHaveCount(1, { timeout: 30_000 });
+    const volunteerCount = async () => {
+      const badge = await secretaryPage.getByText(/^\d+ volunteers?$/).textContent();
+      return Number(badge?.split(' ')[0]);
+    };
+    const before = await volunteerCount();
 
     await page.getByRole('button', { name: 'Take back my offer' }).click();
     await expect(page.getByRole('button', { name: OFFER })).toBeVisible({ timeout: 30_000 });
 
+    // The list is loaded again only when its count drops by the one offer taken back; an empty
+    // or half-loaded list cannot pass this.
     await secretaryPage.reload({ waitUntil: 'commit' });
-    await expect(secretaryPage.getByText('Add Volunteer')).toBeVisible({ timeout: 30_000 });
-    await expect(secretaryPage.getByRole('button', { name: /\(offered\)/ })).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await expect
+      .poll(() => volunteerCount().catch(() => null), { timeout: 30_000 })
+      .toBe(before - 1);
+    await expect(secretaryPage.getByRole('button', { name: /\(offered\)/ })).toHaveCount(0);
   } finally {
     await secretaryContext.close();
   }
@@ -211,10 +218,17 @@ for (const viewport of VIEWPORTS) {
     await openShow(page, endedShowId, endedShowName);
     await expect(page.getByText(OFFER)).toHaveCount(0);
 
-    // Signed in: the same. The page gates the bar on the show's dates, so no offer-status read
-    // runs for an ended show; the show name proves the page rendered.
+    // Signed in: the same. The page gates the bar on the show's dates, so the bar never mounts
+    // and no offer-status read starts; if the gate regressed, the read would be sent as soon as
+    // the show renders. Watching the request keeps this from passing before the bar appears.
+    let offerStatusReads = 0;
+    page.on('request', request => {
+      if (request.url().includes('/rpc/volunteer_offer_status')) offerStatusReads += 1;
+    });
     await signInAsExhibitor(page, `/shows/${endedShowId}`);
     await expect(visibleText(page, endedShowName)).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    expect(offerStatusReads).toBe(0);
     await expect(page.getByText(OFFER)).toHaveCount(0);
   });
 }

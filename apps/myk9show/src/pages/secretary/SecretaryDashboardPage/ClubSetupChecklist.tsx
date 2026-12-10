@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Check, Circle } from 'lucide-react';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
   countActiveClubMembers,
   getClubMembers,
@@ -36,11 +37,14 @@ export function ClubSetupChecklist({ clubId }: ClubSetupChecklistProps) {
     queryFn: () => getClubMembers(clubId),
     retry: false,
   });
-  // Cached data survives a failed or paused (offline) refresh; a tick must come from a lookup that
-  // just succeeded, so a failed or offline refresh hides the rows instead of showing old ones.
-  const current = (q: { isSuccess: boolean; isRefetchError: boolean; fetchStatus: string }) =>
-    q.isSuccess && !q.isRefetchError && q.fetchStatus !== 'paused';
-  if (!managers.data || !members.data || !current(managers) || !current(members)) return null;
+  // Cached data outlives a failed, paused or in-flight refresh, so a tick is drawn only while
+  // online and once both reads have finished successfully; otherwise the card shows no ticks.
+  const online = useIsOnline();
+  const fresh = (q: { isSuccess: boolean; isFetching: boolean; isError: boolean }) =>
+    q.isSuccess && !q.isFetching && !q.isError;
+  if (!online || !managers.data || !members.data || !fresh(managers) || !fresh(members)) {
+    return null;
+  }
 
   const membersHref = `/clubs/${clubId}?tab=members`;
   const lines: SetupLine[] = [

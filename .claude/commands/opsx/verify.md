@@ -21,7 +21,7 @@ Verify that an implementation matches the change artifacts (specs, tasks, design
    Include the schema used for each change if available.
    Mark changes with incomplete tasks as "(In Progress)".
 
-   If more than one change could apply, ask the user which one; don't pick one yourself.
+   The user picks the change, even when only one is listed; never select one yourself.
 
 2. **Check status to understand the schema**
 

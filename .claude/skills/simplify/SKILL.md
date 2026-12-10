@@ -34,7 +34,7 @@ Also gather **context for the reuse agent**: skim sibling files in the same feat
 
 ## Phase 2: Run the Three Constructive Passes
 
-For a diff spanning several modules, launch the three agents below concurrently in one message: each re-reads the diff and files, so the split pays only when the work is large. For a diff of a few files, run the three passes yourself, one after another, from the same briefs. Either way, each pass gets:
+Count the changed source files, leaving out tests and prose (`.md`, `docs/`). **More than 5:** launch the three agents below concurrently in one message. **5 or fewer:** run the three passes yourself, one after another, from the same briefs. Each agent re-reads the diff and files, so the split pays only on a large diff. Either way, each pass gets:
 
 - The full diff
 - The full content of every changed file

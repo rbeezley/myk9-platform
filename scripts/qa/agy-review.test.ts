@@ -133,12 +133,27 @@ describe('agy-review.sh', () => {
     expect(r.out).toMatch(/^Review gate: agy reviewed [0-9a-f]{9}\.\.[0-9a-f]{9} — no findings$/m);
   });
 
+  it('AGY_REVIEW_MODEL overrides the pinned model', () => {
+    const stub = stubAgy(CLEAN);
+    process.env.AGY_REVIEW_MODEL = 'gemini-4-hydrogen-xhigh';
+    try {
+      const r = run(stub);
+      expect(r.code).toBe(0);
+      const args = readFileSync(stub.args, 'utf8').split('\0').slice(0, -1);
+      expect(args[args.indexOf('--model') + 1]).toBe('gemini-4-hydrogen-xhigh');
+    } finally {
+      delete process.env.AGY_REVIEW_MODEL;
+    }
+  });
+
   it('runs agy read-only: plan mode, the session allow list, flags before -p, no skip-permissions', () => {
     const stub = stubAgy(CLEAN);
     const r = run(stub);
     expect(r.code).toBe(0);
     const args = readFileSync(stub.args, 'utf8').split('\0').slice(0, -1);
     expect(args.slice(0, 2)).toEqual(['--mode', 'plan']);
+    expect(args[args.indexOf('--model') + 1]).toBe('gemini-4-hydrogen-high');
+    expect(r.out).toContain('model gemini-4-hydrogen-high');
     expect(args).not.toContain('--dangerously-skip-permissions');
     const settings = JSON.parse(args[args.indexOf('--settings') + 1] ?? '{}') as {
       permissions: { allow: string[] };

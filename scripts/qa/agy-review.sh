@@ -32,6 +32,8 @@
 #        GH_BIN              override the gh executable (tests use a stub)
 #        AGY_REVIEW_LOG      override the log path
 #        AGY_REVIEW_TIMEOUT  agy --print-timeout (default 20m)
+#        AGY_REVIEW_MODEL    agy --model id (default gemini-4-hydrogen-high; list
+#                            ids with `agy models`). Printed on every run.
 # Exit:  0 review ran and found nothing actionable
 #        1 review ran and reported findings (fix, re-run against the new head)
 #        2 review did NOT complete (timeout, refused command, empty or
@@ -47,6 +49,7 @@ POST=0
 for arg in "$@"; do [ "$arg" = "--post" ] && POST=1; done
 GH="${GH_BIN:-gh}"
 AGY="${AGY_BIN:-agy}"
+MODEL="${AGY_REVIEW_MODEL:-gemini-4-hydrogen-high}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(git rev-parse --show-toplevel)"
 POSTER="$HERE/post-review-gate.sh"
@@ -129,11 +132,11 @@ if [ -n "$ASSERTION_NOTE" ]; then
   PROMPT="$(printf '%s\n\n## Assertion changes in existing tests\n\n%s\n' "$PROMPT" "$ASSERTION_NOTE")"
 fi
 
-echo "agy-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) -> ${LOG}"
+echo "agy-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) model ${MODEL} -> ${LOG}"
 # Flags BEFORE -p (agy takes the prompt as -p's value). Read-only: plan mode and
 # an allow list with no sed (sed -i writes). stdin is closed.
 cd "$ROOT" || exit 2
-"$AGY" --mode plan --print-timeout "${AGY_REVIEW_TIMEOUT:-20m}" \
+"$AGY" --mode plan --model "$MODEL" --print-timeout "${AGY_REVIEW_TIMEOUT:-20m}" \
   --settings '{"permissions":{"allow":["command(grep)","command(ls)","command(cat)","command(head)","command(tail)","command(wc)"]}}' \
   -p "$PROMPT" < /dev/null > "$LOG" 2>&1
 CLI_EXIT=$?

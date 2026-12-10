@@ -8,6 +8,7 @@ import type {
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
 import { platformCoverage } from './loadVerdict';
+import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
 import {
   parseScheduledWriteSnapshot,
   scheduledWriteDeltas,
@@ -70,9 +71,20 @@ export interface LoadPlatformSampler {
   stop(): Promise<PlatformObservation>;
 }
 
+export interface LoadPlatformSamplerOptions {
+  /**
+   * The synchronized load barrier. The baseline is acquired before it, but
+   * nothing earlier than it may count toward coverage or peaks: pre-start samples
+   * hit an idle project and would inflate both the coverage verdict and the
+   * "healthy" side of the peaks. Omit when the caller starts load immediately.
+   */
+  loadStartAtMs?: number;
+}
+
 export async function startLoadPlatformSampler(
   env: NodeJS.ProcessEnv,
-  connectionCap: number
+  connectionCap: number,
+  options: LoadPlatformSamplerOptions = {}
 ): Promise<LoadPlatformSampler> {
   const databaseUrl = env.SUPABASE_DB_URL;
   if (!databaseUrl) throw new Error('Missing SUPABASE_DB_URL for platform telemetry.');
@@ -97,8 +109,11 @@ export async function startLoadPlatformSampler(
   let connectionSuccesses = 0;
   const resourceFailures: ResourceSamplingFailure[] = [];
   const resourceSeries: PlatformResourceSample[] = [];
-  let resourceAttempts = 1;
-  let resourceSuccesses = 1;
+  // The baseline read counts as the first resource sample only when load starts
+  // with the sampler. Ahead of a barrier it is pre-load evidence, not coverage.
+  const baselineAtBarrier = options.loadStartAtMs !== undefined;
+  let resourceAttempts = baselineAtBarrier ? 0 : 1;
+  let resourceSuccesses = baselineAtBarrier ? 0 : 1;
   // A rescued blip would otherwise leave no trace, hiding that the Metrics API
   // is degrading and that the retry widened that sample's window past nominal.
   let resourceRetries = 0;
@@ -173,13 +188,26 @@ export async function startLoadPlatformSampler(
     pendingSamples.add(task);
   };
 
-  sampleConnections();
-  const connectionInterval = setInterval(sampleConnections, 2_000);
-  const resourceInterval = setInterval(sampleResources, 60_000);
+  let connectionInterval: NodeJS.Timeout | undefined;
+  let resourceInterval: NodeJS.Timeout | undefined;
+  const beginSampling = () => {
+    sampleConnections();
+    connectionInterval = setInterval(sampleConnections, 2_000);
+    resourceInterval = setInterval(sampleResources, 60_000);
+  };
+  // Until the barrier nothing is sampled, so no pre-start attempt or peak exists
+  // to leak into the verdict. The first resource sample after it diffs against
+  // the baseline, a window that includes the idle lead; that only dilutes a peak
+  // (a lower bound, as with any retained partial sample), never inflates one.
+  const barrierWaitMs = Math.max(0, (options.loadStartAtMs ?? 0) - Date.now());
+  let barrierTimer: NodeJS.Timeout | undefined;
+  if (barrierWaitMs > 0) barrierTimer = setTimeout(beginSampling, barrierWaitMs);
+  else beginSampling();
 
   return {
     stop() {
       if (stopPromise) return stopPromise;
+      clearTimeout(barrierTimer);
       clearInterval(connectionInterval);
       clearInterval(resourceInterval);
       stopPromise = (async () => {
@@ -402,7 +430,7 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
       `https://${projectRef}.supabase.co/customer/v1/privileged/metrics`,
       {
         headers: { Authorization: `Basic ${authorization}` },
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(METRICS_ATTEMPT_TIMEOUT_MS),
       }
     );
     if (!response.ok) throw new ResourceSampleError('http', response.status);

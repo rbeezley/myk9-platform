@@ -102,7 +102,7 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
     return saved;
   }
 
-  private async scrubCachedHideCounts(): Promise<void> {
+  protected override async scrubCachedHideCounts(): Promise<void> {
     clearHideCountsOwed();
     await this.runTransaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite', async store => {
       const index = store.index('tableName');

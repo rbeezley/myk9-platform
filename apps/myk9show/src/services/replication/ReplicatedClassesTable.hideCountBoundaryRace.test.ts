@@ -39,6 +39,19 @@ const SERVER_CLASS = {
   updated_at: '2026-10-27T12:00:00.000Z',
 };
 
+/** `classes`: the changed-rows read answers `changed`; a by-id read (owed retry) answers the row. */
+function classesBuilder(changed: () => unknown[]) {
+  let byId = false;
+  const chain = builder([]);
+  chain.in = (column: string) => {
+    if (column === 'id') byId = true;
+    return chain;
+  };
+  chain.then = (resolve: (value: unknown) => unknown) =>
+    resolve({ data: byId ? [SERVER_CLASS] : changed(), error: null });
+  return chain;
+}
+
 function builder(rows: unknown[]) {
   const chain: Record<string, unknown> = {};
   for (const step of ['select', 'in', 'eq', 'not', 'gt', 'order']) chain[step] = () => chain;
@@ -48,6 +61,7 @@ function builder(rows: unknown[]) {
 
 describe('class sync across a hide-count boundary (MYK9-2923)', () => {
   let table: ReplicatedClassesTable;
+  let changedClasses: unknown[];
   let hideCountCalls: Array<(value: { data: unknown; error: null }) => void>;
 
   const hideCount = async () => (await table.get(ID))?.hideCount;
@@ -61,12 +75,13 @@ describe('class sync across a hide-count boundary (MYK9-2923)', () => {
     invalidateClassEnrichment();
     clearHideCountsOwed();
     hideCountCalls = [];
+    changedClasses = [SERVER_CLASS];
     await databaseManager.reset();
     const db = await databaseManager.getDatabase('test');
     await db.clear(REPLICATION_STORES.PENDING_MUTATIONS);
     mockFrom.mockImplementation((name: string) => {
       if (name === 'trials') return builder(TRIALS);
-      if (name === 'classes') return builder([SERVER_CLASS]);
+      if (name === 'classes') return classesBuilder(() => changedClasses);
       return builder([]);
     });
     mockRpc.mockImplementation((name: string) => {
@@ -109,13 +124,14 @@ describe('class sync across a hide-count boundary (MYK9-2923)', () => {
     expect(await hideCount()).toBeUndefined();
   });
 
-  it('reads the count again on the next sync under the current role', async () => {
+  it('starts over after a dropped lookup, so the next sync reads the count again', async () => {
     const syncing = table.sync(TRIAL);
     const answer = await nextHideCountCall();
     await table.clearCachedHideCounts();
     answer({ data: [{ class_id: ID, num_hides: 9 }], error: null });
     await syncing;
 
+    expect((await table.getSyncMetadata(TRIAL))?.lastIncrementalSyncAt ?? 0).toBe(0);
     const next = table.sync(TRIAL);
     (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 3 }], error: null });
     await next;
@@ -123,13 +139,22 @@ describe('class sync across a hide-count boundary (MYK9-2923)', () => {
     expect(await hideCount()).toBe(3);
   });
 
-  it('strips again when the boundary lands after enrichment but before the rows are written', async () => {
+  it('strips again when the boundary lands after enrichment, before the sync finishes', async () => {
     const syncing = table.sync(TRIAL);
     (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 9 }], error: null });
-    // Enrichment has returned with the old role's count; the boundary runs before the sync ends.
-    (table as unknown as { hideCountBoundaryGeneration: number }).hideCountBoundaryGeneration += 2;
+    // Enrichment has returned with the old role's count and the first row is about to be written.
+    const original = table.batchSet.bind(table);
+    let crossed: Promise<void> | undefined;
+    vi.spyOn(table, 'batchSet').mockImplementation(async (...args) => {
+      if (!crossed) {
+        crossed = table.clearCachedHideCounts();
+        await crossed;
+      }
+      return original(...args);
+    });
     await syncing;
 
+    expect(crossed).toBeDefined();
     expect(await hideCount()).toBeUndefined();
   });
 

@@ -128,6 +128,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   protected hideCountBoundaryActive = false;
 
   abstract clearCachedHideCounts(): Promise<void>;
+  protected abstract scrubCachedHideCounts(): Promise<void>;
 
   /** Owed classes in this scope that the incremental fetch did not already return (MYK9-1458). */
   private async fetchOwedClassRows(
@@ -211,13 +212,11 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         tableName: this.getTableName(),
       });
       // MYK9-2923: a boundary that ran or is running since this began means the answer was
-      // read under the previous role. Drop its counts and leave the classes unanswered; the
-      // scrub reset the watermarks, so the next sync reads them again under the current role.
+      // read under the previous role. Drop its counts and leave the classes unanswered. The sync
+      // then scrubs again as it ends (`crossedBoundary` in `sync`), which resets the watermarks,
+      // so the next sync reads every class again under the current role.
       if (this.hideCountBoundaryActive || boundary !== this.hideCountBoundaryGeneration) {
         enrichment = { ...enrichment, hideCounts: new Map() };
-        // Owe them under the current role: the sync in flight still commits its watermarks,
-        // so without this an unchanged class would stay count-less until its row changes.
-        markHideCountsOwed(rows);
       } else {
         for (const row of rows) answered?.add(String(row.id));
       }
@@ -391,10 +390,12 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     );
 
     // MYK9-2923: a boundary that ran between enrichment and the row writes lets the old role's
-    // counts land after the scrub. Strip again (it also resets the watermarks) and settle nothing.
+    // counts land after the scrub, or while it still runs. Scrub again (it also resets the
+    // watermarks) and settle nothing. The bare scrub, not `clearCachedHideCounts`: it must not
+    // bump the generation, or every overlapping sync would read this one's strip as a boundary.
     const crossedBoundary =
       this.hideCountBoundaryActive || boundaryAtStart !== this.hideCountBoundaryGeneration;
-    if (crossedBoundary && !this.hideCountBoundaryActive) await this.clearCachedHideCounts();
+    if (crossedBoundary) await this.scrubCachedHideCounts();
     if (result.success && !crossedBoundary) await this.settleAppliedOwed(answered, dirtyAtStart);
     if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.trialIds);
 

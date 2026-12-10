@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { features } from '@/config/features';
 import { queryKeys } from '@/lib/queryClient';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
@@ -44,6 +45,9 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
             if (delay !== undefined) {
               if (timer) clearTimeout(timer);
               timer = setTimeout(attempt, delay);
+            } else {
+              // The show row never arrived: stop holding pages in loading.
+              setState({ showId, value: 'ready' });
             }
             return;
           }
@@ -70,6 +74,6 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
   }, [showId, isAccount, queryClient]);
 
   // Nothing loads for a guest or a missing id, so there is nothing to wait for.
-  if (!showId || !isAccount) return 'ready';
+  if (!showId || !isAccount || !features.replicationSkipPastShows) return 'ready';
   return state && state.showId === showId ? state.value : 'loading';
 }

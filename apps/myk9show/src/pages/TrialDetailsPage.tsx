@@ -265,7 +265,12 @@ const TrialDetailsPage: React.FC = () => {
   // failing (network / RLS / PostgREST) is NOT the same as the trial not
   // existing; surfacing it as not-found would be misleading and offers no
   // retry. Only relevant when the store didn't resolve the trial.
-  if (trialId && !currentTrial && pastShowLoad === 'downloading') {
+  // A past show still downloading: its rows and counts are partial, so wait instead of showing
+  // "No classes" or Not Found. `loading` covers the short wait for the show row on a cold start.
+  if (
+    trialId &&
+    (pastShowLoad === 'downloading' || (!currentTrial && pastShowLoad === 'loading'))
+  ) {
     return (
       <PageShell>
         <LoadingSkeleton variant="cards" heading="Loading trial" />

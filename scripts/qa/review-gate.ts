@@ -40,6 +40,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  fallbackEligible,
   meetsFloor,
   MIGRATION_LENS,
   optionalReviewReason,
@@ -84,6 +85,7 @@ export const REVIEWER_TOKENS = [
   'claude',
   'agy',
   'adversarial',
+  'fallback',
   'owner',
   'none',
 ] as const;
@@ -132,7 +134,7 @@ export interface GateResult {
  * trigger filter uses the same rule); the dash accepts em, en or hyphen.
  */
 export const REVIEW_GATE_LINE =
-  /^Review gate: (independent\/codex|independent\/claude|codex|claude|agy|adversarial|owner|none) reviewed ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})\s+[—–-]\s+(.+?)\s*$/m;
+  /^Review gate: (independent\/codex|independent\/claude|codex|claude|agy|adversarial|fallback|owner|none) reviewed ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})\s+[—–-]\s+(.+?)\s*$/m;
 
 /**
  * MYK9-532: `human-fallback` is retired and is deliberately NOT part of
@@ -181,6 +183,12 @@ const TIER_BY_REVIEWER = {
   // Codex for Claude-authored work. Same tier, same SHA pin, same grammar.
   agy: 'independent',
   adversarial: 'adversarial',
+  // MYK9-2922: a same-harness Claude review that stands in at the `independent`
+  // floor for an everyday diff when Codex and agy are both unavailable. Its
+  // verdict and lens body are the `adversarial` contract; the extra contract
+  // (fallback reason, deferred re-review, eligible paths) is checked in
+  // evaluateReviewGate.
+  fallback: 'adversarial',
   owner: 'owner',
   none: 'none',
 } satisfies Record<ReviewerToken, Tier>;
@@ -291,6 +299,29 @@ const OVERRIDE_REASON = /^Override reason: (?:.+ unavailable|convergence stop)\s
 // letting lowercase `myk9-523` parse despite the comment above claiming
 // uppercase (round 1 finding M-a).
 const DEFERRED_REVIEW = /^Deferred re-review: [A-Z][A-Z0-9]*-\d+$/m;
+
+/**
+ * MYK9-2922: the `fallback` reviewer's reason line. It must say BOTH Codex and
+ * agy were unavailable, in that order, so a Claude review cannot stand in for a
+ * reachable reviewer. Free text after each dash, like the owner override.
+ */
+export const FALLBACK_REASON =
+  /^Fallback reason: Codex unavailable\s*[-—:]\s*[^;\n]+;\s*agy unavailable\s*[-—:]\s*\S.*$/m;
+
+/** Why a `fallback` record is not valid for these files, or undefined. */
+export function fallbackProblem(
+  evidence: GateEvidence,
+  changedFiles: readonly string[]
+): string | undefined {
+  if (!FALLBACK_REASON.test(evidence.body)) {
+    return 'needs a "Fallback reason: Codex unavailable — <why>; agy unavailable — <why>" line';
+  }
+  if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
+  if (!fallbackEligible(changedFiles)) {
+    return 'touches a path that still needs Codex or agy (money, auth, migrations, replication, rls/grants, guardrails)';
+  }
+  return undefined;
+}
 
 /**
  * The full owner-override contract. Checks the trusted-association gate
@@ -480,6 +511,21 @@ function resolveFloor(input: {
     : requiredTier(input.changedFiles, input.exemptFiles);
 }
 
+/** True when the file list cannot be trusted; a fallback review never rides on a partial list. */
+function resolveUnusableList(input: {
+  changedFiles: readonly string[];
+  fileListUnusable?: boolean;
+  declaredFileCount?: number;
+}): boolean {
+  return (
+    input.fileListUnusable === true ||
+    fileListIsUnusable(
+      input.changedFiles.length,
+      input.declaredFileCount ?? input.changedFiles.length
+    )
+  );
+}
+
 function optionalReasonFor(input: EvaluateReviewGateInput): string | undefined {
   const fileListUnusable =
     input.fileListUnusable === true ||
@@ -621,7 +667,22 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   }
   if (tiersEnabled && !overrideExempt) {
     const floor = resolveFloor(input);
-    if (!meetsFloor(latest.tier, floor.tier)) {
+    // MYK9-2922: `fallback` carries the adversarial tier, so it meets any floor
+    // up to adversarial as before; at the independent floor it counts only when
+    // every file is everyday. Anything below that floor takes the normal check.
+    if (latest.reviewer === 'fallback') {
+      const problem = fallbackProblem(latest, input.changedFiles);
+      if (problem && floor.tier === 'independent') {
+        return {
+          state: 'failure',
+          description: `fallback review of ${short} ${problem}`,
+          evidence: latest,
+        };
+      }
+    }
+    const fallbackMeetsFloor =
+      latest.reviewer === 'fallback' && floor.tier === 'independent' && !resolveUnusableList(input);
+    if (!fallbackMeetsFloor && !meetsFloor(latest.tier, floor.tier)) {
       return {
         state: 'failure',
         description: `${latest.tier} review of ${short} is below the ${floor.tier} floor: ${floor.reason}`,
@@ -992,6 +1053,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (overrideReasonLineFlag >= 0) {
     const line = process.argv[overrideReasonLineFlag + 1] ?? '';
     process.exit(OVERRIDE_REASON.test(line) ? 0 : 2);
+  }
+  const fallbackReasonLineFlag = process.argv.indexOf('--fallback-reason-line');
+  if (fallbackReasonLineFlag >= 0) {
+    process.exit(FALLBACK_REASON.test(process.argv[fallbackReasonLineFlag + 1] ?? '') ? 0 : 2);
   }
   const deferredReviewLineFlag = process.argv.indexOf('--deferred-review-line');
   if (deferredReviewLineFlag >= 0) {

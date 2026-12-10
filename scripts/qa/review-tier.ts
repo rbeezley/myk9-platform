@@ -29,15 +29,18 @@ export const MIGRATION_LENS = 'migration-auditor';
  * neutering the hook went green on two self-typed lens names (fallback review
  * of #2243, M1). When adding a guard, floor its ENTRYPOINT too.
  */
+const PLAYWRIGHT_CONFIG_PATTERN = /(^|\/)playwright[^/]*\.config\.ts$/;
+const EDGE_FUNCTIONS_PATTERN = /(^|\/)supabase\/functions\//;
+
 const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   /^\.github\//,
   /^\.(claude|codex|agents)\//,
   /^\.githooks\//,
   /^scripts\/qa\//,
-  /(^|\/)playwright[^/]*\.config\.ts$/,
+  PLAYWRIGHT_CONFIG_PATTERN,
   /^(CLAUDE|AGENTS)\.md$/,
   /^docs\/agents\/(shared-rules|rules-reference)\.md$/,
-  /(^|\/)supabase\/functions\//,
+  EDGE_FUNCTIONS_PATTERN,
   /^packages\/replication\//,
   /(^|\/)(rls|grants?|policies)[^/]*\.(sql|ts)$/i,
   /(^|\/)(auth|rbac|permissions?|roles?)\//i,
@@ -45,6 +48,44 @@ const INDEPENDENT_PATTERNS: readonly RegExp[] = [
 ];
 
 const MIGRATION_PATTERN = /^supabase\/migrations\//;
+
+/**
+ * MYK9-2922: the `independent` floor can be met by a same-harness Claude review
+ * (reviewer token `fallback`) when Codex AND agy are both unavailable, but ONLY
+ * for a diff whose every file is "everyday". A file is everyday when each
+ * `independent` pattern that matches it is on this relaxable list AND no strict
+ * pattern below matches it. Anything unlisted stays Codex or agy or an owner
+ * override, so a new guardrail pattern is strict until someone relaxes it here.
+ *
+ * Relaxable: Playwright configs and edge functions. Strict inside edge
+ * functions: money, auth and webhook paths. Migrations are never relaxable
+ * (they are `adversarial` and keep their own lens rule), nor is anything
+ * under the guardrail, replication, rls/grant/policy, auth/rbac or money
+ * patterns above.
+ */
+const AGENT_DOC_PATTERN =
+  /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
+const FALLBACK_RELAXABLE_PATTERNS: readonly RegExp[] = [
+  PLAYWRIGHT_CONFIG_PATTERN,
+  EDGE_FUNCTIONS_PATTERN,
+];
+const FALLBACK_STRICT_PATTERNS: readonly RegExp[] = [
+  /(^|\/)supabase\/functions\/.*(stripe|payout|refund|checkout|payment|webhook|auth|jwt|secret|service[-_]?role)/i,
+];
+
+/** True when every changed file may be reviewed by the Claude fallback. */
+export function fallbackEligible(files: readonly string[]): boolean {
+  if (files.length === 0) return false;
+  return files.every(file => {
+    if (MIGRATION_PATTERN.test(file)) return false;
+    if (FALLBACK_STRICT_PATTERNS.some(p => p.test(file))) return false;
+    // Skill and command markdown plus the rules reference are prose; hooks,
+    // settings and scripts under the same directories stay strict.
+    if (AGENT_DOC_PATTERN.test(file)) return true;
+    const matched = INDEPENDENT_PATTERNS.filter(p => p.test(file));
+    return matched.every(p => FALLBACK_RELAXABLE_PATTERNS.includes(p));
+  });
+}
 
 /**
  * True when ANY changed file is a migration. Deliberately NOT derived from
@@ -323,6 +364,10 @@ function labelArgs(argv: readonly string[]): string[] {
 function runFilesStdin(argv: readonly string[]): void {
   const raw = readFileSync(0, 'utf8');
   const files = raw.split('\n').filter(Boolean);
+  if (argv.includes('--fallback-eligible')) {
+    console.log(fallbackEligible(files) ? 'yes' : 'no');
+    return;
+  }
   // An empty list is not "no risk": it is "we could not tell". Match
   // review-gate.ts's resolveFloor, which pins an empty list to independent.
   // post-review-gate.sh passes the SHAs it checks the diff over, so the claimed

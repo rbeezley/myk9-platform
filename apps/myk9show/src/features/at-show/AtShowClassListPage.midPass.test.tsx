@@ -167,6 +167,38 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
     expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
   });
 
+  it('keeps the skeleton when the trials have landed but the classes download has not', async () => {
+    // MYK9-2915: a trial group exists with no classes yet, so the list is not "empty" by group count.
+    vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
+
+    render(
+      <ReplicationSyncTestProvider
+        value={{
+          status: {
+            ...midPassStatus,
+            tablesStatus: { ...midPassStatus.tablesStatus, classes: 'syncing', entries: 'idle' },
+          },
+          triggerSync: vi.fn(),
+          syncTable: vi.fn(),
+        }}
+      >
+        <Routes>
+          <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
+        </Routes>
+      </ReplicationSyncTestProvider>,
+      { initialRoute: '/at-show/show-1' }
+    );
+
+    expect(
+      await screen.findByRole('status', { name: 'Loading at-show classes' })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(replicatedClassesTable.getClassesByTrial)).toHaveBeenCalled()
+    );
+    expect(screen.queryByText(/This show has no classes yet/)).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading at-show classes' })).toBeInTheDocument();
+  });
+
   it('keeps a populated picker on screen while a background sync re-reads it', async () => {
     let finishReRead!: (rows: unknown[]) => void;
     const reRead = new Promise<unknown[]>(resolve => (finishReRead = resolve));

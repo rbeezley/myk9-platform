@@ -162,4 +162,40 @@ describe('ReplicationSyncProvider per-table sync status (MYK9-2906)', () => {
     expect(latest!.status.tablesStatus.armbands).toBe('success');
     expect(latest!.status.isSyncing).toBe(false);
   });
+  it('refreshes a landed table early but leaves the shows key for the end of the pass (MYK9-2915)', async () => {
+    let finishArmbands!: () => void;
+    mocks.armbands.sync
+      .mockReset()
+      .mockImplementation(
+        () => new Promise(resolve => (finishArmbands = () => resolve(ok('armbands'))))
+      );
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <NetworkStatusTestProvider value={{ isOnline: true, quality: null }}>
+          <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
+            <Probe />
+          </ReplicationSyncProvider>
+        </NetworkStatusTestProvider>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(latest).not.toBeNull());
+
+    let pass: Promise<void> | undefined;
+    act(() => {
+      pass = latest!.triggerSync();
+    });
+    await waitFor(() => expect(latest!.status.tablesStatus.shows).toBe('success'));
+    await waitFor(() => expect(latest!.status.tablesStatus.entries).toBe('success'));
+
+    const earlyKeys = invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+    expect(earlyKeys).toContain('entries');
+    expect(earlyKeys).not.toContain('shows');
+
+    await act(async () => {
+      finishArmbands();
+      await pass;
+    });
+  });
 });

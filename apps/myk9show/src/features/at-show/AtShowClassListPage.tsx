@@ -308,7 +308,9 @@ export const AtShowClassListPage: React.FC = () => {
   const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
   const isClassDataStillSyncing =
     isFreshReadPending ||
-    (groups.length === 0 &&
+    // MYK9-2915: trials can land before classes, leaving trial groups with no classes, so the
+    // wait keys on "no classes at all", not on "no groups".
+    (groups.every(group => group.classes.length === 0) &&
       areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
 

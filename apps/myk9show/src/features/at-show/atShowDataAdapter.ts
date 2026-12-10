@@ -84,10 +84,8 @@ export function subscribeAtShowSyncSettled(showId: string, listener: () => void)
  * `AtShowSyncOutcome` (see atShowSyncOutcome.ts), the same one for every caller.
  */
 /**
- * A run that has not settled by now is hung (venue wifi that associates but
- * carries no traffic, MYK9-2924). Generous enough for a first download of a
- * large show on slow wifi; the run is then settled as failed, so Try again
- * starts a fresh request instead of re-joining the hung one.
+ * A run still unsettled by now is hung (wifi that connects but carries no
+ * traffic, MYK9-2924); it fails, so Try again starts fresh, not re-joins it.
  */
 export const AT_SHOW_SYNC_DEADLINE_MS = 60_000;
 

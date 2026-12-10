@@ -88,6 +88,54 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
     expect(result.resourceSampling).toMatchObject({ attempts: 2, succeeded: 2 });
   });
 
+  it('reports the opening interval as missed when the barrier read fails', async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    const transient = () => Object.assign(new Error('x'), { name: 'TypeError' });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(counters(100))
+        .mockRejectedValueOnce(transient())
+        .mockRejectedValueOnce(transient())
+        .mockImplementation(async () => counters(130))
+    );
+    const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
+    const sampler = await startLoadPlatformSampler(testEnv, 60, { loadStartAtMs });
+    await vi.advanceTimersByTimeAsync(PLATFORM_BASELINE_LEAD_MS + 60_000);
+    const result = await sampler.stop();
+
+    // The first interval spans pre-load idle time, so it is a missed sample, not a peak.
+    expect(result.resourceSampling).toMatchObject({
+      attempts: 2,
+      succeeded: 1,
+      failures: [{ kind: 'transport', count: 1 }],
+    });
+    expect(result.resourceSeries?.[0]?.intervalSeconds).not.toBe(
+      60 + PLATFORM_BASELINE_LEAD_MS / 1_000
+    );
+    expect(result.resourceSeries?.every(sample => sample.intervalSeconds <= 60)).toBe(true);
+  });
+
+  it('opens the scheduled-write window at the barrier, not at the baseline', async () => {
+    vi.useFakeTimers();
+    mockSamples();
+    const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
+    const sampler = await startLoadPlatformSampler(
+      { ...testEnv, LOAD_TEST_CAPTURE_WRITE_ACTIVITY: 'true' },
+      60,
+      { loadStartAtMs }
+    );
+    const scheduledSql = psql.mock.calls
+      .map(([, args]) => args.at(-1) as string)
+      .find(sql => sql.includes('cron.job_run_details'));
+    expect(scheduledSql).toContain(new Date(loadStartAtMs).toISOString());
+    await sampler.stop();
+  });
+
   it('reports no samples when stopped before the barrier', async () => {
     vi.useFakeTimers();
     mockSamples();

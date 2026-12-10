@@ -91,8 +91,10 @@ export async function startLoadPlatformSampler(
 
   const command = databaseCommand(databaseUrl, env);
   const captureScheduledWrites = env.LOAD_TEST_CAPTURE_WRITE_ACTIVITY === 'true';
-  const scheduledWindowStart = new Date().toISOString();
-  const [baseline, initialResources, initialScheduledWrites] = await Promise.all([
+  // With a barrier the scheduled-write window opens AT it, not at the (earlier)
+  // baseline, so a cron run in the idle lead is not attributed to the load.
+  const scheduledWindowStart = new Date(options.loadStartAtMs ?? Date.now()).toISOString();
+  const [initialBaseline, initialResources, initialScheduledWrites] = await Promise.all([
     readStatementSnapshot(command),
     // Retried like every other sample. Unprotected, a startup timeout rejects
     // the whole sampler and produces no artifact at all — losing everything in
@@ -109,6 +111,7 @@ export async function startLoadPlatformSampler(
   let connectionSuccesses = 0;
   const resourceFailures: ResourceSamplingFailure[] = [];
   const resourceSeries: PlatformResourceSample[] = [];
+  let baseline = initialBaseline;
   // The baseline read counts as the first resource sample only when load starts
   // with the sampler. Ahead of a barrier it is pre-load evidence, not coverage.
   const baselineAtBarrier = options.loadStartAtMs !== undefined;
@@ -161,8 +164,19 @@ export async function startLoadPlatformSampler(
       resourceRetries += 1;
     })
       .then(counters => {
-        resourceSuccesses += 1;
         const sampledAt = Date.now();
+        if (openingIntervalIncomplete) {
+          openingIntervalIncomplete = false;
+          const existing = resourceFailures.find(
+            failure => failure.kind === 'transport' && failure.status === undefined
+          );
+          if (existing) existing.count += 1;
+          else resourceFailures.push({ kind: 'transport', count: 1 });
+          previousResources = counters;
+          previousResourceSampleAt = sampledAt;
+          return;
+        }
+        resourceSuccesses += 1;
         const intervalSeconds = (sampledAt - previousResourceSampleAt) / 1_000;
         const utilization = resourceUtilization(previousResources, counters, intervalSeconds);
         resourceSeries.push({ atMs: sampledAt, intervalSeconds, ...utilization });
@@ -191,9 +205,25 @@ export async function startLoadPlatformSampler(
   let connectionInterval: NodeJS.Timeout | undefined;
   let resourceInterval: NodeJS.Timeout | undefined;
   let begun = false;
+  // The barrier re-read is on time only if it lands within a couple of seconds
+  // of the barrier. A late or failed one leaves the first in-load interval
+  // either missing its opening traffic or spanning pre-load idle time, so that
+  // interval is reported as a missed sample instead of an in-load peak.
+  const BARRIER_READ_TOLERANCE_MS = 2_000;
+  let openingIntervalIncomplete = false;
   const beginSampling = () => {
     begun = true;
     if (baselineAtBarrier) {
+      const barrierAtMs = options.loadStartAtMs ?? Date.now();
+      // The statement baseline is diagnostics only; refresh it at the barrier
+      // so idle-lead traffic is not attributed to the load. Kept if it is late.
+      const statementRebase = readStatementSnapshot(command)
+        .then(snapshot => {
+          if (Date.now() - barrierAtMs <= BARRIER_READ_TOLERANCE_MS) baseline = snapshot;
+        })
+        .catch(() => undefined)
+        .finally(() => pendingSamples.delete(statementRebase));
+      pendingSamples.add(statementRebase);
       // Re-base the resource diff on the barrier itself. The pre-barrier read can
       // be a minute old, and diffing the first in-load sample against it would
       // average the idle lead into the first minute of load, the minute most
@@ -202,8 +232,13 @@ export async function startLoadPlatformSampler(
         .then(counters => {
           previousResources = counters;
           previousResourceSampleAt = Date.now();
+          if (previousResourceSampleAt - barrierAtMs > BARRIER_READ_TOLERANCE_MS) {
+            openingIntervalIncomplete = true;
+          }
         })
-        .catch(() => undefined)
+        .catch(() => {
+          openingIntervalIncomplete = true;
+        })
         .finally(() => pendingSamples.delete(rebase));
       pendingSamples.add(rebase);
     }

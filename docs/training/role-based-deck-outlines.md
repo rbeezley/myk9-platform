@@ -28,7 +28,7 @@ No PowerPoint, PDF, or video assets are created here yet. These outlines are the
 | 5   | The Show Desk                         | Everything on show day in one place                                                       | S-15, S-19         | **Reuse:** Overview slide 8 |
 | 6   | Show Map — check-in, scratch, move-up | Row-level actions on every entry in the Show Map; no separate page to navigate            | S-15, S-16, S-17   | Unique (extends slide 5)    |
 | 7   | Communications                        | Announce to all; message one exhibitor from entry card                                    | S-11 (if captured) | Unique                      |
-| 8   | Results + AKC submission              | Verify → release → download XML → email to AKC                                            | S-20, S-22         | **Reuse:** Overview slide 9 |
+| 8   | Results + AKC submission              | Verify → release → download XML → email to AKC                                            | S-22               | **Reuse:** Overview slide 9 |
 | 9   | When something goes wrong             | Support path: docs site, show-day triage runbook, escalation                              | None               | Unique                      |
 | 10  | Leave-behind links                    | Bookmark list                                                                             | None               | Unique                      |
 
@@ -187,7 +187,7 @@ No longer flag-blocked — the final Judge/Steward Deck can be produced once the
 | S-02, S-04                   | Overview, Secretary                   |
 | S-07, S-09                   | Overview, Secretary                   |
 | S-15, S-16, S-17, S-19       | Overview, Secretary                   |
-| S-20, S-22                   | Overview, Secretary                   |
+| S-22                         | Overview, Secretary                   |
 | S-11                         | Secretary                             |
 | E-01, E-06, E-08             | Overview, Exhibitor                   |
 | E-04, E-05                   | Exhibitor                             |

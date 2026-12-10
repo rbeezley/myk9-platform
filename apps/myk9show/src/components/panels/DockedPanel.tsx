@@ -88,7 +88,7 @@ export function DockedPanel({
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-10 w-10 p-0"
+            className="h-11 w-11 p-0"
             aria-label="Close panel"
           >
             <X className="h-5 w-5" />

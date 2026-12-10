@@ -245,7 +245,7 @@ describe('startWizardCardCheckout', () => {
 
 describe('a mixed entry whose payment does not start after a wait list is saved', () => {
   // A cart in memory, filled and emptied the way the store does it.
-  function makeMixedEntry(nothingPayableExpected = false) {
+  function makeMixedEntry(nothingPayableExpected = false, refuseHandlerFor: string | null = null) {
     let items: CartItemWithDetails[] = [];
     let nextId = 1;
     const waitlistRows = new Map<string, WaitlistEntryResult>();
@@ -273,11 +273,21 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     const checkoutWithWaitlist = vi.fn(async (_exhibitorId: string, ids: Set<string>) => {
       const confirmed: string[] = [];
       const waitlisted: WaitlistEntryResult[] = [];
+      const savedItemIds: string[] = [];
       for (const item of items) {
         if (!ids.has(item.id)) {
           confirmed.push(item.class_id);
           continue;
         }
+        // MYK9-2903: add_to_waitlist refuses this line's handler (HINT handler_unavailable).
+        if (item.class_id === refuseHandlerFor) {
+          return {
+            confirmed,
+            waitlisted,
+            handlerUnavailable: { className: item.class?.name ?? null, savedItemIds },
+          };
+        }
+        savedItemIds.push(item.id);
         waitlisted.push({
           ...addToWaitlist(item.class_id, item.dog_id),
           className: item.class?.name,
@@ -461,6 +471,25 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     expect(entry.deps.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/checkout\/success\?waitlist=1/)
     );
+  });
+
+  // MYK9-2903 (agy round 1): no payment was asked for, so the copy never says one did not start.
+  it('a "Join waitlist" press whose second handler is refused names the saved request and the fix', async () => {
+    fetchCartCapacityMock.mockResolvedValue({
+      judgeDays: [],
+      classSpots: [
+        { classId: 'class-open', availableSpots: 0 },
+        { classId: 'class-full', availableSpots: 0 },
+      ],
+      waitlistClassIds: ['class-open', 'class-full'],
+    });
+    const entry = makeMixedEntry(true, 'class-full');
+
+    await expect(entry.submitMixed()).rejects.toThrow(
+      /^Your waitlist request for Novice Interior is saved\. The handler you chose for Novice Container is no longer available, and nothing was charged\. Remove that class, add it again and choose the handler, then try again\.$/
+    );
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+    expect(entry.waitlistRows.size).toBe(1);
   });
 });
 

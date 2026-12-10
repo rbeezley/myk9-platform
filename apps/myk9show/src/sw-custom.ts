@@ -2,16 +2,32 @@
 import { createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
+import { ExpirationPlugin } from 'workbox-expiration';
 import { installSkipWaitingHandler } from '@myk9/pwa-update/sw';
 import { getNotificationActionUrl, routeNotificationClick } from './swClickNavigation';
+import {
+  ON_DEMAND_CHUNK_CACHE,
+  ON_DEMAND_CHUNK_MAX_ENTRIES,
+  cacheableChunkResponse,
+  assertChunkResponse,
+  splitManifest,
+  isScriptChunkRequest,
+  notifyChunkUnavailable,
+} from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
+
+type ChunkCachePlugin = NonNullable<
+  NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
+>[number];
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
 };
 
-// Workbox precaching — vite-plugin-pwa injects the manifest here
-precacheAndRoute(self.__WB_MANIFEST);
+// Workbox precaching — vite-plugin-pwa injects the manifest here. The on-demand chunks (the PDF
+// pages, MYK9-2585) are in the manifest but are not downloaded on a first visit.
+const { precache: precacheManifest } = splitManifest(self.__WB_MANIFEST, __ON_DEMAND_CHUNKS__);
+precacheAndRoute(precacheManifest);
 
 // Registry form PDFs (/assets/pdf/*) are NOT precached. Secretaries download
 // them on demand, so a ~3.4 MB install cost for every exhibitor and judge on
@@ -21,6 +37,33 @@ precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/pdf/'),
   new CacheFirst({ cacheName: 'registry-form-pdfs' })
+);
+
+// Script chunks that are not precached (the site-admin pages, MYK9-2585) are stored the first time a
+// page loads them. Precached chunks never reach this route: the precache route above answers them
+// first. Site admins work online; a device that has no signal and never loaded one gets a plain
+// message from the page (onDemandChunkNotice.ts).
+registerRoute(
+  ({ url, sameOrigin, request }) => isScriptChunkRequest(url, sameOrigin, request.destination),
+  new CacheFirst({
+    cacheName: ON_DEMAND_CHUNK_CACHE,
+    plugins: [
+      { cacheWillUpdate: async ({ response }) => cacheableChunkResponse(response) },
+      // A 503, or the index.html Vercel returns for a removed chunk, must fail here so the page is
+      // told, instead of reaching the page as a module that then fails silently.
+      { fetchDidSucceed: async ({ response }) => assertChunkResponse(response) },
+      // workbox-expiration's typings omit `undefined` from optional hooks, which
+      // exactOptionalPropertyTypes rejects; the plugin itself is fine.
+      new ExpirationPlugin({ maxEntries: ON_DEMAND_CHUNK_MAX_ENTRIES }) as ChunkCachePlugin,
+      {
+        handlerDidError: async ({ request, event }) => {
+          const clientId = event instanceof FetchEvent ? event.clientId : undefined;
+          await notifyChunkUnavailable(self.clients, request.url, clientId);
+          return undefined;
+        },
+      },
+    ],
+  })
 );
 
 // A full reload requests the deep-link document, not /index.html. The handler

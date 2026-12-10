@@ -385,6 +385,62 @@ describe('CartPage split checkout wiring', () => {
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
+  // MYK9-2903: add_to_waitlist refused the line's handler (its record was merged). The exhibitor
+  // is told how to fix it, not "try again", and nothing goes to Stripe.
+  it('a refused wait-list handler says how to fix it and opens no payment', async () => {
+    checkoutWithWaitlistMock.mockResolvedValue({
+      confirmed: ['class-open'],
+      waitlisted: [],
+      handlerUnavailable: { className: 'Full Class', savedItemIds: [] },
+    });
+
+    const { user } = render(<CartPage />, { initialRoute: '/cart' });
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+
+    await waitFor(() =>
+      expect(setErrorMock).toHaveBeenCalledWith(
+        'The handler you chose for Full Class is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.'
+      )
+    );
+    expect(removeItemMock).not.toHaveBeenCalled();
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2903 (agy round 1): a request saved before the refusal leaves the cart and is named, so
+  // the exhibitor does not mistake it for an unsent line.
+  it('a refused handler after a saved wait-list line removes that line and says it is saved', async () => {
+    checkoutWithWaitlistMock.mockResolvedValue({
+      confirmed: ['class-open'],
+      waitlisted: [
+        {
+          id: 'wait-1',
+          class_id: 'class-other',
+          dog_id: 'dog-1',
+          exhibitor_id: 'exhibitor-1',
+          handler_id: null,
+          position: 2,
+          status: 'waiting',
+          className: 'Other Class',
+        },
+      ],
+      handlerUnavailable: { className: 'Full Class', savedItemIds: ['item-other'] },
+    });
+
+    const { user } = render(<CartPage />, { initialRoute: '/cart' });
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+
+    await waitFor(() =>
+      expect(setErrorMock).toHaveBeenCalledWith(
+        'Your waitlist request for Other Class is saved. The handler you chose for Full Class is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.'
+      )
+    );
+    expect(removeItemMock).toHaveBeenCalledTimes(1);
+    expect(removeItemMock).toHaveBeenCalledWith('item-other');
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
   // MYK9-1019 (Codex P2 on #2778): the cart never resolves "takes a waitlist" itself. The
   // secretary turns the show's waitlists on while this cart is open; checkout's fresh read
   // reports it, and the full line joins the waitlist instead of being blocked.

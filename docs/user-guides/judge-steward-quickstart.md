@@ -185,12 +185,12 @@ Find the trial secretary at the show desk. They control access codes, the run or
 
 Shots from `docs/training/screenshot-shot-list.md`. Captured 2026-06-25 against staging unless the Status cell gives a later date.
 
-| Shot ID                          | Section           | Description                    | Viewport | Status              |
-| -------------------------------- | ----------------- | ------------------------------ | -------- | ------------------- |
-| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | captured 2026-06-25 |
-| J-02                             | Find your class   | Class list by trial            | Tablet   | captured 2026-10-28 |
-| J-03                             | See the run order | Entry list in run order        | Tablet   | captured 2026-06-25 |
-| J-04                             | Score a dog       | Scoresheet — timer running     | Tablet   | captured 2026-11-03 |
-| J-05                             | Score a dog       | Q / NQ / Absent buttons        | Tablet   | captured 2026-11-03 |
-| J-06                             | Score a dog       | Entry list with a saved result | Tablet   | captured 2026-06-25 |
-| `at-show-access-paths` (diagram) | Get into ringside | The two ways into ringside     | —        | drawn 2026-06-25    |
+| Shot ID                          | Section           | Description                    | Viewport | Status                          |
+| -------------------------------- | ----------------- | ------------------------------ | -------- | ------------------------------- |
+| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | captured 2026-06-25             |
+| J-02                             | Find your class   | Class list by trial            | Tablet   | captured 2026-12-10 (MYK9-2880) |
+| J-03                             | See the run order | Entry list in run order        | Tablet   | captured 2026-12-10 (MYK9-2880) |
+| J-04                             | Score a dog       | Scoresheet — timer running     | Tablet   | captured 2026-11-03             |
+| J-05                             | Score a dog       | Q / NQ / Absent buttons        | Tablet   | captured 2026-11-03             |
+| J-06                             | Score a dog       | Entry list with a saved result | Tablet   | captured 2026-12-10 (MYK9-2880) |
+| `at-show-access-paths` (diagram) | Get into ringside | The two ways into ringside     | —        | drawn 2026-06-25                |

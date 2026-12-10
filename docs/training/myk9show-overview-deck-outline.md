@@ -145,7 +145,7 @@ _Reused in:_ Secretary Onboarding Deck (slide 5)
 - AKC XML generated automatically from scored data, with a preflight for missing registration numbers
 - Email the XML to `eresults@akc.org` — no manual AKC report to build
 
-🖼️ **Screenshots needed:** Results Control page (shot S-20), Submit Results preflight summary (shot S-22).
+🖼️ **Screenshots needed:** Submit Results preflight summary (shot S-22).
 **Account:** `secretary@myk9t.com` | **Viewport:** 1280 × 800
 
 _Reused in:_ Secretary Onboarding Deck (slide 8)
@@ -310,7 +310,6 @@ _Update all links when the docs site is live at `help.myk9show.com`._
 | S-09      | 7     | Registration selection + floating actions      | needs recapture                                                            |
 | S-15      | 8     | Show Desk — Show Map with class rows           | ready                                                                      |
 | S-19      | 8     | Overview — Actions menu show tools             | needs retake (Tools button removed, MYK9-1262)                             |
-| S-20      | 9     | Results Control — all classes complete         | ready                                                                      |
 | S-22      | 9     | Submit Results — preflight summary             | ready                                                                      |
 | E-01      | 10    | Shows list with entry status badges            | ready                                                                      |
 | E-06      | 10    | Registration wizard Step 1                     | ready                                                                      |

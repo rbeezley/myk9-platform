@@ -31,22 +31,6 @@ vi.mock('../ReplicatedClassesTable', () => ({
     },
   },
 }));
-vi.mock('../ReplicatedJudgeAssignmentsTable', () => ({
-  replicatedJudgeAssignmentsTable: {
-    sync: async (scope: string) => {
-      tables.calls.push(`ja:${scope}`);
-      return ok;
-    },
-  },
-}));
-vi.mock('../ReplicatedArmbandsTable', () => ({
-  replicatedArmbandsTable: {
-    sync: async (scope: string) => {
-      tables.calls.push(`armbands:${scope}`);
-      return ok;
-    },
-  },
-}));
 
 import {
   clearPastShowsLoaded,
@@ -74,9 +58,9 @@ describe('ensureShowLoaded', () => {
     expect(tables.calls).toEqual([]);
   });
 
-  it('loads trials, each trial classes, judge assignments and armbands online, once', async () => {
+  it('loads trials and each trial classes online, once', async () => {
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(tables.calls).toEqual(['trials:s1', 'classes:t1', 'classes:t2', 'ja:s1', 'armbands:s1']);
+    expect(tables.calls).toEqual(['trials:s1', 'classes:t1', 'classes:t2']);
 
     tables.calls = [];
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');

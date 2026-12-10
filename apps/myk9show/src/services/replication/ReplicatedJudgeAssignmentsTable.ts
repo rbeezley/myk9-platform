@@ -9,12 +9,6 @@
 
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import {
-  commitExclusion,
-  excludeIds,
-  exclusionShrank,
-  getPastShowsFilter,
-} from './pastShowsFilter';
-import {
   abortReason,
   ReplicatedTable,
   syncReplicatedTable,
@@ -143,28 +137,21 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
 
   /**
    * Sync judge assignments from Supabase.
-   * An unscoped pass syncs every show's rows (table is small), except completed shows when
-   * `features.replicationSkipPastShows` is on (MYK9-2913); a scope is one show's rows, which is
-   * how opening a completed show loads it.
+   * No sync scope filter — syncs all rows (table is small).
    * No deleted_at filter — judge_assignments uses hard deletes (ON DELETE CASCADE).
    */
-  async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+  async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
-    const past = await getPastShowsFilter(syncScopeId);
-    // A show that left the exclusion has old timestamps: one full sync backfills it.
-    const backfill = !syncScopeId && exclusionShrank(this.getTableName(), past?.showIds);
 
     const adapter: SyncReplicatedTableAdapter<JudgeAssignmentJoinedRow, ReplicatedJudgeAssignment> =
       {
         ...this.getRowRefetchAdapter(),
         remotePageSize: JUDGE_ASSIGNMENTS_PAGE_SIZE,
-        getRemoteRowCount: async ({ signal, scope }) => {
+        getRemoteRowCount: async ({ signal }) => {
           try {
             let countQuery = supabase
               .from('judge_assignments')
               .select('id', { count: 'exact', head: true });
-            if (scope.value) countQuery = countQuery.eq('show_id', scope.value);
-            countQuery = excludeIds(countQuery, 'show_id', past?.showIds);
             if (signal) countQuery = countQuery.abortSignal(signal);
             const { count, error } = await countQuery;
 
@@ -187,7 +174,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
             return undefined;
           }
         },
-        fetchRemoteRows: async ({ since, signal, scope }) => {
+        fetchRemoteRows: async ({ since, signal }) => {
           // Embed the class/trial snapshot so the globally-synced assignment row
           // is self-sufficient for the offline judge dashboard. To-one embeds via
           // class_id / trial_id, mirroring useJudgeTodayStats' working shape.
@@ -202,8 +189,6 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
             let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
-            if (scope.value) query = query.eq('show_id', scope.value);
-            query = excludeIds(query, 'show_id', past?.showIds);
             query =
               cursorUpdatedAt && cursorId
                 ? query.or(
@@ -236,12 +221,6 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           return rows;
         },
         getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
-        filterLocalRows: (rows, scope) =>
-          rows.filter(row =>
-            scope.value
-              ? row.showId === scope.value
-              : !(row.showId && past?.showIds.has(row.showId))
-          ),
         resolveConflict: (_local, remote) => remote,
         // Assignments are HARD-deleted and the incremental fetch can never see a
         // deletion, so a removed judge stayed on every other device forever
@@ -257,17 +236,12 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
     const result = await syncReplicatedTable(
       this,
       adapter,
-      // Unscoped stays `{}`: table-global sync metadata (expectedRemoteRows, account stamp) is
-      // only written for an unscoped pass, and readiness and late-entry coverage read it.
-      syncScopeId ? { value: syncScopeId } : {},
+      {},
       {
-        ...(options?.forceFullSync === true || backfill ? { forceFullSync: true } : {}),
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
       }
     );
-
-    if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.showIds);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

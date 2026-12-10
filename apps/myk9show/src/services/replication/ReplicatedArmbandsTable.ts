@@ -20,12 +20,6 @@
  */
 
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
-import {
-  commitExclusion,
-  excludeIds,
-  exclusionShrank,
-  getPastShowsFilter,
-} from './pastShowsFilter';
 import { ArmbandInUseError } from './armbandInUse';
 import {
   abortReason,
@@ -178,30 +172,13 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
    * pass reads every changed row, assigned or released; a full sync reads only
    * assigned rows, so cleanup removes whatever was released.
    *
-   * An unscoped pass syncs every show, except completed shows when
-   * `features.replicationSkipPastShows` is on (MYK9-2913). A scope is one show, which is how
-   * opening a completed show loads it.
+   * The scope argument is ignored: armbands always sync every show.
    */
-  async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
-    const past = await getPastShowsFilter(syncScopeId);
-    // A show that left the exclusion has old timestamps: one full sync backfills it.
-    const backfill = !syncScopeId && exclusionShrank(this.getTableName(), past?.showIds);
-    const result = await this.runSync(
-      options?.forceFullSync === true || backfill,
-      options?.signal,
-      syncScopeId ?? '',
-      past?.showIds
-    );
-    if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.showIds);
-    return result;
+  async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+    return this.runSync(options?.forceFullSync === true, options?.signal);
   }
 
-  private async runSync(
-    forceFullSync: boolean,
-    signal: AbortSignal | undefined,
-    scopeValue: string,
-    excludedShowIds: ReadonlySet<string> | undefined
-  ): Promise<SyncResult> {
+  private async runSync(forceFullSync: boolean, signal?: AbortSignal): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
 
     // Rows a multi-page full sync read after its first page. The full read skips
@@ -215,7 +192,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       countsTowardRemoteCoverage: remote => remote.is_available === false,
       // No remotePageSize: the fetch below pages to completion, so a full page
       // never means a truncated answer.
-      fetchRemoteRows: async ({ since, forceFullSync, cache, signal, scope }) => {
+      fetchRemoteRows: async ({ since, forceFullSync, cache, signal }) => {
         unwatermarkedIds.clear();
         // Paged by keyset on (updated_at, id), as judge assignments are: every
         // show's armbands can pass PostgREST's max_rows, and stale cleanup only
@@ -226,8 +203,6 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         for (;;) {
           if (signal?.aborted) throw abortReason(signal);
           let query = supabase.from('armbands').select('*');
-          if (scope.value) query = query.eq('show_id', scope.value);
-          query = excludeIds(query, 'show_id', excludedShowIds);
           if (forceFullSync) query = query.eq('is_available', false);
           if (cursorUpdatedAt && cursorId) {
             query = query.or(
@@ -284,21 +259,15 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       // copy with unsent work: the full read never returned released rows, so
       // such a copy keeps the behaviour it had before the delta (MYK9-1300).
       shouldSkipRemoteRow: remote => remote.is_available !== false,
-      filterLocalRows: (rows, scope) =>
-        rows.filter(row =>
-          scope.value ? row.showId === scope.value : !excludedShowIds?.has(row.showId)
-        ),
       getRemoteUpdatedAt: remote =>
         unwatermarkedIds.has(String(remote.id)) ? null : parseUpdatedAtMs(remote.updated_at),
       resolveConflict: (_local, remote) => remote,
-      getRemoteRowCount: async ({ signal, scope }) => {
+      getRemoteRowCount: async ({ signal }) => {
         try {
           let countQuery = supabase
             .from('armbands')
             .select('id', { count: 'exact', head: true })
             .eq('is_available', false);
-          if (scope.value) countQuery = countQuery.eq('show_id', scope.value);
-          countQuery = excludeIds(countQuery, 'show_id', excludedShowIds);
           if (signal) countQuery = countQuery.abortSignal(signal);
           const { count, error } = await countQuery;
           return error ? undefined : (count ?? undefined);
@@ -316,8 +285,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
     const result = await syncReplicatedTable(
       this,
       adapter,
-      // Unscoped stays `{}` so the table-global metadata the foreign-account guard reads is kept.
-      scopeValue ? { value: scopeValue } : {},
+      {},
       {
         forceFullSync,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,

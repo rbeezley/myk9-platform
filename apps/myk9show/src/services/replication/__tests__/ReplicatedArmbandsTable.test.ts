@@ -59,7 +59,7 @@ describe('ReplicatedArmbandsTable', () => {
         { id: 'other-show', showId: 'show-2', armbandNumber: '202', isAvailable: false },
       ]);
       const cleanup = vi.spyOn(table, 'removeStaleEntries');
-      expect((await table.sync('')).success).toBe(true);
+      expect((await table.sync('show-1')).success).toBe(true);
       expect(cleanup).not.toHaveBeenCalled();
       expect(await table.get('not-returned')).toMatchObject({ armbandNumber: '102' });
       expect(await table.get('other-show')).toMatchObject({ armbandNumber: '202' });

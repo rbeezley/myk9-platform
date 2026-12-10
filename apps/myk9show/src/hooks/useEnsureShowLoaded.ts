@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
+import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication/pastShowLoader';
@@ -9,7 +10,7 @@ import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication
 const PENDING_RETRY_MS = [2000, 6000, 15000];
 
 /**
- * MYK9-2913: opening a completed show loads its trials, classes, judge assignments and armbands
+ * MYK9-2913: opening a completed show loads its trials and classes
  * (a first sync leaves them out). `not-downloaded` means offline with nothing cached. Only a
  * signed-in account loads: a guest or passcode session never writes the device replica.
  */
@@ -25,24 +26,28 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pendingRetries = 0;
     const run = () => {
+      if (cancelled) return;
+      if (timer) clearTimeout(timer);
+      pendingRetries = 0;
+      attempt();
+    };
+    const attempt = () => {
       void ensureShowLoaded(showId)
         .catch((): PastShowLoadState => 'failed')
         .then(value => {
           if (cancelled) return;
           if (value === 'pending') {
             const delay = PENDING_RETRY_MS[pendingRetries++];
-            if (delay !== undefined) timer = setTimeout(run, delay);
+            if (delay !== undefined) timer = setTimeout(attempt, delay);
             return;
           }
           setState({ showId, value });
           if (value === 'loaded') {
             const keys = [
               queryKeys.show(showId),
+              showQueryKeys.detail(showId),
               ['trials'],
               ['classes'],
-              ['judge_assignments'],
-              ['judges', 'assignments'],
-              ['armbands'],
             ];
             for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
           }

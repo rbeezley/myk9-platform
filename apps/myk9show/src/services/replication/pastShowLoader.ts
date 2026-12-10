@@ -2,7 +2,7 @@
  * Load a completed show on open (MYK9-2913).
  *
  * With `features.replicationSkipPastShows` on, a first sync leaves completed shows' trials,
- * classes, judge assignments and armbands out. Opening one runs a scoped pass per table, online,
+ * classes out. Opening one runs a scoped pass per table, online,
  * and caches the result; a show opened and cached once is marked loaded and stays on the device.
  *
  * - `ready`: nothing to load (flag off, show not completed) or the show's data is on the device.
@@ -16,8 +16,7 @@ import { features } from '@/config/features';
 import { replicatedShowsTable } from './ReplicatedShowsTable';
 import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 import { replicatedClassesTable } from './ReplicatedClassesTable';
-import { replicatedJudgeAssignmentsTable } from './ReplicatedJudgeAssignmentsTable';
-import { replicatedArmbandsTable } from './ReplicatedArmbandsTable';
+import { onAccountBoundary } from '@/lib/accountBoundary';
 
 export type PastShowLoadState = 'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending';
 
@@ -52,6 +51,8 @@ export function clearPastShowsLoaded(): void {
   }
 }
 
+onAccountBoundary(clearPastShowsLoaded);
+
 export function resetPastShowLoaderForTests(): void {
   inFlight.clear();
 }
@@ -71,8 +72,6 @@ async function load(showId: string, online: boolean): Promise<PastShowLoadState>
     const trials = await replicatedTrialsTable.getTrialsByShow(showId);
     const results = await Promise.all([
       ...trials.map(trial => replicatedClassesTable.sync(trial.id)),
-      replicatedJudgeAssignmentsTable.sync(showId),
-      replicatedArmbandsTable.sync(showId),
     ]);
     const failed = results.find(result => !result.success);
     if (failed) throw new Error(failed.error ?? 'a show pass failed');

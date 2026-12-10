@@ -6,7 +6,7 @@ import { AboutDialog } from './AboutDialog';
 const pwa = vi.hoisted(() => ({
   checkForPwaUpdateResult: vi.fn(),
   applyPwaUpdate: vi.fn(),
-  onUpdateAvailable: vi.fn(() => () => {}),
+  onUpdateAvailable: vi.fn<(handler: () => void) => () => void>(() => () => {}),
 }));
 vi.mock('@/services/pwa/pwaUpdate', () => pwa);
 

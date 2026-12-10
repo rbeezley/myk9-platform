@@ -112,11 +112,16 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    * MYK9-1170: a show syncs one trial at a time, and each trial's enrichment asks the same
    * per-show RPCs. Overlapping asks share one round trip; see `createInFlightSharer`. Both
    * RPCs answer per caller, so the key carries the signed-in account: a sync that starts after
-   * an account switch never joins the previous account's read.
+   * an account switch never joins the previous account's read. It also carries the hide-count
+   * boundary generation (MYK9-2923): a read that starts after a role downgrade never joins a
+   * lookup still in flight from before it, which answers for the higher role.
    */
   private readonly sharedShowReads = createInFlightSharer();
   private readonly shareShowRead: ShareRead = (key, read) =>
-    this.sharedShowReads(`${readPersistedAuthUserId() ?? 'anon'}:${key}`, read);
+    this.sharedShowReads(
+      `${readPersistedAuthUserId() ?? 'anon'}:${this.hideCountBoundaryGeneration}:${key}`,
+      read
+    );
 
   /** Bumped on entry and exit of `clearCachedHideCounts`, so a lookup that spans it can tell. */
   protected hideCountBoundaryGeneration = 0;
@@ -203,7 +208,14 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
         tableName: this.getTableName(),
       });
-      for (const row of rows) answered?.add(String(row.id));
+      // MYK9-2923: a boundary that ran or is running since this began means the answer was
+      // read under the previous role. Drop its counts and leave the classes unanswered; the
+      // scrub reset the watermarks, so the next sync reads them again under the current role.
+      if (this.hideCountBoundaryActive || boundary !== this.hideCountBoundaryGeneration) {
+        enrichment = { ...enrichment, hideCounts: new Map() };
+      } else {
+        for (const row of rows) answered?.add(String(row.id));
+      }
     } catch (error) {
       if (!(error instanceof HideCountLookupFailedError)) throw error;
       enrichment = error.enrichment;

@@ -165,7 +165,7 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
     expect(result).toEqual({
       confirmed: [],
       waitlisted: [{ ...saved, className: 'Novice A' }],
-      handlerUnavailable: { className: 'Novice Container' },
+      handlerUnavailable: { className: 'Novice Container', savedItemIds: ['item-a'] },
     });
     expect(mockRpc).toHaveBeenCalledTimes(2);
   });

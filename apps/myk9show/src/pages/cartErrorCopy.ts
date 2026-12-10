@@ -35,10 +35,26 @@ export const CART_ERROR = {
 /**
  * MYK9-2903: add_to_waitlist refused a line's handler (HINT handler_unavailable): that person's
  * record was merged into another. The line has to be added again with the handler chosen fresh.
+ * `savedClassNames` are wait-list requests saved before the refusal, which have left the cart.
  */
-export function handlerUnavailableMessage(className: string | null): string {
+export function handlerUnavailableMessage(
+  className: string | null,
+  savedClassNames: readonly (string | null | undefined)[] = []
+): string {
   const where = className?.trim() ? ` for ${className.trim()}` : '';
-  return `The handler you chose${where} is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.`;
+  const refused = `The handler you chose${where} is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.`;
+  if (savedClassNames.length === 0) return refused;
+  const names = Array.from(
+    new Set(savedClassNames.map(name => name?.trim()).filter((name): name is string => !!name))
+  );
+  const plural = savedClassNames.length > 1;
+  const forClasses =
+    names.length === 0
+      ? ''
+      : names.length === 1
+        ? ` for ${names[0]}`
+        : ` for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${plural ? 'Your waitlist requests' : 'Your waitlist request'}${forClasses} ${plural ? 'are' : 'is'} saved. ${refused}`;
 }
 
 /** Sentences the cart store writes to `error` on purpose, for the exhibitor to read. */

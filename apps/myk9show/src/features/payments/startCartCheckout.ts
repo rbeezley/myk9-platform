@@ -175,13 +175,20 @@ export async function startCartCheckout({
     }
     savedWaitlist = splitResult.waitlisted;
 
-    // MYK9-2903: a line's handler can't be used; say how to fix it. Lines saved before it stay
-    // on their wait lists (a retry finds them and does not add them twice).
+    // MYK9-2903: a line's handler can't be used; say how to fix it. Requests saved before it
+    // leave the cart as on success (a retry finds them and does not add them twice), and the
+    // sentence names them. `savedWaitlist` is not attached: no payment was asked for.
     if (splitResult.handlerUnavailable) {
-      const message = handlerUnavailableMessage(splitResult.handlerUnavailable.className);
-      return savedWaitlist.length > 0
-        ? { kind: 'failed', message, status: null, savedWaitlist }
-        : failed(message);
+      const { className, savedItemIds } = splitResult.handlerUnavailable;
+      for (const itemId of savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(
+        handlerUnavailableMessage(
+          className,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
     }
 
     for (const itemId of Array.from(splitDecision.waitlistItemIds)) {

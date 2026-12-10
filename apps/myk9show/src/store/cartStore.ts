@@ -861,6 +861,7 @@ export const useCartStore = create<CartState>()(
 
           const confirmed: string[] = [];
           const waitlisted: WaitlistEntryResult[] = [];
+          const savedItemIds: string[] = [];
 
           try {
             for (const item of cart.items) {
@@ -894,7 +895,7 @@ export const useCartStore = create<CartState>()(
                   return {
                     confirmed,
                     waitlisted,
-                    handlerUnavailable: { className: item.class?.name ?? null },
+                    handlerUnavailable: { className: item.class?.name ?? null, savedItemIds },
                   };
                 }
 
@@ -909,6 +910,7 @@ export const useCartStore = create<CartState>()(
                 }
 
                 const result = data as WaitlistEntryResult;
+                savedItemIds.push(item.id);
                 waitlisted.push({
                   ...result,
                   className: item.class?.name,

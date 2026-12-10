@@ -119,9 +119,14 @@ async function createEndedShow(): Promise<{ id: string; name: string }> {
   return { id, name };
 }
 
+/** The first copy of `text` that is on screen; a show name also sits in hidden page chrome. */
+function visibleText(page: Page, text: string) {
+  return page.getByText(text).locator('visible=true').first();
+}
+
 async function openShow(page: Page, showId: string, name?: string): Promise<void> {
   await page.goto(`/shows/${showId}`, { waitUntil: 'commit', timeout: 60_000 });
-  if (name) await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
+  if (name) await expect(visibleText(page, name)).toBeVisible({ timeout: 30_000 });
 }
 
 test.beforeAll(async () => {
@@ -209,7 +214,7 @@ for (const viewport of VIEWPORTS) {
     // Signed in: the same. The page gates the bar on the show's dates, so no offer-status read
     // runs for an ended show; the show name proves the page rendered.
     await signInAsExhibitor(page, `/shows/${endedShowId}`);
-    await expect(page.getByText(endedShowName).first()).toBeVisible({ timeout: 30_000 });
+    await expect(visibleText(page, endedShowName)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(OFFER)).toHaveCount(0);
   });
 }

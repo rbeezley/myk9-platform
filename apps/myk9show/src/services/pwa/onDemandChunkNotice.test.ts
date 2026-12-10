@@ -4,7 +4,11 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 import { toast } from 'sonner';
 import { ON_DEMAND_CHUNK_UNAVAILABLE } from '@/swOnDemandChunks';
-import { NOT_DOWNLOADED_YET_DESCRIPTION, NOT_DOWNLOADED_YET_TITLE } from '@/lib/offlineCopy';
+import {
+  NOT_DOWNLOADED_YET_DESCRIPTION,
+  NOT_DOWNLOADED_YET_TITLE,
+  RESTART_THE_APP_LABEL,
+} from '@/lib/offlineCopy';
 import { installOnDemandChunkNotice } from './onDemandChunkNotice';
 
 function fakeContainer() {
@@ -28,6 +32,8 @@ describe('installOnDemandChunkNotice', () => {
     expect(toast.error).toHaveBeenCalledWith(NOT_DOWNLOADED_YET_TITLE, {
       id: 'on-demand-chunk-unavailable',
       description: NOT_DOWNLOADED_YET_DESCRIPTION,
+      duration: Infinity,
+      action: { label: RESTART_THE_APP_LABEL, onClick: expect.any(Function) },
     });
   });
 

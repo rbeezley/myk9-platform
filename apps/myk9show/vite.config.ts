@@ -44,6 +44,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '1.0.0'),
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
+    __ON_DEMAND_CHUNKS__: JSON.stringify(ON_DEMAND_CHUNKS),
     __GIT_COMMIT_SHA__: JSON.stringify(gitInfo.sha),
     __GIT_COMMIT_MESSAGE__: JSON.stringify(gitInfo.message),
   },

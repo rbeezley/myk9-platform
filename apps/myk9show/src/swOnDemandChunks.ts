@@ -29,15 +29,56 @@ export function cacheableChunkResponse(response: Response | null): Response | nu
   return /javascript|ecmascript/i.test(type) ? response : null;
 }
 
+export type ChunkNoticeClient = { postMessage: (message: unknown) => void };
+
 export type ChunkNoticeClients = {
   matchAll: (options: {
     type: 'window';
     includeUncontrolled: boolean;
-  }) => Promise<ReadonlyArray<{ postMessage: (message: unknown) => void }>>;
+  }) => Promise<ReadonlyArray<ChunkNoticeClient>>;
+  get: (id: string) => Promise<ChunkNoticeClient | undefined>;
 };
 
-/** Tell every open page that this chunk could not be loaded, so one plain message can be shown. */
-export async function notifyChunkUnavailable(clients: ChunkNoticeClients, url: string) {
+/**
+ * Tell the tab that asked for the chunk that it could not be loaded, so one plain message can be
+ * shown there. A request with no client id (or a tab that has since closed) falls back to every
+ * open window.
+ */
+export async function notifyChunkUnavailable(
+  clients: ChunkNoticeClients,
+  url: string,
+  clientId?: string
+) {
+  const message = { type: ON_DEMAND_CHUNK_UNAVAILABLE, url };
+  const requester = clientId ? await clients.get(clientId) : undefined;
+  if (requester) {
+    requester.postMessage(message);
+    return;
+  }
   const windows = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-  for (const client of windows) client.postMessage({ type: ON_DEMAND_CHUNK_UNAVAILABLE, url });
+  for (const client of windows) client.postMessage(message);
+}
+
+/**
+ * Chunk URLs that earlier versions of the app kept in the precache but this one leaves out
+ * (`names` is ON_DEMAND_CHUNKS). The upgrade would delete them, so they are copied into the
+ * on-demand cache first: a secretary who printed before the update can still print offline.
+ */
+export async function carryForwardPrecachedChunks(
+  cacheStorage: Pick<CacheStorage, 'keys' | 'open'>,
+  names: readonly string[]
+): Promise<void> {
+  const escaped = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`^/assets/scripts/(?:${escaped.join('|')})-[A-Za-z0-9_-]{8}\\.js$`);
+  const target = await cacheStorage.open(ON_DEMAND_CHUNK_CACHE);
+  for (const cacheName of await cacheStorage.keys()) {
+    if (!cacheName.startsWith('workbox-precache')) continue;
+    const source = await cacheStorage.open(cacheName);
+    for (const request of await source.keys()) {
+      if (!pattern.test(new URL(request.url).pathname)) continue;
+      if (await target.match(request)) continue;
+      const response = await source.match(request);
+      if (response) await target.put(request, response.clone());
+    }
+  }
 }

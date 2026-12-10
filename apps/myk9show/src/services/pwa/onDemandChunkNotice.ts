@@ -1,6 +1,10 @@
 import { toast } from 'sonner';
 import { ON_DEMAND_CHUNK_UNAVAILABLE } from '@/swOnDemandChunks';
-import { NOT_DOWNLOADED_YET_DESCRIPTION, NOT_DOWNLOADED_YET_TITLE } from '@/lib/offlineCopy';
+import {
+  NOT_DOWNLOADED_YET_DESCRIPTION,
+  NOT_DOWNLOADED_YET_TITLE,
+  RESTART_THE_APP_LABEL,
+} from '@/lib/offlineCopy';
 
 const TOAST_ID = 'on-demand-chunk-unavailable';
 
@@ -29,6 +33,9 @@ export function installOnDemandChunkNotice(
     toast.error(NOT_DOWNLOADED_YET_TITLE, {
       id: TOAST_ID,
       description: NOT_DOWNLOADED_YET_DESCRIPTION,
+      duration: Infinity,
+      // A module that failed once stays failed for this page even after the signal returns.
+      action: { label: RESTART_THE_APP_LABEL, onClick: () => window.location.reload() },
     });
   };
   target.addEventListener('message', onMessage);

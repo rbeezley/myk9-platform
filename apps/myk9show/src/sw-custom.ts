@@ -9,6 +9,7 @@ import {
   ON_DEMAND_CHUNK_CACHE,
   ON_DEMAND_CHUNK_MAX_ENTRIES,
   cacheableChunkResponse,
+  carryForwardPrecachedChunks,
   isScriptChunkRequest,
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
@@ -49,14 +50,27 @@ registerRoute(
       // exactOptionalPropertyTypes rejects; the plugin itself is fine.
       new ExpirationPlugin({ maxEntries: ON_DEMAND_CHUNK_MAX_ENTRIES }) as ChunkCachePlugin,
       {
-        handlerDidError: async ({ request }) => {
-          await notifyChunkUnavailable(self.clients, request.url);
+        handlerDidError: async ({ request, event }) => {
+          const clientId = event instanceof FetchEvent ? event.clientId : undefined;
+          await notifyChunkUnavailable(self.clients, request.url, clientId);
           return undefined;
         },
       },
     ],
   })
 );
+
+// The first visit's page is not controlled by the worker until it claims it, so a chunk that page
+// loads would skip the cache above. Claim it once the worker is active.
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+});
+
+// Earlier versions kept these chunks in the precache and the upgrade deletes them there: copy
+// them across first so a device that has printed before still prints offline.
+self.addEventListener('install', event => {
+  event.waitUntil(carryForwardPrecachedChunks(caches, __ON_DEMAND_CHUNKS__).catch(() => undefined));
+});
 
 // A full reload requests the deep-link document, not /index.html. The handler
 // bounds the network wait and rejects non-app responses before using the

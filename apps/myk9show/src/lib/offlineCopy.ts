@@ -32,4 +32,4 @@ export const CONFLICT_CHANGED_WHILE_CHOOSING =
 /** Shown when a page needs a part of the app this device has not downloaded yet and there is no signal (MYK9-2585). */
 export const NOT_DOWNLOADED_YET_TITLE = 'This part of the app is not on this device yet';
 export const NOT_DOWNLOADED_YET_DESCRIPTION =
-  'Connect to the internet and try again. After that it works without a signal.';
+  'Connect to the internet, restart the app and try again. After that it works without a signal.';

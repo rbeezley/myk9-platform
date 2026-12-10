@@ -127,6 +127,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   protected hideCountBoundaryGeneration = 0;
   protected hideCountBoundaryActive = false;
 
+  abstract clearCachedHideCounts(): Promise<void>;
+
   /** Owed classes in this scope that the incremental fetch did not already return (MYK9-1458). */
   private async fetchOwedClassRows(
     fetched: ClassRow[],
@@ -213,6 +215,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       // scrub reset the watermarks, so the next sync reads them again under the current role.
       if (this.hideCountBoundaryActive || boundary !== this.hideCountBoundaryGeneration) {
         enrichment = { ...enrichment, hideCounts: new Map() };
+        // Owe them under the current role: the sync in flight still commits its watermarks,
+        // so without this an unchanged class would stay count-less until its row changes.
+        markHideCountsOwed(rows);
       } else {
         for (const row of rows) answered?.add(String(row.id));
       }
@@ -303,6 +308,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
+    const boundaryAtStart = this.hideCountBoundaryGeneration;
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
     // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
     const past = await getPastShowsFilter(syncScopeId);
@@ -384,7 +390,12 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       }
     );
 
-    if (result.success) await this.settleAppliedOwed(answered, dirtyAtStart);
+    // MYK9-2923: a boundary that ran between enrichment and the row writes lets the old role's
+    // counts land after the scrub. Strip again (it also resets the watermarks) and settle nothing.
+    const crossedBoundary =
+      this.hideCountBoundaryActive || boundaryAtStart !== this.hideCountBoundaryGeneration;
+    if (crossedBoundary && !this.hideCountBoundaryActive) await this.clearCachedHideCounts();
+    if (result.success && !crossedBoundary) await this.settleAppliedOwed(answered, dirtyAtStart);
     if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.trialIds);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {

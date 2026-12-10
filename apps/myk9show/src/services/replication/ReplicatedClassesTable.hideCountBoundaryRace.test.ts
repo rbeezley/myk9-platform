@@ -109,6 +109,30 @@ describe('class sync across a hide-count boundary (MYK9-2923)', () => {
     expect(await hideCount()).toBeUndefined();
   });
 
+  it('reads the count again on the next sync under the current role', async () => {
+    const syncing = table.sync(TRIAL);
+    const answer = await nextHideCountCall();
+    await table.clearCachedHideCounts();
+    answer({ data: [{ class_id: ID, num_hides: 9 }], error: null });
+    await syncing;
+
+    const next = table.sync(TRIAL);
+    (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 3 }], error: null });
+    await next;
+
+    expect(await hideCount()).toBe(3);
+  });
+
+  it('strips again when the boundary lands after enrichment but before the rows are written', async () => {
+    const syncing = table.sync(TRIAL);
+    (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 9 }], error: null });
+    // Enrichment has returned with the old role's count; the boundary runs before the sync ends.
+    (table as unknown as { hideCountBoundaryGeneration: number }).hideCountBoundaryGeneration += 2;
+    await syncing;
+
+    expect(await hideCount()).toBeUndefined();
+  });
+
   it('still writes the count when no boundary happens', async () => {
     const syncing = table.sync(TRIAL);
     (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 9 }], error: null });

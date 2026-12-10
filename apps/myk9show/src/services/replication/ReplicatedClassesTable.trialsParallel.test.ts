@@ -64,10 +64,10 @@ function classesBuilder(rows: unknown[]) {
   return chain;
 }
 
-async function fetchRows() {
+async function fetchRows(since = 0) {
   const table = new ReplicatedClassesTable();
   await table.sync('trial-1');
-  return captured.at(-1)!.fetchRemoteRows!({ scope: { value: 'trial-1' }, since: 0 });
+  return captured.at(-1)!.fetchRemoteRows!({ scope: { value: 'trial-1' }, since });
 }
 
 describe('class sync reads trials beside the class fetch (MYK9-2907)', () => {
@@ -131,5 +131,17 @@ describe('class sync reads trials beside the class fetch (MYK9-2907)', () => {
       undefined,
       expect.any(Function)
     );
+  });
+
+  it('sends no trials request for an incremental poll that finds no classes', async () => {
+    mockFrom.mockImplementation((name: string) => {
+      if (name === 'classes') return classesBuilder([]);
+      order.push(name);
+      return { select: () => ({ in: async () => ({ data: TRIALS, error: null }) }) };
+    });
+
+    await fetchRows(1_700_000_000_000);
+
+    expect(order).not.toContain('trials');
   });
 });

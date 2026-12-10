@@ -336,9 +336,10 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       fetchRemoteRows: async ({ scope, since, forceFullSync, signal }) => {
         // A full sync re-derives everything; never answer it from the enrichment cache.
         if (forceFullSync) invalidateClassEnrichment();
-        // MYK9-2907: the scope's trial read starts now, beside the class fetch, not after it.
+        // MYK9-2907: on a first or full sync the scope's trial read starts now, beside the class
+        // fetch, not after it. An incremental poll that finds nothing must send no request.
         const trialsHint =
-          scope.value && !knowsClassTrial(scope.value)
+          scope.value && (forceFullSync || !since) && !knowsClassTrial(scope.value)
             ? { trialIds: [scope.value], read: readClassTrials([{ trial_id: scope.value }]) }
             : undefined;
         const rows = (await fetchKeysetPages({

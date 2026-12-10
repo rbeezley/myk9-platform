@@ -135,6 +135,23 @@ describe('compareLedgers: one test per difference kind', () => {
     expect(outcome.counts.charges).toBe(1);
   });
 
+  it('a seeded demo order has no Stripe payment by design and is not a difference', () => {
+    expect(
+      problems(
+        world({
+          orders: [order('pi_seeddemo_multidog_order')],
+          missingChargeIds: ['pi_seeddemo_multidog_order'],
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it('a listed test-mode charge with no order is left out, an unlisted one is not', () => {
+    expect(
+      problems(world({ charges: [charge('pi_3UinhjAIej2Q9UtX0lDsx6Wg'), charge('pi_other')] }))
+    ).toEqual(['charge:pi_other:one_side_only']);
+  });
+
   it('a charge whose amount differs names both figures', () => {
     const [d] = compareLedgers(
       world({ charges: [charge('pi_1')], orders: [order('pi_1', { amountCents: 4500 })] })

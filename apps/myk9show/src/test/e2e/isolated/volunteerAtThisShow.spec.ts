@@ -108,6 +108,8 @@ async function createEndedShow(): Promise<{ id: string; name: string }> {
     version: 1,
   });
   if (insertError) throw new Error(`Could not create the ended show: ${insertError.message}`);
+  // Recorded at once so a later setup failure still lets afterAll delete the show.
+  endedShowId = id;
   if (visibility) {
     const { error: visibilityInsertError } = await client
       .from('show_visibility_settings')
@@ -125,7 +127,6 @@ async function openShow(page: Page, showId: string, name?: string): Promise<void
 test.beforeAll(async () => {
   await clearExhibitorOffers([OPEN_SHOW_ID, PUBLIC_VIEW_SHOW_ID]);
   const ended = await createEndedShow();
-  endedShowId = ended.id;
   endedShowName = ended.name;
 });
 
@@ -133,9 +134,14 @@ test.afterAll(async () => {
   await clearExhibitorOffers([OPEN_SHOW_ID, PUBLIC_VIEW_SHOW_ID]);
   if (!endedShowId) return;
   const client = getIsolatedAdminClient();
-  await client.from('show_visibility_settings').delete().eq('show_id', endedShowId);
-  await client.from('volunteers').delete().eq('show_id', endedShowId);
-  await client.from('shows').delete().eq('id', endedShowId);
+  for (const [table, column] of [
+    ['show_visibility_settings', 'show_id'],
+    ['volunteers', 'show_id'],
+    ['shows', 'id'],
+  ] as const) {
+    const { error } = await client.from(table).delete().eq(column, endedShowId);
+    if (error) throw new Error(`Could not delete the ended show's ${table}: ${error.message}`);
+  }
 });
 
 test('signed out, the button leads to sign-in and back to this show', async ({ page }) => {
@@ -200,10 +206,10 @@ for (const viewport of VIEWPORTS) {
     await openShow(page, endedShowId, endedShowName);
     await expect(page.getByText(OFFER)).toHaveCount(0);
 
-    // Signed in: the same, once the offer status would have resolved.
+    // Signed in: the same. The page gates the bar on the show's dates, so no offer-status read
+    // runs for an ended show; the show name proves the page rendered.
     await signInAsExhibitor(page, `/shows/${endedShowId}`);
     await expect(page.getByText(endedShowName).first()).toBeVisible({ timeout: 30_000 });
-    await page.waitForLoadState('networkidle');
     await expect(page.getByText(OFFER)).toHaveCount(0);
   });
 }

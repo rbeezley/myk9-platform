@@ -4,7 +4,7 @@
  * share one card and route to the combined entry list.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getClassIds, type ClassEntry } from '@myk9/ringside';
 import { Button } from '@/components/ui/button';
@@ -305,18 +305,10 @@ export const AtShowClassListPage: React.FC = () => {
   const { collapsedTrialIds, toggleTrial } = useCollapsedTrials(showId);
 
   const hasClasses = groupedByTrial.some(group => group.classes.length > 0);
-  const classesStatus = syncStatus.tablesStatus.classes;
-  const [classesSettled, setClassesSettled] = useState(classesStatus === 'success');
-  useEffect(() => {
-    if (classesStatus === 'success') setClassesSettled(true);
-  }, [classesStatus]);
   const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
   const isClassDataStillSyncing =
     isFreshReadPending ||
-    // MYK9-2915: trials can land before classes, leaving trial groups with no classes. Wait for
-    // that first classes download only: once classes has settled this session, a routine poll
-    // must not swap a settled empty picker for a skeleton (docs/INTENT.md: sync stays background).
-    ((groups.length === 0 || (!hasClasses && !classesSettled)) &&
+    (groups.length === 0 &&
       areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
 

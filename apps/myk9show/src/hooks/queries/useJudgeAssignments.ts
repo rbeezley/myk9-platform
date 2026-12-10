@@ -17,6 +17,7 @@ import {
 } from '@/services/database/judges/assignmentStatus';
 import { zonedWallTimeToInstant, type JudgeClass } from '@/pages/judgeStatsUtils';
 import { decorateWithShowTrialLabels } from './judgeShowTrialLabels';
+import { withoutDraftShows } from './judgeDraftShows';
 import { getTrialTimezone } from '@/features/registries';
 import { buildJudgeEntryCountsByClass, type JudgeEntryCounts } from './judgeEntryCounts';
 
@@ -268,12 +269,16 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
         .filter((c): c is JudgeClass => c !== null);
 
       return sortBySchedule(
-        await decorateWithShowTrialLabels(await decorateWithCanonicalEntryCounts(mine))
+        await decorateWithShowTrialLabels(
+          await decorateWithCanonicalEntryCounts(await withoutDraftShows(mine))
+        )
       );
     },
     async () =>
       decorateWithShowTrialLabels(
-        await decorateWithCanonicalEntryCounts(await fetchFromPostgrest(personId))
+        await decorateWithCanonicalEntryCounts(
+          await withoutDraftShows(await fetchFromPostgrest(personId))
+        )
       ),
     'judge_assignments',
     'select_dashboard_assignments'

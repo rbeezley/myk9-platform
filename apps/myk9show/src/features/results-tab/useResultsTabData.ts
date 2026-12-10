@@ -29,7 +29,7 @@ import { getShowDeskEntriesAvailability } from '@/pages/secretary/showDeskEntryA
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { useCloseoutPaymentDue } from '@/features/show-closeout/useCloseoutPaymentDue';
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
-import { showIsFlaggedNationals } from '@/features/registries/akcNationals';
+import { showIsNationals } from '@/features/registries/akcNationals';
 import { buildResultsClassRows, type ResultsClassRow } from './buildResultsClassRows';
 
 const NO_ENTRIES: never[] = [];
@@ -211,7 +211,7 @@ function useResultsTabRows(
     queryFn: () => replicatedShowsTable.getShowById(showId),
     enabled: Boolean(showId),
   });
-  const isNationals = showQuery.data ? showIsFlaggedNationals(showQuery.data) : null;
+  const isNationals = showQuery.data ? showIsNationals(showQuery.data) : null;
   // The show row is replicated: a later sync (or the row arriving after a first empty read) must
   // repair the cached null. Never on the initial emit.
   useEffect(() => {

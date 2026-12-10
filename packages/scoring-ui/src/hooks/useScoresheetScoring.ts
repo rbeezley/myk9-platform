@@ -137,10 +137,7 @@ function initializeAreas(
   areaNames?: string[],
   existingScore?: ScoreData
 ): AreaScore[] {
-  // A saved run keeps every area that holds a time, even beyond the class's area count (a
-  // five-area Nationals run reopened on a shorter sheet): dropping them would null their
-  // stored times and shrink the total on a fault-only correction.
-  const count = Math.max(rules.areaCount || 1, existingScore?.areaTimes?.length ?? 0);
+  const count = rules.areaCount || 1;
   return Array.from({ length: count }, (_, i) => {
     const name = areaNames?.[i] ?? `Area ${i + 1}`;
     const key = name.toLowerCase();
@@ -279,6 +276,24 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
   const qualifiedBlocked =
     qualifiedFaultProblemText !== null || qualifiedTimeProblemList.some(p => p !== null);
 
+  // A saved run can hold more area times than this class now has areas (a five-area run
+  // reopened on a shorter sheet). They are not active areas, so no current limit applies to
+  // them, but a correction must carry them through or the save nulls their columns and shrinks
+  // the total (MYK9-2492).
+  const savedExtraTimes = useMemo(
+    () => (existingScore?.areaTimes ?? []).slice(areas.length),
+    [existingScore, areas.length]
+  );
+  const savedExtraAreas = useMemo(() => {
+    const extra: Record<string, string> = {};
+    savedExtraTimes.forEach((_, j) => {
+      const key = `area ${areas.length + j + 1}`;
+      const saved = existingScore?.areas?.[key];
+      if (saved) extra[key] = saved;
+    });
+    return extra;
+  }, [existingScore, areas.length, savedExtraTimes]);
+
   const buildScoreData = useCallback(
     (extra?: Partial<ScoreData>): ScoreData => {
       const keepSavedFinds = existingScore !== undefined && !findFlagsEditedRef.current;
@@ -292,12 +307,12 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
       return {
         resultText: qualifying || 'NQ',
         searchTime:
-          existingScore && areas.length > STORED_AREA_COLUMNS
+          existingScore && (areas.length > STORED_AREA_COLUMNS || savedExtraTimes.length > 0)
             ? savedTotalPlusChanges(existingScore, areas)
             : calculateTotalTime() || '0.00',
         nonQualifyingReason: qualifying === 'Q' ? undefined : nonQualifyingReason || undefined,
-        areas: areaResults,
-        areaTimes: areas.map(a => a.time),
+        areas: { ...savedExtraAreas, ...areaResults },
+        areaTimes: [...areas.map(a => a.time), ...savedExtraTimes],
         // A saved score keeps its totals (MYK9-1025: a time-only correction
         // changes nothing else); a new score on a sheet with no find controls
         // saves 0 (MYK9-1767).
@@ -325,6 +340,8 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
       calculateTotalTime,
       existingScore,
       recordFinds,
+      savedExtraTimes,
+      savedExtraAreas,
     ]
   );
 

@@ -1,7 +1,7 @@
 import '@/test/utils/pageRenderWait';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { NationalsLeaderboardInputRow } from './leaderboard/nationalsLeaderboardInputs';
 
 const mocks = vi.hoisted(() => ({
@@ -143,6 +143,8 @@ describe('AtShowLeaderboardPage', () => {
     // Bravo (25) ranks above Alpha (10): the board is built from the server's complete rows.
     expect(cells[1]).toContain('Bravo');
     expect(cells[2]).toContain('Alpha');
+    // The data read is switched on once the flagged show loads; rows alone prove nothing.
+    await waitFor(() => expect(mocks.enabledArgs.at(-1)).toBe(true));
   });
 
   it('counts only released classes: an unreleased score never ranks', async () => {

@@ -20,12 +20,7 @@ import {
 } from '@/features/results-tab/resultsTabRoutes';
 import { applyShowNationals } from '@/pages/scoring/scoresheetNationals';
 import { deriveSportType, mapSportType, toRegistryKey } from '@/pages/scoring/types';
-import {
-  AKC_NATIONALS_ENABLED,
-  isAkcNationalsEnabled,
-  showIsFlaggedNationals,
-  showIsNationals,
-} from '../akcNationals';
+import { AKC_NATIONALS_ENABLED, isAkcNationalsEnabled, showIsNationals } from '../akcNationals';
 
 const FLAGGED_SHOW = { organization: 'AKC', isNationals: true };
 
@@ -67,23 +62,21 @@ describe('AKC Nationals is hidden (MYK9-2488)', () => {
     expect(screen.queryByText(/nationals/i)).not.toBeInTheDocument();
   });
 
-  it('hides the Nationals surfaces on a show still flagged in the database', () => {
+  it('treats a show still flagged in the database as a regular show', () => {
     expect(showIsNationals(FLAGGED_SHOW)).toBe(false);
     expect(showIsNationals({ isNationals: false })).toBe(false);
     expect(showIsNationals(null)).toBe(false);
   });
 
-  it('still scores and ranks a flagged show as Nationals, as the database does', () => {
-    expect(showIsFlaggedNationals(FLAGGED_SHOW)).toBe(true);
-    expect(showIsFlaggedNationals({ isNationals: false })).toBe(false);
-    expect(applyShowNationals('akc-scent-work', FLAGGED_SHOW)).toBe('akc-scent-work-nationals');
+  it('keeps a flagged AKC Scent Work show on the regular scoresheet', () => {
+    expect(applyShowNationals('akc-scent-work', FLAGGED_SHOW)).toBe('akc-scent-work');
   });
 
-  it('scores a trial typed "Scent Work Nationals" on the Nationals sheet', () => {
+  it('scores a trial typed "Scent Work Nationals" on the regular AKC sheet', () => {
     const code = deriveSportType('AKC', 'Scent Work Nationals');
     const { organization, sportType } = mapSportType(code ?? '');
 
-    expect(toRegistryKey(organization, sportType)).toBe('AKC_SCENT_WORK_NATIONAL');
+    expect(toRegistryKey(organization, sportType)).toBe('AKC_SCENT_WORK');
   });
 
   it('does not wait on the show row for a leaderboard address', () => {

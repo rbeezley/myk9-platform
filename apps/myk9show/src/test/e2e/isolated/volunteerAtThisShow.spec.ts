@@ -52,16 +52,20 @@ function yesterdayInChicago(): string {
   return previous.toISOString().slice(0, 10);
 }
 
-/** Removes every volunteer row the demo exhibitor's person holds on the shows this spec uses. */
-async function clearExhibitorOffers(showIds: string[]): Promise<void> {
-  const client = getIsolatedAdminClient();
-  const { data: people, error } = await client
+async function exhibitorPersonIds(): Promise<string[]> {
+  const { data, error } = await getIsolatedAdminClient()
     .from('people')
     .select('id')
     .eq('email', exhibitor.email)
     .is('deleted_at', null);
   if (error) throw new Error(`Could not read the exhibitor person: ${error.message}`);
-  const personIds = (people ?? []).map(person => person.id);
+  return (data ?? []).map(person => person.id);
+}
+
+/** Removes every volunteer row the demo exhibitor's person holds on the shows this spec uses. */
+async function clearExhibitorOffers(showIds: string[]): Promise<void> {
+  const client = getIsolatedAdminClient();
+  const personIds = await exhibitorPersonIds();
   if (personIds.length === 0) return;
   const { error: deleteError } = await client
     .from('volunteers')
@@ -70,6 +74,20 @@ async function clearExhibitorOffers(showIds: string[]): Promise<void> {
     .in('person_id', personIds)
     .eq('self_offered', true);
   if (deleteError) throw new Error(`Could not clear offers: ${deleteError.message}`);
+}
+
+/** How many self-offered volunteer rows the demo exhibitor's person holds on a show. */
+async function countSelfOffers(showId: string): Promise<number> {
+  const client = getIsolatedAdminClient();
+  const personIds = await exhibitorPersonIds();
+  const { count, error: countError } = await client
+    .from('volunteers')
+    .select('id', { count: 'exact', head: true })
+    .eq('show_id', showId)
+    .eq('self_offered', true)
+    .in('person_id', personIds);
+  if (countError) throw new Error(`Could not count offers: ${countError.message}`);
+  return count ?? 0;
 }
 
 async function createEndedShow(): Promise<{ id: string; name: string }> {
@@ -185,21 +203,17 @@ test('offer, secretary sees (offered), take it back, secretary no longer sees it
     await signInAsSecretary(secretaryPage, `/secretary/volunteers?showId=${OPEN_SHOW_ID}`);
     const offered = secretaryPage.getByRole('button', { name: /\(offered\)/ });
     await expect(offered).toHaveCount(1, { timeout: 30_000 });
-    const volunteerCount = async () => {
-      const badge = await secretaryPage.getByText(/^\d+ volunteers?$/).textContent();
-      return Number(badge?.split(' ')[0]);
-    };
-    const before = await volunteerCount();
 
     await page.getByRole('button', { name: 'Take back my offer' }).click();
     await expect(page.getByRole('button', { name: OFFER })).toBeVisible({ timeout: 30_000 });
 
-    // The list is loaded again only when its count drops by the one offer taken back; an empty
-    // or half-loaded list cannot pass this.
+    // The database is the authority that the offer is gone; the secretary's page is then reloaded
+    // and read only after the page has loaded its lists (General Duties renders once they have).
+    await expect.poll(() => countSelfOffers(OPEN_SHOW_ID), { timeout: 30_000 }).toBe(0);
     await secretaryPage.reload({ waitUntil: 'commit' });
-    await expect
-      .poll(() => volunteerCount().catch(() => null), { timeout: 30_000 })
-      .toBe(before - 1);
+    await expect(secretaryPage.getByRole('heading', { name: 'General Duties' })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(secretaryPage.getByRole('button', { name: /\(offered\)/ })).toHaveCount(0);
   } finally {
     await secretaryContext.close();

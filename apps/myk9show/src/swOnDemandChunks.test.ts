@@ -4,7 +4,6 @@ import {
   assertChunkResponse,
   isOnDemandChunkUrl,
   splitManifest,
-  warmOnDemandChunks,
   cacheableChunkResponse,
   isScriptChunkRequest,
   notifyChunkUnavailable,
@@ -127,51 +126,5 @@ describe('assertChunkResponse', () => {
   it('throws for a 503 and for the index.html a removed chunk is rewritten to', () => {
     expect(() => assertChunkResponse(reply(503, 'text/javascript'))).toThrow();
     expect(() => assertChunkResponse(reply(200, 'text/html'))).toThrow();
-  });
-});
-
-describe('warmOnDemandChunks', () => {
-  function fakeCache(kept: string[] = []) {
-    const store = new Map<string, Response>(kept.map(url => [url, new Response('kept')]));
-    return {
-      store,
-      match: async (url: RequestInfo | URL) => store.get(String(url))?.clone(),
-      put: async (url: RequestInfo | URL, response: Response) =>
-        void store.set(String(url), response),
-    };
-  }
-  const js = () =>
-    new Response('code', { status: 200, headers: { 'content-type': 'text/javascript' } });
-
-  it('downloads the chunks that are missing and skips the ones already kept', async () => {
-    const cache = fakeCache(['https://x/a.js']);
-    const fetchChunk = vi.fn(async () => js());
-    const stored = await warmOnDemandChunks(
-      cache,
-      ['https://x/a.js', 'https://x/b.js'],
-      fetchChunk
-    );
-    expect(stored).toBe(1);
-    expect(fetchChunk).toHaveBeenCalledTimes(1);
-    expect(fetchChunk).toHaveBeenCalledWith('https://x/b.js');
-    expect([...cache.store.keys()].sort()).toEqual(['https://x/a.js', 'https://x/b.js']);
-  });
-
-  it('does not keep a bad answer, and carries on after a failed download', async () => {
-    const cache = fakeCache();
-    const fetchChunk = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(
-        new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })
-      )
-      .mockResolvedValueOnce(js());
-    const stored = await warmOnDemandChunks(
-      cache,
-      ['https://x/a.js', 'https://x/b.js', 'https://x/c.js'],
-      fetchChunk
-    );
-    expect(stored).toBe(1);
-    expect([...cache.store.keys()]).toEqual(['https://x/c.js']);
   });
 });

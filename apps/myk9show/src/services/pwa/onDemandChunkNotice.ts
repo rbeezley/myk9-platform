@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import { ON_DEMAND_CHUNK_UNAVAILABLE } from '@/swOnDemandChunks';
+import { refreshApp } from '@/services/pwa/refreshApp';
 import { PAGE_SCOPED_TOAST_ID_PREFIX } from '@/components/layout/toastScope';
 import {
   NOT_DOWNLOADED_YET_DESCRIPTION,
@@ -38,7 +39,7 @@ export function installOnDemandChunkNotice(
       description: NOT_DOWNLOADED_YET_DESCRIPTION,
       duration: Infinity,
       // A module that failed once stays failed for this page even after the signal returns.
-      action: { label: RESTART_THE_APP_LABEL, onClick: () => window.location.reload() },
+      action: { label: RESTART_THE_APP_LABEL, onClick: () => void refreshApp() },
     });
   };
   target.addEventListener('message', onMessage);

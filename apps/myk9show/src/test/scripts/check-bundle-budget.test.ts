@@ -6,7 +6,6 @@ import {
   BUDGETS,
   ENV_MISSING_MARKER,
   ON_DEMAND_CHUNKS,
-  ON_DEMAND_PDF_CHUNKS,
   PDF_CHUNK_POLICY,
   chunkName,
   evaluateBudgets,
@@ -447,11 +446,11 @@ describe('check-bundle-budget — precache rules', () => {
     largestNonCodePrecached: { file: 'pwa-512x512.png', kb: 40 },
   };
 
-  // The total was 12288 (MYK9-1356) until MYK9-2150, then 13312 on the real build, then 10752
-  // (MYK9-2585) once react-pdf, pdf-lib and the site-admin pages left the first download.
+  // The total was 12288 (MYK9-1356) until MYK9-2150, then 13312 on the real build, then 12544
+  // (MYK9-2585) once the site-admin pages left the first download.
   // It only comes down from here.
   it('pins the precache ceilings', () => {
-    expect(BUDGETS.precacheTotalKb).toBe(10752);
+    expect(BUDGETS.precacheTotalKb).toBe(12544);
     expect(BUDGETS.precacheNonCodeFileKb).toBe(1024);
   });
 
@@ -595,13 +594,10 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
     }
   });
 
-  it('downloads ahead of time only chunks that are on-demand, and never jsPDF', () => {
-    for (const name of ON_DEMAND_PDF_CHUNKS) expect(ON_DEMAND_CHUNKS).toContain(name);
-    expect(ON_DEMAND_PDF_CHUNKS).not.toContain('jspdf.es.min');
-  });
-
-  it('keeps jsPDF precached: its hash moves with shared app chunks, so a cached copy goes stale', () => {
-    expect(ON_DEMAND_CHUNKS).not.toContain('jspdf.es.min');
+  it('keeps every PDF library in the first download: printing at the show must not depend on a cache warm-up', () => {
+    for (const name of ['react-pdf.browser', 'es', 'jspdf.es.min', 'html2canvas.esm']) {
+      expect(ON_DEMAND_CHUNKS).not.toContain(name);
+    }
   });
 
   it('reports no manifest when dist has no sw-custom.js', () => {

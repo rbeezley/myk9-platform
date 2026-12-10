@@ -68,7 +68,7 @@ export const BUDGETS = {
   // because it is no longer the largest chunk and `maxChunkKb` alone would let 120 KB (framer-motion,
   // MYK9-2586) come back unnoticed. About 10% above 1109.6 KB.
   routerChunkKb: 1220,
-  precacheTotalKb: 10752, // everything the service worker fetches on first visit; MYK9-2585 measured 10414.7 (was 12675.3) with react-pdf, pdf-lib and the site-admin pages cached on first use
+  precacheTotalKb: 12544, // everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3) with the site-admin pages cached on first use
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 
@@ -82,28 +82,19 @@ export const BUDGETS = {
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
 
 /**
- * Chunks the service worker does NOT download on a first visit (MYK9-2585). They are listed in
- * its manifest so it knows this build's hashed names, but `splitManifest` in sw-custom.ts keeps
- * them out of the precache; a `CacheFirst` route stores them the first time a page loads them,
- * so a phone that only ever opens ringside pages never downloads them. The budget below counts
- * the precache without them, and fails if a listed name no longer exists (a rename would
- * silently put the chunk back into the first download).
+ * Chunks the service worker does NOT download on a first visit (MYK9-2585): the site-admin pages.
+ * They are in its manifest, but `splitManifest` in sw-custom.ts keeps them out of the precache; a
+ * `CacheFirst` route stores them the first time a page loads them. Site admins work online, so a
+ * phone that only ever opens ringside pages never downloads them and nobody loses anything
+ * offline. The budget counts the precache without them, and fails if a listed name no longer
+ * exists (a rename would silently put the chunk back into the first download).
  *
- * Why each is safe offline:
- * - react-pdf, pdf-lib and html2canvas (about 1.9 MB), the PDF libraries (ON_DEMAND_PDF_CHUNKS):
- *   a signed-in secretary, judge or site admin's device downloads them ahead of time while online,
- *   on every app start, so an update that renames one is followed by the new file (see
- *   warmOfflinePdfCode.ts). The small app chunks that use them (packets, entry blanks, premium)
- *   stay precached. A device that never ran that warm-up gets a plain message instead of a
- *   broken page (onDemandChunkNotice.ts). jsPDF (363 KB) STAYS precached: the emergency and
- *   judge packets that need it are the show-day printouts, and the warm-up must never be the
- *   only thing between a judge and a packet. Do not add it here.
- * - The site-admin pages open only for site admins, who work online.
+ * The PDF libraries are NOT listed, on purpose. Three Codex rounds on PR 5088 showed that keeping
+ * them out of the first download needs a warm-up that survives updates, first visits and role
+ * gaps, and a miss costs a secretary or judge their printing at the show. Richard chose to keep
+ * them precached (2026-12-10). Do not add react-pdf, pdf-lib, jsPDF or html2canvas here.
  */
 export const ON_DEMAND_CHUNKS = [
-  'react-pdf.browser',
-  'es', // pdf-lib (carries the `fontkit` marker); the only chunk with this name
-  'html2canvas.esm',
   'AdminDashboard',
   'PayoutLedgerPage',
   'SupportInboxPage',
@@ -120,9 +111,6 @@ export const ON_DEMAND_CHUNKS = [
   'OnboardingInboxPage',
   'admin-help',
 ];
-
-/** The PDF libraries among ON_DEMAND_CHUNKS: the ones a print role downloads ahead of time. */
-export const ON_DEMAND_PDF_CHUNKS = ['react-pdf.browser', 'es', 'html2canvas.esm'];
 
 /**
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive

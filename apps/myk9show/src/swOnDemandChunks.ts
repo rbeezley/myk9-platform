@@ -1,6 +1,6 @@
 /**
  * Runtime caching for the script chunks the service worker does not precache (MYK9-2585:
- * the PDF libraries and the site-admin pages, listed in `ON_DEMAND_CHUNKS`). Kept out of
+ * the site-admin pages, listed in `ON_DEMAND_CHUNKS`). Kept out of
  * sw-custom.ts so it can be tested without a service worker.
  */
 
@@ -59,9 +59,6 @@ export async function notifyChunkUnavailable(
   for (const client of windows) client.postMessage(message);
 }
 
-/** The page asks the worker to download the PDF code now, while the device is online. */
-export const ON_DEMAND_WARM_REQUEST = 'myk9:warm-on-demand-chunks';
-
 export type ManifestEntry = { url: string; revision: string | null };
 
 const escapeForRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -75,11 +72,7 @@ export function isOnDemandChunkUrl(url: string, names: readonly string[]): boole
   return pattern.test(url);
 }
 
-/**
- * Split the build's manifest: the entries a first visit downloads, and the on-demand chunks of
- * this exact build (their hashed URLs are only known here, which is how a warm-up fetches the
- * current ones after an update).
- */
+/** Split the build's manifest into the entries a first visit downloads and the on-demand chunks. */
 export function splitManifest(manifest: readonly ManifestEntry[], names: readonly string[]) {
   const precache: ManifestEntry[] = [];
   const onDemand: ManifestEntry[] = [];
@@ -99,28 +92,4 @@ export function assertChunkResponse(response: Response): Response {
     throw new Error(`Chunk answered ${response.status} ${response.headers.get('content-type')}`);
   }
   return response;
-}
-
-/**
- * Download chunks that are not in the cache yet, one at a time. A failure (offline, a bad
- * answer) skips that chunk; the page asks again the next time the app starts.
- */
-export async function warmOnDemandChunks(
-  cache: Pick<Cache, 'match' | 'put'>,
-  urls: readonly string[],
-  fetchChunk: (url: string) => Promise<Response> = url => fetch(url)
-): Promise<number> {
-  let stored = 0;
-  for (const url of urls) {
-    try {
-      if (await cache.match(url)) continue;
-      const response = cacheableChunkResponse(await fetchChunk(url));
-      if (!response) continue;
-      await cache.put(url, response);
-      stored += 1;
-    } catch {
-      // Offline or refused: leave it for the next start.
-    }
-  }
-  return stored;
 }

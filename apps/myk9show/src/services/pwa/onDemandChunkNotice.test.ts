@@ -24,7 +24,9 @@ function fakeContainer() {
 }
 
 describe('installOnDemandChunkNotice', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('shows the plain "not on this device yet" message when the worker reports a missing chunk', () => {
     const container = fakeContainer();

@@ -9,11 +9,8 @@ import {
   ON_DEMAND_CHUNK_CACHE,
   ON_DEMAND_CHUNK_MAX_ENTRIES,
   cacheableChunkResponse,
-  ON_DEMAND_WARM_REQUEST,
   assertChunkResponse,
   splitManifest,
-  warmOnDemandChunks,
-  isOnDemandChunkUrl,
   isScriptChunkRequest,
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
@@ -28,15 +25,8 @@ declare const self: ServiceWorkerGlobalScope & {
 };
 
 // Workbox precaching — vite-plugin-pwa injects the manifest here. The on-demand chunks (the PDF
-// libraries and site-admin pages, MYK9-2585) are in the manifest so this build knows their hashed
-// names, but are not downloaded on a first visit.
-const isWarmChunkUrl = (url: string) =>
-  isOnDemandChunkUrl(new URL(url).pathname, __ON_DEMAND_PDF_CHUNKS__);
-
-const { precache: precacheManifest, onDemand: onDemandManifest } = splitManifest(
-  self.__WB_MANIFEST,
-  __ON_DEMAND_CHUNKS__
-);
+// pages, MYK9-2585) are in the manifest but are not downloaded on a first visit.
+const { precache: precacheManifest } = splitManifest(self.__WB_MANIFEST, __ON_DEMAND_CHUNKS__);
 precacheAndRoute(precacheManifest);
 
 // Registry form PDFs (/assets/pdf/*) are NOT precached. Secretaries download
@@ -49,17 +39,14 @@ registerRoute(
   new CacheFirst({ cacheName: 'registry-form-pdfs' })
 );
 
-// Script chunks that are not precached (the PDF libraries and site-admin pages, MYK9-2585) are
-// stored the first time a page loads them. Precached chunks never reach this route: the precache
-// route above answers them first. A device that never loaded one and has no signal gets a plain
+// Script chunks that are not precached (the site-admin pages, MYK9-2585) are stored the first time a
+// page loads them. Precached chunks never reach this route: the precache route above answers them
+// first. Site admins work online; a device that has no signal and never loaded one gets a plain
 // message from the page (onDemandChunkNotice.ts).
 registerRoute(
   ({ url, sameOrigin, request }) => isScriptChunkRequest(url, sameOrigin, request.destination),
   new CacheFirst({
     cacheName: ON_DEMAND_CHUNK_CACHE,
-    // Module scripts are CORS requests that send an Origin header, and the host answers with
-    // `Vary: Origin`. Chunks stored by the warm-up (a plain fetch, no Origin) would never match.
-    matchOptions: { ignoreVary: true },
     plugins: [
       { cacheWillUpdate: async ({ response }) => cacheableChunkResponse(response) },
       // A 503, or the index.html Vercel returns for a removed chunk, must fail here so the page is
@@ -78,19 +65,6 @@ registerRoute(
     ],
   })
 );
-
-// A signed-in secretary, judge or site admin's page asks for the PDF code while online (on every
-// start, so it also follows an update). Done here, not when a page first prints, so it works for
-// a page the worker does not control yet and for a chunk whose hash changed in this build.
-self.addEventListener('message', event => {
-  if (event.data?.type !== ON_DEMAND_WARM_REQUEST) return;
-  const urls = onDemandManifest
-    .map(entry => new URL(entry.url, self.location.origin).href)
-    .filter(url => isWarmChunkUrl(url));
-  event.waitUntil(
-    caches.open(ON_DEMAND_CHUNK_CACHE).then(cache => warmOnDemandChunks(cache, urls))
-  );
-});
 
 // A full reload requests the deep-link document, not /index.html. The handler
 // bounds the network wait and rejects non-app responses before using the

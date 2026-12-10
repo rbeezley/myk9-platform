@@ -7,7 +7,7 @@ import { auditServerIdentityPlugin } from './vite-plugins/auditServerIdentityPlu
 import { visualizer } from 'rollup-plugin-visualizer';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
-import { ON_DEMAND_CHUNKS, ON_DEMAND_PDF_CHUNKS } from './scripts/check-bundle-budget.js';
+import { ON_DEMAND_CHUNKS } from './scripts/check-bundle-budget.js';
 // import { terser } from '@rollup/plugin-terser'; // Not needed with current config
 
 const shouldUploadSentrySourceMaps = Boolean(
@@ -45,7 +45,6 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version || '1.0.0'),
     __BUILD_TIMESTAMP__: JSON.stringify(new Date().toISOString()),
     __ON_DEMAND_CHUNKS__: JSON.stringify(ON_DEMAND_CHUNKS),
-    __ON_DEMAND_PDF_CHUNKS__: JSON.stringify(ON_DEMAND_PDF_CHUNKS),
     __GIT_COMMIT_SHA__: JSON.stringify(gitInfo.sha),
     __GIT_COMMIT_MESSAGE__: JSON.stringify(gitInfo.message),
   },

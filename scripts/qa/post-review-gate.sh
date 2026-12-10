@@ -262,14 +262,18 @@ if [ "$REVIEWER" = "owner" ]; then
   # Agent callers (Claude Code / Codex shells) may override only a convergence
   # stop on an everyday PR (Richard, 2026-12-10). Anything else needs the owner
   # typing it himself, so he sets MYK9_OWNER_OVERRIDE_UNSCOPED=1; an agent never does.
-  # With no resolvable diff the scope cannot be checked, so an agent is refused.
+  # If the PR's file list cannot be read the scope cannot be checked, so an agent is refused.
   if { [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_CODE_ENTRYPOINT:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_CI:-}" ]; } \
     && [ "${MYK9_OWNER_OVERRIDE_UNSCOPED:-}" != "1" ]; then
-    if [ -z "$OWNER_DIFF" ]; then
-      echo "post-review-gate: agent override refused: cannot resolve $BASE...$HEAD locally to check its scope; nothing posted" >&2
+    # Scope is judged on the PR's own file list (GitHub), which carries both
+    # sides of a rename and the real base, plus the local diff as a second view.
+    PR_FILES="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)"
+    SCOPE_FILES="$(printf '%s\n%s\n' "$PR_FILES" "$(git diff --name-status -M "$BASE...$HEAD" 2>/dev/null | cut -f2- | tr '\t' '\n')" | sed '/^$/d' | sort -u)"
+    if [ -z "$PR_FILES" ]; then
+      echo "post-review-gate: agent override refused: could not read the PR's file list to check its scope; nothing posted" >&2
       exit 2
     fi
-    if ! printf '%s\n' "$OWNER_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
+    if ! printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
       echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
       exit 2
     fi

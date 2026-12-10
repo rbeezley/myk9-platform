@@ -10,28 +10,35 @@
  * Claude Code autoMode.allow rule says the same thing in prose.
  */
 import { readFileSync } from 'node:fs';
+import { PHONE_WALK_PATHS, walkMatches } from './phone-walk.ts';
+import { INDEPENDENT_PATTERNS } from './review-tier.ts';
 
 export const CONVERGENCE_REASON = /^convergence stop\s*[-—:]\s*\S/i;
 
-/** Paths an agent may never override on its own. Lower-case match. */
-export const SENSITIVE_PATH_PATTERNS: readonly RegExp[] = [
-  /^supabase\/migrations\//, // migrations
-  /^supabase\/tests\//,
-  /stripe|payment|refund|checkout|billing|invoice|payout|ledger|\bfees?\b|promo|discount/, // money
-  /rls|\bauth|security|rbac|permission|secret|credential|\.env/, // security
-  /ringside|check-?in|scoring/, // show-day ringside
-  /^scripts\/qa\//, // review tooling
-  /^\.githooks\//,
-  /^\.github\//,
-  /^\.claude\//,
-  /^\.codex\//,
-  /^\.agents\//,
-  /^(claude|agents)\.md$/,
-  /^docs\/agents\//,
+/**
+ * Paths an agent may never override on its own. This sits ON TOP of the review
+ * tier's own guardrail list (INDEPENDENT_PATTERNS: workflows, hooks, scripts/qa,
+ * edge functions, replication, auth/rbac, stripe/payments) and the ringside
+ * phone-walk surfaces, so a path those name can never drift out of this check.
+ * The extra patterns below are deliberately broad name matches (lower-cased).
+ */
+const EXTRA_SENSITIVE_PATTERNS: readonly RegExp[] = [
+  /^supabase\//, // migrations, tests, functions, config
+  /^packages\//,
+  /^package\.json$/, // root qa:* launchers
+  /stripe|payment|refund|checkout|billing|invoice|payout|ledger|fee|promo|discount|price|money/,
+  /rls|auth|security|rbac|permission|passcode|secret|credential|\.env/,
+  /ringside|check-?in|scor|show-?day|at-?show/,
 ];
 
 export function sensitiveFiles(files: readonly string[]): string[] {
-  return files.filter((f) => SENSITIVE_PATH_PATTERNS.some((p) => p.test(f.toLowerCase())));
+  const ringside = new Set(walkMatches(files, PHONE_WALK_PATHS));
+  return files.filter(
+    f =>
+      ringside.has(f) ||
+      INDEPENDENT_PATTERNS.some(p => p.test(f)) ||
+      EXTRA_SENSITIVE_PATTERNS.some(p => p.test(f.toLowerCase()))
+  );
 }
 
 /** Returns a refusal message, or undefined when an agent may post this override. */

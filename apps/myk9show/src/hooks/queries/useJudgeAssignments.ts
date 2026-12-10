@@ -17,7 +17,7 @@ import {
 } from '@/services/database/judges/assignmentStatus';
 import { zonedWallTimeToInstant, type JudgeClass } from '@/pages/judgeStatsUtils';
 import { decorateWithShowTrialLabels } from './judgeShowTrialLabels';
-import { withoutDraftShows } from './judgeDraftShows';
+import { withoutDraftShows, withoutLiveDraftShows } from './judgeDraftShows';
 import { getTrialTimezone } from '@/features/registries';
 import { buildJudgeEntryCountsByClass, type JudgeEntryCounts } from './judgeEntryCounts';
 
@@ -236,7 +236,7 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
       const all = await replicatedJudgeAssignmentsTable.getAllOrThrow();
       // Cold store (initial sync hasn't landed) — defer to the live query so a
       // judge with assignments never sees a false empty state on first load.
-      if (all.length === 0) return withoutDraftShows(await fetchFromPostgrest(personId));
+      if (all.length === 0) return withoutLiveDraftShows(await fetchFromPostgrest(personId));
 
       // The embedded class snapshot rides the judge_assignments cursor, which
       // does NOT advance on class-only scoring updates. Overlay live mutable
@@ -277,7 +277,7 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
     async () =>
       decorateWithShowTrialLabels(
         await decorateWithCanonicalEntryCounts(
-          await withoutDraftShows(await fetchFromPostgrest(personId))
+          await withoutLiveDraftShows(await fetchFromPostgrest(personId))
         )
       ),
     'judge_assignments',

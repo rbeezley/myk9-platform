@@ -25,7 +25,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
 // ── Replication store mock ───────────────────────────────────────────────────────
 const mockGetAll = vi.fn();
 const mockClassesGetAll = vi.fn();
-const mockShowsGetById = vi.fn();
 const mockEntriesSync = vi.fn();
 const mockEntriesGetByShow = vi.fn();
 const mockEntriesGetSyncMetadata = vi.fn();
@@ -35,9 +34,6 @@ vi.mock('@/services/replication', () => ({
     get getAllOrThrow() {
       return this.getAll;
     },
-  },
-  replicatedShowsTable: {
-    getShowById: (id: string) => mockShowsGetById(id),
   },
   replicatedClassesTable: {
     getAll: () => mockClassesGetAll(),
@@ -57,7 +53,10 @@ vi.mock('@/services/replication', () => ({
 const mockIn = vi.fn();
 const mockEq = vi.fn(() => ({ in: mockIn }));
 const mockSelect = vi.fn(() => ({ eq: mockEq }));
-const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect }));
+const mockShowsIn = vi.fn();
+const mockFrom = vi.fn((table?: string) =>
+  table === 'shows' ? { select: () => ({ in: mockShowsIn }) } : { select: mockSelect }
+);
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -317,7 +316,7 @@ describe('JUDGE_ASSIGNMENTS_SELECT', () => {
 describe('useJudgeAssignments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockShowsGetById.mockReset();
+    mockShowsIn.mockReset();
     mockDatabaseUserId.current = 'person-123';
     // Default: no class rows replicated → dashboard uses the embedded snapshot.
     mockClassesGetAll.mockResolvedValue([]);
@@ -471,7 +470,7 @@ describe('useJudgeAssignments', () => {
   it('hides a known draft show on the cold-store PostgREST path', async () => {
     mockGetAll.mockResolvedValueOnce([]);
     mockIn.mockResolvedValueOnce({ data: [makeRow()], error: null });
-    mockShowsGetById.mockResolvedValue({ status: 'draft' });
+    mockShowsIn.mockResolvedValueOnce({ data: [{ id: 'show-1', status: 'draft' }], error: null });
 
     const { result } = renderHook(() => useJudgeAssignments(), { wrapper: createWrapper() });
 

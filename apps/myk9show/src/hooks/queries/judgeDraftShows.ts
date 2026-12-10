@@ -1,3 +1,4 @@
+import { supabase } from '@/services/database/supabaseClient';
 import { replicatedShowsTable } from '@/services/replication';
 import type { JudgeClass } from '@/pages/judgeStatsUtils';
 
@@ -19,4 +20,22 @@ export async function withoutDraftShows(assignments: JudgeClass[]): Promise<Judg
     })
   );
   return draftIds.size === 0 ? assignments : assignments.filter(a => !draftIds.has(a.showId));
+}
+
+/**
+ * Same filter for assignments just read live from PostgREST: the show status
+ * comes from the server too, so a stale cached "draft" can't hide a show that
+ * has since been published. Fails open when the status can't be read.
+ */
+export async function withoutLiveDraftShows(assignments: JudgeClass[]): Promise<JudgeClass[]> {
+  const showIds = [...new Set(assignments.map(a => a.showId).filter(Boolean))];
+  if (showIds.length === 0) return assignments;
+  try {
+    const { data, error } = await supabase.from('shows').select('id, status').in('id', showIds);
+    if (error || !data) return assignments;
+    const draftIds = new Set(data.filter(show => show.status === 'draft').map(show => show.id));
+    return draftIds.size === 0 ? assignments : assignments.filter(a => !draftIds.has(a.showId));
+  } catch {
+    return assignments;
+  }
 }

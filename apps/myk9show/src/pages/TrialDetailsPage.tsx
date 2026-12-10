@@ -25,6 +25,8 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { NotFoundState } from '@/components/common/NotFoundState';
 import { DetailPageSkeleton } from '@/components/common/SkeletonLoaders';
 import { useUrlTab } from '@/hooks/useUrlTab';
+import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
+import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 
 // Extracted hooks
 import { useTrialStats, type EntryForStats } from '@/hooks/useTrialStats';
@@ -52,6 +54,8 @@ function trialHeroText(
 
 const TrialDetailsPage: React.FC = () => {
   const { trialId, showId } = useParams<{ trialId: string; showId?: string }>();
+  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out).
+  const pastShowLoad = useEnsureShowLoaded(showId);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { trials, selectedTrialId, selectTrial } = useTrialStore();
@@ -305,6 +309,7 @@ const TrialDetailsPage: React.FC = () => {
   return (
     <>
       <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
         {trialWithClasses && !manageScopeResolving ? (
           <>
             <PageHeader breadcrumbs={breadcrumbs} title={trialHero.title} omitTitle />

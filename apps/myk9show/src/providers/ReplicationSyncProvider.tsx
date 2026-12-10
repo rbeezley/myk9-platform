@@ -292,13 +292,14 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // MYK9-2906: tables whose first download this session already refreshed their queries early.
   const publishedTablesRef = useRef(new Set<string>());
   const publishTableSynced = useCallback(
-    (name: string, scope: string) => {
+    (name: string) => {
       setStatus(prev => ({ ...prev, tablesStatus: { ...prev.tablesStatus, [name]: 'success' } }));
-      // Only a table's first download: later passes keep one invalidation, after the whole pass,
-      // because a show's entries read also joins tables that may not have landed yet.
+      // Only the table's own key, on its first download: joined reads (show entries, judge
+      // assignments, premium affiliations) wait for the end-of-pass invalidation, so they never
+      // read a half-downloaded set of tables.
       if (publishedTablesRef.current.has(name)) return;
       publishedTablesRef.current.add(name);
-      void invalidatePostSyncQueries(queryClient, [name], [{ name, scope }]);
+      void queryClient.invalidateQueries({ queryKey: [name] });
     },
     [queryClient]
   );
@@ -472,7 +473,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
               const result = await abortableWait(table.sync(scope, { signal }), signal);
               // MYK9-2906: a full pass publishes each table the moment its own download lands,
               // so a cold device's screens stop waiting on the slowest unrelated table.
-              if (!targets && result.success && !signal.aborted) publishTableSynced(name, scope);
+              if (!targets && result.success && !signal.aborted) publishTableSynced(name);
               return {
                 name,
                 ok: result.success,

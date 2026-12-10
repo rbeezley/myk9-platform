@@ -81,10 +81,10 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
     ];
     await new ReplicatedJudgeAssignmentsTable().sync();
     const adapter = engine.calls[0] as {
-      fetchRemoteRows: (args: { since: number }) => Promise<unknown[]>;
+      fetchRemoteRows: (args: { since: number; scope: { value: string } }) => Promise<unknown[]>;
     };
 
-    const rows = await adapter.fetchRemoteRows({ since: 0 });
+    const rows = await adapter.fetchRemoteRows({ since: 0, scope: { value: '' } });
 
     expect(rows).toHaveLength(JUDGE_ASSIGNMENTS_PAGE_SIZE + 1);
     expect(db.cursors).toEqual([
@@ -96,7 +96,11 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
   });
 
   // MYK9-2420: a cancelled sync must release the in-flight request.
-  type SignalFetch = (args: { since: number; signal: AbortSignal }) => Promise<unknown[]>;
+  type SignalFetch = (args: {
+    since: number;
+    scope: { value: string };
+    signal: AbortSignal;
+  }) => Promise<unknown[]>;
   const row = (i: number) => ({ id: `ja-${i}`, updated_at: '2026-09-25T00:00:00Z' });
 
   it('hands the sync signal to every page request, including the terminal empty page', async () => {
@@ -105,7 +109,7 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
     const adapter = engine.calls[0] as { fetchRemoteRows: SignalFetch };
     const controller = new AbortController();
 
-    await adapter.fetchRemoteRows({ since: 0, signal: controller.signal });
+    await adapter.fetchRemoteRows({ since: 0, scope: { value: '' }, signal: controller.signal });
 
     // Two pages, then the empty page that ends the read.
     expect(db.signals).toHaveLength(3);
@@ -120,7 +124,7 @@ describe('ReplicatedJudgeAssignmentsTable fetch', () => {
     db.afterRange = () => controller.abort();
 
     await expect(
-      adapter.fetchRemoteRows({ since: 0, signal: controller.signal })
+      adapter.fetchRemoteRows({ since: 0, scope: { value: '' }, signal: controller.signal })
     ).rejects.toThrow();
 
     expect(db.signals).toHaveLength(1);

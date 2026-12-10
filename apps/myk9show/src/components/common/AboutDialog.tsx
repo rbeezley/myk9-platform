@@ -47,25 +47,6 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
     );
   }, []);
 
-  // "Check again" unmounts while the check runs; put keyboard focus back on the new one.
-  const retryRef = useRef<HTMLButtonElement>(null);
-  const refocusRetryRef = useRef(false);
-
-  const retryCheck = useCallback(() => {
-    refocusRetryRef.current = document.activeElement === retryRef.current;
-    void runCheck();
-  }, [runCheck]);
-
-  useEffect(() => {
-    if (
-      (status === 'up-to-date' || status === 'unavailable' || status === 'offline') &&
-      refocusRetryRef.current
-    ) {
-      refocusRetryRef.current = false;
-      retryRef.current?.focus();
-    }
-  }, [status]);
-
   // Subscribe to update events while the dialog is open so the row reflects live state,
   // then check for an update automatically (INTENT: opening About answers "am I current?"
   // without a tap, and the answer stays on screen).
@@ -138,13 +119,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
           <p className="text-sm text-muted-foreground">Build: {formattedBuildLabel}</p>
         </div>
 
-        <UpdateRow
-          status={status}
-          onCheck={runCheck}
-          onRetry={retryCheck}
-          retryRef={retryRef}
-          onApply={handleApply}
-        />
+        <UpdateRow status={status} onCheck={runCheck} onApply={handleApply} />
 
         {/* Links */}
         <a
@@ -171,83 +146,89 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
 interface UpdateRowProps {
   status: UpdateStatus;
   onCheck: () => void;
-  onRetry: () => void;
-  retryRef: React.Ref<HTMLButtonElement>;
   onApply: () => void;
 }
 
-const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onRetry, retryRef, onApply }) => {
-  if (status === 'update-available' || status === 'updating') {
-    const updating = status === 'updating';
-    return (
-      <button
-        type="button"
-        disabled={updating}
-        onClick={onApply}
-        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-70"
-      >
-        {updating ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Updating…
-          </>
-        ) : (
-          <>
-            <RefreshCw className="h-4 w-4" />
-            Update Now
-          </>
-        )}
-      </button>
-    );
-  }
+/**
+ * One button for every state, so it stays mounted and keyboard focus never moves
+ * when the label changes. aria-disabled (not disabled) keeps focus while busy.
+ */
+const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
+  const busy = status === 'checking' || status === 'updating';
+  const isUpdate = status === 'update-available' || status === 'updating';
 
-  if (status === 'up-to-date' || status === 'unavailable' || status === 'offline') {
-    return (
-      <div
-        role="status"
-        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-muted-foreground"
-      >
-        {status === 'offline' ? (
-          "Can't check while offline"
-        ) : status === 'unavailable' ? (
-          "Couldn't check for updates"
-        ) : (
-          <>
-            <CheckCircle className="h-4 w-4 text-emerald-500" />
-            You're up to date
-          </>
-        )}
-        <button
-          type="button"
-          ref={retryRef}
-          onClick={onRetry}
-          className="ml-1 min-h-11 min-w-11 rounded px-2 py-1 text-xs font-normal underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          Check again
-        </button>
-      </div>
-    );
-  }
-
-  const checking = status === 'checking';
-  return (
-    <button
-      type="button"
-      disabled={checking}
-      onClick={onCheck}
-      className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-foreground hover:bg-accent transition-colors disabled:opacity-70"
-    >
-      {checking ? (
+  let content: React.ReactNode;
+  switch (status) {
+    case 'checking':
+      content = (
         <>
           <Loader2 className="h-4 w-4 animate-spin" />
           Checking…
         </>
-      ) : (
+      );
+      break;
+    case 'updating':
+      content = (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Updating…
+        </>
+      );
+      break;
+    case 'update-available':
+      content = (
+        <>
+          <RefreshCw className="h-4 w-4" />
+          Update Now
+        </>
+      );
+      break;
+    case 'up-to-date':
+      content = (
+        <>
+          <CheckCircle className="h-4 w-4 text-emerald-500" />
+          You're up to date
+          <span className="font-normal text-muted-foreground">· Check again</span>
+        </>
+      );
+      break;
+    case 'offline':
+      content = (
+        <>
+          Can't check while offline
+          <span className="font-normal text-muted-foreground">· Check again</span>
+        </>
+      );
+      break;
+    case 'unavailable':
+      content = (
+        <>
+          Couldn't check for updates
+          <span className="font-normal text-muted-foreground">· Check again</span>
+        </>
+      );
+      break;
+    default:
+      content = (
         <>
           <RefreshCw className="h-4 w-4" />
           Check for updates
         </>
-      )}
+      );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-disabled={busy}
+      onClick={busy ? undefined : isUpdate ? onApply : onCheck}
+      className={`flex min-h-11 w-full items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors aria-disabled:opacity-70 ${
+        isUpdate
+          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+          : 'bg-muted text-foreground hover:bg-accent'
+      }`}
+    >
+      {content}
     </button>
   );
 };

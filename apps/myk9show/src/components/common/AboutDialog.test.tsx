@@ -43,7 +43,7 @@ describe('AboutDialog update check', () => {
   it('lets the user check again', async () => {
     renderOpen();
     await screen.findByText("You're up to date");
-    await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await userEvent.click(screen.getByRole('button', { name: /Check again/ }));
     await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("You're up to date")).toBeInTheDocument();
   });
@@ -77,14 +77,18 @@ describe('AboutDialog update check', () => {
     expect(pwa.checkForPwaUpdateResult).not.toHaveBeenCalled();
   });
 
-  it('keeps keyboard focus on Check again after a retry finishes', async () => {
+  it('keeps keyboard focus on the same button through a slow retry and an update', async () => {
     renderOpen();
-    const retry = await screen.findByRole('button', { name: 'Check again' });
-    retry.focus();
+    const button = await screen.findByRole('button', { name: /Check again/ });
+    button.focus();
+    let finish: (v: string) => void = () => {};
+    pwa.checkForPwaUpdateResult.mockReturnValue(new Promise(r => (finish = r)));
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(2));
-    const again = await screen.findByRole('button', { name: 'Check again' });
-    await waitFor(() => expect(again).toHaveFocus());
+    expect(await screen.findByText('Checking…')).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    await act(async () => finish('available'));
+    expect(await screen.findByText('Update Now')).toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 
   it('says it is offline instead of spinning when Update Now is tapped offline', async () => {

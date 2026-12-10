@@ -120,6 +120,28 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
     expect(result.resourceSeries?.every(sample => sample.intervalSeconds <= 60)).toBe(true);
   });
 
+  it("keeps the barrier read's own error class on the missed opening interval", async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(counters(100))
+        .mockResolvedValueOnce(new Response('x', { status: 503 }))
+        .mockResolvedValueOnce(new Response('x', { status: 503 }))
+        .mockImplementation(async () => counters(130))
+    );
+    const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
+    const sampler = await startLoadPlatformSampler(testEnv, 60, { loadStartAtMs });
+    await vi.advanceTimersByTimeAsync(PLATFORM_BASELINE_LEAD_MS + 60_000);
+    const result = await sampler.stop();
+
+    expect(result.resourceSampling?.failures).toEqual([{ kind: 'http', status: 503, count: 1 }]);
+  });
+
   it('opens the scheduled-write window at the barrier, not at the baseline', async () => {
     vi.useFakeTimers();
     mockSamples();

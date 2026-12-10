@@ -26,7 +26,9 @@ function control(hasPublishedPremium: boolean) {
 }
 
 describe('PremiumDownloadCard style line (MYK9-2910)', () => {
-  beforeEach(() => controlMock.mockReset());
+  beforeEach(() => {
+    controlMock.mockReset();
+  });
 
   it('names the show style before the premium is published', () => {
     controlMock.mockReturnValue(control(false));

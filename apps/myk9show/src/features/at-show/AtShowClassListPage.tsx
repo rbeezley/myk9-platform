@@ -62,6 +62,7 @@ const CLASS_DATA_TABLES = ['shows', 'trials', 'classes'] as const;
 import { ClassListUpAndMenu } from './ClassListUpAndMenu';
 import { useRingsideListSnapshot } from './menu/useRingsideListSnapshot';
 import { selectNextUpForCard } from './atShowNextUpPreview';
+import { useIsFreshReadPending } from './useIsFreshReadPending';
 import { useMyAtShowJudgeAssignments } from './useMyAtShowJudgeAssignments';
 import { OfflineReadyBadge } from '@/features/offline-readiness/OfflineReadyBadge';
 import { useSyncNote } from '@/components/shows/ShowDetails/ShowSyncStatus';
@@ -303,14 +304,15 @@ export const AtShowClassListPage: React.FC = () => {
 
   const { collapsedTrialIds, toggleTrial } = useCollapsedTrials(showId);
 
-  // Only a sync that can still make progress justifies a spinner. Offline,
-  // `triggerSync` returns early and every table stays 'idle' -- a skeleton that
-  // never resolves on a device that is already primed. That connectivity test
-  // now lives inside `areReplicationTablesPendingFirstSync` (MYK9-365) so all
-  // five call sites are covered, not the two that wrote it out by hand.
+  const isFreshReadPending = useIsFreshReadPending(
+    showId,
+    syncStatus.isSyncing,
+    groups.length === 0 || assignedClassIds.size === 0
+  );
   const isClassDataStillSyncing =
-    groups.length === 0 &&
-    areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']);
+    isFreshReadPending ||
+    (groups.length === 0 &&
+      areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
   const hasClasses = groupedByTrial.some(group => group.classes.length > 0);
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
 

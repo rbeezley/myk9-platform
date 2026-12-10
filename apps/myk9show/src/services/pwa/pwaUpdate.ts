@@ -17,6 +17,7 @@ import { isSensitivePath } from '@/utils/sensitiveRoutes';
 export {
   applyPwaUpdate,
   checkForPwaUpdate,
+  checkForPwaUpdateResult,
   onUpdateAvailable,
   __resetPwaUpdateSingleton as __resetPwaUpdateForTests,
 } from '@myk9/pwa-update';

@@ -1,7 +1,7 @@
 /**
  * Which shows an unscoped first sync leaves out (MYK9-2913): completed shows.
  *
- * Trials, classes (and later judge assignments and armbands) are downloaded for every show a
+ * Trials and classes are downloaded for every show a
  * user can see. A completed show is finished business, so a device loads it only when it is
  * opened. The exclusion has to be the same in three places or the sync engine reads the gap as
  * a partial or oversized replica and forces a full sync every pass: the server fetch, the

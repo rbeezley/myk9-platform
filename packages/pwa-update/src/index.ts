@@ -64,9 +64,13 @@ export interface SetupPwaUpdateOptions {
   logger?: PwaLogger;
 }
 
+export type UpdateCheckResult = 'available' | 'current' | 'unknown';
+
 export interface PwaUpdateController {
   applyUpdate: () => Promise<void>;
   checkForUpdate: () => Promise<boolean>;
+  /** Like `checkForUpdate`, but 'unknown' when the check could not run or failed. */
+  checkForUpdateResult: () => Promise<UpdateCheckResult>;
   onUpdateAvailable: (handler: () => void) => () => void;
   /** Test-only — wipe internal state. */
   __reset: () => void;
@@ -100,6 +104,12 @@ export const checkForPwaUpdate = async (): Promise<boolean> => {
   return activeController.checkForUpdate();
 };
 
+/** Force a check; 'unknown' means it could not run (no service worker) or failed. */
+export const checkForPwaUpdateResult = async (): Promise<UpdateCheckResult> => {
+  if (!activeController) return 'unknown';
+  return activeController.checkForUpdateResult();
+};
+
 /** Subscribe to update-available events. */
 export const onUpdateAvailable = (handler: () => void): (() => void) => {
   if (!activeController) return () => {};
@@ -111,6 +121,25 @@ export const __resetPwaUpdateSingleton = (): void => {
   activeController?.__reset();
   activeController = undefined;
 };
+
+const INSTALL_WAIT_MS = 15_000;
+
+/** Resolves true once the worker has installed (or activated), false if it fails or times out. */
+const waitForInstall = (worker: ServiceWorker): Promise<boolean> =>
+  new Promise(resolve => {
+    const done = (ok: boolean): void => {
+      clearTimeout(timer);
+      worker.removeEventListener('statechange', onChange);
+      resolve(ok);
+    };
+    const onChange = (): void => {
+      if (worker.state === 'installed' || worker.state === 'activated') done(true);
+      else if (worker.state === 'redundant') done(false);
+    };
+    const timer = setTimeout(() => done(false), INSTALL_WAIT_MS);
+    worker.addEventListener('statechange', onChange);
+    onChange();
+  });
 
 export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController => {
   if (activeController) return activeController;
@@ -293,22 +322,30 @@ export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController
     }
   };
 
-  const checkForUpdate = async (): Promise<boolean> => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  const checkForUpdateResult = async (): Promise<UpdateCheckResult> => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return 'unknown';
     try {
       const registration = activeRegistration ?? (await navigator.serviceWorker.getRegistration());
-      if (!registration) return false;
+      if (!registration) return 'unknown';
       await registration.update();
-      updateKnownAvailable =
-        updateKnownAvailable || Boolean(registration.waiting || registration.installing);
-      return updateKnownAvailable;
+      // A worker that is still installing is not applyable yet: wait for it to
+      // finish, and report 'unknown' if it fails or takes too long.
+      if (!registration.waiting && registration.installing) {
+        const installed = await waitForInstall(registration.installing);
+        if (!installed && !registration.waiting) return 'unknown';
+      }
+      if (registration.waiting) updateKnownAvailable = true;
+      return updateKnownAvailable ? 'available' : 'current';
     } catch (error) {
       log.warn('[PWA] manual update check failed', {
         error: error instanceof Error ? error.message : String(error),
       });
-      return false;
+      return 'unknown';
     }
   };
+
+  const checkForUpdate = async (): Promise<boolean> =>
+    (await checkForUpdateResult()) === 'available';
 
   const onUpdateAvailable = (handler: () => void): (() => void) => {
     updateAvailableHandlers.add(handler);
@@ -340,6 +377,7 @@ export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController
   const controller: PwaUpdateController = {
     applyUpdate,
     checkForUpdate,
+    checkForUpdateResult,
     onUpdateAvailable,
     __reset,
   };

@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import { formatTrialLabel } from '@myk9/core';
 import { ClipboardList } from 'lucide-react';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
+import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import ClassDetailsMain from '@/components/classes/ClassDetailsMain';
 import { ClassEditPanel } from '@/components/panels/edit/ClassEditPanel';
@@ -72,6 +74,9 @@ const ClassDetailsPage: React.FC = () => {
     manageScope,
     updateClass,
   } = useClassDetailsData();
+
+  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out).
+  const pastShowLoad = useEnsureShowLoaded(showId ?? parentShow?.id);
 
   const { saveClass } = useClassEditActions({
     showId: parentShow?.id,
@@ -246,6 +251,20 @@ const ClassDetailsPage: React.FC = () => {
     return <GuestClassNotFoundState showId={showId} />;
   }
 
+  if (classId && !currentClass && pastShowLoad === 'downloading') return <LoadingClassState />;
+
+  if (
+    classId &&
+    !currentClass &&
+    (pastShowLoad === 'not-downloaded' || pastShowLoad === 'failed')
+  ) {
+    return (
+      <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
+      </PageShell>
+    );
+  }
+
   if (classId && !currentClass && trialClasses.length > 0) {
     return <ClassNotFoundState showId={showId} trialId={trialId} />;
   }
@@ -273,6 +292,7 @@ const ClassDetailsPage: React.FC = () => {
     // for anonymous viewers with no presence identity). One channel per show/tab.
     <ShowPresenceProvider showId={parentShow?.id}>
       <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
         <ShowDeskReturnLink showId={parentShow?.id} />
         <PageHeader breadcrumbs={breadcrumbs} title={className} omitTitle />
 

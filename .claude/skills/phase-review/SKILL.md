@@ -53,9 +53,8 @@ Read these files and check changes against them:
 
 - `CLAUDE.md` (project conventions and anti-patterns)
 - **`docs/audits/REVIEW.md`** — the review-specific rules written for this skill
-  ("Rules for `/phase-review`"). Not optional and not at the repo root: this
-  skill said `REVIEW.md` until 2026-09-08, which resolves to nothing, so the
-  rules file was silently never loaded. Read it every run.
+  ("Rules for `/phase-review`"). Required, every run; it lives in
+  `docs/audits/`, not at the repo root.
 - `docs/INTENT.md` (emotional design intent — if UX-facing code changed)
 - Any `CLAUDE.md` files in subdirectories of changed files
 

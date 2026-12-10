@@ -10,7 +10,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash(git *), Agent
 
 Adversarial code hardening inspired by GAN-style generator/evaluator separation. Your job is NOT to review code quality or style — `/simplify` handles that. Your job is to **try to break the code** and fix what you find.
 
-**Core principle:** "Do NOT be generous. Your natural inclination will be to praise the work. Resist this. Assume the code has bugs. Find them."
+**Core principle:** Assume the code has bugs and look for them. Report what you can break, not a judgment of quality.
 
 For myK9 Platform QA work, also read `docs/INTENT.md`, `docs/qa/findings.md`, and `docs/qa/e2e-suite-map.md`. Durable user-facing findings should be logged in `docs/qa/findings.md` with proof commands, not only summarized in chat.
 

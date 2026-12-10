@@ -110,7 +110,7 @@ If `changed_files | grep -q '^supabase/migrations/'`:
 
 ## Step 3b: Simplify (conditional)
 
-`/simplify` is JS/TS focused — its three agents (efficiency, quality, reuse) look for unused imports, dead code, trivial dupes. A SQL-only or docs-only diff has nothing for them to find.
+`/simplify` is JS/TS focused — its three passes (efficiency, quality, reuse) look for unused imports, dead code, trivial dupes. A SQL-only or docs-only diff has nothing for them to find.
 
 ```bash
 # Files where /simplify has no surface to attack.
@@ -121,7 +121,7 @@ JS_FILES=$(changed_files | grep -vE "$SIMPLIFY_SKIP" | wc -l | tr -d ' ')
 - If `JS_FILES == 0` → skip Step 3b with note: "no JS/TS surface in diff, simplify skipped"
 - Otherwise → invoke `/simplify`
 
-`/simplify` (the local skill at `.claude/skills/simplify/SKILL.md`) launches three parallel agents — efficiency, quality, reuse — auto-fixes safe wins (dead code, unused imports, trivial dupes), and proposes the judgment calls.
+`/simplify` (the local skill at `.claude/skills/simplify/SKILL.md`) runs three passes — efficiency, quality, reuse, as parallel agents only above the size threshold the skill sets — auto-fixes safe wins (dead code, unused imports, trivial dupes), and proposes the judgment calls.
 
 Apply the auto-fixes it lands. Address any `critical` proposals before proceeding. For `high`/`medium` proposals, apply the obvious ones and skip the rest unless they're cheap.
 

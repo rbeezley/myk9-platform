@@ -5,7 +5,7 @@ description: Use when the user says /orchestrate or /opsx-orchestrate, asks to "
 
 # Orchestrate
 
-> **Until 2026-12-08 (owner, MYK9-2324): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is unavailable, treat it as an unavailable reviewer (`ship-pr` Step 4: wait, or an owner override the maintainer authorizes), not as agy being down. Delete this note on 2026-12-08.
+> **Until the owner switches the gate to agy (MYK9-2392): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is unavailable, treat it as an unavailable reviewer (`ship-pr` Step 4: wait, or an owner override the maintainer authorizes), not as agy being down. Delete this note when MYK9-2392 switches the gate.
 
 **You are the orchestrator and reviewer. Implementer sub-agents on a cheaper model write the
 code.** Quality comes from your review gate, not from the implementer, so keep your own context
@@ -44,8 +44,8 @@ this table.
 Never dispatch migrations blind. After an implementer writes one, run the `migration-auditor`
 agent on it before your own review. Migrations are never pushed in an orchestrated run.
 
-**Concurrency cap: 3 heavy jobs at once** (owner, 2026-11-13). It was 2 from 2026-10-13, when
-four agents plus Codex reviews needed a reboot; implementers have since moved to the cloud lane. This counts sub-agents, resumed agents (SendMessage), verifiers that
+**Concurrency cap: 3 heavy jobs at once** (owner, 2026-11-13; beyond that the Mac runs out of
+CPU and memory). This counts sub-agents, resumed agents (SendMessage), verifiers that
 run a suite or a browser, agy reviews and your own full test or Playwright runs. Lightweight
 `gh` watchers don't count. Count before every spawn or resume, and queue the work when you're
 at 3. No size exemption: a "small" fix's agent counts like any other. Implementers running

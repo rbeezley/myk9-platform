@@ -180,7 +180,7 @@ Cap: 5 iterations. Stop and report if not green by then.
 For any pure helper extracted in Step 4, write a `*.test.ts` next to it. Run:
 
 ```bash
-cd apps/myk9show && npx vitest run src/path/to/helper.test.ts
+cd apps/myk9show && pnpm vitest run src/path/to/helper.test.ts
 ```
 
 All cases must pass before commit.

@@ -273,60 +273,9 @@ async function readTrials(
   return readClassTrials(rows);
 }
 
-/** MYK9-2907: the trials of `rows`, from a read already on the wire when it covers them. */
-export function readClassTrialsWithHint(
-  rows: ClassRow[],
-  trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
-): Promise<ClassTrialRow[] | undefined> {
-  return readTrials(rows, { trialsHint } as ClassEnrichmentDeps);
-}
-
 /** True when this device already knows the show of `trialId` (no `trials` read is needed). */
 export function knowsClassTrial(trialId: string): boolean {
   return showByTrial.has(trialId);
-}
-
-/** The values already cached for `rows`, and the rows that still need a lookup. */
-function collectCached(
-  rows: ClassRow[],
-  userId: string
-): { result: ClassEnrichment; missed: ClassRow[] } {
-  const at = nowMs();
-  const result: ClassEnrichment = {
-    visibility: new Map(),
-    hideCounts: new Map(),
-    timeLimitRules: new Map(),
-    judges: new Map(),
-  };
-  const missed: ClassRow[] = [];
-  for (const row of rows) {
-    const showId = row.trial_id ? showByTrial.get(row.trial_id) : undefined;
-    const entry = showId ? entries.get(entryKey(userId, showId)) : undefined;
-    const id = String(row.id);
-    const hit = isFresh(entry, userId, at) ? entry.classes.get(id) : undefined;
-    if (!hit || hit.signature !== signatureOf(row)) {
-      missed.push(row);
-      continue;
-    }
-    result.visibility.set(id, hit.visibility);
-    result.judges.set(id, hit.judge);
-    if (hit.hideCount !== undefined) result.hideCounts.set(id, hit.hideCount);
-    if (hit.timeLimitRule) result.timeLimitRules.set(id, hit.timeLimitRule);
-  }
-  return { result, missed };
-}
-
-/**
- * MYK9-2907: what the cache holds for these rows, with no request. A class sync that applies
- * rows before their lookups answer uses it for the classes it already knows; `missed` are the
- * rows whose enrichment is still owed.
- */
-export function peekClassEnrichment(rows: ClassRow[]): {
-  enrichment: ClassEnrichment;
-  missed: ClassRow[];
-} {
-  const { result, missed } = collectCached(rows, readPersistedAuthUserId() ?? 'anon');
-  return { enrichment: result, missed };
 }
 
 /**
@@ -352,7 +301,28 @@ export async function resolveClassEnrichment(
     for (const trial of trials) showByTrial.set(trial.id, trial.show_id);
   }
 
-  const { result, missed } = collectCached(rows, userId);
+  const at = nowMs();
+  const result: ClassEnrichment = {
+    visibility: new Map(),
+    hideCounts: new Map(),
+    timeLimitRules: new Map(),
+    judges: new Map(),
+  };
+  const missed: ClassRow[] = [];
+  for (const row of rows) {
+    const showId = row.trial_id ? showByTrial.get(row.trial_id) : undefined;
+    const entry = showId ? entries.get(entryKey(userId, showId)) : undefined;
+    const id = String(row.id);
+    const hit = isFresh(entry, userId, at) ? entry.classes.get(id) : undefined;
+    if (!hit || hit.signature !== signatureOf(row)) {
+      missed.push(row);
+      continue;
+    }
+    result.visibility.set(id, hit.visibility);
+    result.judges.set(id, hit.judge);
+    if (hit.hideCount !== undefined) result.hideCounts.set(id, hit.hideCount);
+    if (hit.timeLimitRule) result.timeLimitRules.set(id, hit.timeLimitRule);
+  }
   if (missed.length === 0) return result;
 
   const outcome = await runResolvers(

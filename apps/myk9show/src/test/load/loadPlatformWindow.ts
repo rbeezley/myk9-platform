@@ -1,7 +1,15 @@
 // The sampler takes its baseline before load starts so the first statement
 // snapshot excludes rehearsal traffic, and keeps sampling past the scenario so
 // the closing snapshot covers work still draining.
-export const PLATFORM_BASELINE_LEAD_MS = 15_000;
+//
+// Acquiring it takes two Metrics API attempts of up to METRICS_ATTEMPT_TIMEOUT_MS
+// each (a timeout is retried once), so the lead must cover both plus the
+// concurrent statement and scheduled-write reads. A 15s lead let one timeout push
+// the retry past the barrier and cost the whole artifact (MYK9-2900). The longer
+// lead is safe because the sampler counts coverage and peaks only from the
+// barrier, never from this idle lead.
+export const METRICS_ATTEMPT_TIMEOUT_MS = 15_000;
+export const PLATFORM_BASELINE_LEAD_MS = 2 * METRICS_ATTEMPT_TIMEOUT_MS + 30_000;
 // Each session's teardown can still be hitting the database for
 // QUEUE_DRAIN_TIMEOUT_MS (90s) plus three queue probes at QUEUE_PROBE_DEADLINE_MS
 // (20s each): one before the drain, one the drain itself may start just under its

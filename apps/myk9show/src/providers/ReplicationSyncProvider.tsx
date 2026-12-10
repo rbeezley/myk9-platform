@@ -289,6 +289,20 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     tablesStatus: createTablesStatus(REPLICATED_TABLE_NAMES, 'idle'),
   });
 
+  // MYK9-2906: tables whose first download this session already refreshed their queries early.
+  const publishedTablesRef = useRef(new Set<string>());
+  const publishTableSynced = useCallback(
+    (name: string, scope: string) => {
+      setStatus(prev => ({ ...prev, tablesStatus: { ...prev.tablesStatus, [name]: 'success' } }));
+      // Only a table's first download: later passes keep one invalidation, after the whole pass,
+      // because a show's entries read also joins tables that may not have landed yet.
+      if (publishedTablesRef.current.has(name)) return;
+      publishedTablesRef.current.add(name);
+      void invalidatePostSyncQueries(queryClient, [name], [{ name, scope }]);
+    },
+    [queryClient]
+  );
+
   /**
    * Sync a single table
    */
@@ -456,6 +470,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             try {
               // Bounded by the pass signal whatever a table does after its download.
               const result = await abortableWait(table.sync(scope, { signal }), signal);
+              // MYK9-2906: a full pass publishes each table the moment its own download lands,
+              // so a cold device's screens stop waiting on the slowest unrelated table.
+              if (!targets && result.success && !signal.aborted) publishTableSynced(name, scope);
               return {
                 name,
                 ok: result.success,
@@ -586,7 +603,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         }
       }
     },
-    [isAuthenticated, isOnline, syncScopeId, queryClient, endAbortedPass]
+    [isAuthenticated, isOnline, syncScopeId, queryClient, endAbortedPass, publishTableSynced]
   );
 
   // Going offline (or unmounting) cancels the pass in flight (MYK9-1624).

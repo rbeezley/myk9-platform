@@ -129,3 +129,58 @@ describe('cartStore.checkoutWithWaitlist sends the typed handler name (MYK9-2753
     expect(result).toEqual({ confirmed: ['class-1'], waitlisted: [] });
   });
 });
+
+describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', () => {
+  beforeEach(() => {
+    mockRpc.mockReset();
+    useCartStore.setState({ cart: null, error: null });
+  });
+
+  afterEach(() => {
+    useCartStore.setState({ cart: null, error: null });
+  });
+
+  it('stops at the handler_unavailable line and returns what it saved before it', async () => {
+    const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
+    mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: '22023',
+        message: 'That handler is no longer available. Remove the handler and add it again.',
+        hint: 'handler_unavailable',
+        details: null,
+      },
+    });
+    const items = [
+      { ...line('item-a', 'class-1', 'person-owner', null), class: { name: 'Novice A' } },
+      { ...line('item-b', 'class-2', 'person-merged', null), class: { name: 'Novice Container' } },
+      { ...line('item-c', 'class-3', 'person-owner', null), class: { name: 'Advanced' } },
+    ];
+    seedCart(items as unknown as ReturnType<typeof line>[]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a', 'item-b', 'item-c']));
+
+    expect(result).toEqual({
+      confirmed: [],
+      waitlisted: [{ ...saved, className: 'Novice A' }],
+      handlerUnavailable: { className: 'Novice Container', savedItemIds: ['item-a'] },
+    });
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('any other add_to_waitlist failure still returns null', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'boom', hint: null, details: null },
+    });
+    seedCart([line('item-a', 'class-1', 'person-owner', null)]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
+
+    expect(result).toBeNull();
+  });
+});

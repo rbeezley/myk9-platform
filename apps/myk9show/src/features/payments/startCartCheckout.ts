@@ -22,7 +22,11 @@
 
 import type { CartItemWithDetails, CheckoutResult, WaitlistEntryResult } from '@/store/cartStore';
 import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
-import { CART_ERROR, reportCheckoutFailure } from '@/pages/cartErrorCopy';
+import {
+  CART_ERROR,
+  handlerUnavailableMessage,
+  reportCheckoutFailure,
+} from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
 import { describeBlockedCheckout } from './cartFullReasonCopy';
@@ -170,6 +174,22 @@ export async function startCartCheckout({
       return failed(CART_ERROR.waitlistFailed);
     }
     savedWaitlist = splitResult.waitlisted;
+
+    // MYK9-2903: a line's handler can't be used; say how to fix it. Requests saved before it
+    // leave the cart as on success (a retry finds them and does not add them twice), and the
+    // sentence names them. `savedWaitlist` is not attached: no payment was asked for.
+    if (splitResult.handlerUnavailable) {
+      const { className, savedItemIds } = splitResult.handlerUnavailable;
+      for (const itemId of savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(
+        handlerUnavailableMessage(
+          className,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
+    }
 
     for (const itemId of Array.from(splitDecision.waitlistItemIds)) {
       const removed = await removeItem(itemId);

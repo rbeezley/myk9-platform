@@ -31,18 +31,18 @@ describe('PremiumDownloadCard style line (MYK9-2910)', () => {
   it('names the show style before the premium is published', () => {
     controlMock.mockReturnValue(control(false));
     render(<PremiumDownloadCard showId="s1" canManageShow showStyle="heritage" />);
-    expect(screen.getByText('Style: Heritage')).toBeInTheDocument();
+    expect(screen.getByText('Draft style: Heritage')).toBeInTheDocument();
   });
 
   it('names the show style after the premium is published', () => {
     controlMock.mockReturnValue(control(true));
     render(<PremiumDownloadCard showId="s1" canManageShow showStyle="fieldGuide" />);
-    expect(screen.getByText('Style: Field Guide')).toBeInTheDocument();
+    expect(screen.getByText('Draft style: Field Guide')).toBeInTheDocument();
   });
 
   it('prints no style line when the caller passes none', () => {
     controlMock.mockReturnValue(control(false));
     render(<PremiumDownloadCard showId="s1" canManageShow />);
-    expect(screen.queryByText(/^Style:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Draft style:/)).not.toBeInTheDocument();
   });
 });

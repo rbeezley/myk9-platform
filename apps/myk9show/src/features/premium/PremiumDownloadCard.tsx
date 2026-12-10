@@ -141,7 +141,7 @@ export function PremiumDownloadCard({
             </p>
             {showStyle && (
               <p className="text-xs text-muted-foreground">
-                Style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
+                Draft style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
               </p>
             )}
           </div>
@@ -193,7 +193,7 @@ export function PremiumDownloadCard({
             </p>
             {showStyle && (
               <p className="text-xs text-muted-foreground">
-                Style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
+                Draft style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
               </p>
             )}
           </div>

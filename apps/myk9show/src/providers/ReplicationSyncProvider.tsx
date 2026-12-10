@@ -296,11 +296,14 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       setStatus(prev => ({ ...prev, tablesStatus: { ...prev.tablesStatus, [name]: 'success' } }));
       // Only the table's own key, on its first download: joined reads (show entries, judge
       // assignments, premium affiliations) wait for the end-of-pass invalidation, so they never
-      // read a half-downloaded set of tables. MYK9-2915: 'shows' is left out because its key
-      // prefix also reaches Show Desk's joined show-entries reads.
-      if (name === 'shows' || publishedTablesRef.current.has(name)) return;
+      // read a half-downloaded set of tables. MYK9-2915: the whole 'shows' prefix also reaches
+      // Show Desk's joined show-entries reads, so a landed show row refreshes only the ringside
+      // boundary's own key (it must see a freshly cached show without waiting on armbands).
+      if (publishedTablesRef.current.has(name)) return;
       publishedTablesRef.current.add(name);
-      void queryClient.invalidateQueries({ queryKey: [name] });
+      void queryClient.invalidateQueries({
+        queryKey: name === 'shows' ? ['shows', 'at-show', 'ringside-boundary'] : [name],
+      });
     },
     [queryClient]
   );

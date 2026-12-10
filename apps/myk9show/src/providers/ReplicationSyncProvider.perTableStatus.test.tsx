@@ -162,7 +162,7 @@ describe('ReplicationSyncProvider per-table sync status (MYK9-2906)', () => {
     expect(latest!.status.tablesStatus.armbands).toBe('success');
     expect(latest!.status.isSyncing).toBe(false);
   });
-  it('refreshes a landed table early but leaves the shows key for the end of the pass (MYK9-2915)', async () => {
+  it('refreshes a landed table early, and for shows only the ringside boundary key (MYK9-2915)', async () => {
     let finishArmbands!: () => void;
     mocks.armbands.sync
       .mockReset()
@@ -191,7 +191,11 @@ describe('ReplicationSyncProvider per-table sync status (MYK9-2906)', () => {
 
     const earlyKeys = invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
     expect(earlyKeys).toContain('entries');
-    expect(earlyKeys).not.toContain('shows');
+    const showsKeys = invalidate.mock.calls
+      .map(([filters]) => filters?.queryKey)
+      .filter(key => key?.[0] === 'shows');
+    // Only the ringside boundary's own key, never the whole 'shows' prefix.
+    expect(showsKeys).toEqual([['shows', 'at-show', 'ringside-boundary']]);
 
     await act(async () => {
       finishArmbands();

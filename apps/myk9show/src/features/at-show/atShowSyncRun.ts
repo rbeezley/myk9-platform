@@ -18,7 +18,8 @@ export interface AtShowSyncRun {
   operation: Promise<AtShowSyncOutcome>;
   /** Settles only when every table sync the run started has actually finished. */
   underlyingSettled: Promise<void>;
-  abort: () => void;
+  /** Aborts the run; the default reason reads as a cancellation (offline). */
+  abort: (reason?: Error) => void;
 }
 
 const noop = () => {};
@@ -72,6 +73,6 @@ export function startAtShowSyncRun(
   return {
     operation,
     underlyingSettled,
-    abort: () => controller.abort(new Error(ABORTED_SYNC_MESSAGE)),
+    abort: reason => controller.abort(reason ?? new Error(ABORTED_SYNC_MESSAGE)),
   };
 }

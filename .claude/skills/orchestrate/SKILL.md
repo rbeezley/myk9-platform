@@ -44,8 +44,8 @@ this table.
 Never dispatch migrations blind. After an implementer writes one, run the `migration-auditor`
 agent on it before your own review. Migrations are never pushed in an orchestrated run.
 
-**Concurrency cap: 3 heavy jobs at once** (owner, 2026-11-13). It was 2 from 2026-10-13, when
-four agents plus Codex reviews needed a reboot; implementers have since moved to the cloud lane. This counts sub-agents, resumed agents (SendMessage), verifiers that
+**Concurrency cap: 3 heavy jobs at once** (owner, 2026-11-13; beyond that the Mac runs out of
+CPU and memory). This counts sub-agents, resumed agents (SendMessage), verifiers that
 run a suite or a browser, agy reviews and your own full test or Playwright runs. Lightweight
 `gh` watchers don't count. Count before every spawn or resume, and queue the work when you're
 at 3. No size exemption: a "small" fix's agent counts like any other. Implementers running

@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: Constructive cleanup pass on recently changed code. Three parallel agents review for efficiency, quality, and reuse. Auto-fixes safe wins (unused imports, dead code, trivial dupes); flags judgment calls. Use after implementation and before /harden or /commit.
+description: Constructive cleanup pass on recently changed code. Three passes (parallel agents on large diffs) review for efficiency, quality, and reuse. Auto-fixes safe wins (unused imports, dead code, trivial dupes); flags judgment calls. Use after implementation and before /harden or /commit.
 user-invocable: true
 argument-hint: [file-or-directory]
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash(git *), Bash(rg *), Agent
@@ -32,9 +32,9 @@ Collect the full list of changed files and their contents. Read each changed fil
 
 Also gather **context for the reuse agent**: skim sibling files in the same feature directory and any shared utility directories the changed files import from (`packages/*/src`, `apps/*/src/utils`, `apps/*/src/features/*/hooks`, etc.).
 
-## Phase 2: Launch Three Constructive Agents in Parallel
+## Phase 2: Run the Three Constructive Passes
 
-Use the Agent tool to launch all three agents concurrently in a single message. Pass each agent:
+For a diff spanning several modules, launch the three agents below concurrently in one message: each re-reads the diff and files, so the split pays only when the work is large. For a diff of a few files, run the three passes yourself, one after another, from the same briefs. Either way, each pass gets:
 
 - The full diff
 - The full content of every changed file
@@ -107,7 +107,7 @@ For each finding, provide:
 
 ## Phase 3: Score and Triage
 
-Wait for all three agents to complete. Aggregate findings into a single table grouped by file:
+Once all three passes are done, aggregate findings into a single table grouped by file:
 
 ```
 | # | Severity | Agent | File:Line | Finding | Auto-fix? | Action |

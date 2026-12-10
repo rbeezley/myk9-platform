@@ -19,6 +19,17 @@ export function isAkcNationalsEnabled(): boolean {
 }
 
 /**
+ * The show's stored Nationals flag, regardless of the switch. Only ranking reads it (the coin
+ * flip groups ties by points), because the database ranks and validates tie groups by the same
+ * flag. Surfaces go through {@link showIsNationals}.
+ */
+export function showIsFlaggedNationals(
+  show: { isNationals?: boolean | null | undefined } | null | undefined
+): boolean {
+  return show?.isNationals === true;
+}
+
+/**
  * Whether this show gets the Nationals surfaces. Every read of a show's flag
  * for UI goes through here, so a show still flagged in the database shows
  * nothing Nationals-specific while the switch is off.

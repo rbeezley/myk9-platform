@@ -124,7 +124,12 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } })
 
 function setData(
   entries: SecretaryEntry[],
-  opts: { released?: boolean; checked?: boolean; rankingKeyState?: string } = {}
+  opts: {
+    released?: boolean;
+    checked?: boolean;
+    rankingKeyState?: string;
+    ranksByPoints?: boolean;
+  } = {}
 ) {
   data.value = {
     rows: rowsFor(entries, { released: opts.released ?? false, checked: opts.checked ?? true }),
@@ -132,6 +137,10 @@ function setData(
     refreshFailed: false,
     retry: data.retry,
     isNationals: opts.rankingKeyState && opts.rankingKeyState !== 'ready' ? null : false,
+    ranksByPoints:
+      opts.rankingKeyState && opts.rankingKeyState !== 'ready'
+        ? null
+        : (opts.ranksByPoints ?? false),
     rankingKeyState: opts.rankingKeyState ?? 'ready',
     trials: [trial],
   };
@@ -227,5 +236,39 @@ describe('Show Desk coin flip correction', () => {
     expect(within(dialog).getByRole('button', { name: 'Save coin flip' })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(data.retry).toHaveBeenCalledTimes(1);
+  });
+
+  // MYK9-2492: the server validates a tie group by the stored flag, not the hide switch, so on a
+  // flagged show (switch off) dogs equal on points and time stay in one group whatever their faults.
+  it('sends dogs tied on points and time as one group on a flagged show, whatever their faults', async () => {
+    const tied = [
+      entry('Bella', '31', {
+        final_placement: 1,
+        placement_tie: 'unresolved',
+        points_earned: 20,
+        total_faults: 0,
+      }),
+      entry('Rex', '12', {
+        final_placement: 1,
+        placement_tie: 'unresolved',
+        points_earned: 20,
+        total_faults: 2,
+      }),
+    ];
+    setData(tied, { checked: false, ranksByPoints: true });
+    const { user } = renderClass();
+
+    await user.click(await screen.findByRole('button', { name: 'Record coin flip' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Armband ?12 ?Rex/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
+
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        classId: 'class-1',
+        trialId: 'trial-1',
+        orders: [['Rex', 'Bella']],
+      })
+    );
   });
 });

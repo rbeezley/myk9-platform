@@ -31,6 +31,12 @@ const entry = (armband: string, classId: string, points: number, seconds: number
     handler_identity: { source: 'entered', name: `Handler ${armband}` },
   }) as unknown as SecretaryEntry;
 
+// Nationals is hidden in the app (MYK9-2488); these tests cover the board with the switch on.
+vi.mock(
+  '@/features/registries/akcNationals',
+  async () => (await import('@/test/utils/akcNationalsOn')).akcNationalsOn
+);
+
 const hook = vi.hoisted(() => ({
   isNationals: true as boolean | null,
   rankingKeyState: 'ready' as 'ready' | 'loading' | 'unavailable',

@@ -29,7 +29,7 @@ import { getShowDeskEntriesAvailability } from '@/pages/secretary/showDeskEntryA
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { useCloseoutPaymentDue } from '@/features/show-closeout/useCloseoutPaymentDue';
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
-import { showIsNationals } from '@/features/registries/akcNationals';
+import { showIsFlaggedNationals, showIsNationals } from '@/features/registries/akcNationals';
 import { buildResultsClassRows, type ResultsClassRow } from './buildResultsClassRows';
 
 const NO_ENTRIES: never[] = [];
@@ -212,6 +212,8 @@ function useResultsTabRows(
     enabled: Boolean(showId),
   });
   const isNationals = showQuery.data ? showIsNationals(showQuery.data) : null;
+  // The coin flip groups ties the way the server validates them: by the stored flag, not the switch.
+  const ranksByPoints = showQuery.data ? showIsFlaggedNationals(showQuery.data) : null;
   // The show row is replicated: a later sync (or the row arriving after a first empty read) must
   // repair the cached null. Never on the initial emit.
   useEffect(() => {
@@ -274,6 +276,8 @@ function useResultsTabRows(
     showStartDate: showQuery.data?.startDate ?? null,
     /** The show ranks by points (nationals); null while the show row is unread. */
     isNationals,
+    /** The show ranks and groups ties by points (the stored flag); null while the show row is unread. */
+    ranksByPoints,
     /** Whether `isNationals` can be trusted: 'unavailable' = the show row could not be read. */
     rankingKeyState: (isNationals !== null
       ? 'ready'

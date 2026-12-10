@@ -13,10 +13,19 @@ vi.mock('@/components/ui/tabs', () => import('@/components/common/__tests__/mock
 import { ShowEditFeesTab } from '@/components/panels/edit/ShowEditFeesTab';
 import type { ShowEditFormData } from '@/components/panels/edit/ShowEditPanel.types';
 import { ringsideMenuExtensions } from '@/features/at-show/menu/ringsideMenuExtensions';
-import { isNationalsLeaderboardView } from '@/features/results-tab/resultsTabRoutes';
+import {
+  effectiveReadState,
+  isNationalsLeaderboardRequested,
+  isNationalsLeaderboardView,
+} from '@/features/results-tab/resultsTabRoutes';
 import { applyShowNationals } from '@/pages/scoring/scoresheetNationals';
 import { deriveSportType, mapSportType, toRegistryKey } from '@/pages/scoring/types';
-import { AKC_NATIONALS_ENABLED, isAkcNationalsEnabled, showIsNationals } from '../akcNationals';
+import {
+  AKC_NATIONALS_ENABLED,
+  isAkcNationalsEnabled,
+  showIsFlaggedNationals,
+  showIsNationals,
+} from '../akcNationals';
 
 const FLAGGED_SHOW = { organization: 'AKC', isNationals: true };
 
@@ -64,6 +73,11 @@ describe('AKC Nationals is hidden (MYK9-2488)', () => {
     expect(showIsNationals(null)).toBe(false);
   });
 
+  it('still groups ties by points on a flagged show, as the server validates them', () => {
+    expect(showIsFlaggedNationals(FLAGGED_SHOW)).toBe(true);
+    expect(showIsFlaggedNationals({ isNationals: false })).toBe(false);
+  });
+
   it('keeps a flagged AKC Scent Work show on the regular scoresheet', () => {
     expect(applyShowNationals('akc-scent-work', FLAGGED_SHOW)).toBe('akc-scent-work');
   });
@@ -73,6 +87,13 @@ describe('AKC Nationals is hidden (MYK9-2488)', () => {
     const { organization, sportType } = mapSportType(code ?? '');
 
     expect(toRegistryKey(organization, sportType)).toBe('AKC_SCENT_WORK');
+  });
+
+  it('does not wait on the show row for a leaderboard address', () => {
+    const params = new URLSearchParams('view=leaderboard');
+
+    expect(isNationalsLeaderboardRequested(params)).toBe(false);
+    expect(effectiveReadState('ready', params, 'loading')).toBe('ready');
   });
 
   it('adds no Nationals Leaderboard to the Ringside menu, even for staff on a flagged show', () => {

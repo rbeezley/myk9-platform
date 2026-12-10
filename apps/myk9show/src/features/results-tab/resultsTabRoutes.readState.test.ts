@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Nationals is hidden in the app (MYK9-2488); these tests cover the board with the switch on.
+vi.mock(
+  '@/features/registries/akcNationals',
+  async () => (await import('@/test/utils/akcNationalsOn')).akcNationalsOn
+);
 
 import { effectiveReadState } from './resultsTabRoutes';
 

@@ -68,7 +68,7 @@ async function load(showId: string, online: boolean): Promise<PastShowLoadState>
     if (!online) return cached.length > 0 ? 'ready' : 'not-downloaded';
 
     const trialsResult = await replicatedTrialsTable.sync(showId);
-    if (!trialsResult.success) throw new Error(trialsResult.error ?? 'trials sync failed');
+    if (!trialsResult.success) throw new Error(trialsResult.error ?? 'the show trials did not load');
     const trials = await replicatedTrialsTable.getTrialsByShow(showId);
     const results = await Promise.all([
       ...trials.map(trial => replicatedClassesTable.sync(trial.id)),

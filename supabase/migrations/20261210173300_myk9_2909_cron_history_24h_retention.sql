@@ -10,7 +10,10 @@
 --     support-question-digest is the longest cadence).
 --   * class_results_push_health: the retry job's latest run and its latest success.
 --   * load sampler (loadPlatformSampler.ts): a test-run window of minutes to hours.
--- So every job still in cron.job keeps its latest run and its latest successful run however old, plus 24 hours of all runs. A removed or recreated job's old id ages out like any other row.
+-- Runbooks also ask an operator to read a job's last five runs (go-live-runbook.md L914 and L1067,
+-- stripe-platform-setup.md L319: `limit 3` and `limit 5` on nightly-show-payouts).
+-- So every job still in cron.job keeps its five latest runs and its latest successful run however old,
+-- plus 24 hours of all runs. A removed or recreated job's old id ages out like any other row.
 --
 -- Same shape as the 7-day job from 20261008124700: unscheduled first, then scheduled hourly at :23.
 
@@ -23,9 +26,12 @@ select cron.schedule(
   $$delete from cron.job_run_details d
     where coalesce(d.end_time, d.start_time) < now() - interval '24 hours'
       and d.runid not in (
-        select distinct on (jobid) runid from cron.job_run_details
-        where jobid in (select jobid from cron.job)
-        order by jobid, start_time desc nulls last, runid desc)
+        select runid from (
+          select runid, row_number() over (
+            partition by jobid order by start_time desc nulls last, runid desc) as rn
+          from cron.job_run_details
+          where jobid in (select jobid from cron.job)) latest
+        where rn <= 5)
       and d.runid not in (
         select distinct on (jobid) runid from cron.job_run_details
         where status = 'succeeded' and jobid in (select jobid from cron.job)

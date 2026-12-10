@@ -23,8 +23,9 @@ describe('cron run history retention (MYK9-2909)', () => {
 
   it('never deletes a job latest run or latest success, which the health probes read', () => {
     expect(migration).toMatch(
-      /not in \(\s*select distinct on \(jobid\) runid from cron\.job_run_details\s*order by jobid, start_time desc/
+      /not in \(\s*select distinct on \(jobid\) runid from cron\.job_run_details\s*where jobid in \(select jobid from cron\.job\)\s*order by jobid, start_time desc/
     );
     expect(migration).toMatch(/where status = 'succeeded'/);
+    expect(migration.match(/jobid in \(select jobid from cron\.job\)/g)).toHaveLength(2);
   });
 });

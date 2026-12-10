@@ -10,7 +10,7 @@
 --     support-question-digest is the longest cadence).
 --   * class_results_push_health: the retry job's latest run and its latest success.
 --   * load sampler (loadPlatformSampler.ts): a test-run window of minutes to hours.
--- So every job keeps its latest run and its latest successful run however old, plus 24 hours of all runs.
+-- So every job still in cron.job keeps its latest run and its latest successful run however old, plus 24 hours of all runs. A removed or recreated job's old id ages out like any other row.
 --
 -- Same shape as the 7-day job from 20261008124700: unscheduled first, then scheduled hourly at :23.
 
@@ -24,10 +24,11 @@ select cron.schedule(
     where coalesce(d.end_time, d.start_time) < now() - interval '24 hours'
       and d.runid not in (
         select distinct on (jobid) runid from cron.job_run_details
+        where jobid in (select jobid from cron.job)
         order by jobid, start_time desc nulls last, runid desc)
       and d.runid not in (
         select distinct on (jobid) runid from cron.job_run_details
-        where status = 'succeeded'
+        where status = 'succeeded' and jobid in (select jobid from cron.job)
         order by jobid, end_time desc nulls last, runid desc)$$
 );
 

@@ -9,6 +9,9 @@
 export const akcNationalsOn = {
   AKC_NATIONALS_ENABLED: true,
   isAkcNationalsEnabled: (): boolean => true,
+  showIsFlaggedNationals: (
+    show: { isNationals?: boolean | null | undefined } | null | undefined
+  ): boolean => show?.isNationals === true,
   showIsNationals: (
     show: { isNationals?: boolean | null | undefined } | null | undefined
   ): boolean => show?.isNationals === true,

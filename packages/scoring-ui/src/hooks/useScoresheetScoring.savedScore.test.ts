@@ -481,5 +481,7 @@ describe('useScoresheetScoring: a saved run with more areas than the class count
     const data = result.current.buildScoreData();
     expect(data.areaTimes).toEqual(times);
     expect(data.searchTime).toBe('2:30.00');
+    // The total the judge confirms is the total that is saved.
+    expect(result.current.calculateTotalTime()).toBe('2:30.00');
   });
 });

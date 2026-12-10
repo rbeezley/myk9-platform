@@ -237,7 +237,14 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     [rules, handleAreaUpdate]
   );
 
+  const hasSavedExtraTimes = (existingScore?.areaTimes?.length ?? 0) > areas.length;
+
   const calculateTotalTime = useCallback((): string => {
+    // A saved run with times this sheet cannot show: the total the judge confirms and the
+    // total that is saved are the same one (the saved total moved by what changed).
+    if (existingScore && (areas.length > STORED_AREA_COLUMNS || hasSavedExtraTimes)) {
+      return savedTotalPlusChanges(existingScore, areas);
+    }
     const validTimes = areas.filter(area => area.time && area.time !== '').map(area => area.time);
 
     if (validTimes.length === 0) return '0.00';
@@ -250,7 +257,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     }, 0);
 
     return formatSecondsAsMSSCC(totalSeconds);
-  }, [areas]);
+  }, [areas, existingScore, hasSavedExtraTimes]);
 
   const hasUnresolvedTime = areas.some(area => isUnresolvedDuration(area.time, 'search'));
 
@@ -306,10 +313,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
 
       return {
         resultText: qualifying || 'NQ',
-        searchTime:
-          existingScore && (areas.length > STORED_AREA_COLUMNS || savedExtraTimes.length > 0)
-            ? savedTotalPlusChanges(existingScore, areas)
-            : calculateTotalTime() || '0.00',
+        searchTime: calculateTotalTime() || '0.00',
         nonQualifyingReason: qualifying === 'Q' ? undefined : nonQualifyingReason || undefined,
         areas: { ...savedExtraAreas, ...areaResults },
         areaTimes: [...areas.map(a => a.time), ...savedExtraTimes],

@@ -20,7 +20,12 @@ import {
 } from '@/features/results-tab/resultsTabRoutes';
 import { applyShowNationals } from '@/pages/scoring/scoresheetNationals';
 import { deriveSportType, mapSportType, toRegistryKey } from '@/pages/scoring/types';
-import { AKC_NATIONALS_ENABLED, isAkcNationalsEnabled, showIsNationals } from '../akcNationals';
+import {
+  AKC_NATIONALS_ENABLED,
+  isAkcNationalsEnabled,
+  showIsFlaggedNationals,
+  showIsNationals,
+} from '../akcNationals';
 
 const FLAGGED_SHOW = { organization: 'AKC', isNationals: true };
 
@@ -66,6 +71,11 @@ describe('AKC Nationals is hidden (MYK9-2488)', () => {
     expect(showIsNationals(FLAGGED_SHOW)).toBe(false);
     expect(showIsNationals({ isNationals: false })).toBe(false);
     expect(showIsNationals(null)).toBe(false);
+  });
+
+  it('still groups ties by points on a flagged show, as the server validates them', () => {
+    expect(showIsFlaggedNationals(FLAGGED_SHOW)).toBe(true);
+    expect(showIsFlaggedNationals({ isNationals: false })).toBe(false);
   });
 
   it('keeps a flagged AKC Scent Work show on the regular scoresheet', () => {

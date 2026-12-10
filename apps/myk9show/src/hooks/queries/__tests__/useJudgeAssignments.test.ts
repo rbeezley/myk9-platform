@@ -53,7 +53,10 @@ vi.mock('@/services/replication', () => ({
 const mockIn = vi.fn();
 const mockEq = vi.fn(() => ({ in: mockIn }));
 const mockSelect = vi.fn(() => ({ eq: mockEq }));
-const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect }));
+const mockShowsIn = vi.fn();
+const mockFrom = vi.fn((table?: string) =>
+  table === 'shows' ? { select: () => ({ in: mockShowsIn }) } : { select: mockSelect }
+);
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -313,6 +316,7 @@ describe('JUDGE_ASSIGNMENTS_SELECT', () => {
 describe('useJudgeAssignments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockShowsIn.mockReset();
     mockDatabaseUserId.current = 'person-123';
     // Default: no class rows replicated → dashboard uses the embedded snapshot.
     mockClassesGetAll.mockResolvedValue([]);
@@ -461,6 +465,18 @@ describe('useJudgeAssignments', () => {
     expect(mockEq).toHaveBeenCalledWith('person_id', 'person-123');
     expect(mockIn).toHaveBeenCalledWith('status', ['confirmed', 'invited']);
     expect(result.current.assignments.map(a => a.id)).toEqual(['assignment-1']);
+  });
+
+  it('hides a known draft show on the cold-store PostgREST path', async () => {
+    mockGetAll.mockResolvedValueOnce([]);
+    mockIn.mockResolvedValueOnce({ data: [makeRow()], error: null });
+    mockShowsIn.mockResolvedValueOnce({ data: [{ id: 'show-1', status: 'draft' }], error: null });
+
+    const { result } = renderHook(() => useJudgeAssignments(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(result.current.assignments).toEqual([]);
   });
 
   it('falls back to PostgREST when the replication store throws', async () => {

@@ -64,9 +64,13 @@ export interface SetupPwaUpdateOptions {
   logger?: PwaLogger;
 }
 
+export type UpdateCheckResult = 'available' | 'current' | 'unknown';
+
 export interface PwaUpdateController {
   applyUpdate: () => Promise<void>;
   checkForUpdate: () => Promise<boolean>;
+  /** Like `checkForUpdate`, but 'unknown' when the check could not run or failed. */
+  checkForUpdateResult: () => Promise<UpdateCheckResult>;
   onUpdateAvailable: (handler: () => void) => () => void;
   /** Test-only — wipe internal state. */
   __reset: () => void;
@@ -98,6 +102,12 @@ export const applyPwaUpdate = async (): Promise<void> => {
 export const checkForPwaUpdate = async (): Promise<boolean> => {
   if (!activeController) return false;
   return activeController.checkForUpdate();
+};
+
+/** Force a check; 'unknown' means it could not run (no service worker) or failed. */
+export const checkForPwaUpdateResult = async (): Promise<UpdateCheckResult> => {
+  if (!activeController) return 'unknown';
+  return activeController.checkForUpdateResult();
 };
 
 /** Subscribe to update-available events. */
@@ -293,22 +303,25 @@ export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController
     }
   };
 
-  const checkForUpdate = async (): Promise<boolean> => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  const checkForUpdateResult = async (): Promise<UpdateCheckResult> => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return 'unknown';
     try {
       const registration = activeRegistration ?? (await navigator.serviceWorker.getRegistration());
-      if (!registration) return false;
+      if (!registration) return 'unknown';
       await registration.update();
       updateKnownAvailable =
         updateKnownAvailable || Boolean(registration.waiting || registration.installing);
-      return updateKnownAvailable;
+      return updateKnownAvailable ? 'available' : 'current';
     } catch (error) {
       log.warn('[PWA] manual update check failed', {
         error: error instanceof Error ? error.message : String(error),
       });
-      return false;
+      return 'unknown';
     }
   };
+
+  const checkForUpdate = async (): Promise<boolean> =>
+    (await checkForUpdateResult()) === 'available';
 
   const onUpdateAvailable = (handler: () => void): (() => void) => {
     updateAvailableHandlers.add(handler);
@@ -340,6 +353,7 @@ export const setupPwaUpdate = (opts: SetupPwaUpdateOptions): PwaUpdateController
   const controller: PwaUpdateController = {
     applyUpdate,
     checkForUpdate,
+    checkForUpdateResult,
     onUpdateAvailable,
     __reset,
   };

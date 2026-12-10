@@ -8,7 +8,11 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog/dialog';
 import { formattedBuildLabel } from '@/config/appVersion';
-import { applyPwaUpdate, checkForPwaUpdate, onUpdateAvailable } from '@/services/pwa/pwaUpdate';
+import {
+  applyPwaUpdate,
+  checkForPwaUpdateResult,
+  onUpdateAvailable,
+} from '@/services/pwa/pwaUpdate';
 
 interface AboutDialogProps {
   open: boolean;
@@ -16,12 +20,7 @@ interface AboutDialogProps {
 }
 
 type UpdateStatus =
-  | 'idle'
-  | 'checking'
-  | 'up-to-date'
-  | 'offline'
-  | 'update-available'
-  | 'updating';
+  'idle' | 'checking' | 'up-to-date' | 'unavailable' | 'update-available' | 'updating';
 
 export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) => {
   const [status, setStatus] = useState<UpdateStatus>('idle');
@@ -34,13 +33,19 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
     const run = ++checkRunRef.current;
     // A check cannot reach the server offline; saying "up to date" would be a guess.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setStatus('offline');
+      setStatus('unavailable');
       return;
     }
     setStatus('checking');
-    const hasUpdate = await checkForPwaUpdate();
+    const result = await checkForPwaUpdateResult();
     if (run !== checkRunRef.current) return;
-    setStatus(hasUpdate ? 'update-available' : 'up-to-date');
+    setStatus(
+      result === 'available'
+        ? 'update-available'
+        : result === 'current'
+          ? 'up-to-date'
+          : 'unavailable'
+    );
   }, []);
 
   // Subscribe to update events while the dialog is open so the row reflects live state,
@@ -165,12 +170,15 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
     );
   }
 
-  if (status === 'up-to-date' || status === 'offline') {
-    const offline = status === 'offline';
+  if (status === 'up-to-date' || status === 'unavailable') {
+    const offline = status === 'unavailable';
     return (
-      <div className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-muted-foreground">
+      <div
+        role="status"
+        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg bg-muted text-sm font-medium text-muted-foreground"
+      >
         {offline ? (
-          "Can't check while offline"
+          "Couldn't check for updates"
         ) : (
           <>
             <CheckCircle className="h-4 w-4 text-emerald-500" />
@@ -180,7 +188,7 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
         <button
           type="button"
           onClick={onCheck}
-          className="ml-1 text-xs font-normal underline underline-offset-2 hover:text-foreground"
+          className="ml-1 rounded px-2 py-1 text-xs font-normal underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
           Check again
         </button>

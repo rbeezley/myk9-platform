@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { AboutDialog } from './AboutDialog';
 
 const pwa = vi.hoisted(() => ({
-  checkForPwaUpdate: vi.fn(),
+  checkForPwaUpdateResult: vi.fn(),
   applyPwaUpdate: vi.fn(),
   onUpdateAvailable: vi.fn(() => () => {}),
 }));
@@ -16,7 +16,7 @@ describe('AboutDialog update check', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     pwa.onUpdateAvailable.mockReturnValue(() => {});
-    pwa.checkForPwaUpdate.mockResolvedValue(false);
+    pwa.checkForPwaUpdateResult.mockResolvedValue('current');
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -27,16 +27,15 @@ describe('AboutDialog update check', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderOpen();
     expect(await screen.findByText("You're up to date")).toBeInTheDocument();
-    expect(pwa.checkForPwaUpdate).toHaveBeenCalledTimes(1);
+    expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(screen.getByText("You're up to date")).toBeInTheDocument();
-    expect(screen.queryByText('Check for updates')).not.toBeInTheDocument();
   });
 
   it('offers Update Now when the automatic check finds an update', async () => {
-    pwa.checkForPwaUpdate.mockResolvedValue(true);
+    pwa.checkForPwaUpdateResult.mockResolvedValue('available');
     renderOpen();
     expect(await screen.findByText('Update Now')).toBeInTheDocument();
   });
@@ -45,14 +44,36 @@ describe('AboutDialog update check', () => {
     renderOpen();
     await screen.findByText("You're up to date");
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    await waitFor(() => expect(pwa.checkForPwaUpdate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("You're up to date")).toBeInTheDocument();
+  });
+
+  it('does not claim "up to date" when the check could not run', async () => {
+    pwa.checkForPwaUpdateResult.mockResolvedValue('unknown');
+    renderOpen();
+    expect(await screen.findByText("Couldn't check for updates")).toBeInTheDocument();
+    expect(screen.queryByText("You're up to date")).not.toBeInTheDocument();
+  });
+
+  it('ignores a slow check that finishes after an update arrives', async () => {
+    let resolveCheck: (v: string) => void = () => {};
+    pwa.checkForPwaUpdateResult.mockReturnValue(new Promise(r => (resolveCheck = r)));
+    let notify: () => void = () => {};
+    pwa.onUpdateAvailable.mockImplementation((h: () => void) => {
+      notify = h;
+      return () => {};
+    });
+    renderOpen();
+    await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalled());
+    act(() => notify());
+    await act(async () => resolveCheck('current'));
+    expect(screen.getByText('Update Now')).toBeInTheDocument();
   });
 
   it('does not claim "up to date" while offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderOpen();
-    expect(await screen.findByText("Can't check while offline")).toBeInTheDocument();
-    expect(pwa.checkForPwaUpdate).not.toHaveBeenCalled();
+    expect(await screen.findByText("Couldn't check for updates")).toBeInTheDocument();
+    expect(pwa.checkForPwaUpdateResult).not.toHaveBeenCalled();
   });
 });

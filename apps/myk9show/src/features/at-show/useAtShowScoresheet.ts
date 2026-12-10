@@ -211,10 +211,6 @@ export function useAtShowScoresheet({
             syncIncomplete = true;
           }
           if (cancelled) return;
-          // MYK9-2907: a class the sync just applied may still be waiting on its rulebook time
-          // limit; the sheet snapshots the class once, so scoring waits for that lookup.
-          await replicatedClassesTable.whenEnrichmentSettled();
-          if (cancelled) return;
           [cls, allEntries] = await Promise.all([
             replicatedClassesTable.getClassById(classId),
             replicatedEntriesTable.getEntriesByClass(classId),

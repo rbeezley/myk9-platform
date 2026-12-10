@@ -25,6 +25,7 @@ import {
   invalidateClassEnrichment,
   knowsClassTrial,
   peekClassEnrichment,
+  readClassTrialsWithHint,
   resolveClassEnrichment,
 } from './classEnrichmentCache';
 import { readClassTrials, type ClassTrialRow } from './resolveClassTrials';
@@ -32,7 +33,10 @@ import { writeEnrichmentOverlays } from './classEnrichmentOverlay';
 import { fetchOwedClassRows } from './fetchOwedClassRows';
 import type { ClassEnrichment } from './classEnrichmentCache';
 import { markHideCountsOwed, owedHideCountClassIds, settleHideCountsOwed } from './hideCountsOwed';
-import type { TimeLimitRule } from './resolveClassTimeLimitRules';
+import {
+  resolveTimeLimitRulesForClassRows,
+  type TimeLimitRule,
+} from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
 import {
   CLASS_DIRTY_ROW_COMPARE_POLICY,
@@ -237,8 +241,29 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     const cold = rows.filter(row => !isWarm(row));
     const { enrichment, missed } = peekClassEnrichment(cold);
     if (missed.length > 0) this.deferEnrichment(missed, sequence, trialsHint, committed);
-    const warmRows = warm.length > 0 ? await this.enrichClassRows(warm, answered, trialsHint) : [];
+    // The max-time rule gates scoring, so a cold class never draws without it (MYK9-2907);
+    // it runs beside the warm lookups, and the rest of the lookups follow the rows.
+    const [warmRows, rules] = await Promise.all([
+      warm.length > 0 ? this.enrichClassRows(warm, answered, trialsHint) : [],
+      cold.length > 0
+        ? this.coldTimeLimitRules(cold, trialsHint)
+        : new Map<string, TimeLimitRule>(),
+    ]);
+    rules.forEach((rule, id) => enrichment.timeLimitRules.set(id, rule));
     return [...warmRows, ...this.withEnrichment(cold, enrichment)];
+  }
+
+  /** The rulebook max-time for classes this device never held; a failed lookup answers none. */
+  private async coldTimeLimitRules(
+    rows: ClassRow[],
+    trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+  ): Promise<Map<string, TimeLimitRule>> {
+    try {
+      const trials = await readClassTrialsWithHint(rows, trialsHint);
+      return (await resolveTimeLimitRulesForClassRows(rows, trials)) ?? new Map();
+    } catch {
+      return new Map();
+    }
   }
 
   private deferEnrichment(

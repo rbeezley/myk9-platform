@@ -273,6 +273,14 @@ async function readTrials(
   return readClassTrials(rows);
 }
 
+/** MYK9-2907: the trials of `rows`, from a read already on the wire when it covers them. */
+export function readClassTrialsWithHint(
+  rows: ClassRow[],
+  trialsHint: Promise<ClassTrialRow[] | undefined> | undefined
+): Promise<ClassTrialRow[] | undefined> {
+  return readTrials(rows, { trialsHint } as ClassEnrichmentDeps);
+}
+
 /** True when this device already knows the show of `trialId` (no `trials` read is needed). */
 export function knowsClassTrial(trialId: string): boolean {
   return showByTrial.has(trialId);

@@ -44,7 +44,6 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: {
     getClassById: mocks.getClassById,
     sync: mocks.syncClasses,
-    whenEnrichmentSettled: vi.fn(async () => undefined),
     subscribe: vi.fn(() => () => {}),
   },
 }));
@@ -75,7 +74,6 @@ vi.mock('@/services/replication', () => ({
   replicatedClassesTable: {
     getClassById: mocks.getClassById,
     sync: mocks.syncClasses,
-    whenEnrichmentSettled: vi.fn(async () => undefined),
     subscribe: vi.fn(() => () => {}),
   },
   replicatedEntriesTable: { getEntriesByClass: mocks.getEntriesByClass, sync: mocks.syncEntries },

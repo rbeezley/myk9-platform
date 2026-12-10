@@ -89,7 +89,12 @@ function setup(local: Record<string, unknown> = {}) {
   const puts: unknown[] = [];
   const stored: Record<string, unknown> = {};
   for (const id of ['class-1', 'class-2']) {
-    stored[id] = { id, isDirty: false, data: { id, trialId: 'trial-1' }, ...(local[`row:${id}`] as object) };
+    stored[id] = {
+      id,
+      isDirty: false,
+      data: { id, trialId: 'trial-1' },
+      ...(local[`row:${id}`] as object),
+    };
   }
   vi.spyOn(
     table as unknown as { runTransaction: (...args: unknown[]) => Promise<unknown> },
@@ -258,5 +263,16 @@ describe('cold class rows apply before their lookups answer (MYK9-2907)', () => 
       data: Record<string, unknown>;
     };
     expect(saved?.data.judgeFirstName).toBeUndefined();
+  });
+
+  it('has the max-time rule on a cold row before the rows are returned', async () => {
+    const rule = { fixed: 120, forElement: null, forLevel: null };
+    resolvers.timeLimits.mockResolvedValue(new Map([['class-1', rule]]));
+    resolvers.judges.mockReturnValue(new Promise(() => undefined));
+    const { table } = setup();
+
+    const rows = await fetchRows(table);
+
+    expect(rows[0]).toMatchObject({ _timeLimitRule: rule, _judgeResolved: false });
   });
 });

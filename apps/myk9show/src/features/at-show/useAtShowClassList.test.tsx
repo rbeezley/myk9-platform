@@ -64,7 +64,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
-import { resetShowDownloadSettled } from './useShowDownloadPending';
+import { resetShowDownloadSettled } from './useShowDownloadState';
 
 function makeClient(): QueryClient {
   return new QueryClient({

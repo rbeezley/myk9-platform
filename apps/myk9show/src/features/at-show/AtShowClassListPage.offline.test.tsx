@@ -23,6 +23,12 @@ const judgeAssignmentData = vi.hoisted(() => ({
   subscribe: vi.fn(() => vi.fn()),
 }));
 
+// The show's own download is not what these tests exercise; a clean one keeps the empty state truthful.
+vi.mock('./atShowDataAdapter', async importOriginal => ({
+  ...(await importOriginal<typeof import('./atShowDataAdapter')>()),
+  syncAtShowData: vi.fn(async () => ({ success: true })),
+}));
+
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: {
     getByShow: vi.fn(async () => []),
@@ -65,6 +71,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   getPrimaryRole: () => null,
 }));
 
+import { resetShowDownloadSettled } from './useShowDownloadState';
 import { AtShowClassListPage } from './AtShowClassListPage';
 import {
   replicatedClassesTable,
@@ -173,6 +180,7 @@ function renderPage(syncStatus: ReplicationSyncContextValue['status']) {
 
 describe('AtShowClassListPage offline truthfulness', () => {
   beforeEach(() => {
+    resetShowDownloadSettled();
     vi.clearAllMocks();
     window.localStorage.clear();
     authState.hasRole = () => false;

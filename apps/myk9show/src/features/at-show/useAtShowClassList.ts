@@ -21,7 +21,7 @@ import {
   refreshAtShowClassListEntries,
   type AtShowClassGroup,
 } from './atShowClassListAdapter';
-import { useShowDownloadPending } from './useShowDownloadPending';
+import { useShowDownloadState, type ShowDownloadState } from './useShowDownloadState';
 import type { AtShowNextUpPreview } from './atShowNextUpPreview';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
@@ -40,8 +40,8 @@ export interface UseAtShowClassListResult {
   /** Owning club, needed to match the show-desk route's club-scoped gate. */
   clubId: string | undefined;
   isLoading: boolean;
-  /** True until this show's FIRST show-specific download settles (MYK9-2917); never again after. */
-  showDownloadPending: boolean;
+  /** First show-specific download: 'pending' until it settles (MYK9-2917), 'unconfirmed' when it failed or stalled. */
+  showDownload: ShowDownloadState;
   error: Error | null;
   /**
    * False while this show's entry replica has never been read on this device.
@@ -107,7 +107,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  const showDownloadPending = useShowDownloadPending(showId, () => {
+  const showDownload = useShowDownloadState(showId, () => {
     // Re-ask whether the counts are knowable the moment the sync settles,
     // NOT only when a replication notify arrives. A sync that writes zero
     // rows never notifies, so a genuinely empty show would otherwise sit on
@@ -205,7 +205,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // not group/render with the default ('') before the show metadata lands.
     entryCountsAvailable: hasAnyCountedEntries || entryCountsQuery.data === true,
     isLoading: groupsQuery.isLoading || showQuery.isLoading,
-    showDownloadPending,
+    showDownload,
     error: (groupsQuery.error as Error | null) ?? (showQuery.error as Error | null) ?? null,
     classDataHydration: !shouldCheckClassHydration
       ? 'not-needed'

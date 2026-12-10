@@ -19,6 +19,12 @@ import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestPro
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 import { UserRole, ScopeType, type UserWithRoles } from '@/types/auth-types';
 
+// The show's own download is not what these tests exercise; a clean one keeps the empty state truthful.
+vi.mock('./atShowDataAdapter', async importOriginal => ({
+  ...(await importOriginal<typeof import('./atShowDataAdapter')>()),
+  syncAtShowData: vi.fn(async () => ({ success: true })),
+}));
+
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: {
     getByShow: vi.fn(async () => []),
@@ -60,6 +66,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   getPrimaryRole: () => null,
 }));
 
+import { resetShowDownloadSettled } from './useShowDownloadState';
 import { AtShowClassListPage } from './AtShowClassListPage';
 import {
   replicatedShowsTable,
@@ -162,6 +169,7 @@ const renderPage = (syncStatus: ReplicationSyncContextValue['status'] = settledS
 
 describe('AtShowClassListPage (Phase 1h class picker)', () => {
   beforeEach(() => {
+    resetShowDownloadSettled();
     vi.clearAllMocks();
     window.localStorage.clear();
     seed();

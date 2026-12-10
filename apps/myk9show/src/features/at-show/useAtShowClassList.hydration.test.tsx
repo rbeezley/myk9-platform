@@ -31,7 +31,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
-import { resetShowDownloadSettled } from './useShowDownloadPending';
+import { resetShowDownloadSettled } from './useShowDownloadState';
 import { signInReplicatedTable } from '@/test/utils/signedInReplication';
 
 const SHOW_ID = 'show-1';

@@ -105,7 +105,7 @@ export const AtShowClassListPage: React.FC = () => {
     showLocation,
     clubId,
     isLoading,
-    showDownloadPending,
+    showDownload,
     error,
     classDataHydration,
     entryCountsAvailable,
@@ -309,7 +309,7 @@ export const AtShowClassListPage: React.FC = () => {
   const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
   const isClassDataStillSyncing =
     isFreshReadPending ||
-    (showDownloadPending && isOnline && !hasClasses) ||
+    (showDownload === 'pending' && isOnline && !hasClasses) ||
     (groups.length === 0 &&
       areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
@@ -331,7 +331,9 @@ export const AtShowClassListPage: React.FC = () => {
     table => syncStatus.tablesStatus[table] === 'error'
   );
   const classDataNeverReachedDevice =
-    classSyncFailed || (!isOnline && classDataHydration !== 'hydrated');
+    classSyncFailed ||
+    showDownload === 'unconfirmed' ||
+    (!isOnline && classDataHydration !== 'hydrated');
 
   if (isLoading || isClassDataStillSyncing || isCheckingOfflineEmptyScope || assignmentsLoading) {
     return (

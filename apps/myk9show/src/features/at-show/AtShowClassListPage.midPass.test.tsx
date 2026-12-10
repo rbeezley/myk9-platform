@@ -166,4 +166,38 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
     finishReRead([CONTAINER_NOVICE]);
     expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
   });
+
+  it('keeps a populated picker on screen while a background sync re-reads it', async () => {
+    let finishReRead!: (rows: unknown[]) => void;
+    const reRead = new Promise<unknown[]>(resolve => (finishReRead = resolve));
+    vi.mocked(replicatedClassesTable.getClassesByTrial)
+      .mockResolvedValueOnce([CONTAINER_NOVICE] as never)
+      .mockImplementation(() => reRead as never);
+
+    render(
+      <ReplicationSyncTestProvider
+        value={{ status: midPassStatus, triggerSync: vi.fn(), syncTable: vi.fn() }}
+      >
+        <Routes>
+          <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
+        </Routes>
+      </ReplicationSyncTestProvider>,
+      { initialRoute: '/at-show/show-1' }
+    );
+    expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
+
+    const notify = vi.mocked(replicatedClassesTable.subscribe).mock.calls[0]![0] as () => void;
+    act(() => notify());
+    await waitFor(() =>
+      expect(vi.mocked(replicatedClassesTable.getClassesByTrial).mock.calls.length).toBeGreaterThan(
+        1
+      )
+    );
+
+    expect(screen.getByText(/Container Novice/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Loading at-show classes' })
+    ).not.toBeInTheDocument();
+    finishReRead([CONTAINER_NOVICE]);
+  });
 });

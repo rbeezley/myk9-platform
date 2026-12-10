@@ -304,16 +304,12 @@ export const AtShowClassListPage: React.FC = () => {
 
   const { collapsedTrialIds, toggleTrial } = useCollapsedTrials(showId);
 
-  const isFreshReadPending = useIsFreshReadPending(
-    showId,
-    syncStatus.isSyncing,
-    groups.length === 0 || assignedClassIds.size === 0
-  );
+  const hasClasses = groupedByTrial.some(group => group.classes.length > 0);
+  const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
   const isClassDataStillSyncing =
     isFreshReadPending ||
     (groups.length === 0 &&
       areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
-  const hasClasses = groupedByTrial.some(group => group.classes.length > 0);
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
 
   // An empty picker is only a statement about the SHOW when a read actually

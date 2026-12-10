@@ -43,7 +43,9 @@ describe('syncAtShowData deadline', () => {
       mock.mockReset().mockImplementation(async () => ({ success: true }));
     }
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('fails a hung run at the deadline, as a failure and not a cancellation', async () => {
     const entries = hung();

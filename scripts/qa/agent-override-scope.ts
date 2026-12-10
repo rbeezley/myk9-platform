@@ -31,13 +31,26 @@ const EXTRA_SENSITIVE_PATTERNS: readonly RegExp[] = [
   /ringside|check-?in|scor|show-?day|at-?show/,
 ];
 
+/**
+ * Fail-closed ALLOWLIST (restructured after two review rounds found sensitive
+ * paths the keyword list missed): an agent override is only for a PR whose every
+ * file sits on a plainly everyday surface. Anything not listed here, or listed
+ * but also caught by the sensitive patterns above, needs the owner.
+ */
+const EVERYDAY_PATTERNS: readonly RegExp[] = [
+  /^docs\/(?!agents\/)/,
+  /^apps\/[^/]+\/src\/(components|pages|styles|assets)\//,
+  /^apps\/[^/]+\/public\//,
+];
+
 export function sensitiveFiles(files: readonly string[]): string[] {
   const ringside = new Set(walkMatches(files, PHONE_WALK_PATHS));
   return files.filter(
     f =>
       ringside.has(f) ||
       INDEPENDENT_PATTERNS.some(p => p.test(f)) ||
-      EXTRA_SENSITIVE_PATTERNS.some(p => p.test(f.toLowerCase()))
+      EXTRA_SENSITIVE_PATTERNS.some(p => p.test(f.toLowerCase())) ||
+      !EVERYDAY_PATTERNS.some(p => p.test(f))
   );
 }
 
@@ -48,7 +61,7 @@ export function agentOverrideRefusal(reason: string, files: readonly string[]): 
   }
   const hits = sensitiveFiles(files);
   if (hits.length > 0) {
-    return `this PR touches money, migration, security, ringside or review-tooling paths (${hits.slice(0, 5).join(', ')}); an agent may not override it`;
+    return `this PR touches files outside the everyday allowlist (docs, UI components/pages/styles) or on a money, migration, security, ringside or review-tooling path (${hits.slice(0, 5).join(', ')}); an agent may not override it`;
   }
   return undefined;
 }

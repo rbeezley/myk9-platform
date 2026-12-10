@@ -68,7 +68,7 @@
 # An agent caller (CLAUDECODE etc. in the environment) is further limited to a
 # `convergence stop — ` reason on a PR with no money/migration/security/ringside/
 # review-tooling paths (agent-override-scope.ts); MYK9_OWNER_OVERRIDE_UNSCOPED=1
-# lifts that and is for the owner alone.
+# lifts that and is for the owner alone. A withdrawal and a dry run are never scoped.
 #
 # POST_REVIEW_GATE_DRY_RUN=1 validates the reviewer token, the owner-tier env
 # vars and the verdict-vs-tier grammar, then exits 0 WITHOUT touching the log
@@ -263,11 +263,13 @@ if [ "$REVIEWER" = "owner" ]; then
   # stop on an everyday PR (Richard, 2026-12-10). Anything else needs the owner
   # typing it himself, so he sets MYK9_OWNER_OVERRIDE_UNSCOPED=1; an agent never does.
   # If the PR's file list cannot be read the scope cannot be checked, so an agent is refused.
-  if { [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_CODE_ENTRYPOINT:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_CI:-}" ]; } \
+  if [ "$WITHDRAW" != 1 ] && [ "${POST_REVIEW_GATE_DRY_RUN:-}" != "1" ] \
+    && { [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_CODE_ENTRYPOINT:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_CI:-}" ]; } \
     && [ "${MYK9_OWNER_OVERRIDE_UNSCOPED:-}" != "1" ]; then
     # Scope is judged on the PR's own file list (GitHub), which carries both
     # sides of a rename and the real base, plus the local diff as a second view.
-    PR_FILES="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)"
+    # A failed or partial listing (pagination dying midway) counts as unreadable.
+    PR_FILES="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null)" || PR_FILES=""
     SCOPE_FILES="$(printf '%s\n%s\n' "$PR_FILES" "$(git diff --name-status -M "$BASE...$HEAD" 2>/dev/null | cut -f2- | tr '\t' '\n')" | sed '/^$/d' | sort -u)"
     if [ -z "$PR_FILES" ]; then
       echo "post-review-gate: agent override refused: could not read the PR's file list to check its scope; nothing posted" >&2

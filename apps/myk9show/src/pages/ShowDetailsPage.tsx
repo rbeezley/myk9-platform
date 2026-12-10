@@ -3,6 +3,8 @@ import { useParams, useNavigate, useSearchParams, useMatch, useLocation } from '
 import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
+import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
+import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
@@ -71,6 +73,8 @@ const SHOW_OFFLINE_MESSAGE = "You're offline. Connect to the internet to see thi
 /** Loads `/shows/:id` once and delegates to the public, exhibitor, or management surface. */
 const ShowDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out).
+  const pastShowLoad = useEnsureShowLoaded(id);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { hash } = useLocation();
@@ -519,7 +523,7 @@ const ShowDetailsPage: React.FC = () => {
     );
   }
 
-  if (audience === 'pending') {
+  if (audience === 'pending' || pastShowLoad === 'downloading') {
     return (
       <PageShell>
         <LoadingSkeleton variant="cards" heading="Loading show" />
@@ -533,7 +537,10 @@ const ShowDetailsPage: React.FC = () => {
   });
 
   const notManagerNotice = (
-    <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
+    <>
+      <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
+      <PastShowNotDownloadedNotice state={pastShowLoad} />
+    </>
   );
 
   if (audience === 'public') {

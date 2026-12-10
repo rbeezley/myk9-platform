@@ -9,7 +9,9 @@ import { withoutDraftShows } from './judgeDraftShows';
 const cls = (id: string, showId: string) => ({ id, showId }) as unknown as JudgeClass;
 
 describe('withoutDraftShows', () => {
-  beforeEach(() => getShowById.mockReset());
+  beforeEach(() => {
+    getShowById.mockReset();
+  });
 
   it('drops classes of a draft show and keeps published and unknown shows', async () => {
     getShowById.mockImplementation(async (id: string) => {

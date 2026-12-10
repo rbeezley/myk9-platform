@@ -214,7 +214,7 @@ export function useOfflineReadiness(showId: string | undefined) {
         // provider runs and it carries the show row.
         replicatedShowsTable.sync('', { forceFullSync: true }),
         // Judges' at-show view is empty without their assignments cached.
-        judgeAssignmentsRequired ? replicatedJudgeAssignmentsTable.sync(showId) : Promise.resolve(),
+        judgeAssignmentsRequired ? replicatedJudgeAssignmentsTable.sync() : Promise.resolve(),
         refreshPermissions?.(),
       ]);
     } catch {

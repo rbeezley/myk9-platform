@@ -257,9 +257,11 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
     const result = await syncReplicatedTable(
       this,
       adapter,
-      { value: syncScopeId ?? '' },
+      // Unscoped stays `{}`: table-global sync metadata (expectedRemoteRows, account stamp) is
+      // only written for an unscoped pass, and readiness and late-entry coverage read it.
+      syncScopeId ? { value: syncScopeId } : {},
       {
-        ...(backfill ? { forceFullSync: true } : {}),
+        ...(options?.forceFullSync === true || backfill ? { forceFullSync: true } : {}),
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
       }

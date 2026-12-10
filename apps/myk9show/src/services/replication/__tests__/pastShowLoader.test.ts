@@ -48,7 +48,11 @@ vi.mock('../ReplicatedArmbandsTable', () => ({
   },
 }));
 
-import { ensureShowLoaded, resetPastShowLoaderForTests } from '../pastShowLoader';
+import {
+  clearPastShowsLoaded,
+  ensureShowLoaded,
+  resetPastShowLoaderForTests,
+} from '../pastShowLoader';
 
 describe('ensureShowLoaded', () => {
   beforeEach(() => {
@@ -92,5 +96,25 @@ describe('ensureShowLoaded', () => {
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('failed');
     tables.trialsOk = true;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+  });
+
+  it('reports pending while the show row is not on the device yet', async () => {
+    tables.show = null;
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('pending');
+    expect(tables.calls).toEqual([]);
+  });
+
+  it('a loaded marker without cached rows reloads, and sign-out forgets the markers', async () => {
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    tables.trials = [];
+    tables.calls = [];
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    expect(tables.calls).toContain('trials:s1');
+
+    tables.trials = [{ id: 't1' }];
+    clearPastShowsLoaded();
+    tables.calls = [];
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    expect(tables.calls).toContain('trials:s1');
   });
 });

@@ -54,8 +54,6 @@ function trialHeroText(
 
 const TrialDetailsPage: React.FC = () => {
   const { trialId, showId } = useParams<{ trialId: string; showId?: string }>();
-  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out).
-  const pastShowLoad = useEnsureShowLoaded(showId);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { trials, selectedTrialId, selectTrial } = useTrialStore();
@@ -72,6 +70,10 @@ const TrialDetailsPage: React.FC = () => {
     fallbackTrialError,
     refetchFallbackTrial,
   } = useTrialDetailData(trialId);
+  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out). The bare
+  // /trials/:id route has no show param, so fall back to the trial's own show.
+  const pastShowLoad = useEnsureShowLoaded(showId ?? currentTrial?.showId ?? parentShow?.id);
+  const showNotDownloaded = pastShowLoad === 'not-downloaded' || pastShowLoad === 'failed';
 
   // The page is the public read-only view. A manager is sent into the workbench (MYK9-1320):
   // classes and entries have homes there, and the trial's money is on Reports. The club
@@ -262,6 +264,14 @@ const TrialDetailsPage: React.FC = () => {
   // failing (network / RLS / PostgREST) is NOT the same as the trial not
   // existing; surfacing it as not-found would be misleading and offers no
   // retry. Only relevant when the store didn't resolve the trial.
+  if (trialId && !currentTrial && showNotDownloaded) {
+    return (
+      <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
+      </PageShell>
+    );
+  }
+
   if (trialId && !currentTrial && fallbackTrialError) {
     return (
       <PageShell>

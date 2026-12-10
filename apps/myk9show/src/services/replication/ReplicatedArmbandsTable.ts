@@ -316,7 +316,8 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
     const result = await syncReplicatedTable(
       this,
       adapter,
-      { value: scopeValue },
+      // Unscoped stays `{}` so the table-global metadata the foreign-account guard reads is kept.
+      scopeValue ? { value: scopeValue } : {},
       {
         forceFullSync,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,

@@ -9,6 +9,7 @@
  * - `loaded`: this call just downloaded it; queries over those tables should refresh.
  * - `not-downloaded`: offline and the show was never loaded (nothing cached to show).
  * - `failed`: online but a pass failed; whatever was cached is left alone and the next open retries.
+ * - `pending`: the show row is not on the device yet (cold start); ask again shortly.
  */
 import { logger } from '@myk9/core';
 import { features } from '@/config/features';
@@ -18,7 +19,7 @@ import { replicatedClassesTable } from './ReplicatedClassesTable';
 import { replicatedJudgeAssignmentsTable } from './ReplicatedJudgeAssignmentsTable';
 import { replicatedArmbandsTable } from './ReplicatedArmbandsTable';
 
-export type PastShowLoadState = 'ready' | 'loaded' | 'not-downloaded' | 'failed';
+export type PastShowLoadState = 'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending';
 
 const LOADED_KEY = 'myk9:pastShowsLoaded';
 const inFlight = new Map<string, Promise<PastShowLoadState>>();
@@ -42,21 +43,29 @@ function markLoaded(showId: string): void {
   }
 }
 
+/** Sign-out forgets which shows were loaded: the next account's rows are its own. */
+export function clearPastShowsLoaded(): void {
+  try {
+    globalThis.localStorage?.removeItem(LOADED_KEY);
+  } catch {
+    // Storage blocked: nothing to clear.
+  }
+}
+
 export function resetPastShowLoaderForTests(): void {
   inFlight.clear();
 }
 
 async function load(showId: string, online: boolean): Promise<PastShowLoadState> {
-  const show = await replicatedShowsTable.get(showId);
-  if (show?.status !== 'completed') return 'ready';
-  if (readLoaded().has(showId)) return 'ready';
-
-  if (!online) {
-    const cached = await replicatedTrialsTable.getTrialsByShow(showId);
-    return cached.length > 0 ? 'ready' : 'not-downloaded';
-  }
-
   try {
+    const show = await replicatedShowsTable.get(showId);
+    if (!show) return 'pending';
+    if (show.status !== 'completed') return 'ready';
+    const cached = await replicatedTrialsTable.getTrialsByShow(showId);
+    // The marker alone is not proof: evicted storage keeps it while the rows are gone.
+    if (readLoaded().has(showId) && cached.length > 0) return 'ready';
+    if (!online) return cached.length > 0 ? 'ready' : 'not-downloaded';
+
     const trialsResult = await replicatedTrialsTable.sync(showId);
     if (!trialsResult.success) throw new Error(trialsResult.error ?? 'trials sync failed');
     const trials = await replicatedTrialsTable.getTrialsByShow(showId);

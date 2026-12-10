@@ -1,37 +1,62 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
+import { isAccountSession } from '@/hooks/guestServerRead';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication/pastShowLoader';
+
+/** A cold start asks again while the show row is still arriving. */
+const PENDING_RETRY_MS = [2000, 6000, 15000];
 
 /**
  * MYK9-2913: opening a completed show loads its trials, classes, judge assignments and armbands
- * (a first sync leaves them out). `not-downloaded` means offline with nothing cached.
+ * (a first sync leaves them out). `not-downloaded` means offline with nothing cached. Only a
+ * signed-in account loads: a guest or passcode session never writes the device replica.
  */
 export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadState | 'loading' {
   const queryClient = useQueryClient();
+  const { user } = useAuthContext();
+  const isAccount = isAccountSession(user);
   const [state, setState] = useState<{ showId: string; value: PastShowLoadState } | null>(null);
 
   useEffect(() => {
-    if (!showId) return undefined;
+    if (!showId || !isAccount) return undefined;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pendingRetries = 0;
     const run = () => {
-      void ensureShowLoaded(showId).then(value => {
-        if (cancelled) return;
-        setState({ showId, value });
-        if (value === 'loaded') {
-          for (const key of ['trials', 'classes', 'judge_assignments', 'armbands']) {
-            void queryClient.invalidateQueries({ queryKey: [key] });
+      void ensureShowLoaded(showId)
+        .catch((): PastShowLoadState => 'failed')
+        .then(value => {
+          if (cancelled) return;
+          if (value === 'pending') {
+            const delay = PENDING_RETRY_MS[pendingRetries++];
+            if (delay !== undefined) timer = setTimeout(run, delay);
+            return;
           }
-        }
-      });
+          setState({ showId, value });
+          if (value === 'loaded') {
+            const keys = [
+              queryKeys.show(showId),
+              ['trials'],
+              ['classes'],
+              ['judge_assignments'],
+              ['judges', 'assignments'],
+              ['armbands'],
+            ];
+            for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
+          }
+        });
     };
     run();
     // Coming back online retries a show that was not downloaded.
     window.addEventListener('online', run);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
       window.removeEventListener('online', run);
     };
-  }, [showId, queryClient]);
+  }, [showId, isAccount, queryClient]);
 
   return state && state.showId === showId ? state.value : 'loading';
 }

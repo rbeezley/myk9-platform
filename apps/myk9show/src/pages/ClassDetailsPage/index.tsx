@@ -76,7 +76,7 @@ const ClassDetailsPage: React.FC = () => {
   } = useClassDetailsData();
 
   // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out).
-  const pastShowLoad = useEnsureShowLoaded(showId);
+  const pastShowLoad = useEnsureShowLoaded(showId ?? parentShow?.id);
 
   const { saveClass } = useClassEditActions({
     showId: parentShow?.id,
@@ -249,6 +249,18 @@ const ClassDetailsPage: React.FC = () => {
   }
   if (guestClassState === 'ready' && !currentClass) {
     return <GuestClassNotFoundState showId={showId} />;
+  }
+
+  if (
+    classId &&
+    !currentClass &&
+    (pastShowLoad === 'not-downloaded' || pastShowLoad === 'failed')
+  ) {
+    return (
+      <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
+      </PageShell>
+    );
   }
 
   if (classId && !currentClass && trialClasses.length > 0) {

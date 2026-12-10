@@ -9,6 +9,7 @@ import { captureAuthEmailRequestFailure } from '@/services/observability/sentry'
 import { clearAppearanceCache } from '@/context/themeClasses';
 import { clearOwnerNameCache } from '@/services/database/dogs/ownerNameCache';
 import { replicatedClassesTable } from '@/services/replication';
+import { clearPastShowsLoaded } from '@/services/replication/pastShowLoader';
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { bumpSignOutGeneration, setRedactionPending } from '@/store/userStoreContactRedaction';
@@ -397,6 +398,7 @@ export function useAuth() {
       }
     }
     await replicatedClassesTable.clearCachedHideCounts();
+    clearPastShowsLoaded();
     // Appearance cache holds the signed-out user's per-user preferences;
     // clear it so the next user on this browser doesn't inherit them.
     clearAppearanceCache();

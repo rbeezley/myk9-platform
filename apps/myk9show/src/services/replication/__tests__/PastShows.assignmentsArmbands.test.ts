@@ -179,4 +179,26 @@ describe('judge assignments and armbands skip completed shows (MYK9-2913)', () =
     expect(await assignments.get('ja-past')).toMatchObject({ id: 'ja-past' });
     expect(await armbands.get('ab-past')).toMatchObject({ id: 'ab-past' });
   });
+
+  it('an unscoped pass keeps the table-global sync metadata the readiness and account guards read', async () => {
+    const assignments = new ReplicatedJudgeAssignmentsTable();
+    const armbands = new ReplicatedArmbandsTable();
+
+    await assignments.sync('');
+    await armbands.sync('', { forceFullSync: true });
+
+    expect((await assignments.getSyncMetadata())?.expectedRemoteRows).toBeDefined();
+    expect((await armbands.getSyncMetadata())?.totalRows).toBeDefined();
+  });
+
+  it('judge assignments honour an explicit forced full sync', async () => {
+    const table = new ReplicatedJudgeAssignmentsTable();
+    await table.sync('');
+    server.calls = [];
+
+    await table.sync('', { forceFullSync: true });
+
+    // A full pass reads every live row again, not just changes since the watermark.
+    expect(server.calls).toContain('judge_assignments:1');
+  });
 });

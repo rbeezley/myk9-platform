@@ -47,6 +47,13 @@ describe('DockedPanel', () => {
     expect(screen.getByText('Step 1')).toBeInTheDocument();
   });
 
+  it('sizes the close button to the 44px touch target (MYK9-2912)', () => {
+    render(<Page open onClose={vi.fn()} />);
+    const close = screen.getByRole('button', { name: 'Close panel' });
+    expect(close).toHaveClass('h-11', 'w-11');
+    expect(close).not.toHaveClass('h-10', 'w-10');
+  });
+
   it('closes from its X button and from Escape', async () => {
     const onClose = vi.fn();
     const { user } = render(<Page open onClose={onClose} />);

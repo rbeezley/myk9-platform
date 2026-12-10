@@ -112,4 +112,24 @@ describe('class sync reads trials beside the class fetch (MYK9-2907)', () => {
 
     expect(order.filter(name => name === 'trials')).toHaveLength(2);
   });
+
+  it('does not repeat a failed trials read; the lookups fall back on their own', async () => {
+    mockFrom.mockImplementation((name: string) => {
+      if (name === 'classes') return classesBuilder(ROWS);
+      order.push(name);
+      return {
+        select: () => ({ in: async () => ({ data: null, error: { message: 'timeout' } }) }),
+      };
+    });
+
+    await fetchRows();
+
+    expect(order.filter(name => name === 'trials')).toHaveLength(1);
+    expect(resolvers.judges).toHaveBeenCalledWith(
+      ROWS,
+      expect.any(Function),
+      undefined,
+      expect.any(Function)
+    );
+  });
 });

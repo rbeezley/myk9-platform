@@ -25,8 +25,8 @@ import {
   knowsClassTrial,
   resolveClassEnrichment,
 } from './classEnrichmentCache';
-import { readClassTrials, type ClassTrialRow } from './resolveClassTrials';
-import type { ClassEnrichment } from './classEnrichmentCache';
+import { readClassTrials } from './resolveClassTrials';
+import type { ClassEnrichment, ClassEnrichmentDeps } from './classEnrichmentCache';
 import {
   markHideCountsOwed,
   OWED_CLASS_FETCH_CHUNK,
@@ -196,7 +196,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   private async enrichClassRows(
     rows: ClassRow[],
     answered?: Set<string>,
-    trialsHint?: Promise<ClassTrialRow[] | undefined>
+    trialsHint?: ClassEnrichmentDeps['trialsHint']
   ): Promise<EnrichedClassRow[]> {
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
@@ -339,7 +339,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         // MYK9-2907: the scope's trial read starts now, beside the class fetch, not after it.
         const trialsHint =
           scope.value && !knowsClassTrial(scope.value)
-            ? readClassTrials([{ trial_id: scope.value }])
+            ? { trialIds: [scope.value], read: readClassTrials([{ trial_id: scope.value }]) }
             : undefined;
         const rows = (await fetchKeysetPages({
           base: () => supabase.from('classes').select(classReplicationSelect()),

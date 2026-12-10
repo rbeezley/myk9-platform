@@ -132,7 +132,7 @@ export interface ClassEnrichmentDeps {
    * A `trials` read already on the wire (MYK9-2907: started beside the class fetch). Used when
    * it covers every trial of the rows; otherwise the resolver reads `trials` itself as before.
    */
-  trialsHint?: Promise<ClassTrialRow[] | undefined>;
+  trialsHint?: { trialIds: readonly string[]; read: Promise<ClassTrialRow[] | undefined> };
 }
 
 /**
@@ -260,15 +260,19 @@ function remember(
   }
 }
 
-/** The trials of `rows` from the hint when it covers them all, else a read of their own. */
-async function readTrials(
+/**
+ * The trials of `rows`. A hint that names every trial of the rows is awaited and its answer
+ * stands, a failed read included (the resolvers then read for themselves, so one dead endpoint
+ * costs one deadline, not two). A hint that does not name them all is ignored, not awaited.
+ */
+function readTrials(
   rows: ClassRow[],
   deps: ClassEnrichmentDeps
 ): Promise<ClassTrialRow[] | undefined> {
-  const hinted = deps.trialsHint ? await deps.trialsHint : undefined;
-  if (hinted) {
-    const have = new Set(hinted.map(trial => trial.id));
-    if (distinctTrialIds(rows).every(id => have.has(id))) return hinted;
+  const hint = deps.trialsHint;
+  if (hint) {
+    const named = new Set(hint.trialIds);
+    if (distinctTrialIds(rows).every(id => named.has(id))) return hint.read;
   }
   return readClassTrials(rows);
 }

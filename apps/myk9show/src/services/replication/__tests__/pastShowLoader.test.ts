@@ -8,6 +8,7 @@ const tables = vi.hoisted(() => ({
   show: { status: 'completed' } as { status: string } | null,
   trials: [{ id: 't1' }, { id: 't2' }] as Array<{ id: string }>,
   trialsOk: true,
+  classes: [{ id: 'c1' }] as Array<{ id: string }>,
   calls: [] as string[],
 }));
 const ok = { success: true };
@@ -29,6 +30,7 @@ vi.mock('../ReplicatedClassesTable', () => ({
       tables.calls.push(`classes:${scope}`);
       return ok;
     },
+    getClassesByTrial: async () => tables.classes,
   },
 }));
 
@@ -46,6 +48,7 @@ describe('ensureShowLoaded', () => {
     tables.show = { status: 'completed' };
     tables.trials = [{ id: 't1' }, { id: 't2' }];
     tables.trialsOk = true;
+    tables.classes = [{ id: 'c1' }];
     tables.calls = [];
   });
 
@@ -100,5 +103,20 @@ describe('ensureShowLoaded', () => {
     tables.calls = [];
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
     expect(tables.calls).toContain('trials:s1');
+  });
+
+  it('a marker with cached trials but no cached classes still reloads, or says not downloaded', async () => {
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    tables.classes = [];
+    await expect(ensureShowLoaded('s1', false)).resolves.toBe('not-downloaded');
+    tables.calls = [];
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    expect(tables.calls).toContain('classes:t1');
+  });
+
+  it('tells the page when the network pass starts', async () => {
+    const started = vi.fn();
+    await ensureShowLoaded('s1', true, started);
+    expect(started).toHaveBeenCalledTimes(1);
   });
 });

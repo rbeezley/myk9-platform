@@ -25,6 +25,7 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { NotFoundState } from '@/components/common/NotFoundState';
 import { DetailPageSkeleton } from '@/components/common/SkeletonLoaders';
 import { useUrlTab } from '@/hooks/useUrlTab';
+import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
 import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 
@@ -264,6 +265,14 @@ const TrialDetailsPage: React.FC = () => {
   // failing (network / RLS / PostgREST) is NOT the same as the trial not
   // existing; surfacing it as not-found would be misleading and offers no
   // retry. Only relevant when the store didn't resolve the trial.
+  if (trialId && !currentTrial && pastShowLoad === 'downloading') {
+    return (
+      <PageShell>
+        <LoadingSkeleton variant="cards" heading="Loading trial" />
+      </PageShell>
+    );
+  }
+
   if (trialId && !currentTrial && showNotDownloaded) {
     return (
       <PageShell>

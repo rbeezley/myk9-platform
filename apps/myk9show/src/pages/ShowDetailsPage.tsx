@@ -523,7 +523,7 @@ const ShowDetailsPage: React.FC = () => {
     );
   }
 
-  if (audience === 'pending') {
+  if (audience === 'pending' || pastShowLoad === 'downloading') {
     return (
       <PageShell>
         <LoadingSkeleton variant="cards" heading="Loading show" />

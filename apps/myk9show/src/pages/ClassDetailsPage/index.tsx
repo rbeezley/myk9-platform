@@ -251,6 +251,8 @@ const ClassDetailsPage: React.FC = () => {
     return <GuestClassNotFoundState showId={showId} />;
   }
 
+  if (classId && !currentClass && pastShowLoad === 'downloading') return <LoadingClassState />;
+
   if (
     classId &&
     !currentClass &&

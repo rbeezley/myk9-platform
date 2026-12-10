@@ -18,7 +18,14 @@ import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 import { replicatedClassesTable } from './ReplicatedClassesTable';
 import { onAccountBoundary } from '@/lib/accountBoundary';
 
-export type PastShowLoadState = 'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending';
+export type PastShowLoadState =
+  | 'ready'
+  | 'loaded'
+  | 'not-downloaded'
+  | 'failed'
+  | 'pending'
+  /** The network pass is running: known rows may be partial, so pages show loading. */
+  | 'downloading';
 
 const LOADED_KEY = 'myk9:pastShowsLoaded';
 const inFlight = new Map<string, Promise<PastShowLoadState>>();
@@ -57,15 +64,30 @@ export function resetPastShowLoaderForTests(): void {
   inFlight.clear();
 }
 
-async function load(showId: string, online: boolean): Promise<PastShowLoadState> {
+/** True when every cached trial has its classes: a marker plus a lone trial is not a whole show. */
+async function hasWholeShow(trials: Array<{ id: string }>): Promise<boolean> {
+  if (trials.length === 0) return false;
+  const counts = await Promise.all(
+    trials.map(async trial => (await replicatedClassesTable.getClassesByTrial(trial.id)).length)
+  );
+  return counts.every(count => count > 0);
+}
+
+async function load(
+  showId: string,
+  online: boolean,
+  onDownloading?: () => void
+): Promise<PastShowLoadState> {
   try {
     const show = await replicatedShowsTable.get(showId);
     if (!show) return 'pending';
     if (show.status !== 'completed') return 'ready';
     const cached = await replicatedTrialsTable.getTrialsByShow(showId);
     // The marker alone is not proof: evicted storage keeps it while the rows are gone.
-    if (readLoaded().has(showId) && cached.length > 0) return 'ready';
-    if (!online) return cached.length > 0 ? 'ready' : 'not-downloaded';
+    const whole = await hasWholeShow(cached);
+    if (readLoaded().has(showId) && whole) return 'ready';
+    if (!online) return whole ? 'ready' : 'not-downloaded';
+    onDownloading?.();
 
     const trialsResult = await replicatedTrialsTable.sync(showId);
     if (!trialsResult.success)
@@ -90,13 +112,14 @@ async function load(showId: string, online: boolean): Promise<PastShowLoadState>
 /** Loads a completed show's data if it is not on the device yet. Never throws. */
 export function ensureShowLoaded(
   showId: string,
-  online: boolean = typeof navigator === 'undefined' || navigator.onLine
+  online: boolean = typeof navigator === 'undefined' || navigator.onLine,
+  onDownloading?: () => void
 ): Promise<PastShowLoadState> {
   if (!features.replicationSkipPastShows) return Promise.resolve('ready');
   const key = `${showId}:${online}`;
   const running = inFlight.get(key);
   if (running) return running;
-  const promise = load(showId, online).finally(() => inFlight.delete(key));
+  const promise = load(showId, online, onDownloading).finally(() => inFlight.delete(key));
   inFlight.set(key, promise);
   return promise;
 }

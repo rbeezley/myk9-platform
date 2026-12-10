@@ -7,7 +7,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication/pastShowLoader';
 
 /** A cold start asks again while the show row is still arriving. */
-const PENDING_RETRY_MS = [2000, 6000, 15000];
+const PENDING_RETRY_MS = [2000, 6000, ...Array.from({ length: 40 }, () => 15000)];
 
 /**
  * MYK9-2913: opening a completed show loads its trials and classes
@@ -33,7 +33,9 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
     };
     const attempt = () => {
       if (cancelled) return;
-      void ensureShowLoaded(showId)
+      void ensureShowLoaded(showId, undefined, () => {
+        if (!cancelled) setState({ showId, value: 'downloading' });
+      })
         .catch((): PastShowLoadState => 'failed')
         .then(value => {
           if (cancelled) return;
@@ -67,5 +69,7 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
     };
   }, [showId, isAccount, queryClient]);
 
+  // Nothing loads for a guest or a missing id, so there is nothing to wait for.
+  if (!showId || !isAccount) return 'ready';
   return state && state.showId === showId ? state.value : 'loading';
 }

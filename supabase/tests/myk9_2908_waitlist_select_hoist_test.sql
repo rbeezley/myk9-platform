@@ -283,6 +283,35 @@ BEGIN
 END;
 $$;
 
+-- Part 1b: an ANONYMOUS Auth session whose identity holds the show-pinned secretary row on published P
+-- (user 212) reads no roles (roles_select requires is_real_account()), so the old role join was empty
+-- for it and the new set must be too. The same identity as a real session sees P's rows (Part 1).
+DO $$
+DECLARE
+  auth_id constant text := '00000000-0000-0000-0000-000000290212';
+  w record;
+  old_v boolean;
+  new_v boolean;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', auth_id, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', auth_id, 'role', 'authenticated', 'is_anonymous', true)::text, true);
+
+  FOR w IN SELECT id, class_id, exhibitor_id FROM public.myk9_2908_rows ORDER BY id LOOP
+    old_v := public.myk9_2908_old_waitlist_visible(w.class_id, w.exhibitor_id);
+    new_v := EXISTS (SELECT 1 FROM public.waitlist_entries x WHERE x.id = w.id);
+    IF new_v THEN
+      RAISE EXCEPTION 'FAIL anonymous session saw waitlist row % through the role join', w.id;
+    END IF;
+    IF old_v IS DISTINCT FROM new_v THEN
+      RAISE EXCEPTION 'FAIL anonymous session row %: old policy % but new policy %', w.id, old_v, new_v;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'PASS an anonymous session with a pinned secretary row sees no waitlist rows';
+END;
+$$;
+
 -- Part 2: plan shape as the club 1 secretary.
 DO $$
 DECLARE

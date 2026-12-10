@@ -21,6 +21,9 @@
 --                   OR is_club_admin(club_id) OR is_trial_secretary(club_id) OR is_platform_admin()
 --                   OR judge-assigned OR (not deleted AND current ringside show)
 --   classes_select  additionally requires classes.deleted_at IS NULL
+-- Arm 1 also read user_roles (user_roles_select: own rows or site admin, already implied by the
+-- auth_user_id filter) and roles (roles_select: is_real_account(), restated below so an anonymous
+-- Auth session holding a show-pinned secretary row still sees nothing; found by Codex round 4).
 -- Both arms pass all three: arm 1 joins shows directly, and in arm 3 trials_select and
 -- classes_select each read shows again, so shows_select applies there too (found by the SQL test:
 -- a club secretary does not see a waitlist row on a soft-deleted show, and must not start to). Arm
@@ -60,6 +63,8 @@ AS $$
     AND ur.is_active
     AND (ur.expires_at IS NULL OR ur.expires_at > now())
     AND r.name = ANY (ARRAY['site_admin', 'secretary'])
+    -- roles_select (20260731180000): an anonymous Auth session reads no roles, so the old join was empty for it
+    AND (SELECT public.is_real_account())
     -- shows_select
     AND (
       (SELECT public.is_site_admin())

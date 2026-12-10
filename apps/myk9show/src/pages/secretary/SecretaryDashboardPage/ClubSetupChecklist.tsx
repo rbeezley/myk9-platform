@@ -36,7 +36,11 @@ export function ClubSetupChecklist({ clubId }: ClubSetupChecklistProps) {
     queryFn: () => getClubMembers(clubId),
     retry: false,
   });
-  if (!managers.data || !members.data) return null;
+  // Cached data survives a failed or paused (offline) refresh; a tick must come from a lookup that
+  // just succeeded, so a failed or offline refresh hides the rows instead of showing old ones.
+  const current = (q: { isSuccess: boolean; isRefetchError: boolean; fetchStatus: string }) =>
+    q.isSuccess && !q.isRefetchError && q.fetchStatus !== 'paused';
+  if (!managers.data || !members.data || !current(managers) || !current(members)) return null;
 
   const membersHref = `/clubs/${clubId}?tab=members`;
   const lines: SetupLine[] = [

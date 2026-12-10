@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { render } from '@/test/utils/testUtils';
+import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import { ClubSetupChecklist } from '../ClubSetupChecklist';
 
 const harness = vi.hoisted(() => ({
@@ -52,5 +52,18 @@ describe('ClubSetupChecklist (MYK9-2911)', () => {
 
     await waitFor(() => expect(harness.managers).toHaveBeenCalled());
     expect(screen.queryByTestId('club-setup-checklist')).toBeNull();
+  });
+
+  it('hides cached ticks when a refresh fails after a successful load', async () => {
+    harness.managers.mockResolvedValueOnce([{ personId: 'p1' }]);
+    harness.members.mockResolvedValue([]);
+    const queryClient = createTestQueryClient();
+    render(<ClubSetupChecklist clubId="club-1" />, { queryClient });
+    expect(await screen.findByText('A show secretary is appointed.')).toBeInTheDocument();
+
+    harness.managers.mockRejectedValue(new Error('network'));
+    await queryClient.refetchQueries({ queryKey: ['club-show-managers', 'club-1'] });
+
+    await waitFor(() => expect(screen.queryByTestId('club-setup-checklist')).toBeNull());
   });
 });

@@ -64,7 +64,17 @@ function run(
       out: execFileSync('bash', [SCRIPT, ...args], {
         encoding: 'utf8',
         cwd,
-        env: { ...process.env, ...env, GH_BIN: gh },
+        // Agent markers cleared by default so the suite behaves the same whether an
+        // agent or a person runs it; agent-scope tests pass them back in via `env`.
+        env: {
+          ...process.env,
+          CLAUDECODE: '',
+          CLAUDE_CODE_ENTRYPOINT: '',
+          CODEX_SANDBOX: '',
+          CODEX_CI: '',
+          ...env,
+          GH_BIN: gh,
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       }),
     };
@@ -450,6 +460,21 @@ describe('post-review-gate.sh', () => {
       expect(r.code).toBe(0);
       const body = readFileSync(gh.calls, 'utf8').split('--body\n')[1]!.split('\n---')[0]!;
       expect(body.split('\n')[3]).toBe('log sha256: n/a');
+    });
+
+    it('refuses an agent override whose diff cannot be resolved, but not with the owner flag', () => {
+      const gh = stubGh();
+      const args = ['42', 'owner', '0a2020c7a', '5af9af158', 'override, floor was independent', '/dev/null'];
+      const agentEnv = { ...OWNER_ENV, OVERRIDE_REASON: 'convergence stop — 3 rounds', CLAUDECODE: '1' };
+      // Fake SHAs never resolve here, so no diff: an agent cannot be scope-checked.
+      // (git diff on unknown SHAs gives an empty OWNER_DIFF, which stays unchecked
+      // for a person, but an agent is refused.)
+      const refused = run(args, gh.bin, agentEnv);
+      expect(refused.code).toBe(2);
+      expect(refused.out).toContain('agent override refused');
+      expect(() => readFileSync(gh.calls, 'utf8')).toThrow();
+      const owner = run(args, gh.bin, { ...agentEnv, MYK9_OWNER_OVERRIDE_UNSCOPED: '1' });
+      expect(owner.code).toBe(0);
     });
 
     it('refuses without OVERRIDE_REASON and posts nothing', () => {

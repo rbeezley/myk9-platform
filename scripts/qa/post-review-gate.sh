@@ -65,6 +65,11 @@
 # unchanged, and every other tier ignores the variable: the line is a claim
 # that a finished codex review read the range, nothing else may make it.
 #
+# An agent caller (CLAUDECODE etc. in the environment) is further limited to a
+# `convergence stop — ` reason on a PR with no money/migration/security/ringside/
+# review-tooling paths (agent-override-scope.ts); MYK9_OWNER_OVERRIDE_UNSCOPED=1
+# lifts that and is for the owner alone.
+#
 # POST_REVIEW_GATE_DRY_RUN=1 validates the reviewer token, the owner-tier env
 # vars and the verdict-vs-tier grammar, then exits 0 WITHOUT touching the log
 # or calling gh — so a contract test can probe reviewer/tier validation
@@ -254,6 +259,21 @@ if [ "$REVIEWER" = "owner" ]; then
   # it does not fire, and the gate re-checks it against the PR's real file list
   # either way, so the record can never go green on a misstated floor.
   OWNER_DIFF="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null || true)"
+  # Agent callers (Claude Code / Codex shells) may override only a convergence
+  # stop on an everyday PR (Richard, 2026-12-10). Anything else needs the owner
+  # typing it himself, so he sets MYK9_OWNER_OVERRIDE_UNSCOPED=1; an agent never does.
+  # With no resolvable diff the scope cannot be checked, so an agent is refused.
+  if { [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_CODE_ENTRYPOINT:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_CI:-}" ]; } \
+    && [ "${MYK9_OWNER_OVERRIDE_UNSCOPED:-}" != "1" ]; then
+    if [ -z "$OWNER_DIFF" ]; then
+      echo "post-review-gate: agent override refused: cannot resolve $BASE...$HEAD locally to check its scope; nothing posted" >&2
+      exit 2
+    fi
+    if ! printf '%s\n' "$OWNER_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
+      echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
+      exit 2
+    fi
+  fi
   if [ -n "$OWNER_DIFF" ]; then
     CLAIMED_FLOOR="$(printf '%s' "$VERDICT" | tr '[:upper:]' '[:lower:]' | sed -n 's/^override, floor was \([a-z][a-z]*\)\.\{0,1\}$/\1/p')"
     REAL_FLOOR="$(printf '%s\n' "$OWNER_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --base "$BASE" --head "$HEAD")"

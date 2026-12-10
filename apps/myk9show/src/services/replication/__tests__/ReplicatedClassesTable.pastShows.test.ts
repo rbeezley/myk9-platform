@@ -4,8 +4,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplicatedClassesTable } from '../ReplicatedClassesTable';
+import { markHideCountsOwed } from '../hideCountsOwed';
 import { resetPastShowsFilterCache } from '../pastShowsFilter';
-import { features } from '@/config/features';
+
+const flags = vi.hoisted(() => ({ replicationSkipPastShows: false }));
+vi.mock('@/config/features', () => ({ features: flags }));
 
 type Row = Record<string, unknown>;
 const server = vi.hoisted(() => ({
@@ -100,8 +103,9 @@ describe('ReplicatedClassesTable skips the classes of completed shows (MYK9-2913
   beforeEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
+    localStorage.clear();
     resetPastShowsFilterCache();
-    features.replicationSkipPastShows = true;
+    flags.replicationSkipPastShows = true;
     server.failShowLookup = false;
     server.calls = [];
     server.shows = [
@@ -117,7 +121,7 @@ describe('ReplicatedClassesTable skips the classes of completed shows (MYK9-2913
   });
 
   afterEach(async () => {
-    features.replicationSkipPastShows = false;
+    flags.replicationSkipPastShows = false;
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
   });
@@ -143,11 +147,37 @@ describe('ReplicatedClassesTable skips the classes of completed shows (MYK9-2913
   });
 
   it('downloads everything when the flag is off', async () => {
-    features.replicationSkipPastShows = false;
+    flags.replicationSkipPastShows = false;
     resetPastShowsFilterCache();
 
     await table.sync('', { forceFullSync: true });
 
+    expect(await table.get('c-past')).toMatchObject({ id: 'c-past' });
+  });
+
+  it('backfills a reopened show on the next unscoped pass, though its classes carry old timestamps', async () => {
+    await table.sync('', { forceFullSync: true });
+    expect(await table.get('c-past')).toBeNull();
+
+    server.shows = [
+      { id: 'past', status: 'published' },
+      { id: 'live', status: 'published' },
+    ];
+    resetPastShowsFilterCache();
+    const result = await table.sync('');
+
+    expect(result.operation).toBe('full-sync');
+    expect(await table.get('c-past')).toMatchObject({ id: 'c-past' });
+  });
+
+  it('does not fetch an owed hide-count class of a completed show on an unscoped pass', async () => {
+    markHideCountsOwed([{ id: 'c-past', trial_id: 'tr-past' }]);
+
+    await table.sync('', { forceFullSync: true });
+
+    expect(await table.get('c-past')).toBeNull();
+    // A scoped pass for that trial still carries the owed class.
+    await table.sync('tr-past');
     expect(await table.get('c-past')).toMatchObject({ id: 'c-past' });
   });
 });

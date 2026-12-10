@@ -5,7 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplicatedTrialsTable, type ReplicatedTrial } from '../ReplicatedTrialsTable';
 import { resetPastShowsFilterCache } from '../pastShowsFilter';
-import { features } from '@/config/features';
+
+const flags = vi.hoisted(() => ({ replicationSkipPastShows: false }));
+vi.mock('@/config/features', () => ({ features: flags }));
 
 type Row = Record<string, unknown>;
 const server = vi.hoisted(() => ({
@@ -91,8 +93,9 @@ describe('ReplicatedTrialsTable skips completed shows (MYK9-2913)', () => {
   beforeEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
+    localStorage.clear();
     resetPastShowsFilterCache();
-    features.replicationSkipPastShows = true;
+    flags.replicationSkipPastShows = true;
     server.failShowLookup = false;
     server.calls = [];
     server.shows = [
@@ -104,7 +107,7 @@ describe('ReplicatedTrialsTable skips completed shows (MYK9-2913)', () => {
   });
 
   afterEach(async () => {
-    features.replicationSkipPastShows = false;
+    flags.replicationSkipPastShows = false;
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
   });
@@ -139,7 +142,7 @@ describe('ReplicatedTrialsTable skips completed shows (MYK9-2913)', () => {
   });
 
   it('downloads everything when the flag is off', async () => {
-    features.replicationSkipPastShows = false;
+    flags.replicationSkipPastShows = false;
     resetPastShowsFilterCache();
 
     await table.sync('', { forceFullSync: true });
@@ -162,5 +165,21 @@ describe('ReplicatedTrialsTable skips completed shows (MYK9-2913)', () => {
     await table.sync('', { forceFullSync: true });
 
     expect(await table.get('t-local')).toMatchObject({ id: 't-local' });
+  });
+
+  it('backfills a reopened show on the next unscoped pass, though its trials carry old timestamps', async () => {
+    await table.sync('', { forceFullSync: true });
+    expect(await table.get('t-past')).toBeNull();
+
+    server.shows = [
+      { id: 'past', status: 'published' },
+      { id: 'live', status: 'published' },
+    ];
+    resetPastShowsFilterCache();
+    const result = await table.sync('');
+
+    expect(result.operation).toBe('full-sync');
+    expect(await table.get('t-past')).toMatchObject({ id: 't-past' });
+    expect((await table.sync('')).operation).toBe('incremental-sync');
   });
 });

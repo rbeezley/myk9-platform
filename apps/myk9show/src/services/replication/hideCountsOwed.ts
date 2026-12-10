@@ -49,9 +49,13 @@ function write(owed: OwedMap): void {
 }
 
 /** Owed class ids, limited to one trial when the sync is scoped to it ('' means every trial). */
-export function owedHideCountClassIds(trialId: string | undefined): string[] {
+export function owedHideCountClassIds(
+  trialId: string | undefined,
+  excludeTrialIds?: ReadonlySet<string>
+): string[] {
   return Object.entries(read())
     .filter(([, owedTrialId]) => !trialId || owedTrialId === trialId)
+    .filter(([, owedTrialId]) => !excludeTrialIds?.has(owedTrialId))
     .map(([classId]) => classId);
 }
 

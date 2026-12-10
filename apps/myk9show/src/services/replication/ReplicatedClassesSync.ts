@@ -33,7 +33,12 @@ import {
 } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
-import { excludeIds, getPastShowsFilter } from './pastShowsFilter';
+import {
+  commitExclusion,
+  excludeIds,
+  exclusionShrank,
+  getPastShowsFilter,
+} from './pastShowsFilter';
 import {
   CLASS_DIRTY_ROW_COMPARE_POLICY,
   LEGACY_OMITTED_CLASS_KEYS_SERVER_WINS,
@@ -120,10 +125,11 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   /** Owed classes in this scope that the incremental fetch did not already return (MYK9-1458). */
   private async fetchOwedClassRows(
     fetched: ClassRow[],
-    scope: { value?: string | undefined }
+    scope: { value?: string | undefined },
+    excludeTrialIds?: ReadonlySet<string>
   ): Promise<ClassRow[]> {
     const have = new Set(fetched.map(row => String(row.id)));
-    const owed = owedHideCountClassIds(scope.value).filter(id => !have.has(id));
+    const owed = owedHideCountClassIds(scope.value, excludeTrialIds).filter(id => !have.has(id));
     const rows: ClassRow[] = [];
     // Chunked so a long owed list stays under URL and row caps; best-effort so a failed retry
     // never holds the sync it rides on. Its ids simply stay owed for the next one.
@@ -288,6 +294,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
     // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
     const past = await getPastShowsFilter(syncScopeId);
+    // A trial that left the exclusion has old timestamps: one full sync backfills it.
+    const backfill = !syncScopeId && exclusionShrank(this.getTableName(), past?.trialIds);
 
     const adapter: SyncReplicatedTableAdapter<EnrichedClassRow, ReplicatedClass> = {
       ...this.getRowRefetchAdapter(),
@@ -336,7 +344,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
             ),
         })) as unknown as ClassRow[];
         return this.enrichClassRows(
-          [...rows, ...(await this.fetchOwedClassRows(rows, scope))],
+          [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))],
           answered
         );
       },
@@ -358,13 +366,14 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       adapter,
       { value: syncScopeId },
       {
-        forceFullSync: options?.forceFullSync === true,
+        forceFullSync: options?.forceFullSync === true || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
         ...(options?.signal ? { signal: options.signal } : {}),
       }
     );
 
     if (result.success) await this.settleAppliedOwed(answered, dirtyAtStart);
+    if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.trialIds);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

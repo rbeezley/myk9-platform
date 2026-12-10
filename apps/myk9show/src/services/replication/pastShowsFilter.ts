@@ -106,3 +106,35 @@ export function excludeIds<Q extends { not: (column: string, op: string, value: 
   }
   return next;
 }
+
+const EXCLUDED_KEY = 'myk9:pastShowsExcluded:';
+
+function readExcluded(table: string): Set<string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(EXCLUDED_KEY + table);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * True when an id this table's last successful unscoped pass left out is now included (a show
+ * reopened, the flag turned off, the lookup failed open). Its rows carry old timestamps, so the
+ * incremental watermark would never fetch them: the caller runs ONE full sync, then commits.
+ */
+export function exclusionShrank(table: string, current: ReadonlySet<string> | undefined): boolean {
+  for (const id of readExcluded(table)) if (!current?.has(id)) return true;
+  return false;
+}
+
+/** Remember what a successful unscoped pass left out. */
+export function commitExclusion(table: string, current: ReadonlySet<string> | undefined): void {
+  try {
+    if (!current || current.size === 0) globalThis.localStorage?.removeItem(EXCLUDED_KEY + table);
+    else globalThis.localStorage?.setItem(EXCLUDED_KEY + table, JSON.stringify([...current]));
+  } catch {
+    // Storage blocked: the next pass cannot tell the exclusion shrank; the count check remains.
+  }
+}

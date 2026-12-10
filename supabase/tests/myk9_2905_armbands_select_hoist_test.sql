@@ -89,6 +89,10 @@ FROM (
 ) AS f(person_id, auth_id, show_id, active, expires, role_name)
 JOIN public.roles r ON r.name = f.role_name;
 
+-- The signed-in judge (101) is confirmed on draft A: an assignment must not widen armband reads.
+INSERT INTO public.judge_assignments (id, person_id, show_id, status)
+VALUES ('00000000-0000-0000-0000-000000290411', '00000000-0000-0000-0000-000000290101', '00000000-0000-0000-0000-000000290012', 'confirmed');
+
 -- P: 301, 302. A: 311 (the signed-in judge's), 312. B: 321, 322. C: 331, 332. Armbands of both kinds.
 INSERT INTO public.armbands (id, show_id, armband_number, is_available)
 VALUES
@@ -120,7 +124,7 @@ BEGIN
       ('00000000-0000-0000-0000-000000290203', 'club 1 club admin', p || a || b),
       ('00000000-0000-0000-0000-000000290204', 'club 1 club-scoped steward', p || a || b),
       ('00000000-0000-0000-0000-000000290205', 'steward pinned to draft A', p || a),
-      ('00000000-0000-0000-0000-000000290206', 'judge', p),
+      ('00000000-0000-0000-0000-000000290206', 'judge assigned to draft A (no armband arm for it)', p),
       ('00000000-0000-0000-0000-000000290207', 'unrelated exhibitor', p),
       ('00000000-0000-0000-0000-000000290208', 'club admin with an expired role', p),
       ('00000000-0000-0000-0000-000000290209', 'inactive secretary', p),

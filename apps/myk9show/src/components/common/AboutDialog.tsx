@@ -217,18 +217,34 @@ const UpdateRow: React.FC<UpdateRowProps> = ({ status, onCheck, onApply }) => {
       );
   }
 
+  const announcement =
+    status === 'up-to-date'
+      ? "You're up to date"
+      : status === 'offline'
+        ? "Can't check while offline"
+        : status === 'unavailable'
+          ? "Couldn't check for updates"
+          : status === 'update-available'
+            ? 'An update is available'
+            : '';
+
   return (
-    <button
-      type="button"
-      aria-disabled={busy}
-      onClick={busy ? undefined : isUpdate ? onApply : onCheck}
-      className={`flex min-h-11 w-full items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors aria-disabled:opacity-70 ${
-        isUpdate
-          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-          : 'bg-muted text-foreground hover:bg-accent'
-      }`}
-    >
-      {content}
-    </button>
+    <>
+      <span role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
+      <button
+        type="button"
+        aria-disabled={busy}
+        onClick={busy ? undefined : isUpdate ? onApply : onCheck}
+        className={`flex min-h-11 w-full items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium transition-colors aria-disabled:opacity-70 ${
+          isUpdate
+            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+            : 'bg-muted text-foreground hover:bg-accent'
+        }`}
+      >
+        {content}
+      </button>
+    </>
   );
 };

@@ -26,12 +26,18 @@ describe('AboutDialog update check', () => {
   it('checks automatically on open and keeps "up to date" on screen', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderOpen();
-    expect(await screen.findByText("You're up to date")).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /You're up to date/ })).toBeInTheDocument();
     expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
-    expect(screen.getByText("You're up to date")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /You're up to date/ })).toBeInTheDocument();
+  });
+
+  it('announces the result through a polite live region', async () => {
+    renderOpen();
+    await screen.findByRole('button', { name: /You're up to date/ });
+    expect(screen.getByRole('status')).toHaveTextContent("You're up to date");
   });
 
   it('offers Update Now when the automatic check finds an update', async () => {
@@ -42,17 +48,19 @@ describe('AboutDialog update check', () => {
 
   it('lets the user check again', async () => {
     renderOpen();
-    await screen.findByText("You're up to date");
+    await screen.findByRole('button', { name: /You're up to date/ });
     await userEvent.click(screen.getByRole('button', { name: /Check again/ }));
     await waitFor(() => expect(pwa.checkForPwaUpdateResult).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText("You're up to date")).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /You're up to date/ })).toBeInTheDocument();
   });
 
   it('does not claim "up to date" when the check could not run', async () => {
     pwa.checkForPwaUpdateResult.mockResolvedValue('unknown');
     renderOpen();
-    expect(await screen.findByText("Couldn't check for updates")).toBeInTheDocument();
-    expect(screen.queryByText("You're up to date")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Couldn't check for updates/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /You're up to date/ })).not.toBeInTheDocument();
   });
 
   it('ignores a slow check that finishes after an update arrives', async () => {
@@ -73,7 +81,9 @@ describe('AboutDialog update check', () => {
   it('does not claim "up to date" while offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     renderOpen();
-    expect(await screen.findByText("Can't check while offline")).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Can't check while offline/ })
+    ).toBeInTheDocument();
     expect(pwa.checkForPwaUpdateResult).not.toHaveBeenCalled();
   });
 
@@ -96,7 +106,9 @@ describe('AboutDialog update check', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValueOnce(true).mockReturnValue(false);
     renderOpen();
     await userEvent.click(await screen.findByText('Update Now'));
-    expect(await screen.findByText("Can't check while offline")).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Can't check while offline/ })
+    ).toBeInTheDocument();
     expect(pwa.applyPwaUpdate).not.toHaveBeenCalled();
   });
 });

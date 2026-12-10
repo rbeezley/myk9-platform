@@ -2,7 +2,7 @@
 -- arms 1 (site admin / secretary role join) and 3 (entry_enrollment_select_show_ids) became one
 -- uncorrelated set, public.waitlist_visible_class_ids().
 --
--- Part 1: the OLD policy is restated as a SECURITY INVOKER function (so, like the old policy
+-- Part 1: explicit expected ids per role, and the OLD policy restated as a SECURITY INVOKER function (so, like the old policy
 -- subqueries, it reads classes/trials/shows through their own RLS), and for every fixture user and
 -- every fixture waitlist row the new table policy must agree with it, both directions. The fixture
 -- has a published show, two draft shows (one soft-deleted), another club's draft show, a
@@ -12,7 +12,7 @@
 -- SELECT count(*) FROM waitlist_entries reads no shows, trials or classes relation, and
 -- waitlist_visible_class_ids() runs exactly once.
 -- Part 3: anon holds no privilege on waitlist_entries and cannot execute the new function.
--- (Not executed locally: behavioral SQL runs only in CI.) All fixtures roll back.
+-- Also run on a local native stack before pushing. All fixtures roll back.
 
 BEGIN;
 
@@ -88,6 +88,16 @@ FROM (
     ('00000000-0000-0000-0000-000000290121'::uuid, '00000000-0000-0000-0000-000000290211'::uuid, '00000000-0000-0000-0000-000000290012'::uuid, true, NULL::timestamptz, 'club_admin')
 ) AS f(person_id, auth_id, show_id, active, expires, role_name)
 JOIN public.roles r ON r.name = f.role_name;
+
+-- User 212: a secretary PINNED to the published show P (show_id set). Only arm 1's role join admits
+-- them (the show-id helper requires a club-scoped secretary), so P's waitlist rows are visible to
+-- them through that join alone.
+INSERT INTO public.people (id, first_name, last_name, auth_user_id)
+VALUES ('00000000-0000-0000-0000-000000290122', 'MYK9-2908', 'Pinned Secretary P', '00000000-0000-0000-0000-000000290212');
+INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000000290122', r.id, '00000000-0000-0000-0000-000000290001',
+       '00000000-0000-0000-0000-000000290011', true, '00000000-0000-0000-0000-000000290212'
+FROM public.roles r WHERE r.name = 'secretary';
 
 -- Draft B is soft-deleted; the signed-in judge (101) is confirmed on draft A.
 UPDATE public.shows SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000290013';
@@ -200,20 +210,62 @@ SET LOCAL ROLE authenticated;
 
 DO $$
 DECLARE
-  auth_id text;
+  -- Waitlist rows: 41 P/E1, 42 A/E1, 43 B (soft-deleted show)/E1, 44 C/E1, 45 deleted class on P/E1, 46 P/E2.
+  r41 uuid := '00000000-0000-0000-0000-000000290041';
+  r42 uuid := '00000000-0000-0000-0000-000000290042';
+  r43 uuid := '00000000-0000-0000-0000-000000290043';
+  r44 uuid := '00000000-0000-0000-0000-000000290044';
+  r45 uuid := '00000000-0000-0000-0000-000000290045';
+  r46 uuid := '00000000-0000-0000-0000-000000290046';
+  caller record;
   w record;
   old_v boolean;
   new_v boolean;
+  actual uuid[];
+  expected uuid[];
   total_visible integer := 0;
 BEGIN
-  FOR auth_id IN
-    SELECT '00000000-0000-0000-0000-000000290' || n
-    FROM unnest(ARRAY['201','202','203','204','205','206','207','208','209','210','211','221','222']) AS n
+  FOR caller IN
+    SELECT * FROM (VALUES
+      -- site admin: every row on a live class (the site_admin row is club-less, so the helper admits it)
+      ('00000000-0000-0000-0000-000000290201', 'site admin', ARRAY[r41, r42, r43, r44, r46]),
+      -- club 1 secretary: P and draft A; not the soft-deleted show B, not club 2, not the deleted class
+      ('00000000-0000-0000-0000-000000290202', 'club 1 secretary', ARRAY[r41, r42, r46]),
+      ('00000000-0000-0000-0000-000000290203', 'club 1 club admin', ARRAY[r41, r42, r46]),
+      -- steward, pinned steward, assigned judge, unrelated user: no waitlist arm applies
+      ('00000000-0000-0000-0000-000000290204', 'club 1 club-scoped steward', ARRAY[]::uuid[]),
+      ('00000000-0000-0000-0000-000000290205', 'steward pinned to draft A', ARRAY[]::uuid[]),
+      ('00000000-0000-0000-0000-000000290206', 'judge assigned to draft A', ARRAY[]::uuid[]),
+      ('00000000-0000-0000-0000-000000290207', 'unrelated user', ARRAY[]::uuid[]),
+      ('00000000-0000-0000-0000-000000290208', 'club admin with an expired role', ARRAY[]::uuid[]),
+      ('00000000-0000-0000-0000-000000290209', 'inactive secretary', ARRAY[]::uuid[]),
+      -- secretary pinned to draft A: the role join matches, but shows_select hides the draft from them
+      ('00000000-0000-0000-0000-000000290210', 'secretary pinned to draft A', ARRAY[]::uuid[]),
+      -- club admin pinned to draft A is club-wide through is_show_club_admin
+      ('00000000-0000-0000-0000-000000290211', 'club admin pinned to draft A', ARRAY[r41, r42, r46]),
+      -- secretary pinned to published P: ONLY the role join admits them, and only P's live-class rows
+      ('00000000-0000-0000-0000-000000290212', 'secretary pinned to published P (role join only)', ARRAY[r41, r46]),
+      -- exhibitors read their own rows on any class, deleted or not, and nobody else's
+      ('00000000-0000-0000-0000-000000290221', 'exhibitor 1', ARRAY[r41, r42, r43, r44, r45]),
+      ('00000000-0000-0000-0000-000000290222', 'exhibitor 2', ARRAY[r46])
+    ) AS v(auth_id, label, expect)
   LOOP
-    PERFORM set_config('request.jwt.claim.sub', auth_id, true);
+    PERFORM set_config('request.jwt.claim.sub', caller.auth_id, true);
     PERFORM set_config('request.jwt.claims',
-      jsonb_build_object('sub', auth_id, 'role', 'authenticated')::text, true);
+      jsonb_build_object('sub', caller.auth_id, 'role', 'authenticated')::text, true);
 
+    -- Explicit expected ids: both policies could drift together, so pin the answer too.
+    SELECT coalesce(array_agg(x.id ORDER BY x.id), '{}') INTO actual
+    FROM public.waitlist_entries x
+    WHERE x.id::text LIKE '00000000-0000-0000-0000-000000290%';
+    SELECT coalesce(array_agg(e ORDER BY e), '{}') INTO expected FROM unnest(caller.expect) AS e;
+    IF actual IS DISTINCT FROM expected THEN
+      RAISE EXCEPTION 'FAIL % saw %, expected % (missing %, extra %)', caller.label, actual, expected,
+        ARRAY(SELECT unnest(expected) EXCEPT SELECT unnest(actual)),
+        ARRAY(SELECT unnest(actual) EXCEPT SELECT unnest(expected));
+    END IF;
+
+    -- Parity with the old policy, row by row.
     FOR w IN
       SELECT id, class_id, exhibitor_id FROM public.myk9_2908_rows ORDER BY id
     LOOP
@@ -222,16 +274,12 @@ BEGIN
       IF new_v THEN total_visible := total_visible + 1; END IF;
 
       IF old_v IS DISTINCT FROM new_v THEN
-        RAISE EXCEPTION 'FAIL user % row %: old policy % but new policy %', auth_id, w.id, old_v, new_v;
+        RAISE EXCEPTION 'FAIL % row %: old policy % but new policy %', caller.label, w.id, old_v, new_v;
       END IF;
     END LOOP;
   END LOOP;
 
-  IF total_visible < 10 THEN
-    RAISE EXCEPTION 'FAIL fixture is vacuous: only % user/row pairs were visible', total_visible;
-  END IF;
-
-  RAISE NOTICE 'PASS waitlist_entries_select matches the old policy for every fixture user and row (% visible pairs)', total_visible;
+  RAISE NOTICE 'PASS waitlist_entries_select: explicit ids per role and parity with the old policy (% visible pairs)', total_visible;
 END;
 $$;
 

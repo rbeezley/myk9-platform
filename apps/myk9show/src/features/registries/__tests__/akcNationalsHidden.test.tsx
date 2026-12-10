@@ -13,10 +13,19 @@ vi.mock('@/components/ui/tabs', () => import('@/components/common/__tests__/mock
 import { ShowEditFeesTab } from '@/components/panels/edit/ShowEditFeesTab';
 import type { ShowEditFormData } from '@/components/panels/edit/ShowEditPanel.types';
 import { ringsideMenuExtensions } from '@/features/at-show/menu/ringsideMenuExtensions';
-import { isNationalsLeaderboardView } from '@/features/results-tab/resultsTabRoutes';
+import {
+  effectiveReadState,
+  isNationalsLeaderboardRequested,
+  isNationalsLeaderboardView,
+} from '@/features/results-tab/resultsTabRoutes';
 import { applyShowNationals } from '@/pages/scoring/scoresheetNationals';
 import { deriveSportType, mapSportType, toRegistryKey } from '@/pages/scoring/types';
-import { AKC_NATIONALS_ENABLED, isAkcNationalsEnabled, showIsNationals } from '../akcNationals';
+import {
+  AKC_NATIONALS_ENABLED,
+  isAkcNationalsEnabled,
+  showIsFlaggedNationals,
+  showIsNationals,
+} from '../akcNationals';
 
 const FLAGGED_SHOW = { organization: 'AKC', isNationals: true };
 
@@ -58,21 +67,30 @@ describe('AKC Nationals is hidden (MYK9-2488)', () => {
     expect(screen.queryByText(/nationals/i)).not.toBeInTheDocument();
   });
 
-  it('treats a show still flagged in the database as a regular show', () => {
+  it('hides the Nationals surfaces on a show still flagged in the database', () => {
     expect(showIsNationals(FLAGGED_SHOW)).toBe(false);
     expect(showIsNationals({ isNationals: false })).toBe(false);
     expect(showIsNationals(null)).toBe(false);
   });
 
-  it('keeps a flagged AKC Scent Work show on the regular scoresheet', () => {
-    expect(applyShowNationals('akc-scent-work', FLAGGED_SHOW)).toBe('akc-scent-work');
+  it('still scores and ranks a flagged show as Nationals, as the database does', () => {
+    expect(showIsFlaggedNationals(FLAGGED_SHOW)).toBe(true);
+    expect(showIsFlaggedNationals({ isNationals: false })).toBe(false);
+    expect(applyShowNationals('akc-scent-work', FLAGGED_SHOW)).toBe('akc-scent-work-nationals');
   });
 
-  it('scores a trial typed "Scent Work Nationals" on the regular AKC sheet', () => {
+  it('scores a trial typed "Scent Work Nationals" on the Nationals sheet', () => {
     const code = deriveSportType('AKC', 'Scent Work Nationals');
     const { organization, sportType } = mapSportType(code ?? '');
 
-    expect(toRegistryKey(organization, sportType)).toBe('AKC_SCENT_WORK');
+    expect(toRegistryKey(organization, sportType)).toBe('AKC_SCENT_WORK_NATIONAL');
+  });
+
+  it('does not wait on the show row for a leaderboard address', () => {
+    const params = new URLSearchParams('view=leaderboard');
+
+    expect(isNationalsLeaderboardRequested(params)).toBe(false);
+    expect(effectiveReadState('ready', params, 'loading')).toBe('ready');
   });
 
   it('adds no Nationals Leaderboard to the Ringside menu, even for staff on a flagged show', () => {

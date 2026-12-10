@@ -137,7 +137,10 @@ function initializeAreas(
   areaNames?: string[],
   existingScore?: ScoreData
 ): AreaScore[] {
-  const count = rules.areaCount || 1;
+  // A saved run keeps every area that holds a time, even beyond the class's area count (a
+  // five-area Nationals run reopened on a shorter sheet): dropping them would null their
+  // stored times and shrink the total on a fault-only correction.
+  const count = Math.max(rules.areaCount || 1, existingScore?.areaTimes?.length ?? 0);
   return Array.from({ length: count }, (_, i) => {
     const name = areaNames?.[i] ?? `Area ${i + 1}`;
     const key = name.toLowerCase();

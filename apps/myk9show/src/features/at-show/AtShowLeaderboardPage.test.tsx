@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   role: 'judge' as string | null,
   show: { isNationals: true } as { isNationals: boolean } | null,
   showFails: false,
+  switchOn: true,
   online: true,
   rows: null as NationalsLeaderboardInputRow[] | null,
   isError: false,
@@ -16,6 +17,17 @@ const mocks = vi.hoisted(() => ({
   retry: vi.fn(),
 }));
 
+// Nationals is hidden in the app (MYK9-2488): these cases cover the board with the switch on, and
+// one case flips it off to check the redirect.
+vi.mock('@/features/registries/akcNationals', async () => {
+  const on = (await import('@/test/utils/akcNationalsOn')).akcNationalsOn;
+  return {
+    ...on,
+    isAkcNationalsEnabled: () => mocks.switchOn,
+    showIsNationals: (show: { isNationals?: boolean | null } | null | undefined) =>
+      mocks.switchOn && show?.isNationals === true,
+  };
+});
 vi.mock('./useRingsideEffectiveRole', () => ({
   useRingsideEffectiveRole: () => ({ ringsideRole: mocks.role }),
 }));
@@ -86,6 +98,7 @@ beforeEach(() => {
   mocks.role = 'judge';
   mocks.show = { isNationals: true };
   mocks.showFails = false;
+  mocks.switchOn = true;
   mocks.online = true;
   mocks.isError = false;
   mocks.liveDown = false;
@@ -107,6 +120,19 @@ beforeEach(() => {
 });
 
 describe('AtShowLeaderboardPage', () => {
+  it('redirects on the switch alone, whatever the replica holds or fails to hold', async () => {
+    mocks.switchOn = false;
+    for (const failing of [false, true]) {
+      mocks.showFails = failing;
+      mocks.show = failing ? null : { isNationals: true };
+      const { unmount } = renderPage();
+      expect(await screen.findByText('class picker')).toBeInTheDocument();
+      expect(screen.queryByText("Couldn't load the leaderboard")).not.toBeInTheDocument();
+      unmount();
+    }
+    expect(mocks.enabledArgs.every(enabled => enabled === false)).toBe(true);
+  });
+
   it.each(['judge', 'steward', 'admin'])('ranks the field for a %s', async role => {
     mocks.role = role;
     renderPage();

@@ -36,6 +36,21 @@ describe('areReplicationTablesPendingFirstSync', () => {
     );
   });
 
+  it('stops waiting on a running pass once the tables it reads have synced (MYK9-2906)', () => {
+    const status = makeStatus({
+      isSyncing: true,
+      tablesStatus: { entries: 'success', classes: 'success', armbands: 'syncing' },
+    });
+    expect(areReplicationTablesPendingFirstSync(status, ['entries', 'classes'])).toBe(false);
+    expect(areReplicationTablesPendingFirstSync(status, ['entries', 'armbands'])).toBe(true);
+    expect(
+      areReplicationTablesPendingFirstSync(
+        makeStatus({ isSyncing: true, tablesStatus: { entries: 'error' } }),
+        ['entries']
+      )
+    ).toBe(true);
+  });
+
   it('treats idle or syncing tracked tables as pending', () => {
     expect(
       areReplicationTablesPendingFirstSync(

@@ -33,8 +33,11 @@ export function areReplicationTablesPendingFirstSync(
   // what it has, or its own offline/unknown state.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
 
-  // Online, a run that is genuinely underway is a bounded wait with a real end.
-  if (status.isSyncing) return true;
+  // Online, a run that is genuinely underway is a bounded wait with a real end, but only for the
+  // tables the caller reads. MYK9-2906: the pass publishes each table as it lands, so a screen
+  // whose own tables are 'success' stops waiting on unrelated slow ones (armbands, waitlist). A
+  // table at 'error' still waits while a pass retries it.
+  if (status.isSyncing) return tableNames.some(name => status.tablesStatus[name] !== 'success');
 
   return tableNames.some(tableName => PENDING_TABLE_STATUSES.has(status.tablesStatus[tableName]));
 }

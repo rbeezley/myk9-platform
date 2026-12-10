@@ -4,6 +4,8 @@
 declare const __APP_VERSION__: string;
 declare const __BUILD_TIMESTAMP__: string;
 declare const __GIT_COMMIT_SHA__: string;
+/** Chunk names the service worker leaves out of the precache (ON_DEMAND_CHUNKS). */
+declare const __ON_DEMAND_CHUNKS__: readonly string[];
 declare const __GIT_COMMIT_MESSAGE__: string;
 
 interface ImportMetaEnv {

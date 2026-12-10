@@ -68,7 +68,7 @@ export const BUDGETS = {
   // because it is no longer the largest chunk and `maxChunkKb` alone would let 120 KB (framer-motion,
   // MYK9-2586) come back unnoticed. About 10% above 1109.6 KB.
   routerChunkKb: 1220,
-  precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit
+  precacheTotalKb: 12544, // everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3) with the site-admin pages cached on first use
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 
@@ -80,6 +80,37 @@ export const BUDGETS = {
  * `check-bundle-budget.test.ts` fails if supabaseClient.ts stops using this wording.
  */
 export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
+
+/**
+ * Chunks the service worker does NOT download on a first visit (MYK9-2585): the site-admin pages.
+ * They are in its manifest, but `splitManifest` in sw-custom.ts keeps them out of the precache; a
+ * `CacheFirst` route stores them the first time a page loads them. Site admins work online, so a
+ * phone that only ever opens ringside pages never downloads them and nobody loses anything
+ * offline. The budget counts the precache without them, and fails if a listed name no longer
+ * exists (a rename would silently put the chunk back into the first download).
+ *
+ * The PDF libraries are NOT listed, on purpose. Three Codex rounds on PR 5088 showed that keeping
+ * them out of the first download needs a warm-up that survives updates, first visits and role
+ * gaps, and a miss costs a secretary or judge their printing at the show. Richard chose to keep
+ * them precached (2026-12-10). Do not add react-pdf, pdf-lib, jsPDF or html2canvas here.
+ */
+export const ON_DEMAND_CHUNKS = [
+  'AdminDashboard',
+  'PayoutLedgerPage',
+  'SupportInboxPage',
+  'TemplateManagementPage',
+  'PermissionManagementPage',
+  'RoleEditPage',
+  'CreateRolePage',
+  'CloneRolePage',
+  'DataLifecycleManagement',
+  'SystemHealthPage',
+  'JudgeAnalyticsPage',
+  'UserManagementPage',
+  'RoleRequestsPage',
+  'OnboardingInboxPage',
+  'admin-help',
+];
 
 /**
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive
@@ -270,12 +301,21 @@ export function collectBundleStats(distDir) {
     .map(chunk => chunk.file);
 
   const swPath = path.join(distDir, 'sw-custom.js');
+  const precachedUrls = fs.existsSync(swPath)
+    ? parsePrecacheUrls(fs.readFileSync(swPath, 'utf8'))
+    : [];
   const precache = fs.existsSync(swPath)
     ? {
         precacheManifestFound: true,
-        ...measurePrecache(distDir, parsePrecacheUrls(fs.readFileSync(swPath, 'utf8'))),
+        // What a first visit downloads: the manifest without the on-demand chunks (sw-custom.ts).
+        ...measurePrecache(
+          distDir,
+          precachedUrls.filter(url => !ON_DEMAND_CHUNKS.includes(chunkName(url)))
+        ),
       }
     : { precacheManifestFound: false };
+  const builtNames = new Set(scriptChunks.map(chunk => chunkName(chunk.file)));
+  const onDemandMissing = ON_DEMAND_CHUNKS.filter(name => !builtNames.has(name));
 
   return {
     builtWithoutEnvironmentFiles: scriptChunks
@@ -283,6 +323,7 @@ export function collectBundleStats(distDir) {
       .map(chunk => chunk.file),
     pdfChunkFiles,
     pdfStaticImports: findPdfStaticImports(scriptChunks),
+    onDemandMissing,
     ...precache,
     initialJsKb: Math.round(initialJs.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
     initialCssKb: Math.round(initialCss.reduce((s, f) => s + sizeKb(f), 0) * 10) / 10,
@@ -353,6 +394,15 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: 'Precache total',
       actual: stats.precacheTotalKb,
       budget: budgets.precacheTotalKb,
+    });
+  }
+  for (const name of stats.onDemandMissing ?? []) {
+    violations.push({
+      metric: 'On-demand chunk not found in the build',
+      actual: 0,
+      budget: 1,
+      file: name,
+      message: `No built chunk is named ${name}. It was renamed or removed, so the ignore pattern no longer holds anything back. Update ON_DEMAND_CHUNKS.`,
     });
   }
   const heavy = stats.largestNonCodePrecached;

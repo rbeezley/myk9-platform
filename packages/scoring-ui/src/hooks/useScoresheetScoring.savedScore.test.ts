@@ -464,24 +464,3 @@ describe('useScoresheetScoring: reset', () => {
     expect(result.current.areas.map(area => area.areaName)).toEqual(['Area 1', 'Area 2']);
   });
 });
-
-describe('useScoresheetScoring: a saved run with more areas than the class count (MYK9-2492)', () => {
-  it('keeps every saved area time and the total on a fault-only correction', () => {
-    const times = ['0:10.00', '0:20.00', '0:30.00', '0:40.00', '0:50.00'];
-    const { result } = setup({
-      rules: rulesFor({ areaCount: 2 }),
-      existingScore: savedScore({
-        searchTime: '2:30.00',
-        areas: Object.fromEntries(times.map((t, i) => [`area ${i + 1}`, `${t} FOUND CORRECT`])),
-        areaTimes: times,
-      }),
-    });
-    act(() => result.current.setFaultCount(1));
-
-    const data = result.current.buildScoreData();
-    expect(data.areaTimes).toEqual(times);
-    expect(data.searchTime).toBe('2:30.00');
-    // The total the judge confirms is the total that is saved.
-    expect(result.current.calculateTotalTime()).toBe('2:30.00');
-  });
-});

@@ -237,14 +237,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     [rules, handleAreaUpdate]
   );
 
-  const hasSavedExtraTimes = (existingScore?.areaTimes?.length ?? 0) > areas.length;
-
   const calculateTotalTime = useCallback((): string => {
-    // A saved run with times this sheet cannot show: the total the judge confirms and the
-    // total that is saved are the same one (the saved total moved by what changed).
-    if (existingScore && (areas.length > STORED_AREA_COLUMNS || hasSavedExtraTimes)) {
-      return savedTotalPlusChanges(existingScore, areas);
-    }
     const validTimes = areas.filter(area => area.time && area.time !== '').map(area => area.time);
 
     if (validTimes.length === 0) return '0.00';
@@ -257,7 +250,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     }, 0);
 
     return formatSecondsAsMSSCC(totalSeconds);
-  }, [areas, existingScore, hasSavedExtraTimes]);
+  }, [areas]);
 
   const hasUnresolvedTime = areas.some(area => isUnresolvedDuration(area.time, 'search'));
 
@@ -283,24 +276,6 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
   const qualifiedBlocked =
     qualifiedFaultProblemText !== null || qualifiedTimeProblemList.some(p => p !== null);
 
-  // A saved run can hold more area times than this class now has areas (a five-area run
-  // reopened on a shorter sheet). They are not active areas, so no current limit applies to
-  // them, but a correction must carry them through or the save nulls their columns and shrinks
-  // the total (MYK9-2492).
-  const savedExtraTimes = useMemo(
-    () => (existingScore?.areaTimes ?? []).slice(areas.length),
-    [existingScore, areas.length]
-  );
-  const savedExtraAreas = useMemo(() => {
-    const extra: Record<string, string> = {};
-    savedExtraTimes.forEach((_, j) => {
-      const key = `area ${areas.length + j + 1}`;
-      const saved = existingScore?.areas?.[key];
-      if (saved) extra[key] = saved;
-    });
-    return extra;
-  }, [existingScore, areas.length, savedExtraTimes]);
-
   const buildScoreData = useCallback(
     (extra?: Partial<ScoreData>): ScoreData => {
       const keepSavedFinds = existingScore !== undefined && !findFlagsEditedRef.current;
@@ -313,10 +288,13 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
 
       return {
         resultText: qualifying || 'NQ',
-        searchTime: calculateTotalTime() || '0.00',
+        searchTime:
+          existingScore && areas.length > STORED_AREA_COLUMNS
+            ? savedTotalPlusChanges(existingScore, areas)
+            : calculateTotalTime() || '0.00',
         nonQualifyingReason: qualifying === 'Q' ? undefined : nonQualifyingReason || undefined,
-        areas: { ...savedExtraAreas, ...areaResults },
-        areaTimes: [...areas.map(a => a.time), ...savedExtraTimes],
+        areas: areaResults,
+        areaTimes: areas.map(a => a.time),
         // A saved score keeps its totals (MYK9-1025: a time-only correction
         // changes nothing else); a new score on a sheet with no find controls
         // saves 0 (MYK9-1767).
@@ -344,8 +322,6 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
       calculateTotalTime,
       existingScore,
       recordFinds,
-      savedExtraTimes,
-      savedExtraAreas,
     ]
   );
 

@@ -57,7 +57,7 @@ export const STAGE_1: MockShowStage = {
       steps: [
         {
           id: '2.1',
-          text: "On Show Desk, find what is still needed before you can publish (in the box near the top, or in the Ready for show day checklist in the last week before the show). Most items have a Fix it. Work through each one. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2.",
+          text: "On Show Desk, find what is still needed before you can publish (in the box near the top, or in the Ready for show day checklist in the last week before the show). Most items have a Fix it. Work through each one. If it asks for club approval, leave that to Richard. If it asks for the club's bank account or payouts, set that up yourself from the Payments tab on your club's page. This is a test, so use Stripe's test data, never a real bank account or your real ID numbers: SSN 000-00-0000, any test phone number with the code 000000, and the Use test account choice on the bank screen. If you get stuck, stop and call Richard. The premium line clears in 2.2.",
           shouldSee: 'each line clear as you finish it.',
         },
         {

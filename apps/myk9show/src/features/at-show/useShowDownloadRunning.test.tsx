@@ -4,15 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const syncAtShowData = vi.hoisted(() => vi.fn());
 vi.mock('./atShowDataAdapter', () => ({ syncAtShowData }));
 
-import { resetShowDownloadSettled, useShowDownloadPending } from './useShowDownloadPending';
+import { useShowDownloadRunning } from './useShowDownloadRunning';
 
-describe('useShowDownloadPending (MYK9-2917)', () => {
+describe('useShowDownloadRunning (MYK9-2917)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetShowDownloadSettled();
   });
 
-  it('is pending until the first download settles, then stays settled', async () => {
+  it('runs until the download settles, then stops', async () => {
     let release: (() => void) | undefined;
     syncAtShowData.mockReturnValue(
       new Promise<void>(resolve => {
@@ -20,7 +19,7 @@ describe('useShowDownloadPending (MYK9-2917)', () => {
       })
     );
     const onSettled = vi.fn();
-    const { result } = renderHook(() => useShowDownloadPending('show-1', onSettled));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
     expect(result.current).toBe(true);
 
     await act(async () => release?.());
@@ -28,7 +27,7 @@ describe('useShowDownloadPending (MYK9-2917)', () => {
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
-  it('stays pending until the post-download re-read finishes', async () => {
+  it('keeps running until the post-download re-read finishes', async () => {
     syncAtShowData.mockResolvedValue(undefined);
     let finishReRead: (() => void) | undefined;
     const onSettled = vi.fn(
@@ -37,7 +36,7 @@ describe('useShowDownloadPending (MYK9-2917)', () => {
           finishReRead = resolve;
         })
     );
-    const { result } = renderHook(() => useShowDownloadPending('show-1', onSettled));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
     await act(async () => {});
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(result.current).toBe(true);
@@ -46,27 +45,27 @@ describe('useShowDownloadPending (MYK9-2917)', () => {
     expect(result.current).toBe(false);
   });
 
-  it('settles on failure too', async () => {
+  it('stops on failure too, and still re-reads', async () => {
     syncAtShowData.mockRejectedValue(new Error('offline'));
-    const { result } = renderHook(() => useShowDownloadPending('show-1', vi.fn()));
+    const onSettled = vi.fn();
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
     await act(async () => {});
     expect(result.current).toBe(false);
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
-  it('does not bring the pending state back on remount or a later sync', async () => {
+  it('starts again on a fresh mount (the persisted proof, not this hook, remembers)', async () => {
     syncAtShowData.mockResolvedValue(undefined);
-    const first = renderHook(() => useShowDownloadPending('show-1', vi.fn()));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
     await act(async () => {});
     first.unmount();
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const second = renderHook(() => useShowDownloadPending('show-1', vi.fn()));
-    expect(second.result.current).toBe(false);
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    expect(second.result.current).toBe(true);
   });
 
-  it('tracks each show separately and is never pending without a show', () => {
-    syncAtShowData.mockReturnValue(new Promise(() => {}));
-    expect(renderHook(() => useShowDownloadPending(undefined, vi.fn())).result.current).toBe(false);
-    expect(renderHook(() => useShowDownloadPending('show-2', vi.fn())).result.current).toBe(true);
+  it('is never running without a show', () => {
+    expect(renderHook(() => useShowDownloadRunning(undefined, vi.fn())).result.current).toBe(false);
   });
 });

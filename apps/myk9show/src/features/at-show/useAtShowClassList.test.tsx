@@ -64,7 +64,6 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
-import { resetShowDownloadSettled } from './useShowDownloadPending';
 
 function makeClient(): QueryClient {
   return new QueryClient({
@@ -80,7 +79,6 @@ function wrapper(client: QueryClient) {
 
 describe('useAtShowClassList entry refresh', () => {
   beforeEach(() => {
-    resetShowDownloadSettled();
     vi.clearAllMocks();
     subscriptions.classes = null;
     subscriptions.trials = null;
@@ -126,7 +124,7 @@ describe('useAtShowClassList entry refresh', () => {
     expect(subscriptions.entryOptions).toEqual({ emitCurrent: false });
     // The picker re-reads the list once more after the show download settles (MYK9-2917);
     // let that finish so the baseline below is stable.
-    await waitFor(() => expect(result.current.showDownloadPending).toBe(false));
+    await waitFor(() => expect(result.current.showDownloadRunning).toBe(false));
     // Baselines, not absolute counts: the MYK9-637 show-scoped hydration reads
     // trials once of its own accord. What this test pins is that DELIVERING a
     // snapshot re-reads nothing, so measure the delta across that delivery.

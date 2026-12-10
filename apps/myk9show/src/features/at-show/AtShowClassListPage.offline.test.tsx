@@ -65,7 +65,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
   getPrimaryRole: () => null,
 }));
 
-import { resetShowDownloadSettled } from './useShowDownloadPending';
 import { AtShowClassListPage } from './AtShowClassListPage';
 import {
   replicatedClassesTable,
@@ -174,7 +173,6 @@ function renderPage(syncStatus: ReplicationSyncContextValue['status']) {
 
 describe('AtShowClassListPage offline truthfulness', () => {
   beforeEach(() => {
-    resetShowDownloadSettled();
     vi.clearAllMocks();
     window.localStorage.clear();
     authState.hasRole = () => false;
@@ -356,8 +354,8 @@ describe('AtShowClassListPage offline truthfulness', () => {
 
   it('still reports a genuinely empty show as empty when online and synced', async () => {
     // The guard must not swallow the real zero: online, sync succeeded, and the
-    // show truly has no classes.
-    seedColdDevice();
+    // show truly has no classes. A finished sync leaves the persisted proof (MYK9-2917).
+    seedHydratedEmptyShow();
 
     renderPage(syncedStatus);
 

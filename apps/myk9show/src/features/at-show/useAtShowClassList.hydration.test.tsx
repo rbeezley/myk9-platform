@@ -31,7 +31,6 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { useAtShowClassList } from './useAtShowClassList';
-import { resetShowDownloadSettled } from './useShowDownloadPending';
 import { signInReplicatedTable } from '@/test/utils/signedInReplication';
 
 const SHOW_ID = 'show-1';
@@ -110,7 +109,6 @@ async function completeSyncWithRows(): Promise<void> {
 describe('useAtShowClassList entry-count hydration (real replication)', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    resetShowDownloadSettled();
     await resetReplication();
     await seedStructure();
   });

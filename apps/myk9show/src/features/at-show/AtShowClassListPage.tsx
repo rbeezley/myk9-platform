@@ -57,11 +57,10 @@ import {
   sortYourRingCards,
 } from './atShowClassListFilter';
 
-/** The scopes the picker's own rows come from. */
-const CLASS_DATA_TABLES = ['shows', 'trials', 'classes'] as const;
 import { ClassListUpAndMenu } from './ClassListUpAndMenu';
 import { useRingsideListSnapshot } from './menu/useRingsideListSnapshot';
 import { selectNextUpForCard } from './atShowNextUpPreview';
+import { getClassDataProof } from './classDataProof';
 import { useIsFreshReadPending } from './useIsFreshReadPending';
 import { useMyAtShowJudgeAssignments } from './useMyAtShowJudgeAssignments';
 import { OfflineReadyBadge } from '@/features/offline-readiness/OfflineReadyBadge';
@@ -105,7 +104,7 @@ export const AtShowClassListPage: React.FC = () => {
     showLocation,
     clubId,
     isLoading,
-    showDownloadPending,
+    showDownloadRunning,
     error,
     classDataHydration,
     entryCountsAvailable,
@@ -309,29 +308,16 @@ export const AtShowClassListPage: React.FC = () => {
   const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
   const isClassDataStillSyncing =
     isFreshReadPending ||
-    (showDownloadPending && isOnline && !hasClasses) ||
     (groups.length === 0 &&
       areReplicationTablesPendingFirstSync(syncStatus, ['shows', 'trials', 'classes', 'entries']));
   const isCheckingOfflineEmptyScope = !isOnline && !hasClasses && classDataHydration === 'checking';
 
-  // An empty picker is only a statement about the SHOW when a read actually
-  // reached the device. There are TWO ways that cannot be proven:
-  //
-  //  - offline, persisted per-scope metadata does not prove that every remote
-  //    trial/class row is present. Process-local table status is deliberately
-  //    ignored because it resets to 'idle' on every cold boot.
-  //  - ONLINE, but the first sync errored -- venue wifi that associates but
-  //    does not carry. `areReplicationTablesPendingFirstSync` counts only
-  //    'idle'/'syncing', so 'error' reads as settled; and `getAll()` catches
-  //    every read failure and returns [] (ReplicatedTableQuery.ts:150-155), so
-  //    `error` is null as well. Without the first term the page asserts "this
-  //    show has no classes yet" -- the exact false claim this file exists to
-  //    prevent, left standing in the one quadrant a `!isOnline` guard excludes.
-  const classSyncFailed = CLASS_DATA_TABLES.some(
-    table => syncStatus.tablesStatus[table] === 'error'
-  );
-  const classDataNeverReachedDevice =
-    classSyncFailed || (!isOnline && classDataHydration !== 'hydrated');
+  const { classSyncFailed, classDataNeverReachedDevice, isAwaitingClassProof } = getClassDataProof({
+    tablesStatus: syncStatus.tablesStatus,
+    classDataHydration,
+    isOnline,
+    showDownloadRunning,
+  });
 
   if (isLoading || isClassDataStillSyncing || isCheckingOfflineEmptyScope || assignmentsLoading) {
     return (
@@ -386,6 +372,15 @@ export const AtShowClassListPage: React.FC = () => {
     );
   }
 
+  if (!hasClasses && isAwaitingClassProof) {
+    return (
+      <>
+        <div className={`ringside-root ${WIDE_COLUMN} px-4 pt-4`}>{readySlot}</div>
+        <AtShowClassListSkeleton />
+      </>
+    );
+  }
+
   if (!hasClasses) {
     return (
       <AtShowClassListEmptyScreen
@@ -393,7 +388,7 @@ export const AtShowClassListPage: React.FC = () => {
         clubId={clubId}
         readySlot={readySlot}
         neverReachedDevice={classDataNeverReachedDevice}
-        syncFailed={classSyncFailed}
+        syncFailed={classSyncFailed || isOnline}
         onRetry={refresh}
       />
     );

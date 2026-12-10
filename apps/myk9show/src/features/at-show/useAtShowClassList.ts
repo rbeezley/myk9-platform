@@ -21,7 +21,7 @@ import {
   refreshAtShowClassListEntries,
   type AtShowClassGroup,
 } from './atShowClassListAdapter';
-import { useShowDownloadPending } from './useShowDownloadPending';
+import { useShowDownloadRunning } from './useShowDownloadRunning';
 import type { AtShowNextUpPreview } from './atShowNextUpPreview';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
@@ -40,8 +40,8 @@ export interface UseAtShowClassListResult {
   /** Owning club, needed to match the show-desk route's club-scoped gate. */
   clubId: string | undefined;
   isLoading: boolean;
-  /** True until this show's FIRST show-specific download settles and the list is re-read (MYK9-2917); never again after. */
-  showDownloadPending: boolean;
+  /** True while the show-specific download this mount started runs, until the list and hydration proof are re-read (MYK9-2917). */
+  showDownloadRunning: boolean;
   error: Error | null;
   /**
    * False while this show's entry replica has never been read on this device.
@@ -107,7 +107,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  const showDownloadPending = useShowDownloadPending(showId, async () => {
+  const showDownloadRunning = useShowDownloadRunning(showId, async () => {
     // Re-ask whether the counts are knowable the moment the sync settles,
     // NOT only when a replication notify arrives. A sync that writes zero
     // rows never notifies, so a genuinely empty show would otherwise sit on
@@ -117,7 +117,10 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     });
     // Hold the picker's first-download wait until the class list has been re-read from the
     // replica; the table notification can land after the download itself settles.
-    await queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist', showId] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist', showId] }),
+      queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist-hydration', showId] }),
+    ]);
   });
 
   const groupsQuery = useQuery({
@@ -208,7 +211,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     // not group/render with the default ('') before the show metadata lands.
     entryCountsAvailable: hasAnyCountedEntries || entryCountsQuery.data === true,
     isLoading: groupsQuery.isLoading || showQuery.isLoading,
-    showDownloadPending,
+    showDownloadRunning,
     error: (groupsQuery.error as Error | null) ?? (showQuery.error as Error | null) ?? null,
     classDataHydration: !shouldCheckClassHydration
       ? 'not-needed'

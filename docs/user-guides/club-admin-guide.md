@@ -64,6 +64,7 @@ Your club profile holds the information that flows into every show your club hos
    - **Club Logo**, **Club Name** (as it appears on AKC paperwork), **Description** and **Brand Color** on **Basic Info**
    - **AKC club number**, **UKC club number** and **ASCA club number** on **Basic Info** (enter at least one; these need an internet connection)
    - **Email Address**, **Phone Number**, **Website**, **Street Address**, **City**, **State/Province**, **ZIP Code** and **Country** on **Contact**
+   - **Email Address**, **Phone Number**, **Street Address**, **City**, **State/Province** and **ZIP Code** are required, and so is **Country** (it starts as United States). **Website** is optional. If one required field is blank, the panel names it and nothing is saved.
 5. Update any field that is out of date → click **Save Changes**. If the club numbers cannot be saved, the panel tells you which part was saved and stays open so you can try again.
 
 **Withdrawal Refund Policy.** At the bottom of **Basic Info** is your club's default refund policy for withdrawn entries. Every show your club hosts uses it unless the show sets its own. Choose what the club keeps after a show's full-refund cutoff (a flat office fee or a percentage of the entry fee), enter the amount, and add notes if you like. Exhibitors see the policy before they pay. This block has its own **Save policy** button: **Save Changes** does not save it. Leave the amount blank and withdrawals after the cutoff go to manual review.
@@ -300,7 +301,7 @@ The person needs a myK9Show account first. To take access away, open their **⋮
 
 **Officers:**
 
-Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
+Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Club secretary, Treasurer or Board Member) and click **Assign Officer**. The title shows as a badge beside the person's name. To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 

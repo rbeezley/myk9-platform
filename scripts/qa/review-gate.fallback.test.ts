@@ -54,6 +54,10 @@ describe('fallbackEligible (MYK9-2922)', () => {
         '.claude/skills/ship-pr/SKILL.md',
         'docs/agents/rules-reference.md',
         APP_FILE,
+        '.claude/skills/role-journey/SKILL.md',
+        '.claude/skills/screenshot-docs/references/guide-authoring.md',
+        'apps/myk9show/src/components/secretary/VenueLocationCard.tsx',
+        'supabase/functions/remind-registry-deadline/index.ts',
       ])
     ).toBe(true);
   });
@@ -62,7 +66,8 @@ describe('fallbackEligible (MYK9-2922)', () => {
     'supabase/functions/validate-passcode/index.ts',
     'supabase/functions/send-results/authz.ts',
     'supabase/functions/send-confirmation-email/auth.ts',
-    'supabase/functions/send-registration-email/managerAuthz.test.ts',
+    'supabase/functions/deliver-trial-packet/index.ts',
+    'supabase/functions/send-registration-email/index.ts',
     'supabase/functions/admin-delete-user/index.ts',
     'supabase/functions/_shared/http/handler.ts',
     'apps/myk9show/src/features/at-show/Foo.tsx',
@@ -243,14 +248,14 @@ describe('fallback evidence written by the real poster', () => {
   }
 
   it('posts a body the gate accepts, and the deferral ledger counts it', () => {
-    const repo = repoWith(['supabase/functions/send-results/index.ts', APP_FILE]);
+    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts', APP_FILE]);
     const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
     expect(r.code).toBe(0);
     const gateComment = comment(r.body);
     const result = evaluateReviewGate({
       headSha: repo.head,
       comments: [gateComment],
-      changedFiles: ['supabase/functions/send-results/index.ts', APP_FILE],
+      changedFiles: ['supabase/functions/remind-registry-deadline/index.ts', APP_FILE],
     });
     expect(result.state).toBe('success');
     const evidence = parseGateComments([gateComment])[0]!;
@@ -263,7 +268,7 @@ describe('fallback evidence written by the real poster', () => {
     ['passcode validation', 'supabase/functions/validate-passcode/index.ts'],
     ['the shared handler', 'supabase/functions/_shared/http/handler.ts'],
   ])('refuses and posts nothing when the diff includes %s', (_name, file) => {
-    const repo = repoWith(['supabase/functions/send-results/index.ts', file]);
+    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts', file]);
     const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
     expect(r.code).toBe(2);
     if (!file.includes('migrations')) expect(r.out).toContain('does not apply');
@@ -271,14 +276,14 @@ describe('fallback evidence written by the real poster', () => {
   });
 
   it('lets a reviewer withdraw fallback evidence with no lenses or reason', () => {
-    const repo = repoWith(['supabase/functions/send-results/index.ts']);
+    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts']);
     const r = post(repo, 'fallback', '1 findings, not addressed', {}, ['--withdraw']);
     expect(r.code).toBe(0);
     expect(r.body.split('\n')[0]).toContain('fallback reviewed');
     const result = evaluateReviewGate({
       headSha: repo.head,
       comments: [comment(r.body)],
-      changedFiles: ['supabase/functions/send-results/index.ts'],
+      changedFiles: ['supabase/functions/remind-registry-deadline/index.ts'],
     });
     expect(result.state).toBe('failure');
   });

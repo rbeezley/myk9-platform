@@ -40,7 +40,7 @@ This is the canonical loop: implement → simplify → harden (unless agy review
 
 ## 4. Which review, when
 
-> **Until the owner switches the gate to agy (MYK9-2392): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is unavailable, treat it as an unavailable reviewer (`ship-pr` Step 4: wait, or an owner override the maintainer authorizes), not as agy being down. Delete this note when MYK9-2392 switches the gate.
+> **Until the owner switches the gate to agy (MYK9-2392): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is genuinely unavailable, follow the one outage order: try agy; if agy is also unavailable, a `fallback` review when the diff is eligible (below); otherwise wait or an owner override the maintainer authorizes. Delete this note when MYK9-2392 switches the gate.
 
 | Situation                                                        | Use                                                                                                                                                                       |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,9 +106,8 @@ addressed`) plus `FALLBACK_REASON_TEXT="Codex unavailable — <why>; agy
 unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review,
   which the weekly deferred-review ledger tracks like an override. It is accepted
   only when EVERY changed file passes `fallbackEligible` (`review-tier.ts`): skill,
-  command and rules-reference markdown, Playwright configs, a named list of
-  everyday edge functions (emails, push triggers, reminders, the support assistant,
-  calendar feed, trial packets), and other files that match no guardrail pattern.
+  command and rules-reference markdown, Playwright configs, a short named list of everyday edge functions
+  (support assistant, calendar feed, push triggers, reminders), and other files that match no guardrail pattern.
   Never eligible: migrations, ringside and check-in surfaces
   (`scripts/qa/phone-walk.ts`), money, auth/RBAC, passcode and account-admin edge
   functions and the shared handler, rls/grants/policies, `packages/replication`,

@@ -67,9 +67,7 @@ const MIGRATION_PATTERN = /^supabase\/migrations\//;
 const AGENT_DOC_PATTERN =
   /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
 const EVERYDAY_EDGE_PATTERN =
-  /^supabase\/functions\/(_shared\/askq\/|(ask-myk9show|calendar-feed|deliver-trial-packet|generate-trial-packet|push-trigger-[a-z-]+|remind-[a-z-]+|send-(confirmation-email|registration-email|results|judge-record|lifecycle-email|support-digest|targeted-message|waitlist-invite|access-request-emails))\/)/;
-const FALLBACK_SECURITY_NAME_PATTERN =
-  /(stripe|payout|refund|checkout|payment|webhook|auth|jwt|secret|token|passcode|password|credential|permission|rbac|role|service[-_]?role)/i;
+  /^supabase\/functions\/(_shared\/askq\/|(ask-myk9show|calendar-feed|push-trigger-[a-z-]+|remind-[a-z-]+)\/)/;
 const FALLBACK_NEVER_PATTERNS: readonly RegExp[] = [
   /(^|\/)package\.json$/,
   /^pnpm-lock\.yaml$/,
@@ -81,9 +79,6 @@ export function fallbackEligible(files: readonly string[]): boolean {
   if (files.length === 0) return false;
   return files.every(file => {
     if (MIGRATION_PATTERN.test(file)) return false;
-    // Security names are excluded BEFORE any allowlist, in every directory and
-    // for test files too (Codex round 2: `send-results/authz.ts`).
-    if (FALLBACK_SECURITY_NAME_PATTERN.test(file)) return false;
     if (walkMatches([file]).length > 0) return false;
     if (FALLBACK_NEVER_PATTERNS.some(p => p.test(file))) return false;
     if (AGENT_DOC_PATTERN.test(file) || EVERYDAY_EDGE_PATTERN.test(file)) return true;

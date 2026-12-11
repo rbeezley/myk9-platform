@@ -7,7 +7,8 @@ import '@/test/utils/pageRenderWait';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
+import { createTestQueryClient, fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
+import type { QueryClient } from '@tanstack/react-query';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 import type { UserWithRoles } from '@/types/auth-types';
@@ -66,7 +67,6 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 import { AtShowClassListPage } from './AtShowClassListPage';
-import { resetSettledShowDownloads } from './useShowDownloadRunning';
 import {
   replicatedClassesTable,
   replicatedEntriesTable,
@@ -100,7 +100,6 @@ const midPassStatus: ReplicationSyncContextValue['status'] = {
 describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetSettledShowDownloads();
     showDownload.sync.mockResolvedValue(undefined);
     window.localStorage.clear();
     authState.hasRole = () => false;
@@ -146,7 +145,7 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
     expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
   });
 
-  const renderIdlePicker = () =>
+  const renderIdlePicker = (queryClient?: QueryClient) =>
     render(
       <ReplicationSyncTestProvider
         value={{
@@ -159,7 +158,7 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
           <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
         </Routes>
       </ReplicationSyncTestProvider>,
-      { initialRoute: '/at-show/show-1' }
+      { initialRoute: '/at-show/show-1', ...(queryClient && { queryClient }) }
     );
 
   const proveEmptyShow = () => {
@@ -222,14 +221,15 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
     showDownload.sync.mockRejectedValue(new Error('offline'));
     vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
 
-    const first = renderIdlePicker();
+    const sessionClient = createTestQueryClient();
+    const first = renderIdlePicker(sessionClient);
     expect(
       await screen.findByText(/classes could not be loaded onto this device/)
     ).toBeInTheDocument();
     first.unmount();
 
     showDownload.sync.mockReturnValue(new Promise<void>(() => {}));
-    renderIdlePicker();
+    renderIdlePicker(sessionClient);
 
     expect(
       await screen.findByText(/classes could not be loaded onto this device/)

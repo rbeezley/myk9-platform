@@ -1,16 +1,27 @@
 import { act, renderHook } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const syncAtShowData = vi.hoisted(() => vi.fn());
 vi.mock('./atShowDataAdapter', () => ({ syncAtShowData }));
 
-import { resetSettledShowDownloads, useShowDownloadRunning } from './useShowDownloadRunning';
+import { useShowDownloadRunning } from './useShowDownloadRunning';
+
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+const strictWrapper = ({ children }: { children: ReactNode }) => (
+  <StrictMode>
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  </StrictMode>
+);
 
 describe('useShowDownloadRunning (MYK9-2917)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetSettledShowDownloads();
+    client = new QueryClient();
   });
 
   it('runs until the download settles, then stops', async () => {
@@ -21,7 +32,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
       })
     );
     const onSettled = vi.fn();
-    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled), { wrapper });
     expect(result.current.running).toBe(true);
 
     await act(async () => release?.());
@@ -38,7 +49,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
           finishReRead = resolve;
         })
     );
-    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled), { wrapper });
     await act(async () => {});
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(result.current.running).toBe(true);
@@ -50,7 +61,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
   it('stops on failure too, and still re-reads', async () => {
     syncAtShowData.mockRejectedValue(new Error('offline'));
     const onSettled = vi.fn();
-    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled), { wrapper });
     await act(async () => {});
     expect(result.current.running).toBe(false);
     expect(onSettled).toHaveBeenCalledTimes(1);
@@ -58,7 +69,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
 
   it('rerun downloads again and reports running until it settles', async () => {
     syncAtShowData.mockResolvedValue(undefined);
-    const { result } = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     await act(async () => {});
     expect(result.current.running).toBe(false);
 
@@ -78,14 +89,14 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
 
   it('re-downloads on a revisit but does not block on it (MYK9-2940)', async () => {
     syncAtShowData.mockResolvedValue(undefined);
-    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     expect(first.result.current.running).toBe(true);
     await act(async () => {});
     expect(first.result.current.running).toBe(false);
     first.unmount();
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     await act(async () => {});
     expect(syncAtShowData).toHaveBeenCalledTimes(2);
     expect(second.result.current.running).toBe(false);
@@ -93,20 +104,20 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
 
   it('still blocks a revisit when the first attempt never finished', async () => {
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     first.unmount();
-    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     expect(second.result.current.running).toBe(true);
   });
 
   it('blocks again on an explicit Try again after a settled visit', async () => {
     syncAtShowData.mockRejectedValue(new Error('offline'));
-    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     await act(async () => {});
     first.unmount();
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     expect(second.result.current.running).toBe(false);
     await act(async () => second.result.current.rerun());
     expect(second.result.current.running).toBe(true);
@@ -116,6 +127,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     syncAtShowData.mockResolvedValueOnce(undefined);
     const onSettled = vi.fn();
     const { result, rerender } = renderHook(({ id }) => useShowDownloadRunning(id, onSettled), {
+      wrapper,
       initialProps: { id: 'show-1' },
     });
     await act(async () => {});
@@ -141,12 +153,12 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
         release = resolve;
       })
     );
-    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     first.unmount();
     await act(async () => release?.());
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()), { wrapper });
     expect(second.result.current.running).toBe(true);
   });
 
@@ -160,7 +172,7 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
         })
     );
     const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled), {
-      wrapper: StrictMode,
+      wrapper: strictWrapper,
     });
     await act(async () => {});
     expect(result.current.running).toBe(true);
@@ -170,7 +182,8 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
 
   it('is never running without a show', () => {
     expect(
-      renderHook(() => useShowDownloadRunning(undefined, vi.fn())).result.current.running
+      renderHook(() => useShowDownloadRunning(undefined, vi.fn()), { wrapper }).result.current
+        .running
     ).toBe(false);
   });
 });

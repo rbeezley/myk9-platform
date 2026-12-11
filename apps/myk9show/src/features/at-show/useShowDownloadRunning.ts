@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { syncAtShowData } from './atShowDataAdapter';
 
 export interface ShowDownloadRunning {
@@ -13,15 +14,21 @@ export interface ShowDownloadRunning {
 }
 
 /**
- * Shows whose show-specific download has finished (success or failure) at least once this session.
+ * Shows whose show-specific download has finished (success or failure) at least once this session,
+ * kept per QueryClient: the client lives exactly as long as the app session, and a test that builds
+ * a fresh client starts a fresh session, so no state leaks between shuffled tests (MYK9-2940).
  * Whether the show's classes are on the device is still answered by the persisted hydration proof;
- * this only says whether the picker must wait behind a skeleton for a first attempt (MYK9-2940).
+ * this only says whether the picker must wait behind a skeleton for a first attempt.
  */
-const settledShowIds = new Set<string>();
+const settledShowsByClient = new WeakMap<QueryClient, Set<string>>();
 
-/** Test seam: forget which shows have settled, as a fresh app session would. */
-export function resetSettledShowDownloads(): void {
-  settledShowIds.clear();
+function settledShowsOf(client: QueryClient): Set<string> {
+  let settled = settledShowsByClient.get(client);
+  if (!settled) {
+    settled = new Set();
+    settledShowsByClient.set(client, settled);
+  }
+  return settled;
 }
 
 /**
@@ -39,6 +46,7 @@ export function useShowDownloadRunning(
   showId: string | undefined,
   onSettled: () => void | Promise<unknown>
 ): ShowDownloadRunning {
+  const settledShowIds = settledShowsOf(useQueryClient());
   const [, setSettledTick] = useState(0);
   const [rerunShowId, setRerunShowId] = useState<string | undefined>();
   const onSettledRef = useRef(onSettled);
@@ -55,10 +63,12 @@ export function useShowDownloadRunning(
         .catch(() => {})
         .then(() => {
           if (isCancelled() || showIdRef.current !== id) return 'skipped' as const;
-          return Promise.resolve(onSettledRef.current()).then(
-            () => 'settled' as const,
-            () => 'settled' as const
-          );
+          return Promise.resolve()
+            .then(() => onSettledRef.current())
+            .then(
+              () => 'settled' as const,
+              () => 'settled' as const
+            );
         })
         .then(outcome => {
           // Only a run whose re-reads finished may end the first-attempt wait: a skipped run (a
@@ -68,7 +78,7 @@ export function useShowDownloadRunning(
           if (isCancelled()) return;
           setSettledTick(tick => tick + 1);
         }),
-    []
+    [settledShowIds]
   );
 
   useEffect(() => {

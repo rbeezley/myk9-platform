@@ -113,8 +113,8 @@ export const features = {
   // Past shows are not downloaded on a device's first sync (MYK9-2913). With this on, the
   // unscoped trials and classes passes leave out completed shows (fetch, server count and local
   // scope together); a completed show is loaded when it is opened. Off: every show downloads,
-  // as before. Stays off until the open-a-show loader and its offline notice ship.
-  replicationSkipPastShows: false,
+  // as before. (MYK9-2933: on; the loader and its offline notice shipped in MYK9-2913.)
+  replicationSkipPastShows: true,
 
   // Entries delta probe (MYK9-1369). Before an incremental entries pull, one
   // `entry_results_changed_since(show_id, since)` RPC asks whether anything the

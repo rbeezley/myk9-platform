@@ -759,10 +759,47 @@ describe('post-review-gate.sh', () => {
         const gh = stubGh();
         const r = run(['1', reviewer, 'abc1234', 'def5678', 'no findings', '/dev/null'], gh.bin);
         expect(r.code).toBe(2);
-        expect(r.out).toMatch(/reviewer must be codex, claude, agy, adversarial, none or owner/);
+        expect(r.out).toMatch(
+          /reviewer must be codex, claude, agy, adversarial, fallback, none or owner/
+        );
         expect(() => readFileSync(gh.calls, 'utf8')).toThrow();
       }
     );
+
+    // MYK9-2922: the fallback reviewer needs its reason, a deferred re-review and
+    // lenses before anything else, and refuses a diff it cannot read here.
+    describe('fallback reviewer', () => {
+      const args = [
+        '1',
+        'fallback',
+        'abc1234',
+        'def5678',
+        '2 lenses, all findings addressed',
+        '/dev/null',
+      ];
+      const good = {
+        REVIEW_LENSES: 'correctness\nsecurity',
+        FALLBACK_REASON_TEXT: 'Codex unavailable — usage limit; agy unavailable — quota',
+        DEFERRED_REVIEW: 'MYK9-2922',
+      };
+
+      it.each([
+        ['no lenses', { ...good, REVIEW_LENSES: '' }],
+        ['no reason', { ...good, FALLBACK_REASON_TEXT: '' }],
+        ['no deferred re-review', { ...good, DEFERRED_REVIEW: '' }],
+        [
+          'a reason that names only Codex',
+          { ...good, FALLBACK_REASON_TEXT: 'Codex unavailable — usage limit' },
+        ],
+        ['a lowercase issue id', { ...good, DEFERRED_REVIEW: 'myk9-1' }],
+      ])('refuses %s', (_name, env) => {
+        expect(dryRun(args, env)).toBe(2);
+      });
+
+      it('refuses when the diff cannot be read, so the path check cannot run', () => {
+        expect(dryRun(args, good)).toBe(2);
+      });
+    });
 
     it('refuses the owner tier without a deferred re-review', () => {
       expect(

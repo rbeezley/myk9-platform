@@ -1,4 +1,7 @@
-import type { PastShowLoadState } from '@/services/replication/pastShowLoader';
+import {
+  requestPastShowRetry,
+  type PastShowLoadState,
+} from '@/services/replication/pastShowLoader';
 
 /**
  * MYK9-2913: a completed show is loaded when opened. Offline with nothing cached, say so plainly
@@ -13,7 +16,12 @@ export function PastShowNotDownloadedNotice({ state }: { state: PastShowLoadStat
     >
       {state === 'not-downloaded'
         ? 'This show is finished, so it is not saved on this device. Connect to the internet to load its classes and results.'
-        : 'This finished show did not load. We will try again when you open it or when you are back online.'}
+        : 'This finished show did not load. We will try again when you are back online.'}
+      {state === 'failed' && (
+        <button type="button" className="ml-2 font-medium underline" onClick={requestPastShowRetry}>
+          Try again
+        </button>
+      )}
     </div>
   );
 }

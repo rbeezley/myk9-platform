@@ -115,54 +115,67 @@ will show **stripe.com**. That is expected.
 
 ### Step 3. Answer Stripe's questions
 
-Stripe asks its questions over several screens. Stripe updates the wording of its screens from
-time to time, so yours may read a little differently, but the questions are the same. Here they
-are in the order Stripe usually asks, with what to answer.
+myK9Show has already told Stripe what kind of account this is, so Stripe skips the "type of
+business" and "industry" questions and fills in your club's name and a description for you. You
+can still edit anything it filled in. Stripe updates the wording of its
+screens from time to time, so yours may read a little differently, but the questions are the same.
 
-**Your email and mobile number.** Enter them. Stripe texts a six-digit code to your phone. Type it
-in.
+How many screens you see depends on your answer in Step 2. Both paths end on the same review page.
 
-**Type of business.** Choose **Nonprofit organization**.
+**If you answered "Yes, the club has an EIN" (five screens, then review)**
 
-- If Stripe then asks for the structure, choose **Unincorporated non-profit** if your club is an
-  association that has never filed incorporation papers with your state, or
-  **Incorporated non-profit** if it has. If you are not sure, your club's secretary or the IRS
-  letter will tell you. Either choice works for being paid.
+1. **Your mobile number**, then the **six-digit code** Stripe texts you. These are two screens.
+2. **Tell us about your business.**
+   - **Legal business name** is filled in from your club's name. Change it to the club's name
+     exactly as the IRS has it. **Business name (Doing Business As)** is also filled in and can be
+     different.
+   - **Employer Identification Number (EIN):** the nine digits. Stripe leaves this empty.
+   - **Business address** and **phone number:** the club's mailing address and a club phone, or
+     yours. Stripe leaves these empty.
+   - **Product description** is filled in: "Dog club that holds scent work trials. Entry fees are
+     collected through myK9Show." You can leave it as it is. Stripe does not ask for a website.
 
-**About the club.** Stripe asks for:
+   ![The top of Stripe's business details screen, with the legal name and business name filled in and the EIN box below them](../screenshots/stripe-treasurer/step3-business-details.jpg)
 
-- **Legal business name:** the club's name exactly as the IRS has it.
-- **Employer Identification Number (EIN):** the nine digits.
-- **Business address** and **phone number:** the club's mailing address and a club phone, or yours.
-- **Industry:** choose the closest match. "Membership organizations" or "Charities and social
-  service organizations" are both fine.
-- **Website or description:** enter your club's website. If the club has none, choose the option to
-  describe the business instead and type: _Dog club that holds scent work trials. Entry fees are
-  collected through myK9Show._
+3. **Verify your personal details.** Stripe calls you the "representative". Enter your legal name
+   as on your driver's license, your job title (**Treasurer**, or your actual office), your date of
+   birth, your home address, your phone number, and the last four digits of your Social Security
+   number. Your email is filled in from your myK9Show account.
 
-**About you.** Stripe calls you the "representative". Enter:
+   ![Stripe's personal details screen with the representative's name, email, job title and date of birth](../screenshots/stripe-treasurer/step3-personal-details-with-ein.jpg)
 
-- your legal name, as on your driver's license
-- your job title: **Treasurer** (or your actual office in the club)
-- your date of birth
-- your home address
-- your phone number
-- the last four digits of your Social Security number
+4. **Where the money should go** (see below).
 
-If Stripe asks whether you own 25% or more of the business, the answer for a club is **No**. If it
-asks you to confirm that you have significant responsibility for managing the organization, the
-answer is **Yes**: that is what a treasurer is.
+**If you answered "No, the club doesn't have one" (four screens, then review)**
 
-**Where the money should go.** This is the club's bank account.
+Stripe sets the account up in your own name as an individual or sole proprietor, so it does not ask
+about the business at all.
 
-- Stripe may offer to connect to your bank by signing in to it. You can do that, or choose
-  **Enter bank details manually**, which is simpler with a check in front of you.
+1. **Your mobile number**, then the six-digit code (two screens).
+2. **Verify your personal details.** The same questions as above, without the job title.
+
+   ![Stripe's personal details screen for an account without an EIN](../screenshots/stripe-treasurer/step3-personal-details-no-ein.jpg)
+
+3. **Where the money should go** (see below).
+
+**Where the money should go.** Stripe lists banks you can sign in to.
+
+- You can connect by signing in to your bank, or choose the option to enter the account numbers
+  yourself, which is simpler with a check in front of you.
 - Type the **routing number** (nine digits, bottom left of the check) and the **account number**
-  (to the right of it).
+  (to the right of it), and type the account number a second time to confirm it.
 - Use the club's checking account.
+- Stripe may then offer to save the account with Link, its one-click sign-in service. You do not
+  need it. Choose **Finish without saving**.
 
-**Review.** Stripe shows everything you entered. Read the club's name, EIN and bank account
-numbers once more, then choose **Agree and submit**.
+**Review.** Stripe shows everything you entered, with an **Edit** button on each section. Read the
+club's name, EIN and bank account numbers once more, then choose **Agree and submit**. If Stripe
+asks "Submit before verification is complete?", choose **Submit**. Stripe is still checking your
+details and will email you if it needs anything more.
+
+If a section on the review page says **Incomplete**, choose its **Edit** button and fill in what is
+missing (a phone number or the last four digits of your Social Security number are the usual ones).
+You cannot submit until every section is complete.
 
 ### Step 4. Come back to myK9Show
 

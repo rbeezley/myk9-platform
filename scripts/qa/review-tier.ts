@@ -29,12 +29,14 @@ export const MIGRATION_LENS = 'migration-auditor';
  * neutering the hook went green on two self-typed lens names (fallback review
  * of #2243, M1). When adding a guard, floor its ENTRYPOINT too.
  */
+const PLAYWRIGHT_CONFIG_PATTERN = /(^|\/)playwright[^/]*\.config\.ts$/;
+
 export const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   /^\.github\//,
   /^\.(claude|codex|agents)\//,
   /^\.githooks\//,
   /^scripts\/qa\//,
-  /(^|\/)playwright[^/]*\.config\.ts$/,
+  PLAYWRIGHT_CONFIG_PATTERN,
   /^(CLAUDE|AGENTS)\.md$/,
   /^docs\/agents\/(shared-rules|rules-reference)\.md$/,
   /(^|\/)supabase\/functions\//,
@@ -45,6 +47,35 @@ export const INDEPENDENT_PATTERNS: readonly RegExp[] = [
 ];
 
 const MIGRATION_PATTERN = /^supabase\/migrations\//;
+
+/**
+ * MYK9-2922: the `independent` floor can be met by a same-harness Claude review
+ * (reviewer token `fallback`) when Codex AND agy have both failed, but ONLY when
+ * EVERY changed file is on this short positive list: skill and command markdown,
+ * the rules reference, and Playwright configs (except the ringside walk's own).
+ * Nothing is inferred from names or directories, because path rules cannot tell
+ * authorization code from the rest (Codex rounds 1-4 of PR 5098 swung between
+ * too broad and too narrow). Edge functions, app code, migrations and every
+ * guardrail script keep Codex, agy or an owner override; ordinary app code
+ * already passes on the `adversarial` tier.
+ */
+const AGENT_DOC_PATTERN =
+  /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
+/** Scoped instruction files (a skill's own AGENTS.md or CLAUDE.md) are guardrails. */
+const INSTRUCTION_FILE_PATTERN = /(^|\/)(CLAUDE|AGENTS)(\.override)?\.md$/;
+/** Real Playwright configs only: the repo root or an app root, never a nested look-alike. */
+const FALLBACK_PLAYWRIGHT_CONFIG_PATTERN = /^(apps\/[^/]+\/)?playwright[^/]*\.config\.ts$/;
+
+/** True when every changed file may be reviewed by the Claude fallback. */
+export function fallbackEligible(files: readonly string[]): boolean {
+  if (files.length === 0) return false;
+  return files.every(
+    file =>
+      walkMatches([file]).length === 0 &&
+      !INSTRUCTION_FILE_PATTERN.test(file) &&
+      (AGENT_DOC_PATTERN.test(file) || FALLBACK_PLAYWRIGHT_CONFIG_PATTERN.test(file))
+  );
+}
 
 /**
  * True when ANY changed file is a migration. Deliberately NOT derived from
@@ -244,6 +275,7 @@ export function meetsFloor(supplied: Tier, floor: Tier): boolean {
 }
 
 import { execFileSync } from 'node:child_process';
+import { walkMatches } from './phone-walk.ts';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { collectAssertionChanges, formatPreview } from './assertion-diff.ts';
@@ -323,6 +355,10 @@ function labelArgs(argv: readonly string[]): string[] {
 function runFilesStdin(argv: readonly string[]): void {
   const raw = readFileSync(0, 'utf8');
   const files = raw.split('\n').filter(Boolean);
+  if (argv.includes('--fallback-eligible')) {
+    console.log(fallbackEligible(files) ? 'yes' : 'no');
+    return;
+  }
   // An empty list is not "no risk": it is "we could not tell". Match
   // review-gate.ts's resolveFloor, which pins an empty list to independent.
   // post-review-gate.sh passes the SHAs it checks the diff over, so the claimed

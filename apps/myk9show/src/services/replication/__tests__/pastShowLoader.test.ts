@@ -43,7 +43,11 @@ vi.mock('@/features/offline-readiness/showStructureScopes', () => ({
   }),
 }));
 
-import { ensureShowLoaded, resetPastShowLoaderForTests } from '../pastShowLoader';
+import {
+  ensureShowLoaded,
+  PAST_SHOW_LOAD_DEADLINE_MS,
+  resetPastShowLoaderForTests,
+} from '../pastShowLoader';
 
 describe('ensureShowLoaded', () => {
   beforeEach(() => {
@@ -116,5 +120,22 @@ describe('ensureShowLoaded', () => {
     expect(late).toHaveBeenCalledTimes(1);
     release();
     await expect(Promise.all([running, joined])).resolves.toEqual(['loaded', 'loaded']);
+  });
+
+  it('a stalled download ends as failed at its deadline, and the next ask starts a fresh run', async () => {
+    vi.useFakeTimers();
+    try {
+      world.hold = new Promise<void>(() => undefined);
+      const first = ensureShowLoaded('show-stalled', true);
+      await vi.advanceTimersByTimeAsync(PAST_SHOW_LOAD_DEADLINE_MS);
+      expect(await first).toBe('failed');
+
+      world.hold = null;
+      world.calls = [];
+      expect(await ensureShowLoaded('show-stalled', true)).toBe('loaded');
+      expect(world.calls[0]).toBe('trials:show-stalled');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

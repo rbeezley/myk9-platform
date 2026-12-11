@@ -103,11 +103,21 @@ export function syncAtShowData(showId: string, options?: { forceFullSync?: boole
   const onOffline = () => run.abort();
   window.addEventListener('offline', onOffline);
   // Not an abort-worded error: callers must see a failed sync, not a cancellation.
-  const deadline = setTimeout(
-    () => run.abort(new Error('The show data download timed out.')),
-    AT_SHOW_SYNC_DEADLINE_MS
-  );
+  // MYK9-2933: the budget is for this run's own download, so a run queued behind another one
+  // starts its timer when the one ahead settles, not while it waits.
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let finished = false;
+  const startDeadline = () => {
+    if (finished) return;
+    deadline = setTimeout(
+      () => run.abort(new Error('The show data download timed out.')),
+      AT_SHOW_SYNC_DEADLINE_MS
+    );
+  };
+  if (existing) void existing.then(startDeadline, startDeadline);
+  else startDeadline();
   const forget = () => {
+    finished = true;
     clearTimeout(deadline);
     window.removeEventListener('offline', onOffline);
     if (atShowSyncsInFlight.get(showId)?.operation === operation) {

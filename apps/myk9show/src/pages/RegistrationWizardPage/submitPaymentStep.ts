@@ -52,6 +52,8 @@ import type {
 } from '@/store/cartStore';
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
+import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
+import type { StaffCardRequest } from './staffCardHandoff';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
 import { targetsForTables } from '@/providers/showScopeTargets';
@@ -138,6 +140,8 @@ export interface SubmitPaymentStepContext {
   deskFormHeldBeforeSubmit?: boolean | undefined;
   /** MYK9-2149: what a form that held money still owes after this submission. */
   setDeskFormOutcome?: ((value: DeskFormOutcome | null) => void) | undefined;
+  /** MYK9-2931: hands a staff card entry to the receipt's card panel (null for anything else). */
+  setStaffCardRequest?: ((value: StaffCardRequest | null) => void) | undefined;
   markStepComplete: (stepIndex: number) => void;
   setCurrentStep: (updater: (prev: number) => number) => void;
   updateShowRegistration: (
@@ -226,7 +230,9 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
   if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
-  if (ctx.paymentMethod === 'credit_card') return 'cardCheckout';
+  if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') {
+    return 'cardCheckout';
+  }
   return ctx.currentWorkflowMode === 'exhibitor' ? 'exhibitorSubmit' : 'organizerSubmit';
 }
 
@@ -263,19 +269,22 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
-    if (ctx.paymentMethod === 'credit_card' || waitlistJoin) {
-      // Card checkout is exhibitor-self-service only. Stripe-hosted checkout
-      // runs under the logged-in user's account and stripe-checkout 403s any
-      // cart that user doesn't own, so an organizer paying on behalf of an
-      // exhibitor can't go through card checkout — and exhibitorProfileId here
-      // is the ORGANIZER's profile, not the selected dogs' owner. The UI hides
-      // the card option for these modes; this guards loaded drafts and any
-      // other path that bypasses it. Caught below → toast + flag reset.
-      if (ctx.currentWorkflowMode !== 'exhibitor') {
-        throw new PlainEntryError(
-          'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
-        );
-      }
+    // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved
+    // entries (the confirmation step opens it), never through the cart: Stripe cart checkout
+    // runs under the logged-in user, and exhibitorProfileId here is the ORGANIZER's profile.
+    if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor') {
+      assertStaffCardSubmittable({
+        isLateEntryMode: ctx.isLateEntryMode,
+        classEntryCount: selectionsOfSelectedDogs(ctx).reduce(
+          (sum, s) => sum + s.selectedClasses.length,
+          0
+        ),
+      });
+    }
+    if (
+      (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') ||
+      waitlistJoin
+    ) {
       const classSelections = selectionsOfSelectedDogs(ctx);
       const handoff = await submitRegistrationCartCheckout({
         showId: ctx.showId,
@@ -376,8 +385,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       },
     });
     if (submissionResult.aborted) return false;
+    const staffCard =
+      ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor';
     const emailEntryIds = submittedEntryIdsToEmail(submissionResult);
-    if (emailEntryIds.length > 0) {
+    // MYK9-2931: a staff card entry is not "received" until the card is charged; Stripe's page
+    // emails the receipt to the address the secretary types there.
+    if (emailEntryIds.length > 0 && !staffCard) {
       void sendSubmittedEntryEmail(
         submissionResult.dbRegistrationId,
         emailEntryIds,
@@ -412,6 +425,16 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     await ctx.cart.clearCart();
     ctx.triggerSync();
+    // MYK9-2931: the receipt's card panel takes the card for exactly these entries, at once.
+    ctx.setStaffCardRequest?.(
+      staffCard && ctx.ownerResolution.ok
+        ? {
+            formId: submissionResult.dbRegistrationId,
+            ownerId: ctx.ownerResolution.ownerId,
+            created: submissionResult.createdEntryOutcomes ?? [],
+          }
+        : null
+    );
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
     return false;

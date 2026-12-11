@@ -5,9 +5,15 @@ import { queryKeys } from '@/lib/queryClient';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication/pastShowLoader';
+import {
+  ensureShowLoaded,
+  PAST_SHOW_RETRY_EVENT,
+  type PastShowLoadState,
+} from '@/services/replication/pastShowLoader';
 
 /** A cold start asks again while the show row is still arriving. */
+/** Pages wait on the show row for this many retries (about 8 s) before showing what they have. */
+const HOLD_LOADING_RETRIES = 2;
 const PENDING_RETRY_MS = [2000, 6000, ...Array.from({ length: 40 }, () => 15000)];
 
 /**
@@ -22,7 +28,7 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
   const [state, setState] = useState<{ showId: string; value: PastShowLoadState } | null>(null);
 
   useEffect(() => {
-    if (!showId || !isAccount) return undefined;
+    if (!showId || !isAccount || !features.replicationSkipPastShows) return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pendingRetries = 0;
@@ -42,6 +48,9 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
           if (cancelled) return;
           if (value === 'pending') {
             const delay = PENDING_RETRY_MS[pendingRetries++];
+            // Hold pages in loading only briefly: a show id with no row (deleted, never shared)
+            // must reach its own not-found state, while the retries carry on in the background.
+            if (pendingRetries > HOLD_LOADING_RETRIES) setState({ showId, value: 'ready' });
             if (delay !== undefined) {
               if (timer) clearTimeout(timer);
               timer = setTimeout(attempt, delay);
@@ -66,10 +75,12 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
     run();
     // Coming back online retries a show that was not downloaded.
     window.addEventListener('online', run);
+    window.addEventListener(PAST_SHOW_RETRY_EVENT, run);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       window.removeEventListener('online', run);
+      window.removeEventListener(PAST_SHOW_RETRY_EVENT, run);
     };
   }, [showId, isAccount, queryClient]);
 

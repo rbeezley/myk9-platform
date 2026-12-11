@@ -36,8 +36,16 @@ export interface PaymentMethodResolution {
   cardCheckoutAvailable: boolean;
   /** The club's Stripe readiness is still in flight; a card pick may yet stand. */
   accountCheckPending: boolean;
-  /** Why card is not on offer, or undefined when it is (or the user is staff). */
+  /** Why card is not on offer (read only when it is not). */
   cardCheckoutUnavailableReason: string | undefined;
+  /**
+   * MYK9-2931: the staff wizard may take a card for this entry: the club takes cards, this person
+   * may use the desk actions on this show, and the entry is not the show-desk late entry (saved on
+   * this device first). The ONE answer the picker, a restored draft and Submit all read.
+   */
+  staffCardAvailable: boolean;
+  /** Why the staff wizard does not offer card (read only when it does not). */
+  staffCardUnavailableReason: string | undefined;
   /** Staff entering on an exhibitor's behalf. Also gates the entry agreement. */
   isOnBehalf: boolean;
   /**
@@ -81,21 +89,40 @@ export interface PaymentMethodResolutionOptions {
   staffWorkflow: boolean;
   /** MYK9-1931: a selected payable class has no entry fee set. */
   noEntryFeeSet?: boolean | undefined;
+  /** MYK9-2931: the show-desk late entry, saved on this device first; it takes no card. */
+  offlineFirst?: boolean | undefined;
+  /**
+   * MYK9-2931: a confirmed read says the owner's entry form already holds money. The card page
+   * charges full entry fees, so the rest is taken from the entry form instead.
+   */
+  formHoldsMoney?: boolean | undefined;
 }
+
+export const STAFF_CARD_OFFLINE_REASON =
+  'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.';
+export const STAFF_CARD_FORM_HOLDS_MONEY_REASON =
+  'This entry form already holds money. Save the entry as not paid yet, then take anything still owed from the entry form.';
+export const STAFF_CARD_NOT_PERMITTED_REASON =
+  "Only the show's secretary can take a card for someone else's entry.";
 
 export function usePaymentMethodResolution(
   showId: string | undefined,
   paymentMethod: PaymentMethod | '',
-  { staffWorkflow, noEntryFeeSet = false }: PaymentMethodResolutionOptions
+  {
+    staffWorkflow,
+    noEntryFeeSet = false,
+    offlineFirst = false,
+    formHoldsMoney = false,
+  }: PaymentMethodResolutionOptions
 ): PaymentMethodResolution {
   const { shows = [] } = useShowStore();
   const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
   const { userWithRoles } = useAuthContext();
-  // On-behalf entries cannot be paid by card: Stripe checkout runs under the
-  // logged-in user and stripe-checkout 403s any cart they don't own. They
-  // record check/cash/secretary_paid/waived instead. MYK9-2930: this follows the
-  // wizard's mode, not the person's roles. A secretary entering her own dog on the
-  // exhibitor page fills her own cart, so she is offered card like anyone else.
+  // On-behalf entries are not paid through the cart: Stripe checkout runs under the
+  // logged-in user and stripe-checkout 403s any cart they don't own. MYK9-2930: this
+  // follows the wizard's mode, not the person's roles. A secretary entering her own dog
+  // on the exhibitor page fills her own cart, like anyone else. MYK9-2931: on behalf,
+  // a card is taken through a payment link once the entry is saved.
   const isOnBehalf = staffWorkflow;
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
@@ -104,27 +131,53 @@ export function usePaymentMethodResolution(
   const canRecordDeskPayment = useCanRecordDeskPayment(show?.clubId);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
+  // MYK9-2931: staff are offered card too. Their entry is filed under the dog's owner and paid
+  // through a payment link for those entries (stripe-payment-link), not through a cart.
   const cardCheckoutAvailable =
-    !isOnBehalf &&
-    !noEntryFeeSet &&
-    clubStripeAccountQuery.isSuccess &&
-    clubStripeAccountQuery.data === true;
+    !noEntryFeeSet && clubStripeAccountQuery.isSuccess && clubStripeAccountQuery.data === true;
   const accountCheckPending =
-    !isOnBehalf &&
-    !noEntryFeeSet &&
-    (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching);
+    !noEntryFeeSet && (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching);
   const acceptedMethods: AcceptedPaymentMethods = {
     check: show?.acceptCheckPayments ?? true,
     cash: show?.acceptCashPayments ?? true,
   };
 
+  // MYK9-2931 (agy, PR 5115): the card page opens only after the form's balance is read
+  // (`desk_form_due_cents`), which only someone who may record money on this show can read
+  // (`can_record_show_payment`). A club admin without the secretary role cannot, so card is
+  // not offered to them rather than saving an entry whose card page then never opens.
+  const staffCardAvailable =
+    staffWorkflow &&
+    cardCheckoutAvailable &&
+    canRecordDeskPayment &&
+    !offlineFirst &&
+    !formHoldsMoney;
+
   // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
   // page. The effective method is cleared, PaymentStep writes that back, and Next asks for an
-  // exhibitor payment choice (Codex, PR 5111 round 3).
+  // exhibitor payment choice (Codex, PR 5111 round 3). MYK9-2931: likewise a staff card the staff
+  // wizard cannot take here. It is cleared, never turned into check or cash at the show: that
+  // would file a card the exhibitor gave as a promise to pay later. While the club's readiness
+  // is still loading, PaymentStep keeps the raw pick so it stands again once card is ready.
   const offeredMethod =
-    !staffWorkflow && paymentMethod && STAFF_ONLY_PAYMENT_METHODS.has(paymentMethod)
+    (!staffWorkflow && paymentMethod && STAFF_ONLY_PAYMENT_METHODS.has(paymentMethod)) ||
+    (staffWorkflow && paymentMethod === 'credit_card' && !staffCardAvailable)
       ? ''
       : paymentMethod;
+
+  const cardCheckoutUnavailableReason = noEntryFeeSet
+    ? NO_ENTRY_FEE_MESSAGE
+    : !show?.clubId
+      ? withOfferedAlternatives(
+          "Online card payment isn't available because this show has no hosting club bank account.",
+          acceptedMethods
+        )
+      : accountCheckPending
+        ? 'Checking online payment availability for this club.'
+        : withOfferedAlternatives(
+            "Online card payment isn't available for this club.",
+            acceptedMethods
+          );
 
   return {
     effectivePaymentMethod: getEffectivePaymentMethod({
@@ -150,20 +203,18 @@ export function usePaymentMethodResolution(
     canRecordDeskPayment: staffWorkflow && canRecordDeskPayment,
     canUseDeskPaymentActions: staffWorkflow && canUseDeskPaymentActions,
     show,
-    cardCheckoutUnavailableReason: isOnBehalf
+    cardCheckoutUnavailableReason,
+    staffCardAvailable,
+    staffCardUnavailableReason: !staffWorkflow
       ? undefined
-      : noEntryFeeSet
-        ? NO_ENTRY_FEE_MESSAGE
-        : !show?.clubId
-          ? withOfferedAlternatives(
-              "Online card payment isn't available because this show has no hosting club bank account.",
-              acceptedMethods
-            )
-          : clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching
-            ? 'Checking online payment availability for this club.'
-            : withOfferedAlternatives(
-                "Online card payment isn't available for this club.",
-                acceptedMethods
-              ),
+      : offlineFirst
+        ? STAFF_CARD_OFFLINE_REASON
+        : !cardCheckoutAvailable
+          ? cardCheckoutUnavailableReason
+          : !canRecordDeskPayment
+            ? STAFF_CARD_NOT_PERMITTED_REASON
+            : formHoldsMoney
+              ? STAFF_CARD_FORM_HOLDS_MONEY_REASON
+              : undefined,
   };
 }

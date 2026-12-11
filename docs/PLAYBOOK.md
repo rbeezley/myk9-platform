@@ -40,7 +40,7 @@ This is the canonical loop: implement → simplify → harden (unless agy review
 
 ## 4. Which review, when
 
-> **Until the owner switches the gate to agy (MYK9-2392): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is unavailable, treat it as an unavailable reviewer (`ship-pr` Step 4: wait, or an owner override the maintainer authorizes), not as agy being down. Delete this note when MYK9-2392 switches the gate.
+> **Until the owner switches the gate to agy (MYK9-2392): Codex, not agy, is the `independent` gate for Claude-authored work.** Wherever this file says agy, read Codex: run `CODEX_REVIEW_LOG="$PWD/.logs/codex-review-$(git rev-parse HEAD).log" pnpm qa:codex-review --post > .logs/codex-review.log 2>&1; echo "EXIT=$?"` in place of `pnpm qa:agy-review --post`, read `.logs/codex-review.log` for the verdict, record `Codex rounds: M`, and if Codex is genuinely unavailable, follow the one outage order: try agy; if agy is also unavailable, a `fallback` review when the diff is eligible (below); otherwise wait or an owner override the maintainer authorizes. Delete this note when MYK9-2392 switches the gate.
 
 | Situation                                                        | Use                                                                                                                                                                       |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,6 +98,22 @@ refuses evidence below. Four tiers, weakest to strongest: `none` < `owner` <
   **On #1536, two clean subagent rounds still missed a P1 that Codex caught** —
   this tier is real evidence, not a substitute for `independent`; do not reach for it
   just because it is cheaper.
+- **`fallback` (MYK9-2922)** — a Claude review that stands in for the cross-harness
+  gate when Codex AND agy have each failed (usage limit, outage), so docs and Playwright-config PRs
+  need no owner override. Try Codex first; use this only after both attempts fail.
+  It is the `adversarial` evidence (2+ named lenses, `<N> lenses, all findings
+addressed`) plus `FALLBACK_REASON_TEXT="Codex unavailable — <why>; agy
+unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review,
+  which the weekly deferred-review ledger tracks like an override. It is accepted
+  only when EVERY changed file passes `fallbackEligible` (`review-tier.ts`), a short
+  positive list: skill and command markdown under `.claude/`, `.codex/`, `.agents/`,
+  `docs/agents/rules-reference.md`, and Playwright configs at the repo or an app root other than the ringside
+  walk's (a skill's own `CLAUDE.md`/`AGENTS.md` is excluded, and both ends of a rename count). Nothing is inferred from names or directories (path rules cannot tell
+  authorization code from the rest). Edge functions, app code, migrations, money,
+  auth/RBAC, ringside and check-in surfaces, replication, `scripts/qa/`, `.github/`,
+  `.githooks/`, hooks, settings, dependency manifests and the instruction files keep
+  Codex, agy or an owner override; ordinary app code already passes on `adversarial`.
+  A `fallback` withdrawal needs only a log with `[P*]` bullets.
 - **Optional review** — the `Review gate` passes without review evidence for
   bounded low-risk diffs; all normal CI checks remain required. The eligible cases
   are docs-only changes; app-source diffs touching at most 3 files and 100 total

@@ -40,6 +40,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  fallbackEligible,
   meetsFloor,
   MIGRATION_LENS,
   optionalReviewReason,
@@ -84,6 +85,7 @@ export const REVIEWER_TOKENS = [
   'claude',
   'agy',
   'adversarial',
+  'fallback',
   'owner',
   'none',
 ] as const;
@@ -132,7 +134,7 @@ export interface GateResult {
  * trigger filter uses the same rule); the dash accepts em, en or hyphen.
  */
 export const REVIEW_GATE_LINE =
-  /^Review gate: (independent\/codex|independent\/claude|codex|claude|agy|adversarial|owner|none) reviewed ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})\s+[—–-]\s+(.+?)\s*$/m;
+  /^Review gate: (independent\/codex|independent\/claude|codex|claude|agy|adversarial|fallback|owner|none) reviewed ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40})\s+[—–-]\s+(.+?)\s*$/m;
 
 /**
  * MYK9-532: `human-fallback` is retired and is deliberately NOT part of
@@ -181,6 +183,12 @@ const TIER_BY_REVIEWER = {
   // Codex for Claude-authored work. Same tier, same SHA pin, same grammar.
   agy: 'independent',
   adversarial: 'adversarial',
+  // MYK9-2922: a same-harness Claude review that stands in at the `independent`
+  // floor for an everyday diff when Codex and agy are both unavailable. Its
+  // verdict and lens body are the `adversarial` contract; the extra contract
+  // (fallback reason, deferred re-review, eligible paths) is checked in
+  // evaluateReviewGate.
+  fallback: 'adversarial',
   owner: 'owner',
   none: 'none',
 } satisfies Record<ReviewerToken, Tier>;
@@ -293,6 +301,31 @@ const OVERRIDE_REASON = /^Override reason: (?:.+ unavailable|convergence stop)\s
 const DEFERRED_REVIEW = /^Deferred re-review: [A-Z][A-Z0-9]*-\d+$/m;
 
 /**
+ * MYK9-2922: the `fallback` reviewer's reason line. It must say BOTH Codex and
+ * agy were unavailable, in that order, so a Claude review cannot stand in for a
+ * reachable reviewer. Free text after each dash, like the owner override.
+ */
+export const FALLBACK_REASON =
+  /^Fallback reason: Codex unavailable\s*[-—:]\s*[^;\n]+;\s*agy unavailable\s*[-—:]\s*\S.*$/m;
+
+/** Why a `fallback` record is not valid for these files, or undefined. */
+export function fallbackProblem(
+  evidence: GateEvidence,
+  changedFiles: readonly string[],
+  fileListUnusable = false,
+  renamedFrom: readonly string[] = []
+): string | undefined {
+  if (!FALLBACK_REASON.test(evidence.body)) {
+    return 'needs a Fallback reason line naming Codex and agy (PLAYBOOK § 4)';
+  }
+  if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
+  if (fileListUnusable || !fallbackEligible([...changedFiles, ...renamedFrom])) {
+    return 'has a file outside the allowlist: wait for Codex/agy or override (PLAYBOOK § 4)';
+  }
+  return undefined;
+}
+
+/**
  * The full owner-override contract. Checks the trusted-association gate
  * ITSELF (not merely via the caller) — this is what keeps a COLLABORATOR
  * from posting a bare `owner` line and having it accepted (C1): only OWNER
@@ -304,6 +337,16 @@ export function overrideAccepted(evidence: GateEvidence): boolean {
   if (!verdictMatchesTier(evidence.verdict, 'owner')) return false;
   if (!OVERRIDE_REASON.test(evidence.body)) return false;
   return DEFERRED_REVIEW.test(evidence.body);
+}
+
+/** MYK9-2922: the deferred-review ledger counts an accepted fallback record like an override. */
+export function fallbackDeferralAccepted(evidence: GateEvidence): boolean {
+  return (
+    evidence.reviewer === 'fallback' &&
+    verdictMatchesTier(evidence.verdict, 'adversarial') &&
+    FALLBACK_REASON.test(evidence.body) &&
+    DEFERRED_REVIEW.test(evidence.body)
+  );
 }
 
 export function parseGateComments(comments: readonly GateComment[]): GateEvidence[] {
@@ -436,6 +479,8 @@ export interface EvaluateReviewGateInput {
    * itself would be back to the rule that let the original truncation past.
    */
   declaredFileCount?: number;
+  /** Source paths of renamed files (GitHub `previous_filename`); only fallback eligibility reads them. */
+  renamedFromFiles?: readonly string[];
 }
 
 /**
@@ -478,6 +523,44 @@ function resolveFloor(input: {
           'the changed-file list is empty, short of GitHub’s own count, or hit its 3000-file cap and may be truncated',
       }
     : requiredTier(input.changedFiles, input.exemptFiles);
+}
+
+/** True when the file list cannot be trusted; a fallback review never rides on a partial list. */
+function resolveUnusableList(input: {
+  changedFiles: readonly string[];
+  fileListUnusable?: boolean;
+  declaredFileCount?: number;
+}): boolean {
+  return (
+    input.fileListUnusable === true ||
+    fileListIsUnusable(
+      input.changedFiles.length,
+      input.declaredFileCount ?? input.changedFiles.length
+    )
+  );
+}
+
+/** MYK9-2922: a fallback record is judged on its own contract; a failure result, or undefined. */
+function fallbackFailureFor(
+  input: EvaluateReviewGateInput,
+  latest: GateEvidence,
+  short: string
+): GateResult | undefined {
+  if (latest.reviewer !== 'fallback') return undefined;
+  const problem = fallbackProblem(
+    latest,
+    input.changedFiles,
+    resolveUnusableList(input),
+    input.renamedFromFiles
+  );
+  return problem
+    ? { state: 'failure', description: `fallback review of ${short} ${problem}`, evidence: latest }
+    : undefined;
+}
+
+/** `fallback` carries the adversarial tier; at the independent floor its own contract stands in. */
+function fallbackMeetsFloor(reviewer: string, floorTier: string): boolean {
+  return reviewer === 'fallback' && floorTier === 'independent';
 }
 
 function optionalReasonFor(input: EvaluateReviewGateInput): string | undefined {
@@ -563,6 +646,12 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
         : `${latest.reviewer} review of ${short} is not clean: ${latest.verdict}`;
     return { state: 'failure', description: why, evidence: latest };
   }
+  // MYK9-2922: a fallback record is judged on its own contract (reason, deferred
+  // issue, every changed file everyday) BEFORE the optional-review short
+  // circuit and whatever the floor is, so it never waves through a diff that
+  // needs Codex, agy or an adversarial review.
+  const fallbackFailure = tiersEnabled ? fallbackFailureFor(input, latest, short) : undefined;
+  if (fallbackFailure) return fallbackFailure;
   const optionalReason = tiersEnabled ? optionalReasonFor(input) : undefined;
   if (optionalReason && latest.reviewer !== 'owner') {
     return {
@@ -621,7 +710,9 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   }
   if (tiersEnabled && !overrideExempt) {
     const floor = resolveFloor(input);
-    if (!meetsFloor(latest.tier, floor.tier)) {
+    // MYK9-2922: `fallback` carries the adversarial tier; its own contract was
+    // checked above, so at the independent floor it counts as meeting it.
+    if (!fallbackMeetsFloor(latest.reviewer, floor.tier) && !meetsFloor(latest.tier, floor.tier)) {
       return {
         state: 'failure',
         description: `${latest.tier} review of ${short} is below the ${floor.tier} floor: ${floor.reason}`,
@@ -855,6 +946,15 @@ export function runCli(
     // --paginate alone concatenates one JSON array per page, which JSON.parse
     // rejects on any PR past 100 comments (Codex, #2058). --slurp wraps the
     // pages in one outer array; flattenPages unwraps it.
+    const renamedFromFiles = parseFileNameList(
+      run([
+        'api',
+        '--paginate',
+        '--jq',
+        '.[] | select(.previous_filename) | .previous_filename',
+        `repos/${repo}/pulls/${prNumber}/files?per_page=100`,
+      ])
+    );
     const comments = flattenPages<RestComment>(
       run([
         'api',
@@ -879,6 +979,7 @@ export function runCli(
       deletions: view.deletions,
       declaredFileCount: view.changedFiles,
       fileListUnusable,
+      renamedFromFiles,
       exemptFiles: exemptBaselineFilesViaGh(run, repo, {
         changedFiles,
         baseSha: view.baseRefOid,
@@ -992,6 +1093,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (overrideReasonLineFlag >= 0) {
     const line = process.argv[overrideReasonLineFlag + 1] ?? '';
     process.exit(OVERRIDE_REASON.test(line) ? 0 : 2);
+  }
+  const fallbackReasonLineFlag = process.argv.indexOf('--fallback-reason-line');
+  if (fallbackReasonLineFlag >= 0) {
+    process.exit(FALLBACK_REASON.test(process.argv[fallbackReasonLineFlag + 1] ?? '') ? 0 : 2);
   }
   const deferredReviewLineFlag = process.argv.indexOf('--deferred-review-line');
   if (deferredReviewLineFlag >= 0) {

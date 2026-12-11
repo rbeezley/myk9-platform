@@ -31,6 +31,19 @@ interface Running {
 
 const inFlight = new Map<string, Running>();
 
+/**
+ * A download unsettled by now is stalled (Wi-Fi that reports online but carries nothing): it
+ * ends as `failed`, so whatever is cached shows and a retry starts a fresh run.
+ */
+export const PAST_SHOW_LOAD_DEADLINE_MS = 45_000;
+
+/** The notice's Try again button asks every open page's loader to run again. */
+export const PAST_SHOW_RETRY_EVENT = 'myk9:past-show-retry';
+
+export function requestPastShowRetry(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PAST_SHOW_RETRY_EVENT));
+}
+
 export function resetPastShowLoaderForTests(): void {
   inFlight.clear();
 }
@@ -96,11 +109,24 @@ export function ensureShowLoaded(
     downloading: false,
     listeners: new Set(onDownloading ? [onDownloading] : []),
   };
-  running.promise = load(showId, online, () => {
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<PastShowLoadState>(resolve => {
+    deadlineTimer = setTimeout(() => {
+      logger.warn('[past-shows] Loading a completed show timed out', 'replication', { showId });
+      // Out of the map at once, so the next ask starts a fresh run instead of joining this one.
+      if (inFlight.get(key) === running) inFlight.delete(key);
+      resolve('failed');
+    }, PAST_SHOW_LOAD_DEADLINE_MS);
+  });
+  const work = load(showId, online, () => {
     running.downloading = true;
     for (const listener of running.listeners) listener();
     running.listeners.clear();
-  }).finally(() => inFlight.delete(key));
+  });
+  running.promise = Promise.race([work, deadline]).finally(() => {
+    clearTimeout(deadlineTimer);
+    if (inFlight.get(key) === running) inFlight.delete(key);
+  });
   inFlight.set(key, running);
   return running.promise;
 }

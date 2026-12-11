@@ -60,4 +60,12 @@ describe('getPaymentSubmitLabel for a waitlist-only selection (MYK9-2673)', () =
   it('leaves a mixed cart naming the payable amount', () => {
     expect(getPaymentSubmitLabel('credit_card', 3210, false)).toBe('Pay $32.10');
   });
+
+  // MYK9-2931 (Codex PR 5115): the staff press only saves the entry; the card is taken after.
+  it('says a staff card press saves the entry first, with no amount', () => {
+    expect(getPaymentSubmitLabel('credit_card', 3210, false, true)).toBe(
+      'Save entry, then take card'
+    );
+    expect(getPaymentSubmitLabel('check', null, false, true)).toBe('Submit, bring check to show');
+  });
 });

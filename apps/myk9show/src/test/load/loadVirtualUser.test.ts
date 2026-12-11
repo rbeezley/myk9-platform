@@ -281,9 +281,12 @@ describe('watermark advancement', () => {
       since(30_000)
     );
     expect(urls.find(url => url.includes('/dogs?select=*'))).toContain(since(60_000));
-    expect(urls.find(url => url.includes('/shows?') && url.startsWith('GET'))).toContain(
-      since(60_000)
-    );
+    expect(
+      urls.find(
+        url =>
+          url.includes('/shows?') && url.startsWith('GET') && !url.includes('status=eq.completed')
+      )
+    ).toContain(since(60_000));
   });
 
   it('leaves a watermark alone when a pass fails', async () => {

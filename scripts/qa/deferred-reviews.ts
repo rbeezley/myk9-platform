@@ -64,6 +64,7 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   flattenPages,
+  fallbackDeferralAccepted,
   overrideAccepted,
   parseGateComments,
   type GateComment,
@@ -227,7 +228,7 @@ export function deferralCandidatesForPr(
     .filter(evidence => head.startsWith(evidence.head.toLowerCase()))
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const latest = forHead.at(-1);
-  if (!latest || !overrideAccepted(latest)) return [];
+  if (!latest || !(overrideAccepted(latest) || fallbackDeferralAccepted(latest))) return [];
   return extractDeferredIds(latest.body).map(id => ({
     pr: pr.number,
     head: pr.headRefOid.slice(0, 9),

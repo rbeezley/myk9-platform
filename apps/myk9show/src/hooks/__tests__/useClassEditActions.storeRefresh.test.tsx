@@ -14,6 +14,9 @@ const replicatedSync = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/useConnectionHint', () => ({ useConnectionHint: () => undefined }));
 const upsertJudge = vi.hoisted(() => vi.fn());
 vi.mock('@/services/database/judges', () => ({ upsertClassJudgeAssignment: upsertJudge }));
+vi.mock('@/services/replication/refreshClassScopes', () => ({
+  refreshClassScopes: replicatedSync,
+}));
 vi.mock('@/services/replication', async importOriginal => {
   const actual = await importOriginal<typeof import('@/services/replication')>();
   return {
@@ -21,7 +24,6 @@ vi.mock('@/services/replication', async importOriginal => {
     replicatedClassesTable: {
       ...actual.replicatedClassesTable,
       delete: replicatedDelete,
-      sync: replicatedSync,
     },
   };
 });

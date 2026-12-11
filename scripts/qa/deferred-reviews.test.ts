@@ -717,8 +717,8 @@ describe('deferred-reviews --self-test (offline, no gh/Linear calls)', () => {
 
   it('a mutant that reconciles every override, not just the latest for the head, fails the self-test', () => {
     const result = mutate(
-      'const latest = forHead.at(-1);\n  if (!latest || !overrideAccepted(latest)) return [];',
-      'const latest = forHead.at(0);\n  if (!latest || !overrideAccepted(latest)) return [];'
+      'const latest = forHead.at(-1);\n  if (!latest || !(overrideAccepted(latest) || fallbackDeferralAccepted(latest))) return [];',
+      'const latest = forHead.at(0);\n  if (!latest || !(overrideAccepted(latest) || fallbackDeferralAccepted(latest))) return [];'
     );
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain('[only the latest override for the head carries debt]: FAIL');

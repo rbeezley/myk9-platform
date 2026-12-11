@@ -540,6 +540,29 @@ function resolveUnusableList(input: {
   );
 }
 
+/** MYK9-2922: a fallback record is judged on its own contract; a failure result, or undefined. */
+function fallbackFailureFor(
+  input: EvaluateReviewGateInput,
+  latest: GateEvidence,
+  short: string
+): GateResult | undefined {
+  if (latest.reviewer !== 'fallback') return undefined;
+  const problem = fallbackProblem(
+    latest,
+    input.changedFiles,
+    resolveUnusableList(input),
+    input.renamedFromFiles
+  );
+  return problem
+    ? { state: 'failure', description: `fallback review of ${short} ${problem}`, evidence: latest }
+    : undefined;
+}
+
+/** `fallback` carries the adversarial tier; at the independent floor its own contract stands in. */
+function fallbackMeetsFloor(reviewer: string, floorTier: string): boolean {
+  return reviewer === 'fallback' && floorTier === 'independent';
+}
+
 function optionalReasonFor(input: EvaluateReviewGateInput): string | undefined {
   const fileListUnusable =
     input.fileListUnusable === true ||
@@ -627,21 +650,8 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   // issue, every changed file everyday) BEFORE the optional-review short
   // circuit and whatever the floor is, so it never waves through a diff that
   // needs Codex, agy or an adversarial review.
-  if (tiersEnabled && latest.reviewer === 'fallback') {
-    const problem = fallbackProblem(
-      latest,
-      input.changedFiles,
-      resolveUnusableList(input),
-      input.renamedFromFiles
-    );
-    if (problem) {
-      return {
-        state: 'failure',
-        description: `fallback review of ${short} ${problem}`,
-        evidence: latest,
-      };
-    }
-  }
+  const fallbackFailure = tiersEnabled ? fallbackFailureFor(input, latest, short) : undefined;
+  if (fallbackFailure) return fallbackFailure;
   const optionalReason = tiersEnabled ? optionalReasonFor(input) : undefined;
   if (optionalReason && latest.reviewer !== 'owner') {
     return {
@@ -702,8 +712,7 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
     const floor = resolveFloor(input);
     // MYK9-2922: `fallback` carries the adversarial tier; its own contract was
     // checked above, so at the independent floor it counts as meeting it.
-    const fallbackMeetsFloor = latest.reviewer === 'fallback' && floor.tier === 'independent';
-    if (!fallbackMeetsFloor && !meetsFloor(latest.tier, floor.tier)) {
+    if (!fallbackMeetsFloor(latest.reviewer, floor.tier) && !meetsFloor(latest.tier, floor.tier)) {
       return {
         state: 'failure',
         description: `${latest.tier} review of ${short} is below the ${floor.tier} floor: ${floor.reason}`,

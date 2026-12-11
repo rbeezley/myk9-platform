@@ -53,7 +53,16 @@ function post(
   try {
     out = execFileSync('bash', [SCRIPT, ...args.map(a => (a === 'LOG' ? log : a))], {
       encoding: 'utf8',
-      env: { ...process.env, ...env, GH_BIN: gh.bin },
+      env: {
+        ...process.env,
+        CLAUDECODE: '',
+        CLAUDE_CODE_ENTRYPOINT: '',
+        CODEX_SANDBOX: '',
+        CODEX_CI: '',
+        MYK9_OWNER_OVERRIDE_UNSCOPED: '',
+        ...env,
+        GH_BIN: gh.bin,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (e) {

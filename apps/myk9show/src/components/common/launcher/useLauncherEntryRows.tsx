@@ -36,6 +36,18 @@ export function entryRowLabel(entry: SecretaryEntry, withTrial = false): string 
 }
 
 /**
+ * Whether the show's entries were searched. One rule, no guessing at why: 'incomplete' is any
+ * typed search by staff whose roster is not loaded (still reading, offline, unreadable, or show
+ * access not yet known). It is never "no match" (MYK9-2890, ADR-010: unresolved is unknown).
+ */
+export type LauncherEntriesStatus = 'idle' | 'incomplete' | 'ready';
+
+export interface LauncherEntryRows {
+  rows: LauncherRowData[];
+  status: LauncherEntriesStatus;
+}
+
+/**
  * Entries in the open show that match the typed text (MYK9-2876). Staff only: the same
  * show-wide entry read Entry Forms uses, from the replica, so it works offline. Each row is a
  * deep link to Entry Forms that opens that entry's own form; Entry Forms stays the owner of entry lists.
@@ -44,15 +56,22 @@ export function useLauncherEntryRows(
   showId: string | undefined,
   search: string,
   onOpenChange: (open: boolean) => void
-): LauncherRowData[] {
+): LauncherEntryRows {
   const navigate = useNavigate();
   const scope = useShowManageScope(showId);
   const typed = search.trim() !== '';
   const enabled = Boolean(showId) && typed && scope.status === 'resolved' && scope.canOperate;
+  // Staff whose access is not settled (still resolving, or the show read failed) are not told
+  // "no match" for a roster that was never searched; the roster read stays off until it resolves.
+  const accessUnsettled =
+    Boolean(showId) && typed && scope.status !== 'resolved' && scope.hasOperationalStaffRole;
 
   const { data } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
+  let status: LauncherEntriesStatus = 'idle';
+  if (accessUnsettled) status = 'incomplete';
+  else if (enabled) status = data ? 'ready' : 'incomplete';
 
-  return useMemo(() => {
+  const rows = useMemo(() => {
     if (!enabled || !showId || !data) return [];
     const rows: LauncherRowData[] = [];
     const labelCount = new Map<string, number>();
@@ -73,7 +92,12 @@ export function useLauncherEntryRows(
         description: 'Entry in this show · Open in Entry Forms',
         select: () =>
           startTransition(() => {
-            navigate(getEntryManagementHref({ showId, entryId: entry.id }));
+            navigate(
+              getEntryManagementHref({
+                showId,
+                entryId: entry.id,
+              })
+            );
             onOpenChange(false);
           }),
       };
@@ -93,4 +117,5 @@ export function useLauncherEntryRows(
     );
     return ranked.slice(0, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
+  return { rows, status };
 }

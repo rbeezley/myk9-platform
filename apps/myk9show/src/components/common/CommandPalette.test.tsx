@@ -19,9 +19,12 @@ const currentActions = vi.hoisted(() => ({
 }));
 
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
+const entryStatus = vi.hoisted(() => ({
+  value: 'idle' as 'idle' | 'incomplete' | 'ready',
+}));
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
   ENTRY_ROW_PREFIX: 'launcher-entry-',
-  useLauncherEntryRows: () => [],
+  useLauncherEntryRows: () => ({ rows: [], status: entryStatus.value }),
 }));
 
 vi.mock('@/features/actions/useCurrentActions', async importOriginal => {
@@ -346,6 +349,49 @@ describe('CommandPalette dog search', () => {
     fireEvent.click(screen.getByText('COCO'));
     expect(screen.getByText('/dogs/coco-id')).toBeInTheDocument();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('CommandPalette entry lookup state (MYK9-2890)', () => {
+  afterEach(() => {
+    entryStatus.value = 'idle';
+  });
+
+  it('says entries could not be searched yet instead of "No results found"', () => {
+    mockAuth([UserRole.SECRETARY]);
+    entryStatus.value = 'incomplete';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('zzzzqq');
+
+    const note =
+      'Entries in this show could not be searched yet. They may still be loading, or you may be offline.';
+    expect(screen.getByTestId('launcher-entries-status')).toHaveTextContent(note);
+    expect(screen.getByText(note, { selector: '[aria-hidden]' })).toBeInTheDocument();
+    expect(screen.queryByText('No results found.')).not.toBeInTheDocument();
+  });
+
+  it('shows the note beside other matching rows too', () => {
+    mockAuth([UserRole.SECRETARY]);
+    mockDogs = [{ id: 'coco-id', name: null, callName: 'COCO', registrations: [] }];
+    entryStatus.value = 'incomplete';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('coco');
+
+    expect(screen.getByText('COCO')).toBeInTheDocument();
+    expect(screen.getByTestId('launcher-entries-note')).toBeInTheDocument();
+    expect(screen.getByTestId('launcher-entries-status')).not.toBeEmptyDOMElement();
+  });
+
+  it('still says "No results found" once the entries have loaded', () => {
+    mockAuth([UserRole.SECRETARY]);
+    entryStatus.value = 'ready';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('zzzzqq');
+
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
   });
 });
 

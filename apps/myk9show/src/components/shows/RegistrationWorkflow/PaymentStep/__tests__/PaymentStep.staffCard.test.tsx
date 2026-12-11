@@ -34,19 +34,21 @@ vi.mock('@/components/rbac/PermissionGuard', () => ({
 const onPaymentMethodChange = vi.fn();
 
 function renderStaffStep(args: {
-  cardCheckoutAvailable: boolean;
-  canUseDeskPaymentActions?: boolean;
-  offlineFirst?: boolean;
+  staffCardAvailable: boolean;
+  staffCardUnavailableReason?: string;
+  noEntryFeeSet?: boolean;
 }) {
   return render(
     <PaymentStep
       staffWorkflow
-      offlineFirst={args.offlineFirst ?? false}
       paymentResolution={makePaymentResolution({
         paymentMethod: 'check',
-        cardCheckoutAvailable: args.cardCheckoutAvailable,
+        cardCheckoutAvailable: args.staffCardAvailable,
+        staffCardAvailable: args.staffCardAvailable,
+        staffCardUnavailableReason: args.staffCardUnavailableReason,
+        noEntryFeeSet: args.noEntryFeeSet ?? false,
         isOnBehalf: true,
-        canUseDeskPaymentActions: args.canUseDeskPaymentActions ?? true,
+        canUseDeskPaymentActions: true,
         canRecordDeskPayment: true,
       })}
       selectedDogs={['dog-1']}
@@ -66,25 +68,28 @@ describe("the secretary's card choice (MYK9-2931)", () => {
   });
 
   it('records the card method when she picks it', async () => {
-    const { user } = renderStaffStep({ cardCheckoutAvailable: true });
+    const { user } = renderStaffStep({ staffCardAvailable: true });
 
     await user.click(cardChoice()!);
 
     expect(onPaymentMethodChange).toHaveBeenLastCalledWith('credit_card');
   });
 
-  it('is not offered when the club cannot take cards', () => {
-    renderStaffStep({ cardCheckoutAvailable: false });
+  // Codex PR 5115: the staff picker says why, as the exhibitor's does.
+  it('is not offered when the resolution says no, and says why where the choice would be', () => {
+    renderStaffStep({ staffCardAvailable: false, staffCardUnavailableReason: 'No cards here.' });
     expect(cardChoice()).toBeNull();
+    expect(screen.getByRole('group', { name: 'Pay by card now' })).toHaveTextContent(
+      'No cards here.'
+    );
   });
 
-  it('is not offered to someone who may not ask for a payment on this show', () => {
-    renderStaffStep({ cardCheckoutAvailable: true, canUseDeskPaymentActions: false });
-    expect(cardChoice()).toBeNull();
-  });
-
-  it('is not offered on the show-desk late entry, saved on this device first', () => {
-    renderStaffStep({ cardCheckoutAvailable: true, offlineFirst: true });
-    expect(cardChoice()).toBeNull();
+  it('leaves an unpriced class to its own alert instead of saying it twice', () => {
+    renderStaffStep({
+      staffCardAvailable: false,
+      staffCardUnavailableReason: 'No cards here.',
+      noEntryFeeSet: true,
+    });
+    expect(screen.queryByRole('group', { name: 'Pay by card now' })).toBeNull();
   });
 });

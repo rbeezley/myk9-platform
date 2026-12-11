@@ -34,11 +34,6 @@ export interface PaymentStepProps {
    */
   formHeldCents?: number | null | undefined;
   /**
-   * MYK9-2931: the show-desk late entry, saved on this device first. A card is taken through a
-   * payment link that needs a connection, so card is not offered there.
-   */
-  offlineFirst?: boolean | undefined;
-  /**
    * Payment-method resolution, owned by the PAGE so the entries panel and these
    * controls read the same effective method in the same render
    * (`usePaymentMethodResolution`). PaymentStep must not re-derive it.

@@ -1,5 +1,9 @@
 import type { PaymentMethod } from '@/types/show-registration-types';
-import { usePaymentMethodResolution } from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
+import {
+  usePaymentMethodResolution,
+  type PaymentMethodResolution,
+} from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
+import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import { useJuniorHandlerDeclaration } from './useJuniorHandlerDeclaration';
 
 interface Params {
@@ -12,6 +16,8 @@ interface Params {
   noEntryFeeSet?: boolean | undefined;
   /** MYK9-2930: the staff wizard (someone else's entry), from the wizard's mode. */
   staffWorkflow: boolean;
+  /** MYK9-2931: the show-desk late entry (saved on this device first); it takes no card. */
+  offlineFirst?: boolean | undefined;
 }
 
 /**
@@ -32,10 +38,12 @@ export function useWizardJuniorDeclaration({
   show,
   noEntryFeeSet = false,
   staffWorkflow,
+  offlineFirst = false,
 }: Params) {
   const paymentResolution = usePaymentMethodResolution(showId, selectedPaymentMethod ?? '', {
     staffWorkflow,
     noEntryFeeSet,
+    offlineFirst,
   });
   const declaration = useJuniorHandlerDeclaration({
     selectedDogs,
@@ -44,4 +52,26 @@ export function useWizardJuniorDeclaration({
     show,
   });
   return { paymentResolution, ...declaration };
+}
+
+/** The wizard's mode as the payment derivation reads it (MYK9-2930, MYK9-2931). */
+export function wizardPaymentMode(
+  workflowMode: WorkflowMode,
+  isLateEntryMode: boolean
+): Pick<Params, 'staffWorkflow' | 'offlineFirst'> {
+  const staffWorkflow = workflowMode !== 'exhibitor';
+  return { staffWorkflow, offlineFirst: staffWorkflow && isLateEntryMode };
+}
+
+/**
+ * Whether Submit has a payment method to file. MYK9-2931: the staff wizard reads the method in
+ * force, so a card it cannot take here (restored from a draft, or the club's readiness still
+ * loading) leaves Submit off instead of being refused after the press. The exhibitor page keeps
+ * reading its raw pick: a card pick there falls back to check or cash on its own.
+ */
+export function hasPaymentMethodInForce(
+  selected: PaymentMethod | undefined,
+  resolution: Pick<PaymentMethodResolution, 'isOnBehalf' | 'effectivePaymentMethod'>
+): boolean {
+  return resolution.isOnBehalf ? !!resolution.effectivePaymentMethod : !!selected;
 }

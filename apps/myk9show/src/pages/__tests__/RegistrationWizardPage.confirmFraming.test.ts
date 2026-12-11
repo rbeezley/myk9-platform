@@ -30,8 +30,12 @@ describe('RegistrationWizardPage — commit-moment framing', () => {
   it('labels the Payment step button as the honest, method-aware commit', () => {
     // MYK9-1964: the card label also carries the amount ("Pay $X.XX"); the method still decides it.
     // MYK9-2673: a waitlist-only exhibitor selection says "Join waitlist" instead.
+    // MYK9-2931: the label hook (usePaymentSubmitLabel) also says a staff card press only saves.
     expect(source).toMatch(
-      /getPaymentSubmitLabel\(\s*registrationData\.paymentMethod,\s*payAmountDueCents,\s*waitlistOnly\s*\)/
+      /usePaymentSubmitLabel\(\{\s*selectedMethod: registrationData\.paymentMethod,\s*effectiveMethod: paymentResolution\.effectivePaymentMethod,\s*staffWorkflow: isStaff,\s*waitlistOnly,/
+    );
+    expect(source).toContain(
+      "nextLabel={currentStepId === 'payment' ? paymentSubmitLabel : 'Next'}"
     );
   });
 });

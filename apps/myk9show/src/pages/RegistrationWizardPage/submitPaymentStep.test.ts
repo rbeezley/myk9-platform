@@ -35,6 +35,7 @@ vi.mock('@/lib/notifications', () => ({
 }));
 
 import { makeContextAndOrder } from './submitPaymentStep.testHelpers';
+import { STAFF_CARD_MAX_ENTRIES, STAFF_CARD_TOO_MANY_MESSAGE } from './staffCardSubmitGuard';
 
 describe('submitPaymentStep', () => {
   beforeEach(() => {
@@ -273,6 +274,27 @@ describe('submitPaymentStep', () => {
       expect.objectContaining({ paymentMethod: 'credit_card', submissionSource: 'organizer' })
     );
     expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+  });
+
+  it('refuses a staff card for more class entries than one card page covers', async () => {
+    const { ctx } = makeContextAndOrder({
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'credit_card',
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: Array.from({ length: STAFF_CARD_MAX_ENTRIES + 1 }, (_, i) => ({
+            classId: `class-${i}`,
+          })),
+        },
+      ],
+    });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(notificationErrorMock).toHaveBeenCalledWith(STAFF_CARD_TOO_MANY_MESSAGE);
   });
 
   it('refuses a staff card on the late entry, which is saved on this device first', async () => {

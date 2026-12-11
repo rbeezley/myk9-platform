@@ -40,8 +40,7 @@ import { ShowMissingNotice } from './RegistrationWizardPage/ShowMissingNotice';
 import { useRegistrationWizard } from './RegistrationWizardPage/useRegistrationWizard';
 import { useEntryDogHandoff } from './RegistrationWizardPage/useEntryDogHandoff';
 import { useOnlyDogPreselect } from './RegistrationWizardPage/useOnlyDogPreselect';
-import { getPaymentSubmitLabel } from './RegistrationWizardPage/commitLabels';
-import { usePaymentAmountDueCents } from './RegistrationWizardPage/usePaymentAmountDue';
+import { usePaymentSubmitLabel } from './RegistrationWizardPage/usePaymentAmountDue';
 import { EMPTY_ENTRY_NOTICE } from './RegistrationWizardPage/proceedGating';
 import {
   buildAddAnotherEntrySearch,
@@ -163,9 +162,11 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   // target.
   const isDesktopLayout = useMediaQuery('(min-width: 1024px)', true);
   const isStaff = currentWorkflowMode !== 'exhibitor';
-  // MYK9-1964: card Pay names the total the panel shows. MYK9-2931: staff save first, then pay.
-  const payAmountDueCents = usePaymentAmountDueCents({
-    paymentMethod: isStaff ? '' : paymentResolution.effectivePaymentMethod,
+  const paymentSubmitLabel = usePaymentSubmitLabel({
+    selectedMethod: registrationData.paymentMethod,
+    effectiveMethod: paymentResolution.effectivePaymentMethod,
+    staffWorkflow: isStaff,
+    waitlistOnly,
     feeCalculation: liveFeeCalculation,
     capacityReady,
     feeTier: entryWindowTimezoneState,
@@ -189,11 +190,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         canGoNext={canProceed()}
         onBack={handleBack}
         onNext={handleNext}
-        nextLabel={
-          currentStepId === 'payment'
-            ? getPaymentSubmitLabel(registrationData.paymentMethod, payAmountDueCents, waitlistOnly)
-            : 'Next'
-        }
+        nextLabel={currentStepId === 'payment' ? paymentSubmitLabel : 'Next'}
         backLabel={currentStep === 0 ? 'Cancel' : 'Back'}
         isLoading={isSubmitting}
         {...(className ? { className } : {})}

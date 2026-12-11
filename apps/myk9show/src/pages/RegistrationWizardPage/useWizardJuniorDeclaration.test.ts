@@ -37,7 +37,11 @@ const SHOW = {
 };
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [SHOW] }) }));
 
-import { useWizardJuniorDeclaration } from './useWizardJuniorDeclaration';
+import {
+  hasPaymentMethodInForce,
+  useWizardJuniorDeclaration,
+  wizardPaymentMode,
+} from './useWizardJuniorDeclaration';
 
 const selectedDogs = ['dog-1', 'dog-2'];
 const classSelections = [
@@ -110,5 +114,38 @@ describe('useWizardJuniorDeclaration uses the EFFECTIVE payment method', () => {
     expect(hook.result.current.canDeclareJuniorHandler).toBe(true);
     expect([...hook.result.current.juniorHandlerDogIds]).toEqual(['dog-1']);
     expect(total(hook.result.current.juniorHandlerDogIds)).toBe(45);
+  });
+});
+
+describe('the payment helpers the wizard state reads (MYK9-2931)', () => {
+  it('reads the staff late entry as offline-first, and only for staff', () => {
+    expect(wizardPaymentMode('secretary_new', true)).toEqual({
+      staffWorkflow: true,
+      offlineFirst: true,
+    });
+    expect(wizardPaymentMode('secretary_new', false)).toEqual({
+      staffWorkflow: true,
+      offlineFirst: false,
+    });
+    expect(wizardPaymentMode('exhibitor', true)).toEqual({
+      staffWorkflow: false,
+      offlineFirst: false,
+    });
+  });
+
+  it('keeps Submit off in the staff wizard when the method in force is cleared', () => {
+    expect(
+      hasPaymentMethodInForce('credit_card', { isOnBehalf: true, effectivePaymentMethod: '' })
+    ).toBe(false);
+    expect(
+      hasPaymentMethodInForce('credit_card', {
+        isOnBehalf: true,
+        effectivePaymentMethod: 'credit_card',
+      })
+    ).toBe(true);
+    // The exhibitor page keeps reading its raw pick.
+    expect(
+      hasPaymentMethodInForce('credit_card', { isOnBehalf: false, effectivePaymentMethod: '' })
+    ).toBe(true);
   });
 });

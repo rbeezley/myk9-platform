@@ -178,9 +178,11 @@ export async function submitShowRegistration({
   }
   const receivedMethod =
     feeTotal > 0 && !useFormMoney ? secretaryReceivedMethod(paymentMethod, paymentDetails) : null;
-  const submitMethod: PaymentMethod | null = useFormMoney
-    ? null
-    : (receivedMethod ?? paymentMethod);
+  // MYK9-2931: a staff card entry is saved unpaid with NO method: `credit_card` is the wizard's
+  // choice, not a stored method (entries_payment_method_check refuses it), and `online` is set
+  // by the Stripe webhook only once the card is actually charged (stripe-payment-link).
+  const submitMethod: PaymentMethod | null =
+    useFormMoney || paymentMethod === 'credit_card' ? null : (receivedMethod ?? paymentMethod);
 
   await resolvedDeps.submitRegistration(registrationId, paymentDetails);
   if (!isStillActive(isActive)) return { aborted: true };

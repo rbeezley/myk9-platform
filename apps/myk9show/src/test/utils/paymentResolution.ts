@@ -38,6 +38,8 @@ export function makePaymentResolution(
     cardCheckoutAvailable,
     accountCheckPending: false,
     cardCheckoutUnavailableReason: undefined,
+    staffCardAvailable: false,
+    staffCardUnavailableReason: undefined,
     isOnBehalf: false,
     canChargeJuniorFee: false,
     canUseDeskPaymentActions: false,

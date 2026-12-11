@@ -123,6 +123,8 @@ type StaffPaymentChoicesProps = Pick<
    * the card the exhibitor reads out or wrote on the mail-in form.
    */
   allowCardPayment?: boolean | undefined;
+  /** MYK9-2931: why card is not offered here, said where the choice would be. */
+  cardUnavailableReason?: string | undefined;
 };
 
 /**
@@ -159,6 +161,7 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
   show,
   formHeldCents = null,
   allowCardPayment = false,
+  cardUnavailableReason,
 }) => {
   const { fields, update } = usePaymentDetailsFields(getInitialDetails, onPaymentDetailsChange);
   // MYK9-2162: check received, cash received and free entry each keep their own details.
@@ -316,13 +319,17 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
           </PermissionGuard>
         )}
 
-        {allowCardPayment && (
+        {(allowCardPayment || cardUnavailableReason) && (
           <ChoiceGroup id="staff-payment-card" title="Pay by card now">
-            {card(
-              'card',
-              CreditCard,
-              'Credit or debit card',
-              "Save the entry, then type the card on Stripe's secure page. For a card given over the phone or written on the entry form."
+            {allowCardPayment ? (
+              card(
+                'card',
+                CreditCard,
+                'Credit or debit card',
+                "Save the entry, then type the card on Stripe's secure page. For a card given over the phone or written on the entry form."
+              )
+            ) : (
+              <p className="text-sm text-muted-foreground">{cardUnavailableReason}</p>
             )}
           </ChoiceGroup>
         )}

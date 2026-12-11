@@ -124,14 +124,17 @@ describe('submitShowRegistration', () => {
   });
 
   // MYK9-2931: a secretary's card entry is filed pending, the card taken by payment link after.
-  it('files a staff card entry pending with the card method, recording no money', async () => {
+  // `credit_card` is the wizard's choice, never a stored method: entries_payment_method_check
+  // refuses it, and the Stripe webhook sets `online` once the card is charged (Codex P1, PR 5115).
+  it('files a staff card entry pending with no stored method and no money', async () => {
     const params = makeParams({ paymentMethod: 'credit_card', submissionSource: 'organizer' });
 
     await submitShowRegistration(params);
 
-    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentMethod: 'credit_card' })
-    );
+    const call = vi.mocked(params.deps.submitShowEntries).mock.calls[0]![0];
+    expect(call.paymentMethod).toBeNull();
+    expect(call.entries.every(entry => entry.paymentMethod === null)).toBe(true);
+    expect(call).not.toHaveProperty('payment');
   });
 
   it('skips armband assignment for exhibitor self-entries (canAssignArmbands=false)', async () => {

@@ -37,7 +37,11 @@ import {
   calculateTotalFees,
   findNoEntryFeeClassIds,
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
-import { useWizardJuniorDeclaration } from './useWizardJuniorDeclaration';
+import {
+  hasPaymentMethodInForce,
+  useWizardJuniorDeclaration,
+  wizardPaymentMode,
+} from './useWizardJuniorDeclaration';
 import { useDraftPersistence } from '@/hooks/useDraftPersistence';
 import { useAutoTickMarker } from './useAutoTickMarker';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -488,7 +492,7 @@ export function useRegistrationWizardState() {
     selectedPaymentMethod: registrationData.paymentMethod,
     show: currentShow,
     noEntryFeeSet: noEntryFeeClassIds.size > 0,
-    staffWorkflow: currentWorkflowMode !== 'exhibitor',
+    ...wizardPaymentMode(currentWorkflowMode, isLateEntryMode),
   });
   // Sync draft data
   useEffect(() => {
@@ -661,7 +665,7 @@ export function useRegistrationWizardState() {
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
-    hasPaymentMethod: !!registrationData.paymentMethod,
+    hasPaymentMethod: hasPaymentMethodInForce(registrationData.paymentMethod, paymentResolution),
     needsAgreement: agreementRequired,
     agreementUnavailable,
     agreementLoadingNow,

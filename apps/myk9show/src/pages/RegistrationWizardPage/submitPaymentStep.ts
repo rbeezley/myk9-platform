@@ -52,6 +52,7 @@ import type {
 } from '@/store/cartStore';
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
+import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
 import { targetsForTables } from '@/providers/showScopeTargets';
@@ -268,16 +269,14 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved
     // entries (the confirmation step opens it), never through the cart: Stripe cart checkout
     // runs under the logged-in user, and exhibitorProfileId here is the ORGANIZER's profile.
-    // The show-desk late entry is saved on this device first and is not offered card; this
-    // guards a loaded draft that still holds it.
-    if (
-      ctx.paymentMethod === 'credit_card' &&
-      ctx.currentWorkflowMode !== 'exhibitor' &&
-      ctx.isLateEntryMode
-    ) {
-      throw new PlainEntryError(
-        'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.'
-      );
+    if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor') {
+      assertStaffCardSubmittable({
+        isLateEntryMode: ctx.isLateEntryMode,
+        classEntryCount: selectionsOfSelectedDogs(ctx).reduce(
+          (sum, s) => sum + s.selectedClasses.length,
+          0
+        ),
+      });
     }
     if (
       (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') ||

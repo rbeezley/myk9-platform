@@ -278,6 +278,12 @@ export function WorkflowStepContent({
     optimisticState.formData.paymentMethod,
   ]);
 
+  // MYK9-2931: only the entries this submission created are paid by card; a waitlisted or
+  // refused class has none, and with none the card panel is not shown.
+  const staffCardEntryIds = (createdEntryOutcomes ?? []).flatMap(o =>
+    o.entryId ? [o.entryId] : []
+  );
+
   const printEntryBlankUnavailable = () =>
     notifications.info('Entry blank', {
       description: 'A printable entry blank will be available after the draw is complete.',
@@ -412,7 +418,6 @@ export function WorkflowStepContent({
             preTickAgreement={currentWorkflowMode !== 'exhibitor'}
             staffWorkflow={currentWorkflowMode !== 'exhibitor'}
             formHeldCents={desk?.formHeldCents ?? null}
-            offlineFirst={offlineFirstCreate}
             juniorDeclaration={juniorDeclaration}
             capacityReady={capacityReady}
             capacityError={capacityError}
@@ -430,11 +435,9 @@ export function WorkflowStepContent({
       )}
       {currentStepId === 'confirmation' &&
         currentWorkflowMode !== 'exhibitor' &&
-        optimisticState.formData.paymentMethod === 'credit_card' && (
-          <StaffCardPaymentPanel
-            showId={showId}
-            entryIds={(createdEntryOutcomes ?? []).flatMap(o => (o.entryId ? [o.entryId] : []))}
-          />
+        optimisticState.formData.paymentMethod === 'credit_card' &&
+        staffCardEntryIds.length > 0 && (
+          <StaffCardPaymentPanel showId={showId} entryIds={staffCardEntryIds} />
         )}
       {currentStepId === 'confirmation' &&
         (styledReceipt && styledReceiptProps && hasCreatedCapacityOutcome ? (

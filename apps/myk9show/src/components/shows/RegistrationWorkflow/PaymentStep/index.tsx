@@ -29,7 +29,6 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
-  offlineFirst = false,
   showId,
   capacityReady = true,
   capacityError,
@@ -57,6 +56,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     cardCheckoutAvailable,
     accountCheckPending,
     cardCheckoutUnavailableReason,
+    staffCardAvailable,
+    staffCardUnavailableReason,
+    noEntryFeeSet,
     isOnBehalf,
     canChargeJuniorFee,
     canUseDeskPaymentActions,
@@ -183,7 +185,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {/* MYK9-1931: zero is never a price. A class with no entry fee set cannot be paid
           online, so card is withdrawn and the exhibitor is told why. */}
-      {paymentResolution.noEntryFeeSet && (
+      {noEntryFeeSet && (
         <Alert role="alert" variant="destructive">
           <Info className="h-4 w-4" />
           <AlertDescription>{NO_ENTRY_FEE_MESSAGE}</AlertDescription>
@@ -224,7 +226,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           show={show}
           formHeldCents={formHeldCents}
-          allowCardPayment={cardCheckoutAvailable && canUseDeskPaymentActions && !offlineFirst}
+          allowCardPayment={staffCardAvailable}
+          /* The unpriced class already has its own alert above. */
+          cardUnavailableReason={noEntryFeeSet ? undefined : staffCardUnavailableReason}
         />
       ) : waitlistOnly ? null : (
         <PaymentMethodSelector

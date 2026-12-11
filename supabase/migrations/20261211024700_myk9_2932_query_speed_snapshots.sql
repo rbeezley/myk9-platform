@@ -71,7 +71,7 @@ create policy query_speed_snapshots_select on public.query_speed_snapshots
   for select to authenticated
   using ((select public.is_site_admin()));
 
-create or replace function public.capture_query_speed_snapshot()
+create or replace function public.capture_query_speed_snapshot(p_max_queries integer default 30)
 returns integer
 language plpgsql
 security definer
@@ -104,7 +104,7 @@ begin
     group by r.queryid
     having sum(r.calls) >= 20
     order by sum(r.total_exec_time) desc
-    limit 30
+    limit greatest(p_max_queries, 1)
   )
   select taken_at,
          s.queryid::text,
@@ -115,7 +115,7 @@ begin
              when s.query like '%wal->>%' then 'Realtime change feed'
              when s.query like '%pgrst_call%' and fn.m is not null then 'Function ' || fn.m[1]
              when tb.m is not null then 'Sync read: ' || tb.m[1] ||
-               case sh.m[1] when 'id' then ' (ids only)' when '*' then ' (full rows)' else '' end
+               case sh.m[1] when '"id"' then ' (ids only)' when '*' then ' (full rows)' else '' end
              else 'Other query #' || left(md5(s.queryid::text), 4)
            end, 80),
          s.calls,
@@ -184,11 +184,11 @@ begin
 end;
 $$;
 
-comment on function public.capture_query_speed_snapshot() is
-  'MYK9-2932: copies every counter of the 30 heaviest queries (safe label, no SQL text) into query_speed_snapshots with its change since the previous snapshot, and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
+comment on function public.capture_query_speed_snapshot(integer) is
+  'MYK9-2932: copies every counter of the heaviest queries (30 by default; the parameter exists so tests can capture all) (safe label, no SQL text) into query_speed_snapshots with its change since the previous snapshot, and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
 
-revoke all on function public.capture_query_speed_snapshot() from public, anon, authenticated;
-grant execute on function public.capture_query_speed_snapshot() to service_role;
+revoke all on function public.capture_query_speed_snapshot(integer) from public, anon, authenticated;
+grant execute on function public.capture_query_speed_snapshot(integer) to service_role;
 
 select cron.unschedule(jobid) from cron.job where jobname = 'nightly-query-speed-snapshot';
 select cron.schedule(

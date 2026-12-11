@@ -14283,7 +14283,7 @@ export type Database = {
         Returns: boolean
       }
       capture_query_speed_snapshot: {
-        Args: Record<PropertyKey, never>
+        Args: { p_max_queries?: number }
         Returns: number
       }
       cancel_own_entry_class_change: {

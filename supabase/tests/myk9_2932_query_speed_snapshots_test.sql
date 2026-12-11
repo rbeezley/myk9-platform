@@ -58,78 +58,167 @@ begin
   raise notice 'PASS: 90-day retention';
 end $$;
 
--- Deltas. The capture stamps rows with the real clock (clock_timestamp), so the fixture does too:
--- "last night" is moved back by a few seconds, still after every live counter started.
-create temp table fixture_clock (t0 timestamptz);
-insert into fixture_clock values (clock_timestamp());
-select pg_sleep(0.05);
-update public.query_speed_snapshots set captured_at = (select t0 from fixture_clock) + interval '10 milliseconds';
-delete from public.query_speed_snapshots where queryid in ('old', 'recent');
+-- Deltas, with three known queries. A and B are cheap probes with different shapes (so different query
+-- ids: pg_stat_statements ignores aliases and comments when it hashes a statement; the comment only
+-- lets the fixture find its own entry); C is shaped like a PostgREST id-only read so its label can be checked. The capture is asked for
+-- every query (p_max_queries 100000) so the fixture does not depend on what else the database ran.
+-- Rows are stamped with the real clock, and every live counter here started before the first capture,
+-- so a previous snapshot is always later than the counters' real start.
+create temp table fixture_ids (name text primary key, queryid text);
+create temp table fx (k text primary key, v timestamptz);
 
-select 'select count(*) from public.clubs where name = ''myk9-2932-marker'''
-from generate_series(1, 30) \gexec
+select '/* myk9_2932_a */ select count(*) from public.clubs where name = ''x'' and id is not null' from generate_series(1, 25) \gexec
+select '/* myk9_2932_b */ select count(*) from public.clubs where name = ''x'' and name is not null' from generate_series(1, 25) \gexec
+select 'SELECT "public"."clubs"."id" FROM "public"."clubs" LIMIT 1' from generate_series(1, 25) \gexec
+
+delete from public.query_speed_snapshots;
+select pg_sleep(0.05);
+select public.capture_query_speed_snapshot(100000);
+
+insert into fixture_ids
+select 'a', queryid::text from extensions.pg_stat_statements
+where query like '%myk9_2932_a%' and query not like '%pg_stat_statements%' limit 1;
+insert into fixture_ids
+select 'b', queryid::text from extensions.pg_stat_statements
+where query like '%myk9_2932_b%' and query not like '%pg_stat_statements%' limit 1;
+insert into fixture_ids
+select 'c', queryid::text from extensions.pg_stat_statements
+where query like 'SELECT "public"."clubs"."id" FROM "public"."clubs"%' limit 1;
+
+do $$
+begin
+  if (select count(*) from fixture_ids) <> 3 then
+    raise exception 'FAIL: fixture queries a, b, c were not all found in pg_stat_statements';
+  end if;
+  if exists (select 1 from public.query_speed_snapshots where delta_calls is not null) then
+    raise exception 'FAIL: the baseline snapshot must have NULL deltas';
+  end if;
+  if not exists (
+    select 1 from public.query_speed_snapshots s join fixture_ids f on f.queryid = s.queryid
+    where f.name = 'c' and s.label = 'Sync read: clubs (ids only)'
+  ) then
+    raise exception 'FAIL: the id-only read must be labelled "Sync read: clubs (ids only)"';
+  end if;
+  raise notice 'PASS: baseline has NULL deltas; id-only label carries its suffix';
+end $$;
+
+-- 1. Same counters on both nights: the delta is exactly the counter difference.
+select '/* myk9_2932_a */ select count(*) from public.clubs where name = ''x'' and id is not null' from generate_series(1, 30) \gexec
+select '/* myk9_2932_b */ select count(*) from public.clubs where name = ''x'' and name is not null' from generate_series(1, 40) \gexec
+select pg_sleep(0.05);
+insert into fx select 'prev_at', max(captured_at) from public.query_speed_snapshots;
+select public.capture_query_speed_snapshot(100000);
 
 do $$
 declare
-  prev_at timestamptz := (select max(captured_at) from public.query_speed_snapshots);
+  a_calls bigint;
+  b_calls bigint;
   bad integer;
-  q text;
 begin
-  perform pg_sleep(0.05);
-  perform public.capture_query_speed_snapshot();
-
-  -- Same counter entry on both nights: delta is exactly the difference.
+  select sum(n.delta_calls) into a_calls from public.query_speed_snapshots n
+    join fixture_ids f on f.queryid = n.queryid where f.name = 'a' and n.captured_at > (select v from fx where k = 'prev_at');
+  select sum(n.delta_calls) into b_calls from public.query_speed_snapshots n
+    join fixture_ids f on f.queryid = n.queryid where f.name = 'b' and n.captured_at > (select v from fx where k = 'prev_at');
+  if a_calls is distinct from 30 or b_calls is distinct from 40 then
+    raise exception 'FAIL: deltas for a and b should be 30 and 40, got % and %', a_calls, b_calls;
+  end if;
   select count(*) into bad
   from public.query_speed_snapshots n
   join public.query_speed_snapshots p
     on p.queryid = n.queryid and p.userid = n.userid and p.toplevel = n.toplevel
-   and p.captured_at = prev_at and n.captured_at > prev_at and p.stats_since = n.stats_since
+   and p.captured_at = (select v from fx where k = 'prev_at') and n.captured_at > (select v from fx where k = 'prev_at') and p.stats_since = n.stats_since
   where n.delta_calls is not null
     and (n.delta_calls is distinct from n.calls - p.calls
       or n.delta_total_ms is distinct from n.total_exec_time_ms - p.total_exec_time_ms);
   if bad > 0 then
     raise exception 'FAIL: % rows whose delta is not the counter difference', bad;
   end if;
-  if not exists (select 1 from public.query_speed_snapshots where captured_at > prev_at and delta_calls is not null) then
-    raise exception 'FAIL: expected at least one counter with a known delta since last night';
-  end if;
-  raise notice 'PASS: deltas equal the counter difference';
+  raise notice 'PASS: deltas equal the counter difference (a = 30, b = 40)';
+end $$;
 
-  -- An entry recreated since the previous snapshot cannot be compared: delta is NULL.
-  delete from public.query_speed_snapshots where captured_at > prev_at;
-  update public.query_speed_snapshots set stats_since = stats_since - interval '10 days';
-  perform public.capture_query_speed_snapshot();
-  if exists (select 1 from public.query_speed_snapshots where captured_at > prev_at and delta_calls is not null) then
-    raise exception 'FAIL: a counter whose entry changed generation must have a NULL delta';
-  end if;
-  raise notice 'PASS: generation change gives NULL delta';
+-- 2. A counter that changed generation AFTER the previous snapshot: the stored previous row says the
+--    entry started earlier than the live one, and the previous snapshot is dated before the live start.
+--    The night is unknown (NULL) for the query; the control query keeps its delta.
+delete from public.query_speed_snapshots where captured_at > (select v from fx where k = 'prev_at');
+update public.query_speed_snapshots set
+  captured_at = (select min(stats_since) from public.query_speed_snapshots) - interval '1 hour';
+update public.query_speed_snapshots s set stats_since = s.captured_at - interval '1 day'
+from fixture_ids f where f.queryid = s.queryid and f.name = 'a';
+insert into fx select 'prev2_at', max(captured_at) from public.query_speed_snapshots;
+select '/* myk9_2932_a */ select count(*) from public.clubs where name = ''x'' and id is not null' from generate_series(1, 5) \gexec
+select public.capture_query_speed_snapshot(100000);
 
-  -- A counter of the previous snapshot that vanished makes its whole query unknown for the night.
-  delete from public.query_speed_snapshots where captured_at > prev_at;
-  update public.query_speed_snapshots set stats_since = stats_since + interval '10 days';
-  select p.queryid into q from public.query_speed_snapshots p where p.captured_at = prev_at limit 1;
-  insert into public.query_speed_snapshots
-    (captured_at, queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since)
-  select captured_at, queryid, 2147483000, toplevel, label, calls, total_exec_time_ms, stats_since
-  from public.query_speed_snapshots where captured_at = prev_at and queryid = q limit 1;
-  perform public.capture_query_speed_snapshot();
+do $$
+begin
+  if not exists (
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'a' and n.captured_at > (select v from fx where k = 'prev2_at')
+  ) then
+    raise exception 'FAIL: query a must still be captured';
+  end if;
   if exists (
-    select 1 from public.query_speed_snapshots where captured_at > prev_at and queryid = q and delta_calls is not null
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'a' and n.captured_at > (select v from fx where k = 'prev2_at') and n.delta_calls is not null
+  ) then
+    raise exception 'FAIL: a counter that changed generation must have a NULL delta, even though it started after the previous snapshot';
+  end if;
+  -- b's stored previous row has the live stats_since, so its delta is the plain difference since the
+  -- baseline (the 40 calls made after it).
+  if not exists (
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'b' and n.captured_at > (select v from fx where k = 'prev2_at') and n.delta_calls is not null
+  ) then
+    raise exception 'FAIL: the control query b must keep a known delta';
+  end if;
+  raise notice 'PASS: generation change gives NULL, control keeps its delta';
+end $$;
+
+-- 3. A counter of the previous snapshot that vanished makes the whole query unknown for the night.
+delete from public.query_speed_snapshots;
+select pg_sleep(0.05);
+select public.capture_query_speed_snapshot(100000);
+insert into public.query_speed_snapshots
+  (captured_at, queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since)
+select s.captured_at, s.queryid, 2147483000, s.toplevel, s.label, s.calls, s.total_exec_time_ms, s.stats_since
+from public.query_speed_snapshots s join fixture_ids f on f.queryid = s.queryid where f.name = 'a';
+insert into fx select 'prev3_at', max(captured_at) from public.query_speed_snapshots;
+select '/* myk9_2932_a */ select count(*) from public.clubs where name = ''x'' and id is not null' from generate_series(1, 5) \gexec
+select '/* myk9_2932_b */ select count(*) from public.clubs where name = ''x'' and name is not null' from generate_series(1, 5) \gexec
+select public.capture_query_speed_snapshot(100000);
+
+do $$
+begin
+  if not exists (
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'a' and n.captured_at > (select v from fx where k = 'prev3_at')
+  ) then
+    raise exception 'FAIL: query a must still be captured';
+  end if;
+  if exists (
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'a' and n.captured_at > (select v from fx where k = 'prev3_at') and n.delta_calls is not null
   ) then
     raise exception 'FAIL: a vanished counter must make its query''s night unknown';
   end if;
   if not exists (
-    select 1 from public.query_speed_snapshots where captured_at > prev_at and queryid <> q and delta_calls is not null
+    select 1 from public.query_speed_snapshots n join fixture_ids f on f.queryid = n.queryid
+    where f.name = 'b' and n.captured_at > (select v from fx where k = 'prev3_at') and n.delta_calls = 5
   ) then
-    raise exception 'FAIL: other queries must keep their deltas';
+    raise exception 'FAIL: the control query b must keep its delta of 5';
   end if;
-  raise notice 'PASS: vanished counter makes the query unknown, others unaffected';
+  raise notice 'PASS: vanished counter makes its query unknown, control unaffected';
+end $$;
 
-  -- A previous snapshot older than 36 hours is not "last night": all deltas NULL.
-  delete from public.query_speed_snapshots where captured_at > prev_at;
-  update public.query_speed_snapshots set captured_at = clock_timestamp() - interval '3 days';
-  perform public.capture_query_speed_snapshot();
-  if exists (select 1 from public.query_speed_snapshots where captured_at > now() - interval '1 hour' and delta_calls is not null) then
+-- 4. A previous snapshot older than 36 hours is not "last night": every delta is NULL.
+update public.query_speed_snapshots set captured_at = clock_timestamp() - interval '3 days';
+insert into fx select 'prev4_at', max(captured_at) from public.query_speed_snapshots;
+select '/* myk9_2932_b */ select count(*) from public.clubs where name = ''x'' and name is not null' from generate_series(1, 5) \gexec
+select public.capture_query_speed_snapshot(100000);
+
+do $$
+begin
+  if not exists (select 1 from public.query_speed_snapshots where captured_at > (select v from fx where k = 'prev4_at'))
+     or exists (select 1 from public.query_speed_snapshots where captured_at > (select v from fx where k = 'prev4_at') and delta_calls is not null) then
     raise exception 'FAIL: a previous snapshot over 36 hours old must give NULL deltas';
   end if;
   raise notice 'PASS: stale previous snapshot gives NULL deltas';
@@ -141,7 +230,7 @@ declare
   r text;
 begin
   foreach r in array array['anon', 'authenticated'] loop
-    if has_function_privilege(r, 'public.capture_query_speed_snapshot()', 'execute') then
+    if has_function_privilege(r, 'public.capture_query_speed_snapshot(integer)', 'execute') then
       raise exception 'FAIL: % can execute capture_query_speed_snapshot', r;
     end if;
   end loop;

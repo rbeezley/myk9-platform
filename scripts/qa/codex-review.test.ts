@@ -282,10 +282,40 @@ describe('codex-review.sh', () => {
       expect(r.out).toContain('Could not verify the migration.');
     });
 
+    it.each(['patch is incorrect', 'patch is not correct'])(
+      'a non-clean "%s" with a clean-sounding explanation is still NOT clean (exit 2)',
+      corr => {
+        const r = run(
+          stubCodex(
+            verdict({
+              findings: [],
+              overall_correctness: corr,
+              overall_explanation:
+                'No actionable defects found in the changed files. Could not verify.',
+            })
+          )
+        );
+        expect(r.code).toBe(2);
+      }
+    );
+
+    it('a block that only quotes a verdict object is not rewritten (findings and abort notes survive)', () => {
+      const quoted =
+        '```json\n' +
+        JSON.stringify({
+          findings: [],
+          overall_correctness: 'patch is correct',
+          overall_explanation: 'Example.',
+        }) +
+        '\n```';
+      expect(run(stubCodex(`codex\n- [P1] Bug in parser\n\n${quoted}\n`)).code).toBe(1);
+      expect(run(stubCodex(`codex\nUnable to complete the review.\n\n${quoted}\n`)).code).toBe(2);
+    });
+
     it('also reads the object inside a fenced json block', () => {
       const r = run(
         stubCodex(
-          'codex\nSummary first.\n\n```json\n' +
+          'codex\n```json\n' +
             JSON.stringify({
               findings: [finding],
               overall_correctness: 'patch is incorrect',

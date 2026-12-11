@@ -151,12 +151,12 @@ review_finding_count() {  # TEXT
 # clean only when `overall_correctness` says "correct" and not "incorrect".
 REVIEW_CODEX_JSON_NORMALIZER='
 const t = require("fs").readFileSync(0, "utf8");
+// Only a block that IS the verdict object (bare, or one fence and nothing else).
+// Surrounding prose, bullets or an abort note would be discarded by rewriting,
+// so a block that merely quotes an object is left alone.
 const cands = [t.trim()];
-const fence = /^[ \t]*```(?:json)?[ \t]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
-let m;
-while ((m = fence.exec(t)) !== null) cands.push(m[1].trim());
-const a = t.indexOf("{"), b = t.lastIndexOf("}");
-if (a >= 0 && b > a) cands.push(t.slice(a, b + 1));
+const only = t.trim().match(/^```(?:json)?[ \t]*\n([\s\S]*?)\n```$/);
+if (only) cands.push(only[1].trim());
 for (const c of cands) {
   let o;
   try { o = JSON.parse(c); } catch (e) { continue; }
@@ -166,8 +166,12 @@ for (const c of cands) {
   if (!expl && !corr) continue;
   const out = [];
   if (o.findings.length === 0) {
-    const clean = /correct/i.test(corr) && !/incorrect/i.test(corr);
-    out.push(clean ? "No actionable defects found. " + expl : "Review reported no findings but did not call the patch correct (" + (corr || "no overall_correctness") + "). " + expl);
+    // Clean only on the exact phrase; "not correct" and friends fail closed.
+    const clean = /^(the )?(patch is )?correct$/i.test(corr.trim().replace(/[^A-Za-z ]/g, "").trim());
+    // The explanation sits in a LATER paragraph when not clean: only the first
+    // paragraph can certify, so an explanation that opens "No actionable
+    // defects found" cannot leak a clean verdict.
+    out.push(clean ? "No actionable defects found. " + expl : "Review reported no findings but did not call the patch correct (" + (corr || "no overall_correctness").replace(/[^A-Za-z ]/g, "") + ").", "", expl);
     process.stdout.write(out.join("\n").trim() + "\n");
     process.exit(0);
   }

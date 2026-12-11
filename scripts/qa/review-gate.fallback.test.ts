@@ -116,7 +116,7 @@ describe('evaluateReviewGate with a fallback review', () => {
       changedFiles: [EDGE, 'scripts/qa/review-gate.ts'],
     });
     expect(result.state).toBe('failure');
-    expect(result.description).toContain('outside the fallback allowlist');
+    expect(result.description).toContain('outside the allowlist');
   });
 
   it('refuses without the reason line naming both reviewers', () => {
@@ -288,5 +288,24 @@ describe('fallback evidence written by the real poster', () => {
       changedFiles: ['docs/agents/rules-reference.md'],
     });
     expect(result.state).toBe('failure');
+  });
+});
+
+describe('fallback failure descriptions fit GitHub’s status limit', () => {
+  it('stay within 140 characters for every cause', () => {
+    const cases = [
+      { body: fallbackBody({ reason: null }), files: [EDGE] },
+      { body: fallbackBody({ deferred: null }), files: [EDGE] },
+      { body: fallbackBody(), files: [EDGE, APP_FILE] },
+    ];
+    for (const { body, files } of cases) {
+      const result = evaluateReviewGate({
+        headSha: HEAD,
+        comments: [comment(body)],
+        changedFiles: files,
+      });
+      expect(result.state).toBe('failure');
+      expect(result.description.length).toBeLessThanOrEqual(140);
+    }
   });
 });

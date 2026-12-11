@@ -315,11 +315,11 @@ export function fallbackProblem(
   fileListUnusable = false
 ): string | undefined {
   if (!FALLBACK_REASON.test(evidence.body)) {
-    return 'needs a "Fallback reason: Codex unavailable — <why>; agy unavailable — <why>" line';
+    return 'needs a Fallback reason line naming Codex and agy (PLAYBOOK § 4)';
   }
   if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
   if (fileListUnusable || !fallbackEligible(changedFiles)) {
-    return 'has a file outside the fallback allowlist (docs/PLAYBOOK.md § 4) or a file list that may be truncated; follow the outage procedure in § 4 (wait for Codex or agy, or an owner override)';
+    return 'has a file outside the allowlist: wait for Codex/agy or override (PLAYBOOK § 4)';
   }
   return undefined;
 }

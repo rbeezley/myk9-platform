@@ -63,6 +63,7 @@ import {
 } from './SystemHealth/HealthBoardPrimitives';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
 import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
+import { QuerySpeedCard } from './SystemHealth/QuerySpeedCard';
 import { WaitingForApprovalCard } from './SystemHealth/WaitingForApprovalCard';
 
 const CHECK_FILTERS: readonly CheckFilter[] = ['all', 'fail', 'warn', 'ok'];
@@ -509,6 +510,7 @@ export default function SystemHealthPage() {
             <OperatorAlertsSection />
             <PhoneAlertsCard now={now} confirmation={testConfirmation} />
             <WaitingForApprovalCard />
+            <QuerySpeedCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />
           </aside>

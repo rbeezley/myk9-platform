@@ -101,6 +101,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   premium_generations: 'SELECT,INSERT',
   push_notification_queue: 'SELECT,INSERT,UPDATE,DELETE',
   push_subscriptions: 'SELECT,INSERT,UPDATE,DELETE',
+  query_speed_snapshots: 'SELECT',
   // MYK9-876: site admins read the approval queue (RLS); every write is a
   // SECURITY DEFINER RPC run as service_role.
   refund_request_attempts: 'SELECT',

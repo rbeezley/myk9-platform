@@ -249,6 +249,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1514_trials_auto_complete_stale_classes_test.sql"
   "$TEST_DIR/myk9_1701_claim_push_subscription_test.sql"
   "$TEST_DIR/withdraw_own_entry_test.sql"
+  "$TEST_DIR/myk9_2932_query_speed_snapshots_test.sql"
   "$TEST_DIR/withdraw_or_pull_own_entry_test.sql"
   "$TEST_DIR/myk9_1929_class_change_request_test.sql"
   "$TEST_DIR/myk9_2122_undo_class_change_keeps_request_test.sql"

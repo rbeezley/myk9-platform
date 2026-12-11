@@ -6397,6 +6397,49 @@ export type Database = {
         }
         Relationships: []
       }
+      query_speed_snapshots: {
+        Row: {
+          calls: number
+          captured_at: string
+          delta_calls: number | null
+          delta_total_ms: number | null
+          id: string
+          label: string
+          queryid: string
+          stats_since: string
+          toplevel: boolean
+          total_exec_time_ms: number
+          userid: number
+        }
+        ComputedFields: never
+        Insert: {
+          calls: number
+          captured_at?: string
+          delta_calls?: number | null
+          delta_total_ms?: number | null
+          id?: string
+          label: string
+          queryid: string
+          stats_since: string
+          toplevel: boolean
+          total_exec_time_ms: number
+          userid: number
+        }
+        Update: {
+          calls?: number
+          captured_at?: string
+          delta_calls?: number | null
+          delta_total_ms?: number | null
+          id?: string
+          label?: string
+          queryid?: string
+          stats_since?: string
+          toplevel?: boolean
+          total_exec_time_ms?: number
+          userid?: number
+        }
+        Relationships: []
+      }
       refund_request_attempts: {
         Row: {
           approved_by_auth_user_id: string
@@ -14238,6 +14281,10 @@ export type Database = {
       can_read_dog_directory: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      capture_query_speed_snapshot: {
+        Args: { p_max_queries?: number }
+        Returns: number
       }
       cancel_own_entry_class_change: {
         Args: { p_entry_id: string; p_expected_version?: number }

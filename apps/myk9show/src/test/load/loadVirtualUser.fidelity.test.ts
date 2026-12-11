@@ -6,6 +6,7 @@ import {
   REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
 } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
+import { resetPastShowsFilterCache } from '@/services/replication/pastShowsFilter';
 import { CLASS_AUTHENTICATED_COLUMN_SELECT } from '@/services/database/classes/reads';
 import { REPLICATED_TABLES } from '@/providers/ReplicationSyncProvider';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from './loadClassColumns';
@@ -99,6 +100,8 @@ async function captureVirtualPass(
 }
 
 beforeEach(async () => {
+  // The app caches the completed-shows lookup for 30 s; each capture starts cold, as a new pass.
+  resetPastShowsFilterCache();
   await databaseManager.reset();
   // The clubs table reconciles only for a signed-in (non-anonymous) account.
   vi.spyOn(supabase.auth, 'getSession').mockResolvedValue({

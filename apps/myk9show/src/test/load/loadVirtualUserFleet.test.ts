@@ -83,7 +83,7 @@ describe('virtual user fleet', () => {
     // dog_registrations and armbands (14); the dogs delta (1); the first-pass id
     // scans of dogs and dog_registrations (2, MYK9-1302); and the clubs delta and
     // count (2, its id scan needs a readable count).
-    expect(samples).toHaveLength(5 * 19);
+    expect(samples).toHaveLength(5 * 20);
   });
 
   it('reports every sample to the collector', async () => {
@@ -416,9 +416,10 @@ describe('virtual-user lifecycle accounting (MYK9-126)', () => {
       user.start(() => {});
       vi.advanceTimersByTime(60_000);
       for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
-      // Every table starts at once: nine begin with a request that never answers.
+      // Every table starts at once, with the completed-shows lookup: each begins with a request
+      // that never answers.
       const issuedAtBoundary = issued;
-      expect(issuedAtBoundary).toBe(READER_TABLE_PASSES.length);
+      expect(issuedAtBoundary).toBe(READER_TABLE_PASSES.length + 1);
 
       user.stop();
       await user.drain();

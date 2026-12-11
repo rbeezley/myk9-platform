@@ -1,3 +1,4 @@
+import { features } from '@/config/features';
 import type { ReaderContext } from './loadVirtualUserContext';
 import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnrichment';
 
@@ -317,7 +318,27 @@ export const READER_TABLE_PASSES: readonly {
   { table: 'waitlist_entries', run: syncWaitlistEntries },
 ];
 
+/**
+ * With `features.replicationSkipPastShows` on, the trials and classes passes share one lookup
+ * of the completed shows to leave out (`pastShowsFilter.ts`, MYK9-2933). The app asks once per
+ * pass, so the reader does too; `MAX_PAST_SHOW_IDS` + 1 rows tell it the list is too long.
+ * Staff load tests have no completed shows, so no per-trial follow-up read happens.
+ */
+const PAST_SHOW_LOOKUP_LIMIT = 151;
+
+async function lookupCompletedShows(ctx: ReaderContext): Promise<void> {
+  if (!features.replicationSkipPastShows) return;
+  await ctx.request('shows (completed lookup)', () =>
+    ctx.client
+      .from('shows')
+      .select('id')
+      .eq('status', 'completed')
+      .limit(PAST_SHOW_LOOKUP_LIMIT)
+      .abortSignal(ctx.signal)
+  );
+}
+
 /** One full pass: every table at once, as `Promise.all` over the replicated tables does. */
 export async function runReaderPass(ctx: ReaderContext): Promise<void> {
-  await Promise.all(READER_TABLE_PASSES.map(({ run }) => run(ctx)));
+  await Promise.all([lookupCompletedShows(ctx), ...READER_TABLE_PASSES.map(({ run }) => run(ctx))]);
 }

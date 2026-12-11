@@ -42,6 +42,8 @@ export interface UseAtShowClassListResult {
   isLoading: boolean;
   /** True while the show-specific download this mount started runs, until the list and hydration proof are re-read (MYK9-2917). */
   showDownloadRunning: boolean;
+  /** Try again: download this show again, then re-read (MYK9-2917). */
+  retryShowDownload: () => void;
   error: Error | null;
   /**
    * False while this show's entry replica has never been read on this device.
@@ -107,21 +109,24 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   //
   // Deliberately fire-and-forget and defensively wrapped: this is offline-first
   // and a hydration failure must never break the local read.
-  const showDownloadRunning = useShowDownloadRunning(showId, async () => {
-    // Re-ask whether the counts are knowable the moment the sync settles,
-    // NOT only when a replication notify arrives. A sync that writes zero
-    // rows never notifies, so a genuinely empty show would otherwise sit on
-    // the unknown dash for the page's whole lifetime. Fires on failure too.
-    void queryClient.invalidateQueries({
-      queryKey: ['at-show', 'classlist-entry-counts', showId],
-    });
-    // Hold the picker's first-download wait until the class list has been re-read from the
-    // replica; the table notification can land after the download itself settles.
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist', showId] }),
-      queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist-hydration', showId] }),
-    ]);
-  });
+  const { running: showDownloadRunning, rerun: retryShowDownload } = useShowDownloadRunning(
+    showId,
+    async () => {
+      // Re-ask whether the counts are knowable the moment the sync settles,
+      // NOT only when a replication notify arrives. A sync that writes zero
+      // rows never notifies, so a genuinely empty show would otherwise sit on
+      // the unknown dash for the page's whole lifetime. Fires on failure too.
+      void queryClient.invalidateQueries({
+        queryKey: ['at-show', 'classlist-entry-counts', showId],
+      });
+      // Hold the picker's first-download wait until the class list has been re-read from the
+      // replica; the table notification can land after the download itself settles.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist', showId] }),
+        queryClient.invalidateQueries({ queryKey: ['at-show', 'classlist-hydration', showId] }),
+      ]);
+    }
+  );
 
   const groupsQuery = useQuery({
     queryKey: ['at-show', 'classlist', showId],
@@ -212,6 +217,7 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
     entryCountsAvailable: hasAnyCountedEntries || entryCountsQuery.data === true,
     isLoading: groupsQuery.isLoading || showQuery.isLoading,
     showDownloadRunning,
+    retryShowDownload,
     error: (groupsQuery.error as Error | null) ?? (showQuery.error as Error | null) ?? null,
     classDataHydration: !shouldCheckClassHydration
       ? 'not-needed'

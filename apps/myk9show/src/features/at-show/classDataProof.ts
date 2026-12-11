@@ -27,7 +27,11 @@ export function getClassDataProof(options: {
   return {
     classSyncFailed,
     classDataNeverReachedDevice: classSyncFailed || classDataHydration !== 'hydrated',
+    // A proven-empty show stays on screen while a return visit refreshes it (INTENT s.226); the
+    // wait covers missing proof only. An older app-wide error never skips this show's own download.
     isAwaitingClassProof:
-      isOnline && !classSyncFailed && (showDownloadRunning || classDataHydration === 'checking'),
+      isOnline &&
+      classDataHydration !== 'hydrated' &&
+      (showDownloadRunning || classDataHydration === 'checking'),
   };
 }

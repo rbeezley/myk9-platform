@@ -20,10 +20,10 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     );
     const onSettled = vi.fn();
     const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
-    expect(result.current).toBe(true);
+    expect(result.current.running).toBe(true);
 
     await act(async () => release?.());
-    expect(result.current).toBe(false);
+    expect(result.current.running).toBe(false);
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
@@ -39,10 +39,10 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
     await act(async () => {});
     expect(onSettled).toHaveBeenCalledTimes(1);
-    expect(result.current).toBe(true);
+    expect(result.current.running).toBe(true);
 
     await act(async () => finishReRead?.());
-    expect(result.current).toBe(false);
+    expect(result.current.running).toBe(false);
   });
 
   it('stops on failure too, and still re-reads', async () => {
@@ -50,8 +50,28 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     const onSettled = vi.fn();
     const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled));
     await act(async () => {});
-    expect(result.current).toBe(false);
+    expect(result.current.running).toBe(false);
     expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('rerun downloads again and reports running until it settles', async () => {
+    syncAtShowData.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    await act(async () => {});
+    expect(result.current.running).toBe(false);
+
+    let release: (() => void) | undefined;
+    syncAtShowData.mockReturnValue(
+      new Promise<void>(resolve => {
+        release = resolve;
+      })
+    );
+    await act(async () => result.current.rerun());
+    expect(syncAtShowData).toHaveBeenCalledTimes(2);
+    expect(result.current.running).toBe(true);
+
+    await act(async () => release?.());
+    expect(result.current.running).toBe(false);
   });
 
   it('starts again on a fresh mount (the persisted proof, not this hook, remembers)', async () => {
@@ -62,10 +82,12 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
     const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
-    expect(second.result.current).toBe(true);
+    expect(second.result.current.running).toBe(true);
   });
 
   it('is never running without a show', () => {
-    expect(renderHook(() => useShowDownloadRunning(undefined, vi.fn())).result.current).toBe(false);
+    expect(
+      renderHook(() => useShowDownloadRunning(undefined, vi.fn())).result.current.running
+    ).toBe(false);
   });
 });

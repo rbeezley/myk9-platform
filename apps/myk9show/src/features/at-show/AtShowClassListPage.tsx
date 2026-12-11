@@ -105,6 +105,7 @@ export const AtShowClassListPage: React.FC = () => {
     clubId,
     isLoading,
     showDownloadRunning,
+    retryShowDownload,
     error,
     classDataHydration,
     entryCountsAvailable,
@@ -389,7 +390,7 @@ export const AtShowClassListPage: React.FC = () => {
         readySlot={readySlot}
         neverReachedDevice={classDataNeverReachedDevice}
         syncFailed={classSyncFailed || isOnline}
-        onRetry={refresh}
+        onRetry={isOnline ? retryShowDownload : refresh}
       />
     );
   }

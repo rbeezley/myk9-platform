@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { syncAtShowData } from './atShowDataAdapter';
+
+export interface ShowDownloadRunning {
+  /** True while the show-specific download this mount (or Try again) started is running. */
+  running: boolean;
+  /** Download the show again, then re-read: the picker's explicit Try again. */
+  rerun: () => void;
+}
 
 /**
  * MYK9-2917: fires this show's show-specific download (`syncAtShowData`) and reports whether the
@@ -14,26 +21,43 @@ import { syncAtShowData } from './atShowDataAdapter';
 export function useShowDownloadRunning(
   showId: string | undefined,
   onSettled: () => void | Promise<unknown>
-): boolean {
+): ShowDownloadRunning {
   const [settledShowId, setSettledShowId] = useState<string | undefined>();
+  const [runningAgain, setRunningAgain] = useState(false);
+  const onSettledRef = useRef(onSettled);
+  useEffect(() => {
+    onSettledRef.current = onSettled;
+  });
+
+  const run = useCallback(
+    (id: string, isCancelled: () => boolean) =>
+      Promise.resolve()
+        .then(() => syncAtShowData(id))
+        .catch(() => {})
+        .then(() => onSettledRef.current())
+        .catch(() => {})
+        .finally(() => {
+          if (isCancelled()) return;
+          setSettledShowId(id);
+          setRunningAgain(false);
+        }),
+    []
+  );
 
   useEffect(() => {
     if (!showId) return;
     let cancelled = false;
-    void Promise.resolve()
-      .then(() => syncAtShowData(showId))
-      .catch(() => {})
-      .then(() => onSettled())
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setSettledShowId(showId);
-      });
+    void run(showId, () => cancelled);
     return () => {
       cancelled = true;
     };
-    // onSettled is a stable closure over queryClient/showId at the call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showId]);
+  }, [showId, run]);
 
-  return !!showId && settledShowId !== showId;
+  const rerun = useCallback(() => {
+    if (!showId) return;
+    setRunningAgain(true);
+    void run(showId, () => false);
+  }, [showId, run]);
+
+  return { running: !!showId && (settledShowId !== showId || runningAgain), rerun };
 }

@@ -16,6 +16,7 @@ import {
   requireClassEntriesWhole,
   whenClassShowSyncSettles,
 } from './paperScoresheetReadiness';
+import { getClassHydrating } from '@/services/replication/hydrateClassScope';
 import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireShowEntriesSynced';
 import { REFRESH_FAILED_MESSAGE, refreshEntriesAfterSave } from './paperScoresheetReload';
 import { type ScoresheetSportType } from '@myk9/scoring-ui';
@@ -123,12 +124,13 @@ export function PaperScoresheetPage() {
       };
       let trialId: string | undefined;
       try {
-        const cls = await replicatedClassesTable.getClassById(classId);
+        // MYK9-2933: a completed show's class is fetched by id when it is not on the device.
+        const { cls, hydration } = await getClassHydrating(classId);
         if (cancelled()) return;
         if (!cls) {
           // Absent from a classes replica that never synced is "not loaded
           // yet"; only a synced replica can say "not found" (MYK9-1130).
-          if (!(await hasClassesReplicaSynced())) {
+          if (hydration === 'unavailable' || !(await hasClassesReplicaSynced())) {
             awaitingClass = true;
             throw new ShowEntriesNotSyncedError();
           }

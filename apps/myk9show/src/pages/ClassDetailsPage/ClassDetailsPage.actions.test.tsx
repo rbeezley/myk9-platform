@@ -15,6 +15,8 @@ const mockUseAuthContext = vi.hoisted(() => vi.fn());
 const openEditClassPanel = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/useConnectionHint', () => ({ useConnectionHint: () => undefined }));
+// The past-show loader has its own tests; this page suite is about the header.
+vi.mock('@/hooks/useEnsureShowLoaded', () => ({ useEnsureShowLoaded: () => 'ready' }));
 vi.mock('./useClassDetailsData', () => ({
   useClassDetailsData: mockUseClassDetailsData,
 }));

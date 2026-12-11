@@ -1,7 +1,7 @@
 import { queryClient } from '@/lib/queryClient';
 import { classKeys } from '@/hooks/queries/useClassesDatabase';
 import { upsertClassJudgeAssignment } from '@/services/database/judges';
-import { replicatedClassesTable } from '@/services/replication';
+import { refreshClassScopes } from '@/services/replication/refreshClassScopes';
 import { logger } from '@/services/LoggingService';
 import { useTrialStore } from '@/store/trialStore';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
@@ -61,7 +61,7 @@ export function useClassEditActions({ showId, updateClass }: UseClassEditActions
         );
         try {
           // Refresh replication cache so updateClass's onSuccess invalidation refetches fresh judge data
-          await replicatedClassesTable.sync('');
+          await refreshClassScopes([classId], trialId);
         } catch (judgeError) {
           logger.warn('Failed to refresh class cache after judge preparation', 'classes', {
             classId,
@@ -77,7 +77,7 @@ export function useClassEditActions({ showId, updateClass }: UseClassEditActions
       // Setup's rows come from the replicated store, not React Query: refresh the replica from
       // the server write (best-effort; the write itself already succeeded), then the store.
       try {
-        await replicatedClassesTable.sync('');
+        await refreshClassScopes([classId], trialId);
       } catch {
         // Offline sync failure is not a save failure; background sync will converge.
       }

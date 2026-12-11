@@ -6,7 +6,7 @@
  * database call at the bottom is replaced.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import { mapDatabaseToClass, type DbClassWithRelations } from '@/services/mappers/classMappers';
 import { SetupClassDialogs } from '../SetupClassDialogs';
 
@@ -43,7 +43,12 @@ const snapshot = {
   allowsWaitlist: false,
 };
 
+// The panel closes itself once a save settles. A test that ends before that leaves the save's
+// state updates running after jsdom is torn down ("window is not defined").
+const onClose = vi.fn();
+
 function renderDialogs(classSnapshot: Record<string, unknown> = snapshot) {
+  onClose.mockClear();
   return render(
     <SetupClassDialogs
       showId="s1"
@@ -52,9 +57,16 @@ function renderDialogs(classSnapshot: Record<string, unknown> = snapshot) {
         requestId: 1,
         classSnapshot: classSnapshot as never,
       }}
-      onClose={vi.fn()}
+      onClose={onClose}
     />
   );
+}
+
+/** Waits for the write, then for the panel to finish the save (close, then clear its busy state). */
+async function saveSettled() {
+  await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 }
 
 async function completeStatus(user: ReturnType<typeof renderDialogs>['user']) {
@@ -89,7 +101,7 @@ describe('Edit class payload at the update layer', () => {
       );
       await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-      await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+      await saveSettled();
       expect(dbUpdateClass.mock.calls[0]![1]).toMatchObject({ allow_waitlist: false });
     });
 
@@ -112,7 +124,7 @@ describe('Edit class payload at the update layer', () => {
       expect(toggle).toHaveAccessibleDescription(/Follows show: On/);
       await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-      await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+      await saveSettled();
       const payload = dbUpdateClass.mock.calls[0]![1] as Record<string, unknown>;
       expect(payload).toHaveProperty('allow_waitlist', null);
       expect(payload).not.toHaveProperty('max_entries');
@@ -124,7 +136,7 @@ describe('Edit class payload at the update layer', () => {
     await completeStatus(user);
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+    await saveSettled();
     const [id, payload] = dbUpdateClass.mock.calls[0]!;
     expect(id).toBe('c1');
     expect(payload).toHaveProperty('status');
@@ -137,7 +149,7 @@ describe('Edit class payload at the update layer', () => {
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+    await saveSettled();
     const payload = dbUpdateClass.mock.calls[0]![1];
     expect(payload).toMatchObject({ allow_waitlist: true });
     expect(payload).not.toHaveProperty('max_entries');
@@ -177,7 +189,7 @@ describe('Edit class leaves the start time alone (MYK9-1405)', () => {
     expect.soft(screen.queryByRole('textbox', { name: /class order/i })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(dbUpdateClass).toHaveBeenCalled());
+    await saveSettled();
     const payload = dbUpdateClass.mock.calls[0]![1] as Record<string, unknown>;
     expect(payload).toHaveProperty('status');
     expect(payload).not.toHaveProperty('start_time');

@@ -80,4 +80,25 @@ describe('syncAtShowData deadline', () => {
     await expect(syncAtShowData('deadline-c')).resolves.toEqual({ success: true });
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('a forced run queued behind a slow one gets its whole budget once it starts (MYK9-2933)', async () => {
+    const slow = hung();
+    entriesSync.mockReturnValueOnce(slow.promise);
+    const initial = syncAtShowData('deadline-d');
+    const forced = syncAtShowData('deadline-d', { forceFullSync: true }).catch(
+      (error: unknown) => error
+    );
+    await vi.advanceTimersByTimeAsync(AT_SHOW_SYNC_DEADLINE_MS - 10_000);
+    slow.resolve();
+    await initial;
+    // The forced run starts here. Counted from its own start it has the full budget left.
+    const forcedEntries = hung();
+    entriesSync.mockReturnValueOnce(forcedEntries.promise);
+    await vi.advanceTimersByTimeAsync(AT_SHOW_SYNC_DEADLINE_MS - 1);
+    expect(entriesSync).toHaveBeenCalledTimes(2);
+    const signal = (entriesSync.mock.calls[1]?.[1] as { signal: AbortSignal }).signal;
+    expect(signal.aborted).toBe(false);
+    forcedEntries.resolve();
+    await forced;
+  });
 });

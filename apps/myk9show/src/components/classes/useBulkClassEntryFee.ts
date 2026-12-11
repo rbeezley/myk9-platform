@@ -6,7 +6,7 @@ import { classKeys, useUpdateClassMutation } from '@/hooks/queries/useClassesDat
 import { useBulkDispatch } from '@/hooks/useBulkDispatch';
 import { useConnectionHint } from '@/hooks/useConnectionHint';
 import { mapClassInputToUpdate } from '@/services/mappers/classMappers';
-import { replicatedClassesTable } from '@/services/replication';
+import { refreshClassScopes } from '@/services/replication/refreshClassScopes';
 
 /** A selected class, as bulk Set entry fee reads it. */
 export interface BulkFeeClass {
@@ -42,7 +42,7 @@ export function useBulkClassEntryFee() {
       const refresh = async () => {
         await queryClient.invalidateQueries({ queryKey: classKeys.all });
         try {
-          await replicatedClassesTable.sync('');
+          await refreshClassScopes(classes.map(cls => cls.id));
         } catch {
           // The write landed; background sync converges the replica.
         }

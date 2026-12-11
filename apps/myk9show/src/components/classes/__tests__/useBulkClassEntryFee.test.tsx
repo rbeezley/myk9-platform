@@ -12,13 +12,7 @@ vi.mock('@/services/database/classes', async importOriginal => ({
 }));
 
 const sync = vi.hoisted(() => vi.fn());
-vi.mock('@/services/replication', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/services/replication')>();
-  return {
-    ...actual,
-    replicatedClassesTable: Object.assign(Object.create(actual.replicatedClassesTable), { sync }),
-  };
-});
+vi.mock('@/services/replication/refreshClassScopes', () => ({ refreshClassScopes: sync }));
 
 const connectionHint = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock('@/hooks/useConnectionHint', () => ({ useConnectionHint: () => connectionHint.value }));

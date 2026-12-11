@@ -5,6 +5,9 @@ import { render, screen } from '@/test/utils/testUtils';
 
 const useSecretaryShowEntriesQueryMock = vi.hoisted(() => vi.fn());
 
+vi.mock('@/services/replication/hydrateClassScope', () => ({
+  hydrateClassScope: async () => 'missing',
+}));
 vi.mock('./useDeskMaxTimeGate', () => ({
   useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
 }));

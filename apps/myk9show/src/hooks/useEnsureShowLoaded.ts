@@ -5,7 +5,11 @@ import { queryKeys } from '@/lib/queryClient';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { ensureShowLoaded, type PastShowLoadState } from '@/services/replication/pastShowLoader';
+import {
+  ensureShowLoaded,
+  PAST_SHOW_RETRY_EVENT,
+  type PastShowLoadState,
+} from '@/services/replication/pastShowLoader';
 
 /** A cold start asks again while the show row is still arriving. */
 /** Pages wait on the show row for this many retries (about 8 s) before showing what they have. */
@@ -71,10 +75,12 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
     run();
     // Coming back online retries a show that was not downloaded.
     window.addEventListener('online', run);
+    window.addEventListener(PAST_SHOW_RETRY_EVENT, run);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
       window.removeEventListener('online', run);
+      window.removeEventListener(PAST_SHOW_RETRY_EVENT, run);
     };
   }, [showId, isAccount, queryClient]);
 

@@ -125,6 +125,7 @@ vi.mock('@/hooks/useTemplates', () => ({
   })),
 }));
 
+vi.mock('@/services/replication/pastShowLoader', () => ({ ensureShowLoaded: async () => 'ready' }));
 vi.mock('@/services/database/classes', () => ({
   getClassesByTrialId: mockGetClassesByTrialId,
 }));

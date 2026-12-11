@@ -9,6 +9,7 @@
 import { resolveLiveScoringBreed } from './liveScoringBreed';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { hydrateClassScope } from '@/services/replication/hydrateClassScope';
 import { Loader2, AlertCircle, ArrowLeft, WifiOff } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -100,14 +101,28 @@ export function ScoresheetPage() {
 
       try {
         // Load class and entry count in parallel
-        const [cls, allEntries] = await Promise.all([
+        let [cls, allEntries] = await Promise.all([
           replicatedClassesTable.getClassById(classId),
           replicatedEntriesTable.getEntriesByClass(classId),
         ]);
 
         if (!cls) {
-          setError('Class not found');
-          return;
+          // MYK9-2933: a completed show's classes are not on a device that never opened it.
+          const hydration = await hydrateClassScope(classId);
+          if (hydration === 'found') {
+            [cls, allEntries] = await Promise.all([
+              replicatedClassesTable.getClassById(classId),
+              replicatedEntriesTable.getEntriesByClass(classId),
+            ]);
+          }
+          if (!cls) {
+            setError(
+              hydration === 'unavailable'
+                ? 'This class has not loaded on this device yet. Check the connection and try again.'
+                : 'Class not found'
+            );
+            return;
+          }
         }
 
         // Load trial info for header display and sport type derivation

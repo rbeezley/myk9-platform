@@ -4,6 +4,7 @@
  */
 
 import { isBenignResizeObserverLoopError } from './error/ignoredBrowserErrors';
+import { scrubDeep, scrubStoredErrorReports, scrubUrl, scrubUrlsInText } from './error/scrubUrl';
 
 // Helper to safely check environment - import.meta.env may not exist in Node.js/test contexts
 const isDev = (): boolean => {
@@ -55,27 +56,6 @@ const getAnonKey = (): string | undefined => {
     return undefined;
   }
 };
-
-const AUTH_TOKEN_QUERY_PARAMS = [
-  'access_token',
-  'refresh_token',
-  'token',
-  'token_hash',
-  'code',
-] as const;
-
-function safeLogUrl(href: string): string {
-  const withoutHash = href.split('#')[0] ?? '';
-  try {
-    const url = new URL(withoutHash);
-    for (const param of AUTH_TOKEN_QUERY_PARAMS) {
-      url.searchParams.delete(param);
-    }
-    return url.toString();
-  } catch {
-    return withoutHash;
-  }
-}
 
 export enum LogLevel {
   DEBUG = 0,
@@ -190,7 +170,7 @@ class RemoteTransport implements LogTransport {
           entries,
           source: 'frontend',
           userAgent: navigator.userAgent,
-          url: safeLogUrl(window.location.href),
+          url: scrubUrl(window.location.href),
         }),
       });
     } catch (error) {
@@ -268,6 +248,7 @@ export class LoggingService {
     this.sessionId = this.generateSessionId();
     this.setupTransports();
     this.setupErrorHandlers();
+    if (typeof localStorage !== 'undefined') scrubStoredErrorReports(localStorage);
   }
 
   static getInstance(): LoggingService {
@@ -397,17 +378,17 @@ export class LoggingService {
     const entry: LogEntry = {
       timestamp: new Date().toISOString(),
       level,
-      message,
+      message: scrubUrlsInText(message),
       category,
       userId: this.userId,
       sessionId: this.sessionId,
-      metadata,
+      metadata: metadata ? scrubDeep(metadata) : metadata,
       fingerprint: this.generateFingerprint(message, category, level),
     };
 
     // Add stack trace for errors
-    if (level >= LogLevel.ERROR && !entry.stack && metadata?.stack) {
-      entry.stack = metadata.stack as string;
+    if (level >= LogLevel.ERROR && !entry.stack && entry.metadata?.stack) {
+      entry.stack = entry.metadata.stack as string;
     }
 
     // Send to all transports

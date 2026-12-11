@@ -10,6 +10,7 @@ import { LoggingService, isLogEndpointUrl } from '@/services/LoggingService';
 import { MonitoringService } from '@/services/MonitoringService';
 import { logger } from '@/services/LoggingService';
 import { isBenignResizeObserverLoopError } from './ignoredBrowserErrors';
+import { scrubDeep } from './scrubUrl';
 
 interface ErrorDetails {
   message: string;
@@ -247,7 +248,9 @@ class GlobalErrorHandler {
   /**
    * Process and route errors to appropriate services
    */
-  private processError(errorDetails: ErrorDetails): void {
+  private processError(rawDetails: ErrorDetails): void {
+    // Page, request, script and file URLs keep their route only (MYK9-2950).
+    const errorDetails = scrubDeep(rawDetails);
     // Add to queue for batch processing
     this.errorQueue.push(errorDetails);
 

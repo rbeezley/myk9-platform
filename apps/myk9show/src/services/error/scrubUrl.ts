@@ -1,0 +1,95 @@
+/**
+ * URL scrubbing for error reports (MYK9-2950).
+ *
+ * A page or request URL can carry sign-in tokens, invite codes or other private
+ * values in its query, fragment or userinfo. Error reports keep only the route:
+ * origin + path for absolute URLs, path alone for relative ones. This module has no
+ * imports so the logger, the global error handler and the error boundary can all
+ * share it without a cycle.
+ */
+
+const RELATIVE_BASE = 'https://relative.invalid';
+const URL_IN_TEXT = /\b(?:https?|wss?|blob):\/\/[^\s"'<>)\]]+/gi;
+const POSITION_SUFFIX = /(?::\d+){1,2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPAQUE_SEGMENT = /^[A-Za-z0-9_-]{32,}$/;
+const URL_KEY = /(url|href|uri|referrer|referer|location|filename)$/i;
+const MAX_DEPTH = 6;
+
+/** localStorage keys whose records were written before scrubbing existed. */
+export const ERROR_BOUNDARY_LOGS_KEY = 'errorBoundaryLogs';
+export const LOCAL_LOG_STORAGE_KEY = 'myk9show_logs';
+
+function scrubPath(pathname: string): string {
+  return pathname
+    .split('/')
+    .map(segment => (OPAQUE_SEGMENT.test(segment) && !UUID.test(segment) ? '[redacted]' : segment))
+    .join('/');
+}
+
+/** Keep the route only: no query, fragment or credentials. Works for relative URLs. */
+export function scrubUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return value;
+  if (/^(data|javascript|mailto|tel):/i.test(value)) return `${value.split(':')[0]}:[redacted]`;
+  const isRelative = !/^[a-z][a-z0-9+.-]*:/i.test(value) && !value.startsWith('//');
+  try {
+    const url = new URL(value, RELATIVE_BASE);
+    const path = scrubPath(url.pathname);
+    if (isRelative) return value.startsWith('/') ? path : path.replace(/^\//, '');
+    return url.origin === 'null' ? `${url.protocol}[redacted]` : `${url.origin}${path}`;
+  } catch {
+    return value.split(/[?#]/)[0] ?? '';
+  }
+}
+
+/** Replace every absolute URL inside free text (messages, stack traces). */
+export function scrubUrlsInText(text: string): string {
+  return text.replace(URL_IN_TEXT, match => {
+    if (!/[?#]/.test(match)) return scrubUrl(match);
+    const suffix = POSITION_SUFFIX.exec(match)?.[0] ?? '';
+    return scrubUrl(suffix ? match.slice(0, -suffix.length) : match) + suffix;
+  });
+}
+
+/** Deep-copy a value with URL fields scrubbed fully and URLs inside other strings cleaned. */
+export function scrubDeep<T>(value: T, key = '', depth = 0, seen = new WeakSet<object>()): T {
+  if (typeof value === 'string') {
+    return (URL_KEY.test(key) ? scrubUrl(value) : scrubUrlsInText(value)) as T;
+  }
+  if (value === null || typeof value !== 'object') return value;
+  if (depth >= MAX_DEPTH || seen.has(value)) return undefined as T;
+  seen.add(value);
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: scrubUrlsInText(value.message),
+      stack: value.stack ? scrubUrlsInText(value.stack) : undefined,
+    } as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => scrubDeep(item, key, depth + 1, seen)) as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    out[k] = scrubDeep(v, k, depth + 1, seen);
+  }
+  return out as T;
+}
+
+/**
+ * One-time cleanup of reports saved before scrubbing existed. Entries stay (offline
+ * diagnostics are kept); only URLs inside them are cleaned. Rewrites only on change.
+ */
+export function scrubStoredErrorReports(storage: Pick<Storage, 'getItem' | 'setItem'>): void {
+  for (const key of [ERROR_BOUNDARY_LOGS_KEY, LOCAL_LOG_STORAGE_KEY]) {
+    try {
+      const stored = storage.getItem(key);
+      if (!stored) continue;
+      const scrubbed = JSON.stringify(scrubDeep(JSON.parse(stored) as unknown));
+      if (scrubbed !== stored) storage.setItem(key, scrubbed);
+    } catch {
+      // Unreadable or unavailable storage: nothing to scrub.
+    }
+  }
+}

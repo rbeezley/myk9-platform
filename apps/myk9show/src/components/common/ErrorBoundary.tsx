@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RESTART_THE_APP_LABEL } from '@/lib/offlineCopy';
 import { logger } from '@/services/LoggingService';
+import { scrubUrl, scrubUrlsInText } from '@/services/error/scrubUrl';
 import { captureErrorBoundaryException } from '@/services/observability/sentry';
 
 interface ErrorBoundaryProps {
@@ -61,16 +62,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private logErrorToService = (error: Error, errorInfo: ErrorInfo) => {
     // In a real app, this would send to monitoring service (Sentry, LogRocket, etc.)
+    // URLs keep their route only: query/fragment can carry tokens (MYK9-2950).
     const errorReport = {
-      message: error.message,
-      stack: error.stack,
-      componentStack: errorInfo.componentStack,
+      message: scrubUrlsInText(error.message),
+      stack: error.stack ? scrubUrlsInText(error.stack) : error.stack,
+      componentStack: errorInfo.componentStack
+        ? scrubUrlsInText(errorInfo.componentStack)
+        : errorInfo.componentStack,
       context: this.props.context || 'Unknown',
       level: this.props.level || 'component',
       timestamp: new Date().toISOString(),
       errorId: this.state.errorId,
       userAgent: navigator.userAgent,
-      url: window.location.href,
+      url: scrubUrl(window.location.href),
     };
 
     logger.error('Error Boundary Caught Error:', 'components', {}, error);

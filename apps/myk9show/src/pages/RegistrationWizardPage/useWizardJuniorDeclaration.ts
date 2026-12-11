@@ -4,6 +4,8 @@ import {
   type PaymentMethodResolution,
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
+import { useMemo } from 'react';
+import { parseJuniorHandlerFee } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { useJuniorHandlerDeclaration } from './useJuniorHandlerDeclaration';
 
 interface Params {
@@ -18,6 +20,8 @@ interface Params {
   staffWorkflow: boolean;
   /** MYK9-2931: the show-desk late entry (saved on this device first); it takes no card. */
   offlineFirst?: boolean | undefined;
+  /** MYK9-878: the staff "charge junior handler fee" tick, which submit applies to every entry. */
+  staffChargesJuniorFee?: boolean | undefined;
 }
 
 /**
@@ -39,6 +43,7 @@ export function useWizardJuniorDeclaration({
   noEntryFeeSet = false,
   staffWorkflow,
   offlineFirst = false,
+  staffChargesJuniorFee = false,
 }: Params) {
   const paymentResolution = usePaymentMethodResolution(showId, selectedPaymentMethod ?? '', {
     staffWorkflow,
@@ -51,7 +56,27 @@ export function useWizardJuniorDeclaration({
     paymentMethod: staffWorkflow ? '' : paymentResolution.effectivePaymentMethod,
     show,
   });
-  return { paymentResolution, ...declaration };
+  // MYK9-2931/2934: in the staff wizard the junior fee is the secretary's explicit override, and
+  // submit prices every selected dog with it (submitShowRegistration's chargeJuniorFee). The
+  // preview reads the same set, so the panel and the card total quote what Stripe will charge.
+  const staffJuniorDogIds = useMemo<ReadonlySet<string> | null>(
+    () =>
+      staffWorkflow
+        ? new Set(
+            staffChargesJuniorFee &&
+              paymentResolution.canChargeJuniorFee &&
+              parseJuniorHandlerFee(show) !== null
+              ? selectedDogs
+              : []
+          )
+        : null,
+    [staffWorkflow, staffChargesJuniorFee, paymentResolution.canChargeJuniorFee, show, selectedDogs]
+  );
+  return {
+    paymentResolution,
+    ...declaration,
+    juniorHandlerDogIds: staffJuniorDogIds ?? declaration.juniorHandlerDogIds,
+  };
 }
 
 /** The wizard's mode as the payment derivation reads it (MYK9-2930, MYK9-2931). */

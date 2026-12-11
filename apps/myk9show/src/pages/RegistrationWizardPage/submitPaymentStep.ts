@@ -53,6 +53,8 @@ import type {
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
+import { handOffStaffCard } from './staffCardHandoff';
+import { requestEntryPaymentLink } from '@/components/entries/management/requestEntryPaymentLink';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
 import { targetsForTables } from '@/providers/showScopeTargets';
@@ -382,8 +384,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       },
     });
     if (submissionResult.aborted) return false;
+    const staffCard =
+      ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor';
     const emailEntryIds = submittedEntryIdsToEmail(submissionResult);
-    if (emailEntryIds.length > 0) {
+    // MYK9-2931: a staff card entry is not "received" until the card is charged; Stripe's page
+    // emails the receipt to the address the secretary types there.
+    if (emailEntryIds.length > 0 && !staffCard) {
       void sendSubmittedEntryEmail(
         submissionResult.dbRegistrationId,
         emailEntryIds,
@@ -418,6 +424,24 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     await ctx.cart.clearCart();
     ctx.triggerSync();
+    if (staffCard && ctx.ownerResolution.ok) {
+      const ownerId = ctx.ownerResolution.ownerId;
+      const handoff = await handOffStaffCard({
+        showId: ctx.showId,
+        formId: submissionResult.dbRegistrationId,
+        created: submissionResult.createdEntryOutcomes,
+        origin: window.location.origin,
+        readFormDueCents: () => fetchDeskFormDueCents(ctx.showId, ownerId),
+        requestLink: requestEntryPaymentLink,
+        goTo: url => window.location.assign(url),
+      });
+      if (handoff.kind === 'redirecting') {
+        leavingForStripe = true;
+        return true;
+      }
+      if (handoff.kind === 'notOpened') ctx.setDeskFormOutcome?.(handoff.outcome);
+      if (handoff.kind === 'failed') notifications.error(handoff.message);
+    }
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
     return false;

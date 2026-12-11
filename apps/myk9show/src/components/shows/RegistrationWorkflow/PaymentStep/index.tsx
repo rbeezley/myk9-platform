@@ -12,6 +12,7 @@ import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
+import { STAFF_CARD_FORM_HOLDS_MONEY_REASON } from './usePaymentMethodResolution';
 
 /**
  * Top-level PaymentStep component that composes the sub-components for
@@ -226,9 +227,16 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           show={show}
           formHeldCents={formHeldCents}
-          allowCardPayment={staffCardAvailable}
-          /* The unpriced class already has its own alert above. */
-          cardUnavailableReason={noEntryFeeSet ? undefined : staffCardUnavailableReason}
+          allowCardPayment={staffCardAvailable && formHeldCents === null}
+          /* The unpriced class already has its own alert above. MYK9-2931: a form that already
+             holds money takes the rest from the entry form (its card page charges full fees). */
+          cardUnavailableReason={
+            noEntryFeeSet
+              ? undefined
+              : staffCardAvailable && formHeldCents !== null
+                ? STAFF_CARD_FORM_HOLDS_MONEY_REASON
+                : staffCardUnavailableReason
+          }
         />
       ) : waitlistOnly ? null : (
         <PaymentMethodSelector

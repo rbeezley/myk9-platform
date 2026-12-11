@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@/test/utils/testUtils';
 import { calculateTotalFees } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 
@@ -10,6 +10,7 @@ import { calculateTotalFees } from '@/components/shows/RegistrationWorkflow/Paym
  */
 const mocks = vi.hoisted(() => ({
   readiness: { isSuccess: false, isPending: true, isFetching: true, data: undefined as unknown },
+  isSiteAdmin: false,
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -19,7 +20,7 @@ vi.mock('@/hooks/useRegistrationPermissions', () => ({
   useRegistrationPermissions: () => ({
     isSecretary: false,
     isClubAdmin: false,
-    isSiteAdmin: false,
+    isSiteAdmin: mocks.isSiteAdmin,
   }),
 }));
 vi.mock('@/features/payments/useClubStripeAccount', () => ({
@@ -147,5 +148,45 @@ describe('the payment helpers the wizard state reads (MYK9-2931)', () => {
     expect(
       hasPaymentMethodInForce('credit_card', { isOnBehalf: false, effectivePaymentMethod: '' })
     ).toBe(true);
+  });
+});
+
+// MYK9-2931/2934 (Codex PR 5115 round 2): the staff junior override is priced in the preview the
+// card total reads, as submit prices it: every selected dog at the junior tier.
+describe('the staff junior-fee override in the preview', () => {
+  beforeEach(() => {
+    readyStripe();
+    mocks.isSiteAdmin = true;
+  });
+  afterEach(() => {
+    mocks.isSiteAdmin = false;
+  });
+
+  function mountStaff(staffChargesJuniorFee: boolean) {
+    return renderHook(() =>
+      useWizardJuniorDeclaration({
+        showId: 'show-1',
+        selectedDogs,
+        selectedPaymentMethod: 'credit_card',
+        show: SHOW,
+        staffWorkflow: true,
+        staffChargesJuniorFee,
+      })
+    );
+  }
+
+  it('prices every selected dog at the junior tier when she ticks it', () => {
+    const hook = mountStaff(true);
+    expect([...hook.result.current.juniorHandlerDogIds].sort()).toEqual(['dog-1', 'dog-2']);
+    expect(total(hook.result.current.juniorHandlerDogIds)).toBe(30);
+  });
+
+  it('prices nothing at the junior tier without the tick', () => {
+    expect(mountStaff(false).result.current.juniorHandlerDogIds.size).toBe(0);
+  });
+
+  it('prices nothing for someone who may not charge the junior fee', () => {
+    mocks.isSiteAdmin = false;
+    expect(mountStaff(true).result.current.juniorHandlerDogIds.size).toBe(0);
   });
 });

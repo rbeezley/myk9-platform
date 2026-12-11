@@ -436,7 +436,8 @@ export function WorkflowStepContent({
       {currentStepId === 'confirmation' &&
         currentWorkflowMode !== 'exhibitor' &&
         optimisticState.formData.paymentMethod === 'credit_card' &&
-        staffCardEntryIds.length > 0 && (
+        staffCardEntryIds.length > 0 &&
+        !desk?.outcome?.cardNotOpened && (
           <StaffCardPaymentPanel showId={showId} entryIds={staffCardEntryIds} />
         )}
       {currentStepId === 'confirmation' &&

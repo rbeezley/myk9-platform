@@ -95,6 +95,8 @@ export interface PaymentMethodResolutionOptions {
 
 export const STAFF_CARD_OFFLINE_REASON =
   'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.';
+export const STAFF_CARD_FORM_HOLDS_MONEY_REASON =
+  'This entry form already holds money. Save the entry as not paid yet, then take anything still owed from the entry form.';
 export const STAFF_CARD_NOT_PERMITTED_REASON =
   "Only the show's secretary or club admin can take a card for someone else's entry.";
 

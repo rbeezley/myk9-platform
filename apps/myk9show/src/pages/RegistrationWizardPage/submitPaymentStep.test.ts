@@ -14,6 +14,14 @@ const submitRegistrationCartCheckoutMock = vi.hoisted(() => vi.fn());
 const submitOfflineLateEntryMock = vi.hoisted(() => vi.fn());
 const notificationErrorMock = vi.hoisted(() => vi.fn());
 const notificationWarningMock = vi.hoisted(() => vi.fn());
+const handOffStaffCardMock = vi.hoisted(() => vi.fn());
+const sendSubmittedEntryEmailMock = vi.hoisted(() => vi.fn());
+
+vi.mock('./staffCardHandoff', () => ({ handOffStaffCard: handOffStaffCardMock }));
+vi.mock('./sendSubmittedEntryEmail', async importOriginal => ({
+  ...(await importOriginal<typeof import('./sendSubmittedEntryEmail')>()),
+  sendSubmittedEntryEmail: sendSubmittedEntryEmailMock,
+}));
 
 vi.mock('@/features/registration/submitShowRegistration', () => ({
   submitShowRegistration: submitShowRegistrationMock,
@@ -47,6 +55,7 @@ describe('submitPaymentStep', () => {
       armbandFailures: [],
     });
     submitRegistrationCartCheckoutMock.mockResolvedValue({ kind: 'redirecting' });
+    handOffStaffCardMock.mockResolvedValue({ kind: 'nothingDue' });
     submitOfflineLateEntryMock.mockResolvedValue({
       armbandAssignments: [{ dogId: 'dog-1', armband: '13' }],
       entryIds: ['entry-1'],
@@ -274,6 +283,98 @@ describe('submitPaymentStep', () => {
       expect.objectContaining({ paymentMethod: 'credit_card', submissionSource: 'organizer' })
     );
     expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+  });
+
+  // MYK9-2931 (owner decision: as frictionless and as like the exhibitor as possible): the one
+  // press saves the entry and goes straight to Stripe's card page, in this tab.
+  describe('the staff card handoff', () => {
+    const createdOutcome = {
+      dogId: 'dog-1',
+      classId: 'class-1',
+      outcome: 'created' as const,
+      entryId: 'entry-1',
+      waitlistEntryId: null,
+      feeCents: 2500,
+      capacityOverride: false,
+    };
+    beforeEach(() => {
+      submitShowRegistrationMock.mockResolvedValue({
+        aborted: false,
+        registrationNumber: 'REG-1',
+        dbRegistrationId: 'form-1',
+        armbandAssignments: [],
+        armbandFailures: [],
+        entryOutcomes: [createdOutcome],
+        createdEntryOutcomes: [createdOutcome],
+      });
+    });
+
+    it('leaves for Stripe from the save press, holding the latch and sending no receipt', async () => {
+      handOffStaffCardMock.mockResolvedValue({ kind: 'redirecting' });
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'credit_card',
+      });
+
+      await expect(submitPaymentStep(ctx)).resolves.toBe(true);
+
+      expect(handOffStaffCardMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          showId: 'show-1',
+          formId: 'form-1',
+          created: [createdOutcome],
+        })
+      );
+      expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalled();
+      expect(ctx.markStepComplete).not.toHaveBeenCalled();
+      expect(ctx.setIsSubmitting).not.toHaveBeenCalledWith(false);
+      expect(sendSubmittedEntryEmailMock).not.toHaveBeenCalled();
+    });
+
+    it('shows the receipt with what the form owes when the card page was not opened', async () => {
+      const outcome = { formId: 'form-1', owedCents: 500, cardNotOpened: true };
+      handOffStaffCardMock.mockResolvedValue({ kind: 'notOpened', outcome });
+      const setDeskFormOutcome = vi.fn();
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'credit_card',
+        setDeskFormOutcome,
+      });
+
+      await expect(submitPaymentStep(ctx)).resolves.toBe(false);
+
+      expect(setDeskFormOutcome).toHaveBeenLastCalledWith(outcome);
+      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+    });
+
+    it('shows the receipt and says why when no link was made', async () => {
+      handOffStaffCardMock.mockResolvedValue({ kind: 'failed', message: 'No link was made.' });
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'credit_card',
+      });
+
+      await submitPaymentStep(ctx);
+
+      expect(notificationErrorMock).toHaveBeenCalledWith('No link was made.');
+      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+    });
+
+    it('still sends the submission receipt for a staff check entry', async () => {
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'check',
+      });
+
+      await submitPaymentStep(ctx);
+
+      expect(handOffStaffCardMock).not.toHaveBeenCalled();
+      expect(sendSubmittedEntryEmailMock).toHaveBeenCalledWith(
+        'form-1',
+        ['entry-1'],
+        'secretary_new'
+      );
+    });
   });
 
   it('refuses a staff card for more class entries than one card page covers', async () => {

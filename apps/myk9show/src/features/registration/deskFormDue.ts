@@ -35,6 +35,18 @@ export interface DeskFormOutcome {
   formId: string;
   /** Still owed in cents, or null when it could not be read. */
   owedCents: number | null;
+  /**
+   * MYK9-2931: the secretary chose card, but the card page was not opened because the form's
+   * balance did not cover these entries in full (or could not be read).
+   */
+  cardNotOpened?: boolean | undefined;
+}
+
+/** Why the card page did not open, said before the balance (MYK9-2931). */
+export function cardNotOpenedLabel(owedCents: number | null): string {
+  return owedCents === null
+    ? 'The card page did not open, because we could not check this entry form’s balance.'
+    : 'The card page did not open, because this entry form already held money that covers part or all of this entry.';
 }
 
 /** The after-submit sentence for a form that held money. */

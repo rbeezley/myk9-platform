@@ -131,10 +131,15 @@ describe('submitShowRegistration', () => {
 
     await submitShowRegistration(params);
 
-    const call = vi.mocked(params.deps.submitShowEntries).mock.calls[0]![0];
-    expect(call.paymentMethod).toBeNull();
-    expect(call.entries.every(entry => entry.paymentMethod === null)).toBe(true);
-    expect(call).not.toHaveProperty('payment');
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentMethod: null,
+        entries: [expect.objectContaining({ paymentMethod: null })],
+      })
+    );
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.not.objectContaining({ payment: expect.anything() })
+    );
   });
 
   it('skips armband assignment for exhibitor self-entries (canAssignArmbands=false)', async () => {

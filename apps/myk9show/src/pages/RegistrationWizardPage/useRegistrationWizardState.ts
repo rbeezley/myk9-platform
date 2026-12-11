@@ -341,6 +341,9 @@ export function useRegistrationWizardState() {
   const [entryOutcomes, setEntryOutcomes] = useState<EntrySubmissionOutcome[]>([]);
   const [createdEntryOutcomes, setCreatedEntryOutcomes] = useState<EntrySubmissionOutcome[]>([]);
   const paymentDetailsRef = useRef<PaymentDetails>({});
+  // MYK9-2931/2934: the staff "charge junior handler fee" tick, mirrored out of the ref so the
+  // entries panel and the card total price it as submit will.
+  const [staffChargesJuniorFee, setStaffChargesJuniorFee] = useState(false);
   // MYK9-2149: what a form that held money still owes after submit (the receipt says so).
   const [deskFormOutcome, setDeskFormOutcome] = useState<DeskFormOutcome | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -493,6 +496,7 @@ export function useRegistrationWizardState() {
     show: currentShow,
     noEntryFeeSet: noEntryFeeClassIds.size > 0,
     ...wizardPaymentMode(currentWorkflowMode, isLateEntryMode),
+    staffChargesJuniorFee,
   });
   // Sync draft data
   useEffect(() => {
@@ -764,6 +768,7 @@ export function useRegistrationWizardState() {
     createdEntryOutcomes,
     setCreatedEntryOutcomes,
     paymentDetailsRef,
+    setStaffChargesJuniorFee,
     isSubmitting,
     setIsSubmitting,
     agreedToEntryAgreement,

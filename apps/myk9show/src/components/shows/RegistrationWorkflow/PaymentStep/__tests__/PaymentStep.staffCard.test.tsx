@@ -8,6 +8,7 @@ import { render, screen } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePaymentResolution } from '@/test/utils/paymentResolution';
 import { PaymentStep } from '../index';
+import { STAFF_CARD_FORM_HOLDS_MONEY_REASON } from '../usePaymentMethodResolution';
 
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({ dogs: [{ id: 'dog-1', callName: 'Buddy' }] }),
@@ -37,10 +38,12 @@ function renderStaffStep(args: {
   staffCardAvailable: boolean;
   staffCardUnavailableReason?: string;
   noEntryFeeSet?: boolean;
+  formHeldCents?: number | null;
 }) {
   return render(
     <PaymentStep
       staffWorkflow
+      formHeldCents={args.formHeldCents ?? null}
       paymentResolution={makePaymentResolution({
         paymentMethod: 'check',
         cardCheckoutAvailable: args.staffCardAvailable,
@@ -91,5 +94,13 @@ describe("the secretary's card choice (MYK9-2931)", () => {
       noEntryFeeSet: true,
     });
     expect(screen.queryByRole('group', { name: 'Pay by card now' })).toBeNull();
+  });
+
+  it('is not offered when the entry form already holds money, and says where to take it', () => {
+    renderStaffStep({ staffCardAvailable: true, formHeldCents: 1500 });
+    expect(cardChoice()).toBeNull();
+    expect(screen.getByRole('group', { name: 'Pay by card now' })).toHaveTextContent(
+      STAFF_CARD_FORM_HOLDS_MONEY_REASON
+    );
   });
 });

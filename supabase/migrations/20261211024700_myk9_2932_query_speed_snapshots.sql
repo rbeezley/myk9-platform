@@ -24,7 +24,7 @@
 begin;
 
 create table public.query_speed_snapshots (
-  id bigint generated always as identity primary key,
+  id uuid primary key default gen_random_uuid(),
   captured_at timestamptz not null default now(),
   -- text, not bigint: a 64-bit query id does not survive a JSON number round trip through PostgREST.
   queryid text not null,
@@ -59,7 +59,7 @@ create or replace function public.capture_query_speed_snapshot()
 returns integer
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = ''
 as $$
 declare
   inserted integer;
@@ -69,12 +69,12 @@ begin
 
   insert into public.query_speed_snapshots (queryid, query_text, calls, total_exec_time_ms, stats_reset)
   select s.queryid::text,
-         left(regexp_replace(s.query, '\s+', ' ', 'g'), 400),
+         left(pg_catalog.regexp_replace(s.query, '\s+', ' ', 'g'), 400),
          s.calls,
          s.total_exec_time,
          reset_at
   from extensions.pg_stat_statements s
-  where s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = current_database())
+  where s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
     and s.queryid is not null
     and s.calls >= 20
     and s.query not ilike '%pg_stat_statements%'
@@ -82,7 +82,7 @@ begin
   limit 30;
   get diagnostics inserted = row_count;
 
-  delete from public.query_speed_snapshots where captured_at < now() - interval '90 days';
+  delete from public.query_speed_snapshots where captured_at < pg_catalog.now() - interval '90 days';
 
   return inserted;
 end;

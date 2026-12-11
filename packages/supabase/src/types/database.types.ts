@@ -6401,7 +6401,7 @@ export type Database = {
         Row: {
           calls: number
           captured_at: string
-          id: number
+          id: string
           query_text: string
           queryid: string
           stats_reset: string | null
@@ -6411,7 +6411,7 @@ export type Database = {
         Insert: {
           calls: number
           captured_at?: string
-          id?: never
+          id?: string
           query_text: string
           queryid: string
           stats_reset?: string | null
@@ -6420,7 +6420,7 @@ export type Database = {
         Update: {
           calls?: number
           captured_at?: string
-          id?: never
+          id?: string
           query_text?: string
           queryid?: string
           stats_reset?: string | null

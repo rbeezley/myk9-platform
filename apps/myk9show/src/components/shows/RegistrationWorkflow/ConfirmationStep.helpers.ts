@@ -36,7 +36,8 @@ export function isRegistrationRecorded(
 
 export function getConfirmationHeroCopy(
   entryStatus: EntryStatus,
-  paymentStatus: PaymentStatus
+  paymentStatus: PaymentStatus,
+  paymentMethod?: string | undefined
 ): ConfirmationHeroCopy {
   // The confirmation step is always reached AFTER the entry is written — the
   // submit happens on the Payment step's Next (card checkout or
@@ -57,6 +58,14 @@ export function getConfirmationHeroCopy(
     return {
       title: 'Entry Submitted',
       description: 'Your entry has been submitted and payment recorded.',
+    };
+  }
+
+  // MYK9-2931: a staff card entry reaches the receipt unpaid; the card is taken on Stripe's page.
+  if (paymentMethod === 'credit_card') {
+    return {
+      title: 'Entry Submitted',
+      description: 'Your entry has been submitted. It is paid once the card payment goes through.',
     };
   }
 

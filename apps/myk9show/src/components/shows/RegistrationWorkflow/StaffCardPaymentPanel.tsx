@@ -32,6 +32,15 @@ type Phase =
 export function StaffCardPaymentPanel({ showId, request }: StaffCardPaymentPanelProps) {
   const [phase, setPhase] = useState<Phase>({ kind: 'opening' });
   const inFlightRef = useRef(false);
+  // agy PR 5115 round 3: she may leave the receipt (Entry Forms, Add another entry) while the
+  // link is being made; a panel no longer on screen never sends the tab to Stripe.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const open = useCallback(async () => {
     if (inFlightRef.current) return;
@@ -45,8 +54,11 @@ export function StaffCardPaymentPanel({ showId, request }: StaffCardPaymentPanel
         origin: window.location.origin,
         readFormDueCents: () => fetchDeskFormDueCents(showId, request.ownerId),
         requestLink: requestEntryPaymentLink,
-        goTo: url => window.location.assign(url),
+        goTo: url => {
+          if (mountedRef.current) window.location.assign(url);
+        },
       });
+      if (!mountedRef.current) return;
       // Leaving for Stripe: the button stays "Opening" until the page goes, or Back restores it.
       if (handoff.kind === 'redirecting') return;
       if (handoff.kind === 'failed') setPhase({ kind: 'ready', error: handoff.message });

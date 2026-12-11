@@ -268,3 +268,16 @@ describe('generateReceiptHtml — XSS protection', () => {
     expect(escapedCount).toBeGreaterThanOrEqual(2);
   });
 });
+
+// MYK9-2931 (agy PR 5115 round 3): a staff card entry reaches the receipt unpaid; it is not due at
+// the show, it is paid when the card payment goes through.
+describe('getConfirmationHeroCopy for an unpaid card entry', () => {
+  it('does not say payment is due at the show', () => {
+    expect(
+      getConfirmationHeroCopy(EntryStatus.PENDING, PaymentStatus.PENDING, 'credit_card').description
+    ).toBe('Your entry has been submitted. It is paid once the card payment goes through.');
+    expect(
+      getConfirmationHeroCopy(EntryStatus.PENDING, PaymentStatus.PENDING, 'check').description
+    ).toBe('Your entry has been submitted. Payment is due at the show.');
+  });
+});

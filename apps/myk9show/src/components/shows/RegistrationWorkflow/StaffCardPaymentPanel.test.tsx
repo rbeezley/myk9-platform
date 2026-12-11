@@ -125,4 +125,23 @@ describe('StaffCardPaymentPanel', () => {
 
     expect(screen.getByRole('button', { name: /open the card page/i })).toBeEnabled();
   });
+
+  it('never sends the tab to Stripe once she has left the receipt', async () => {
+    fetchDeskFormDueCents.mockResolvedValue(2500);
+    let resolveLink: (value: typeof LINK) => void = () => {};
+    requestEntryPaymentLink.mockReturnValue(
+      new Promise(resolve => {
+        resolveLink = resolve;
+      })
+    );
+    const { unmount } = render(<StaffCardPaymentPanel showId="show-1" request={request} />);
+    await vi.waitFor(() => expect(requestEntryPaymentLink).toHaveBeenCalled());
+
+    unmount();
+    await act(async () => {
+      resolveLink(LINK);
+    });
+
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

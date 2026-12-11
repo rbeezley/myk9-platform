@@ -471,7 +471,11 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           handlerName={entry.handlerName}
           result={scoring.qualifying}
           rows={[
-            ...timeRows(scoring.areas, scoring.calculateTotalTime(), 'Search Time'),
+            ...timeRows(
+              [...scoring.areas, ...scoring.carriedAreas],
+              scoring.totalWithCarried(),
+              'Search Time'
+            ),
             ...(isDual
               ? [
                   {

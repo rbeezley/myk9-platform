@@ -309,7 +309,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           handlerName={entry.handlerName}
           result={scoring.qualifying}
           rows={[
-            ...timeRows(scoring.areas, scoring.calculateTotalTime()),
+            ...timeRows([...scoring.areas, ...scoring.carriedAreas], scoring.totalWithCarried()),
             ...(scoring.faultCount > 0
               ? [{ label: 'Faults', value: scoring.faultCount, className: 'text-red-500' }]
               : []),

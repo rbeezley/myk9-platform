@@ -249,3 +249,43 @@ describe('UKC Nosework: one search area', () => {
     expect(within(dialog).queryByText('Total time')).not.toBeInTheDocument();
   });
 });
+
+describe.each([
+  ['AKC Scent Work', AKCScentWorkLiveScoresheet],
+  ['ASCA Scent Detection', ASCAScentDetectionLiveScoresheet],
+  ['UKC Nosework', UKCNoseworkLiveScoresheet],
+] as [string, Sheet][])(
+  '%s: a saved run with an area the class no longer has (MYK9-2927)',
+  (_n, Sheet) => {
+    it('reads back the carried area time and the full total', () => {
+      const base = props(1);
+      render(
+        <Sheet
+          {...base}
+          entry={{
+            ...base.entry,
+            existingScore: {
+              resultText: 'Q',
+              searchTime: '1:20.00',
+              areas: {
+                'area 1': '0:45.00 NOT FOUND INCORRECT',
+                'area 2': '0:35.00 NOT FOUND INCORRECT',
+              },
+              areaTimes: ['0:45.00', '0:35.00'],
+              correctCount: 0,
+              incorrectCount: 0,
+              faultCount: 0,
+              finishCallErrors: 0,
+              points: 0,
+            },
+          }}
+        />
+      );
+      const dialog = save();
+      expect(within(dialog).getByText('Area 2').nextElementSibling?.textContent).toBe('0:35.00');
+      expect(
+        within(dialog).getByText(/^(Total time|Search Time)$/).nextElementSibling?.textContent
+      ).toBe('1:20.00');
+    });
+  }
+);

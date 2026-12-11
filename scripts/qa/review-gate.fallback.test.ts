@@ -60,6 +60,9 @@ describe('fallbackEligible (MYK9-2922)', () => {
 
   it.each([
     'supabase/functions/validate-passcode/index.ts',
+    'supabase/functions/send-results/authz.ts',
+    'supabase/functions/send-confirmation-email/auth.ts',
+    'supabase/functions/send-registration-email/managerAuthz.test.ts',
     'supabase/functions/admin-delete-user/index.ts',
     'supabase/functions/_shared/http/handler.ts',
     'apps/myk9show/src/features/at-show/Foo.tsx',

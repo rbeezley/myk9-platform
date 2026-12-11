@@ -80,10 +80,13 @@ as $$
 declare
   inserted integer;
   prev_at timestamptz;
+  -- Real time, not now(): counters can start after the transaction did, and every comparison below
+  -- is against a counter's real start time.
+  taken_at timestamptz := pg_catalog.clock_timestamp();
 begin
   select max(q.captured_at) into prev_at from public.query_speed_snapshots q;
   -- No earlier snapshot, or one too old to be "the night before": every delta is unknown.
-  if prev_at is not null and prev_at < pg_catalog.now() - interval '36 hours' then
+  if prev_at is not null and prev_at < taken_at - interval '36 hours' then
     prev_at := null;
   end if;
 
@@ -91,7 +94,7 @@ begin
   -- reads, PostgREST function calls and the realtime feed. Anything else (utility statements, comments,
   -- hand-written SQL) gets a generic label, so no raw statement text is stored or shown.
   insert into public.query_speed_snapshots
-    (queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since, delta_calls, delta_total_ms)
+    (captured_at, queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since, delta_calls, delta_total_ms)
   with ranked as (
     select r.queryid
     from extensions.pg_stat_statements r
@@ -103,7 +106,8 @@ begin
     order by sum(r.total_exec_time) desc
     limit 30
   )
-  select s.queryid::text,
+  select taken_at,
+         s.queryid::text,
          s.userid::bigint,
          s.toplevel,
          left(
@@ -135,21 +139,44 @@ begin
     select
       case
         when prev_at is null then null::bigint
-        when p.id is not null and p.stats_since = s.stats_since and s.calls >= p.calls
-             and s.total_exec_time >= p.total_exec_time_ms then s.calls - p.calls
+        when p.id is not null then
+          case when p.stats_since = s.stats_since and s.calls >= p.calls
+                    and s.total_exec_time >= p.total_exec_time_ms
+               then s.calls - p.calls end
         when s.stats_since > prev_at then s.calls
         else null::bigint
       end as calls_delta,
       case
         when prev_at is null then null::double precision
-        when p.id is not null and p.stats_since = s.stats_since and s.calls >= p.calls
-             and s.total_exec_time >= p.total_exec_time_ms then s.total_exec_time - p.total_exec_time_ms
+        when p.id is not null then
+          case when p.stats_since = s.stats_since and s.calls >= p.calls
+                    and s.total_exec_time >= p.total_exec_time_ms
+               then s.total_exec_time - p.total_exec_time_ms end
         when s.stats_since > prev_at then s.total_exec_time
         else null::double precision
       end as total_delta
   ) d
   where s.dbid = (select dd.oid from pg_catalog.pg_database dd where dd.datname = pg_catalog.current_database());
   get diagnostics inserted = row_count;
+
+  -- A counter that was in the previous snapshot and is gone now (evicted, or reset) took some of the
+  -- night's calls with it: every other counter of that query would show a partial night, so the whole
+  -- query's night becomes unknown.
+  update public.query_speed_snapshots n
+  set delta_calls = null, delta_total_ms = null
+  where n.captured_at = taken_at
+    and prev_at is not null
+    and exists (
+      select 1
+      from public.query_speed_snapshots p
+      where p.captured_at = prev_at
+        and p.queryid = n.queryid
+        and not exists (
+          select 1 from public.query_speed_snapshots c
+          where c.captured_at = taken_at
+            and c.queryid = p.queryid and c.userid = p.userid and c.toplevel = p.toplevel
+        )
+    );
 
   delete from public.query_speed_snapshots where captured_at < pg_catalog.now() - interval '90 days';
 

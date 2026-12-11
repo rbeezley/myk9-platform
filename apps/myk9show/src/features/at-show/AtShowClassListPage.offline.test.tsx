@@ -354,8 +354,8 @@ describe('AtShowClassListPage offline truthfulness', () => {
 
   it('still reports a genuinely empty show as empty when online and synced', async () => {
     // The guard must not swallow the real zero: online, sync succeeded, and the
-    // show truly has no classes.
-    seedColdDevice();
+    // show truly has no classes. A finished sync leaves the persisted proof (MYK9-2917).
+    seedHydratedEmptyShow();
 
     renderPage(syncedStatus);
 

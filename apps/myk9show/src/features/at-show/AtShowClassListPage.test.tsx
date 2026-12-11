@@ -26,8 +26,16 @@ vi.mock('@/services/replication', () => ({
     subscribe: vi.fn(() => vi.fn()),
   },
   replicatedShowsTable: { getShowById: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedTrialsTable: { getTrialsByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedClassesTable: { getClassesByTrial: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  replicatedTrialsTable: {
+    getTrialsByShow: vi.fn(),
+    getSyncMetadata: vi.fn(async () => null),
+    subscribe: vi.fn(() => vi.fn()),
+  },
+  replicatedClassesTable: {
+    getClassesByTrial: vi.fn(),
+    getSyncMetadata: vi.fn(async () => null),
+    subscribe: vi.fn(() => vi.fn()),
+  },
   replicatedEntriesTable: { getEntriesByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
 }));
 
@@ -245,6 +253,10 @@ describe('AtShowClassListPage (Phase 1h class picker)', () => {
 
   it('keeps a ringside-safe exit in the empty state', async () => {
     vi.mocked(replicatedTrialsTable.getTrialsByShow).mockResolvedValue([] as never);
+    // A finished sync leaves the persisted proof that the show has no trials (MYK9-2917).
+    vi.mocked(replicatedTrialsTable.getSyncMetadata).mockResolvedValue({
+      expectedRemoteRows: 0,
+    } as never);
 
     renderPage();
 

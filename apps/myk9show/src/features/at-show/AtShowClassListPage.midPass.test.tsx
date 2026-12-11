@@ -7,7 +7,7 @@ import '@/test/utils/pageRenderWait';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 import type { UserWithRoles } from '@/types/auth-types';
@@ -15,6 +15,12 @@ import type { UserWithRoles } from '@/types/auth-types';
 const judgeAssignmentData = vi.hoisted(() => ({
   getActive: vi.fn(),
   subscribe: vi.fn(() => vi.fn()),
+}));
+
+const showDownload = vi.hoisted(() => ({ sync: vi.fn() }));
+vi.mock('./atShowDataAdapter', async importOriginal => ({
+  ...(await importOriginal<typeof import('./atShowDataAdapter')>()),
+  syncAtShowData: showDownload.sync,
 }));
 
 vi.mock('@/services/replication', () => ({
@@ -93,6 +99,7 @@ const midPassStatus: ReplicationSyncContextValue['status'] = {
 describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    showDownload.sync.mockResolvedValue(undefined);
     window.localStorage.clear();
     authState.hasRole = () => false;
     authState.userWithRoles = null;
@@ -135,6 +142,78 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
     finishRead([CONTAINER_NOVICE]);
 
     expect(await screen.findByText(/Container Novice/)).toBeInTheDocument();
+  });
+
+  const renderIdlePicker = () =>
+    render(
+      <ReplicationSyncTestProvider
+        value={{
+          status: { ...midPassStatus, isSyncing: false },
+          triggerSync: vi.fn(),
+          syncTable: vi.fn(),
+        }}
+      >
+        <Routes>
+          <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
+        </Routes>
+      </ReplicationSyncTestProvider>,
+      { initialRoute: '/at-show/show-1' }
+    );
+
+  const proveEmptyShow = () => {
+    vi.mocked(replicatedTrialsTable.getSyncMetadata).mockResolvedValue({
+      expectedRemoteRows: 1,
+    } as never);
+    vi.mocked(replicatedClassesTable.getSyncMetadata).mockResolvedValue({
+      expectedRemoteRows: 0,
+    } as never);
+  };
+
+  it('keeps the skeleton while the first show download runs, then says there are no classes once the proof says so (MYK9-2917)', async () => {
+    let finishDownload!: () => void;
+    showDownload.sync.mockReturnValue(new Promise<void>(resolve => (finishDownload = resolve)));
+    vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
+
+    renderIdlePicker();
+
+    // Let the initial local reads (class list and proof) settle while the download is still blocked:
+    // the skeleton must come from the download wait, not from the initial IndexedDB load.
+    await waitFor(() => expect(replicatedTrialsTable.getSyncMetadata).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByRole('status', { name: 'Loading at-show classes' })).toBeInTheDocument();
+    expect(screen.queryByText(/This show has no classes yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded onto this device/)).not.toBeInTheDocument();
+
+    proveEmptyShow();
+    await act(async () => finishDownload());
+
+    expect(await screen.findByText(/This show has no classes yet/)).toBeInTheDocument();
+  });
+
+  it('keeps a proven-empty picker on screen while a return visit downloads again (MYK9-2917)', async () => {
+    showDownload.sync.mockReturnValue(new Promise<void>(() => {}));
+    vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
+    proveEmptyShow();
+
+    renderIdlePicker();
+
+    expect(await screen.findByText(/This show has no classes yet/)).toBeInTheDocument();
+  });
+
+  it('says the classes could not be loaded when nothing proves they arrived, and Try again downloads again (MYK9-2917)', async () => {
+    showDownload.sync.mockResolvedValue(undefined);
+    vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
+
+    renderIdlePicker();
+
+    expect(
+      await screen.findByText(/classes could not be loaded onto this device/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/This show has no classes yet/)).not.toBeInTheDocument();
+    expect(showDownload.sync).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(showDownload.sync).toHaveBeenCalledTimes(2));
   });
 
   it('goes back to the skeleton when a settled empty read is re-read after a download lands', async () => {

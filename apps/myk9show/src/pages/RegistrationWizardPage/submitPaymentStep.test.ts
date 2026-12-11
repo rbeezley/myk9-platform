@@ -14,10 +14,8 @@ const submitRegistrationCartCheckoutMock = vi.hoisted(() => vi.fn());
 const submitOfflineLateEntryMock = vi.hoisted(() => vi.fn());
 const notificationErrorMock = vi.hoisted(() => vi.fn());
 const notificationWarningMock = vi.hoisted(() => vi.fn());
-const handOffStaffCardMock = vi.hoisted(() => vi.fn());
 const sendSubmittedEntryEmailMock = vi.hoisted(() => vi.fn());
 
-vi.mock('./staffCardHandoff', () => ({ handOffStaffCard: handOffStaffCardMock }));
 vi.mock('./sendSubmittedEntryEmail', async importOriginal => ({
   ...(await importOriginal<typeof import('./sendSubmittedEntryEmail')>()),
   sendSubmittedEntryEmail: sendSubmittedEntryEmailMock,
@@ -55,7 +53,6 @@ describe('submitPaymentStep', () => {
       armbandFailures: [],
     });
     submitRegistrationCartCheckoutMock.mockResolvedValue({ kind: 'redirecting' });
-    handOffStaffCardMock.mockResolvedValue({ kind: 'nothingDue' });
     submitOfflineLateEntryMock.mockResolvedValue({
       armbandAssignments: [{ dogId: 'dog-1', armband: '13' }],
       entryIds: ['entry-1'],
@@ -309,57 +306,25 @@ describe('submitPaymentStep', () => {
       });
     });
 
-    it('leaves for Stripe from the save press, on the receipt step, holding the latch and sending no email', async () => {
-      handOffStaffCardMock.mockResolvedValue({ kind: 'redirecting' });
+    it('hands the filed entry to the receipt card panel and sends no email before payment', async () => {
+      const setStaffCardRequest = vi.fn();
       const { ctx } = makeContextAndOrder({
         currentWorkflowMode: 'secretary_new',
         paymentMethod: 'credit_card',
-      });
-
-      await expect(submitPaymentStep(ctx)).resolves.toBe(true);
-
-      expect(handOffStaffCardMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          showId: 'show-1',
-          formId: 'form-1',
-          created: [createdOutcome],
-        })
-      );
-      expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalled();
-      // agy PR 5115: Back from Stripe lands on the receipt (its card panel), not the filed step.
-      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
-      expect(ctx.setCurrentStep).toHaveBeenCalled();
-      expect(ctx.setIsSubmitting).not.toHaveBeenCalledWith(false);
-      expect(sendSubmittedEntryEmailMock).not.toHaveBeenCalled();
-    });
-
-    it('shows the receipt with what the form owes when the card page was not opened', async () => {
-      const outcome = { formId: 'form-1', owedCents: 500, cardNotOpened: true };
-      handOffStaffCardMock.mockResolvedValue({ kind: 'notOpened', outcome });
-      const setDeskFormOutcome = vi.fn();
-      const { ctx } = makeContextAndOrder({
-        currentWorkflowMode: 'secretary_new',
-        paymentMethod: 'credit_card',
-        setDeskFormOutcome,
+        setStaffCardRequest,
       });
 
       await expect(submitPaymentStep(ctx)).resolves.toBe(false);
 
-      expect(setDeskFormOutcome).toHaveBeenLastCalledWith(outcome);
-      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
-    });
-
-    it('shows the receipt and says why when no link was made', async () => {
-      handOffStaffCardMock.mockResolvedValue({ kind: 'failed', message: 'No link was made.' });
-      const { ctx } = makeContextAndOrder({
-        currentWorkflowMode: 'secretary_new',
-        paymentMethod: 'credit_card',
+      expect(setStaffCardRequest).toHaveBeenCalledWith({
+        formId: 'form-1',
+        ownerId: 'owner-1',
+        created: [createdOutcome],
       });
-
-      await submitPaymentStep(ctx);
-
-      expect(notificationErrorMock).toHaveBeenCalledWith('No link was made.');
+      expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalled();
+      // The receipt, where the card panel opens Stripe's page, is the step she lands on.
       expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+      expect(sendSubmittedEntryEmailMock).not.toHaveBeenCalled();
     });
 
     it('still sends the submission receipt for a staff check entry', async () => {
@@ -368,9 +333,12 @@ describe('submitPaymentStep', () => {
         paymentMethod: 'check',
       });
 
+      const setStaffCardRequest = vi.fn();
+      ctx.setStaffCardRequest = setStaffCardRequest;
+
       await submitPaymentStep(ctx);
 
-      expect(handOffStaffCardMock).not.toHaveBeenCalled();
+      expect(setStaffCardRequest).toHaveBeenCalledWith(null);
       expect(sendSubmittedEntryEmailMock).toHaveBeenCalledWith(
         'form-1',
         ['entry-1'],

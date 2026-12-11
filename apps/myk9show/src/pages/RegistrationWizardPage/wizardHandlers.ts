@@ -202,6 +202,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           paymentDetails: paymentDetailsRef.current,
           deskFormHeldBeforeSubmit: typeof state.formHeldCents === 'number',
           setDeskFormOutcome: state.setDeskFormOutcome,
+          setStaffCardRequest: state.setStaffCardRequest,
           ownerResolution,
           exhibitorProfileId: exhibitorProfile?.id ?? '',
           classSelections: state.classSelections,

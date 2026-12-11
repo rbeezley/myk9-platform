@@ -91,6 +91,11 @@ export interface PaymentMethodResolutionOptions {
   noEntryFeeSet?: boolean | undefined;
   /** MYK9-2931: the show-desk late entry, saved on this device first; it takes no card. */
   offlineFirst?: boolean | undefined;
+  /**
+   * MYK9-2931: a confirmed read says the owner's entry form already holds money. The card page
+   * charges full entry fees, so the rest is taken from the entry form instead.
+   */
+  formHoldsMoney?: boolean | undefined;
 }
 
 export const STAFF_CARD_OFFLINE_REASON =
@@ -103,7 +108,12 @@ export const STAFF_CARD_NOT_PERMITTED_REASON =
 export function usePaymentMethodResolution(
   showId: string | undefined,
   paymentMethod: PaymentMethod | '',
-  { staffWorkflow, noEntryFeeSet = false, offlineFirst = false }: PaymentMethodResolutionOptions
+  {
+    staffWorkflow,
+    noEntryFeeSet = false,
+    offlineFirst = false,
+    formHoldsMoney = false,
+  }: PaymentMethodResolutionOptions
 ): PaymentMethodResolution {
   const { shows = [] } = useShowStore();
   const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
@@ -137,7 +147,11 @@ export function usePaymentMethodResolution(
   // (`can_record_show_payment`). A club admin without the secretary role cannot, so card is
   // not offered to them rather than saving an entry whose card page then never opens.
   const staffCardAvailable =
-    staffWorkflow && cardCheckoutAvailable && canRecordDeskPayment && !offlineFirst;
+    staffWorkflow &&
+    cardCheckoutAvailable &&
+    canRecordDeskPayment &&
+    !offlineFirst &&
+    !formHoldsMoney;
 
   // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
   // page. The effective method is cleared, PaymentStep writes that back, and Next asks for an
@@ -199,6 +213,8 @@ export function usePaymentMethodResolution(
           ? cardCheckoutUnavailableReason
           : !canRecordDeskPayment
             ? STAFF_CARD_NOT_PERMITTED_REASON
-            : undefined,
+            : formHoldsMoney
+              ? STAFF_CARD_FORM_HOLDS_MONEY_REASON
+              : undefined,
   };
 }

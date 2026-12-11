@@ -84,6 +84,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     liveFeeCalculation,
     formHeldCents,
     deskFormOutcome,
+    staffCardRequest,
     entryWindowTimezoneState,
     paymentDetailsRef,
     paymentResolution,
@@ -415,6 +416,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               registrationNumber={registrationNumber}
               currentRegistrationTotalFees={liveTotalFees}
               desk={{ formHeldCents, outcome: deskFormOutcome }}
+              staffCardRequest={staffCardRequest}
               capacityReady={capacityReady}
               capacityError={capacityError}
               capacityUnavailable={capacityUnavailable}

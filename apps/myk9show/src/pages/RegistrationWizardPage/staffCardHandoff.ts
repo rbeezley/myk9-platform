@@ -19,6 +19,15 @@ export function staffCardEntries(created: readonly EntrySubmissionOutcome[] | un
   };
 }
 
+/** MYK9-2931: a staff card entry just filed, which the receipt's card panel takes payment for. */
+export interface StaffCardRequest {
+  /** The owner's entry form (enrollment) the entries were filed on. */
+  formId: string;
+  /** The dog's owner, whose form balance is read before the card page opens. */
+  ownerId: string;
+  created: readonly EntrySubmissionOutcome[];
+}
+
 export type StaffCardHandoff =
   | { kind: 'redirecting' }
   /** Nothing was created, or nothing is payable: no card page. */
@@ -43,8 +52,10 @@ interface StaffCardHandoffInput {
 
 /**
  * MYK9-2931 (owner decision 2026-12-11: "as frictionless as possible and as consistent with the
- * exhibitor as possible"): the secretary's one press saves the entry and goes straight to Stripe's
- * card page for exactly the entries it created, in this tab, as an exhibitor's Pay does.
+ * exhibitor as possible"): after the secretary's one press saves the entry, the receipt's card
+ * panel calls this at once and goes to Stripe's card page for exactly the entries it created, in
+ * this tab, as an exhibitor's Pay does. It is the ONLY caller (its retry included), so every
+ * opening passes the balance check below (agy, PR 5115 round 2).
  *
  * The card page charges each entry's full fee. So it opens only when the entry form, as the server
  * reads it after the save, still owes at least those fees: money the form already held may have

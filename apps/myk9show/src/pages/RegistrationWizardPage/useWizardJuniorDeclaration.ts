@@ -22,6 +22,8 @@ interface Params {
   offlineFirst?: boolean | undefined;
   /** MYK9-878: the staff "charge junior handler fee" tick, which submit applies to every entry. */
   staffChargesJuniorFee?: boolean | undefined;
+  /** MYK9-2931: a confirmed read says the owner's entry form already holds money. */
+  formHoldsMoney?: boolean | undefined;
 }
 
 /**
@@ -44,11 +46,13 @@ export function useWizardJuniorDeclaration({
   staffWorkflow,
   offlineFirst = false,
   staffChargesJuniorFee = false,
+  formHoldsMoney = false,
 }: Params) {
   const paymentResolution = usePaymentMethodResolution(showId, selectedPaymentMethod ?? '', {
     staffWorkflow,
     noEntryFeeSet,
     offlineFirst,
+    formHoldsMoney,
   });
   const declaration = useJuniorHandlerDeclaration({
     selectedDogs,

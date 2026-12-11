@@ -26,6 +26,7 @@ vi.mock('@/features/payments/useClubStripeAccount', () => ({
 }));
 
 import {
+  STAFF_CARD_FORM_HOLDS_MONEY_REASON,
   STAFF_CARD_NOT_PERMITTED_REASON,
   STAFF_CARD_OFFLINE_REASON,
   usePaymentMethodResolution,
@@ -39,7 +40,8 @@ function resolveFor(
   roles: UserRole[],
   staffWorkflow: boolean,
   paymentMethod: PaymentMethod | '' = 'credit_card',
-  offlineFirst = false
+  offlineFirst = false,
+  formHoldsMoney = false
 ) {
   mocks.useAuthContext.mockReturnValue({
     hasRole: (role: UserRole) => roles.includes(role),
@@ -54,7 +56,11 @@ function resolveFor(
   });
   mocks.useShowStore.mockReturnValue({ shows: [{ id: SHOW_ID, clubId: CLUB_ID }] });
   return renderHook(() =>
-    usePaymentMethodResolution(SHOW_ID, paymentMethod, { staffWorkflow, offlineFirst })
+    usePaymentMethodResolution(SHOW_ID, paymentMethod, {
+      staffWorkflow,
+      offlineFirst,
+      formHoldsMoney,
+    })
   ).result.current;
 }
 
@@ -161,5 +167,14 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(admin.effectivePaymentMethod).toBe('');
     expect(admin.staffCardUnavailableReason).toBe(STAFF_CARD_NOT_PERMITTED_REASON);
     expect(resolveFor([UserRole.SITE_ADMIN], true).staffCardAvailable).toBe(true);
+  });
+
+  // agy PR 5115 round 2: the confirmed form read is part of the one eligibility answer, so the
+  // picker, the entries panel, a restored draft and Submit all drop the card together.
+  it('clears a staff card when the owner’s form already holds money, saying why', () => {
+    const held = resolveFor([UserRole.SECRETARY], true, 'credit_card', false, true);
+    expect(held.staffCardAvailable).toBe(false);
+    expect(held.effectivePaymentMethod).toBe('');
+    expect(held.staffCardUnavailableReason).toBe(STAFF_CARD_FORM_HOLDS_MONEY_REASON);
   });
 });

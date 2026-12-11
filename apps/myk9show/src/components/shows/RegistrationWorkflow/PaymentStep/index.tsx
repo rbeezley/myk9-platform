@@ -12,7 +12,6 @@ import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
-import { STAFF_CARD_FORM_HOLDS_MONEY_REASON } from './usePaymentMethodResolution';
 
 /**
  * Top-level PaymentStep component that composes the sub-components for
@@ -76,8 +75,11 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   // The write-back still exists: parent state must come to hold the fallback so
   // submission records what was really agreed. It is now driven by the lifted
   // value rather than by a second, private derivation.
+  // MYK9-2931 (agy, PR 5115): a held card pick stands again only where card is offered in THIS
+  // wizard; the staff answer is narrower than the club taking cards.
+  const cardAvailableHere = staffWorkflow ? staffCardAvailable : cardCheckoutAvailable;
   useEffect(() => {
-    if (cardCheckoutAvailable && pendingCardSelection.current) {
+    if (cardAvailableHere && pendingCardSelection.current) {
       pendingCardSelection.current = false;
       onPaymentMethodChange('credit_card');
       return;
@@ -95,7 +97,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     }
   }, [
     accountCheckPending,
-    cardCheckoutAvailable,
+    cardAvailableHere,
     effectivePaymentMethod,
     onPaymentMethodChange,
     onPaymentMethodClear,
@@ -227,16 +229,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           show={show}
           formHeldCents={formHeldCents}
-          allowCardPayment={staffCardAvailable && formHeldCents === null}
-          /* The unpriced class already has its own alert above. MYK9-2931: a form that already
-             holds money takes the rest from the entry form (its card page charges full fees). */
-          cardUnavailableReason={
-            noEntryFeeSet
-              ? undefined
-              : staffCardAvailable && formHeldCents !== null
-                ? STAFF_CARD_FORM_HOLDS_MONEY_REASON
-                : staffCardUnavailableReason
-          }
+          allowCardPayment={staffCardAvailable}
+          /* The unpriced class already has its own alert above. */
+          cardUnavailableReason={noEntryFeeSet ? undefined : staffCardUnavailableReason}
         />
       ) : waitlistOnly ? null : (
         <PaymentMethodSelector

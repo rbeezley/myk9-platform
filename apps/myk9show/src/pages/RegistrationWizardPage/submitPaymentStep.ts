@@ -53,8 +53,7 @@ import type {
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
-import { handOffStaffCard } from './staffCardHandoff';
-import { requestEntryPaymentLink } from '@/components/entries/management/requestEntryPaymentLink';
+import type { StaffCardRequest } from './staffCardHandoff';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
 import { targetsForTables } from '@/providers/showScopeTargets';
@@ -141,6 +140,8 @@ export interface SubmitPaymentStepContext {
   deskFormHeldBeforeSubmit?: boolean | undefined;
   /** MYK9-2149: what a form that held money still owes after this submission. */
   setDeskFormOutcome?: ((value: DeskFormOutcome | null) => void) | undefined;
+  /** MYK9-2931: hands a staff card entry to the receipt's card panel (null for anything else). */
+  setStaffCardRequest?: ((value: StaffCardRequest | null) => void) | undefined;
   markStepComplete: (stepIndex: number) => void;
   setCurrentStep: (updater: (prev: number) => number) => void;
   updateShowRegistration: (
@@ -424,28 +425,18 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     await ctx.cart.clearCart();
     ctx.triggerSync();
-    // The entry is filed: the receipt is the step to come back to, including by the browser's
-    // Back from Stripe's page (agy, PR 5115), where the card panel opens the page again.
+    // MYK9-2931: the receipt's card panel takes the card for exactly these entries, at once.
+    ctx.setStaffCardRequest?.(
+      staffCard && ctx.ownerResolution.ok
+        ? {
+            formId: submissionResult.dbRegistrationId,
+            ownerId: ctx.ownerResolution.ownerId,
+            created: submissionResult.createdEntryOutcomes ?? [],
+          }
+        : null
+    );
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
-    if (staffCard && ctx.ownerResolution.ok) {
-      const ownerId = ctx.ownerResolution.ownerId;
-      const handoff = await handOffStaffCard({
-        showId: ctx.showId,
-        formId: submissionResult.dbRegistrationId,
-        created: submissionResult.createdEntryOutcomes,
-        origin: window.location.origin,
-        readFormDueCents: () => fetchDeskFormDueCents(ctx.showId, ownerId),
-        requestLink: requestEntryPaymentLink,
-        goTo: url => window.location.assign(url),
-      });
-      if (handoff.kind === 'redirecting') {
-        leavingForStripe = true;
-        return true;
-      }
-      if (handoff.kind === 'notOpened') ctx.setDeskFormOutcome?.(handoff.outcome);
-      if (handoff.kind === 'failed') notifications.error(handoff.message);
-    }
     return false;
   } catch (error) {
     // Roll back local registration status so retry starts from correct state

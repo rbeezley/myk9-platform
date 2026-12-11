@@ -207,7 +207,10 @@ export function normalizeEntryManagementCockpitParams(
   const entryIds = tab === 'registrations' ? parseListParam(source.get('dogs')) : [];
   const registrationKey = tab === 'registrations' ? getRegistrationKey(source, context) : null;
   const markedEntryId =
-    tab === 'registrations' ? getMarkedEntryId(source, registrationKey, context) : null;
+    // A search or a named-dogs landing has its own marks, so a link carrying either marks no entry.
+    tab === 'registrations' && !search && entryIds.length === 0
+      ? getMarkedEntryId(source, registrationKey, context)
+      : null;
   const params = new URLSearchParams();
 
   if (tab === 'exceptions') {

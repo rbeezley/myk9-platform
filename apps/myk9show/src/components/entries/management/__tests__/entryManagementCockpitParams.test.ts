@@ -145,6 +145,17 @@ describe('normalizeEntryManagementCockpitParams', () => {
         context
       ).params.has('entry')
     ).toBe(false);
+    // A search or named dogs keep their own marks, so the entry mark is dropped.
+    expect(
+      normalizeEntryManagementCockpitParams(params('search=ann&entry=entry-2'), context).state
+        .markedEntryId
+    ).toBeNull();
+    expect(
+      normalizeEntryManagementCockpitParams(
+        params('dogs=entry-1&entry=entry-2'),
+        context
+      ).params.has('entry')
+    ).toBe(false);
     // Any change of focus, filter or search drops it.
     const raw = params('registration=registration-2&entry=entry-2');
     expect(writeCockpitFocus(raw, 'registration-1').has('entry')).toBe(false);

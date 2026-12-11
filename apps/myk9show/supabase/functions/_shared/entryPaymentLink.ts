@@ -12,6 +12,11 @@ import {
   type PlatformFeeRates,
 } from './platformFee.ts';
 import { formatStatementDescriptorSuffix } from './statementDescriptor.ts';
+import {
+  MAX_ENTRIES_PER_PAYMENT_LINK,
+  packEntryIdsMetadata,
+  type EntryIdsMetadata,
+} from './entryIdsMetadata.ts';
 
 export interface PaymentLinkEntry {
   entryId: string;
@@ -60,9 +65,9 @@ export interface EntryPaymentLinkSessionParams {
   expires_at: number;
   success_url: string;
   cancel_url: string;
-  metadata: {
+  /** Entry ids per packEntryIdsMetadata: `entry_ids`, or `entry_ids_parts` + `entry_ids_N`. */
+  metadata: EntryIdsMetadata & {
     type: 'entry_payment_request';
-    entry_ids: string;
     platform_fee_percent: string;
     platform_fee_flat_cents: string;
     platform_fee_min_cents: string;
@@ -70,7 +75,7 @@ export interface EntryPaymentLinkSessionParams {
     claimant_customer_row_id?: string;
   };
   payment_intent_data: {
-    metadata: { type: 'entry_payment_request'; entry_ids: string };
+    metadata: EntryIdsMetadata & { type: 'entry_payment_request' };
     statement_descriptor_suffix: string;
   };
   /** Present only when a disclosure string is supplied — Stripe shows it above
@@ -90,6 +95,12 @@ export function buildEntryPaymentLinkSession(
     // An empty session would create a $0 (or chargeless) link — never useful and
     // a sign the caller filtered everything out. Fail loud.
     throw new Error('buildEntryPaymentLinkSession: no entries to charge');
+  }
+  if (input.entries.length > MAX_ENTRIES_PER_PAYMENT_LINK) {
+    // Stripe Checkout refuses more than 100 line items; the caller refuses with words first.
+    throw new Error(
+      `buildEntryPaymentLinkSession: ${input.entries.length} entries; one link takes ${MAX_ENTRIES_PER_PAYMENT_LINK}`
+    );
   }
 
   const lineItems: LineItem[] = input.entries.map(e => ({
@@ -131,9 +142,9 @@ export function buildEntryPaymentLinkSession(
     });
   }
 
-  // Stripe metadata values are strings; JSON-encode the id list so the webhook
-  // reconciles the exact entries this link was built for (anti-tamper carrier).
-  const entryIdsJson = JSON.stringify(input.entries.map(e => e.entryId));
+  // The entry ids, for anyone reading the payment in Stripe. The webhook reconciles from the
+  // entry_payment_links row instead. MYK9-2939: split across values past Stripe's 500 characters.
+  const entryIdsMetadata = packEntryIdsMetadata(input.entries.map(e => e.entryId));
 
   const disclosure = input.withdrawalPolicyText?.trim();
   // MYK9-1976: never cut a refund policy. The caller refuses an over-long one with words for
@@ -152,7 +163,7 @@ export function buildEntryPaymentLinkSession(
     cancel_url: input.cancelUrl,
     metadata: {
       type: 'entry_payment_request',
-      entry_ids: entryIdsJson,
+      ...entryIdsMetadata,
       // Stamp the rates this link was computed with so the webhook validates
       // against the exact charged rates, not a live re-read that could drift.
       ...stampPlatformFeeRates(input.platformFeeRates),
@@ -161,7 +172,7 @@ export function buildEntryPaymentLinkSession(
         : {}),
     },
     payment_intent_data: {
-      metadata: { type: 'entry_payment_request', entry_ids: entryIdsJson },
+      metadata: { type: 'entry_payment_request', ...entryIdsMetadata },
       statement_descriptor_suffix: formatStatementDescriptorSuffix(input.entries[0].showName),
     },
     ...(disclosure ? { custom_text: { submit: { message: disclosure } } } : {}),

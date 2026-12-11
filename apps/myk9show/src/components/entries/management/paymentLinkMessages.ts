@@ -22,6 +22,9 @@ export const PAYMENT_LINK_SERVER_MESSAGES: Record<string, string> = {
     'Someone else is working on payments for this show right now, so no link was made. No one was charged. Wait a moment and try again.',
   // MYK9-1976: the payment page never cuts the refund policy, so a policy too long for it
   // refuses the link. The server's sentence already tells the secretary what to change.
+  // MYK9-2939: Stripe's page takes at most 99 entries and the service fee.
+  'One payment link can cover up to 99 class entries. Choose fewer entries and ask for the rest in a second link.':
+    'One payment link can cover up to 99 class entries, so no link was made. No one was charged. Choose fewer entries and ask for the rest in a second link.',
   [WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE]: WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE,
 };
 

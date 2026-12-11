@@ -1,11 +1,12 @@
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import { STAFF_CARD_OFFLINE_REASON } from '@/components/shows/RegistrationWorkflow/PaymentStep/usePaymentMethodResolution';
+import { MAX_ENTRIES_PER_PAYMENT_LINK } from '../../../supabase/functions/_shared/entryIdsMetadata';
 
 /**
- * MYK9-2931: the most class entries one card page can cover. The payment link carries the entry
- * ids in one Stripe metadata value, which holds at most 500 characters; 12 ids fit, 13 do not.
+ * MYK9-2931: the most class entries one card page can cover. MYK9-2939 split the entry ids over
+ * several Stripe metadata values, so the limit is now Stripe's 100 line items less the service fee.
  */
-export const STAFF_CARD_MAX_ENTRIES = 12;
+export const STAFF_CARD_MAX_ENTRIES = MAX_ENTRIES_PER_PAYMENT_LINK;
 
 export const STAFF_CARD_TOO_MANY_MESSAGE = `One card payment can cover up to ${STAFF_CARD_MAX_ENTRIES} class entries. Remove some classes and take the card for these, then enter the rest as a second entry.`;
 

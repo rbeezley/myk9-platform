@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildEntryPaymentLinkSession } from './entryPaymentLink';
+import { MAX_ENTRIES_PER_PAYMENT_LINK } from './entryIdsMetadata';
 
 const baseEntries = [
   {
@@ -27,7 +28,7 @@ const base = {
 };
 
 describe('buildEntryPaymentLinkSession', () => {
-  it('tags the session as an entry_payment_request carrying the entry ids (the webhook anti-tamper carrier)', () => {
+  it('tags the session as an entry_payment_request carrying the entry ids (a trace in Stripe; the webhook reads the link row)', () => {
     const s = buildEntryPaymentLinkSession(base);
     expect(s.mode).toBe('payment');
     expect(s.metadata.type).toBe('entry_payment_request');
@@ -122,6 +123,29 @@ describe('buildEntryPaymentLinkSession', () => {
     expect(s.success_url).toBe(base.successUrl);
     expect(s.cancel_url).toBe(base.cancelUrl);
     expect(s.expires_at).toBe(base.expiresAtEpoch);
+  });
+
+  it("builds a link for 13 entries with every metadata value inside Stripe's 500 (MYK9-2939)", () => {
+    const entries = Array.from({ length: 13 }, (_, i) => ({
+      ...baseEntries[0],
+      entryId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    }));
+    const s = buildEntryPaymentLinkSession({ ...base, entries });
+    for (const metadata of [s.metadata, s.payment_intent_data.metadata]) {
+      for (const value of Object.values(metadata)) {
+        expect(String(value).length).toBeLessThanOrEqual(500);
+      }
+      expect(metadata.entry_ids_parts).toBe('2');
+    }
+    expect(s.line_items).toHaveLength(14);
+  });
+
+  it('refuses more entries than Stripe Checkout takes as line items', () => {
+    const entries = Array.from({ length: MAX_ENTRIES_PER_PAYMENT_LINK + 1 }, (_, i) => ({
+      ...baseEntries[0],
+      entryId: `e${i}`,
+    }));
+    expect(() => buildEntryPaymentLinkSession({ ...base, entries })).toThrow(/one link takes 99/);
   });
 
   it('throws rather than create an empty (chargeless) session', () => {

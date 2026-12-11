@@ -298,14 +298,11 @@ export class MutationQueueStore {
     confirmOwner?: () => Promise<void>
   ): Promise<number> {
     const db = await databaseManager.getDatabase('MutationManager');
-    // Index read: only this row's writes, not the whole queue, on every acknowledgement (MYK9-2946).
-    const forRow = await db.getAllFromIndex(
-      REPLICATION_STORES.PENDING_MUTATIONS,
-      'tableName_rowId',
-      [tableName, String(rowId)]
-    );
-    const toUpdate = forRow.filter(m => m.authUserId === authUserId);
-
+    // Index read: this row's writes only, not the whole queue (MYK9-2946).
+    const key = [tableName, String(rowId)];
+    const toUpdate = (
+      await db.getAllFromIndex(REPLICATION_STORES.PENDING_MUTATIONS, 'tableName_rowId', key)
+    ).filter(m => m.authUserId === authUserId);
     if (toUpdate.length === 0) return 0;
 
     await confirmOwner?.();

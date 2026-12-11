@@ -8,15 +8,17 @@ const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 const FORM_ID = 'dededede-0000-0000-0000-000000000070';
 const FORM_ENTRIES = `'dededede-0000-0000-0000-000000000053', 'dededede-0000-0000-0000-000000000054', 'dededede-0000-0000-0000-000000000057'`;
 /**
- * True when the dogs still waiting in Interior Advanced run in armband order. The staging
+ * True when every dog still waiting in Interior Advanced has a strictly later saved position than the dog with the next lower armband (a dog whose write failed shares a place and fails). The staging
  * reverses that order, so it holds only once the sort has written the new places.
  */
-const WAITING_DOGS_RUN_IN_ARMBAND_ORDER = `SELECT coalesce(
-    string_agg(e.id::text, ',' ORDER BY e.run_order, e.id) = string_agg(e.id::text, ',' ORDER BY e.armband::text::int, e.id), false)
-  FROM public.entries e JOIN public.classes c ON c.id = e.class_id
-  JOIN public.trials t ON t.id = c.trial_id
-  WHERE t.show_id = '${SHOW_ID}' AND c.name = 'Interior Advanced'
-    AND e.check_in_status IS DISTINCT FROM 'checked-in' AND e.armband::text ~ '^[0-9]+$'`;
+const WAITING_DOGS_RUN_IN_ARMBAND_ORDER = `SELECT coalesce(bool_and(w.run_order > w.prev), false)
+  FROM (
+    SELECT e.run_order, lag(e.run_order) OVER (ORDER BY e.armband::text::int) AS prev
+    FROM public.entries e JOIN public.classes c ON c.id = e.class_id
+    JOIN public.trials t ON t.id = c.trial_id
+    WHERE t.show_id = '${SHOW_ID}' AND c.name = 'Interior Advanced'
+      AND e.check_in_status IS DISTINCT FROM 'checked-in' AND e.armband::text ~ '^[0-9]+$'
+  ) w WHERE w.prev IS NOT NULL`;
 
 const WAITING_DOG_COUNT = `SELECT count(*)
   FROM public.entries e JOIN public.classes c ON c.id = e.class_id

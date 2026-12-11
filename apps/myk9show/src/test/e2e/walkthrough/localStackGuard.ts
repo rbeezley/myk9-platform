@@ -1,35 +1,43 @@
 import type { BrowserContext } from '@playwright/test';
-import { PRODUCTION_PROJECT_REF, isLoopbackOrigin } from '../../productionFixtureGuard';
+import { isLoopbackOrigin } from '../../productionFixtureGuard';
 
 /**
  * The clips create a show, accept entries, record a cash payment and save scores. The SQL side
- * refuses a database that is not this machine (clipDb.ts); this is the same refusal for the
- * app the browser signs in to, because a preview built for production would otherwise take
- * every one of those writes (MYK9-2935).
+ * refuses a database that is not this machine (clipDb.ts); this is the matching refusal for the
+ * app the browser signs in to, so the SQL staging and the browser's writes can never land on two
+ * different databases (MYK9-2935). The app declares which Supabase it was built for in its
+ * `myk9-supabase-origin` meta tag, the same marker the load harness checks.
  */
 
-const SCRIPT_SRC = /<(?:script|link)\b[^>]*?(?:src|href)="([^"]+\.js)"/g;
+const MARKER = /<meta\s+name="myk9-supabase-origin"\s+content="([^"]*)"/;
 
 /**
- * Throws unless the app is served from this machine and the scripts it loads do not name the
- * production project. Build it with the isolated stack's VITE_SUPABASE_URL (the README says how).
+ * Throws unless the app is served from this machine and was built for `expectedSupabaseUrl`
+ * (the isolated stack's API URL). A missing or different marker is refused.
  */
-export async function assertAppUsesLocalStack(baseUrl: string): Promise<void> {
-  if (!isLoopbackOrigin(baseUrl)) {
+export async function assertAppUsesStack(
+  baseUrl: string,
+  expectedSupabaseUrl: string | undefined
+): Promise<void> {
+  if (!expectedSupabaseUrl || !isLoopbackOrigin(expectedSupabaseUrl)) {
     throw new Error(
-      `Refusing ${baseUrl}: the clips write rows, so the app must be served from this machine`
+      'Set VITE_SUPABASE_URL to the isolated stack API URL (this machine): the clips write rows.'
     );
   }
-  const index = await (await fetch(baseUrl)).text();
-  const scripts = [...index.matchAll(SCRIPT_SRC)].map(m => new URL(m[1]!, baseUrl).href);
-  // The page itself is not read: its CSP names the production project on every build.
-  for (const url of scripts) {
-    const text = await (await fetch(url)).text();
-    if (text.includes(PRODUCTION_PROJECT_REF)) {
-      throw new Error(
-        `Refusing ${baseUrl}: ${url} names the production project. Rebuild the app against the isolated stack (VITE_SUPABASE_URL from pnpm qa:isolated-e2e:prepare).`
-      );
-    }
+  if (!isLoopbackOrigin(baseUrl)) {
+    throw new Error(`Refusing ${baseUrl}: the app must be served from this machine`);
+  }
+  const html = await (await fetch(baseUrl)).text();
+  const declared = MARKER.exec(html)?.[1];
+  if (!declared) {
+    throw new Error(
+      `Refusing ${baseUrl}: the app does not declare which Supabase it was built for`
+    );
+  }
+  if (new URL(declared).origin !== new URL(expectedSupabaseUrl).origin) {
+    throw new Error(
+      `Refusing ${baseUrl}: it was built for ${declared}, not the approved stack ${expectedSupabaseUrl}. Rebuild it with VITE_SUPABASE_URL from pnpm qa:isolated-e2e:prepare.`
+    );
   }
 }
 

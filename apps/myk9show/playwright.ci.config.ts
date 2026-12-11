@@ -45,9 +45,6 @@ const REGRESSION_SPECS = [
   '**/uat/secretary/disposable-entry.spec.ts',
   '**/uat/secretary/evidence.spec.ts',
   '**/uat/secretary/qa-regression-proof.spec.ts',
-  // MYK9-2935: the secretary walkthrough clips' steps still find their buttons (the stale-clip
-  // check); creates a show and scores a class on the isolated stack, resets its own seed data.
-  '**/walkthrough/walkthroughClips.spec.ts',
   // The payment/* specs were aspirational mock-based suites asserting features
   // that don't exist (PayPal, chargebacks, payment plans); MYK9-617 deleted
   // them. Real payment journeys are tracked in MYK9-42.

@@ -5,7 +5,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import type { ClipDb } from './clipDb';
 import { mixNarration, narrate, type NarrationEvent } from './narration';
 import { OVERLAY } from './overlay';
-import { assertAppUsesLocalStack, blockHostedBackend } from './localStackGuard';
+import { assertAppUsesStack, blockHostedBackend } from './localStackGuard';
 
 /** One caption: the small step label, the words on screen, and (when it differs) the spoken words. */
 export interface ClipLine {
@@ -20,8 +20,6 @@ export type ClipLines<K extends string> = Record<K, ClipLine>;
 export interface ClipSetup {
   startPath: string;
   params?: Record<string, string>;
-  /** Puts back what setup found, so a check leaves the shared seed as it was. Runs after a check, never after a recording. */
-  restore?: () => void;
 }
 
 export interface ClipDefinition<K extends string> {
@@ -41,6 +39,8 @@ export type ClipMode = 'record' | 'check';
 export interface ClipRunOptions {
   mode: ClipMode;
   baseUrl: string;
+  /** The isolated stack's API URL the app must have been built for. */
+  supabaseUrl: string | undefined;
   email: string;
   password: string;
   /** Record mode: where the videos and spoken-line cache go. */
@@ -104,16 +104,10 @@ export async function runClip<K extends string>(
   opts: ClipRunOptions
 ): Promise<string | undefined> {
   const record = opts.mode === 'record';
-  await assertAppUsesLocalStack(opts.baseUrl);
+  await assertAppUsesStack(opts.baseUrl, opts.supabaseUrl);
   const speed = record ? 1 : 0.6;
   const setup = def.setup(opts.db);
-  let state: Awaited<ReturnType<typeof signInState>>;
-  try {
-    state = await signInState(browser, opts);
-  } catch (error) {
-    if (!record) setup.restore?.();
-    throw error;
-  }
+  const state = await signInState(browser, opts);
   const dir = join(opts.workDir, 'video', def.name);
   if (record) {
     rmSync(dir, { recursive: true, force: true });
@@ -203,8 +197,6 @@ export async function runClip<K extends string>(
     return narrated;
   } finally {
     await ctx.close().catch(() => undefined);
-    // A check leaves the seed as it found it; a recording leaves the finished state to look at.
-    if (!record) setup.restore?.();
   }
 }
 

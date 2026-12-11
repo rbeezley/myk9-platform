@@ -19,15 +19,10 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     const day = /^dededede-0000-0000-0836-(\d{8})0010$/.exec(showId)?.[1];
     if (!day) throw new Error('No club demo show found: reseed with supabase/seed-demo.sql');
     const classId = `dec1a55e-0000-0000-0836-${day}0033`;
-    const found = [
-      db.snapshot('entries', `class_id = '${classId}'`),
-      db.snapshot('classes', `id = '${classId}'`),
-    ];
     db.runSql('showDay.sql', { class_id: classId });
     return {
       startPath: `/shows/${showId}`,
       params: { classId },
-      restore: () => db.restore(...found),
     };
   },
   async ready(page) {
@@ -42,9 +37,11 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
         `SELECT e.check_in_status FROM public.entries e JOIN public.dogs d ON d.id = e.dog_id
          WHERE e.class_id = '${classId}' AND d.name = '${dog}'`
       );
+    // Each dog's saved result, time and place, as the clip's caption reads them out.
     const scored = () =>
       c.db.scalar(
-        `SELECT count(*) FROM public.entries WHERE class_id = '${classId}' AND is_scored`
+        `SELECT string_agg(armband || ':' || result_status || ':' || search_time_seconds || ':' || final_placement, ',' ORDER BY armband)
+           FROM public.entries WHERE class_id = '${classId}' AND is_scored`
       );
     await c.pause(1200);
     await c.caption('intro');
@@ -75,7 +72,7 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     await c.click(p.getByLabel('Q', { exact: true }));
     await c.type(p.getByLabel('Search Time'), '5107', 900);
     await c.click(p.getByRole('button', { name: 'Save', exact: true }), 1500);
-    await expect.poll(scored).toBe('2');
+    await expect.poll(scored).toBe('304:qualified:42.31:1,306:qualified:51.07:2');
     await c.caption('back');
     await c.click(p.getByRole('button', { name: /Back to show/ }), 3000);
     await c.caption('placements');

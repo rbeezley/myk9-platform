@@ -1,0 +1,142 @@
+# Walkthrough clips check — the stale-clip check for the secretary walkthrough clips (MYK9-2935).
+#
+# The clips are narrated screen recordings of the secretary's core tasks, driven by scripts in
+# apps/myk9show/src/test/e2e/walkthrough/. This job runs each clip's steps without video or
+# voice. A page change that moves or renames a button a clip clicks fails a step here, and the
+# clip needs re-recording (`pnpm walkthrough:record`).
+#
+# The clips create a show, accept entries, record a cash payment and score a class, so they run
+# only where rows are throwaway: this job's own Supabase stack, seeded from the repository's demo
+# seed and destroyed with the job, as in the landing capture. They leave their changes behind and
+# need no restore step. The runner refuses a database that is not this machine's, and an app that
+# was not built for this stack. Nothing here writes to the repository or to any shared system.
+name: Walkthrough clips
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '30 8 * * 1'
+  # A change to a clip is proved by running it. The last paths are not the clips' own files, but
+  # a change to any of them can break a clip: the script that builds the job's stack and the
+  # seed that holds the shows, classes and dogs the clips use.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/myk9show/src/test/e2e/walkthrough/**'
+      - '.github/workflows/walkthrough-clips.yml'
+      - 'scripts/qa/isolated-e2e-lifecycle.ts'
+      - 'supabase/seed-demo.sql'
+
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+
+concurrency:
+  group: walkthrough-clips-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check the walkthrough clips
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Not for a fork's pull request: the job runs the pull request's code with the build cache
+    # token.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.2.0 # exact pin, never latest; see MYK9-1662
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        uses: ./.github/actions/install-playwright
+        with:
+          browser: chromium
+
+      # The stack's accounts get passwords made here, for this job only. The repository's
+      # fixture passwords, which also open the fixture accounts on the hosted project, are
+      # never given to this job, so nothing it runs could sign in there.
+      - name: Make this job's own account passwords
+        run: |
+          for name in E2E_SECRETARY_PASSWORD E2E_ADMIN_PASSWORD E2E_JUDGE_PASSWORD E2E_DEMO_EXHIBITOR_PASSWORD E2E_EXHIBITOR2_PASSWORD; do
+            value="Job-$(openssl rand -hex 16)-9a"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Reserve Supabase host ports
+        run: bash scripts/ci/reserve-supabase-ports.sh
+
+      # Writes the local stack's URL and keys to GITHUB_ENV (VITE_SUPABASE_URL and
+      # SUPABASE_DB_URL among them), so the build below is pointed at this job's own stack and
+      # nothing else. The load fixture is left out: the clips use the small demo shows.
+      - name: Prepare isolated Supabase target
+        run: pnpm qa:isolated-e2e:prepare
+        env:
+          MYK9_PLAYWRIGHT_REGRESSION_ENABLED: 'true'
+          MYK9_PLAYWRIGHT_REGRESSION_TARGET: isolated
+          MYK9_E2E_APPROVED_PROJECT_REFS: local
+          MYK9_E2E_SUPABASE_PROJECT_REF: local
+          MYK9_E2E_LOAD_FIXTURE: 'false'
+
+      - name: Verify the target is the isolated stack
+        run: pnpm exec tsx scripts/qa/verify-isolated-e2e-target.ts
+        env:
+          MYK9_PLAYWRIGHT_REGRESSION_ENABLED: 'true'
+          MYK9_PLAYWRIGHT_REGRESSION_TARGET: isolated
+
+      - name: Build app + packages
+        run: pnpm build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Serve the built app
+        working-directory: apps/myk9show
+        run: |
+          nohup pnpm exec vite preview --port 4173 --host 127.0.0.1 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://127.0.0.1:4173/ > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/preview.log"
+          exit 1
+
+      # Every clip runs and the step names each one that no longer works. No retries: a clip
+      # changes the database it ran on.
+      - name: Check the clips
+        working-directory: apps/myk9show
+        run: pnpm walkthrough:check
+
+      - name: Stop isolated Supabase target
+        if: always()
+        run: pnpm qa:isolated-e2e:stop
+
+      # The weekly run is the one nobody is watching: a clip gone stale opens one tracking issue,
+      # closed when the check passes again. A pull request's or a manual run reports in its own
+      # check, not here.
+      - name: Report status to the tracking issue
+        if: always() && github.event_name == 'schedule'
+        uses: ./.github/actions/report-scheduled-failure
+        with:
+          workflow-name: Walkthrough clips
+          outcome: ${{ job.status }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          extra: 'A page change moved or renamed a button a walkthrough clip clicks, so the clip needs re-recording (apps/myk9show/src/test/e2e/walkthrough/README.md), or the isolated stack could not be built.'

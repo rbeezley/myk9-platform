@@ -7,7 +7,8 @@ const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 /** Casey Morgan's form, enrollment ...0070, and its three entries. */
 const FORM_ID = 'dededede-0000-0000-0000-000000000070';
 const FORM_ENTRIES = `'dededede-0000-0000-0000-000000000053', 'dededede-0000-0000-0000-000000000054', 'dededede-0000-0000-0000-000000000057'`;
-const INTERIOR_ADVANCED_ORDER = `SELECT string_agg(e.id::text, ',' ORDER BY e.class_id, e.run_order, e.id)
+/** How many Interior Advanced dogs hold a place in the run order. */
+const PLACED_DOGS = `SELECT count(e.run_order)
   FROM public.entries e JOIN public.classes c ON c.id = e.class_id
   JOIN public.trials t ON t.id = c.trial_id
   WHERE t.show_id = '${SHOW_ID}' AND c.name = 'Interior Advanced'`;
@@ -17,16 +18,8 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
   name: 'clip2-entries-run-order',
   lines: APPROVE_ENTRIES_LINES,
   setup(db) {
-    // As found, before the clip stages and changes anything: Accept, the cash payment and the
-    // sort write entries, the form, its payments and armbands.
-    const found = [
-      db.snapshot('entries', `show_id = '${SHOW_ID}'`),
-      db.snapshot('enrollments', `id = '${FORM_ID}'`),
-      db.snapshot('show_payments', `enrollment_id = '${FORM_ID}'`),
-      db.snapshot('armbands', `show_id = '${SHOW_ID}'`),
-    ];
     db.runSql('approveEntries.sql');
-    return { startPath: `/shows/${SHOW_ID}`, restore: () => db.restore(...found) };
+    return { startPath: `/shows/${SHOW_ID}` };
   },
   async ready(page) {
     // The tab's count appears once the forms have synced; a click before that is lost.
@@ -46,13 +39,21 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     await expect
       .poll(() =>
         c.db.scalar(
-          `SELECT count(*) FROM public.entries WHERE id IN (${FORM_ENTRIES}) AND entry_status = 'submitted'`
+          `SELECT count(*) FROM public.entries WHERE id IN (${FORM_ENTRIES}) AND entry_status = 'confirmed'`
         )
       )
-      .toBe('0');
+      .toBe('3');
     await c.caption('payment');
     await c.click(p.getByRole('button', { name: /^Cash/ }), 1800);
     await c.click(p.getByRole('button', { name: 'Confirm', exact: true }), 3000);
+    // The cash went into the form's ledger, and the entries read paid.
+    await expect
+      .poll(() =>
+        c.db.scalar(
+          `SELECT count(*) FROM public.show_payments WHERE enrollment_id = '${FORM_ID}' AND kind = 'payment' AND method = 'cash' AND amount > 0`
+        )
+      )
+      .toBe('1');
     await expect
       .poll(() =>
         c.db.scalar(
@@ -72,11 +73,14 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     await random
       .waitFor({ state: 'visible', timeout: 1500 })
       .catch(() => autoSort.press('ArrowRight'));
-    const orderBefore = c.db.scalar(INTERIOR_ADVANCED_ORDER);
+    const placedBefore = c.db.scalar(PLACED_DOGS);
     await c.caption('sortChoice');
     await c.pause(2500);
     await c.click(random, 1500);
-    await expect.poll(() => c.db.scalar(INTERIOR_ADVANCED_ORDER)).not.toBe(orderBefore);
+    // A draw can land on the order the class already had, so the check is the app's own
+    // confirmation, and that no dog dropped out of the order.
+    await expect(p.getByText('Run order randomized').first()).toBeVisible();
+    await expect.poll(() => c.db.scalar(PLACED_DOGS)).toBe(placedBefore);
     await c.caption('done');
     await c.pause(4500);
   },

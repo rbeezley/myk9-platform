@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localDbUrl } from '../e2e/walkthrough/clipDb';
 import { dayLabel } from '../e2e/walkthrough/clips/pickDay';
-import { assertAppUsesLocalStack } from '../e2e/walkthrough/localStackGuard';
+import { assertAppUsesStack } from '../e2e/walkthrough/localStackGuard';
 import { APPROVE_ENTRIES_LINES } from '../e2e/walkthrough/clips/approveEntries.narration';
 import { SET_UP_SHOW_LINES } from '../e2e/walkthrough/clips/setUpShow.narration';
 import { SHOW_DAY_LINES } from '../e2e/walkthrough/clips/showDay.narration';
@@ -50,31 +50,47 @@ describe('walkthrough clips (MYK9-2935)', () => {
       vi.unstubAllGlobals();
     });
 
-    const serve = (files: Record<string, string>) =>
-      vi.stubGlobal('fetch', async (url: string) => ({
-        text: async () => files[new URL(url).pathname] ?? '',
-      }));
+    const serve = (html: string) =>
+      vi.stubGlobal('fetch', async () => ({ text: async () => html }));
+    const marker = (origin: string) => `<meta name="myk9-supabase-origin" content="${origin}" />`;
+    const STACK = 'http://127.0.0.1:54321';
 
     it('refuses an app that is not served from this machine', async () => {
-      await expect(assertAppUsesLocalStack('https://myk9show.com')).rejects.toThrow(/this machine/);
-    });
-
-    it('refuses a build whose scripts name the production project', async () => {
-      serve({
-        '/': '<script type="module" src="/assets/index-a.js"></script>',
-        '/assets/index-a.js': 'createClient("https://sojmvhhwsjxmfistvzbe.supabase.co")',
-      });
-      await expect(assertAppUsesLocalStack('http://localhost:4173')).rejects.toThrow(
-        /production project/
+      await expect(assertAppUsesStack('https://myk9show.com', STACK)).rejects.toThrow(
+        /this machine/
       );
     });
 
-    it('accepts a build against the local stack, and ignores the page CSP', async () => {
-      serve({
-        '/': '<meta content="https://sojmvhhwsjxmfistvzbe.supabase.co"><script src="/assets/index-a.js"></script>',
-        '/assets/index-a.js': 'createClient("http://127.0.0.1:54321")',
-      });
-      await expect(assertAppUsesLocalStack('http://localhost:4173')).resolves.toBeUndefined();
+    it('refuses to run without the isolated stack URL, or with a hosted one', async () => {
+      await expect(assertAppUsesStack('http://localhost:4173', undefined)).rejects.toThrow(
+        /VITE_SUPABASE_URL/
+      );
+      await expect(
+        assertAppUsesStack('http://localhost:4173', 'https://sojmvhhwsjxmfistvzbe.supabase.co')
+      ).rejects.toThrow(/VITE_SUPABASE_URL/);
+    });
+
+    it('refuses a build that does not say which Supabase it was built for', async () => {
+      serve('<html></html>');
+      await expect(assertAppUsesStack('http://localhost:4173', STACK)).rejects.toThrow(
+        /does not declare/
+      );
+    });
+
+    it('refuses a build for another stack, local or hosted', async () => {
+      serve(marker('http://127.0.0.1:54421'));
+      await expect(assertAppUsesStack('http://localhost:4173', STACK)).rejects.toThrow(
+        /not the approved stack/
+      );
+      serve(marker('https://sojmvhhwsjxmfistvzbe.supabase.co'));
+      await expect(assertAppUsesStack('http://localhost:4173', STACK)).rejects.toThrow(
+        /not the approved stack/
+      );
+    });
+
+    it('accepts a build for the approved stack', async () => {
+      serve(marker(STACK));
+      await expect(assertAppUsesStack('http://localhost:4173', STACK)).resolves.toBeUndefined();
     });
   });
 });

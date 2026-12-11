@@ -61,8 +61,15 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('review');
     await c.pause(4000);
     await c.click(p.getByRole('button', { name: 'Add Show' }), 3500);
+    // The wizard saved what it showed: the show, its one trial and the ticked classes.
     await expect
-      .poll(() => c.db.scalar(`SELECT count(*) FROM public.shows WHERE name = '${SHOW_NAME}'`))
+      .poll(() =>
+        c.db.scalar(
+          `SELECT count(*) FROM public.shows s WHERE s.name = '${SHOW_NAME}'
+             AND (SELECT count(*) FROM public.trials t WHERE t.show_id = s.id AND t.event_number = '2027801') = 1
+             AND EXISTS (SELECT 1 FROM public.classes c JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = s.id)`
+        )
+      )
       .toBe('1');
     await c.caption('created');
     await c.pause(2500);

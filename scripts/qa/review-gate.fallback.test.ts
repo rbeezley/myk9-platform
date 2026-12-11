@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { evaluateReviewGate, type GateComment } from './review-gate';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  evaluateReviewGate,
+  fallbackDeferralAccepted,
+  parseGateComments,
+  type GateComment,
+} from './review-gate';
 import { fallbackEligible, requiredTier } from './review-tier';
 
 // Synthetic SHA and the same fixture shape review-gate.test.ts uses.
@@ -33,6 +42,7 @@ function comment(body: string, authorAssociation = 'MEMBER'): GateComment {
 }
 
 const EDGE = 'supabase/functions/_shared/askq/supportMode.ts';
+const APP_FILE = 'apps/myk9show/src/pages/Foo.tsx';
 const PLAYWRIGHT = 'apps/myk9show/playwright.ci.config.ts';
 
 describe('fallbackEligible (MYK9-2922)', () => {
@@ -43,11 +53,19 @@ describe('fallbackEligible (MYK9-2922)', () => {
         PLAYWRIGHT,
         '.claude/skills/ship-pr/SKILL.md',
         'docs/agents/rules-reference.md',
+        APP_FILE,
       ])
     ).toBe(true);
   });
 
   it.each([
+    'supabase/functions/validate-passcode/index.ts',
+    'supabase/functions/admin-delete-user/index.ts',
+    'supabase/functions/_shared/http/handler.ts',
+    'apps/myk9show/src/features/at-show/Foo.tsx',
+    'apps/myk9show/src/pages/scoring/Foo.tsx',
+    'package.json',
+    'supabase/config.toml',
     'supabase/functions/stripe-approve-refund/index.ts',
     'supabase/functions/_shared/auth/session.ts',
     'supabase/functions/stripe-webhook/handler.ts',
@@ -137,6 +155,127 @@ describe('evaluateReviewGate with a fallback review', () => {
       headSha: HEAD,
       comments: [comment(fallbackBody(), 'NONE')],
       changedFiles: [EDGE],
+    });
+    expect(result.state).toBe('failure');
+  });
+});
+
+describe('fallback evidence written by the real poster', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  const SCRIPT = resolve(import.meta.dirname, 'post-review-gate.sh');
+  const good = {
+    REVIEW_LENSES: 'correctness\nsecurity',
+    FALLBACK_REASON_TEXT: 'Codex unavailable — usage limit; agy unavailable — quota',
+    DEFERRED_REVIEW: 'MYK9-2922',
+  };
+
+  /** A throwaway repo whose base..head diff touches exactly `files`. */
+  function repoWith(files: readonly string[]): { cwd: string; base: string; head: string } {
+    const cwd = mkdtempSync(join(tmpdir(), 'fallback-repo-'));
+    dirs.push(cwd);
+    const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    git('config', 'user.email', 't@example.com');
+    git('config', 'user.name', 't');
+    writeFileSync(join(cwd, 'README'), 'x');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    const base = git('rev-parse', 'HEAD');
+    for (const file of files) {
+      mkdirSync(dirname(join(cwd, file)), { recursive: true });
+      writeFileSync(join(cwd, file), 'x');
+    }
+    git('add', '-A');
+    git('commit', '-q', '-m', 'head');
+    return { cwd, base, head: git('rev-parse', 'HEAD') };
+  }
+
+  function post(
+    repo: { cwd: string; base: string; head: string },
+    reviewer: string,
+    verdict: string,
+    env: Record<string, string>,
+    extraArgs: string[] = []
+  ): { code: number; out: string; body: string } {
+    const dir = mkdtempSync(join(tmpdir(), 'fallback-gh-'));
+    dirs.push(dir);
+    const calls = join(dir, 'calls.log');
+    const gh = join(dir, 'gh');
+    writeFileSync(
+      gh,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >> '${calls}'\nprintf -- '---\\n' >> '${calls}'\n`
+    );
+    chmodSync(gh, 0o755);
+    const log = join(dir, 'review.log');
+    writeFileSync(
+      log,
+      extraArgs.includes('--withdraw') ? '- [P1] a.ts:1 broken\n' : 'No actionable defects found.\n'
+    );
+    const args = [...extraArgs, '1', reviewer, repo.base, repo.head, verdict, log];
+    let code = 0;
+    let out = '';
+    try {
+      out = execFileSync('bash', [SCRIPT, ...args], {
+        cwd: repo.cwd,
+        encoding: 'utf8',
+        env: { ...process.env, ...env, GH_BIN: gh },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      const err = e as { status: number; stdout: string; stderr: string };
+      code = err.status;
+      out = `${err.stdout}${err.stderr}`;
+    }
+    let body = '';
+    try {
+      body = readFileSync(calls, 'utf8').split('--body\n')[1]?.split('\n---')[0] ?? '';
+    } catch {
+      // nothing posted
+    }
+    return { code, out, body };
+  }
+
+  it('posts a body the gate accepts, and the deferral ledger counts it', () => {
+    const repo = repoWith(['supabase/functions/send-results/index.ts', APP_FILE]);
+    const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
+    expect(r.code).toBe(0);
+    const gateComment = comment(r.body);
+    const result = evaluateReviewGate({
+      headSha: repo.head,
+      comments: [gateComment],
+      changedFiles: ['supabase/functions/send-results/index.ts', APP_FILE],
+    });
+    expect(result.state).toBe('success');
+    const evidence = parseGateComments([gateComment])[0]!;
+    expect(fallbackDeferralAccepted(evidence)).toBe(true);
+  });
+
+  it.each([
+    ['a migration', 'supabase/migrations/20261210000000_x.sql'],
+    ['a ringside surface', 'apps/myk9show/src/features/at-show/Foo.tsx'],
+    ['passcode validation', 'supabase/functions/validate-passcode/index.ts'],
+    ['the shared handler', 'supabase/functions/_shared/http/handler.ts'],
+  ])('refuses and posts nothing when the diff includes %s', (_name, file) => {
+    const repo = repoWith(['supabase/functions/send-results/index.ts', file]);
+    const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
+    expect(r.code).toBe(2);
+    if (!file.includes('migrations')) expect(r.out).toContain('does not apply');
+    expect(r.body).toBe('');
+  });
+
+  it('lets a reviewer withdraw fallback evidence with no lenses or reason', () => {
+    const repo = repoWith(['supabase/functions/send-results/index.ts']);
+    const r = post(repo, 'fallback', '1 findings, not addressed', {}, ['--withdraw']);
+    expect(r.code).toBe(0);
+    expect(r.body.split('\n')[0]).toContain('fallback reviewed');
+    const result = evaluateReviewGate({
+      headSha: repo.head,
+      comments: [comment(r.body)],
+      changedFiles: ['supabase/functions/send-results/index.ts'],
     });
     expect(result.state).toBe('failure');
   });

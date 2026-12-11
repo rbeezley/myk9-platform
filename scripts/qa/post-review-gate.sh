@@ -137,7 +137,7 @@ HEAD="$(resolve_commit head "$HEAD")" || exit 2
 # The `adversarial` tier's lens attestation. Checked here, before the dry-run
 # exit, so the poster and the gate agree about what an adversarial record must
 # carry instead of the poster publishing a body the gate will refuse.
-if [ "$REVIEWER" = "adversarial" ] || [ "$REVIEWER" = "fallback" ]; then
+if [ "$REVIEWER" = "adversarial" ] || { [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; }; then
   [ -n "${REVIEW_LENSES:-}" ] || { echo "post-review-gate: adversarial tier needs REVIEW_LENSES=<one lens name per line, 2 or more>" >&2; exit 2; }
   LENS_LINES="$(printf '%s\n' "$REVIEW_LENSES" | sed -e 's/[[:space:]]*$//' -e 's/^[[:space:]]*//' | grep -v '^$' || true)"
   # Distinct names: the tier's substance is two INDEPENDENT bug-finding lenses,
@@ -224,9 +224,8 @@ if [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; then
     echo "post-review-gate: cannot read the diff $BASE...$HEAD here, so the fallback path check cannot run; nothing posted" >&2
     exit 2
   fi
-  if [ "$(printf '%s\n' "$FALLBACK_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --fallback-eligible)" != "yes" ] &&
-    [ "$(printf '%s\n' "$FALLBACK_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --base "$BASE" --head "$HEAD")" = "independent" ]; then
-    echo "post-review-gate: this diff touches a path that still needs Codex or agy (money, auth, migrations, replication, rls/grants, guardrails); the fallback review does not apply; nothing posted" >&2
+  if [ "$(printf '%s\n' "$FALLBACK_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --fallback-eligible)" != "yes" ]; then
+    echo "post-review-gate: this diff covers a path that still needs Codex or agy (money, auth, migrations, ringside or check-in, replication, rls/grants, guardrails); the fallback review does not apply (use the adversarial tier or wait for a reviewer); nothing posted" >&2
     exit 2
   fi
 fi
@@ -452,7 +451,7 @@ if [ "$HAS_REVIEW_LOG" = 1 ] && [ "$WITHDRAW" != 1 ]; then
     exit 2
   fi
 fi
-if [ "$REVIEWER" = "adversarial" ] || [ "$REVIEWER" = "fallback" ]; then
+if [ "$REVIEWER" = "adversarial" ] || { [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; }; then
   # Adversarial tier: the lens attestation lines come first, ahead of the log
   # hash — the tier's whole claim is WHICH lenses looked, and review-gate.ts's
   # adversarialBodyProblem refuses the evidence when fewer than two are named
@@ -460,12 +459,14 @@ if [ "$REVIEWER" = "adversarial" ] || [ "$REVIEWER" = "fallback" ]; then
   LENS_BLOCK="$(printf '%s\n' "$LENS_LINES" | sed 's/^/Adversarial subagent review: /')"
   # MYK9-2922: the fallback reviewer adds its reason and deferred-review lines
   # between the verdict and the lenses, the same position the owner tier uses.
-  FALLBACK_LINES=""
+  # Prepended to LENS_BLOCK (never a separate trailing-newline variable: command
+  # substitution strips trailing newlines and glued the first lens onto the
+  # deferred issue id).
   if [ "$REVIEWER" = "fallback" ]; then
-    FALLBACK_LINES="$(printf 'Fallback reason: %s\nDeferred re-review: %s\n' "$FALLBACK_REASON_TEXT" "$DEFERRED_REVIEW")"
+    LENS_BLOCK="$(printf 'Fallback reason: %s\nDeferred re-review: %s\n%s' "$FALLBACK_REASON_TEXT" "$DEFERRED_REVIEW" "$LENS_BLOCK")"
   fi
-  BODY="$(printf 'Review gate: %s reviewed %s..%s — %s\n%s%s\nlog sha256: %s\n\n<details><summary>%s verdict</summary>\n\n```text\n%s\n```\n\n</details>\n' \
-    "$REVIEWER" "${BASE:0:9}" "${HEAD:0:9}" "$VERDICT" "$FALLBACK_LINES" "$LENS_BLOCK" "$HASH" "$REVIEWER" "$VERDICT_BLOCK")"
+  BODY="$(printf 'Review gate: %s reviewed %s..%s — %s\n%s\nlog sha256: %s\n\n<details><summary>%s verdict</summary>\n\n```text\n%s\n```\n\n</details>\n' \
+    "$REVIEWER" "${BASE:0:9}" "${HEAD:0:9}" "$VERDICT" "$LENS_BLOCK" "$HASH" "$REVIEWER" "$VERDICT_BLOCK")"
   # The gate counts lens lines ANYWHERE in the body, quoted log included, so a
   # log that summarises a lens under the attestation prefix changes the count
   # (#3613 posted at exit 0, then went red: "claims 2 lenses but names 4").

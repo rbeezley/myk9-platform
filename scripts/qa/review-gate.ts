@@ -311,14 +311,15 @@ export const FALLBACK_REASON =
 /** Why a `fallback` record is not valid for these files, or undefined. */
 export function fallbackProblem(
   evidence: GateEvidence,
-  changedFiles: readonly string[]
+  changedFiles: readonly string[],
+  fileListUnusable = false
 ): string | undefined {
   if (!FALLBACK_REASON.test(evidence.body)) {
     return 'needs a "Fallback reason: Codex unavailable — <why>; agy unavailable — <why>" line';
   }
   if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
-  if (!fallbackEligible(changedFiles)) {
-    return 'touches a path that still needs Codex or agy (money, auth, migrations, replication, rls/grants, guardrails)';
+  if (fileListUnusable || !fallbackEligible(changedFiles)) {
+    return 'covers a path that still needs Codex or agy (money, auth, migrations, ringside or check-in, replication, rls/grants, guardrails) or a file list that may be truncated; use the adversarial tier or wait for a reviewer';
   }
   return undefined;
 }
@@ -335,6 +336,16 @@ export function overrideAccepted(evidence: GateEvidence): boolean {
   if (!verdictMatchesTier(evidence.verdict, 'owner')) return false;
   if (!OVERRIDE_REASON.test(evidence.body)) return false;
   return DEFERRED_REVIEW.test(evidence.body);
+}
+
+/** MYK9-2922: the deferred-review ledger counts an accepted fallback record like an override. */
+export function fallbackDeferralAccepted(evidence: GateEvidence): boolean {
+  return (
+    evidence.reviewer === 'fallback' &&
+    verdictMatchesTier(evidence.verdict, 'adversarial') &&
+    FALLBACK_REASON.test(evidence.body) &&
+    DEFERRED_REVIEW.test(evidence.body)
+  );
 }
 
 export function parseGateComments(comments: readonly GateComment[]): GateEvidence[] {
@@ -609,6 +620,20 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
         : `${latest.reviewer} review of ${short} is not clean: ${latest.verdict}`;
     return { state: 'failure', description: why, evidence: latest };
   }
+  // MYK9-2922: a fallback record is judged on its own contract (reason, deferred
+  // issue, every changed file everyday) BEFORE the optional-review short
+  // circuit and whatever the floor is, so it never waves through a diff that
+  // needs Codex, agy or an adversarial review.
+  if (tiersEnabled && latest.reviewer === 'fallback') {
+    const problem = fallbackProblem(latest, input.changedFiles, resolveUnusableList(input));
+    if (problem) {
+      return {
+        state: 'failure',
+        description: `fallback review of ${short} ${problem}`,
+        evidence: latest,
+      };
+    }
+  }
   const optionalReason = tiersEnabled ? optionalReasonFor(input) : undefined;
   if (optionalReason && latest.reviewer !== 'owner') {
     return {
@@ -667,21 +692,9 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   }
   if (tiersEnabled && !overrideExempt) {
     const floor = resolveFloor(input);
-    // MYK9-2922: `fallback` carries the adversarial tier, so it meets any floor
-    // up to adversarial as before; at the independent floor it counts only when
-    // every file is everyday. Anything below that floor takes the normal check.
-    if (latest.reviewer === 'fallback') {
-      const problem = fallbackProblem(latest, input.changedFiles);
-      if (problem && floor.tier === 'independent') {
-        return {
-          state: 'failure',
-          description: `fallback review of ${short} ${problem}`,
-          evidence: latest,
-        };
-      }
-    }
-    const fallbackMeetsFloor =
-      latest.reviewer === 'fallback' && floor.tier === 'independent' && !resolveUnusableList(input);
+    // MYK9-2922: `fallback` carries the adversarial tier; its own contract was
+    // checked above, so at the independent floor it counts as meeting it.
+    const fallbackMeetsFloor = latest.reviewer === 'fallback' && floor.tier === 'independent';
     if (!fallbackMeetsFloor && !meetsFloor(latest.tier, floor.tier)) {
       return {
         state: 'failure',

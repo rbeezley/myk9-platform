@@ -30,7 +30,6 @@ export const MIGRATION_LENS = 'migration-auditor';
  * of #2243, M1). When adding a guard, floor its ENTRYPOINT too.
  */
 const PLAYWRIGHT_CONFIG_PATTERN = /(^|\/)playwright[^/]*\.config\.ts$/;
-const EDGE_FUNCTIONS_PATTERN = /(^|\/)supabase\/functions\//;
 
 const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   /^\.github\//,
@@ -40,7 +39,7 @@ const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   PLAYWRIGHT_CONFIG_PATTERN,
   /^(CLAUDE|AGENTS)\.md$/,
   /^docs\/agents\/(shared-rules|rules-reference)\.md$/,
-  EDGE_FUNCTIONS_PATTERN,
+  /(^|\/)supabase\/functions\//,
   /^packages\/replication\//,
   /(^|\/)(rls|grants?|policies)[^/]*\.(sql|ts)$/i,
   /(^|\/)(auth|rbac|permissions?|roles?)\//i,
@@ -52,25 +51,27 @@ const MIGRATION_PATTERN = /^supabase\/migrations\//;
 /**
  * MYK9-2922: the `independent` floor can be met by a same-harness Claude review
  * (reviewer token `fallback`) when Codex AND agy are both unavailable, but ONLY
- * for a diff whose every file is "everyday". A file is everyday when each
- * `independent` pattern that matches it is on this relaxable list AND no strict
- * pattern below matches it. Anything unlisted stays Codex or agy or an owner
- * override, so a new guardrail pattern is strict until someone relaxes it here.
- *
- * Relaxable: Playwright configs and edge functions. Strict inside edge
- * functions: money, auth and webhook paths. Migrations are never relaxable
- * (they are `adversarial` and keep their own lens rule), nor is anything
- * under the guardrail, replication, rls/grant/policy, auth/rbac or money
- * patterns above.
+ * when EVERY changed file is "everyday". Decided by a POSITIVE test per file, so
+ * a path nobody thought about stays on Codex/agy/owner override:
+ *  - skill/command markdown and the rules reference, Playwright configs, and
+ *    edge functions on the named list below (notifications, emails, the support
+ *    assistant, calendar feed, trial packets), or
+ *  - any other file that matches no guardrail pattern, is not a migration, is
+ *    not on a ringside/check-in surface (PHONE_WALK_PATHS), and is not
+ *    dependency or Supabase configuration.
+ * Money, auth/RBAC, rls/grants/policies, replication, the remaining edge
+ * functions (passcode, account admin, webhooks, the shared handler), the review
+ * scripts, workflows, hooks and the instruction files are therefore never
+ * eligible.
  */
 const AGENT_DOC_PATTERN =
   /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
-const FALLBACK_RELAXABLE_PATTERNS: readonly RegExp[] = [
-  PLAYWRIGHT_CONFIG_PATTERN,
-  EDGE_FUNCTIONS_PATTERN,
-];
-const FALLBACK_STRICT_PATTERNS: readonly RegExp[] = [
-  /(^|\/)supabase\/functions\/.*(stripe|payout|refund|checkout|payment|webhook|auth|jwt|secret|service[-_]?role)/i,
+const EVERYDAY_EDGE_PATTERN =
+  /^supabase\/functions\/(_shared\/askq\/|(ask-myk9show|calendar-feed|deliver-trial-packet|generate-trial-packet|push-trigger-[a-z-]+|remind-[a-z-]+|send-(confirmation-email|registration-email|results|judge-record|lifecycle-email|support-digest|targeted-message|waitlist-invite|access-request-emails))\/)/;
+const FALLBACK_NEVER_PATTERNS: readonly RegExp[] = [
+  /(^|\/)package\.json$/,
+  /^pnpm-lock\.yaml$/,
+  /^supabase\/config\.toml$/,
 ];
 
 /** True when every changed file may be reviewed by the Claude fallback. */
@@ -78,12 +79,11 @@ export function fallbackEligible(files: readonly string[]): boolean {
   if (files.length === 0) return false;
   return files.every(file => {
     if (MIGRATION_PATTERN.test(file)) return false;
-    if (FALLBACK_STRICT_PATTERNS.some(p => p.test(file))) return false;
-    // Skill and command markdown plus the rules reference are prose; hooks,
-    // settings and scripts under the same directories stay strict.
-    if (AGENT_DOC_PATTERN.test(file)) return true;
-    const matched = INDEPENDENT_PATTERNS.filter(p => p.test(file));
-    return matched.every(p => FALLBACK_RELAXABLE_PATTERNS.includes(p));
+    if (walkMatches([file]).length > 0) return false;
+    if (FALLBACK_NEVER_PATTERNS.some(p => p.test(file))) return false;
+    if (AGENT_DOC_PATTERN.test(file) || EVERYDAY_EDGE_PATTERN.test(file)) return true;
+    if (PLAYWRIGHT_CONFIG_PATTERN.test(file)) return true;
+    return !INDEPENDENT_PATTERNS.some(p => p.test(file));
   });
 }
 
@@ -285,6 +285,7 @@ export function meetsFloor(supplied: Tier, floor: Tier): boolean {
 }
 
 import { execFileSync } from 'node:child_process';
+import { walkMatches } from './phone-walk.ts';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { collectAssertionChanges, formatPreview } from './assertion-diff.ts';

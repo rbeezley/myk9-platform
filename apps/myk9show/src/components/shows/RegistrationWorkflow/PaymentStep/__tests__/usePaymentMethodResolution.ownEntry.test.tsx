@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@/test/utils/testUtils';
+import { ScopeType, UserRole } from '@/types/auth-types';
+
+/**
+ * MYK9-2930: a show secretary entering her OWN dog on the exhibitor page was never offered
+ * card. "On behalf" was read from her role flags, not from the wizard she is in. On the
+ * exhibitor route the cart is her own, so stripe-checkout's ownership check passes and card
+ * is offered as to any exhibitor; only the staff wizard (keying in someone else's entry)
+ * withholds it.
+ */
+const mocks = vi.hoisted(() => ({
+  useAuthContext: vi.fn(),
+  useShowStore: vi.fn(),
+  useRegistrationPermissions: vi.fn(),
+}));
+
+vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: mocks.useAuthContext }));
+vi.mock('@/store/showStore', () => ({ useShowStore: mocks.useShowStore }));
+vi.mock('@/hooks/useRegistrationPermissions', () => ({
+  useRegistrationPermissions: mocks.useRegistrationPermissions,
+}));
+vi.mock('@/features/payments/useClubStripeAccount', () => ({
+  useClubStripePaymentReadiness: () => ({ isSuccess: true, data: true }),
+}));
+
+import { usePaymentMethodResolution } from '../usePaymentMethodResolution';
+
+const SHOW_ID = 'show-1';
+const CLUB_ID = 'club-1';
+
+function resolveFor(roles: UserRole[], staffWorkflow: boolean) {
+  mocks.useAuthContext.mockReturnValue({
+    hasRole: (role: UserRole) => roles.includes(role),
+    userWithRoles: {
+      scopes: roles.map(role => ({ scopeType: ScopeType.CLUB, scopeId: CLUB_ID, roleId: role })),
+    },
+  });
+  mocks.useRegistrationPermissions.mockReturnValue({
+    isSecretary: roles.includes(UserRole.SECRETARY),
+    isClubAdmin: roles.includes(UserRole.CLUB_ADMIN),
+    isSiteAdmin: roles.includes(UserRole.SITE_ADMIN),
+  });
+  mocks.useShowStore.mockReturnValue({ shows: [{ id: SHOW_ID, clubId: CLUB_ID }] });
+  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'credit_card', { staffWorkflow }))
+    .result.current;
+}
+
+describe('usePaymentMethodResolution: card on a staff member’s own entry', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ['secretary', [UserRole.SECRETARY]],
+    ['club admin', [UserRole.CLUB_ADMIN]],
+    ['site admin', [UserRole.SITE_ADMIN]],
+  ])('offers card to a %s entering on the exhibitor page', (_label, roles) => {
+    const resolution = resolveFor(roles, false);
+    expect(resolution.isOnBehalf).toBe(false);
+    expect(resolution.cardCheckoutAvailable).toBe(true);
+    expect(resolution.effectivePaymentMethod).toBe('credit_card');
+  });
+
+  it('withholds card from the staff wizard, where the cart is not hers', () => {
+    const resolution = resolveFor([UserRole.SECRETARY], true);
+    expect(resolution.isOnBehalf).toBe(true);
+    expect(resolution.cardCheckoutAvailable).toBe(false);
+    expect(resolution.accountCheckPending).toBe(false);
+    expect(resolution.effectivePaymentMethod).not.toBe('credit_card');
+  });
+
+  it('keeps the secretary’s desk choices on her own entry', () => {
+    const resolution = resolveFor([UserRole.SECRETARY], false);
+    expect(resolution.canUseDeskPaymentActions).toBe(true);
+    expect(resolution.canRecordDeskPayment).toBe(true);
+  });
+});

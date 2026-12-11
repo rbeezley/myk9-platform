@@ -80,6 +80,7 @@ describe('useWizardJuniorDeclaration uses the EFFECTIVE payment method', () => {
           selectedDogs,
           selectedPaymentMethod: 'credit_card',
           show: SHOW,
+          staffWorkflow: false,
         }),
       {}
     );

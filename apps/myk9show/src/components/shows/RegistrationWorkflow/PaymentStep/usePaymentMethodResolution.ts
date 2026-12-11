@@ -72,19 +72,30 @@ export interface PaymentMethodResolution {
   show: Show | undefined;
 }
 
+export interface PaymentMethodResolutionOptions {
+  /**
+   * The wizard is the staff one (`/secretary/...`), keying in someone else's entry. Required:
+   * it is the wizard's mode, never the person's roles, that says whose cart this is.
+   */
+  staffWorkflow: boolean;
+  /** MYK9-1931: a selected payable class has no entry fee set. */
+  noEntryFeeSet?: boolean | undefined;
+}
+
 export function usePaymentMethodResolution(
   showId: string | undefined,
   paymentMethod: PaymentMethod | '',
-  /** MYK9-1931: a selected payable class has no entry fee set. */
-  noEntryFeeSet = false
+  { staffWorkflow, noEntryFeeSet = false }: PaymentMethodResolutionOptions
 ): PaymentMethodResolution {
   const { shows = [] } = useShowStore();
-  const { isSecretary, isClubAdmin, isSiteAdmin } = useRegistrationPermissions();
+  const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
   const { userWithRoles } = useAuthContext();
-  // On-behalf organizers cannot pay by card: Stripe checkout runs under the
+  // On-behalf entries cannot be paid by card: Stripe checkout runs under the
   // logged-in user and stripe-checkout 403s any cart they don't own. They
-  // record check/cash/secretary_paid/waived instead.
-  const isOnBehalf = isSecretary || isClubAdmin || isSiteAdmin;
+  // record check/cash/secretary_paid/waived instead. MYK9-2930: this follows the
+  // wizard's mode, not the person's roles. A secretary entering her own dog on the
+  // exhibitor page fills her own cart, so she is offered card like anyone else.
+  const isOnBehalf = staffWorkflow;
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
@@ -117,9 +128,6 @@ export function usePaymentMethodResolution(
     accountCheckPending,
     noEntryFeeSet,
     isOnBehalf,
-    // Scoped like every other club-staff gate (utils/roleScopes): a global
-    // secretary role says nothing about THIS show's club. Denied while the club
-    // is unknown.
     // Scoped like every other club-staff gate (utils/roleScopes): a global
     // secretary role says nothing about THIS show's club. Denied while the club
     // is unknown.

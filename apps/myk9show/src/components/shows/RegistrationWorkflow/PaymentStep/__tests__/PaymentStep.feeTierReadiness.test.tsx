@@ -129,7 +129,9 @@ function pageFees() {
 
 /** The payment step and the entries panel, side by side as the page renders them. */
 function Harness(props: Omit<PaymentStepProps, 'paymentResolution'>) {
-  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod);
+  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod, {
+    staffWorkflow: props.staffWorkflow ?? false,
+  });
   const feeCalculation = pageFees();
   return (
     <>

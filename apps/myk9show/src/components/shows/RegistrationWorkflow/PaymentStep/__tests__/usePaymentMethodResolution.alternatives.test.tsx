@@ -32,8 +32,8 @@ function reasonFor(show: { acceptCheckPayments: boolean; acceptCashPayments: boo
     isSiteAdmin: false,
   });
   mocks.useShowStore.mockReturnValue({ shows: [{ id: 's1', clubId: 'c1', ...show }] });
-  return renderHook(() => usePaymentMethodResolution('s1', 'credit_card')).result.current
-    .cardCheckoutUnavailableReason;
+  return renderHook(() => usePaymentMethodResolution('s1', 'credit_card', { staffWorkflow: false }))
+    .result.current.cardCheckoutUnavailableReason;
 }
 
 describe('card-unavailable message names only the methods the show offers', () => {

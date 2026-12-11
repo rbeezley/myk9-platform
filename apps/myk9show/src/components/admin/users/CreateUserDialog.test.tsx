@@ -543,7 +543,14 @@ describe('CreateUserDialog invitation failure logging (MYK9-2951)', () => {
 
   async function failureLogText() {
     const { logger } = await import('@/services/LoggingService');
-    return JSON.stringify(vi.mocked(logger.error).mock.calls);
+    const calls = vi.mocked(logger.error).mock.calls;
+    // JSON.stringify renders an Error as {}, and LoggingService persists error.stack, so
+    // passing the original error as the fourth argument must itself fail the test.
+    for (const call of calls) {
+      expect(call).toHaveLength(3);
+      expect(call.some(arg => arg instanceof Error)).toBe(false);
+    }
+    return JSON.stringify(calls);
   }
 
   beforeEach(async () => {

@@ -133,7 +133,6 @@ SELECT public.grant_show_official(
 DO $$
 DECLARE
   fixture record;
-  manager_count integer;
 BEGIN
   -- 1. Every appointee reaches the club's show, whatever their membership says.
   FOR fixture IN
@@ -207,9 +206,20 @@ BEGIN
     RAISE EXCEPTION 'FAIL club-scoped chairman reached another club''s show';
   END IF;
 
-  -- 7. The notification fan-out follows the same rule: all four appointees, and not
-  --    the unappointed member.
-  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000169101', true);
+  RAISE NOTICE 'PASS appointment grants show access; membership neither grants nor revokes';
+END;
+$$;
+
+-- 7. The notification fan-out follows the same rule: all four appointees, and not the
+--    unappointed member. MYK9-2957 made get_club_show_manager_ids service-role only (it had no
+--    caller check and no client caller), so this lookup runs as service_role.
+RESET ROLE;
+SET LOCAL ROLE service_role;
+
+DO $$
+DECLARE
+  manager_count integer;
+BEGIN
   SELECT count(*) INTO manager_count
   FROM public.get_club_show_manager_ids('00000000-0000-0000-0000-000000169001');
   IF manager_count <> 4 THEN
@@ -223,7 +233,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL unappointed member appeared in the club manager lookup';
   END IF;
 
-  RAISE NOTICE 'PASS appointment grants show access; membership neither grants nor revokes';
+  RAISE NOTICE 'PASS club manager lookup lists exactly the appointees';
 END;
 $$;
 

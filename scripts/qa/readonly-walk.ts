@@ -122,6 +122,25 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'show_activity_timeline',
   // 20260913131500_harden_public_entry_metadata.sql
   'tv_class_entry_counts',
+  // Club-admin Members/Payments panels, added 2026-12-08 (MYK9-1980): latest
+  // definition read in the migration named, STABLE; live catalog STABLE, one overload each.
+  // Writer siblings (grant_club_admin, revoke_club_admin, approve_club_membership_request) stay refused.
+  // 20260830220000_club_show_managers_with_names.sql
+  'get_club_show_managers',
+  // 20260924213100_myk9_685_club_membership_requests.sql
+  'list_club_membership_requests',
+  // 20260915231500_club_routed_role_requests.sql
+  'list_club_role_requests',
+  // 20261120004700_myk9_2209_club_admin_grant_revoke.sql
+  'get_club_admins',
+  // 20260910210000_scope_visible_person_judge_roles.sql
+  'get_visible_person_roles',
+  // 20261126183700_myk9_2454_club_show_payout_figures.sql
+  'club_show_payout_figures',
+  // 20260717130000_financial_reconciliation_rpc.sql (orders) and
+  // 20260821120000_reconciliation_payouts_show_name.sql (payouts)
+  'financial_reconciliation_orders',
+  'financial_reconciliation_payouts',
 ]);
 
 const BACKEND_PREFIXES = [

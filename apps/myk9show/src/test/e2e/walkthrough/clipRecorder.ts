@@ -5,7 +5,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import type { ClipDb } from './clipDb';
 import { mixNarration, narrate, type NarrationEvent } from './narration';
 import { OVERLAY } from './overlay';
-import { assertAppUsesStack, blockHostedBackend } from './localStackGuard';
+import { assertAppUsesStack, assertSessionIsInDb, blockHostedBackend } from './localStackGuard';
 
 /** One caption: the small step label, the words on screen, and (when it differs) the spoken words. */
 export interface ClipLine {
@@ -50,6 +50,8 @@ export interface ClipRunOptions {
 
 export interface ClipRun<K extends string> {
   page: Page;
+  /** A check picks the deterministic choice where a recording picks the showier one. */
+  mode: ClipMode;
   /** For asserting what a step did to the data, not just that its button was there. */
   db: ClipDb;
   caption(key: K): Promise<void>;
@@ -106,8 +108,10 @@ export async function runClip<K extends string>(
   const record = opts.mode === 'record';
   await assertAppUsesStack(opts.baseUrl, opts.supabaseUrl);
   const speed = record ? 1 : 0.6;
-  const setup = def.setup(opts.db);
   const state = await signInState(browser, opts);
+  // The browser's stack is now proven to be the SQL connection's: only then is anything staged.
+  assertSessionIsInDb(state, opts.db);
+  const setup = def.setup(opts.db);
   const dir = join(opts.workDir, 'video', def.name);
   if (record) {
     rmSync(dir, { recursive: true, force: true });
@@ -130,6 +134,7 @@ export async function runClip<K extends string>(
 
   const run: ClipRun<K> = {
     page,
+    mode: opts.mode,
     db: opts.db,
     async caption(key) {
       const line = def.lines[key];

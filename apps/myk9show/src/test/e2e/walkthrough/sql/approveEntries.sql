@@ -15,4 +15,16 @@ WHERE id IN (
 UPDATE public.enrollments
 SET paid_amount = 0, payment_status = 'paid', payment_method = 'online', payment_date = NULL
 WHERE id = 'dededede-0000-0000-0000-000000000070';
+-- Interior Advanced starts in the reverse of armband order, so a sort has to change something.
+UPDATE public.entries e
+SET run_order = r.place
+FROM (
+  SELECT e2.id, row_number() OVER (ORDER BY e2.armband::text::int DESC, e2.id) AS place
+  FROM public.entries e2
+  JOIN public.classes c ON c.id = e2.class_id
+  JOIN public.trials t ON t.id = c.trial_id
+  WHERE t.show_id = 'dededede-0000-0000-0000-000000000010' AND c.name = 'Interior Advanced'
+    AND e2.armband::text ~ '^[0-9]+$'
+) r
+WHERE e.id = r.id;
 COMMIT;

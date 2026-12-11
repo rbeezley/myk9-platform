@@ -61,16 +61,20 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('review');
     await c.pause(4000);
     await c.click(p.getByRole('button', { name: 'Add Show' }), 3500);
-    // The wizard saved what it showed: the show, its one trial and the ticked classes.
+    // The wizard saved what it showed: the show with its one trial, and on that trial exactly
+    // the Container and Interior classes (five levels each) that were ticked.
     await expect
       .poll(() =>
         c.db.scalar(
-          `SELECT count(*) FROM public.shows s WHERE s.name = '${SHOW_NAME}'
-             AND (SELECT count(*) FROM public.trials t WHERE t.show_id = s.id AND t.event_number = '2027801') = 1
-             AND EXISTS (SELECT 1 FROM public.classes c JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = s.id)`
+          `SELECT (SELECT count(*) FROM public.trials t WHERE t.show_id = s.id) || ':' ||
+                  (SELECT count(*) FROM public.classes k JOIN public.trials t ON t.id = k.trial_id
+                    WHERE t.show_id = s.id AND t.event_number = '2027801') || ':' ||
+                  coalesce((SELECT string_agg(DISTINCT k.element, ',' ORDER BY k.element) FROM public.classes k
+                    JOIN public.trials t ON t.id = k.trial_id WHERE t.show_id = s.id AND t.event_number = '2027801'), '')
+             FROM public.shows s WHERE s.name = '${SHOW_NAME}'`
         )
       )
-      .toBe('1');
+      .toBe('1:10:Container,Interior');
     await c.caption('created');
     await c.pause(2500);
     await c.click(p.getByRole('button', { name: /Review & Publish Show/ }), 4000);

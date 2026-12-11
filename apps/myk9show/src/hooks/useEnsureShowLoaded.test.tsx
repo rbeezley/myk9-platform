@@ -29,7 +29,9 @@ describe('useEnsureShowLoaded (MYK9-2933)', () => {
     mocks.flag.replicationSkipPastShows = true;
     mocks.ensure.mockReset();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('answers ready at once for a guest, a missing id or the flag off, and never loads', () => {
     mocks.user = { id: 'g', is_anonymous: true };

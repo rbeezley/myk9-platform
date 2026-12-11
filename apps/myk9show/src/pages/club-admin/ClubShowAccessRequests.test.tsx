@@ -100,6 +100,23 @@ describe('ClubShowAccessRequests', () => {
     expect(onDeny).toHaveBeenCalledWith('request-1', 'Not enough context yet.');
   });
 
+  it('keeps both decisions disabled while a request is saving', async () => {
+    const onApprove = vi.fn();
+    const onDeny = vi.fn();
+    const user = userEvent.setup();
+    renderRequests({ isSaving: true, onApprove, onDeny });
+
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    const deny = screen.getByRole('button', { name: 'Deny' });
+    expect(approve).toBeDisabled();
+    expect(deny).toBeDisabled();
+    await user.click(approve);
+    await user.click(deny);
+    expect(onApprove).not.toHaveBeenCalled();
+    expect(onDeny).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('shows a retryable warning when requests are unavailable', async () => {
     const onRetry = vi.fn();
     const user = userEvent.setup();

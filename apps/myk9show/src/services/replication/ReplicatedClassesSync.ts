@@ -112,15 +112,23 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    * MYK9-1170: a show syncs one trial at a time, and each trial's enrichment asks the same
    * per-show RPCs. Overlapping asks share one round trip; see `createInFlightSharer`. Both
    * RPCs answer per caller, so the key carries the signed-in account: a sync that starts after
-   * an account switch never joins the previous account's read.
+   * an account switch never joins the previous account's read. It also carries the hide-count
+   * boundary generation (MYK9-2923): a read that starts after a role downgrade never joins a
+   * lookup still in flight from before it, which answers for the higher role.
    */
   private readonly sharedShowReads = createInFlightSharer();
   private readonly shareShowRead: ShareRead = (key, read) =>
-    this.sharedShowReads(`${readPersistedAuthUserId() ?? 'anon'}:${key}`, read);
+    this.sharedShowReads(
+      `${readPersistedAuthUserId() ?? 'anon'}:${this.hideCountBoundaryGeneration}:${key}`,
+      read
+    );
 
   /** Bumped on entry and exit of `clearCachedHideCounts`, so a lookup that spans it can tell. */
   protected hideCountBoundaryGeneration = 0;
   protected hideCountBoundaryActive = false;
+
+  abstract clearCachedHideCounts(): Promise<void>;
+  protected abstract scrubCachedHideCounts(): Promise<void>;
 
   /** Owed classes in this scope that the incremental fetch did not already return (MYK9-1458). */
   private async fetchOwedClassRows(
@@ -203,7 +211,15 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         localTimeLimitRules: ids => this.cachedTimeLimitRules(ids),
         tableName: this.getTableName(),
       });
-      for (const row of rows) answered?.add(String(row.id));
+      // MYK9-2923: a boundary that ran or is running since this began means the answer was
+      // read under the previous role. Drop its counts and leave the classes unanswered. The sync
+      // then scrubs again as it ends (`crossedBoundary` in `sync`), which resets the watermarks,
+      // so the next sync reads every class again under the current role.
+      if (this.hideCountBoundaryActive || boundary !== this.hideCountBoundaryGeneration) {
+        enrichment = { ...enrichment, hideCounts: new Map() };
+      } else {
+        for (const row of rows) answered?.add(String(row.id));
+      }
     } catch (error) {
       if (!(error instanceof HideCountLookupFailedError)) throw error;
       enrichment = error.enrichment;
@@ -291,6 +307,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
+    const boundaryAtStart = this.hideCountBoundaryGeneration;
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
     // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
     const past = await getPastShowsFilter(syncScopeId);
@@ -372,7 +389,14 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       }
     );
 
-    if (result.success) await this.settleAppliedOwed(answered, dirtyAtStart);
+    // MYK9-2923: a boundary that ran between enrichment and the row writes lets the old role's
+    // counts land after the scrub, or while it still runs. Scrub again (it also resets the
+    // watermarks) and settle nothing. The bare scrub, not `clearCachedHideCounts`: it must not
+    // bump the generation, or every overlapping sync would read this one's strip as a boundary.
+    const crossedBoundary =
+      this.hideCountBoundaryActive || boundaryAtStart !== this.hideCountBoundaryGeneration;
+    if (crossedBoundary) await this.scrubCachedHideCounts();
+    if (result.success && !crossedBoundary) await this.settleAppliedOwed(answered, dirtyAtStart);
     if (result.success && !syncScopeId) commitExclusion(this.getTableName(), past?.trialIds);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {

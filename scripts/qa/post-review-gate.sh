@@ -310,10 +310,20 @@ if [ "$REVIEWER" = "owner" ]; then
     # Scope is judged on the PR's own file list (GitHub), which carries both
     # sides of a rename and the real base, plus the local diff as a second view.
     # A failed or partial listing (pagination dying midway) counts as unreadable.
-    PR_FILES="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null)" || PR_FILES=""
+    # One TSV line per file (filename, previous filename or empty), so the lines can be
+    # counted against the count GitHub declares: the listing endpoint caps at 3000 files
+    # and a dropped page would otherwise read as a smaller, everyday-looking PR.
+    PR_ROWS="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | [.filename, (.previous_filename // "")] | @tsv' 2>/dev/null)" || PR_ROWS=""
+    PR_DECLARED="$("$GH" api "repos/{owner}/{repo}/pulls/$PR" --jq '.changed_files' 2>/dev/null)" || PR_DECLARED=""
+    PR_FILES="$(printf '%s\n' "$PR_ROWS" | tr '\t' '\n' | sed '/^$/d')"
     SCOPE_FILES="$(printf '%s\n%s\n' "$PR_FILES" "$(git diff --name-status -M "$BASE...$HEAD" 2>/dev/null | cut -f2- | tr '\t' '\n')" | sed '/^$/d' | sort -u)"
-    if [ -z "$PR_FILES" ]; then
+    if [ -z "$PR_ROWS" ]; then
       echo "post-review-gate: agent override refused: could not read the PR's file list to check its scope; nothing posted" >&2
+      exit 2
+    fi
+    PR_LISTED="$(printf '%s\n' "$PR_ROWS" | sed -n '$=')"
+    if [ "$PR_LISTED" != "$PR_DECLARED" ]; then
+      echo "post-review-gate: agent override refused: GitHub lists ${PR_LISTED:-0} PR files but declares ${PR_DECLARED:-unknown}; the file list is incomplete, so the scope cannot be checked; nothing posted" >&2
       exit 2
     fi
     if ! printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then

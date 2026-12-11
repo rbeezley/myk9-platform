@@ -9,7 +9,8 @@
  */
 
 const RELATIVE_BASE = 'https://relative.invalid';
-const URL_IN_TEXT = /\b(?:https?|wss?|blob):\/\/[^\s"'<>)\]]+/gi;
+const URL_IN_TEXT = /\b(?:(?:https?|wss?):\/\/|blob:https?:\/\/)[^\s"'<>)\]]+/gi;
+const HAS_PATH = /^[a-z]+:\/\/[^/]+\/./i;
 const POSITION_SUFFIX = /(?::\d+){1,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE_SEGMENT = /^[A-Za-z0-9_-]{32,}$/;
@@ -31,7 +32,8 @@ function scrubPath(pathname: string): string {
 export function scrubUrl(raw: string): string {
   const value = raw.trim();
   if (!value) return value;
-  if (/^(data|javascript|mailto|tel):/i.test(value)) return `${value.split(':')[0]}:[redacted]`;
+  if (/^(data|blob|javascript|mailto|tel):/i.test(value))
+    return `${value.split(':')[0]}:[redacted]`;
   const isRelative = !/^[a-z][a-z0-9+.-]*:/i.test(value) && !value.startsWith('//');
   try {
     const url = new URL(value, RELATIVE_BASE);
@@ -46,9 +48,13 @@ export function scrubUrl(raw: string): string {
 /** Replace every absolute URL inside free text (messages, stack traces). */
 export function scrubUrlsInText(text: string): string {
   return text.replace(URL_IN_TEXT, match => {
-    if (!/[?#]/.test(match)) return scrubUrl(match);
+    // With a query or fragment, a trailing ":digits" may belong to the secret, so the
+    // whole tail goes (stack line numbers on such URLs are lost, by design). Without
+    // one, a trailing ":line:col" is peeled first so a token segment still matches.
+    if (/[?#]/.test(match)) return scrubUrl(match);
     const suffix = POSITION_SUFFIX.exec(match)?.[0] ?? '';
-    return scrubUrl(suffix ? match.slice(0, -suffix.length) : match) + suffix;
+    const base = suffix ? match.slice(0, -suffix.length) : match;
+    return HAS_PATH.test(base) ? scrubUrl(base) + suffix : scrubUrl(match);
   });
 }
 
@@ -60,8 +66,22 @@ export function scrubDeep<T>(value: T, key = '', depth = 0, seen = new WeakSet<o
     return (isUrl ? scrubUrl(value) : scrubUrlsInText(value)) as T;
   }
   if (value === null || typeof value !== 'object') return value;
+  if (value instanceof Date) return value;
   if (depth >= MAX_DEPTH || seen.has(value)) return undefined as T;
   seen.add(value);
+  try {
+    return scrubContainer(value, key, depth, seen);
+  } finally {
+    seen.delete(value); // only ancestors count as cycles; a shared reference is fine
+  }
+}
+
+function scrubContainer<T extends object>(
+  value: T,
+  key: string,
+  depth: number,
+  seen: WeakSet<object>
+): T {
   if (value instanceof Error) {
     return {
       name: value.name,

@@ -375,15 +375,16 @@ export class LoggingService {
   ): Promise<void> {
     if (level < this.minLevel) return;
 
+    const safeMessage = scrubUrlsInText(message);
     const entry: LogEntry = {
       timestamp: new Date().toISOString(),
       level,
-      message: scrubUrlsInText(message),
+      message: safeMessage,
       category,
       userId: this.userId,
       sessionId: this.sessionId,
       metadata: metadata ? scrubDeep(metadata) : metadata,
-      fingerprint: this.generateFingerprint(message, category, level),
+      fingerprint: this.generateFingerprint(safeMessage, category, level),
     };
 
     // Add stack trace for errors
@@ -443,7 +444,7 @@ export class LoggingService {
     metadata?: Record<string, unknown>
   ): void {
     const level = status >= 400 ? LogLevel.ERROR : LogLevel.INFO;
-    this.log(level, `API Call: ${method} ${url}`, 'api', {
+    this.log(level, `API Call: ${method} ${scrubUrl(url)}`, 'api', {
       method,
       url,
       status,

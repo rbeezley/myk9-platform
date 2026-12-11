@@ -557,7 +557,7 @@ describe('LogTransport Implementations', () => {
     it('keeps query values out of the remote payload, including nested metadata', async () => {
       window.location.href = 'https://example.com/shows/1?invite=SECRET-QUERY#SECRET-FRAG';
 
-      logger.error('Request to https://api.example.com/rest?apikey=SECRET-QUERY failed', 'test', {
+      logger.error('https://api.example.com/rest?apikey=SECRET-QUERY failed', 'test', {
         requestUrl: '/rest/v1/entries?token=SECRET-QUERY',
         nested: { deeper: [{ url: 'https://example.com/a?code=SECRET-QUERY#SECRET-FRAG' }] },
       });
@@ -567,6 +567,7 @@ describe('LogTransport Implementations', () => {
       const [, requestInit] = mockFetch.mock.calls[0];
       const raw = (requestInit as RequestInit).body as string;
       expect(raw).not.toContain('SECRET');
+      expect(raw).not.toContain('apikey');
       expect(raw).toContain('/rest/v1/entries');
       expect(raw).toContain('https://example.com/shows/1');
     });

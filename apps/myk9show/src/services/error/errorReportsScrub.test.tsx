@@ -14,6 +14,10 @@ function Boom(): never {
   throw new Error('render failed at https://myk9show.test/x?token=SECRET-QUERY');
 }
 
+function ThrowString(): never {
+  throw 'plain string thrown';
+}
+
 describe('error reports exclude query and fragment values', () => {
   const realFetch = window.fetch;
 
@@ -64,5 +68,16 @@ describe('error reports exclude query and fragment values', () => {
     );
     expect(net.map(l => l.metadata?.requestUrl)).toContain('/rest/v1/entries');
     expect(stored()).not.toContain('SECRET');
+  });
+
+  it('a non-Error thrown during render still reaches the fallback', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container } = render(
+      <ErrorBoundary context="test">
+        <ThrowString />
+      </ErrorBoundary>
+    );
+    expect(container.textContent).not.toBe('');
+    expect(localStorage.getItem('errorBoundaryLogs')).toContain('errorId');
   });
 });

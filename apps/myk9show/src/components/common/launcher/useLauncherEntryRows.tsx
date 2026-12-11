@@ -36,11 +36,11 @@ export function entryRowLabel(entry: SecretaryEntry, withTrial = false): string 
 }
 
 /**
- * Whether the show's entries can be searched yet. 'loading' (still reading, or show access still
- * resolving), 'unavailable' (the read is paused offline with no roster on this device) and 'error'
- * are not "no match": the launcher says so instead of "No results found" (MYK9-2890).
+ * Whether the show's entries were searched. One rule, no guessing at why: 'incomplete' is any
+ * typed search by staff whose roster is not loaded (still reading, offline, unreadable, or show
+ * access not yet known). It is never "no match" (MYK9-2890, ADR-010: unresolved is unknown).
  */
-export type LauncherEntriesStatus = 'idle' | 'loading' | 'unavailable' | 'error' | 'ready';
+export type LauncherEntriesStatus = 'idle' | 'incomplete' | 'ready';
 
 export interface LauncherEntryRows {
   rows: LauncherRowData[];
@@ -61,16 +61,15 @@ export function useLauncherEntryRows(
   const scope = useShowManageScope(showId);
   const typed = search.trim() !== '';
   const enabled = Boolean(showId) && typed && scope.status === 'resolved' && scope.canOperate;
-  const accessPending = Boolean(showId) && typed && scope.status === 'resolving';
+  // Staff whose access is not settled (still resolving, or the show read failed) are not told
+  // "no match" for a roster that was never searched; the roster read stays off until it resolves.
+  const accessUnsettled =
+    Boolean(showId) && typed && scope.status !== 'resolved' && scope.hasOperationalStaffRole;
 
-  const { data, isError, fetchStatus } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
+  const { data } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
   let status: LauncherEntriesStatus = 'idle';
-  if (accessPending) status = 'loading';
-  else if (enabled) {
-    if (data) status = 'ready';
-    else if (isError) status = 'error';
-    else status = fetchStatus === 'paused' ? 'unavailable' : 'loading';
-  }
+  if (accessUnsettled) status = 'incomplete';
+  else if (enabled) status = data ? 'ready' : 'incomplete';
 
   const rows = useMemo(() => {
     if (!enabled || !showId || !data) return [];

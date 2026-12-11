@@ -20,7 +20,7 @@ const currentActions = vi.hoisted(() => ({
 
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
 const entryStatus = vi.hoisted(() => ({
-  value: 'idle' as 'idle' | 'loading' | 'unavailable' | 'error' | 'ready',
+  value: 'idle' as 'idle' | 'incomplete' | 'ready',
 }));
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
   ENTRY_ROW_PREFIX: 'launcher-entry-',
@@ -357,17 +357,15 @@ describe('CommandPalette entry lookup state (MYK9-2890)', () => {
     entryStatus.value = 'idle';
   });
 
-  it.each([
-    ['loading', 'Still loading this show’s entries.'],
-    ['unavailable', 'This show’s entries are not on this device yet. Connect to search them.'],
-    ['error', 'This show’s entries could not be read.'],
-  ] as const)('says entries are %s instead of "No results found"', (status, note) => {
+  it('says entries could not be searched yet instead of "No results found"', () => {
     mockAuth([UserRole.SECRETARY]);
-    entryStatus.value = status;
+    entryStatus.value = 'incomplete';
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     type('zzzzqq');
 
+    const note =
+      'Entries in this show could not be searched yet. They may still be loading, or you may be offline.';
     expect(screen.getByTestId('launcher-entries-status')).toHaveTextContent(note);
     expect(screen.getByText(note, { selector: '[aria-hidden]' })).toBeInTheDocument();
     expect(screen.queryByText('No results found.')).not.toBeInTheDocument();

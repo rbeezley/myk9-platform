@@ -65,13 +65,9 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange);
   // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
   const entriesNote =
-    entriesStatus === 'loading'
-      ? 'Still loading this show’s entries.'
-      : entriesStatus === 'unavailable'
-        ? 'This show’s entries are not on this device yet. Connect to search them.'
-        : entriesStatus === 'error'
-          ? 'This show’s entries could not be read.'
-          : null;
+    entriesStatus === 'incomplete'
+      ? 'Entries in this show could not be searched yet. They may still be loading, or you may be offline.'
+      : null;
   // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
   const movingOnly = useRef(false);
   const groups = useMemo(

@@ -5,6 +5,7 @@
 
 import { isBenignResizeObserverLoopError } from './error/ignoredBrowserErrors';
 import { logger } from './LoggingService';
+import { scrubDeep, scrubUrl } from './error/scrubUrl';
 
 export interface PerformanceMetric {
   name: string;
@@ -239,7 +240,8 @@ class PerformanceMonitor {
       value,
       unit,
       timestamp: Date.now(),
-      metadata,
+      // Navigation and resource entries name the full page or file URL (MYK9-2949).
+      metadata: metadata && scrubDeep(metadata),
     };
 
     if (!this.metrics.has(name)) {
@@ -266,12 +268,16 @@ class PerformanceMonitor {
         logger.warn(
           `Performance issue detected: ${name} = ${value}${unit}`,
           'performance',
-          metadata
+          metric.metadata
         );
       }
     } else if (this.isPerformanceIssue(name, value)) {
       // In production, use standard thresholds
-      logger.warn(`Performance issue detected: ${name} = ${value}${unit}`, 'performance', metadata);
+      logger.warn(
+        `Performance issue detected: ${name} = ${value}${unit}`,
+        'performance',
+        metric.metadata
+      );
     }
 
     // Send to external monitoring if configured
@@ -450,19 +456,12 @@ class UserAnalyticsMonitor {
   }
 
   private trackPageViews(): void {
-    // Track initial page view
-    this.trackEvent('page_view', {
-      url: window.location.href,
-      title: document.title,
-      referrer: document.referrer,
-    });
+    // Track initial page view. No referrer: it can be a sign-in or recovery link (MYK9-2949).
+    this.trackPageView();
   }
 
   trackPageView(): void {
-    this.trackEvent('page_view', {
-      url: window.location.href,
-      title: document.title,
-    });
+    this.trackEvent('page_view', { title: document.title });
   }
 
   setUserId(userId: string): void {
@@ -470,15 +469,18 @@ class UserAnalyticsMonitor {
   }
 
   trackEvent(event: string, properties?: Record<string, unknown>): void {
+    // INTENT: analytics and the user-action log see the page's route only, never its query,
+    // fragment or referrer, whatever the caller passes (MYK9-2949).
+    const callerProperties = properties ? scrubDeep(properties) : {};
     const metric: UserMetric = {
       event,
       userId: this.userId,
       sessionId: this.sessionId,
       timestamp: Date.now(),
       properties: {
-        url: window.location.href,
+        url: scrubUrl(window.location.href),
         userAgent: navigator.userAgent,
-        ...properties,
+        ...callerProperties,
       },
     };
 
@@ -488,7 +490,7 @@ class UserAnalyticsMonitor {
     }
 
     // Log user action
-    logger.logUserAction(event, String(properties?.target) || 'unknown', properties);
+    logger.logUserAction(event, String(callerProperties.target ?? 'unknown'), callerProperties);
 
     // Send to external analytics
     this.sendToExternalAnalytics(metric);
@@ -655,7 +657,7 @@ export class MonitoringService {
       ...metadata,
     });
 
-    logger.logApiCall(method, url, status, duration, metadata);
+    logger.logApiCall(method, scrubUrl(url), status, duration, metadata);
   }
 
   // Resource timing

@@ -55,7 +55,9 @@ export function scrubUrlsInText(text: string): string {
 /** Deep-copy a value with URL fields scrubbed fully and URLs inside other strings cleaned. */
 export function scrubDeep<T>(value: T, key = '', depth = 0, seen = new WeakSet<object>()): T {
   if (typeof value === 'string') {
-    return (URL_KEY.test(key) ? scrubUrl(value) : scrubUrlsInText(value)) as T;
+    // A bare path with a query or fragment ("/auth/callback?token_hash=…") is a URL too (MYK9-2949).
+    const isUrl = URL_KEY.test(key) || (value.startsWith('/') && /[?#]/.test(value));
+    return (isUrl ? scrubUrl(value) : scrubUrlsInText(value)) as T;
   }
   if (value === null || typeof value !== 'object') return value;
   if (depth >= MAX_DEPTH || seen.has(value)) return undefined as T;

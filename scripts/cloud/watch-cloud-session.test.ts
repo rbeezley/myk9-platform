@@ -86,6 +86,15 @@ describe('classifyComment', () => {
       )?.kind
     ).toBe('findings');
   });
+  it('reads fallback gate lines: clean on its lens grammar, a withdrawal as findings', () => {
+    const fb = (verdict: string) =>
+      `Review gate: fallback reviewed ${SHAS} — ${verdict}\nFallback reason: x`;
+    expect(classifyComment(fb('2 lenses, all findings addressed'), OWNER)).toEqual({
+      kind: 'clean',
+      reviewedHead: 'def5678',
+    });
+    expect(classifyComment(fb('withdrawn, [P1] race'), OWNER)?.kind).toBe('findings');
+  });
   it('ignores untrusted authors and comments that are not review lines', () => {
     expect(classifyComment(findingsComment(), 'NONE')).toBeNull();
     expect(classifyComment(gate('2 findings'), 'CONTRIBUTOR')).toBeNull();
@@ -226,6 +235,42 @@ describe('decide, fix session', () => {
     });
     expect(decide(o)).toMatchObject({ code: EXIT.QUIET_AFTER_FINDINGS });
   });
+  it('a clean verdict for an older head does not end the watch while the live head has findings', () => {
+    const stale = 'Review gate: codex reviewed 1111111..2222222 — no findings\nlog sha256: x';
+    const o = fix({
+      now: T0 + 11 * MIN,
+      gateComments: [comment(findingsComment(), T0), comment(stale, T0 + 5 * MIN)],
+    });
+    expect(decide(o)).toMatchObject({ code: EXIT.QUIET_AFTER_FINDINGS });
+  });
+  it('a clean verdict for the live head after the findings ends the watch (fallback too)', () => {
+    const fb = `Review gate: fallback reviewed ${SHAS} — 2 lenses, all findings addressed\nx`;
+    const o = fix({
+      now: T0 + 11 * MIN,
+      gateComments: [comment(findingsComment(), T0), comment(fb, T0 + 5 * MIN)],
+    });
+    expect(decide(o)).toMatchObject({ kind: 'ok' });
+  });
+  it('a withdrawal after a clean line for the same head keeps the clock running (fallback)', () => {
+    const clean = `Review gate: fallback reviewed ${SHAS} — 2 lenses, all findings addressed\nx`;
+    const withdrawn = `Review gate: fallback reviewed ${SHAS} — withdrawn, [P1] race\nx`;
+    const o = fix({
+      now: T0 + 11 * MIN,
+      gateComments: [comment(clean, T0 - 5 * MIN), comment(withdrawn, T0)],
+    });
+    expect(decide(o)).toMatchObject({ code: EXIT.QUIET_AFTER_FINDINGS });
+  });
+  it('the withdrawal that started the watch stays the baseline when a stale clean arrives later', () => {
+    const withdrawn = `Review gate: codex reviewed ${SHAS} — withdrawn, [P1] race\nx`;
+    const stale = 'Review gate: codex reviewed 1111111..2222222 — no findings\nx';
+    const o = fix({
+      headSha: '9999999bbbb',
+      now: T0 + 11 * MIN,
+      gateComments: [comment(withdrawn, T0), comment(stale, T0 + 5 * MIN)],
+    });
+    // The head moved off the withdrawn head: delivery, judged against the withdrawal.
+    expect(decide(o)).toMatchObject({ kind: 'ok', reason: 'a new head landed after the findings' });
+  });
   it('with no findings comment the dispatch time starts the clock; never a usage exit', () => {
     const o = fix({ gateComments: [], now: T0 + 9 * MIN });
     expect(decide(o)).toEqual({ kind: 'wait' });
@@ -248,6 +293,19 @@ function runScript(world: World, args: string[], nowOffsetMin: number, cwd = pro
     join(dir, 'view.json'),
     JSON.stringify(world.view ?? { comments: [], commits: [] })
   );
+  const viewComments = (world.view as { comments?: unknown } | undefined)?.comments;
+  writeFileSync(
+    join(dir, 'comments.json'),
+    JSON.stringify(
+      Array.isArray(viewComments)
+        ? viewComments.map((c: { body: string; createdAt: string; authorAssociation: string }) => ({
+            body: c.body,
+            updated_at: c.createdAt,
+            author_association: c.authorAssociation,
+          }))
+        : []
+    )
+  );
   writeFileSync(
     join(bin, 'gh'),
     [
@@ -255,7 +313,7 @@ function runScript(world: World, args: string[], nowOffsetMin: number, cwd = pro
       '[ -n "$GH_FAILS" ] && { echo "gh: network down" >&2; exit 1; }',
       'case "$1" in',
       '  pr) if [ "$2" = list ]; then cat "$WORLD/prs.json"; else cat "$WORLD/view.json"; fi ;;',
-      '  api) cat "$WORLD/refs.json" ;;',
+      '  api) case "$2" in *issues/*) cat "$WORLD/comments.json" ;; *) cat "$WORLD/refs.json" ;; esac ;;',
       'esac',
       '',
     ].join('\n')
@@ -310,6 +368,19 @@ describe('watch-cloud-session.sh', () => {
     const moved = { ...pr, headRefOid: '9999999bbbb' };
     const world = { prs: [moved], refs: [{}], view: findingsView(T0 - 3600) };
     expect(runScript(world, ['9', 'fix', String(T0)], 30).status).toBe(EXIT.OK);
+  });
+  it('an edited older comment that now withdraws approval is seen (ordered by updated_at)', () => {
+    const clean = `Review gate: codex reviewed ${SHAS} — no findings\nx`;
+    const edited = `Review gate: codex reviewed ${SHAS} — withdrawn, [P1] race\nx`;
+    const view = {
+      comments: [
+        { body: edited, createdAt: iso(T0), authorAssociation: 'OWNER' },
+        { body: clean, createdAt: iso(T0 - 600), authorAssociation: 'OWNER' },
+      ],
+      commits: [{ committedDate: iso(T0 - 3600) }],
+    };
+    const r = runScript({ prs: [pr], refs: [{}], view }, ['9', 'fix', String(T0)], 11);
+    expect(r.status).toBe(EXIT.QUIET_AFTER_FINDINGS);
   });
   it('works from a subdirectory', () => {
     const r = runScript({}, ['9', 'first', String(T0)], 31, join(process.cwd(), 'scripts'));

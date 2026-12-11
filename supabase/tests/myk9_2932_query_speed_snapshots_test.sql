@@ -140,8 +140,13 @@ end $$;
 --    entry started earlier than the live one, and the previous snapshot is dated before the live start.
 --    The night is unknown (NULL) for the query; the control query keeps its delta.
 delete from public.query_speed_snapshots where captured_at > (select v from fx where k = 'prev_at');
+-- Dated from the fixture's own counters (a, b), never from older unrelated ones, so the previous
+-- snapshot stays inside the 36-hour comparison window on any database.
 update public.query_speed_snapshots set
-  captured_at = (select min(stats_since) from public.query_speed_snapshots) - interval '1 hour';
+  captured_at = (
+    select min(s.stats_since) from public.query_speed_snapshots s
+    join fixture_ids f on f.queryid = s.queryid and f.name in ('a', 'b')
+  ) - interval '1 hour';
 update public.query_speed_snapshots s set stats_since = s.captured_at - interval '1 day'
 from fixture_ids f where f.queryid = s.queryid and f.name = 'a';
 insert into fx select 'prev2_at', max(captured_at) from public.query_speed_snapshots;

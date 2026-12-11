@@ -52,6 +52,7 @@ export const MUTATION_TARGET_DEFS = {
     testFiles: [
       'packages/scoring-ui/src/hooks/useScoresheetScoring.test.ts',
       'packages/scoring-ui/src/hooks/useScoresheetScoring.savedScore.test.ts',
+      'packages/scoring-ui/src/hooks/useScoresheetScoring.carriedAreas.test.ts',
     ],
   },
   duration: {

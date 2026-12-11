@@ -10,6 +10,8 @@ interface Params {
   show: { juniorHandlerFee?: string | undefined; organization?: string | undefined } | undefined;
   /** MYK9-1931: a selected payable class has no entry fee set; card is withdrawn. */
   noEntryFeeSet?: boolean | undefined;
+  /** MYK9-2930: the staff wizard (someone else's entry), from the wizard's mode. */
+  staffWorkflow: boolean;
 }
 
 /**
@@ -29,12 +31,12 @@ export function useWizardJuniorDeclaration({
   selectedPaymentMethod,
   show,
   noEntryFeeSet = false,
+  staffWorkflow,
 }: Params) {
-  const paymentResolution = usePaymentMethodResolution(
-    showId,
-    selectedPaymentMethod ?? '',
-    noEntryFeeSet
-  );
+  const paymentResolution = usePaymentMethodResolution(showId, selectedPaymentMethod ?? '', {
+    staffWorkflow,
+    noEntryFeeSet,
+  });
   const declaration = useJuniorHandlerDeclaration({
     selectedDogs,
     paymentMethod: paymentResolution.effectivePaymentMethod,

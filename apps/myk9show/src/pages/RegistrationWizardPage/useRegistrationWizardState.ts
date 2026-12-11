@@ -488,6 +488,7 @@ export function useRegistrationWizardState() {
     selectedPaymentMethod: registrationData.paymentMethod,
     show: currentShow,
     noEntryFeeSet: noEntryFeeClassIds.size > 0,
+    staffWorkflow: currentWorkflowMode !== 'exhibitor',
   });
   // Sync draft data
   useEffect(() => {

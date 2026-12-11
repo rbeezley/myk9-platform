@@ -208,6 +208,97 @@ describe('codex-review.sh', () => {
     expect(args[4]).toContain('list every instance in the diff');
   });
 
+  describe("Codex's native JSON verdict (MYK9-2938)", () => {
+    const finding = {
+      title: '[P2] Keep the gate closed until the reread completes',
+      body: 'When staff open a new show the picker flashes the empty state.',
+      confidence_score: 0.8,
+      priority: 2,
+      code_location: {
+        absolute_file_path: '/repo/apps/myk9show/src/useAtShowClassList.ts',
+        line_range: { start: 110, end: 118 },
+      },
+    };
+    const verdict = (o: object) => `codex\n${JSON.stringify(o, null, 2)}\n`;
+
+    it('reads a findings object as findings (exit 1) and maps each to a - [P#] bullet', () => {
+      const r = run(
+        stubCodex(
+          verdict({
+            findings: [finding, { ...finding, title: 'No tag here', priority: 1 }],
+            overall_correctness: 'patch is incorrect',
+            overall_explanation: 'The picker can still flash an empty state.',
+            overall_confidence_score: 0.7,
+          })
+        )
+      );
+      expect(r.code).toBe(1);
+      expect(r.out).toContain(
+        '- [P2] Keep the gate closed until the reread completes — /repo/apps/myk9show/src/useAtShowClassList.ts:110-118'
+      );
+      expect(r.out).toContain('- [P1] No tag here');
+      expect(r.out).toContain('The picker can still flash an empty state.');
+    });
+
+    it('a finding with no usable priority is a blocking P2, never dropped', () => {
+      const r = run(
+        stubCodex(
+          verdict({
+            findings: [{ title: 'Untagged', body: 'x' }],
+            overall_correctness: 'patch is incorrect',
+            overall_explanation: 'Broken.',
+          })
+        )
+      );
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('- [P2] Untagged');
+    });
+
+    it('an empty findings array on a correct patch is a clean verdict (exit 0)', () => {
+      const r = run(
+        stubCodex(
+          verdict({
+            findings: [],
+            overall_correctness: 'patch is correct',
+            overall_explanation: 'The change is sound.',
+          })
+        )
+      );
+      expect(r.code).toBe(0);
+      expect(r.out).toMatch(/^Review gate: codex reviewed .* — no findings$/m);
+    });
+
+    it('an empty findings array on an incorrect patch is NOT clean (exit 2, raw explanation printed)', () => {
+      const r = run(
+        stubCodex(
+          verdict({
+            findings: [],
+            overall_correctness: 'patch is incorrect',
+            overall_explanation: 'Could not verify the migration.',
+          })
+        )
+      );
+      expect(r.code).toBe(2);
+      expect(r.out).toContain('Could not verify the migration.');
+    });
+
+    it('also reads the object inside a fenced json block', () => {
+      const r = run(
+        stubCodex(
+          'codex\nSummary first.\n\n```json\n' +
+            JSON.stringify({
+              findings: [finding],
+              overall_correctness: 'patch is incorrect',
+              overall_explanation: 'x',
+            }) +
+            '\n```\n'
+        )
+      );
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('- [P2] Keep the gate closed');
+    });
+  });
+
   it('exits 2 and says GATE DID NOT RUN on a usage-limit abort, even though codex exited 0', () => {
     const stub = stubCodex(
       [

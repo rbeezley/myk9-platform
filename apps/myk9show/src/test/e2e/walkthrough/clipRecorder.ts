@@ -5,6 +5,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import type { ClipDb } from './clipDb';
 import { mixNarration, narrate, type NarrationEvent } from './narration';
 import { OVERLAY } from './overlay';
+import { assertAppUsesLocalStack, blockHostedBackend } from './localStackGuard';
 
 /** One caption: the small step label, the words on screen, and (when it differs) the spoken words. */
 export interface ClipLine {
@@ -19,13 +20,15 @@ export type ClipLines<K extends string> = Record<K, ClipLine>;
 export interface ClipSetup {
   startPath: string;
   params?: Record<string, string>;
+  /** Puts back what setup found, so a check leaves the shared seed as it was. Runs after a check, never after a recording. */
+  restore?: () => void;
 }
 
 export interface ClipDefinition<K extends string> {
   /** File-safe name: the output video is named after it. */
   name: string;
   lines: ClipLines<K>;
-  /** Resets the clip's own seed data and says where it starts. Runs before and, in check mode, after. */
+  /** Stages the clip's own seed data and says where it starts. */
   setup(db: ClipDb): ClipSetup;
   /** Resolves when the first page of the clip has drawn; the recording starts here. */
   ready(page: Page): Promise<void>;
@@ -47,6 +50,8 @@ export interface ClipRunOptions {
 
 export interface ClipRun<K extends string> {
   page: Page;
+  /** For asserting what a step did to the data, not just that its button was there. */
+  db: ClipDb;
   caption(key: K): Promise<void>;
   clearCaption(): Promise<void>;
   pause(ms: number): Promise<void>;
@@ -56,11 +61,28 @@ export interface ClipRun<K extends string> {
 }
 
 const VIEWPORT = { width: 1280, height: 800 };
+/** A step waiting on a button that is gone fails in this long, never hangs. */
+const ACTION_TIMEOUT_MS = 15_000;
+
+function newContext(
+  browser: Browser,
+  baseURL: string,
+  extra: Parameters<Browser['newContext']>[0] = {}
+) {
+  return browser.newContext({ viewport: VIEWPORT, baseURL, ...extra }).then(ctx => {
+    ctx.setDefaultTimeout(ACTION_TIMEOUT_MS);
+    return ctx;
+  });
+}
 
 async function signInState(browser: Browser, opts: ClipRunOptions) {
-  const ctx = await browser.newContext({ viewport: VIEWPORT, baseURL: opts.baseUrl });
+  const ctx = await newContext(browser, opts.baseUrl);
+  const hostedBackend = blockHostedBackend(ctx);
   const page = await ctx.newPage();
   await page.goto('/sign-in?returnTo=%2F');
+  await page.waitForTimeout(1500);
+  // Before any credential is typed: the app must talk to this machine's stack.
+  hostedBackend.assertNone();
   await page.getByTestId('credential-input').fill(opts.email);
   await page.getByTestId('password-input').fill(opts.password);
   await page.getByTestId('sign-in-button').click();
@@ -82,21 +104,27 @@ export async function runClip<K extends string>(
   opts: ClipRunOptions
 ): Promise<string | undefined> {
   const record = opts.mode === 'record';
+  await assertAppUsesLocalStack(opts.baseUrl);
   const speed = record ? 1 : 0.6;
   const setup = def.setup(opts.db);
-  const state = await signInState(browser, opts);
+  let state: Awaited<ReturnType<typeof signInState>>;
+  try {
+    state = await signInState(browser, opts);
+  } catch (error) {
+    if (!record) setup.restore?.();
+    throw error;
+  }
   const dir = join(opts.workDir, 'video', def.name);
   if (record) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
   }
   const t0 = Date.now();
-  const ctx = await browser.newContext({
-    viewport: VIEWPORT,
-    baseURL: opts.baseUrl,
+  const ctx = await newContext(browser, opts.baseUrl, {
     storageState: state,
     ...(record ? { recordVideo: { dir, size: VIEWPORT } } : {}),
   });
+  blockHostedBackend(ctx);
   await ctx.addInitScript(OVERLAY);
   const page = await ctx.newPage();
 
@@ -108,6 +136,7 @@ export async function runClip<K extends string>(
 
   const run: ClipRun<K> = {
     page,
+    db: opts.db,
     async caption(key) {
       const line = def.lines[key];
       if (record && started) {
@@ -175,7 +204,7 @@ export async function runClip<K extends string>(
   } finally {
     await ctx.close().catch(() => undefined);
     // A check leaves the seed as it found it; a recording leaves the finished state to look at.
-    if (!record) def.setup(opts.db);
+    if (!record) setup.restore?.();
   }
 }
 

@@ -36,7 +36,8 @@ export function mixNarration(video: string, events: NarrationEvent[], out: strin
       return `[${i + 1}:a]adelay=${ms}|${ms}[a${i}]`;
     })
     .join(';');
-  const mix = `${events.map((_, i) => `[a${i}]`).join('')}amix=inputs=${events.length}:normalize=0[aout]`;
+  // apad: the audio never ends the video early, so the planned holds on the last screen play out.
+  const mix = `${events.map((_, i) => `[a${i}]`).join('')}amix=inputs=${events.length}:normalize=0,apad[aout]`;
   execSync(
     `ffmpeg -y -loglevel error -i "${video}" ${inputs} -filter_complex "${delays};${mix}" -map 0:v -map "[aout]" -c:v copy -c:a aac -b:a 160k -shortest "${out}"`
   );

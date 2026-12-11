@@ -1,5 +1,9 @@
+import { expect } from '@playwright/test';
 import type { ClipDefinition } from '../clipRecorder';
+import { daysFromToday, pickDay } from './pickDay';
 import { SET_UP_SHOW_LINES, type SetUpShowKey } from './setUpShow.narration';
+
+const SHOW_NAME = 'Prairie Winds Scent Work Trial';
 
 /** Clip 1: the Add Show wizard, four steps, ending at the publish checklist. */
 export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
@@ -19,18 +23,19 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('intro');
     await c.pause(4500);
     await c.caption('name');
-    await c.type(p.getByLabel(/Show Name/i), 'Prairie Winds Scent Work Trial', 700);
+    await c.type(p.getByLabel(/Show Name/i), SHOW_NAME, 700);
     await c.caption('venue');
     await c.type(p.getByLabel(/Location/i), '4200 Fairgrounds Road, Topeka, KS 66605', 800);
     await c.click(p.locator('.leaflet-container'), 1200);
     await c.caption('dates');
+    // Dates run from the run date, so the clip keeps working as the calendar moves on.
     await c.click(p.getByRole('button', { name: /Show Dates/i }), 900);
-    await c.click(dialog.getByRole('button', { name: /January 23rd, 2027/ }), 500);
-    await c.click(dialog.getByRole('button', { name: /January 24th, 2027/ }), 600);
+    await pickDay(c, dialog, daysFromToday(43), 500);
+    await pickDay(c, dialog, daysFromToday(44), 600);
     await c.click(dialog.getByRole('button', { name: 'Done' }), 800);
     await c.click(p.getByRole('button', { name: /Entry Period/i }), 900);
-    await c.click(dialog.getByRole('button', { name: /December 14th, 2026/ }), 500);
-    await c.click(dialog.getByRole('button', { name: /January 15th, 2027/ }), 600);
+    await pickDay(c, dialog, daysFromToday(3), 500);
+    await pickDay(c, dialog, daysFromToday(35), 600);
     await c.click(dialog.getByRole('button', { name: 'Done' }), 800);
     await c.caption('fees');
     await c.type(p.getByLabel(/Pre-entry fee/i), '25', 400);
@@ -56,9 +61,13 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('review');
     await c.pause(4000);
     await c.click(p.getByRole('button', { name: 'Add Show' }), 3500);
+    await expect
+      .poll(() => c.db.scalar(`SELECT count(*) FROM public.shows WHERE name = '${SHOW_NAME}'`))
+      .toBe('1');
     await c.caption('created');
     await c.pause(2500);
     await c.click(p.getByRole('button', { name: /Review & Publish Show/ }), 4000);
+    await expect(p.getByText(/Before you publish/i).first()).toBeVisible();
     await c.caption('publish');
     await c.pause(6000);
   },

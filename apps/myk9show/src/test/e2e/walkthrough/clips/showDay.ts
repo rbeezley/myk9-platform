@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import type { ClipDefinition } from '../clipRecorder';
 import { SHOW_DAY_LINES, type ShowDayKey } from './showDay.narration';
 
@@ -17,16 +18,34 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     const showId = db.scalar(DEMO_SHOWS);
     const day = /^dededede-0000-0000-0836-(\d{8})0010$/.exec(showId)?.[1];
     if (!day) throw new Error('No club demo show found: reseed with supabase/seed-demo.sql');
-    db.runSql('showDay.sql', { class_id: `dec1a55e-0000-0000-0836-${day}0033` });
-    return { startPath: `/shows/${showId}` };
+    const classId = `dec1a55e-0000-0000-0836-${day}0033`;
+    const found = [
+      db.snapshot('entries', `class_id = '${classId}'`),
+      db.snapshot('classes', `id = '${classId}'`),
+    ];
+    db.runSql('showDay.sql', { class_id: classId });
+    return {
+      startPath: `/shows/${showId}`,
+      params: { classId },
+      restore: () => db.restore(...found),
+    };
   },
   async ready(page) {
     await page.getByRole('button', { name: 'Exterior Excellent', exact: true }).waitFor({
       timeout: 60000,
     });
   },
-  async run(c) {
+  async run(c, { classId }) {
     const p = c.page;
+    const checkedIn = (dog: string) =>
+      c.db.scalar(
+        `SELECT e.check_in_status FROM public.entries e JOIN public.dogs d ON d.id = e.dog_id
+         WHERE e.class_id = '${classId}' AND d.name = '${dog}'`
+      );
+    const scored = () =>
+      c.db.scalar(
+        `SELECT count(*) FROM public.entries WHERE class_id = '${classId}' AND is_scored`
+      );
     await c.pause(1200);
     await c.caption('intro');
     await c.pause(2800);
@@ -41,6 +60,8 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     await c.pause(600);
     await c.click(p.getByRole('button', { name: /Checked-in/ }));
     await c.pause(1800);
+    await expect.poll(() => checkedIn('Bear')).toBe('checked-in');
+    await expect.poll(() => checkedIn('Rusty')).toBe('checked-in');
     await c.caption('openScoring');
     await c.click(p.locator('[aria-label^="Actions for Exterior Excellent"]'));
     await c.click(p.getByRole('menuitem', { name: 'Score this class' }), 2500);
@@ -54,6 +75,7 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     await c.click(p.getByLabel('Q', { exact: true }));
     await c.type(p.getByLabel('Search Time'), '5107', 900);
     await c.click(p.getByRole('button', { name: 'Save', exact: true }), 1500);
+    await expect.poll(scored).toBe('2');
     await c.caption('back');
     await c.click(p.getByRole('button', { name: /Back to show/ }), 3000);
     await c.caption('placements');
@@ -61,5 +83,6 @@ export const showDayClip: ClipDefinition<ShowDayKey> = {
     await c.pause(4500);
     await c.caption('finish');
     await c.click(p.getByRole('tab', { name: /Finish/ }), 5000);
+    await expect(p.getByRole('tab', { name: /Finish/ })).toHaveAttribute('aria-selected', 'true');
   },
 };

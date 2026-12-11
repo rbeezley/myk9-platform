@@ -29,7 +29,8 @@ export function useFocusedClassResults(showId: string, classId: string) {
     /** Ready, but the last refresh failed: what is shown may be out of date. */
     refreshFailed: data.refreshFailed,
     retry: data.retry,
-    isNationals: data.isNationals,
+    /** Whether the coin flip groups ties by points: the server's key (the stored flag). */
+    isNationals: data.ranksByPoints,
     rankingKeyState: data.rankingKeyState,
     trials: data.trials,
     control,

@@ -4,119 +4,117 @@ const flags = vi.hoisted(() => ({ replicationSkipPastShows: true }));
 vi.mock('@/config/features', () => ({ features: flags }));
 vi.mock('@myk9/core', () => ({ logger: { warn: vi.fn() } }));
 
-const tables = vi.hoisted(() => ({
+const world = vi.hoisted(() => ({
   show: { status: 'completed' } as { status: string } | null,
   trials: [{ id: 't1' }, { id: 't2' }] as Array<{ id: string }>,
   trialsOk: true,
-  classes: [{ id: 'c1' }] as Array<{ id: string }>,
   calls: [] as string[],
+  /** What the device holds: set true by the scoped passes, as the sync metadata would be. */
+  whole: false,
+  hold: null as Promise<void> | null,
 }));
 const ok = { success: true };
 vi.mock('../ReplicatedShowsTable', () => ({
-  replicatedShowsTable: { get: async () => tables.show },
+  replicatedShowsTable: { get: async () => world.show },
 }));
 vi.mock('../ReplicatedTrialsTable', () => ({
   replicatedTrialsTable: {
     sync: async (scope: string) => {
-      tables.calls.push(`trials:${scope}`);
-      return tables.trialsOk ? ok : { success: false, error: 'offline' };
+      world.calls.push(`trials:${scope}`);
+      if (world.hold) await world.hold;
+      return world.trialsOk ? ok : { success: false, error: 'offline' };
     },
-    getTrialsByShow: async () => tables.trials,
+    getTrialsByShow: async () => world.trials,
   },
 }));
 vi.mock('../ReplicatedClassesTable', () => ({
   replicatedClassesTable: {
     sync: async (scope: string) => {
-      tables.calls.push(`classes:${scope}`);
+      world.calls.push(`classes:${scope}`);
+      world.whole = true;
       return ok;
     },
-    getClassesByTrial: async () => tables.classes,
   },
 }));
+vi.mock('@/features/offline-readiness/showStructureScopes', () => ({
+  gatherShowStructureScopes: async () => ({
+    trials: { hydrated: world.whole },
+    classes: { hydrated: world.whole },
+  }),
+}));
 
-import {
-  clearPastShowsLoaded,
-  ensureShowLoaded,
-  resetPastShowLoaderForTests,
-} from '../pastShowLoader';
+import { ensureShowLoaded, resetPastShowLoaderForTests } from '../pastShowLoader';
 
 describe('ensureShowLoaded', () => {
   beforeEach(() => {
-    localStorage.clear();
     resetPastShowLoaderForTests();
     flags.replicationSkipPastShows = true;
-    tables.show = { status: 'completed' };
-    tables.trials = [{ id: 't1' }, { id: 't2' }];
-    tables.trialsOk = true;
-    tables.classes = [{ id: 'c1' }];
-    tables.calls = [];
+    world.show = { status: 'completed' };
+    world.trials = [{ id: 't1' }, { id: 't2' }];
+    world.trialsOk = true;
+    world.whole = false;
+    world.hold = null;
+    world.calls = [];
   });
 
   it('does nothing with the flag off or for a show that is not completed', async () => {
     flags.replicationSkipPastShows = false;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
     flags.replicationSkipPastShows = true;
-    tables.show = { status: 'published' };
+    world.show = { status: 'published' };
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
-    expect(tables.calls).toEqual([]);
+    expect(world.calls).toEqual([]);
   });
 
   it('loads trials and each trial classes online, once', async () => {
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(tables.calls).toEqual(['trials:s1', 'classes:t1', 'classes:t2']);
+    expect(world.calls).toEqual(['trials:s1', 'classes:t1', 'classes:t2']);
 
-    tables.calls = [];
+    world.calls = [];
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
-    expect(tables.calls).toEqual([]);
+    expect(world.calls).toEqual([]);
   });
 
-  it('offline: not-downloaded with nothing cached, ready with cached trials', async () => {
-    tables.trials = [];
+  it('offline: not-downloaded until the show is whole on the device', async () => {
     await expect(ensureShowLoaded('s1', false)).resolves.toBe('not-downloaded');
-    tables.trials = [{ id: 't1' }];
+    world.whole = true;
     await expect(ensureShowLoaded('s1', false)).resolves.toBe('ready');
-    expect(tables.calls).toEqual([]);
+    expect(world.calls).toEqual([]);
+  });
+
+  it('a show that stops being whole (evicted rows) is repaired on the next online open', async () => {
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    world.whole = false;
+    world.calls = [];
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    expect(world.calls).toContain('classes:t1');
   });
 
   it('a failed pass reports failed and is retried on the next open', async () => {
-    tables.trialsOk = false;
+    world.trialsOk = false;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('failed');
-    tables.trialsOk = true;
+    world.trialsOk = true;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
   });
 
   it('reports pending while the show row is not on the device yet', async () => {
-    tables.show = null;
+    world.show = null;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('pending');
-    expect(tables.calls).toEqual([]);
+    expect(world.calls).toEqual([]);
   });
 
-  it('a loaded marker without cached rows reloads, and sign-out forgets the markers', async () => {
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    tables.trials = [];
-    tables.calls = [];
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(tables.calls).toContain('trials:s1');
-
-    tables.trials = [{ id: 't1' }];
-    clearPastShowsLoaded();
-    tables.calls = [];
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(tables.calls).toContain('trials:s1');
-  });
-
-  it('a marker with cached trials but no cached classes still reloads, or says not downloaded', async () => {
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    tables.classes = [];
-    await expect(ensureShowLoaded('s1', false)).resolves.toBe('not-downloaded');
-    tables.calls = [];
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(tables.calls).toContain('classes:t1');
-  });
-
-  it('tells the page when the network pass starts', async () => {
-    const started = vi.fn();
-    await ensureShowLoaded('s1', true, started);
-    expect(started).toHaveBeenCalledTimes(1);
+  it('tells every page asking for the show when the network pass starts, even one joining late', async () => {
+    let release = () => {};
+    world.hold = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const first = vi.fn();
+    const late = vi.fn();
+    const running = ensureShowLoaded('s1', true, first);
+    await vi.waitFor(() => expect(first).toHaveBeenCalledTimes(1));
+    const joined = ensureShowLoaded('s1', true, late);
+    expect(late).toHaveBeenCalledTimes(1);
+    release();
+    await expect(Promise.all([running, joined])).resolves.toEqual(['loaded', 'loaded']);
   });
 });

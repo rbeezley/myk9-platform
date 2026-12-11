@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const syncAtShowData = vi.hoisted(() => vi.fn());
@@ -111,7 +112,15 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     expect(second.result.current.running).toBe(true);
   });
 
-  it('a run for a show the picker left does not re-read the new show', async () => {
+  it('a Try again run for a show the picker left does not re-read the new show', async () => {
+    syncAtShowData.mockResolvedValueOnce(undefined);
+    const onSettled = vi.fn();
+    const { result, rerender } = renderHook(({ id }) => useShowDownloadRunning(id, onSettled), {
+      initialProps: { id: 'show-1' },
+    });
+    await act(async () => {});
+    expect(onSettled).toHaveBeenCalledTimes(1);
+
     let release: (() => void) | undefined;
     syncAtShowData.mockReturnValueOnce(
       new Promise<void>(resolve => {
@@ -119,13 +128,44 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
       })
     );
     syncAtShowData.mockReturnValue(new Promise(() => {}));
-    const onSettled = vi.fn();
-    const { rerender } = renderHook(({ id }) => useShowDownloadRunning(id, onSettled), {
-      initialProps: { id: 'show-1' },
-    });
+    await act(async () => result.current.rerun());
     rerender({ id: 'show-2' });
     await act(async () => release?.());
-    expect(onSettled).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('a run skipped because the picker left does not end the first-attempt wait', async () => {
+    let release: (() => void) | undefined;
+    syncAtShowData.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        release = resolve;
+      })
+    );
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    first.unmount();
+    await act(async () => release?.());
+
+    syncAtShowData.mockReturnValue(new Promise(() => {}));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    expect(second.result.current.running).toBe(true);
+  });
+
+  it('a StrictMode double mount keeps blocking until the live run re-reads', async () => {
+    syncAtShowData.mockResolvedValue(undefined);
+    let finishReRead: (() => void) | undefined;
+    const onSettled = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishReRead = resolve;
+        })
+    );
+    const { result } = renderHook(() => useShowDownloadRunning('show-1', onSettled), {
+      wrapper: StrictMode,
+    });
+    await act(async () => {});
+    expect(result.current.running).toBe(true);
+    await act(async () => finishReRead?.());
+    expect(result.current.running).toBe(false);
   });
 
   it('is never running without a show', () => {

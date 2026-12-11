@@ -54,12 +54,16 @@ export function useShowDownloadRunning(
         .then(() => syncAtShowData(id))
         .catch(() => {})
         .then(() => {
-          if (isCancelled() || showIdRef.current !== id) return;
-          return onSettledRef.current();
+          if (isCancelled() || showIdRef.current !== id) return 'skipped' as const;
+          return Promise.resolve(onSettledRef.current()).then(
+            () => 'settled' as const,
+            () => 'settled' as const
+          );
         })
-        .catch(() => {})
-        .finally(() => {
-          settledShowIds.add(id);
+        .then(outcome => {
+          // Only a run whose re-reads finished may end the first-attempt wait: a skipped run (a
+          // StrictMode double mount, or the picker left the show) leaves the proof stale.
+          if (outcome === 'settled') settledShowIds.add(id);
           setRerunShowId(current => (current === id ? undefined : current));
           if (isCancelled()) return;
           setSettledTick(tick => tick + 1);

@@ -258,12 +258,14 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
       { initialRoute: '/at-show/show-1' }
     );
     expect(await screen.findByText(/This show has no classes yet/)).toBeInTheDocument();
+    await act(async () => {});
+    const readsBefore = vi.mocked(replicatedClassesTable.getClassesByTrial).mock.calls.length;
 
     const notify = vi.mocked(replicatedClassesTable.subscribe).mock.calls[0]![0] as () => void;
     act(() => notify());
     await waitFor(() =>
       expect(vi.mocked(replicatedClassesTable.getClassesByTrial).mock.calls.length).toBeGreaterThan(
-        1
+        readsBefore
       )
     );
 

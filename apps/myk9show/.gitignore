@@ -32,3 +32,4 @@ test-results/
 playwright-report/
 playwright/.cache/
 phone-walk-evidence/
+walkthrough-out/

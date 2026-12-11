@@ -38,6 +38,9 @@ const EXTRA_SENSITIVE_PATTERNS: readonly RegExp[] = [
  * file sits on a plainly everyday surface. Anything not listed here, or listed
  * but also caught by the sensitive patterns above, needs the owner.
  */
+/** Prose docs may name any topic (a judge guide is not a judge feature). */
+const DOCS_PATTERN = /^docs\/(?!agents\/)/;
+
 const EVERYDAY_PATTERNS: readonly RegExp[] = [
   /^docs\/(?!agents\/)/,
   /^apps\/[^/]+\/src\/(components|pages|styles|assets)\//,
@@ -50,7 +53,7 @@ export function sensitiveFiles(files: readonly string[]): string[] {
     f =>
       ringside.has(f) ||
       INDEPENDENT_PATTERNS.some(p => p.test(f)) ||
-      EXTRA_SENSITIVE_PATTERNS.some(p => p.test(f.toLowerCase())) ||
+      (!DOCS_PATTERN.test(f) && EXTRA_SENSITIVE_PATTERNS.some(p => p.test(f.toLowerCase()))) ||
       !EVERYDAY_PATTERNS.some(p => p.test(f))
   );
 }

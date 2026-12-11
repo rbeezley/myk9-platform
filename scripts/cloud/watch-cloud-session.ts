@@ -25,6 +25,7 @@ export type Mode = 'first' | 'fix';
 export type Thresholds = { noPushS: number; noPrS: number; quietS: number };
 export const DEFAULT_THRESHOLDS: Thresholds = { noPushS: 30 * 60, noPrS: 60 * 60, quietS: 10 * 60 };
 
+/** `createdAt` is the time the comment last changed (`updated_at`): an older comment edited into a withdrawal must order as new. */
 export type GateComment = { body: string; createdAt: number; authorAssociation: string };
 export type Observation = {
   mode: Mode;
@@ -56,7 +57,7 @@ const CLEAN_VERDICT = [
 ];
 /** REVIEW_GATE_LINE from review-gate.ts: the first line of the comment. */
 const GATE_LINE =
-  /^Review gate: (?:independent\/codex|independent\/claude|codex|claude|agy|adversarial|owner|none) reviewed [0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\s+[—–-]\s+(.+?)\s*$/;
+  /^Review gate: (?:independent\/codex|independent\/claude|codex|claude|agy|adversarial|fallback|owner|none) reviewed [0-9a-f]{7,40}\.\.[0-9a-f]{7,40}\s+[—–-]\s+(.+?)\s*$/;
 
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 /** The reviewers' own findings comment, as posted by codex-review.sh / claude-review.sh. */
@@ -108,17 +109,28 @@ export function decide(o: Observation, t: Thresholds = DEFAULT_THRESHOLDS): Deci
         }
       : { kind: 'wait' };
   }
-  // fix mode: the latest review comment decides.
-  const latest = o.gateComments
+  // fix mode. Findings (a findings comment or a withdrawal) are the baseline: the latest one
+  // starts the clock and names the head the fix must move off. A clean line counts only for the
+  // head it names, so a delayed clean verdict for an older head cannot end the watch while the
+  // live head still has findings; and it must come after the baseline, so a stale clean line
+  // never outranks a later withdrawal.
+  const classified = o.gateComments
     .map(c => ({ at: c.createdAt, c: classifyComment(c.body, c.authorAssociation) }))
-    .filter(x => x.c !== null)
-    .sort((a, b) => b.at - a.at)[0];
-  if (latest?.c?.kind === 'clean') return { kind: 'ok', reason: 'the latest review gate is clean' };
+    .filter((x): x is { at: number; c: Classified } => x.c !== null);
+  const latest = classified.filter(x => x.c.kind === 'findings').sort((a, b) => b.at - a.at)[0];
+  const namesLiveHead = (reviewed: string | null): boolean =>
+    reviewed === null || o.headSha === null
+      ? true
+      : o.headSha.startsWith(reviewed) || reviewed.startsWith(o.headSha);
+  const cleanForHead = classified.some(
+    x => x.c.kind === 'clean' && namesLiveHead(x.c.reviewedHead) && (!latest || x.at > latest.at)
+  );
+  if (cleanForHead) return { kind: 'ok', reason: 'the latest review gate is clean' };
   // The clock starts at the findings (quiet 10 min after findings means act), or at the dispatch
   // when no findings comment is visible. Findings that were never posted are not this watcher's
   // job: the session cannot see them, so the orchestrator fixes them locally at once.
   const clockStart = latest ? latest.at : o.dispatchedAt;
-  const reviewedHead = latest?.c?.reviewedHead ?? null;
+  const reviewedHead = latest?.c.reviewedHead ?? null;
   // Delivery is a head that is no longer the one reviewed. Commit dates are the fallback only
   // when the comment names no head: the committer's clock can predate the comment.
   const moved =
@@ -182,6 +194,32 @@ function parseJson<T>(text: string, what: string): T {
   }
 }
 
+/**
+ * The PR's comments with the time each last changed. `gh pr view --json comments` has only
+ * `createdAt`, so an older comment edited into a withdrawal would order before the clean line it
+ * withdraws; the REST list carries `updated_at`. Paged by hand: `--paginate` can stop silently.
+ */
+function readComments(prNumber: number, gh: Gh): GateComment[] {
+  const out: GateComment[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const rows = parseJson<
+      { body?: string | null; updated_at: string; author_association: string }[]
+    >(
+      gh(['api', `repos/{owner}/{repo}/issues/${prNumber}/comments?per_page=100&page=${page}`]),
+      'api issue comments'
+    );
+    for (const c of rows) {
+      out.push({
+        body: c.body ?? '',
+        createdAt: Date.parse(c.updated_at) / 1000,
+        authorAssociation: c.author_association,
+      });
+    }
+    if (rows.length < 100) break;
+  }
+  return out;
+}
+
 export function observe(
   issue: string,
   mode: Mode,
@@ -217,16 +255,11 @@ export function observe(
   // a gh failure.
   if (pr && mode === 'fix') {
     const view = parseJson<{
-      comments: { body: string; createdAt: string; authorAssociation: string }[];
       commits: { committedDate: string }[];
-    }>(gh(['pr', 'view', String(pr.number), '--json', 'comments,commits']), 'pr view');
+    }>(gh(['pr', 'view', String(pr.number), '--json', 'commits']), 'pr view');
     const last = view.commits[view.commits.length - 1];
     headCommitAt = last ? Date.parse(last.committedDate) / 1000 : null;
-    gateComments = view.comments.map(c => ({
-      body: c.body,
-      createdAt: Date.parse(c.createdAt) / 1000,
-      authorAssociation: c.authorAssociation,
-    }));
+    gateComments = readComments(pr.number, gh);
   }
   return {
     mode,

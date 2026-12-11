@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test, type Page } from '@playwright/test';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import {
   signInAsExhibitor,
@@ -9,6 +10,18 @@ import {
   signInAsTestUser,
 } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
+import {
+  prepareFullClass,
+  restoreFullClass,
+  waitlistAdmin,
+} from '../secretary/waitlistJourneyFixture';
+import { signedInPage } from '../secretary/waitlistJourneySteps';
+import {
+  markShowCompleted,
+  walkClosedShowScreens,
+  walkCloseoutScreens,
+  walkWaitlistScreens,
+} from './guideWaitlistWalk';
 import {
   EXHIBITOR_PAGES,
   pageOpened,
@@ -471,6 +484,45 @@ test('records the text the judge screens render', async ({ page }) => {
     .click();
   await seen('judge: join a show with a passcode');
   if (missed.length > 0) throw new Error(`Judge screens not recorded: ${missed.join(', ')}`);
+});
+
+// MYK9-2928: the screens that need a changed database. The waitlist walk joins and offers through
+// the screens on the seeded full class; the closed-show walk marks the seeded show completed.
+// Both undo their changes, and neither pays, declines, closes or reopens anything.
+test('records the text the exhibitor waitlist screens render', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const admin: SupabaseClient = waitlistAdmin();
+  const since = new Date().toISOString();
+  const snapshot = await prepareFullClass(admin);
+  try {
+    const exhibitor = await signedInPage(browser, signInAsExhibitor, '/');
+    const missed = await walkWaitlistScreens(
+      browser,
+      admin,
+      exhibitor,
+      recorder(exhibitor, 'exhibitor')
+    );
+    await exhibitor.context().close();
+    if (missed.length > 0) throw new Error(`Waitlist screens not recorded: ${missed.join(', ')}`);
+  } finally {
+    await restoreFullClass(admin, snapshot, since);
+  }
+});
+
+test('records the text the secretary closeout screens render', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  const missed = await walkCloseoutScreens(page, recorder(page, 'secretary'));
+  const admin = waitlistAdmin();
+  const undo = await markShowCompleted(admin);
+  try {
+    missed.push(...(await walkClosedShowScreens(browser, p => recorder(p, 'secretary'))));
+  } finally {
+    await undo();
+  }
+  if (missed.length > 0) throw new Error(`Closeout screens not recorded: ${missed.join(', ')}`);
 });
 
 test('writes the record', () => {

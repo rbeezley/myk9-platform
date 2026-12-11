@@ -225,7 +225,7 @@ if [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; then
     exit 2
   fi
   if [ "$(printf '%s\n' "$FALLBACK_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --fallback-eligible)" != "yes" ]; then
-    echo "post-review-gate: this diff covers a path that still needs Codex or agy (money, auth, migrations, ringside or check-in, replication, rls/grants, guardrails); the fallback review does not apply (use the adversarial tier or wait for a reviewer); nothing posted" >&2
+    echo "post-review-gate: this diff has a file outside the fallback allowlist (skill, command and rules-reference docs plus Playwright configs, docs/PLAYBOOK.md § 4); the fallback review does not apply, so follow the outage procedure in § 4 (wait for Codex or agy, or an owner override; the adversarial tier only clears an adversarial floor); nothing posted" >&2
     exit 2
   fi
 fi

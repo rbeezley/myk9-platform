@@ -319,7 +319,7 @@ export function fallbackProblem(
   }
   if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
   if (fileListUnusable || !fallbackEligible(changedFiles)) {
-    return 'covers a path that still needs Codex or agy (money, auth, migrations, ringside or check-in, replication, rls/grants, guardrails) or a file list that may be truncated; use the adversarial tier or wait for a reviewer';
+    return 'has a file outside the fallback allowlist (docs/PLAYBOOK.md § 4) or a file list that may be truncated; follow the outage procedure in § 4 (wait for Codex or agy, or an owner override)';
   }
   return undefined;
 }

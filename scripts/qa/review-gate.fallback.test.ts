@@ -116,7 +116,7 @@ describe('evaluateReviewGate with a fallback review', () => {
       changedFiles: [EDGE, 'scripts/qa/review-gate.ts'],
     });
     expect(result.state).toBe('failure');
-    expect(result.description).toContain('still needs Codex or agy');
+    expect(result.description).toContain('outside the fallback allowlist');
   });
 
   it('refuses without the reason line naming both reviewers', () => {

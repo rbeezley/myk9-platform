@@ -76,9 +76,12 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(resolveFor([UserRole.SECRETARY], true).canChargeJuniorFee).toBe(true);
   });
 
-  it('keeps the secretary’s desk choices on her own entry', () => {
-    const resolution = resolveFor([UserRole.SECRETARY], false);
-    expect(resolution.canUseDeskPaymentActions).toBe(true);
-    expect(resolution.canRecordDeskPayment).toBe(true);
+  it('shows her own entry no desk choices: they live in the staff wizard', () => {
+    const own = resolveFor([UserRole.SECRETARY], false);
+    expect(own.canUseDeskPaymentActions).toBe(false);
+    expect(own.canRecordDeskPayment).toBe(false);
+    const staff = resolveFor([UserRole.SECRETARY], true);
+    expect(staff.canUseDeskPaymentActions).toBe(true);
+    expect(staff.canRecordDeskPayment).toBe(true);
   });
 });

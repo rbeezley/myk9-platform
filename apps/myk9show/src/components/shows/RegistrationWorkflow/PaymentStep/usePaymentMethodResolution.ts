@@ -131,15 +131,15 @@ export function usePaymentMethodResolution(
     // Scoped like every other club-staff gate (utils/roleScopes): a global
     // secretary role says nothing about THIS show's club. Denied while the club
     // is unknown.
-    // MYK9-2930: the explicit junior fee is a staff action on someone else's entry. On her own
-    // entry she is an exhibitor: card prices only the per-dog junior declaration, so the desk
-    // override there would reach Stripe at the regular rate (Codex, PR 5111).
+    // MYK9-2930 (owner decision): the desk controls (junior override, paid at the desk, free
+    // entry) belong to the staff wizard. On the exhibitor page a staff member is an exhibitor and
+    // sees what every exhibitor sees: card, check, cash and the per-dog junior declaration.
     canChargeJuniorFee:
       staffWorkflow &&
       (isSiteAdmin ||
         (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId))),
-    canRecordDeskPayment,
-    canUseDeskPaymentActions,
+    canRecordDeskPayment: staffWorkflow && canRecordDeskPayment,
+    canUseDeskPaymentActions: staffWorkflow && canUseDeskPaymentActions,
     show,
     cardCheckoutUnavailableReason: isOnBehalf
       ? undefined

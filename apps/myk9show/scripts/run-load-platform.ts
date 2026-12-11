@@ -47,7 +47,7 @@ try {
 
 // Recompute against the clock we are about to sleep from: the preflight is two
 // network round trips against a 15s-per-operation budget, and the baseline lead
-// is only 15s, so reusing the pre-preflight delay would shift the baseline past
+// is finite, so reusing the pre-preflight delay would shift the baseline past
 // the barrier and discard the rehearsal's telemetry.
 const window = samplingWindow();
 await delay(window.baselineDelayMs);
@@ -56,7 +56,8 @@ await delay(window.baselineDelayMs);
 samplingWindow();
 const sampler = await startLoadPlatformSampler(
   process.env,
-  G9_NORMAL_SCENARIO.targets.databaseConnectionCap
+  G9_NORMAL_SCENARIO.targets.databaseConnectionCap,
+  { loadStartAtMs: run.startAtMs }
 );
 // Acquiring the baseline is itself two round trips; fail closed if they spilled
 // past the barrier rather than emitting telemetry that undercounts the load.

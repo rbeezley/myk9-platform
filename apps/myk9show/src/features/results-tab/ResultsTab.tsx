@@ -1,3 +1,4 @@
+import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import type { ReactNode } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -84,7 +85,10 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
       <h1 className="sr-only">Finish</h1>
       {refreshFailed && <ResultsRefreshFailedAlert onRetry={retry} />}
       {showStatsLink && entries.some(entry => entry.is_scored === true) && showStatsLink}
-      <NationalsLeaderboardLink showId={showId} isNationals={isNationals} />
+      <NationalsLeaderboardLink
+        showId={showId}
+        isNationals={isNationals && isAkcNationalsEnabled()}
+      />
       <ResultsPackets
         showId={showId}
         trials={trials}

@@ -46,7 +46,8 @@ function setup(args: { roles: UserRole[]; scopes: ReturnType<typeof scope>[]; sh
   mocks.useShowStore.mockReturnValue({
     shows: [{ id: SHOW_ID, clubId: args.showClub ?? CLUB_B, juniorHandlerFee: '15' }],
   });
-  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'cash')).result.current;
+  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'cash', { staffWorkflow: true }))
+    .result.current;
 }
 
 describe('usePaymentMethodResolution canChargeJuniorFee', () => {

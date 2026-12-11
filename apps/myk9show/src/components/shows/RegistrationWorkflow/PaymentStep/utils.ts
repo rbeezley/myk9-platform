@@ -377,6 +377,18 @@ export interface EffectivePaymentMethodInput {
  * Only `credit_card` is ever rewritten: every other method is either already
  * payable at the show or staff-recorded.
  */
+/**
+ * MYK9-2930: methods only the staff wizard offers (money taken at the desk, a group payment, the
+ * form's own money, a free entry). On the exhibitor page they are never in force, even when an
+ * older draft restored one.
+ */
+export const STAFF_ONLY_PAYMENT_METHODS: ReadonlySet<PaymentMethod> = new Set<PaymentMethod>([
+  'secretary_paid',
+  'group_payment',
+  'form_money',
+  'waived',
+]);
+
 export function getEffectivePaymentMethod({
   paymentMethod,
   acceptedMethods,

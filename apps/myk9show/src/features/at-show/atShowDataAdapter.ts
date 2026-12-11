@@ -83,6 +83,12 @@ export function subscribeAtShowSyncSettled(showId: string, listener: () => void)
  * out and runs its own, which later callers then share. Resolves an
  * `AtShowSyncOutcome` (see atShowSyncOutcome.ts), the same one for every caller.
  */
+/**
+ * A run still unsettled by now is hung (wifi that connects but carries no
+ * traffic, MYK9-2924); it fails, so Try again starts fresh, not re-joins it.
+ */
+export const AT_SHOW_SYNC_DEADLINE_MS = 60_000;
+
 export function syncAtShowData(showId: string, options?: { forceFullSync?: boolean }) {
   const running = atShowSyncsInFlight.get(showId);
   const forceFullSync = options?.forceFullSync === true;
@@ -96,7 +102,13 @@ export function syncAtShowData(showId: string, options?: { forceFullSync?: boole
   // run leaves the map at once, so Try again starts fresh instead of joining it.
   const onOffline = () => run.abort();
   window.addEventListener('offline', onOffline);
+  // Not an abort-worded error: callers must see a failed sync, not a cancellation.
+  const deadline = setTimeout(
+    () => run.abort(new Error('The show data download timed out.')),
+    AT_SHOW_SYNC_DEADLINE_MS
+  );
   const forget = () => {
+    clearTimeout(deadline);
     window.removeEventListener('offline', onOffline);
     if (atShowSyncsInFlight.get(showId)?.operation === operation) {
       atShowSyncsInFlight.delete(showId);

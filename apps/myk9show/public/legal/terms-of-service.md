@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last Updated: December 3, 2026**
+**Last Updated: December 10, 2026**
 
 These Terms of Service ("Terms") constitute a legally binding agreement between you ("User," "you," or "your") and RyKris LLC, an Oklahoma limited liability company ("RyKris," "Company," "we," "us," or "our"), governing your access to and use of the myK9 platform, including the myK9Show web application, the built-in Ringside experience, and all related services, features, and content (collectively, the "Service").
 
@@ -95,11 +95,19 @@ All payments are processed through Stripe, Inc. ("Stripe"), our third-party paym
 - **Entry Fees:** Refund policies for competition entries are set by the event organizer. RyKris is not responsible for refund decisions made by event organizers. The convenience fee charged by RyKris is non-refundable.
 - **Subscriptions:** Premium features are currently included with every account at no charge, so there are no subscription fees to refund. We will give you notice before any paid subscription is introduced. If one is, its fees will be non-refundable except as required by applicable law.
 
-### 4.6 Taxes
+### 4.6 Clubs: Payouts, Late Refunds, and Lost Disputes
+
+This section applies if you connect a payout account for a club or other event organizer.
+
+- **Payouts:** Entry fees paid by card are collected by RyKris and paid out to the club's connected account after the event ends, less RyKris's fees.
+- **Refunds after the payout:** Until the payout is sent, a refund the club approves is issued from the money still held for it. Once the payout has been sent, the club has the money, and any refund the club owes an exhibitor for that event is the club's to pay directly, by check or however the club chooses. RyKris does not issue or fund those refunds. RyKris may, at its option, issue such a refund and recover it from the club.
+- **Lost disputes:** If an exhibitor's bank reverses a card payment for one of the club's entries (a chargeback) and the dispute is lost, the club bears the amount reversed and any dispute fee. RyKris may recover it from the club, including by reversing part of a past payout or deducting it from a future one.
+
+### 4.7 Taxes
 
 You are responsible for any applicable taxes associated with your use of the Service. Displayed prices may not include taxes, which will be calculated and added at checkout where required by law.
 
-### 4.7 Disputes
+### 4.8 Disputes
 
 If you believe a charge is incorrect, you must contact us at support@myk9show.com within 30 days of the charge. Initiating a chargeback or payment dispute without first contacting us may result in suspension of your account.
 

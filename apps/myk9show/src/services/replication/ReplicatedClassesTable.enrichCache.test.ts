@@ -137,6 +137,25 @@ describe('class enrichment across consecutive classes deltas (MYK9-1360)', () =>
     expect(wireCalls()).toBe(8);
   });
 
+  it('re-asks the hide-count lookup after a role boundary scrubs cached hide counts (MYK9-2918)', async () => {
+    const table = new ReplicatedClassesTable();
+    vi.spyOn(
+      table as unknown as { scrubCachedHideCounts: () => Promise<void> },
+      'scrubCachedHideCounts'
+    ).mockResolvedValue(undefined);
+    await enrich(table)(delta(0));
+
+    mockFrom.mockClear();
+    mockRpc.mockClear();
+    await enrich(table)(delta(1));
+    expect(rpcNames()).toEqual([]);
+
+    await table.clearCachedHideCounts();
+    await enrich(table)(delta(2));
+
+    expect(rpcNames()).toContain('get_shows_class_hide_counts');
+  });
+
   it('re-asks on the next delta when the hide-count RPC errored on the first', async () => {
     const answer = mockRpc.getMockImplementation()!;
     mockRpc.mockImplementation(async (name: string, args: { p_show_ids: string[] }) =>

@@ -24,6 +24,7 @@ import type {
   WaitlistEntryResult,
   CheckoutResult,
 } from './cartStore.types';
+import { HANDLER_UNAVAILABLE_HINT } from './cartStore.types';
 
 import {
   CART_EXPIRATION_MINUTES,
@@ -860,6 +861,7 @@ export const useCartStore = create<CartState>()(
 
           const confirmed: string[] = [];
           const waitlisted: WaitlistEntryResult[] = [];
+          const savedItemIds: string[] = [];
 
           try {
             for (const item of cart.items) {
@@ -884,6 +886,19 @@ export const useCartStore = create<CartState>()(
                 if (handlerName) rpcArgs.p_handler_name = handlerName;
                 const { data, error: rpcError } = await supabase.rpc('add_to_waitlist', rpcArgs);
 
+                if (rpcError?.hint === HANDLER_UNAVAILABLE_HINT) {
+                  // MYK9-2903: the exhibitor can fix this one (pick the handler again), so it
+                  // goes back worded rather than as a generic failure. Earlier lines stay saved.
+                  logger.warn('Waitlist handler unavailable', 'cartStore', {
+                    classId: item.class_id,
+                  });
+                  return {
+                    confirmed,
+                    waitlisted,
+                    handlerUnavailable: { className: item.class?.name ?? null, savedItemIds },
+                  };
+                }
+
                 if (rpcError) {
                   logger.error(
                     'Error adding to waitlist',
@@ -895,6 +910,7 @@ export const useCartStore = create<CartState>()(
                 }
 
                 const result = data as WaitlistEntryResult;
+                savedItemIds.push(item.id);
                 waitlisted.push({
                   ...result,
                   className: item.class?.name,

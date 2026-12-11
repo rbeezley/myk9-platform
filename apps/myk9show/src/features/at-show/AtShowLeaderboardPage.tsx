@@ -12,7 +12,7 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NationalsLeaderboardView } from '@/features/results-tab/NationalsLeaderboardView';
-import { showIsNationals } from '@/features/registries/akcNationals';
+import { isAkcNationalsEnabled, showIsNationals } from '@/features/registries/akcNationals';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { replicatedShowsTable } from '@/services/replication';
 import { getAtShowLeaderboardHref } from './atShowLeaderboardRoutes';
@@ -32,7 +32,7 @@ export function AtShowLeaderboardPage() {
   const showQuery = useQuery({
     queryKey: ['at-show', 'show', showId],
     queryFn: () => replicatedShowsTable.getShowById(showId),
-    enabled: isStaff && Boolean(showId),
+    enabled: isAkcNationalsEnabled() && isStaff && Boolean(showId),
     networkMode: 'always',
   });
   const isNationals = showQuery.data ? showIsNationals(showQuery.data) : null;
@@ -44,7 +44,9 @@ export function AtShowLeaderboardPage() {
   );
 
   // Staff only, and only on a nationals show: anyone else goes back to the class picker.
-  if (!isStaff || isNationals === false) return <Navigate to={`/at-show/${showId}`} replace />;
+  // The switch alone decides while Nationals is hidden: whatever the replica holds, go back.
+  if (!isAkcNationalsEnabled() || !isStaff || isNationals === false)
+    return <Navigate to={`/at-show/${showId}`} replace />;
 
   const backHref = trip?.returnTo ?? `/at-show/${encodeURIComponent(showId)}`;
   const back = (

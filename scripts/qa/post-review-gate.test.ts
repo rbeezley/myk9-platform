@@ -33,6 +33,16 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+// Agent markers and the owner flag cleared by default so the suite behaves the
+// same whether an agent or a person runs it; agent-scope tests pass them back in.
+const NEUTRAL_ENV = {
+  CLAUDECODE: '',
+  CLAUDE_CODE_ENTRYPOINT: '',
+  CODEX_SANDBOX: '',
+  CODEX_CI: '',
+  MYK9_OWNER_OVERRIDE_UNSCOPED: '',
+};
+
 function stubGh(): { bin: string; calls: string } {
   const dir = mkdtempSync(join(tmpdir(), 'gh-stub-'));
   dirs.push(dir);
@@ -64,7 +74,7 @@ function run(
       out: execFileSync('bash', [SCRIPT, ...args], {
         encoding: 'utf8',
         cwd,
-        env: { ...process.env, ...env, GH_BIN: gh },
+        env: { ...process.env, ...NEUTRAL_ENV, ...env, GH_BIN: gh },
         stdio: ['ignore', 'pipe', 'pipe'],
       }),
     };
@@ -452,6 +462,49 @@ describe('post-review-gate.sh', () => {
       expect(body.split('\n')[3]).toBe('log sha256: n/a');
     });
 
+    it('refuses an agent override whose file list cannot be read, but not with the owner flag', () => {
+      const gh = stubGh();
+      const args = [
+        '42',
+        'owner',
+        '0a2020c7a',
+        '5af9af158',
+        'override, floor was independent',
+        '/dev/null',
+      ];
+      const agentEnv = {
+        ...OWNER_ENV,
+        OVERRIDE_REASON: 'convergence stop — 3 rounds',
+        CLAUDECODE: '1',
+      };
+      // The stub gh lists no PR files, so an agent cannot be scope-checked.
+      const refused = run(args, gh.bin, agentEnv);
+      expect(refused.code).toBe(2);
+      expect(refused.out).toContain('agent override refused');
+      expect(readFileSync(gh.calls, 'utf8')).not.toContain('--body');
+      const owner = run(args, gh.bin, { ...agentEnv, MYK9_OWNER_OVERRIDE_UNSCOPED: '1' });
+      expect(owner.code).toBe(0);
+    });
+
+    it('refuses a multiline owner verdict and posts nothing', () => {
+      const gh = stubGh();
+      const r = run(
+        [
+          '42',
+          'owner',
+          '0a2020c7a',
+          '5af9af158',
+          'override, floor was independent\nextra',
+          '/dev/null',
+        ],
+        gh.bin,
+        OWNER_ENV
+      );
+      expect(r.code).toBe(2);
+      expect(r.out).toContain('single line');
+      expect(() => readFileSync(gh.calls, 'utf8')).toThrow();
+    });
+
     it('refuses without OVERRIDE_REASON and posts nothing', () => {
       const gh = stubGh();
       const r = run(
@@ -656,7 +709,13 @@ describe('post-review-gate.sh', () => {
       try {
         execFileSync('bash', [SCRIPT, ...args], {
           encoding: 'utf8',
-          env: { ...process.env, ...env, GH_BIN: 'true', POST_REVIEW_GATE_DRY_RUN: '1' },
+          env: {
+            ...process.env,
+            ...NEUTRAL_ENV,
+            ...env,
+            GH_BIN: 'true',
+            POST_REVIEW_GATE_DRY_RUN: '1',
+          },
         });
         return 0;
       } catch (e) {

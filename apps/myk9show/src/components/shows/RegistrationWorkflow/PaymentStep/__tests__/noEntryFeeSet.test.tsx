@@ -112,21 +112,31 @@ describe('hasNoEntryFeeSet', () => {
 
 describe('the wizard with a class that has no entry fee set', () => {
   it('withdraws card checkout and gives the reason', () => {
-    const { result } = renderHook(() => usePaymentMethodResolution('show-1', 'credit_card', true));
+    const { result } = renderHook(() =>
+      usePaymentMethodResolution('show-1', 'credit_card', {
+        staffWorkflow: false,
+        noEntryFeeSet: true,
+      })
+    );
     expect(result.current.cardCheckoutAvailable).toBe(false);
     expect(result.current.cardCheckoutUnavailableReason).toBe(NO_ENTRY_FEE_MESSAGE);
     expect(result.current.effectivePaymentMethod).not.toBe('credit_card');
   });
 
   it('keeps card when every class has a fee', () => {
-    const { result } = renderHook(() => usePaymentMethodResolution('show-1', 'credit_card'));
+    const { result } = renderHook(() =>
+      usePaymentMethodResolution('show-1', 'credit_card', { staffWorkflow: false })
+    );
     expect(result.current.cardCheckoutAvailable).toBe(true);
     expect(result.current.effectivePaymentMethod).toBe('credit_card');
   });
 
   it('says so on the Payment step', () => {
     function Harness() {
-      const paymentResolution = usePaymentMethodResolution('show-1', '', true);
+      const paymentResolution = usePaymentMethodResolution('show-1', '', {
+        staffWorkflow: false,
+        noEntryFeeSet: true,
+      });
       return (
         <PaymentStep
           selectedDogs={[]}

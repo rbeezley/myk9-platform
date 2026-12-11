@@ -25,6 +25,9 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { NotFoundState } from '@/components/common/NotFoundState';
 import { DetailPageSkeleton } from '@/components/common/SkeletonLoaders';
 import { useUrlTab } from '@/hooks/useUrlTab';
+import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
+import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
+import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 
 // Extracted hooks
 import { useTrialStats, type EntryForStats } from '@/hooks/useTrialStats';
@@ -68,6 +71,10 @@ const TrialDetailsPage: React.FC = () => {
     fallbackTrialError,
     refetchFallbackTrial,
   } = useTrialDetailData(trialId);
+  // MYK9-2913: a completed show is loaded when opened (a first sync leaves it out). The bare
+  // /trials/:id route has no show param, so fall back to the trial's own show.
+  const pastShowLoad = useEnsureShowLoaded(showId ?? currentTrial?.showId ?? parentShow?.id);
+  const showNotDownloaded = pastShowLoad === 'not-downloaded' || pastShowLoad === 'failed';
 
   // The page is the public read-only view. A manager is sent into the workbench (MYK9-1320):
   // classes and entries have homes there, and the trial's money is on Reports. The club
@@ -258,6 +265,27 @@ const TrialDetailsPage: React.FC = () => {
   // failing (network / RLS / PostgREST) is NOT the same as the trial not
   // existing; surfacing it as not-found would be misleading and offers no
   // retry. Only relevant when the store didn't resolve the trial.
+  // A past show still downloading: its rows and counts are partial, so wait instead of showing
+  // "No classes" or Not Found. `loading` covers the short wait for the show row on a cold start.
+  if (
+    trialId &&
+    (pastShowLoad === 'downloading' || (!currentTrial && pastShowLoad === 'loading'))
+  ) {
+    return (
+      <PageShell>
+        <LoadingSkeleton variant="cards" heading="Loading trial" />
+      </PageShell>
+    );
+  }
+
+  if (trialId && !currentTrial && showNotDownloaded) {
+    return (
+      <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
+      </PageShell>
+    );
+  }
+
   if (trialId && !currentTrial && fallbackTrialError) {
     return (
       <PageShell>
@@ -305,6 +333,7 @@ const TrialDetailsPage: React.FC = () => {
   return (
     <>
       <PageShell>
+        <PastShowNotDownloadedNotice state={pastShowLoad} />
         {trialWithClasses && !manageScopeResolving ? (
           <>
             <PageHeader breadcrumbs={breadcrumbs} title={trialHero.title} omitTitle />

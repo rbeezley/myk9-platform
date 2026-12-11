@@ -31,7 +31,7 @@ export const MIGRATION_LENS = 'migration-auditor';
  */
 const PLAYWRIGHT_CONFIG_PATTERN = /(^|\/)playwright[^/]*\.config\.ts$/;
 
-const INDEPENDENT_PATTERNS: readonly RegExp[] = [
+export const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   /^\.github\//,
   /^\.(claude|codex|agents)\//,
   /^\.githooks\//,

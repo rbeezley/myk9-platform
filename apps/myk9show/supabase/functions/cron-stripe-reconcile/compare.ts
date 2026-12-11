@@ -16,6 +16,13 @@ import type {
   StripeTransferFact,
 } from './reconcileTypes.ts';
 
+// Test data that can never match, listed so the nightly check stops re-raising it (MYK9-2771).
+// Seeded demo orders carry made-up `pi_seeddemo_` intents that Stripe never had.
+const SEEDED_DEMO_INTENT_PREFIX = 'pi_seeddemo_';
+// Test-mode charges whose order row was removed afterwards; the money is test money.
+// Add an id here only after the owner has confirmed it is test data.
+const ACKNOWLEDGED_TEST_CHARGES = new Set(['pi_3UinhjAIej2Q9UtX0lDsx6Wg']);
+
 const TERMINAL_REFUND_STATES = new Set(['succeeded', 'failed', 'canceled']);
 
 export function usd(cents: number | null): string {
@@ -64,6 +71,7 @@ function compareCharges(input: ReconcileInput, mode: Mode, out: Difference[]): n
     const order = orders.get(id);
     if (!order) {
       if (!charge || !charge.entryCharge || charge.status !== 'succeeded') continue;
+      if (ACKNOWLEDGED_TEST_CHARGES.has(id)) continue;
       if (!mode.stripeCandidate(charge.createdAt)) continue;
       compared++;
       // A no-order refund request stands in for the order ONLY when the queue says the
@@ -102,6 +110,7 @@ function compareCharges(input: ReconcileInput, mode: Mode, out: Difference[]): n
       state: order.status,
     };
     if (missing.has(id)) {
+      if (id.startsWith(SEEDED_DEMO_INTENT_PREFIX)) continue;
       if (!mode.appRowWithoutStripe(order.createdAt)) continue;
       compared++;
       out.push({

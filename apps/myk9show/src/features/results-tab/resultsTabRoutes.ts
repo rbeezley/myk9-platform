@@ -3,6 +3,7 @@
  * page and the tests cannot spell them differently. Class work lives on Show Desk, so Finish keeps
  * no class or filter state; `finishRedirect.ts` sends an older class link there.
  */
+import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { getPaperScoringEntryHref } from '@/pages/scoring/scoringRoutes';
 import type { ResultsTabReadState } from './useResultsTabData';
@@ -50,9 +51,12 @@ export function isNationalsLeaderboardView(
   return isNationals === true && isNationalsLeaderboardRequested(params);
 }
 
-/** The URL names the board; whether the show may open it waits on the nationals flag. */
+/**
+ * The URL names the board; whether the show may open it waits on the nationals flag. With the
+ * switch off (MYK9-2488) nothing is requested, so the link never waits on a show row it cannot use.
+ */
 export function isNationalsLeaderboardRequested(params: URLSearchParams): boolean {
-  return params.get('view') === 'leaderboard';
+  return isAkcNationalsEnabled() && params.get('view') === 'leaderboard';
 }
 
 /**

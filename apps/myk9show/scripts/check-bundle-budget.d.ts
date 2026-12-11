@@ -11,6 +11,8 @@ export interface BundleStats {
   builtWithoutEnvironmentFiles?: string[];
   pdfChunkFiles?: string[];
   pdfStaticImports?: PdfStaticImport[];
+  /** ON_DEMAND_CHUNKS names no built chunk carries (must be empty). */
+  onDemandMissing?: string[];
   precacheManifestFound?: boolean;
   precacheFileCount?: number;
   precacheTotalKb?: number;
@@ -48,6 +50,7 @@ export interface BudgetViolation {
 
 export const BUDGETS: BundleBudgets;
 export const ENV_MISSING_MARKER: string;
+export const ON_DEMAND_CHUNKS: string[];
 export const PDF_CHUNK_MARKERS: Array<{ kind: string; marker: string }>;
 export const PDF_CHUNK_POLICY: PdfChunkPolicy;
 export function chunkName(file: string): string;

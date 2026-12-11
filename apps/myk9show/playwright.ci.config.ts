@@ -61,6 +61,10 @@ const REGRESSION_SPECS = [
   // disqualified while its result is withheld, online and offline, and a score reset offline puts
   // it back. Disposable dogs in today's show-day class; skips unless isolated.
   '**/isolated/exhibitorWaitingQueueFinished.spec.ts',
+  // MYK9-2892: "Volunteer at this show" walk: signed-out sign-in redirect, offer and take-back with the
+  // secretary's (offered) list, and the button hidden on a show that ended yesterday at phone and
+  // desktop widths. Disposable ended show; skips unless isolated.
+  '**/isolated/volunteerAtThisShow.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.

@@ -67,6 +67,9 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
   async clearCachedHideCounts(): Promise<void> {
     this.hideCountBoundaryActive = true;
     this.hideCountBoundaryGeneration += 1;
+    // MYK9-2918: the in-memory per-show enrichment is keyed by account only, so a same-account
+    // role downgrade would let a warm sync reuse hide counts cached under the higher role.
+    invalidateClassEnrichment();
     try {
       await this.scrubCachedHideCounts();
     } finally {

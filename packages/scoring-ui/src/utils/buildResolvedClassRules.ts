@@ -49,6 +49,7 @@ export function buildResolvedClassRules(classRecord: ClassRuleFields): ResolvedC
     timerMode,
     maxTimeSeconds,
     areaMaxTimeSeconds,
+    storedAreaMaxTimeSeconds: areaTimes.map(limit => limit || maxTimeSeconds),
     ...(classRecord.thirtySecondWarning != null && {
       thirtySecondWarning: classRecord.thirtySecondWarning,
     }),

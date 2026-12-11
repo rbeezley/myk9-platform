@@ -23,6 +23,7 @@ import {
 import { maxTimeForArea } from '../utils/buildResolvedClassRules';
 import type { AreaScore, ScoreData, ExtendedResult, ResolvedClassRules } from '../types';
 import { clearRunTimers } from '../utils/runTimerStorage';
+import { carriedAreaTimes, secondsOf } from '../utils/carriedAreaTimes';
 
 export interface ScoresheetScoringConfig {
   rules: ResolvedClassRules;
@@ -95,6 +96,16 @@ export interface ScoresheetScoringReturn {
   ) => Promise<void>;
   buildScoreData: (extra?: Partial<ScoreData>) => ScoreData;
   validate: () => ValidationResult;
+  /**
+   * Saved area times beyond the sheet's current areas (a flexible class changed from
+   * 2 areas to 1 after the dog ran). They are carried through a correction, never
+   * validated against the current areas' limits, and shown on the read-back.
+   */
+  carriedAreas: { areaName: string; time: string }[];
+  /** The total that is saved: this sheet's areas plus the carried ones. */
+  totalWithCarried: () => string;
+  /** `areas` plus the carried ones: what the read-back lists. */
+  readBackAreas: { areaName: string; time: string }[];
   /** Per area, why a Qualified cannot be saved yet; all null unless Q is chosen. */
   qualifiedTimeProblems: (string | null)[];
   /** Why a Qualified is over the fault limit; null unless Q is chosen and over. */
@@ -113,11 +124,6 @@ export interface ScoresheetScoringReturn {
 
 /** The entries table stores area1..area5 times (area 5 since MYK9-2068). */
 const STORED_AREA_COLUMNS = 5;
-
-function secondsOf(time: string | undefined): number {
-  const parsed = time ? parseDuration(time, 'search') : null;
-  return parsed?.ok ? parsed.seconds : 0;
-}
 
 /**
  * Only five area times are stored, so a reopened sheet with more areas cannot rebuild
@@ -252,6 +258,24 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     return formatSecondsAsMSSCC(totalSeconds);
   }, [areas]);
 
+  const carriedTimes = useMemo(
+    () => carriedAreaTimes(existingScore, areas, qualifying, rules),
+    [existingScore, areas, qualifying, rules]
+  );
+  const carriedAreas = useMemo(
+    () =>
+      carriedTimes.flatMap((time, i) =>
+        time ? [{ areaName: `Area ${areas.length + i + 1}`, time }] : []
+      ),
+    [carriedTimes, areas.length]
+  );
+  const totalWithCarried = useCallback((): string => {
+    const own = calculateTotalTime();
+    if (carriedAreas.length === 0) return own;
+    const carried = carriedAreas.reduce((sum, a) => sum + secondsOf(a.time), 0);
+    return formatSecondsAsMSSCC(Math.round((secondsOf(own) + carried) * 100) / 100);
+  }, [calculateTotalTime, carriedAreas]);
+
   const hasUnresolvedTime = areas.some(area => isUnresolvedDuration(area.time, 'search'));
 
   // A Qualified must carry a real time and stay within the limits (MYK9-2004).
@@ -286,15 +310,21 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
           : area.time;
       });
 
+      carriedAreas.forEach(area => {
+        areaResults[area.areaName.toLowerCase()] = recordFinds
+          ? `${area.time} NOT FOUND INCORRECT`
+          : area.time;
+      });
+
       return {
         resultText: qualifying || 'NQ',
         searchTime:
           existingScore && areas.length > STORED_AREA_COLUMNS
             ? savedTotalPlusChanges(existingScore, areas)
-            : calculateTotalTime() || '0.00',
+            : totalWithCarried() || '0.00',
         nonQualifyingReason: qualifying === 'Q' ? undefined : nonQualifyingReason || undefined,
         areas: areaResults,
-        areaTimes: areas.map(a => a.time),
+        areaTimes: [...areas.map(a => a.time), ...carriedTimes],
         // A saved score keeps its totals (MYK9-1025: a time-only correction
         // changes nothing else); a new score on a sheet with no find controls
         // saves 0 (MYK9-1767).
@@ -319,7 +349,9 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
       qualifying,
       nonQualifyingReason,
       faultCount,
-      calculateTotalTime,
+      totalWithCarried,
+      carriedAreas,
+      carriedTimes,
       existingScore,
       recordFinds,
     ]
@@ -435,6 +467,9 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     handleSubmit,
     buildScoreData,
     validate,
+    carriedAreas,
+    totalWithCarried,
+    readBackAreas: [...areas, ...carriedAreas],
     qualifiedTimeProblems: qualifiedTimeProblemList,
     qualifiedFaultProblem: qualifiedFaultProblemText,
     qualifiedBlocked,

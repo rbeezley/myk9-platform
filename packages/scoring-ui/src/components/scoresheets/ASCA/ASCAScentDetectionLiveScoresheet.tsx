@@ -339,7 +339,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
           handlerName={entry.handlerName}
           result={scoring.qualifying}
           rows={[
-            ...timeRows(scoring.areas, scoring.calculateTotalTime()),
+            ...timeRows(scoring.readBackAreas, scoring.totalWithCarried()),
             ...(scoring.faultCount > 0
               ? [{ label: 'Faults', value: scoring.faultCount, className: 'text-amber-500' }]
               : []),

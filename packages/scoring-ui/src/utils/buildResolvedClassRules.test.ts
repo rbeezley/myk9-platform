@@ -16,6 +16,7 @@ describe('buildResolvedClassRules', () => {
       areaCount: 3,
       maxTimeSeconds: 210,
       areaMaxTimeSeconds: [210, 210, 210],
+      storedAreaMaxTimeSeconds: [210, 210, 210],
       timerMode: 'dual',
       hideCount: 4,
       hidesKnown: false,
@@ -37,6 +38,7 @@ describe('buildResolvedClassRules', () => {
       areaCount: 2,
       maxTimeSeconds: 150,
       areaMaxTimeSeconds: [150, 150],
+      storedAreaMaxTimeSeconds: [150, 150, 150],
       timerMode: 'single',
       hideCount: 3,
       hidesKnown: true,
@@ -53,6 +55,7 @@ describe('buildResolvedClassRules', () => {
       areaCount: 1,
       maxTimeSeconds: 0,
       areaMaxTimeSeconds: [0],
+      storedAreaMaxTimeSeconds: [0, 0, 0],
       timerMode: 'single',
       hideCount: null,
       hidesKnown: true,
@@ -173,6 +176,7 @@ describe('buildResolvedClassRules', () => {
       timeLimitArea3Seconds: 150,
     });
     expect(camel.areaMaxTimeSeconds).toEqual([90, 120, 150]);
+    expect(camel.storedAreaMaxTimeSeconds).toEqual([90, 120, 150]);
     expect(maxTimeForArea(camel, 2)).toBe(150);
 
     const snake = buildResolvedClassRules({

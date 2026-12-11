@@ -54,7 +54,8 @@ function setup(args: {
       ...(args.otherShows ?? []),
     ],
   });
-  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'cash')).result.current;
+  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'cash', { staffWorkflow: true }))
+    .result.current;
 }
 
 describe('usePaymentMethodResolution canUseDeskPaymentActions', () => {

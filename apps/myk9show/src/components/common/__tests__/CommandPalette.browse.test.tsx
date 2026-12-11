@@ -19,7 +19,7 @@ const state = vi.hoisted(() => ({ actions: [] as unknown[], records: [] as unkno
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
   ENTRY_ROW_PREFIX: 'launcher-entry-',
-  useLauncherEntryRows: () => [],
+  useLauncherEntryRows: () => ({ rows: [], status: 'idle' }),
 }));
 
 vi.mock('@/features/actions/useCurrentActions', () => ({

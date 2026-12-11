@@ -24,6 +24,7 @@ import type { PaymentMethod } from '@/types/show-registration-types';
 import {
   getEffectivePaymentMethod,
   NO_ENTRY_FEE_MESSAGE,
+  STAFF_ONLY_PAYMENT_METHODS,
   withOfferedAlternatives,
   type AcceptedPaymentMethods,
 } from './utils';
@@ -72,19 +73,30 @@ export interface PaymentMethodResolution {
   show: Show | undefined;
 }
 
+export interface PaymentMethodResolutionOptions {
+  /**
+   * The wizard is the staff one (`/secretary/...`), keying in someone else's entry. Required:
+   * it is the wizard's mode, never the person's roles, that says whose cart this is.
+   */
+  staffWorkflow: boolean;
+  /** MYK9-1931: a selected payable class has no entry fee set. */
+  noEntryFeeSet?: boolean | undefined;
+}
+
 export function usePaymentMethodResolution(
   showId: string | undefined,
   paymentMethod: PaymentMethod | '',
-  /** MYK9-1931: a selected payable class has no entry fee set. */
-  noEntryFeeSet = false
+  { staffWorkflow, noEntryFeeSet = false }: PaymentMethodResolutionOptions
 ): PaymentMethodResolution {
   const { shows = [] } = useShowStore();
-  const { isSecretary, isClubAdmin, isSiteAdmin } = useRegistrationPermissions();
+  const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
   const { userWithRoles } = useAuthContext();
-  // On-behalf organizers cannot pay by card: Stripe checkout runs under the
+  // On-behalf entries cannot be paid by card: Stripe checkout runs under the
   // logged-in user and stripe-checkout 403s any cart they don't own. They
-  // record check/cash/secretary_paid/waived instead.
-  const isOnBehalf = isSecretary || isClubAdmin || isSiteAdmin;
+  // record check/cash/secretary_paid/waived instead. MYK9-2930: this follows the
+  // wizard's mode, not the person's roles. A secretary entering her own dog on the
+  // exhibitor page fills her own cart, so she is offered card like anyone else.
+  const isOnBehalf = staffWorkflow;
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
@@ -106,9 +118,17 @@ export function usePaymentMethodResolution(
     cash: show?.acceptCashPayments ?? true,
   };
 
+  // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
+  // page. The effective method is cleared, PaymentStep writes that back, and Next asks for an
+  // exhibitor payment choice (Codex, PR 5111 round 3).
+  const offeredMethod =
+    !staffWorkflow && paymentMethod && STAFF_ONLY_PAYMENT_METHODS.has(paymentMethod)
+      ? ''
+      : paymentMethod;
+
   return {
     effectivePaymentMethod: getEffectivePaymentMethod({
-      paymentMethod,
+      paymentMethod: offeredMethod,
       acceptedMethods,
       cardCheckoutAvailable,
     }),
@@ -120,14 +140,15 @@ export function usePaymentMethodResolution(
     // Scoped like every other club-staff gate (utils/roleScopes): a global
     // secretary role says nothing about THIS show's club. Denied while the club
     // is unknown.
-    // Scoped like every other club-staff gate (utils/roleScopes): a global
-    // secretary role says nothing about THIS show's club. Denied while the club
-    // is unknown.
+    // MYK9-2930 (owner decision): the desk controls (junior override, paid at the desk, free
+    // entry) belong to the staff wizard. On the exhibitor page a staff member is an exhibitor and
+    // sees what every exhibitor sees: card, check, cash and the per-dog junior declaration.
     canChargeJuniorFee:
-      isSiteAdmin ||
-      (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId)),
-    canRecordDeskPayment,
-    canUseDeskPaymentActions,
+      staffWorkflow &&
+      (isSiteAdmin ||
+        (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId))),
+    canRecordDeskPayment: staffWorkflow && canRecordDeskPayment,
+    canUseDeskPaymentActions: staffWorkflow && canUseDeskPaymentActions,
     show,
     cardCheckoutUnavailableReason: isOnBehalf
       ? undefined

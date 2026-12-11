@@ -29,7 +29,7 @@ export const MIGRATION_LENS = 'migration-auditor';
  * neutering the hook went green on two self-typed lens names (fallback review
  * of #2243, M1). When adding a guard, floor its ENTRYPOINT too.
  */
-const INDEPENDENT_PATTERNS: readonly RegExp[] = [
+export const INDEPENDENT_PATTERNS: readonly RegExp[] = [
   /^\.github\//,
   /^\.(claude|codex|agents)\//,
   /^\.githooks\//,

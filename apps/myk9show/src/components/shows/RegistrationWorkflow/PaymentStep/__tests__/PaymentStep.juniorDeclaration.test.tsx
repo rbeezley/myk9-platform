@@ -97,7 +97,9 @@ vi.mock('@/hooks/queries/useOrganizationAgreement', () => ({
 
 /** The payment step and the entries panel, side by side as the page renders them. */
 function Harness(props: Omit<PaymentStepProps, 'paymentResolution'>) {
-  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod);
+  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod, {
+    staffWorkflow: props.staffWorkflow ?? false,
+  });
   // The page's `liveFeeCalculation`, field for field (zone resolved: Chicago).
   const feeCalculation = calculateTotalFees(
     props.selectedDogs,

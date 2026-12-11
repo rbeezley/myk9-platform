@@ -62,7 +62,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   }
 
   const close = () => onOpenChange(false);
-  const { groups: rowGroups, results } = useLauncherRows(search, onOpenChange);
+  const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange);
+  // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
+  const entriesNote =
+    entriesStatus === 'incomplete'
+      ? 'Entries in this show could not be searched yet. They may still be loading, or you may be offline.'
+      : null;
   // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
   const movingOnly = useRef(false);
   const groups = useMemo(
@@ -208,10 +213,18 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
             tabIndex={-1}
             className="min-h-0 flex-1 overflow-y-auto bg-background p-2 outline-none"
           >
+            {/* One live region, always mounted, so the note is announced however many rows match. */}
+            <p role="status" className="sr-only" data-testid="launcher-entries-status">
+              {typing ? entriesNote : null}
+            </p>
             {typing ? (
               <>
                 <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
-                  No results found.
+                  {entriesNote ? (
+                    <span aria-hidden="true">{entriesNote}</span>
+                  ) : (
+                    'No results found.'
+                  )}
                 </Command.Empty>
                 {results.length > 0 && (
                   <div data-testid="launcher-results">
@@ -223,6 +236,15 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                       />
                     ))}
                   </div>
+                )}
+                {entriesNote && results.length > 0 && (
+                  <p
+                    aria-hidden="true"
+                    className="px-2 py-2 text-center text-xs text-muted-foreground"
+                    data-testid="launcher-entries-note"
+                  >
+                    {entriesNote}
+                  </p>
                 )}
               </>
             ) : layout.columns.length === 0 && !layout.create ? (

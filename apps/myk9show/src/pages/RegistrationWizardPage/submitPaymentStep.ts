@@ -50,6 +50,7 @@ import type {
   EnsureCartResult,
   NewCartItem,
 } from '@/store/cartStore';
+import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
@@ -253,6 +254,14 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError(entryWindowBlocker);
     }
 
+    // MYK9-2930: the desk methods belong to the staff wizard; the exhibitor page never submits one.
+    if (
+      ctx.currentWorkflowMode === 'exhibitor' &&
+      ctx.paymentMethod &&
+      STAFF_ONLY_PAYMENT_METHODS.has(ctx.paymentMethod)
+    ) {
+      throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
+    }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
     if (ctx.paymentMethod === 'credit_card' || waitlistJoin) {
       // Card checkout is exhibitor-self-service only. Stripe-hosted checkout

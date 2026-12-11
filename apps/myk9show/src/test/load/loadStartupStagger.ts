@@ -21,7 +21,7 @@
  * Neither changes the workload, thresholds, session counts or the measured window.
  */
 
-export const STARTUP_STAGGER_STEP_MS = 15_000;
+export const STARTUP_STAGGER_STEP_MS = 40_000;
 /** Setup attempts per shard, the first included. */
 export const MAX_SETUP_ATTEMPTS = 3;
 const RETRY_BACKOFF_BASE_MS = 20_000;
@@ -38,11 +38,17 @@ export const MIN_BARRIER_SLACK_AFTER_RETRY_MS = 4 * 60_000;
  * A per-runner sleep of `index * step` charged a late runner (slow allocation or
  * production build) the whole stagger again on top of the time it had already
  * lost, and could push an otherwise-ready shard past the barrier (review of
- * PR 5067). Shard `n` signs in at `startAt - 15 min + n * step`; a runner already
+ * PR 5067). Shard `n` signs in at `startAt - 20 min + n * step`; a runner already
  * past its slot goes immediately. Setup is ready ~22 min before the barrier on the
- * 25-minute window, so slots start after readiness and leave >= 11 min of slack.
+ * 25-minute window, so slots start after readiness and leave >= 10 min of slack.
+ *
+ * Run 48469990732 (15 s step, 15 min origin): sign-in held, but each shard's
+ * two-role warm-up pulls the full show replica, and 16 of them inside four minutes
+ * overlapped. Statement timeouts began at 04:30Z, the first slot, ~14 min before the
+ * barrier, and 7 shards failed to leave /sign-in. A 40 s step spreads the 32 pulls
+ * over ~10 min so only about two overlap. The measured window is unchanged.
  */
-export const STARTUP_SLOT_ORIGIN_BEFORE_BARRIER_MS = 15 * 60_000;
+export const STARTUP_SLOT_ORIGIN_BEFORE_BARRIER_MS = 20 * 60_000;
 
 export function startupSlotDelayMs(shardIndex: number, startAtMs: number, nowMs: number): number {
   if (!Number.isInteger(shardIndex) || shardIndex < 0) {

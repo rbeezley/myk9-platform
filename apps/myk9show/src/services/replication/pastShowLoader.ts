@@ -1,104 +1,67 @@
 /**
  * Load a completed show on open (MYK9-2913).
  *
- * With `features.replicationSkipPastShows` on, a first sync leaves completed shows' trials,
- * classes out. Opening one runs a scoped pass per table, online,
- * and caches the result; a show opened and cached once is marked loaded and stays on the device.
+ * With `features.replicationSkipPastShows` on, a first sync leaves completed shows' trials and
+ * classes out. Opening one runs a scoped pass per table, online, and caches the result.
+ * Whether a show is on the device is read from the sync metadata (`gatherShowStructureScopes`),
+ * so an evicted row is noticed and repaired, and an empty trial is not mistaken for a gap.
  *
  * - `ready`: nothing to load (flag off, show not completed) or the show's data is on the device.
  * - `loaded`: this call just downloaded it; queries over those tables should refresh.
- * - `not-downloaded`: offline and the show was never loaded (nothing cached to show).
+ * - `not-downloaded`: offline and the show is not whole on the device.
  * - `failed`: online but a pass failed; whatever was cached is left alone and the next open retries.
  * - `pending`: the show row is not on the device yet (cold start); ask again shortly.
+ * - `downloading`: the network pass is running, reported to every page that asks for the show.
  */
 import { logger } from '@myk9/core';
 import { features } from '@/config/features';
+import { gatherShowStructureScopes } from '@/features/offline-readiness/showStructureScopes';
 import { replicatedShowsTable } from './ReplicatedShowsTable';
 import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 import { replicatedClassesTable } from './ReplicatedClassesTable';
-import { onAccountBoundary } from '@/lib/accountBoundary';
 
 export type PastShowLoadState =
-  | 'ready'
-  | 'loaded'
-  | 'not-downloaded'
-  | 'failed'
-  | 'pending'
-  /** The network pass is running: known rows may be partial, so pages show loading. */
-  | 'downloading';
+  'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending' | 'downloading';
 
-const LOADED_KEY = 'myk9:pastShowsLoaded';
-const inFlight = new Map<string, Promise<PastShowLoadState>>();
-
-function readLoaded(): Set<string> {
-  try {
-    const raw = globalThis.localStorage?.getItem(LOADED_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
-  } catch {
-    return new Set();
-  }
+interface Running {
+  promise: Promise<PastShowLoadState>;
+  downloading: boolean;
+  listeners: Set<() => void>;
 }
 
-function markLoaded(showId: string): void {
-  try {
-    const loaded = readLoaded().add(showId);
-    globalThis.localStorage?.setItem(LOADED_KEY, JSON.stringify([...loaded]));
-  } catch {
-    // Storage blocked: the show reloads on its next open.
-  }
-}
-
-/** Sign-out forgets which shows were loaded: the next account's rows are its own. */
-export function clearPastShowsLoaded(): void {
-  try {
-    globalThis.localStorage?.removeItem(LOADED_KEY);
-  } catch {
-    // Storage blocked: nothing to clear.
-  }
-}
-
-onAccountBoundary(clearPastShowsLoaded);
+const inFlight = new Map<string, Running>();
 
 export function resetPastShowLoaderForTests(): void {
   inFlight.clear();
 }
 
-/** True when every cached trial has its classes: a marker plus a lone trial is not a whole show. */
-async function hasWholeShow(trials: Array<{ id: string }>): Promise<boolean> {
-  if (trials.length === 0) return false;
-  const counts = await Promise.all(
-    trials.map(async trial => (await replicatedClassesTable.getClassesByTrial(trial.id)).length)
-  );
-  return counts.every(count => count > 0);
+async function isWholeShow(showId: string): Promise<boolean> {
+  const structure = await gatherShowStructureScopes(showId);
+  return structure.trials.hydrated && structure.classes.hydrated;
 }
 
 async function load(
   showId: string,
   online: boolean,
-  onDownloading?: () => void
+  startDownloading: () => void
 ): Promise<PastShowLoadState> {
   try {
     const show = await replicatedShowsTable.get(showId);
     if (!show) return 'pending';
     if (show.status !== 'completed') return 'ready';
-    const cached = await replicatedTrialsTable.getTrialsByShow(showId);
-    // The marker alone is not proof: evicted storage keeps it while the rows are gone.
-    const whole = await hasWholeShow(cached);
-    if (readLoaded().has(showId) && whole) return 'ready';
-    if (!online) return whole ? 'ready' : 'not-downloaded';
-    onDownloading?.();
+    const whole = await isWholeShow(showId);
+    if (whole) return 'ready';
+    if (!online) return 'not-downloaded';
+    startDownloading();
 
     const trialsResult = await replicatedTrialsTable.sync(showId);
-    if (!trialsResult.success)
+    if (!trialsResult.success) {
       throw new Error(trialsResult.error ?? 'the show trials did not load');
+    }
     const trials = await replicatedTrialsTable.getTrialsByShow(showId);
-    const results = await Promise.all([
-      ...trials.map(trial => replicatedClassesTable.sync(trial.id)),
-    ]);
+    const results = await Promise.all(trials.map(trial => replicatedClassesTable.sync(trial.id)));
     const failed = results.find(result => !result.success);
     if (failed) throw new Error(failed.error ?? 'a show pass failed');
-    markLoaded(showId);
     return 'loaded';
   } catch (error) {
     logger.warn('[past-shows] Loading a completed show failed', 'replication', {
@@ -109,7 +72,10 @@ async function load(
   }
 }
 
-/** Loads a completed show's data if it is not on the device yet. Never throws. */
+/**
+ * Loads a completed show's data if it is not on the device yet. Never throws. `onDownloading`
+ * fires when the network pass starts, also for a page that joins a pass already running.
+ */
 export function ensureShowLoaded(
   showId: string,
   online: boolean = typeof navigator === 'undefined' || navigator.onLine,
@@ -117,9 +83,24 @@ export function ensureShowLoaded(
 ): Promise<PastShowLoadState> {
   if (!features.replicationSkipPastShows) return Promise.resolve('ready');
   const key = `${showId}:${online}`;
-  const running = inFlight.get(key);
-  if (running) return running;
-  const promise = load(showId, online, onDownloading).finally(() => inFlight.delete(key));
-  inFlight.set(key, promise);
-  return promise;
+  const existing = inFlight.get(key);
+  if (existing) {
+    if (onDownloading) {
+      if (existing.downloading) onDownloading();
+      else existing.listeners.add(onDownloading);
+    }
+    return existing.promise;
+  }
+  const running: Running = {
+    promise: Promise.resolve('ready'),
+    downloading: false,
+    listeners: new Set(onDownloading ? [onDownloading] : []),
+  };
+  running.promise = load(showId, online, () => {
+    running.downloading = true;
+    for (const listener of running.listeners) listener();
+    running.listeners.clear();
+  }).finally(() => inFlight.delete(key));
+  inFlight.set(key, running);
+  return running.promise;
 }

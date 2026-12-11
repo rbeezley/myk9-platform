@@ -519,11 +519,12 @@ describe('post-review-gate.sh', () => {
         OVERRIDE_REASON: 'convergence stop — 3 rounds',
         CLAUDECODE: '1',
       };
-      const refused = run(args, bin, { ...agentEnv, DECLARED_FILES: '2' });
+      // Outside any repository, so the fixture SHAs never resolve against this checkout's history.
+      const refused = run(args, bin, { ...agentEnv, DECLARED_FILES: '2' }, dir);
       expect(refused.code).toBe(2);
       expect(refused.out).toContain('lists 1 PR files but declares 2');
       expect(readFileSync(calls, 'utf8')).not.toContain('--body');
-      const ok = run(args, bin, { ...agentEnv, DECLARED_FILES: '1' });
+      const ok = run(args, bin, { ...agentEnv, DECLARED_FILES: '1' }, dir);
       expect(ok.code).toBe(0);
     });
 

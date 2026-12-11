@@ -6401,6 +6401,8 @@ export type Database = {
         Row: {
           calls: number
           captured_at: string
+          delta_calls: number | null
+          delta_total_ms: number | null
           id: string
           label: string
           queryid: string
@@ -6413,6 +6415,8 @@ export type Database = {
         Insert: {
           calls: number
           captured_at?: string
+          delta_calls?: number | null
+          delta_total_ms?: number | null
           id?: string
           label: string
           queryid: string
@@ -6424,6 +6428,8 @@ export type Database = {
         Update: {
           calls?: number
           captured_at?: string
+          delta_calls?: number | null
+          delta_total_ms?: number | null
           id?: string
           label?: string
           queryid?: string

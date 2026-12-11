@@ -12,15 +12,13 @@ vi.mock('@/features/admin-system-health/useQuerySpeedSnapshots', () => ({
 
 import { QuerySpeedCard } from './QuerySpeedCard';
 
-const row = (night: number, calls: number, totalMs: number): QuerySpeedRow => ({
+/** A night: `calls` and `totalMs` are what happened since the previous snapshot. */
+const row = (night: number, calls: number | null, totalMs: number | null): QuerySpeedRow => ({
   queryid: 'q1',
-  userid: 10,
-  toplevel: true,
   captured_at: `2026-12-0${night}T06:50:00Z`,
   label: 'Sync read: armbands (ids only)',
-  calls,
-  total_exec_time_ms: totalMs,
-  stats_since: '2026-11-25T03:00:00Z',
+  delta_calls: calls,
+  delta_total_ms: totalMs,
 });
 
 describe('QuerySpeedCard', () => {
@@ -34,7 +32,7 @@ describe('QuerySpeedCard', () => {
   });
 
   it('needs a second night before comparing', () => {
-    state.value.data = [row(1, 100, 4000)];
+    state.value.data = [row(1, null, null)];
     render(<QuerySpeedCard />);
     expect(screen.getByText(/Comparing needs a second night/)).toBeInTheDocument();
   });
@@ -46,7 +44,12 @@ describe('QuerySpeedCard', () => {
   });
 
   it('warns when the newest snapshot is stale instead of calling it last night', () => {
-    state.value.data = [row(1, 0, 0), row(2, 100, 40000), row(3, 200, 80000), row(4, 300, 85000)];
+    state.value.data = [
+      row(1, null, null),
+      row(2, 100, 40000),
+      row(3, 100, 40000),
+      row(4, 100, 5000),
+    ];
     render(<QuerySpeedCard />);
     expect(
       screen.getByText(/days old, so these numbers are not from last night/)
@@ -54,7 +57,12 @@ describe('QuerySpeedCard', () => {
   });
 
   it('shows the latest mean, call count and the drop against earlier nights', () => {
-    state.value.data = [row(1, 0, 0), row(2, 100, 40000), row(3, 200, 80000), row(4, 300, 85000)];
+    state.value.data = [
+      row(1, null, null),
+      row(2, 100, 40000),
+      row(3, 100, 40000),
+      row(4, 100, 5000),
+    ];
     render(<QuerySpeedCard />);
     expect(screen.getByText('Sync read: armbands (ids only)')).toBeInTheDocument();
     expect(screen.getByText(/50\.0 ms/)).toBeInTheDocument();

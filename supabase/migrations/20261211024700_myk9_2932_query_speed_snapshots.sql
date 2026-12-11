@@ -6,12 +6,21 @@
 -- difference between two nights (interval mean = delta total time / delta calls).
 --
 -- What this adds:
---   * public.query_speed_snapshots: one row per (night, query) for the 30 queries that have used
---     the most database time. Append-only; 90 days kept.
+--   * public.query_speed_snapshots: one row per (night, counter) for every counter of the 30 queries
+--     that have used the most database time. A counter is (queryid, userid, toplevel): pg_stat_statements
+--     keeps separate counters per role and nesting level. Each row carries the raw counters AND the
+--     part of them that happened since the previous snapshot (delta_calls, delta_total_ms), worked out
+--     here in SQL so the page only adds up finished numbers. Append-only; 90 days kept.
 --   * public.capture_query_speed_snapshot(): reads extensions.pg_stat_statements (the owner,
 --     postgres, is a member of pg_read_all_stats and has BYPASSRLS, checked 2026-12-11), inserts the
 --     rows, prunes old ones.
 --   * a pg_cron job at 06:50 UTC that calls it. No edge function, no Vault secret.
+--
+-- When a delta is NULL (unknown, never zero): there is no previous snapshot, the previous one is more
+-- than 36 hours old, or the counter entry predates the previous snapshot yet its counters cannot be
+-- compared (evicted and recreated, or reset). A counter whose entry started AFTER the previous
+-- snapshot has its whole counters as delta. All counters of a query are captured together, so a night
+-- is complete for a query or has a NULL somewhere and the page ignores it.
 --
 -- Access: site admins SELECT (same policy shape as system_health_snapshots). Nobody else reads the
 -- table. The capture function is revoked from PUBLIC, anon and authenticated; only the cron job
@@ -37,7 +46,10 @@ create table public.query_speed_snapshots (
   total_exec_time_ms double precision not null check (total_exec_time_ms >= 0),
   -- When this counter entry started. It changes when the entry was evicted and recreated or the
   -- stats were reset, so a pair of rows with different values must not be differenced.
-  stats_since timestamptz not null
+  stats_since timestamptz not null,
+  -- Part of calls and total time since the previous snapshot; NULL when that cannot be known.
+  delta_calls bigint check (delta_calls >= 0),
+  delta_total_ms double precision check (delta_total_ms >= 0)
 );
 
 comment on table public.query_speed_snapshots is
@@ -67,36 +79,76 @@ set search_path = ''
 as $$
 declare
   inserted integer;
+  prev_at timestamptz;
 begin
+  select max(q.captured_at) into prev_at from public.query_speed_snapshots q;
+  -- No earlier snapshot, or one too old to be "the night before": every delta is unknown.
+  if prev_at is not null and prev_at < pg_catalog.now() - interval '36 hours' then
+    prev_at := null;
+  end if;
+
   -- Labels are derived from the normalised text but only from a fixed set of shapes: PostgREST table
   -- reads, PostgREST function calls and the realtime feed. Anything else (utility statements, comments,
   -- hand-written SQL) gets a generic label, so no raw statement text is stored or shown.
   insert into public.query_speed_snapshots
-    (queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since)
+    (queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since, delta_calls, delta_total_ms)
+  with ranked as (
+    select r.queryid
+    from extensions.pg_stat_statements r
+    where r.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
+      and r.queryid is not null
+      and r.query not ilike '%pg_stat_statements%'
+    group by r.queryid
+    having sum(r.calls) >= 20
+    order by sum(r.total_exec_time) desc
+    limit 30
+  )
   select s.queryid::text,
          s.userid::bigint,
          s.toplevel,
-         case
-           when s.query like '%wal->>%' then 'Realtime change feed'
-           when s.query like '%pgrst_call%' and fn.m is not null then 'Function ' || fn.m[1]
-           when tb.m is not null then 'Sync read: ' || tb.m[1] ||
-             case sh.m[1] when 'id' then ' (ids only)' when '*' then ' (full rows)' else '' end
-           else 'Other query #' || left(md5(s.queryid::text), 4)
-         end,
+         left(
+           case
+             when s.query like '%wal->>%' then 'Realtime change feed'
+             when s.query like '%pgrst_call%' and fn.m is not null then 'Function ' || fn.m[1]
+             when tb.m is not null then 'Sync read: ' || tb.m[1] ||
+               case sh.m[1] when 'id' then ' (ids only)' when '*' then ' (full rows)' else '' end
+             else 'Other query #' || left(md5(s.queryid::text), 4)
+           end, 80),
          s.calls,
          s.total_exec_time,
-         s.stats_since
+         s.stats_since,
+         d.calls_delta,
+         d.total_delta
   from extensions.pg_stat_statements s
+  join ranked on ranked.queryid = s.queryid
+  left join public.query_speed_snapshots p
+    on prev_at is not null
+   and p.captured_at = prev_at
+   and p.queryid = s.queryid::text
+   and p.userid = s.userid::bigint
+   and p.toplevel = s.toplevel
   cross join lateral (select regexp_match(s.query, '"public"\."([a-z0-9_]+)"\(')) fn(m)
   cross join lateral (select regexp_match(s.query, '\mFROM\s+"public"\."([a-z0-9_]+)"')) tb(m)
   cross join lateral (
     select regexp_match(s.query, '\mSELECT\s+"public"\."[a-z0-9_]+"\.("id"|\*)\s+FROM')) sh(m)
-  where s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
-    and s.queryid is not null
-    and s.calls >= 20
-    and s.query not ilike '%pg_stat_statements%'
-  order by s.total_exec_time desc
-  limit 30;
+  cross join lateral (
+    select
+      case
+        when prev_at is null then null::bigint
+        when p.id is not null and p.stats_since = s.stats_since and s.calls >= p.calls
+             and s.total_exec_time >= p.total_exec_time_ms then s.calls - p.calls
+        when s.stats_since > prev_at then s.calls
+        else null::bigint
+      end as calls_delta,
+      case
+        when prev_at is null then null::double precision
+        when p.id is not null and p.stats_since = s.stats_since and s.calls >= p.calls
+             and s.total_exec_time >= p.total_exec_time_ms then s.total_exec_time - p.total_exec_time_ms
+        when s.stats_since > prev_at then s.total_exec_time
+        else null::double precision
+      end as total_delta
+  ) d
+  where s.dbid = (select dd.oid from pg_catalog.pg_database dd where dd.datname = pg_catalog.current_database());
   get diagnostics inserted = row_count;
 
   delete from public.query_speed_snapshots where captured_at < pg_catalog.now() - interval '90 days';
@@ -106,7 +158,7 @@ end;
 $$;
 
 comment on function public.capture_query_speed_snapshot() is
-  'MYK9-2932: copies the 30 heaviest pg_stat_statements counters (with a safe label, no SQL text) into query_speed_snapshots and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
+  'MYK9-2932: copies every counter of the 30 heaviest queries (safe label, no SQL text) into query_speed_snapshots with its change since the previous snapshot, and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
 
 revoke all on function public.capture_query_speed_snapshot() from public, anon, authenticated;
 grant execute on function public.capture_query_speed_snapshot() to service_role;

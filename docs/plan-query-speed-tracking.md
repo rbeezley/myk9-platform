@@ -10,12 +10,9 @@ Issue: MYK9-2932. Owner question: how do we know whether a change made the app f
 
 ## Phase 1 (this change)
 
-- `query_speed_snapshots`: nightly copy of calls and total time for the 30 heaviest queries, 90 days kept, site-admin read only.
-- `capture_query_speed_snapshot()`: SECURITY DEFINER, not callable by anon or authenticated; pg_cron at 06:50 UTC.
-- "Query speed" card on `/admin/health`: last night's mean per query, calls, a sparkline and the change against the earlier nights (faster, steady, slower; "not enough to compare" under 20 calls).
-- Each counter is identified by query, database role and nesting level, and differenced only against itself; a pair whose entry was recreated (`stats_since` changed) or ran backwards is skipped. Counters of one query are then summed.
-- "Last night" is the interval ending at the newest snapshot (at most 36 hours); the baseline is the nights ending in the 7 days before it. A query with no such night is counted as missing, and a snapshot older than 36 hours is flagged stale.
-- No SQL text is stored: the capture function writes a label from a fixed set of shapes, or `Other query #xxxx`.
+- `query_speed_snapshots`: nightly rows for every counter (query, database role, nesting level) of the 30 heaviest queries, each with the calls and time since the previous snapshot (`delta_calls`, `delta_total_ms`). 90 days kept, site-admin read only. The differencing happens in SQL, where counter identity and `stats_since` are known; a delta is NULL (never zero) when it cannot be known: no previous snapshot, previous older than 36 hours, or the counter entry was recreated before the previous snapshot. A counter that started after the previous snapshot counts in full.
+- `capture_query_speed_snapshot()`: SECURITY DEFINER, empty search_path, not callable by anon or authenticated; pg_cron at 06:50 UTC. No SQL text is stored: a label from a fixed set of shapes, or `Other query #xxxx`.
+- "Query speed" card on `/admin/health`: only adds up finished deltas. A night counts for a query only when every counter had a known delta. "Last night" is the night at the newest snapshot; the baseline is the nights in the 7 days before. Shows the latest mean with the prior-week mean ("was 400 ms"), calls, a sparkline and faster / steady / slower ("not enough to compare" under 20 calls). A query with no complete night at the newest snapshot is counted as missing; a snapshot older than 36 hours is flagged stale.
 
 ## Not in phase 1
 
@@ -23,7 +20,7 @@ Real-user page speed (web vitals) needs a client reporter, an endpoint and its o
 
 ## Testing
 
-- `querySpeedSelectors.test.ts`: interval math, reset handling, trend bands, ranking, labels.
+- `querySpeedSelectors.test.ts`: adding counters, incomplete nights, missing queries, baseline window, trend bands, ranking.
 - `QuerySpeedCard.test.tsx`: empty, one-night, error and populated states.
-- `supabase/tests/myk9_2932_query_speed_snapshots_test.sql`: capture, retention, grants, non-admin read (runs in CI).
+- `supabase/tests/myk9_2932_query_speed_snapshots_test.sql`: capture, deltas, generation change, stale previous snapshot, retention, grants, non-admin read (runs in CI).
 - After `db push` (owner approval): run the capture once by hand, confirm rows, then confirm the card after the second night.

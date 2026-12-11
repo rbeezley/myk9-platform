@@ -306,7 +306,12 @@ export const AtShowClassListPage: React.FC = () => {
   const { collapsedTrialIds, toggleTrial } = useCollapsedTrials(showId);
 
   const hasClasses = groupedByTrial.some(group => group.classes.length > 0);
-  const isFreshReadPending = useIsFreshReadPending(showId, syncStatus.isSyncing, !hasClasses);
+  const isFreshReadPending = useIsFreshReadPending(
+    showId,
+    syncStatus.isSyncing,
+    !hasClasses,
+    classDataHydration === 'hydrated'
+  );
   const isClassDataStillSyncing =
     isFreshReadPending ||
     (groups.length === 0 &&

@@ -66,6 +66,8 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 ## 1 · Create a show, its trials, and its classes
 
+> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) The four steps of Add show, then Review & Publish Show.
+
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 
 The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar).
@@ -153,6 +155,8 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 # Taking entries
 
 ## 4 · Approve or accept online entries
+
+> **Watch:** [Approve entries and set the run order (56 s)](../videos/secretary-approve-entries-and-run-order.mp4) It ends with the run order (card 11).
 
 > **Watch:** [How to approve entries (1 min 23 s)](https://youtu.be/-12vFHQXjdA)
 
@@ -471,6 +475,8 @@ The **⋯** button at the top right of the class opens **Actions for** that clas
 **Announce a delay** appears before a class starts when it is running late; it opens the delay message already filled in with the class and the minutes.
 
 ## 18 · Check dogs in
+
+> **Watch:** [Show-day check-in to results (1 min 14 s)](../videos/secretary-check-in-to-results.mp4) It runs on to scoring a class and posting results.
 
 > **Watch:** [Show day: run order and check-in (1 min 28 s)](https://youtu.be/mKj5PIHfAmY) Check-in is the second half.
 

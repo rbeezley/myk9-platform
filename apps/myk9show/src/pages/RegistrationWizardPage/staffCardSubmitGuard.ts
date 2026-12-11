@@ -4,6 +4,8 @@ import { STAFF_CARD_OFFLINE_REASON } from '@/components/shows/RegistrationWorkfl
 /**
  * MYK9-2931: the most class entries one card page can cover. The payment link carries the entry
  * ids in one Stripe metadata value, which holds at most 500 characters; 12 ids fit, 13 do not.
+ * MYK9-2939 lifts that in stripe-payment-link, but this cap stays until that function is
+ * deployed: a frontend released first would save entries the old function cannot charge.
  */
 export const STAFF_CARD_MAX_ENTRIES = 12;
 

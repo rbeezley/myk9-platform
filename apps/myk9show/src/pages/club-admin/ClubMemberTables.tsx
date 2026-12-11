@@ -110,7 +110,8 @@ export const MembersTable: React.FC<MembersTableProps> = ({
 }) => {
   const isFiltered = filtered ?? !!searchQuery;
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    // Contain the absolute sr-only Actions heading inside the table scroller.
+    <div className="relative overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-[color:var(--chip-stone-bg)]">

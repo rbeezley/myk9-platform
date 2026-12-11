@@ -10,6 +10,7 @@ import {
 } from '../_shared/cartItemPricing.ts';
 import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
 import { buildEntryPaymentLinkSession } from '../_shared/entryPaymentLink.ts';
+import { MAX_ENTRIES_PER_PAYMENT_LINK } from '../_shared/entryIdsMetadata.ts';
 import { requireStripeLivemode } from '../_shared/stripeMode.ts';
 import { clubPayoutsRefusal, type ClubAccountLookup } from '../_shared/clubPayoutsGate.ts';
 import {
@@ -54,6 +55,10 @@ const stripeLivemode = requireStripeLivemode(stripeSecret);
 // lesson as the 30-min floor in stripe-checkout).
 const LINK_LIFETIME_SECONDS = 23 * 60 * 60;
 const PAYMENT_LINK_NOT_CREATED_MESSAGE = 'Could not create the payment link. Please try again.';
+// MYK9-2939: written out (not built from MAX_ENTRIES_PER_PAYMENT_LINK) so the dialog's message
+// map, pinned to this source, keeps matching.
+const TOO_MANY_ENTRIES_MESSAGE =
+  'One payment link can cover up to 99 class entries. Choose fewer entries and ask for the rest in a second link.';
 
 /** Prevent open-redirect: success/cancel must point at one of our origins. */
 function isAllowedRedirectUrl(url: string): boolean {
@@ -171,6 +176,10 @@ Deno.serve(async req => {
     const { entry_ids, success_url, cancel_url } = body;
     if (!Array.isArray(entry_ids) || entry_ids.length === 0) {
       return corsResponse(corsHeaders, { error: 'Missing required parameter: entry_ids' }, 400);
+    }
+    if (entry_ids.length > MAX_ENTRIES_PER_PAYMENT_LINK) {
+      // MYK9-2939: Stripe Checkout takes at most 100 line items, one of them the service fee.
+      return corsResponse(corsHeaders, { error: TOO_MANY_ENTRIES_MESSAGE }, 400);
     }
     if (!success_url || !cancel_url) {
       return corsResponse(
@@ -574,9 +583,9 @@ Deno.serve(async req => {
         created_by: userId,
       });
       if (insertError) {
-        // Without the persisted row the webhook can still reconcile from session
-        // metadata, but re-request expiry + status visibility break. Expire the
-        // orphaned session and fail rather than hand out an untracked link.
+        // Without the persisted row the webhook cannot match a payment to its
+        // entries (it would queue a refund), and re-request expiry breaks. Expire
+        // the orphaned session and fail rather than hand out an untracked link.
         console.error('Failed to persist entry_payment_links row — expiring session:', insertError);
         try {
           await stripe.checkout.sessions.expire(session.id);

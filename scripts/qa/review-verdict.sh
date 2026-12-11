@@ -136,12 +136,83 @@ review_finding_count() {  # TEXT
   echo $((${b:-0} + ${j:-0}))
 }
 
+# Codex's structured verdict (MYK9-2938). On PR 5099, round 4, Codex printed its
+# native review object instead of bullets:
+#   {"findings":[{"title":"[P2] ...","body":"...","confidence_score":0.8,
+#     "priority":2,"code_location":{"absolute_file_path":"...",
+#     "line_range":{"start":1,"end":2}}}],
+#    "overall_correctness":"patch is incorrect","overall_explanation":"...",
+#    "overall_confidence_score":0.8}
+# and the wrapper threw the finished review away as "unrecognized output". This
+# rewrites such an object into the bullet shape every consumer already parses.
+# Only an object with an array `findings` and an `overall_*` string qualifies;
+# anything else passes through untouched. Fail closed both ways: a finding with
+# no usable priority is a P2 (blocking), and an empty findings array reads as
+# clean only when `overall_correctness` says "correct" and not "incorrect".
+REVIEW_CODEX_JSON_NORMALIZER='
+const t = require("fs").readFileSync(0, "utf8");
+// Only a block that IS the verdict object (bare, or one fence and nothing else).
+// Surrounding prose, bullets or an abort note would be discarded by rewriting,
+// so a block that merely quotes an object is left alone.
+const cands = [t.trim()];
+const only = t.trim().match(/^```(?:json)?[ \t]*\n([\s\S]*?)\n```$/);
+if (only) cands.push(only[1].trim());
+for (const c of cands) {
+  let o;
+  try { o = JSON.parse(c); } catch (e) { continue; }
+  if (!o || typeof o !== "object" || Array.isArray(o) || !Array.isArray(o.findings)) continue;
+  const expl = typeof o.overall_explanation === "string" ? o.overall_explanation.trim() : "";
+  const corr = typeof o.overall_correctness === "string" ? o.overall_correctness : "";
+  if (!expl && !corr) continue;
+  const out = [];
+  if (o.findings.length === 0) {
+    // Clean only on the exact phrase; "not correct" and friends fail closed.
+    const clean = /^(the )?(patch is )?correct$/i.test(corr.trim().replace(/[^A-Za-z ]/g, "").trim());
+    // The explanation sits in a LATER paragraph when not clean: only the first
+    // paragraph can certify, so an explanation that opens "No actionable
+    // defects found" cannot leak a clean verdict.
+    out.push(...(clean ? ["No actionable defects found. " + expl] : ["Review reported no findings but did not call the patch correct (" + (corr || "no overall_correctness").replace(/[^A-Za-z ]/g, "") + ").", "", expl]));
+    process.stdout.write(out.join("\n").trim() + "\n");
+    process.exit(0);
+  }
+  if (expl) out.push(expl, "");
+  for (const f of o.findings) {
+    const title = String(f && f.title || "").trim();
+    const tm = title.match(/^\[P([0-9])\]\s*/);
+    const pr = Number.isInteger(f && f.priority) && f.priority >= 0 && f.priority <= 9 ? f.priority : tm ? Number(tm[1]) : 2;
+    const loc = f && f.code_location || {};
+    const lr = loc.line_range || {};
+    const where = loc.absolute_file_path ? " — " + loc.absolute_file_path + (lr.start ? ":" + lr.start + (lr.end && lr.end !== lr.start ? "-" + lr.end : "") : "") : "";
+    out.push("- [P" + pr + "] " + (tm ? title.slice(tm[0].length) : title) + where);
+    const body = String(f && f.body || "").trim();
+    if (body) out.push("  " + body.split("\n").join("\n  "));
+    out.push("");
+  }
+  process.stdout.write(out.join("\n").trimEnd() + "\n");
+  process.exit(0);
+}
+process.exit(3);
+'
+
+# Normalize TEXT when it is a Codex JSON verdict; otherwise echo it unchanged
+# (also when node is missing, so the old behaviour is the fallback).
+review_normalize_codex_json() {  # TEXT
+  local out
+  if [[ "$1" != *'"findings"'* ]] || ! out="$("${REVIEW_NODE_BIN:-node}" -e "$REVIEW_CODEX_JSON_NORMALIZER" <<< "$1" 2>/dev/null)"; then
+    printf '%s' "$1"
+    return 0
+  fi
+  printf '%s' "$out"
+}
+
 # The verdict is the text after the LAST `codex` marker line; the CLI prints
 # one marker per assistant message, and a review log can carry several
 # (reasoning, tool output, then the verdict). Falls back to the whole file when
 # there is no marker (claude -p prints none).
 review_last_block() {  # FILE
-  awk '/^codex$/{buf=""; f=1; next} f{buf=buf $0 "\n"} END{printf "%s", buf}' "$1"
+  local block
+  block="$(awk '/^codex$/{buf=""; f=1; next} f{buf=buf $0 "\n"} END{printf "%s", buf}' "$1")"
+  review_normalize_codex_json "$block"
 }
 
 # The clean-verdict sentence, by EXACT SHAPE (MYK9-1209), never by a list of

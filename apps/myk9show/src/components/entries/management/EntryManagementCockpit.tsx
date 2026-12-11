@@ -227,6 +227,12 @@ export function EntryManagementCockpit({
         : [],
     [namedDogs, cockpit.groups, cockpit.state.entryIds]
   );
+  // The entry a launcher link names (MYK9-2941), marked while its form is the one open.
+  const markedEntryInFocusedForm =
+    cockpit.state.markedEntryId &&
+    cockpit.focusedGroup?.entries.some(item => item.id === cockpit.state.markedEntryId)
+      ? cockpit.state.markedEntryId
+      : null;
   const groupKeyByEntryId = useMemo(
     () =>
       new Map(
@@ -421,11 +427,16 @@ export function EntryManagementCockpit({
               onEntryRemoved={onEntryRemoved}
               showCheckInStatus={false}
               matchingEntryIds={
-                new Set(cockpit.matchingEntryIdsByGroup.get(cockpit.focusedGroup.groupKey) ?? [])
+                new Set([
+                  ...(cockpit.matchingEntryIdsByGroup.get(cockpit.focusedGroup.groupKey) ?? []),
+                  ...(markedEntryInFocusedForm ? [markedEntryInFocusedForm] : []),
+                ])
               }
               {...(cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim()
                 ? { matchLabel: 'Same handler' }
-                : {})}
+                : markedEntryInFocusedForm
+                  ? { matchLabel: 'Chosen class' }
+                  : {})}
               onBulkStatusChange={decisionEmailed.onBulkStatusChange}
               paymentLedger={paymentLedger}
               emailStatusMap={emailStatusMap}

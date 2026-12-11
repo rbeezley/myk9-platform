@@ -56,16 +56,21 @@ describe('useCloneFromShow with completed shows (MYK9-2933)', () => {
     expect(world.complete).not.toHaveBeenCalled();
   });
 
-  it('re-reads the show after loading it, so its trials are in the clone', async () => {
-    world.loadState = 'loaded';
-    const { result } = renderHook(() => useCloneFromShow());
-    await result.current(listShow);
-    expect(world.complete).toHaveBeenCalledWith(7, { from: 'Mapped' });
+  it('always re-reads the show, so a stale list copy with no trials never clones empty', async () => {
+    for (const state of ['loaded', 'ready']) {
+      world.loadState = state;
+      world.complete.mockClear();
+      const { result } = renderHook(() => useCloneFromShow());
+      await result.current(listShow);
+      expect(world.complete).toHaveBeenCalledWith(7, { from: 'Mapped' });
+    }
   });
 
-  it('clones the listed show as it is when nothing needed loading', async () => {
+  it('fails the clone when the fresh read fails', async () => {
+    world.getShow = { data: null, error: new Error('x') };
     const { result } = renderHook(() => useCloneFromShow());
     await result.current(listShow);
-    expect(world.complete).toHaveBeenCalledWith(7, { from: 'Listed' });
+    expect(world.fail).toHaveBeenCalledWith(7);
+    expect(world.complete).not.toHaveBeenCalled();
   });
 });

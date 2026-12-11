@@ -30,11 +30,11 @@ export function useCloneFromShow(): (show: Show) => Promise<void> {
         if (loadState === 'not-downloaded' || loadState === 'failed' || loadState === 'pending') {
           throw new Error('The show to clone is not on this device yet.');
         }
-        if (loadState === 'loaded') {
-          const { data, error } = await getShowById(show.id);
-          if (error || !data) throw error ?? new Error('The show to clone did not load.');
-          source = mapDatabaseToShow(data as Parameters<typeof mapDatabaseToShow>[0]);
-        }
+        // The picker's list copy can predate the download (a cached list with no trials for a
+        // completed show), so the source is always read fresh from the replica.
+        const { data, error } = await getShowById(show.id);
+        if (error || !data) throw error ?? new Error('The show to clone did not load.');
+        source = mapDatabaseToShow(data as Parameters<typeof mapDatabaseToShow>[0]);
         sourceTrials = await getCloneSourceTrials(source);
       } catch {
         failCloneHydration(generation);

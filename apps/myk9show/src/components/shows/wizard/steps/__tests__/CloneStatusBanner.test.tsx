@@ -23,6 +23,13 @@ vi.mock('@/hooks/queries/useShowsDatabase', () => ({
   useShowsQuery: vi.fn(() => queryState.current),
 }));
 vi.mock('@/services/replication/pastShowLoader', () => ({ ensureShowLoaded: async () => 'ready' }));
+vi.mock('@/services/database/shows', () => ({
+  getShowById: async (id: string) => ({
+    data: (queryState.current.data as Array<{ id: string }>).find(show => show.id === id) ?? null,
+    error: null,
+  }),
+}));
+vi.mock('@/services/mappers/showMappers', () => ({ mapDatabaseToShow: (row: unknown) => row }));
 vi.mock('@/services/database/classes', () => ({ getClassesByTrialId: mockGetClassesByTrialId }));
 vi.mock('@/store/userStore', () => ({ useUserStore: vi.fn(() => ({ people: [] })) }));
 vi.mock('@/hooks/useUserClubIds', () => ({ useUserClubIds: vi.fn(() => null) }));

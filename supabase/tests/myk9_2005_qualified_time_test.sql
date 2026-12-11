@@ -13,6 +13,7 @@
 --   D. placements: the cases in fixtures/qualified-ranking/cases.json, which the paper-scoring
 --      page's calculatePlacements test reads too, rank the same way here; a zero-time Qualified
 --      is left unplaced
+--   F. (MYK9-2927) a saved time in an area the class no longer has is kept only while unchanged
 --   E. an untimed discipline (Obedience) saves and places a Qualified with no time, a Nosework one
 --      is refused; a one-area total-only correction is judged on the total, not a stale area time
 --
@@ -237,23 +238,6 @@ begin
    where id = '00000000-0000-0000-0000-000002005045';
   update public.entries set result_status = 'nq'
    where id = '00000000-0000-0000-0000-000002005045';
-  -- MYK9-2927: a time saved in an area the class no longer has (class 31 is one area) is kept
-  -- without a check, while the current area is still held to its limit.
-  update public.entries set area1_time_seconds = 170, area2_time_seconds = 200, search_time_seconds = 370
-   where id = '00000000-0000-0000-0000-000002005041';
-  begin
-    update public.entries set area1_time_seconds = 190, area2_time_seconds = 200, search_time_seconds = 390
-     where id = '00000000-0000-0000-0000-000002005041';
-    raise exception 'FAIL B an active area over the limit was accepted beside a retired area time';
-  exception when others then
-    get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
-    if v_state <> '23514' or v_hint <> 'qualified_over_time_limit' then
-      raise exception 'FAIL B wrong refusal: % % (hint %)', v_state, sqlerrm, v_hint;
-    end if;
-  end;
-  update public.entries set area2_time_seconds = null, search_time_seconds = 180, area1_time_seconds = 180
-   where id = '00000000-0000-0000-0000-000002005041';
-  raise notice 'PASS B2 a retired area time is kept and not checked; the current area still is';
   raise notice 'PASS B a manager''s direct writes are refused the same way, and unrelated edits are not blocked';
 end $$;
 
@@ -376,6 +360,70 @@ begin
   update public.entries set search_time_seconds = 170
    where id = '00000000-0000-0000-0000-000002005047';
   raise notice 'PASS E untimed Qualified saves with no time, Nosework is refused, total-only corrections read the total';
+end $$;
+
+-- F. MYK9-2927: a time saved in an area the class no longer has (class 31 is one area).
+-- Written with no JWT (an old save, not gated), then corrected as a manager.
+reset role;
+select set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+update public.entries set area1_time_seconds = 170, area2_time_seconds = 200, search_time_seconds = 370
+ where id = '00000000-0000-0000-0000-000002005041';
+set local role authenticated;
+select pg_temp.as_account('00000000-0000-0000-0000-000002005101');
+do $$
+declare
+  v_state text;
+  v_hint text;
+begin
+  -- Area 1 corrected, the retired area 2 time carried unchanged: accepted.
+  update public.entries set area1_time_seconds = 165, search_time_seconds = 365
+   where id = '00000000-0000-0000-0000-000002005041';
+  -- A changed retired time is checked.
+  begin
+    update public.entries set area2_time_seconds = 210
+     where id = '00000000-0000-0000-0000-000002005041';
+    raise exception 'FAIL F a changed retired-area time was accepted';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
+    if v_state <> '23514' or v_hint <> 'qualified_over_time_limit' then
+      raise exception 'FAIL F wrong refusal: % % (hint %)', v_state, sqlerrm, v_hint;
+    end if;
+  end;
+  -- A retired time that was never saved (a stale sheet's first score) is checked.
+  begin
+    update public.entries set is_scored = true, result_status = 'qualified',
+           area1_time_seconds = 170, area2_time_seconds = 200, search_time_seconds = 370
+     where id = '00000000-0000-0000-0000-000002005045';
+    raise exception 'FAIL F a new retired-area time was accepted';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
+    if v_state <> '23514' or v_hint <> 'qualified_over_time_limit' then
+      raise exception 'FAIL F wrong refusal: % % (hint %)', v_state, sqlerrm, v_hint;
+    end if;
+  end;
+  -- An active area over the limit is still refused beside a retained retired time.
+  begin
+    update public.entries set area1_time_seconds = 190, search_time_seconds = 390
+     where id = '00000000-0000-0000-0000-000002005041';
+    raise exception 'FAIL F an active area over the limit was accepted';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
+    if v_state <> '23514' or v_hint <> 'qualified_over_time_limit' then
+      raise exception 'FAIL F wrong refusal: % % (hint %)', v_state, sqlerrm, v_hint;
+    end if;
+  end;
+  -- A total-only edit does not move the run into area 1 while area 2 is retained.
+  update public.entries set search_time_seconds = 360
+   where id = '00000000-0000-0000-0000-000002005041';
+end $$;
+reset role;
+do $$
+begin
+  if (select area1_time_seconds from public.entries
+       where id = '00000000-0000-0000-0000-000002005041') is distinct from 165 then
+    raise exception 'FAIL F a total-only edit overwrote area 1 beside a retained retired time';
+  end if;
+  raise notice 'PASS F a retired area time is kept only while unchanged; area 1 is not overwritten';
 end $$;
 
 reset role;

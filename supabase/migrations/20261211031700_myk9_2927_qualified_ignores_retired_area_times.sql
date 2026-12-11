@@ -3,7 +3,11 @@
 -- entries_refuse_invalid_qualified checked area 1..3 against the class's limits. A saved run keeps
 -- its area 2 time when the class later drops from two areas to one (the sheet carries it through a
 -- correction), so a correction to area 1 was refused for a time that was valid when it was run.
--- Only areas 1..num_areas are checked now; the total and the active areas are validated as before.
+-- A retired area's time (area N above num_areas) is exempt only while it is unchanged from the saved
+-- row, so a new or changed retired time (a stale sheet's first score) is still checked. The one-area
+-- "total follows area 1" mirror is skipped when the row keeps a retired time, so a total-only edit
+-- from an older device cannot move the whole run into area 1 beside a retained area 2.
+-- The total and the active areas are validated as before.
 -- Replaces the function of 20261114231900_myk9_2005_qualified_needs_a_valid_time.sql; the
 -- trigger and grants are unchanged.
 
@@ -67,6 +71,8 @@ BEGIN
   -- area 1 follows it, so a stale area time is never stored or checked. The check below then
   -- reads that one value. A multi-area class is left alone.
   IF v_areas = 1
+     AND nullif(NEW.area2_time_seconds, 0) IS NULL
+     AND nullif(NEW.area3_time_seconds, 0) IS NULL
      AND (nullif(NEW.area1_time_seconds, 0) IS NULL
           OR (TG_OP = 'UPDATE'
               AND NEW.search_time_seconds IS DISTINCT FROM OLD.search_time_seconds
@@ -77,10 +83,15 @@ BEGIN
     nullif(NEW.area1_time_seconds, 0), nullif(NEW.area2_time_seconds, 0), nullif(NEW.area3_time_seconds, 0)
   ];
 
-  -- MYK9-2927: only the class's current areas are held to a limit. A saved time in an area the
-  -- class no longer has (a flexible class changed from 2 areas to 1 after the dog ran) is kept
-  -- as it was and not checked against a limit it was never run under.
-  FOR v_area IN 1 .. v_areas LOOP
+  -- MYK9-2927: an area the class no longer has (a flexible class changed from 2 areas to 1 after the
+  -- dog ran) keeps its saved time without a check, but only while that time is unchanged from the
+  -- saved row. A new or changed time there is still held to the limit.
+  FOR v_area IN 1 .. 3 LOOP
+    IF v_area > v_areas AND TG_OP = 'UPDATE' AND nullif(v_times[v_area], 0) IS NOT NULL AND
+       v_times[v_area] IS NOT DISTINCT FROM nullif(
+         CASE v_area WHEN 2 THEN OLD.area2_time_seconds ELSE OLD.area3_time_seconds END, 0) THEN
+      CONTINUE;
+    END IF;
     v_limit := v_limits[v_area];
     IF v_times[v_area] IS NOT NULL AND v_limit IS NOT NULL AND v_times[v_area] > v_limit THEN
       RAISE EXCEPTION '% is over the % limit. Fix the time, or change the result to NQ.',

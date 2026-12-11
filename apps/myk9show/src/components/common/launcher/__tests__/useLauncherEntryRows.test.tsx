@@ -158,6 +158,17 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
       ])
     );
     expect(read.getEntriesForShow).not.toHaveBeenCalled();
+    // Settled access that is not operational is "not applicable", never "could not be searched".
+    expect(result.current.entriesStatus).toBe('idle');
+  });
+
+  it('is idle with nothing typed, so the launcher reads no roster and shows no note', async () => {
+    const { result } = renderHook(() => useLauncherRows('', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    await waitFor(() => expect(result.current.groups.length).toBeGreaterThan(0));
+    expect(result.current.entriesStatus).toBe('idle');
+    expect(read.getEntriesForShow).not.toHaveBeenCalled();
   });
 
   it('ranks every match before cutting, so an exact name is not crowded out by loose ones', async () => {

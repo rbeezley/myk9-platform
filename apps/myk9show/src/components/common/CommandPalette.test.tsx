@@ -371,6 +371,19 @@ describe('CommandPalette entry lookup state (MYK9-2890)', () => {
     expect(screen.queryByText('No results found.')).not.toBeInTheDocument();
   });
 
+  it('shows the note beside other matching rows too', () => {
+    mockAuth([UserRole.SECRETARY]);
+    mockDogs = [{ id: 'coco-id', name: null, callName: 'COCO', registrations: [] }];
+    entryStatus.value = 'incomplete';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('coco');
+
+    expect(screen.getByText('COCO')).toBeInTheDocument();
+    expect(screen.getByTestId('launcher-entries-note')).toBeInTheDocument();
+    expect(screen.getByTestId('launcher-entries-status')).not.toBeEmptyDOMElement();
+  });
+
   it('still says "No results found" once the entries have loaded', () => {
     mockAuth([UserRole.SECRETARY]);
     entryStatus.value = 'ready';

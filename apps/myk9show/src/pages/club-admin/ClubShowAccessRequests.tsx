@@ -120,7 +120,7 @@ export const ClubShowAccessRequests: React.FC<ClubShowAccessRequestsProps> = ({
             key={request.id}
             className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-64 [overflow-wrap:anywhere]">
               <span className="font-medium text-foreground">{request.requesterName}</span>
               {request.requesterEmail && (
                 <span className="block text-sm text-muted-foreground">
@@ -136,18 +136,12 @@ export const ClubShowAccessRequests: React.FC<ClubShowAccessRequestsProps> = ({
                 Requested {formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                className="gap-1"
-                onClick={() => onApprove(request.id)}
-                disabled={isSaving}
-              >
+            <div className="flex shrink-0 items-center gap-2">
+              <Button className="gap-1" onClick={() => onApprove(request.id)} disabled={isSaving}>
                 <Check className="h-4 w-4" />
                 Approve
               </Button>
               <Button
-                size="sm"
                 variant="outline"
                 className="gap-1 border-border text-warning"
                 onClick={() => {

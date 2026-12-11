@@ -67,9 +67,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   const entriesNote =
     entriesStatus === 'loading'
       ? 'Still loading this show’s entries.'
-      : entriesStatus === 'error'
-        ? 'This show’s entries could not be read.'
-        : null;
+      : entriesStatus === 'unavailable'
+        ? 'This show’s entries are not on this device yet. Connect to search them.'
+        : entriesStatus === 'error'
+          ? 'This show’s entries could not be read.'
+          : null;
   // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
   const movingOnly = useRef(false);
   const groups = useMemo(
@@ -215,10 +217,18 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
             tabIndex={-1}
             className="min-h-0 flex-1 overflow-y-auto bg-background p-2 outline-none"
           >
+            {/* One live region, always mounted, so the note is announced however many rows match. */}
+            <p role="status" className="sr-only" data-testid="launcher-entries-status">
+              {typing ? entriesNote : null}
+            </p>
             {typing ? (
               <>
                 <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
-                  {entriesNote ?? 'No results found.'}
+                  {entriesNote ? (
+                    <span aria-hidden="true">{entriesNote}</span>
+                  ) : (
+                    'No results found.'
+                  )}
                 </Command.Empty>
                 {results.length > 0 && (
                   <div data-testid="launcher-results">
@@ -233,7 +243,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 )}
                 {entriesNote && results.length > 0 && (
                   <p
-                    role="status"
+                    aria-hidden="true"
                     className="px-2 py-2 text-center text-xs text-muted-foreground"
                     data-testid="launcher-entries-note"
                   >

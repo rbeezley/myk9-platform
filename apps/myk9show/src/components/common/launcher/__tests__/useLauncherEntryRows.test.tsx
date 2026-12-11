@@ -98,7 +98,7 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     entries?.rows[0]?.select?.();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     await waitFor(() => expect(result.current.location.pathname).toBe('/shows/show-1/entries'));
-    expect(result.current.location.search).toBe('?entry=e1&search=200+Container+Novice+A');
+    expect(result.current.location.search).toBe('?entry=e1');
     expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
   });
 

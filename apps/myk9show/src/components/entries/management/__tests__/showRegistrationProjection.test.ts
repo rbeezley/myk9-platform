@@ -388,37 +388,6 @@ describe('groupEntriesByShowRegistration', () => {
     ]);
   });
 
-  it('marks only the class a launcher entry link names when one dog is in several (MYK9-2890)', () => {
-    const inClass = (id: string, name: string) => ({
-      id,
-      classId: `class-${id}`,
-      name,
-      number: id,
-      fee: 25,
-      status: 'entered' as const,
-    });
-    const groups = groupEntriesByShowRegistration([
-      entry({
-        id: 'e-container',
-        dogId: 'dog-willow',
-        dogName: 'Willow',
-        armbandNumber: '200',
-        classes: [inClass('c1', 'Container Novice A')],
-      }),
-      entry({
-        id: 'e-interior',
-        dogId: 'dog-willow',
-        dogName: 'Willow',
-        armbandNumber: '200',
-        classes: [inClass('c2', 'Interior Novice A')],
-      }),
-    ]);
-
-    expect(
-      searchShowRegistrationGroups(groups, '200 Interior Novice A')[0]?.matchingEntryIds
-    ).toEqual(['e-interior']);
-  });
-
   it('applies queue and scope before pagination while search uses the whole show', () => {
     const groups = groupEntriesByShowRegistration([
       entry({

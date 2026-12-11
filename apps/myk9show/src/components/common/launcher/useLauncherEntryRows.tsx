@@ -36,23 +36,15 @@ export function entryRowLabel(entry: SecretaryEntry, withTrial = false): string 
 }
 
 /**
- * Whether the show's entries can be searched yet. 'loading' and 'error' are not "no match": the
- * launcher says so instead of "No results found" (MYK9-2890).
+ * Whether the show's entries can be searched yet. 'loading' (still reading, or show access still
+ * resolving), 'unavailable' (the read is paused offline with no roster on this device) and 'error'
+ * are not "no match": the launcher says so instead of "No results found" (MYK9-2890).
  */
-export type LauncherEntriesStatus = 'idle' | 'loading' | 'error' | 'ready';
+export type LauncherEntriesStatus = 'idle' | 'loading' | 'unavailable' | 'error' | 'ready';
 
 export interface LauncherEntryRows {
   rows: LauncherRowData[];
   status: LauncherEntriesStatus;
-}
-
-/**
- * The search Entry Forms opens with: this entry's armband and class, so the list stays narrowed
- * to it, the chosen class is the one marked, and backing out does not land on the full list
- * (MYK9-2890). Empty when the entry has neither.
- */
-export function entryFocusSearch(entry: SecretaryEntry): string {
-  return [entry.armband, entry.class?.name].filter(Boolean).join(' ');
 }
 
 /**
@@ -69,15 +61,16 @@ export function useLauncherEntryRows(
   const scope = useShowManageScope(showId);
   const typed = search.trim() !== '';
   const enabled = Boolean(showId) && typed && scope.status === 'resolved' && scope.canOperate;
+  const accessPending = Boolean(showId) && typed && scope.status === 'resolving';
 
-  const { data, isError } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
-  const status: LauncherEntriesStatus = !enabled
-    ? 'idle'
-    : data
-      ? 'ready'
-      : isError
-        ? 'error'
-        : 'loading';
+  const { data, isError, fetchStatus } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
+  let status: LauncherEntriesStatus = 'idle';
+  if (accessPending) status = 'loading';
+  else if (enabled) {
+    if (data) status = 'ready';
+    else if (isError) status = 'error';
+    else status = fetchStatus === 'paused' ? 'unavailable' : 'loading';
+  }
 
   const rows = useMemo(() => {
     if (!enabled || !showId || !data) return [];
@@ -104,7 +97,6 @@ export function useLauncherEntryRows(
               getEntryManagementHref({
                 showId,
                 entryId: entry.id,
-                search: entryFocusSearch(entry),
               })
             );
             onOpenChange(false);

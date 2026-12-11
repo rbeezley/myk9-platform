@@ -33,17 +33,6 @@ describe('entry attention routes', () => {
   });
 });
 
-describe('getEntryManagementHref search', () => {
-  it('carries a search after the entry, and leaves it out when empty', () => {
-    expect(getEntryManagementHref({ showId: 's', entryId: 'e', search: '200 Novice A' })).toBe(
-      '/shows/s/entries?entry=e&search=200+Novice+A'
-    );
-    expect(getEntryManagementHref({ showId: 's', entryId: 'e', search: '' })).toBe(
-      '/shows/s/entries?entry=e'
-    );
-  });
-});
-
 describe('getEntryManagementHref queue', () => {
   it('names the all queue for a bare trial or class scope so an accepted class is not empty', () => {
     expect(getEntryManagementHref({ showId: 's', trialId: 't', classId: 'c' })).toBe(

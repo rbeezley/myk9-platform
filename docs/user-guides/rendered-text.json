@@ -5278,6 +5278,11 @@
       ]
     },
     {
+      "screen": "exhibitor: register, class selected",
+      "role": "exhibitor",
+      "lines": ["Added to your entry", "Class added to your entry", "Close toast"]
+    },
+    {
       "screen": "exhibitor: register, Classes step",
       "role": "exhibitor",
       "lines": [

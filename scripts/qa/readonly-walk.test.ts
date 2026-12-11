@@ -37,6 +37,15 @@ describe('decideRequest: what a read-only walk may send', () => {
     ['POST', '/rest/v1/rpc/club_first_show_state'],
     ['POST', '/rest/v1/rpc/entry_results_changed_since'],
     ['POST', '/rest/v1/rpc/recorded_entry_handler_junior_flags'],
+    // club-admin panels (MYK9-1980): STABLE in the live catalog, one overload each
+    ['POST', '/rest/v1/rpc/get_club_show_managers'],
+    ['POST', '/rest/v1/rpc/list_club_membership_requests'],
+    ['POST', '/rest/v1/rpc/list_club_role_requests'],
+    ['POST', '/rest/v1/rpc/get_club_admins'],
+    ['POST', '/rest/v1/rpc/get_visible_person_roles'],
+    ['POST', '/rest/v1/rpc/club_show_payout_figures'],
+    ['POST', '/rest/v1/rpc/financial_reconciliation_orders'],
+    ['POST', '/rest/v1/rpc/financial_reconciliation_payouts'],
     ['GET', '/rest/v1/rpc/get_show_judges?p_show_id=x'],
     ['POST', '/auth/v1/token?grant_type=password'],
     ['POST', '/auth/v1/token?grant_type=refresh_token'],
@@ -75,6 +84,9 @@ describe('decideRequest: what it must refuse', () => {
     // siblings of the allowed refused-score read are VOLATILE writers
     ['POST', '/rest/v1/rpc/recompute_entry_handler_junior_flags'],
     ['POST', '/rest/v1/rpc/report_refused_score'],
+    ['POST', '/rest/v1/rpc/grant_club_admin'],
+    ['POST', '/rest/v1/rpc/revoke_club_admin'],
+    ['POST', '/rest/v1/rpc/approve_club_membership_request'],
     ['POST', '/rest/v1/rpc/mark_refused_score_handled'],
     ['POST', '/rest/v1/rpc/upsert_ringside_session'],
     // auth calls that write or send email

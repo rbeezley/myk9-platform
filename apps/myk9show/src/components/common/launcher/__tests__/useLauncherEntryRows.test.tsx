@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLauncherRows } from '../useLauncherRows';
 
-const viewer = vi.hoisted(() => ({ canOperate: true }));
+const viewer = vi.hoisted(() => ({
+  canOperate: true,
+  scopeStatus: 'resolved' as 'resolved' | 'resolving' | 'unavailable',
+}));
 const read = vi.hoisted(() => ({ getEntriesForShow: vi.fn() }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -19,9 +22,9 @@ vi.mock('@/hooks/useAuthContext', () => ({
 
 vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({
-    status: 'resolved',
+    status: viewer.scopeStatus,
     canManage: true,
-    canOperate: viewer.canOperate,
+    canOperate: viewer.canOperate && viewer.scopeStatus === 'resolved',
     hasOperationalStaffRole: true,
     clubId: 'club-1',
   }),
@@ -54,6 +57,7 @@ const entry = (id: string, dog: string, armband: string | null, className: strin
 
 beforeEach(() => {
   viewer.canOperate = true;
+  viewer.scopeStatus = 'resolved';
   read.getEntriesForShow.mockReset();
   read.getEntriesForShow.mockResolvedValue({
     data: [
@@ -102,6 +106,45 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
   });
 
+  it('reports incomplete until the roster loads, so an empty list is never read as "no match"', async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    read.getEntriesForShow.mockReturnValue(new Promise(r => (resolve = r)));
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    await waitFor(() => expect(result.current.entriesStatus).toBe('incomplete'));
+    resolve({ data: [entry('e1', 'Willow', '200', 'Container Novice A')], error: null });
+    await waitFor(() => expect(result.current.entriesStatus).toBe('ready'));
+  });
+
+  it('reports an unreadable roster as incomplete, with the other results still listed', async () => {
+    read.getEntriesForShow.mockResolvedValue({ data: null, error: new Error('read failed') });
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    // The initial loading render is also 'incomplete': wait for the read to have failed first.
+    await waitFor(() => expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1'));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(result.current.entriesStatus).toBe('incomplete');
+    expect(result.current.results.flatMap(group => group.rows.map(row => row.label))).toContain(
+      'Willow'
+    );
+  });
+
+  it.each(['resolving', 'unavailable'] as const)(
+    'reports incomplete, and reads nothing, while show access is %s for staff',
+    async scopeStatus => {
+      viewer.scopeStatus = scopeStatus;
+      const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+        wrapper: wrapperAt('/shows/show-1'),
+      });
+      await waitFor(() => expect(result.current.entriesStatus).toBe('incomplete'));
+      expect(read.getEntriesForShow).not.toHaveBeenCalled();
+    }
+  );
+
   it('offers no entry results without staff access to the show, and never reads them', async () => {
     viewer.canOperate = false;
     const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
@@ -114,6 +157,17 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
         'Edit show',
       ])
     );
+    expect(read.getEntriesForShow).not.toHaveBeenCalled();
+    // Settled access that is not operational is "not applicable", never "could not be searched".
+    expect(result.current.entriesStatus).toBe('idle');
+  });
+
+  it('is idle with nothing typed, so the launcher reads no roster and shows no note', async () => {
+    const { result } = renderHook(() => useLauncherRows('', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    await waitFor(() => expect(result.current.groups.length).toBeGreaterThan(0));
+    expect(result.current.entriesStatus).toBe('idle');
     expect(read.getEntriesForShow).not.toHaveBeenCalled();
   });
 

@@ -60,9 +60,9 @@ const MIGRATION_PATTERN = /^supabase\/migrations\//;
  * already passes on the `adversarial` tier.
  */
 const AGENT_DOC_PATTERN =
-  /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
+  /^\.(claude|codex|agents)\/skills\/[^/]+\/(SKILL|references\/[^/]+)\.md$|^\.(claude|codex|agents)\/commands\/[^/]+\.md$|^docs\/agents\/rules-reference\.md$/;
 /** Scoped instruction files (a skill's own AGENTS.md or CLAUDE.md) are guardrails. */
-const INSTRUCTION_FILE_PATTERN = /(^|\/)(CLAUDE|AGENTS)\.md$/;
+const INSTRUCTION_FILE_PATTERN = /(^|\/)(CLAUDE|AGENTS)(\.override)?\.md$/;
 /** Real Playwright configs only: the repo root or an app root, never a nested look-alike. */
 const FALLBACK_PLAYWRIGHT_CONFIG_PATTERN = /^(apps\/[^/]+\/)?playwright[^/]*\.config\.ts$/;
 

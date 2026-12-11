@@ -63,7 +63,12 @@ const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const FINDINGS_COMMENT = /^(?:Codex|Claude|Agy) findings for ([0-9a-f]{7,40})\b/;
 const RANGE_HEAD = /reviewed [0-9a-f]{7,40}\.\.([0-9a-f]{7,40})\b/;
 
-export type Classified = { kind: 'findings' | 'clean'; reviewedHead: string | null };
+export type Classified = {
+  kind: 'findings' | 'clean';
+  reviewedHead: string | null;
+  /** True for a `Review gate:` line, which is evidence about one head only. */
+  gateLine?: boolean;
+};
 
 /**
  * What a PR comment says about the review, from a trusted author only (an outsider's comment on
@@ -84,6 +89,7 @@ export function classifyComment(body: string, authorAssociation: string): Classi
   return {
     kind: CLEAN_VERDICT.some(re => re.test(match[1]!)) ? 'clean' : 'findings',
     reviewedHead: RANGE_HEAD.exec(firstLine)?.[1] ?? null,
+    gateLine: true,
   };
 }
 
@@ -112,6 +118,17 @@ export function decide(o: Observation, t: Thresholds = DEFAULT_THRESHOLDS): Deci
   const latest = o.gateComments
     .map(c => ({ at: c.createdAt, c: classifyComment(c.body, c.authorAssociation) }))
     .filter(x => x.c !== null)
+    // A `Review gate:` line speaks for the head it names. One for an older head (a stale
+    // fallback clean or withdrawal) must not end the watch or stand in for a fix on the live head.
+    .filter(
+      x =>
+        !(
+          x.c?.gateLine &&
+          x.c.reviewedHead !== null &&
+          o.headSha !== null &&
+          !o.headSha.startsWith(x.c.reviewedHead)
+        )
+    )
     .sort((a, b) => b.at - a.at)[0];
   if (latest?.c?.kind === 'clean') return { kind: 'ok', reason: 'the latest review gate is clean' };
   // The clock starts at the findings (quiet 10 min after findings means act), or at the dispatch

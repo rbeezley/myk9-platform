@@ -43,6 +43,11 @@ export interface EntryManagementCockpitState {
    */
   entryIds: string[];
   registrationKey: string | null;
+  /**
+   * The one entry a link names (the launcher's entry result, MYK9-2941): its form is focused and
+   * that entry is marked. Only a link writes it; any filter or focus change drops it.
+   */
+  markedEntryId: string | null;
 }
 
 export interface CockpitNormalizationContext {
@@ -151,6 +156,23 @@ function getRegistrationKey(
   return candidate;
 }
 
+/**
+ * The entry a link marks. Kept as written until the roster has loaded; then only while it still
+ * belongs to the focused form, so a stale link or a focus moved by hand marks nothing.
+ */
+function getMarkedEntryId(
+  source: URLSearchParams,
+  registrationKey: string | null,
+  context: CockpitNormalizationContext
+): string | null {
+  const entryId = source.get('entry');
+  if (!entryId) return null;
+  if (!context.entryToRegistration) return entryId;
+  return registrationKey && context.entryToRegistration.get(entryId) === registrationKey
+    ? entryId
+    : null;
+}
+
 export function normalizeEntryManagementCockpitParams(
   source: URLSearchParams,
   context: CockpitNormalizationContext = {}
@@ -184,6 +206,8 @@ export function normalizeEntryManagementCockpitParams(
       : [];
   const entryIds = tab === 'registrations' ? parseListParam(source.get('dogs')) : [];
   const registrationKey = tab === 'registrations' ? getRegistrationKey(source, context) : null;
+  const markedEntryId =
+    tab === 'registrations' ? getMarkedEntryId(source, registrationKey, context) : null;
   const params = new URLSearchParams();
 
   if (tab === 'exceptions') {
@@ -200,6 +224,7 @@ export function normalizeEntryManagementCockpitParams(
     setListParam(params, 'class', classIds);
     setListParam(params, 'dogs', entryIds);
     if (registrationKey) params.set('registration', registrationKey);
+    if (markedEntryId) params.set('entry', markedEntryId);
   }
 
   return {
@@ -214,6 +239,7 @@ export function normalizeEntryManagementCockpitParams(
       classIds,
       entryIds,
       registrationKey,
+      markedEntryId,
     },
   };
 }
@@ -229,6 +255,7 @@ export function writeCockpitQueues(
   setListParam(next, 'queue', written);
   next.delete('dogs');
   next.delete('registration');
+  next.delete('entry');
   return next;
 }
 
@@ -238,6 +265,7 @@ export function writeCockpitSearch(source: URLSearchParams, search: string): URL
   else next.delete('search');
   next.delete('dogs');
   next.delete('registration');
+  next.delete('entry');
   return next;
 }
 
@@ -248,6 +276,7 @@ export function writeCockpitFocus(
   const next = new URLSearchParams(source);
   if (registrationKey) next.set('registration', registrationKey);
   else next.delete('registration');
+  next.delete('entry');
   return next;
 }
 
@@ -266,6 +295,7 @@ export function writeCockpitScope(
   setListParam(next, 'class', classIds);
   next.delete('dogs');
   next.delete('registration');
+  next.delete('entry');
   return next;
 }
 
@@ -289,6 +319,7 @@ export function writeCockpitTab(
   next.delete('class');
   next.delete('dogs');
   next.delete('registration');
+  next.delete('entry');
   return next;
 }
 

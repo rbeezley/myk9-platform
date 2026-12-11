@@ -102,7 +102,7 @@ describe('normalizeEntryManagementCockpitParams', () => {
     expect(normalized.params.toString()).toBe(expectedQuery);
   });
 
-  it('maps a valid legacy child Entry focus to its parent registration and rejects unknown focus', () => {
+  it('focuses the registration of a named entry, keeps that entry marked, and rejects unknown focus', () => {
     const entryToRegistration = new Map([['entry-1', 'registration-1']]);
     const validRegistrationKeys = new Set(['registration-1']);
 
@@ -111,13 +111,47 @@ describe('normalizeEntryManagementCockpitParams', () => {
         entryToRegistration,
         validRegistrationKeys,
       }).params.toString()
-    ).toBe('registration=registration-1');
+    ).toBe('registration=registration-1&entry=entry-1');
     expect(
       normalizeEntryManagementCockpitParams(params('registration=registration-other'), {
         entryToRegistration,
         validRegistrationKeys,
       }).params.toString()
     ).toBe('');
+  });
+
+  it('marks exactly the named entry only while it belongs to the open form (MYK9-2941)', () => {
+    const context = {
+      entryToRegistration: new Map([
+        ['entry-1', 'registration-1'],
+        ['entry-2', 'registration-2'],
+      ]),
+      validRegistrationKeys: new Set(['registration-1', 'registration-2']),
+    };
+    const marked = normalizeEntryManagementCockpitParams(params('entry=entry-2'), context);
+    expect(marked.state.markedEntryId).toBe('entry-2');
+    expect(marked.state.registrationKey).toBe('registration-2');
+    // Kept as written until the roster has loaded.
+    expect(normalizeEntryManagementCockpitParams(params('entry=entry-2')).state.markedEntryId).toBe(
+      'entry-2'
+    );
+    // Unknown entry, or a form focused by hand elsewhere: nothing is marked.
+    expect(
+      normalizeEntryManagementCockpitParams(params('entry=gone'), context).state.markedEntryId
+    ).toBeNull();
+    expect(
+      normalizeEntryManagementCockpitParams(
+        params('registration=registration-1&entry=entry-2'),
+        context
+      ).params.has('entry')
+    ).toBe(false);
+    // Any change of focus, filter or search drops it.
+    const raw = params('registration=registration-2&entry=entry-2');
+    expect(writeCockpitFocus(raw, 'registration-1').has('entry')).toBe(false);
+    expect(writeCockpitFocus(raw, null).has('entry')).toBe(false);
+    expect(writeCockpitSearch(raw, 'ann').has('entry')).toBe(false);
+    expect(writeCockpitScope(raw, [], ['c1']).has('entry')).toBe(false);
+    expect(writeCockpitQueues(raw, ['all']).has('entry')).toBe(false);
   });
 
   it('writes queue, search, and focus without disturbing supported scope', () => {

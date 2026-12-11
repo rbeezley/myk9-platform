@@ -60,8 +60,12 @@ vi.mock('./EntryFocusedRegistration', async () => {
       onStatusChange,
       onBulkStatusChange,
       onBack,
+      matchingEntryIds,
+      matchLabel,
     }: {
       registration: Pick<ShowRegistrationGroup, 'entries'>;
+      matchingEntryIds?: ReadonlySet<string>;
+      matchLabel?: string;
       onBack?: () => void;
       onBulkStatusChange: (entryIds: string[], status: EntryStatus) => void;
       onStatusChange: (
@@ -73,6 +77,9 @@ vi.mock('./EntryFocusedRegistration', async () => {
       const entry = registration.entries[0]!;
       return (
         <>
+          <p data-testid="marked-entries">
+            {[...(matchingEntryIds ?? [])].join(',')}|{matchLabel ?? ''}
+          </p>
           {onBack && (
             <button type="button" onClick={onBack}>
               Back to list
@@ -153,6 +160,7 @@ interface RenderCockpitOptions {
   trialId?: string | null;
   registrationKey?: string | null;
   dogs?: string[];
+  markedEntryId?: string;
   sendDecisionEmailsUnasked?: boolean;
   onBulkStatusChange?: BulkHandler;
 }
@@ -188,6 +196,7 @@ function Harness({
     classIds: options.classId ? [options.classId] : [],
     entryIds: options.dogs ?? [],
     registrationKey: options.registrationKey ?? null,
+    markedEntryId: options.markedEntryId ?? null,
   };
   const cockpit = useEntryManagementCockpit({ groups: registrationGroups, state });
 
@@ -321,6 +330,42 @@ describe('EntryManagementCockpit status seam', () => {
           screen.getByRole('button', { name: 'Open entry form for Rex' })
         )
       );
+    } finally {
+      window.innerWidth = previousWidth;
+    }
+  });
+
+  it('marks only the entry a launcher link names inside the open form (MYK9-2941)', async () => {
+    const previousWidth = window.innerWidth;
+    window.innerWidth = 1600;
+    try {
+      const onStatusChange = vi.fn<StatusChangeHandler>(async () => true);
+      const entries = [
+        makeEntry({ id: 'entry-1', dogName: 'Fido' }),
+        makeEntry({
+          id: 'entry-2',
+          dogId: 'dog-2',
+          dogName: 'Rex',
+          classes: [
+            { id: 'class-2', name: 'Advanced B', number: '202', fee: 25, status: 'entered' },
+          ],
+        }),
+      ];
+      const { rerender } = render(
+        <Harness
+          onStatusChange={onStatusChange}
+          options={{ entries, registrationKey: 'registration-1', markedEntryId: 'entry-2' }}
+        />
+      );
+      expect(screen.getByTestId('marked-entries')).toHaveTextContent('entry-2|Chosen class');
+
+      rerender(
+        <Harness
+          onStatusChange={onStatusChange}
+          options={{ entries, registrationKey: 'registration-1' }}
+        />
+      );
+      expect(screen.getByTestId('marked-entries')).toHaveTextContent(/^\|$/);
     } finally {
       window.innerWidth = previousWidth;
     }

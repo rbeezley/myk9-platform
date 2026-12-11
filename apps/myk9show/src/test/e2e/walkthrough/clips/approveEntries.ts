@@ -18,6 +18,12 @@ const WAITING_DOGS_RUN_IN_ARMBAND_ORDER = `SELECT coalesce(
   WHERE t.show_id = '${SHOW_ID}' AND c.name = 'Interior Advanced'
     AND e.check_in_status IS DISTINCT FROM 'checked-in' AND e.armband::text ~ '^[0-9]+$'`;
 
+const WAITING_DOG_COUNT = `SELECT count(*)
+  FROM public.entries e JOIN public.classes c ON c.id = e.class_id
+  JOIN public.trials t ON t.id = c.trial_id
+  WHERE t.show_id = '${SHOW_ID}' AND c.name = 'Interior Advanced'
+    AND e.check_in_status IS DISTINCT FROM 'checked-in' AND e.armband::text ~ '^[0-9]+$'`;
+
 /** Clip 2: accept a form's entries, record the desk payment, auto-sort a class's run order. */
 export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
   name: 'clip2-entries-run-order',
@@ -69,6 +75,11 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
     await c.caption('runOrder');
     await c.click(p.getByRole('tab', { name: /Show Desk/ }), 3000);
     await c.click(p.getByRole('button', { name: 'Interior Advanced', exact: true }), 2000);
+    if (c.mode === 'check') {
+      // The staged order must need a sort, or a sort that writes nothing would pass.
+      expect(Number(c.db.scalar(WAITING_DOG_COUNT))).toBeGreaterThanOrEqual(2);
+      expect(c.db.scalar(WAITING_DOGS_RUN_IN_ARMBAND_ORDER)).toBe('f');
+    }
     await c.caption('sortMenu');
     await c.click(p.locator('[aria-label^="Actions for Interior Advanced"]'), 900);
     const autoSort = p.getByRole('menuitem', { name: /Auto-sort run order/ });
@@ -80,8 +91,14 @@ export const approveEntriesClip: ClipDefinition<ApproveEntriesKey> = {
       .waitFor({ state: 'visible', timeout: 1500 })
       .catch(() => autoSort.press('ArrowRight'));
     await c.caption('sortChoice');
+    if (c.mode === 'check') {
+      // The recording draws Random: it must still be offered, and the staged order must need a sort.
+      await expect(p.getByRole('menuitem', { name: 'Random' })).toBeEnabled();
+    }
     await c.pause(2500);
-    await c.click(sort, 1500);
+    // A check clicks straight away: the recording's slow pointer can slip off a hover submenu.
+    if (c.mode === 'check') await sort.click();
+    else await c.click(sort, 1500);
     if (c.mode === 'check') {
       await expect
         .poll(() => c.db.scalar(WAITING_DOGS_RUN_IN_ARMBAND_ORDER), {

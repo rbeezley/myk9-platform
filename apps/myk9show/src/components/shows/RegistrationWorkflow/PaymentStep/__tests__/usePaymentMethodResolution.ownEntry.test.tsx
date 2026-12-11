@@ -25,11 +25,16 @@ vi.mock('@/features/payments/useClubStripeAccount', () => ({
 }));
 
 import { usePaymentMethodResolution } from '../usePaymentMethodResolution';
+import type { PaymentMethod } from '@/types/show-registration-types';
 
 const SHOW_ID = 'show-1';
 const CLUB_ID = 'club-1';
 
-function resolveFor(roles: UserRole[], staffWorkflow: boolean) {
+function resolveFor(
+  roles: UserRole[],
+  staffWorkflow: boolean,
+  paymentMethod: PaymentMethod | '' = 'credit_card'
+) {
   mocks.useAuthContext.mockReturnValue({
     hasRole: (role: UserRole) => roles.includes(role),
     userWithRoles: {
@@ -42,7 +47,7 @@ function resolveFor(roles: UserRole[], staffWorkflow: boolean) {
     isSiteAdmin: roles.includes(UserRole.SITE_ADMIN),
   });
   mocks.useShowStore.mockReturnValue({ shows: [{ id: SHOW_ID, clubId: CLUB_ID }] });
-  return renderHook(() => usePaymentMethodResolution(SHOW_ID, 'credit_card', { staffWorkflow }))
+  return renderHook(() => usePaymentMethodResolution(SHOW_ID, paymentMethod, { staffWorkflow }))
     .result.current;
 }
 
@@ -84,4 +89,13 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(staff.canUseDeskPaymentActions).toBe(true);
     expect(staff.canRecordDeskPayment).toBe(true);
   });
+
+  // Codex round 3: an older draft can restore a desk method; on her own entry it is not in force.
+  it.each(['waived', 'secretary_paid', 'group_payment', 'form_money'] as const)(
+    'clears a restored %s on her own entry, so Next asks for a payment choice',
+    method => {
+      expect(resolveFor([UserRole.SECRETARY], false, method).effectivePaymentMethod).toBe('');
+      expect(resolveFor([UserRole.SECRETARY], true, method).effectivePaymentMethod).toBe(method);
+    }
+  );
 });

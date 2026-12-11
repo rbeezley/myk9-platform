@@ -275,6 +275,25 @@ describe('submitPaymentStep', () => {
     );
   });
 
+  // MYK9-2930: a desk method restored from an older draft never submits from the exhibitor page.
+  it.each(['waived', 'secretary_paid', 'group_payment', 'form_money'] as const)(
+    'refuses %s from the exhibitor page before writing anything',
+    async method => {
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'exhibitor',
+        paymentMethod: method,
+      });
+
+      await submitPaymentStep(ctx);
+
+      expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+      expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
+      expect(notificationErrorMock).toHaveBeenCalledWith(
+        'Choose how you will pay for this entry, then submit again.'
+      );
+    }
+  );
+
   it('blocks non-late submissions after entries close before writing entries', async () => {
     const { ctx } = makeContextAndOrder({
       showFeeInfo: {

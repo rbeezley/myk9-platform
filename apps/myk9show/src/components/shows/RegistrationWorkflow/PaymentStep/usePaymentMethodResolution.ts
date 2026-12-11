@@ -24,6 +24,7 @@ import type { PaymentMethod } from '@/types/show-registration-types';
 import {
   getEffectivePaymentMethod,
   NO_ENTRY_FEE_MESSAGE,
+  STAFF_ONLY_PAYMENT_METHODS,
   withOfferedAlternatives,
   type AcceptedPaymentMethods,
 } from './utils';
@@ -117,9 +118,17 @@ export function usePaymentMethodResolution(
     cash: show?.acceptCashPayments ?? true,
   };
 
+  // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
+  // page. The effective method is cleared, PaymentStep writes that back, and Next asks for an
+  // exhibitor payment choice (Codex, PR 5111 round 3).
+  const offeredMethod =
+    !staffWorkflow && paymentMethod && STAFF_ONLY_PAYMENT_METHODS.has(paymentMethod)
+      ? ''
+      : paymentMethod;
+
   return {
     effectivePaymentMethod: getEffectivePaymentMethod({
-      paymentMethod,
+      paymentMethod: offeredMethod,
       acceptedMethods,
       cardCheckoutAvailable,
     }),

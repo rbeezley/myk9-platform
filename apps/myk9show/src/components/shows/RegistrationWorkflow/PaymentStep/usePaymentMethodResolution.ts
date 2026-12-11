@@ -98,7 +98,7 @@ export const STAFF_CARD_OFFLINE_REASON =
 export const STAFF_CARD_FORM_HOLDS_MONEY_REASON =
   'This entry form already holds money. Save the entry as not paid yet, then take anything still owed from the entry form.';
 export const STAFF_CARD_NOT_PERMITTED_REASON =
-  "Only the show's secretary or club admin can take a card for someone else's entry.";
+  "Only the show's secretary can take a card for someone else's entry.";
 
 export function usePaymentMethodResolution(
   showId: string | undefined,
@@ -132,8 +132,12 @@ export function usePaymentMethodResolution(
     cash: show?.acceptCashPayments ?? true,
   };
 
+  // MYK9-2931 (agy, PR 5115): the card page opens only after the form's balance is read
+  // (`desk_form_due_cents`), which only someone who may record money on this show can read
+  // (`can_record_show_payment`). A club admin without the secretary role cannot, so card is
+  // not offered to them rather than saving an entry whose card page then never opens.
   const staffCardAvailable =
-    staffWorkflow && cardCheckoutAvailable && canUseDeskPaymentActions && !offlineFirst;
+    staffWorkflow && cardCheckoutAvailable && canRecordDeskPayment && !offlineFirst;
 
   // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
   // page. The effective method is cleared, PaymentStep writes that back, and Next asks for an
@@ -193,7 +197,7 @@ export function usePaymentMethodResolution(
         ? STAFF_CARD_OFFLINE_REASON
         : !cardCheckoutAvailable
           ? cardCheckoutUnavailableReason
-          : !canUseDeskPaymentActions
+          : !canRecordDeskPayment
             ? STAFF_CARD_NOT_PERMITTED_REASON
             : undefined,
   };

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CreditCard } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,16 @@ export function StaffCardPaymentPanel({ showId, entryIds }: StaffCardPaymentPane
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlightRef = useRef(false);
+
+  // Back from Stripe can restore this page from the back-forward cache mid-"Opening"; release
+  // the button so she can open the page again (as useReleaseSubmitOnPageRestore does for Pay).
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpening(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   const openCardPage = async () => {
     if (inFlightRef.current || entryIds.length === 0) return;

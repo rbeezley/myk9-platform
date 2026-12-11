@@ -424,6 +424,10 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     await ctx.cart.clearCart();
     ctx.triggerSync();
+    // The entry is filed: the receipt is the step to come back to, including by the browser's
+    // Back from Stripe's page (agy, PR 5115), where the card panel opens the page again.
+    ctx.markStepComplete(ctx.currentStep);
+    ctx.setCurrentStep(prev => prev + 1);
     if (staffCard && ctx.ownerResolution.ok) {
       const ownerId = ctx.ownerResolution.ownerId;
       const handoff = await handOffStaffCard({
@@ -442,8 +446,6 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       if (handoff.kind === 'notOpened') ctx.setDeskFormOutcome?.(handoff.outcome);
       if (handoff.kind === 'failed') notifications.error(handoff.message);
     }
-    ctx.markStepComplete(ctx.currentStep);
-    ctx.setCurrentStep(prev => prev + 1);
     return false;
   } catch (error) {
     // Roll back local registration status so retry starts from correct state

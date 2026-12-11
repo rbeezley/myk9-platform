@@ -150,4 +150,16 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(ready.accountCheckPending).toBe(false);
     expect(ready.effectivePaymentMethod).toBe('credit_card');
   });
+
+  // agy PR 5115: the card page opens only after the form's balance is read, which needs the right
+  // to record money on this show (a secretary of its club or a site admin); a club admin alone
+  // is not offered card rather than saving an entry whose card page never opens.
+  it('does not offer a staff card to a club admin without the secretary role', () => {
+    const admin = resolveFor([UserRole.CLUB_ADMIN], true);
+    expect(admin.canUseDeskPaymentActions).toBe(true);
+    expect(admin.staffCardAvailable).toBe(false);
+    expect(admin.effectivePaymentMethod).toBe('');
+    expect(admin.staffCardUnavailableReason).toBe(STAFF_CARD_NOT_PERMITTED_REASON);
+    expect(resolveFor([UserRole.SITE_ADMIN], true).staffCardAvailable).toBe(true);
+  });
 });

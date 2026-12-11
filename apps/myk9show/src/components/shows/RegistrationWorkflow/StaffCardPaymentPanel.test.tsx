@@ -4,7 +4,7 @@
  * the entries that submission created.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { act, render, screen } from '@/test/utils/testUtils';
 
 const requestEntryPaymentLink = vi.hoisted(() => vi.fn());
 vi.mock('@/components/entries/management/requestEntryPaymentLink', () => ({
@@ -64,6 +64,25 @@ describe('StaffCardPaymentPanel', () => {
 
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('No link was made.');
+    expect(screen.getByRole('button', { name: /open the card page/i })).toBeEnabled();
+  });
+
+  it('releases the button when Back from Stripe restores the page', async () => {
+    requestEntryPaymentLink.mockResolvedValue({
+      ok: true,
+      url: 'https://checkout.stripe.com/c/pay/cs_test_1',
+      subtotalCents: 0,
+      platformFeeCents: 0,
+      totalCents: 0,
+    });
+    const { user } = render(<StaffCardPaymentPanel showId="show-1" entryIds={['e-1']} />);
+    await user.click(screen.getByRole('button', { name: /open the card page/i }));
+    expect(screen.getByRole('button', { name: /opening the card page/i })).toBeDisabled();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+
     expect(screen.getByRole('button', { name: /open the card page/i })).toBeEnabled();
   });
 });

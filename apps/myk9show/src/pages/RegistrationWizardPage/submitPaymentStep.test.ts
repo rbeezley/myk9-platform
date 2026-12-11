@@ -309,7 +309,7 @@ describe('submitPaymentStep', () => {
       });
     });
 
-    it('leaves for Stripe from the save press, holding the latch and sending no receipt', async () => {
+    it('leaves for Stripe from the save press, on the receipt step, holding the latch and sending no email', async () => {
       handOffStaffCardMock.mockResolvedValue({ kind: 'redirecting' });
       const { ctx } = makeContextAndOrder({
         currentWorkflowMode: 'secretary_new',
@@ -326,7 +326,9 @@ describe('submitPaymentStep', () => {
         })
       );
       expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalled();
-      expect(ctx.markStepComplete).not.toHaveBeenCalled();
+      // agy PR 5115: Back from Stripe lands on the receipt (its card panel), not the filed step.
+      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+      expect(ctx.setCurrentStep).toHaveBeenCalled();
       expect(ctx.setIsSubmitting).not.toHaveBeenCalledWith(false);
       expect(sendSubmittedEntryEmailMock).not.toHaveBeenCalled();
     });

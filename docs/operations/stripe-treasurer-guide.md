@@ -135,14 +135,14 @@ How many screens you see depends on your answer in Step 2. Both paths end on the
    - **Product description** is filled in: "Dog club that holds scent work trials. Entry fees are
      collected through myK9Show." You can leave it as it is. Stripe does not ask for a website.
 
-   ![Stripe's business details screen, with the legal name and description filled in and the EIN and address empty](images/stripe-treasurer/step3-business-details.jpg)
+   ![Stripe's business details screen, with the legal name and description filled in and the EIN and address empty](../screenshots/stripe-treasurer/step3-business-details.jpg)
 
 3. **Verify your personal details.** Stripe calls you the "representative". Enter your legal name
    as on your driver's license, your job title (**Treasurer**, or your actual office), your date of
    birth, your home address, your phone number, and the last four digits of your Social Security
    number. Your email is filled in from your myK9Show account.
 
-   ![Stripe's personal details screen with the representative's name, email, job title and date of birth](images/stripe-treasurer/step3-personal-details-with-ein.jpg)
+   ![Stripe's personal details screen with the representative's name, email, job title and date of birth](../screenshots/stripe-treasurer/step3-personal-details-with-ein.jpg)
 
 4. **Where the money should go** (see below).
 
@@ -154,13 +154,13 @@ about the business at all.
 1. **Your mobile number**, then the six-digit code (two screens).
 2. **Verify your personal details.** The same questions as above, without the job title.
 
-   ![Stripe's personal details screen for an account without an EIN](images/stripe-treasurer/step3-personal-details-no-ein.jpg)
+   ![Stripe's personal details screen for an account without an EIN](../screenshots/stripe-treasurer/step3-personal-details-no-ein.jpg)
 
 3. **Where the money should go** (see below).
 
 **Where the money should go.** Stripe lists banks you can sign in to.
 
-![Stripe's list of banks to connect, with a link to enter account numbers instead](images/stripe-treasurer/step3-payout-account.jpg)
+![Stripe's list of banks to connect, with a link to enter account numbers instead](../screenshots/stripe-treasurer/step3-payout-account.jpg)
 
 - You can connect by signing in to your bank, or choose the option to enter the account numbers
   yourself, which is simpler with a check in front of you.
@@ -170,7 +170,7 @@ about the business at all.
 - Stripe may then offer to save the account with Link, its one-click sign-in service. You do not
   need it. Choose **Finish without saving**.
 
-![Stripe's screen for entering a routing number and account number](images/stripe-treasurer/step3-bank-details.jpg)
+![Stripe's screen for entering a routing number and account number](../screenshots/stripe-treasurer/step3-bank-details.jpg)
 
 **Review.** Stripe shows everything you entered, with an **Edit** button on each section. Read the
 club's name, EIN and bank account numbers once more, then choose **Agree and submit**. If Stripe

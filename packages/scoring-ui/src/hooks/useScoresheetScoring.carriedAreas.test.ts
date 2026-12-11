@@ -103,7 +103,18 @@ describe('useScoresheetScoring: a saved run with more areas than the sheet now h
       rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 120, 90] }),
       existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '1:50.00'] }),
     });
+    // Editing a time on a Qualified run makes the server check the retired area against its limit.
+    act(() => result.current.handleAreaUpdate(0, 'time', '0:50.00'));
     expect(result.current.carriedAreas).toEqual([{ areaName: 'Area 2', time: '1:50.00' }]);
+  });
+
+  it("drops it when the area's own stored limit is lower than the time", () => {
+    const { result } = setup({
+      rules: rulesFor({ maxTimeSeconds: 120, storedAreaMaxTimeSeconds: [120, 90, 120] }),
+      existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '1:50.00'] }),
+    });
+    act(() => result.current.handleAreaUpdate(0, 'time', '0:50.00'));
+    expect(result.current.carriedAreas).toEqual([]);
   });
 
   it('carries nothing on a fresh score', () => {

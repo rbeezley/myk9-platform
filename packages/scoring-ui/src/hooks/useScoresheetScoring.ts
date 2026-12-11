@@ -263,9 +263,15 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
   }, [areas]);
 
   // Positions line up with the stored columns: index >= areas.length is a carried time.
+  // A carried time must also fit the limit the server holds that area to, or the save would be
+  // refused for it; one that does not fit is dropped, as before (MYK9-2927).
   const carriedTimes = useMemo(
-    () => (existingScore?.areaTimes ?? []).slice(areas.length),
-    [existingScore, areas.length]
+    () =>
+      (existingScore?.areaTimes ?? []).slice(areas.length).map((time, i) => {
+        const limit = rules.storedAreaMaxTimeSeconds?.[areas.length + i] ?? rules.maxTimeSeconds;
+        return time && (limit <= 0 || secondsOf(time) <= limit) ? time : '';
+      }),
+    [existingScore, areas.length, rules.storedAreaMaxTimeSeconds, rules.maxTimeSeconds]
   );
   const carriedAreas = useMemo(
     () =>

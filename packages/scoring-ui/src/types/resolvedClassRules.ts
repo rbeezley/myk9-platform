@@ -17,6 +17,12 @@ export interface ResolvedClassRules {
    */
   areaMaxTimeSeconds?: number[] | undefined;
   /**
+   * The class's limit for areas 1 to 3 as the server reads them (an area with none of its own uses
+   * area 1's; 0 is no limit), whether or not the class still has that area. A saved time in a
+   * retired area is carried through a correction only while it fits here (MYK9-2927).
+   */
+  storedAreaMaxTimeSeconds?: number[] | undefined;
+  /**
    * Whether the timer gives the 30-second warning, from the class's rule
    * (MYK9-1102). Absent, the stopwatch falls back to "not for Master".
    */

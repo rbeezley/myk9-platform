@@ -58,13 +58,34 @@ describe('useScoresheetScoring: a saved run with more areas than the sheet now h
 
   it('lists the carried area for the read-back and does not check it against the limit', () => {
     const { result } = setup({
-      existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '9:59.00'] }),
+      existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '2:50.00'] }),
       qualifiedRules: {},
     });
-    expect(result.current.carriedAreas).toEqual([{ areaName: 'Area 2', time: '9:59.00' }]);
+    expect(result.current.carriedAreas).toEqual([{ areaName: 'Area 2', time: '2:50.00' }]);
     act(() => result.current.setQualifying('Q'));
     expect(result.current.qualifiedTimeProblems).toEqual([null]);
     expect(result.current.validate().valid).toBe(true);
+  });
+
+  it('drops a retired-area time that no longer fits the limit, so the save is not refused for it', () => {
+    const { result } = setup({
+      rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 90, 90] }),
+      existingScore: savedScore({
+        searchTime: '2:35.00',
+        areaTimes: ['0:45.00', '1:50.00'],
+        areas: { 'area 1': '0:45.00 NOT FOUND INCORRECT', 'area 2': '1:50.00 NOT FOUND INCORRECT' },
+      }),
+    });
+    expect(result.current.carriedAreas).toEqual([]);
+    expect(result.current.buildScoreData().areaTimes).toEqual(['0:45.00', '']);
+  });
+
+  it("carries a retired-area time that fits that area's own stored limit", () => {
+    const { result } = setup({
+      rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 120, 90] }),
+      existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '1:50.00'] }),
+    });
+    expect(result.current.carriedAreas).toEqual([{ areaName: 'Area 2', time: '1:50.00' }]);
   });
 
   it('carries nothing on a fresh score', () => {

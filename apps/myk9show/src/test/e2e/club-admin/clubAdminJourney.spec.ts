@@ -117,7 +117,12 @@ test.describe('Club-admin responsive Members', () => {
       );
       const table = page.getByRole('table');
       await expect(table.getByRole('row')).toHaveCount(6);
-      await expect(table.getByText('Show secretary', { exact: true })).toBeVisible();
+      await expect(
+        table
+          .getByRole('row')
+          .filter({ hasText: 'Jordan Ellis' })
+          .getByText('Show secretary', { exact: true })
+      ).toBeVisible();
       await expectNoHorizontalOverflow(page);
 
       // Horizontal table scrolling is allowed, but it must not pan the page.

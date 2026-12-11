@@ -29,6 +29,7 @@ const EXTRA_SENSITIVE_PATTERNS: readonly RegExp[] = [
   /stripe|payment|refund|checkout|billing|invoice|payout|ledger|fee|promo|discount|price|money/,
   /rls|auth|security|rbac|permission|passcode|secret|credential|\.env/,
   /ringside|check-?in|scor|show-?day|at-?show/,
+  /delete|remove|admin|desk|entr(y|ies)|user|account|role|withdraw|waitlist|armband|result|dog|person|exhibitor|judge|secretary/, // destructive or show-day data surfaces
 ];
 
 /**

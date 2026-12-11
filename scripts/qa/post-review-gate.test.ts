@@ -486,6 +486,25 @@ describe('post-review-gate.sh', () => {
       expect(owner.code).toBe(0);
     });
 
+    it('refuses a multiline owner verdict and posts nothing', () => {
+      const gh = stubGh();
+      const r = run(
+        [
+          '42',
+          'owner',
+          '0a2020c7a',
+          '5af9af158',
+          'override, floor was independent\nextra',
+          '/dev/null',
+        ],
+        gh.bin,
+        OWNER_ENV
+      );
+      expect(r.code).toBe(2);
+      expect(r.out).toContain('single line');
+      expect(() => readFileSync(gh.calls, 'utf8')).toThrow();
+    });
+
     it('refuses without OVERRIDE_REASON and posts nothing', () => {
       const gh = stubGh();
       const r = run(

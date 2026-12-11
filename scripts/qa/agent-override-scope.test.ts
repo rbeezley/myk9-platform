@@ -29,6 +29,8 @@ describe('agentOverrideRefusal', () => {
     'apps/myk9show/src/hooks/useClassEntryFee.ts',
     'supabase/functions/validate-passcode/index.ts',
     'package.json',
+    'apps/myk9show/src/components/admin/AdminDeleteUserDialog.tsx',
+    'apps/myk9show/src/components/entries/DeskPullActions.tsx',
     'apps/myk9show/src/features/financial/financialReconciliation.ts',
     'apps/myk9show/src/routes/anonymousAccessBoundary.ts',
     'scripts/cloud/review-publication.ts',

@@ -208,6 +208,13 @@ fi
 # is refused. Checked before the verdict/log work below so a caller who
 # forgot the env vars gets a fast, cheap failure.
 if [ "$REVIEWER" = "owner" ]; then
+  # One-line verdicts only: the gate reads the first line of the posted comment,
+  # so a multiline verdict could pass the withdrawal/scope checks here and be
+  # read as a clean override there.
+  if has_any_terminator "$VERDICT"; then
+    echo "post-review-gate: the owner verdict must be a single line (no line-terminator characters); nothing posted" >&2
+    exit 2
+  fi
   [ -n "${OVERRIDE_REASON:-}" ] || { echo "post-review-gate: owner tier needs OVERRIDE_REASON=\"<harness> unavailable — <detail>\" or \"convergence stop — <detail>\"" >&2; exit 2; }
   [ -n "${DEFERRED_REVIEW:-}" ] || { echo "post-review-gate: owner tier needs DEFERRED_REVIEW=<ISSUE-ID>" >&2; exit 2; }
   # Reject any LINE-TERMINATOR character BEFORE the shape probe below. The

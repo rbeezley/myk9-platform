@@ -70,6 +70,12 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(resolution.effectivePaymentMethod).not.toBe('credit_card');
   });
 
+  it('does not offer the desk junior-fee override on her own entry', () => {
+    expect(resolveFor([UserRole.SECRETARY], false).canChargeJuniorFee).toBe(false);
+    expect(resolveFor([UserRole.SITE_ADMIN], false).canChargeJuniorFee).toBe(false);
+    expect(resolveFor([UserRole.SECRETARY], true).canChargeJuniorFee).toBe(true);
+  });
+
   it('keeps the secretary’s desk choices on her own entry', () => {
     const resolution = resolveFor([UserRole.SECRETARY], false);
     expect(resolution.canUseDeskPaymentActions).toBe(true);

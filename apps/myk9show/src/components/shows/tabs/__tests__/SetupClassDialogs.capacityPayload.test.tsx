@@ -26,6 +26,11 @@ vi.mock('@/services/replication', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/replication')>()),
   replicatedClassesTable: { sync: vi.fn().mockResolvedValue(undefined) },
 }));
+// saveClass refreshes the class scopes after the write. That module imports the replicated table
+// directly, so the replication mock above never reached it and every save ran a real sync.
+vi.mock('@/services/replication/refreshClassScopes', () => ({
+  refreshClassScopes: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/store/showStore', () => ({ useShowStore: () => showState }));
 vi.mock('@/store/userStore', () => ({ useUserStore: () => ({ people: [] }) }));
 

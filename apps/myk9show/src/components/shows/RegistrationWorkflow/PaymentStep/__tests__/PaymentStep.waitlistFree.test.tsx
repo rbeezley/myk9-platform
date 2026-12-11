@@ -57,7 +57,9 @@ vi.mock('@/hooks/queries/useOrganizationAgreement', () => ({
 }));
 
 function PaymentStepHarness(props: Omit<PaymentStepProps, 'paymentResolution'>) {
-  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod);
+  const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod, {
+    staffWorkflow: props.staffWorkflow ?? false,
+  });
   return <PaymentStep {...props} paymentResolution={paymentResolution} />;
 }
 

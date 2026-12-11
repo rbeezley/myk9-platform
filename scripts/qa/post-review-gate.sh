@@ -65,6 +65,11 @@
 # unchanged, and every other tier ignores the variable: the line is a claim
 # that a finished codex review read the range, nothing else may make it.
 #
+# An agent caller (CLAUDECODE etc. in the environment) is further limited to a
+# `convergence stop — ` reason on a PR with no money/migration/security/ringside/
+# review-tooling paths (agent-override-scope.ts); MYK9_OWNER_OVERRIDE_UNSCOPED=1
+# lifts that and is for the owner alone. A withdrawal and a dry run are never scoped.
+#
 # POST_REVIEW_GATE_DRY_RUN=1 validates the reviewer token, the owner-tier env
 # vars and the verdict-vs-tier grammar, then exits 0 WITHOUT touching the log
 # or calling gh — so a contract test can probe reviewer/tier validation
@@ -203,6 +208,13 @@ fi
 # is refused. Checked before the verdict/log work below so a caller who
 # forgot the env vars gets a fast, cheap failure.
 if [ "$REVIEWER" = "owner" ]; then
+  # One-line verdicts only: the gate reads the first line of the posted comment,
+  # so a multiline verdict could pass the withdrawal/scope checks here and be
+  # read as a clean override there.
+  if has_any_terminator "$VERDICT"; then
+    echo "post-review-gate: the owner verdict must be a single line (no line-terminator characters); nothing posted" >&2
+    exit 2
+  fi
   [ -n "${OVERRIDE_REASON:-}" ] || { echo "post-review-gate: owner tier needs OVERRIDE_REASON=\"<harness> unavailable — <detail>\" or \"convergence stop — <detail>\"" >&2; exit 2; }
   [ -n "${DEFERRED_REVIEW:-}" ] || { echo "post-review-gate: owner tier needs DEFERRED_REVIEW=<ISSUE-ID>" >&2; exit 2; }
   # Reject any LINE-TERMINATOR character BEFORE the shape probe below. The
@@ -254,6 +266,27 @@ if [ "$REVIEWER" = "owner" ]; then
   # it does not fire, and the gate re-checks it against the PR's real file list
   # either way, so the record can never go green on a misstated floor.
   OWNER_DIFF="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null || true)"
+  # Agent callers (Claude Code / Codex shells) may override only a convergence
+  # stop on an everyday PR (Richard, 2026-12-10). Anything else needs the owner
+  # typing it himself, so he sets MYK9_OWNER_OVERRIDE_UNSCOPED=1; an agent never does.
+  # If the PR's file list cannot be read the scope cannot be checked, so an agent is refused.
+  if [ "$WITHDRAW" != 1 ] && [ "${POST_REVIEW_GATE_DRY_RUN:-}" != "1" ] \
+    && { [ -n "${CLAUDECODE:-}" ] || [ -n "${CLAUDE_CODE_ENTRYPOINT:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_CI:-}" ]; } \
+    && [ "${MYK9_OWNER_OVERRIDE_UNSCOPED:-}" != "1" ]; then
+    # Scope is judged on the PR's own file list (GitHub), which carries both
+    # sides of a rename and the real base, plus the local diff as a second view.
+    # A failed or partial listing (pagination dying midway) counts as unreadable.
+    PR_FILES="$("$GH" api --paginate "repos/{owner}/{repo}/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null)" || PR_FILES=""
+    SCOPE_FILES="$(printf '%s\n%s\n' "$PR_FILES" "$(git diff --name-status -M "$BASE...$HEAD" 2>/dev/null | cut -f2- | tr '\t' '\n')" | sed '/^$/d' | sort -u)"
+    if [ -z "$PR_FILES" ]; then
+      echo "post-review-gate: agent override refused: could not read the PR's file list to check its scope; nothing posted" >&2
+      exit 2
+    fi
+    if ! printf '%s\n' "$SCOPE_FILES" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/agent-override-scope.ts" "$OVERRIDE_REASON"; then
+      echo "post-review-gate: agent override refused (see above); the owner must type it himself; nothing posted" >&2
+      exit 2
+    fi
+  fi
   if [ -n "$OWNER_DIFF" ]; then
     CLAIMED_FLOOR="$(printf '%s' "$VERDICT" | tr '[:upper:]' '[:lower:]' | sed -n 's/^override, floor was \([a-z][a-z]*\)\.\{0,1\}$/\1/p')"
     REAL_FLOOR="$(printf '%s\n' "$OWNER_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --base "$BASE" --head "$HEAD")"

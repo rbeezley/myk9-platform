@@ -23,6 +23,7 @@ import {
 import { maxTimeForArea } from '../utils/buildResolvedClassRules';
 import type { AreaScore, ScoreData, ExtendedResult, ResolvedClassRules } from '../types';
 import { clearRunTimers } from '../utils/runTimerStorage';
+import { carriedAreaTimes, secondsOf } from '../utils/carriedAreaTimes';
 
 export interface ScoresheetScoringConfig {
   rules: ResolvedClassRules;
@@ -123,11 +124,6 @@ export interface ScoresheetScoringReturn {
 
 /** The entries table stores area1..area5 times (area 5 since MYK9-2068). */
 const STORED_AREA_COLUMNS = 5;
-
-function secondsOf(time: string | undefined): number {
-  const parsed = time ? parseDuration(time, 'search') : null;
-  return parsed?.ok ? parsed.seconds : 0;
-}
 
 /**
  * Only five area times are stored, so a reopened sheet with more areas cannot rebuild
@@ -262,16 +258,9 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     return formatSecondsAsMSSCC(totalSeconds);
   }, [areas]);
 
-  // Positions line up with the stored columns: index >= areas.length is a carried time.
-  // A carried time must also fit the limit the server holds that area to, or the save would be
-  // refused for it; one that does not fit is dropped, as before (MYK9-2927).
   const carriedTimes = useMemo(
-    () =>
-      (existingScore?.areaTimes ?? []).slice(areas.length).map((time, i) => {
-        const limit = rules.storedAreaMaxTimeSeconds?.[areas.length + i] ?? rules.maxTimeSeconds;
-        return time && (limit <= 0 || secondsOf(time) <= limit) ? time : '';
-      }),
-    [existingScore, areas.length, rules.storedAreaMaxTimeSeconds, rules.maxTimeSeconds]
+    () => carriedAreaTimes(existingScore, areas, qualifying, rules),
+    [existingScore, areas, qualifying, rules]
   );
   const carriedAreas = useMemo(
     () =>

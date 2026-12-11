@@ -67,17 +67,35 @@ describe('useScoresheetScoring: a saved run with more areas than the sheet now h
     expect(result.current.validate().valid).toBe(true);
   });
 
-  it('drops a retired-area time that no longer fits the limit, so the save is not refused for it', () => {
-    const { result } = setup({
-      rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 90, 90] }),
-      existingScore: savedScore({
-        searchTime: '2:35.00',
-        areaTimes: ['0:45.00', '1:50.00'],
-        areas: { 'area 1': '0:45.00 NOT FOUND INCORRECT', 'area 2': '1:50.00 NOT FOUND INCORRECT' },
-      }),
-    });
+  const overLimit = (resultText = 'Q') => ({
+    rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 90, 90] }),
+    existingScore: savedScore({
+      resultText,
+      searchTime: '2:35.00',
+      areaTimes: ['0:45.00', '1:50.00'],
+      areas: { 'area 1': '0:45.00 NOT FOUND INCORRECT', 'area 2': '1:50.00 NOT FOUND INCORRECT' },
+    }),
+  });
+
+  it('keeps an over-limit retired time on a fault-only correction of a Qualified run', () => {
+    const { result } = setup(overLimit());
+    act(() => result.current.setFaultCount(1));
+    const data = result.current.buildScoreData();
+    expect(data.areaTimes).toEqual(['0:45.00', '1:50.00']);
+    expect(data.searchTime).toBe('2:35.00');
+  });
+
+  it('keeps an over-limit retired time when the result is not Qualified', () => {
+    const { result } = setup(overLimit('NQ'));
+    act(() => result.current.handleAreaUpdate(0, 'time', '0:50.00'));
+    expect(result.current.buildScoreData().areaTimes).toEqual(['0:50.00', '1:50.00']);
+  });
+
+  it('drops an over-limit retired time when a Qualified correction changes a time', () => {
+    const { result } = setup(overLimit());
+    act(() => result.current.handleAreaUpdate(0, 'time', '0:50.00'));
     expect(result.current.carriedAreas).toEqual([]);
-    expect(result.current.buildScoreData().areaTimes).toEqual(['0:45.00', '']);
+    expect(result.current.buildScoreData().areaTimes).toEqual(['0:50.00', '']);
   });
 
   it("carries a retired-area time that fits that area's own stored limit", () => {

@@ -55,6 +55,19 @@ VALUES
 UPDATE public.shows SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000295322';
 UPDATE public.people SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000295334';
 
+INSERT INTO public.trials (id, show_id, name, date)
+VALUES ('00000000-0000-0000-0000-000000295324', '00000000-0000-0000-0000-000000295323', 'MYK9-2953 Trial', current_date);
+
+INSERT INTO public.classes (id, trial_id, name, status, deleted_at)
+VALUES
+  ('00000000-0000-0000-0000-000000295325', '00000000-0000-0000-0000-000000295324', 'MYK9-2953 Live Class', 'in_progress', NULL),
+  ('00000000-0000-0000-0000-000000295326', '00000000-0000-0000-0000-000000295324', 'MYK9-2953 Deleted Class', 'in_progress', now());
+
+INSERT INTO public.dogs (id, call_name, breed, owner_id, deleted_at)
+VALUES
+  ('00000000-0000-0000-0000-000000295327', 'MYK9-2953 Live Dog', 'Beagle', '00000000-0000-0000-0000-000000295331', NULL),
+  ('00000000-0000-0000-0000-000000295328', 'MYK9-2953 Deleted Dog', 'Beagle', '00000000-0000-0000-0000-000000295331', now());
+
 INSERT INTO public.operator_alerts (id, source, severity, title)
 VALUES ('00000000-0000-0000-0000-000000295351', 'myk9-2953-test', 'warn', 'MYK9-2953 alert');
 
@@ -70,6 +83,18 @@ DECLARE
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', '', true);
   PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'anon')::text, true);
+
+  -- Catalog check first: an in-body 42501 raise must not pass for a missing grant.
+  IF has_function_privilege('anon', 'public.resolve_operator_alert(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.run_system_health_check_now()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.get_deleted_classes()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.get_deleted_dogs()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.get_deleted_shows()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.get_deleted_people()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.list_cron_vault_secret_refs()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.audit_cron_vault_secrets()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL anon holds EXECUTE on an admin-only function';
+  END IF;
 
   FOREACH v_call IN ARRAY ARRAY[
     'SELECT * FROM public.get_deleted_shows()',
@@ -87,10 +112,10 @@ BEGIN
     BEGIN
       EXECUTE v_call;
     EXCEPTION WHEN insufficient_privilege THEN
-      v_denied := true;
+      v_denied := SQLERRM LIKE 'permission denied%';
     END;
     IF NOT v_denied THEN
-      RAISE EXCEPTION 'FAIL anon was not refused: %', v_call;
+      RAISE EXCEPTION 'FAIL anon was not refused at the privilege layer: %', v_call;
     END IF;
   END LOOP;
 END $$;
@@ -140,10 +165,12 @@ BEGIN
       BEGIN
         EXECUTE v_call;
       EXCEPTION WHEN insufficient_privilege THEN
-        v_denied := true;
+        -- Must be the function's own refusal: a missing grant would hide a
+        -- broken site-admin path behind the same SQLSTATE.
+        v_denied := SQLERRM IN ('Permission denied', 'Not authorized to run system health checks');
       END;
       IF NOT v_denied THEN
-        RAISE EXCEPTION 'FAIL % was not refused: %', v_label, v_call;
+        RAISE EXCEPTION 'FAIL % was not refused by the function body: %', v_label, v_call;
       END IF;
     END LOOP;
 
@@ -157,7 +184,7 @@ BEGIN
       BEGIN
         EXECUTE v_call;
       EXCEPTION WHEN insufficient_privilege THEN
-        v_denied := true;
+        v_denied := SQLERRM LIKE 'permission denied%';
       END;
       IF NOT v_denied THEN
         RAISE EXCEPTION 'FAIL % reached a service_role-only function: %', v_label, v_call;
@@ -205,9 +232,32 @@ BEGIN
   WHERE id = '00000000-0000-0000-0000-000000295331';
   IF v_rows <> 0 THEN RAISE EXCEPTION 'FAIL deleted-people listing leaked a live person'; END IF;
 
+  SELECT count(*) INTO v_rows FROM public.get_deleted_classes()
+  WHERE id = '00000000-0000-0000-0000-000000295326';
+  IF v_rows <> 1 THEN RAISE EXCEPTION 'FAIL site admin cannot list the deleted class'; END IF;
+  SELECT count(*) INTO v_rows FROM public.get_deleted_classes()
+  WHERE id = '00000000-0000-0000-0000-000000295325';
+  IF v_rows <> 0 THEN RAISE EXCEPTION 'FAIL deleted-classes listing leaked a live class'; END IF;
+  SELECT count(*) INTO v_rows FROM public.get_deleted_dogs()
+  WHERE id = '00000000-0000-0000-0000-000000295328';
+  IF v_rows <> 1 THEN RAISE EXCEPTION 'FAIL site admin cannot list the deleted dog'; END IF;
+  SELECT count(*) INTO v_rows FROM public.get_deleted_dogs()
+  WHERE id = '00000000-0000-0000-0000-000000295327';
+  IF v_rows <> 0 THEN RAISE EXCEPTION 'FAIL deleted-dogs listing leaked a live dog'; END IF;
+
   SELECT count(*) INTO v_rows FROM public.operator_alerts
   WHERE id = '00000000-0000-0000-0000-000000295351';
   IF v_rows <> 1 THEN RAISE EXCEPTION 'FAIL site admin cannot read operator alerts'; END IF;
+
+  -- The site admin must clear the authorization gate. On an unseeded database
+  -- the call then stops at "not configured" (or succeeds): anything but 42501.
+  BEGIN
+    PERFORM public.run_system_health_check_now();
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE EXCEPTION 'FAIL site admin was refused run_system_health_check_now: %', SQLERRM;
+  WHEN OTHERS THEN
+    NULL;
+  END;
 
   v_denied := false;
   BEGIN
@@ -236,7 +286,7 @@ BEGIN
   BEGIN
     PERFORM * FROM public.list_cron_vault_secret_refs();
   EXCEPTION WHEN insufficient_privilege THEN
-    v_denied := true;
+    v_denied := SQLERRM LIKE 'permission denied%';
   END;
   IF NOT v_denied THEN RAISE EXCEPTION 'FAIL site admin reached the service_role-only Vault audit'; END IF;
 END $$;

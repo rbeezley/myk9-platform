@@ -46,11 +46,18 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', '', true);
   PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'anon')::text, true);
 
+  -- Catalog check first: the functions also raise 42501 in-body when there is
+  -- no uid, so a missing REVOKE would otherwise pass the checks below.
+  IF has_function_privilege('anon', 'public.issue_calendar_feed_token(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.revoke_calendar_feed_token(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL anon holds EXECUTE on a calendar feed token function';
+  END IF;
+
   v_denied := false;
   BEGIN
     PERFORM public.issue_calendar_feed_token(v_show);
   EXCEPTION WHEN insufficient_privilege THEN
-    v_denied := true;
+    v_denied := SQLERRM LIKE 'permission denied%';
   END;
   IF NOT v_denied THEN
     RAISE EXCEPTION 'FAIL anon could call issue_calendar_feed_token';
@@ -60,7 +67,7 @@ BEGIN
   BEGIN
     PERFORM public.revoke_calendar_feed_token(v_show);
   EXCEPTION WHEN insufficient_privilege THEN
-    v_denied := true;
+    v_denied := SQLERRM LIKE 'permission denied%';
   END;
   IF NOT v_denied THEN
     RAISE EXCEPTION 'FAIL anon could call revoke_calendar_feed_token';

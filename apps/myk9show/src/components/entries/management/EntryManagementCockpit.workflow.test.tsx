@@ -357,12 +357,21 @@ describe('EntryManagementCockpit status seam', () => {
           options={{ entries, registrationKey: 'registration-1', markedEntryId: 'entry-2' }}
         />
       );
-      expect(screen.getByTestId('marked-entries')).toHaveTextContent('entry-2|Chosen class');
+      expect(screen.getByTestId('marked-entries')).toHaveTextContent(/^entry-2\|Chosen class$/);
 
       rerender(
         <Harness
           onStatusChange={onStatusChange}
           options={{ entries, registrationKey: 'registration-1' }}
+        />
+      );
+      expect(screen.getByTestId('marked-entries')).toHaveTextContent(/^\|$/);
+
+      // An id that is not in the open form marks nothing.
+      rerender(
+        <Harness
+          onStatusChange={onStatusChange}
+          options={{ entries, registrationKey: 'registration-1', markedEntryId: 'entry-elsewhere' }}
         />
       );
       expect(screen.getByTestId('marked-entries')).toHaveTextContent(/^\|$/);

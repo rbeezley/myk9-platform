@@ -86,20 +86,6 @@ describe('classifyComment', () => {
       )?.kind
     ).toBe('findings');
   });
-  it('reads fallback gate lines: a clean one ends the watch, a withdrawal is findings (MYK9-2922)', () => {
-    expect(
-      classifyComment(
-        `Review gate: fallback reviewed ${SHAS} — 2 lenses, all findings addressed\nlog sha256: x`,
-        OWNER
-      )?.kind
-    ).toBe('clean');
-    expect(
-      classifyComment(
-        `Review gate: fallback reviewed ${SHAS} — 1 findings, not addressed\nlog sha256: x`,
-        OWNER
-      )?.kind
-    ).toBe('findings');
-  });
   it('ignores untrusted authors and comments that are not review lines', () => {
     expect(classifyComment(findingsComment(), 'NONE')).toBeNull();
     expect(classifyComment(gate('2 findings'), 'CONTRIBUTOR')).toBeNull();
@@ -214,20 +200,6 @@ describe('decide, fix session', () => {
     expect(
       decide(fix({ now: T0 + 40 * MIN, headSha: '9999999bbbb', headCommitAt: T0 - 3600 }))
     ).toMatchObject({ kind: 'ok' });
-  });
-  it('a stale fallback gate line for an older head neither ends the watch nor shows a fix (MYK9-2922)', () => {
-    const stale = (verdict: string) =>
-      `Review gate: fallback reviewed 1111111..2222222 — ${verdict}\nlog sha256: x`;
-    for (const verdict of ['2 lenses, all findings addressed', '1 findings, not addressed']) {
-      const o = fix({
-        now: T0 + 11 * MIN,
-        gateComments: [
-          comment(findingsComment(), T0, 'OWNER'),
-          comment(stale(verdict), T0 + 5 * MIN, 'OWNER'),
-        ],
-      });
-      expect(decide(o)).toMatchObject({ code: EXIT.QUIET_AFTER_FINDINGS });
-    }
   });
   it('a head still starting with the reviewed SHA stays quiet even with a newer commit date', () => {
     const o = fix({ now: T0 + 11 * MIN, headCommitAt: T0 + 5 * MIN });

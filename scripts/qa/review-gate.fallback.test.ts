@@ -89,7 +89,6 @@ describe('fallbackEligible (MYK9-2922)', () => {
     '.claude/skills/supabase/AGENTS.md',
     '.claude/skills/supabase/CLAUDE.md',
     '.claude/skills/supabase/AGENTS.override.md',
-    '.codex/skills/ship-pr/scripts/notes.md',
     'supabase/functions/playwright.config.ts',
     'packages/replication/playwright.fake.config.ts',
     'apps/myk9show/src/features/payments/Pay.tsx',

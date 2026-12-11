@@ -107,8 +107,8 @@ unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review
   which the weekly deferred-review ledger tracks like an override. It is accepted
   only when EVERY changed file passes `fallbackEligible` (`review-tier.ts`), a short
   positive list: skill and command markdown under `.claude/`, `.codex/`, `.agents/`,
-  `docs/agents/rules-reference.md`, and Playwright configs other than the ringside
-  walk's. Nothing is inferred from names or directories (path rules cannot tell
+  `docs/agents/rules-reference.md`, and Playwright configs at the repo or an app root other than the ringside
+  walk's (a skill's own `CLAUDE.md`/`AGENTS.md` is excluded, and both ends of a rename count). Nothing is inferred from names or directories (path rules cannot tell
   authorization code from the rest). Edge functions, app code, migrations, money,
   auth/RBAC, ringside and check-in surfaces, replication, `scripts/qa/`, `.github/`,
   `.githooks/`, hooks, settings, dependency manifests and the instruction files keep

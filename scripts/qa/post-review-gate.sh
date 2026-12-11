@@ -224,7 +224,8 @@ if [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; then
     echo "post-review-gate: DEFERRED_REVIEW must be an issue id like MYK9-523 (got: \"$DEFERRED_REVIEW\")" >&2
     exit 2
   fi
-  FALLBACK_DIFF="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null || true)"
+  # --no-renames lists BOTH ends of a move, so a protected source path counts.
+  FALLBACK_DIFF="$(git diff --name-only --no-renames "$BASE...$HEAD" 2>/dev/null || true)"
   if [ -z "$FALLBACK_DIFF" ]; then
     echo "post-review-gate: cannot read the diff $BASE...$HEAD here, so the fallback path check cannot run; nothing posted" >&2
     exit 2

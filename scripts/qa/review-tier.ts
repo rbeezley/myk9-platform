@@ -61,6 +61,10 @@ const MIGRATION_PATTERN = /^supabase\/migrations\//;
  */
 const AGENT_DOC_PATTERN =
   /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
+/** Scoped instruction files (a skill's own AGENTS.md or CLAUDE.md) are guardrails. */
+const INSTRUCTION_FILE_PATTERN = /(^|\/)(CLAUDE|AGENTS)\.md$/;
+/** Real Playwright configs only: the repo root or an app root, never a nested look-alike. */
+const FALLBACK_PLAYWRIGHT_CONFIG_PATTERN = /^(apps\/[^/]+\/)?playwright[^/]*\.config\.ts$/;
 
 /** True when every changed file may be reviewed by the Claude fallback. */
 export function fallbackEligible(files: readonly string[]): boolean {
@@ -68,7 +72,8 @@ export function fallbackEligible(files: readonly string[]): boolean {
   return files.every(
     file =>
       walkMatches([file]).length === 0 &&
-      (AGENT_DOC_PATTERN.test(file) || PLAYWRIGHT_CONFIG_PATTERN.test(file))
+      !INSTRUCTION_FILE_PATTERN.test(file) &&
+      (AGENT_DOC_PATTERN.test(file) || FALLBACK_PLAYWRIGHT_CONFIG_PATTERN.test(file))
   );
 }
 

@@ -312,13 +312,14 @@ export const FALLBACK_REASON =
 export function fallbackProblem(
   evidence: GateEvidence,
   changedFiles: readonly string[],
-  fileListUnusable = false
+  fileListUnusable = false,
+  renamedFrom: readonly string[] = []
 ): string | undefined {
   if (!FALLBACK_REASON.test(evidence.body)) {
     return 'needs a Fallback reason line naming Codex and agy (PLAYBOOK § 4)';
   }
   if (!DEFERRED_REVIEW.test(evidence.body)) return 'must name a Deferred re-review: <ISSUE-ID>';
-  if (fileListUnusable || !fallbackEligible(changedFiles)) {
+  if (fileListUnusable || !fallbackEligible([...changedFiles, ...renamedFrom])) {
     return 'has a file outside the allowlist: wait for Codex/agy or override (PLAYBOOK § 4)';
   }
   return undefined;
@@ -478,6 +479,8 @@ export interface EvaluateReviewGateInput {
    * itself would be back to the rule that let the original truncation past.
    */
   declaredFileCount?: number;
+  /** Source paths of renamed files (GitHub `previous_filename`); only fallback eligibility reads them. */
+  renamedFromFiles?: readonly string[];
 }
 
 /**
@@ -625,7 +628,12 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   // circuit and whatever the floor is, so it never waves through a diff that
   // needs Codex, agy or an adversarial review.
   if (tiersEnabled && latest.reviewer === 'fallback') {
-    const problem = fallbackProblem(latest, input.changedFiles, resolveUnusableList(input));
+    const problem = fallbackProblem(
+      latest,
+      input.changedFiles,
+      resolveUnusableList(input),
+      input.renamedFromFiles
+    );
     if (problem) {
       return {
         state: 'failure',
@@ -929,6 +937,15 @@ export function runCli(
     // --paginate alone concatenates one JSON array per page, which JSON.parse
     // rejects on any PR past 100 comments (Codex, #2058). --slurp wraps the
     // pages in one outer array; flattenPages unwraps it.
+    const renamedFromFiles = parseFileNameList(
+      run([
+        'api',
+        '--paginate',
+        '--jq',
+        '.[] | select(.previous_filename) | .previous_filename',
+        `repos/${repo}/pulls/${prNumber}/files?per_page=100`,
+      ])
+    );
     const comments = flattenPages<RestComment>(
       run([
         'api',
@@ -953,6 +970,7 @@ export function runCli(
       deletions: view.deletions,
       declaredFileCount: view.changedFiles,
       fileListUnusable,
+      renamedFromFiles,
       exemptFiles: exemptBaselineFilesViaGh(run, repo, {
         changedFiles,
         baseSha: view.baseRefOid,

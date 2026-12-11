@@ -86,6 +86,10 @@ describe('fallbackEligible (MYK9-2922)', () => {
     '.claude/settings.json',
     '.claude/hooks/guard.sh',
     'CLAUDE.md',
+    '.claude/skills/supabase/AGENTS.md',
+    '.claude/skills/supabase/CLAUDE.md',
+    'supabase/functions/playwright.config.ts',
+    'packages/replication/playwright.fake.config.ts',
     'apps/myk9show/src/features/payments/Pay.tsx',
     'apps/myk9show/src/services/rbac/roles.ts',
     'supabase/tests/rls_policies.sql',
@@ -99,6 +103,16 @@ describe('fallbackEligible (MYK9-2922)', () => {
 });
 
 describe('evaluateReviewGate with a fallback review', () => {
+  it('checks the source path of a rename too', () => {
+    const result = evaluateReviewGate({
+      headSha: HEAD,
+      comments: [comment(fallbackBody())],
+      changedFiles: ['.claude/skills/new/SKILL.md'],
+      renamedFromFiles: ['scripts/qa/review-gate.ts'],
+    });
+    expect(result.state).toBe('failure');
+  });
+
   it('passes an everyday independent-floor diff', () => {
     expect(requiredTier([EDGE]).tier).toBe('independent');
     const result = evaluateReviewGate({
@@ -184,7 +198,10 @@ describe('fallback evidence written by the real poster', () => {
   };
 
   /** A throwaway repo whose base..head diff touches exactly `files`. */
-  function repoWith(files: readonly string[]): { cwd: string; base: string; head: string } {
+  function repoWith(
+    files: readonly string[],
+    rename?: { from: string; to: string }
+  ): { cwd: string; base: string; head: string } {
     const cwd = mkdtempSync(join(tmpdir(), 'fallback-repo-'));
     dirs.push(cwd);
     const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -192,9 +209,17 @@ describe('fallback evidence written by the real poster', () => {
     git('config', 'user.email', 't@example.com');
     git('config', 'user.name', 't');
     writeFileSync(join(cwd, 'README'), 'x');
+    if (rename) {
+      mkdirSync(dirname(join(cwd, rename.from)), { recursive: true });
+      writeFileSync(join(cwd, rename.from), 'same content\n'.repeat(20));
+    }
     git('add', '-A');
     git('commit', '-q', '-m', 'base');
     const base = git('rev-parse', 'HEAD');
+    if (rename) {
+      mkdirSync(dirname(join(cwd, rename.to)), { recursive: true });
+      git('mv', rename.from, rename.to);
+    }
     for (const file of files) {
       mkdirSync(dirname(join(cwd, file)), { recursive: true });
       writeFileSync(join(cwd, file), 'x');
@@ -274,6 +299,17 @@ describe('fallback evidence written by the real poster', () => {
     const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
     expect(r.code).toBe(2);
     if (!file.includes('migrations')) expect(r.out).toContain('does not apply');
+    expect(r.body).toBe('');
+  });
+
+  it('refuses a move whose source is a protected path', () => {
+    const repo = repoWith([], {
+      from: 'scripts/qa/guard.ts',
+      to: 'docs/agents/rules-reference.md',
+    });
+    const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
+    expect(r.code).toBe(2);
+    expect(r.out).toContain('outside the fallback allowlist');
     expect(r.body).toBe('');
   });
 

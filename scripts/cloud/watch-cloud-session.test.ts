@@ -86,6 +86,20 @@ describe('classifyComment', () => {
       )?.kind
     ).toBe('findings');
   });
+  it('reads fallback gate lines: a clean one ends the watch, a withdrawal is findings (MYK9-2922)', () => {
+    expect(
+      classifyComment(
+        `Review gate: fallback reviewed ${SHAS} — 2 lenses, all findings addressed\nlog sha256: x`,
+        OWNER
+      )?.kind
+    ).toBe('clean');
+    expect(
+      classifyComment(
+        `Review gate: fallback reviewed ${SHAS} — 1 findings, not addressed\nlog sha256: x`,
+        OWNER
+      )?.kind
+    ).toBe('findings');
+  });
   it('ignores untrusted authors and comments that are not review lines', () => {
     expect(classifyComment(findingsComment(), 'NONE')).toBeNull();
     expect(classifyComment(gate('2 findings'), 'CONTRIBUTOR')).toBeNull();

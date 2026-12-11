@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { agentOverrideRefusal } from './agent-override-scope.ts';
 
-const EVERYDAY = ['apps/myk9show/src/pages/Help.tsx', 'docs/user-guides/judge.md'];
+const EVERYDAY = ['apps/myk9show/src/styles/theme.css', 'docs/user-guides/judge.md'];
 
 describe('agentOverrideRefusal', () => {
   it('allows a convergence stop on everyday files', () => {
@@ -29,6 +29,10 @@ describe('agentOverrideRefusal', () => {
     'apps/myk9show/src/hooks/useClassEntryFee.ts',
     'supabase/functions/validate-passcode/index.ts',
     'package.json',
+    'apps/myk9show/src/components/SubscriptionManager.tsx',
+    'apps/myk9show/src/pages/ShowUsesSwitches.tsx',
+    'docs/operations/post-payout-clawback.md',
+    'docs/PLAYBOOK.md',
     'apps/myk9show/src/components/admin/AdminDeleteUserDialog.tsx',
     'apps/myk9show/src/components/entries/DeskPullActions.tsx',
     'apps/myk9show/src/features/financial/financialReconciliation.ts',

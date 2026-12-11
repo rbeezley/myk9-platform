@@ -39,11 +39,11 @@ const EXTRA_SENSITIVE_PATTERNS: readonly RegExp[] = [
  * but also caught by the sensitive patterns above, needs the owner.
  */
 /** Prose docs may name any topic (a judge guide is not a judge feature). */
-const DOCS_PATTERN = /^docs\/(?!agents\/)/;
+const DOCS_PATTERN = /^docs\/user-guides\//;
 
 const EVERYDAY_PATTERNS: readonly RegExp[] = [
-  /^docs\/(?!agents\/)/,
-  /^apps\/[^/]+\/src\/(components|pages|styles|assets)\//,
+  /^docs\/user-guides\//,
+  /^apps\/[^/]+\/src\/(styles|assets)\//,
   /^apps\/[^/]+\/public\//,
 ];
 

@@ -66,7 +66,7 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 ## 1 · Create a show, its trials, and its classes
 
-> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) The four steps of **Add show**, then **Review & Publish Show**.
+> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) The four steps of Add show, then Review & Publish Show.
 
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 

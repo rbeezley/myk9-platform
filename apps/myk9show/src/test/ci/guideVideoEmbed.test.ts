@@ -232,6 +232,17 @@ describe('the guides link the clips kept in docs/videos', () => {
     [...guide(name).matchAll(/\]\(\.\.\/videos\/([^)]+)\)/g)].map(match => match[1])
   );
 
+  // The caption sits in a raw HTML block, where Markdown is not parsed: a ** would print as is.
+  it('keeps Markdown out of every embedded caption', () => {
+    for (const name of guides) {
+      for (const caption of embedGuideVideos(guide(name)).matchAll(
+        /<figcaption>(.*)<\/figcaption>/g
+      )) {
+        expect(caption[1].replace(/<[^>]*>/g, ''), `${name}: ${caption[1]}`).not.toMatch(/[*`]/);
+      }
+    }
+  });
+
   it('links only clips that exist', () => {
     for (const clip of linked) {
       expect(existsSync(resolve(root, 'videos', clip)), clip).toBe(true);

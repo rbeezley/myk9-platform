@@ -32,7 +32,7 @@
 #        GH_BIN              override the gh executable (tests use a stub)
 #        AGY_REVIEW_LOG      override the log path
 #        AGY_REVIEW_TIMEOUT  agy --print-timeout (default 20m)
-#        AGY_REVIEW_MODEL    agy --model id (default gemini-4-hydrogen-high; list
+#        AGY_REVIEW_MODEL    agy --model id (default gemini-4-neon-high; list
 #                            ids with `agy models`). Printed on every run.
 # Exit:  0 review ran and found nothing actionable
 #        1 review ran and reported findings (fix, re-run against the new head)
@@ -49,7 +49,7 @@ POST=0
 for arg in "$@"; do [ "$arg" = "--post" ] && POST=1; done
 GH="${GH_BIN:-gh}"
 AGY="${AGY_BIN:-agy}"
-MODEL="${AGY_REVIEW_MODEL:-gemini-4-hydrogen-high}"
+MODEL="${AGY_REVIEW_MODEL:-gemini-4-neon-high}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(git rev-parse --show-toplevel)"
 POSTER="$HERE/post-review-gate.sh"

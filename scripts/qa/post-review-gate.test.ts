@@ -486,6 +486,48 @@ describe('post-review-gate.sh', () => {
       expect(owner.code).toBe(0);
     });
 
+    it('refuses an agent override when GitHub lists fewer PR files than it declares', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'gh-stub-'));
+      dirs.push(dir);
+      const calls = join(dir, 'calls.log');
+      const bin = join(dir, 'gh');
+      // Listing returns one everyday file; the PR record declares a second one that was cut.
+      writeFileSync(
+        bin,
+        [
+          '#!/usr/bin/env bash',
+          `printf '%s\\n' "$@" >> '${calls}'`,
+          `printf -- '---\\n' >> '${calls}'`,
+          'case "$*" in',
+          '  *"/files?"*) printf "docs/user-guides/a.md\\t\\n" ;;',
+          '  *"--jq .changed_files"*) echo "${DECLARED_FILES:-1}" ;;',
+          'esac',
+          '',
+        ].join('\n')
+      );
+      chmodSync(bin, 0o755);
+      const args = [
+        '42',
+        'owner',
+        '0a2020c7a',
+        '5af9af158',
+        'override, floor was independent',
+        '/dev/null',
+      ];
+      const agentEnv = {
+        ...OWNER_ENV,
+        OVERRIDE_REASON: 'convergence stop — 3 rounds',
+        CLAUDECODE: '1',
+      };
+      // Outside any repository, so the fixture SHAs never resolve against this checkout's history.
+      const refused = run(args, bin, { ...agentEnv, DECLARED_FILES: '2' }, dir);
+      expect(refused.code).toBe(2);
+      expect(refused.out).toContain('lists 1 PR files but declares 2');
+      expect(readFileSync(calls, 'utf8')).not.toContain('--body');
+      const ok = run(args, bin, { ...agentEnv, DECLARED_FILES: '1' }, dir);
+      expect(ok.code).toBe(0);
+    });
+
     it('refuses a multiline owner verdict and posts nothing', () => {
       const gh = stubGh();
       const r = run(

@@ -26,11 +26,11 @@ describe('scrubUrl', () => {
 });
 
 describe('scrubUrlsInText', () => {
-  it('cleans URLs in messages and keeps stack line positions', () => {
+  it('cleans URLs in messages (query URLs lose their line positions by design)', () => {
     const text =
       'at f (https://example.com/assets/app.js?v=SECRET:10:5) Failed https://x.test/a?t=SECRET';
     const out = scrubUrlsInText(text);
-    expect(out).toBe('at f (https://example.com/assets/app.js:10:5) Failed https://x.test/a');
+    expect(out).toBe('at f (https://example.com/assets/app.js) Failed https://x.test/a');
   });
 
   it('keeps the port of a bare origin', () => {
@@ -38,7 +38,42 @@ describe('scrubUrlsInText', () => {
   });
 });
 
+describe('scrubUrlsInText edge cases', () => {
+  it('does not append secret-looking :digits from a query or fragment', () => {
+    expect(scrubUrlsInText('Failed https://a.test/auth?otp=abc:482910')).toBe(
+      'Failed https://a.test/auth'
+    );
+    expect(scrubUrlsInText('x https://a.test/auth?next=http://localhost:5173')).toBe(
+      'x https://a.test/auth'
+    );
+  });
+
+  it('redacts a token segment on a queryless stack frame and keeps line:col', () => {
+    const token = 'a1B2'.repeat(10);
+    expect(scrubUrlsInText(`at https://a.test/invite/${token}:10:5`)).toBe(
+      'at https://a.test/invite/[redacted]:10:5'
+    );
+  });
+
+  it('redacts blob URLs instead of corrupting them', () => {
+    expect(scrubUrl('blob:https://a.test/123e4567-e89b-12d3-a456-426614174000')).toBe(
+      'blob:[redacted]'
+    );
+    expect(scrubUrlsInText('fetch blob:https://a.test/abc?x=SECRET failed')).toBe(
+      'fetch blob:[redacted] failed'
+    );
+  });
+});
+
 describe('scrubDeep', () => {
+  it('keeps Dates and repeated (non-cyclic) references', () => {
+    const shared = { n: 1 };
+    const when = new Date('2026-01-02T03:04:05Z');
+    const out = scrubDeep({ when, a: shared, b: shared });
+    expect(out.when).toBe(when);
+    expect(out.b).toEqual({ n: 1 });
+  });
+
   it('scrubs url-named keys and nested strings, keeps other fields', () => {
     const out = scrubDeep({
       status: 404,

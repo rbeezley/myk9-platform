@@ -64,8 +64,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     // In a real app, this would send to monitoring service (Sentry, LogRocket, etc.)
     // URLs keep their route only: query/fragment can carry tokens (MYK9-2950).
     const errorReport = {
-      message: scrubUrlsInText(error.message),
-      stack: error.stack ? scrubUrlsInText(error.stack) : error.stack,
+      message: typeof error?.message === 'string' ? scrubUrlsInText(error.message) : error?.message,
+      stack: typeof error?.stack === 'string' ? scrubUrlsInText(error.stack) : error?.stack,
       componentStack: errorInfo.componentStack
         ? scrubUrlsInText(errorInfo.componentStack)
         : errorInfo.componentStack,

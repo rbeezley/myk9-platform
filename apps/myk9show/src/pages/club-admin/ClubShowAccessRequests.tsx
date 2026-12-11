@@ -136,7 +136,7 @@ export const ClubShowAccessRequests: React.FC<ClubShowAccessRequestsProps> = ({
                 Requested {formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button className="gap-1" onClick={() => onApprove(request.id)} disabled={isSaving}>
                 <Check className="h-4 w-4" />
                 Approve

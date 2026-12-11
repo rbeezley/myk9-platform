@@ -107,7 +107,7 @@ describe('ClubShowAccessRequests', () => {
     renderRequests({ isSaving: true, onApprove, onDeny });
 
     const approve = screen.getByRole('button', { name: 'Approve' });
-    const deny = screen.getByRole('button', { name: 'Deny', exact: true });
+    const deny = screen.getByRole('button', { name: 'Deny' });
     expect(approve).toBeDisabled();
     expect(deny).toBeDisabled();
     await user.click(approve);

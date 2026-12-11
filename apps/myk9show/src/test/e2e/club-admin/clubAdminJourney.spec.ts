@@ -84,6 +84,8 @@ test.describe('Club-admin membership + staffing journey', () => {
 
 // MYK9-2894/2895: real Members surface, dedicated club admin, no shared writes.
 test.describe('Club-admin responsive Members', () => {
+  test.skip(!process.env.E2E_CLUB_ADMIN_PASSWORD, 'Needs E2E_CLUB_ADMIN_PASSWORD');
+
   test.beforeEach(async ({ page }) => {
     await installSharedStagingWriteGuard(page, { strictRpcWrites: true });
     // STABLE roster reads missing from the common audit allowlist (MYK9-1980).

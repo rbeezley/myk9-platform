@@ -237,6 +237,23 @@ begin
    where id = '00000000-0000-0000-0000-000002005045';
   update public.entries set result_status = 'nq'
    where id = '00000000-0000-0000-0000-000002005045';
+  -- MYK9-2927: a time saved in an area the class no longer has (class 31 is one area) is kept
+  -- without a check, while the current area is still held to its limit.
+  update public.entries set area1_time_seconds = 170, area2_time_seconds = 200, search_time_seconds = 370
+   where id = '00000000-0000-0000-0000-000002005041';
+  begin
+    update public.entries set area1_time_seconds = 190, area2_time_seconds = 200, search_time_seconds = 390
+     where id = '00000000-0000-0000-0000-000002005041';
+    raise exception 'FAIL B an active area over the limit was accepted beside a retired area time';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint;
+    if v_state <> '23514' or v_hint <> 'qualified_over_time_limit' then
+      raise exception 'FAIL B wrong refusal: % % (hint %)', v_state, sqlerrm, v_hint;
+    end if;
+  end;
+  update public.entries set area2_time_seconds = null, search_time_seconds = 180, area1_time_seconds = 180
+   where id = '00000000-0000-0000-0000-000002005041';
+  raise notice 'PASS B2 a retired area time is kept and not checked; the current area still is';
   raise notice 'PASS B a manager''s direct writes are refused the same way, and unrelated edits are not blocked';
 end $$;
 

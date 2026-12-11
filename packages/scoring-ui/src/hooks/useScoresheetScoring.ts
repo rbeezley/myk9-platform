@@ -103,6 +103,8 @@ export interface ScoresheetScoringReturn {
   carriedAreas: { areaName: string; time: string }[];
   /** The total that is saved: this sheet's areas plus the carried ones. */
   totalWithCarried: () => string;
+  /** `areas` plus the carried ones: what the read-back lists. */
+  readBackAreas: { areaName: string; time: string }[];
   /** Per area, why a Qualified cannot be saved yet; all null unless Q is chosen. */
   qualifiedTimeProblems: (string | null)[];
   /** Why a Qualified is over the fault limit; null unless Q is chosen and over. */
@@ -472,6 +474,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     validate,
     carriedAreas,
     totalWithCarried,
+    readBackAreas: [...areas, ...carriedAreas],
     qualifiedTimeProblems: qualifiedTimeProblemList,
     qualifiedFaultProblem: qualifiedFaultProblemText,
     qualifiedBlocked,

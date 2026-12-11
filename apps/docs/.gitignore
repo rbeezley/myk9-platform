@@ -2,10 +2,11 @@
 dist/
 .astro/
 
-# generated build artifacts — source of truth is docs/user-guides + docs/screenshots + docs/diagrams
+# generated build artifacts — source of truth is docs/user-guides + docs/screenshots + docs/diagrams + docs/videos
 src/content/guides/
 public/screenshots/
 public/diagrams/
+public/videos/
 
 node_modules/
 .DS_Store

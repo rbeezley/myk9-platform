@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { embedGuideVideos } from '../../../../docs/scripts/videoEmbed.mts';
@@ -40,6 +40,20 @@ describe('embedGuideVideos', () => {
     );
   });
 
+  it('turns a clip kept in the repo into a video player with a link to the published file', () => {
+    const html = embedGuideVideos(
+      '> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) Four steps & a review.'
+    );
+    expect(html).toBe(
+      [
+        '<figure class="guide-video">',
+        '<video src="/videos/secretary-set-up-a-show.mp4" title="Set up a show" controls preload="metadata" playsinline></video>',
+        '<figcaption>Watch: <a href="https://help.myk9show.com/videos/secretary-set-up-a-show.mp4">Set up a show (1 min 18 s)</a> Four steps &amp; a review.</figcaption>',
+        '</figure>',
+      ].join('\n')
+    );
+  });
+
   it.each([
     ['a link in a sentence', 'See [the video](https://youtu.be/J2gw-w8I2gE) for more.'],
     ['a link that is not a video', '> **Watch:** [Guide](https://help.myk9show.com/guides)'],
@@ -49,6 +63,9 @@ describe('embedGuideVideos', () => {
     ['a Watch line inside a list', '- > **Watch:** [Video](https://youtu.be/J2gw-w8I2gE)'],
     ['a nested blockquote', '> > **Watch:** [Video](https://youtu.be/J2gw-w8I2gE)'],
     ['an http link', '> **Watch:** [Video](http://youtu.be/J2gw-w8I2gE)'],
+    ['a clip link in a sentence', 'See [the clip](../videos/secretary-set-up-a-show.mp4).'],
+    ['a clip outside docs/videos', '> **Watch:** [Clip](../screenshots/clip.mp4)'],
+    ['a clip with a path in its name', '> **Watch:** [Clip](../videos/../x.mp4)'],
     ['a title holding a bracket', '> **Watch:** [Video [new]](https://youtu.be/J2gw-w8I2gE)'],
   ])('leaves %s as written', (_case, markdown) => {
     expect(embedGuideVideos(markdown)).toBe(markdown);
@@ -178,7 +195,9 @@ describe('the guides carry each how-to video in its own section', () => {
       'utf8'
     );
     const print = css.slice(css.indexOf('@media print'));
-    expect(print).toMatch(/\.guide-video iframe \{\s*display: none;/);
+    expect(print).toMatch(
+      /\.guide-video iframe,\s*\.prose \.guide-video video \{\s*display: none;/
+    );
     expect(print).toContain("content: ' (' attr(href) ')';");
   });
 
@@ -201,5 +220,49 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(section).toContain(
       'The video needs an internet connection. Scoring at the ring does not.'
     );
+  });
+});
+
+// A clip kept in the repo (docs/videos) is published beside the guides, so a guide may only link a
+// clip that exists, and a clip nobody links is dead weight in the repo.
+describe('the guides link the clips kept in docs/videos', () => {
+  const root = resolve(import.meta.dirname, '../../../../../docs');
+  const guides = readdirSync(resolve(root, 'user-guides')).filter(name => name.endsWith('.md'));
+  const linked = guides.flatMap(name =>
+    [...guide(name).matchAll(/\]\(\.\.\/videos\/([^)]+)\)/g)].map(match => match[1])
+  );
+
+  // The caption sits in a raw HTML block, where Markdown is not parsed: a ** would print as is.
+  it('keeps Markdown out of every embedded caption', () => {
+    for (const name of guides) {
+      for (const caption of embedGuideVideos(guide(name)).matchAll(
+        /<figcaption>(.*)<\/figcaption>/g
+      )) {
+        expect(caption[1].replace(/<[^>]*>/g, ''), `${name}: ${caption[1]}`).not.toMatch(/[*`]/);
+      }
+    }
+  });
+
+  it('links only clips that exist', () => {
+    for (const clip of linked) {
+      expect(existsSync(resolve(root, 'videos', clip)), clip).toBe(true);
+    }
+  });
+
+  it('keeps no clip that no guide links', () => {
+    const kept = readdirSync(resolve(root, 'videos')).filter(name => name.endsWith('.mp4'));
+    expect(kept.sort()).toEqual([...new Set(linked)].sort());
+  });
+
+  it.each([
+    ['## 1 · Create a show, its trials, and its classes', 'secretary-set-up-a-show.mp4'],
+    ['## 4 · Approve or accept online entries', 'secretary-approve-entries-and-run-order.mp4'],
+    ['## 18 · Check dogs in', 'secretary-check-in-to-results.mp4'],
+  ])('secretary-guide.md, "%s" embeds %s once', (heading, clip) => {
+    const start = guide('secretary-guide.md').indexOf(`\n${heading}\n`);
+    expect(start).toBeGreaterThan(-1);
+    const markdown = guide('secretary-guide.md');
+    const section = markdown.slice(start, markdown.indexOf('\n## ', start + 1));
+    expect(embedGuideVideos(section).split(`src="/videos/${clip}"`)).toHaveLength(2);
   });
 });

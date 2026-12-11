@@ -522,7 +522,8 @@ img {
 .prose .guide-video {
   margin: 26px 0;
 }
-.prose .guide-video iframe {
+.prose .guide-video iframe,
+.prose .guide-video video {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -536,7 +537,8 @@ img {
 }
 /* On paper the player is an empty box, so print the video's address in its place. */
 @media print {
-  .prose .guide-video iframe {
+  .prose .guide-video iframe,
+  .prose .guide-video video {
     display: none;
   }
   .prose .guide-video figcaption a::after {

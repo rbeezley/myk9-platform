@@ -13,9 +13,11 @@ const repoRoot = resolve(__dirname, '../../..');
 const srcGuides = join(repoRoot, 'docs/user-guides');
 const srcShots = join(repoRoot, 'docs/screenshots');
 const srcDiagrams = join(repoRoot, 'docs/diagrams');
+const srcVideos = join(repoRoot, 'docs/videos');
 const outGuides = resolve(__dirname, '../src/content/guides');
 const outShots = resolve(__dirname, '../public/screenshots');
 const outDiagrams = resolve(__dirname, '../public/diagrams');
+const outVideos = resolve(__dirname, '../public/videos');
 
 // Per-guide presentation metadata (landing cards + ordering + sidebar icon).
 // `source` overrides the source filename when it differs from the published
@@ -75,9 +77,11 @@ async function run() {
   await rm(outGuides, { recursive: true, force: true });
   await rm(outShots, { recursive: true, force: true });
   await rm(outDiagrams, { recursive: true, force: true });
+  await rm(outVideos, { recursive: true, force: true });
   await mkdir(outGuides, { recursive: true });
   await mkdir(outShots, { recursive: true });
   await mkdir(outDiagrams, { recursive: true });
+  await mkdir(outVideos, { recursive: true });
 
   // Only publish the curated guides in META; source filename defaults to the
   // published slug but can be overridden per entry.
@@ -117,6 +121,12 @@ async function run() {
   if (existsSync(srcDiagrams)) {
     for (const diagram of (await readdir(srcDiagrams)).filter(f => /\.(svg|png)$/i.test(f))) {
       await copyFile(join(srcDiagrams, diagram), join(outDiagrams, diagram));
+    }
+  }
+  // Clips a guide embeds from this repo (videoEmbed.mts); the guides link them as ../videos/<file>.
+  if (existsSync(srcVideos)) {
+    for (const clip of (await readdir(srcVideos)).filter(f => /\.mp4$/i.test(f))) {
+      await copyFile(join(srcVideos, clip), join(outVideos, clip));
     }
   }
   console.log(`[prepare-content] ${count} guides + screenshots + diagrams staged.`);

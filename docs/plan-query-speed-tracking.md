@@ -13,7 +13,9 @@ Issue: MYK9-2932. Owner question: how do we know whether a change made the app f
 - `query_speed_snapshots`: nightly copy of calls and total time for the 30 heaviest queries, 90 days kept, site-admin read only.
 - `capture_query_speed_snapshot()`: SECURITY DEFINER, not callable by anon or authenticated; pg_cron at 06:50 UTC.
 - "Query speed" card on `/admin/health`: last night's mean per query, calls, a sparkline and the change against the earlier nights (faster, steady, slower; "not enough to compare" under 20 calls).
-- A pair of snapshots that straddles a stats reset, or whose counters went backwards, is skipped.
+- Each counter is identified by query, database role and nesting level, and differenced only against itself; a pair whose entry was recreated (`stats_since` changed) or ran backwards is skipped. Counters of one query are then summed.
+- "Last night" is the interval ending at the newest snapshot (at most 36 hours); the baseline is the nights ending in the 7 days before it. A query with no such night is counted as missing, and a snapshot older than 36 hours is flagged stale.
+- No SQL text is stored: the capture function writes a label from a fixed set of shapes, or `Other query #xxxx`.
 
 ## Not in phase 1
 

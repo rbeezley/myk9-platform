@@ -15,8 +15,7 @@
 --
 -- Access: site admins SELECT (same policy shape as system_health_snapshots). Nobody else reads the
 -- table. The capture function is revoked from PUBLIC, anon and authenticated; only the cron job
--- (postgres) and service_role can run it. Query text can contain table and column names, never
--- parameter values: pg_stat_statements stores the normalised text with $n placeholders.
+-- (postgres) and service_role can run it. No SQL text is stored: only a label from a fixed set of shapes, so site admins never see raw statements.
 --
 -- Shared-system change: `supabase db push` needs the owner's typed approval naming this migration.
 -- Rollback: a follow-up migration that unschedules the job and drops the function and table.
@@ -26,21 +25,26 @@ begin;
 create table public.query_speed_snapshots (
   id uuid primary key default gen_random_uuid(),
   captured_at timestamptz not null default now(),
-  -- text, not bigint: a 64-bit query id does not survive a JSON number round trip through PostgREST.
+  -- A counter's identity is (queryid, userid, toplevel): pg_stat_statements keeps separate counters
+  -- per database role and per nesting level. queryid is text because a 64-bit id does not survive a
+  -- JSON number round trip through PostgREST.
   queryid text not null,
-  query_text text not null,
+  userid bigint not null,
+  toplevel boolean not null,
+  -- A safe label built in the capture function, never raw SQL (see the function).
+  label text not null check (label ~ '^[A-Za-z0-9 :#()_]{1,80}$'),
   calls bigint not null check (calls >= 0),
   total_exec_time_ms double precision not null check (total_exec_time_ms >= 0),
-  -- pg_stat_statements_info.stats_reset at capture time; lets the page ignore a pair of rows that
-  -- straddle a reset instead of reading a counter that went backwards.
-  stats_reset timestamptz
+  -- When this counter entry started. It changes when the entry was evicted and recreated or the
+  -- stats were reset, so a pair of rows with different values must not be differenced.
+  stats_since timestamptz not null
 );
 
 comment on table public.query_speed_snapshots is
   'Append-only nightly copy of pg_stat_statements counters for the heaviest queries (MYK9-2932). The /admin/health Query speed card diffs consecutive nights. 90 days kept.';
 
-create index query_speed_snapshots_queryid_captured_idx
-  on public.query_speed_snapshots (queryid, captured_at desc);
+create index query_speed_snapshots_identity_captured_idx
+  on public.query_speed_snapshots (queryid, userid, toplevel, captured_at desc);
 create index query_speed_snapshots_captured_idx
   on public.query_speed_snapshots (captured_at desc);
 
@@ -63,17 +67,30 @@ set search_path = ''
 as $$
 declare
   inserted integer;
-  reset_at timestamptz;
 begin
-  select i.stats_reset into reset_at from extensions.pg_stat_statements_info i;
-
-  insert into public.query_speed_snapshots (queryid, query_text, calls, total_exec_time_ms, stats_reset)
+  -- Labels are derived from the normalised text but only from a fixed set of shapes: PostgREST table
+  -- reads, PostgREST function calls and the realtime feed. Anything else (utility statements, comments,
+  -- hand-written SQL) gets a generic label, so no raw statement text is stored or shown.
+  insert into public.query_speed_snapshots
+    (queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since)
   select s.queryid::text,
-         left(pg_catalog.regexp_replace(s.query, '\s+', ' ', 'g'), 400),
+         s.userid::bigint,
+         s.toplevel,
+         case
+           when s.query like '%wal->>%' then 'Realtime change feed'
+           when s.query like '%pgrst_call%' and fn.m is not null then 'Function ' || fn.m[1]
+           when tb.m is not null then 'Sync read: ' || tb.m[1] ||
+             case sh.m[1] when 'id' then ' (ids only)' when '*' then ' (full rows)' else '' end
+           else 'Other query #' || left(md5(s.queryid::text), 4)
+         end,
          s.calls,
          s.total_exec_time,
-         reset_at
+         s.stats_since
   from extensions.pg_stat_statements s
+  cross join lateral (select regexp_match(s.query, '"public"\."([a-z0-9_]+)"\(')) fn(m)
+  cross join lateral (select regexp_match(s.query, '\mFROM\s+"public"\."([a-z0-9_]+)"')) tb(m)
+  cross join lateral (
+    select regexp_match(s.query, '\mSELECT\s+"public"\."[a-z0-9_]+"\.("id"|\*)\s+FROM')) sh(m)
   where s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = pg_catalog.current_database())
     and s.queryid is not null
     and s.calls >= 20
@@ -89,7 +106,7 @@ end;
 $$;
 
 comment on function public.capture_query_speed_snapshot() is
-  'MYK9-2932: copies the 30 heaviest pg_stat_statements rows into query_speed_snapshots and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
+  'MYK9-2932: copies the 30 heaviest pg_stat_statements counters (with a safe label, no SQL text) into query_speed_snapshots and prunes rows older than 90 days. Run by cron nightly; not callable by anon or authenticated.';
 
 revoke all on function public.capture_query_speed_snapshot() from public, anon, authenticated;
 grant execute on function public.capture_query_speed_snapshot() to service_role;

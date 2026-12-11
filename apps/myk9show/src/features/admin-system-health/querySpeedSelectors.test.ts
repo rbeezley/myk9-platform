@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildIntervals,
+  buildQuerySpeedView,
   formatChange,
   formatMs,
-  labelForQuery,
+  snapshotAgeHours,
   snapshotCount,
-  summarizeQuerySpeed,
   type QuerySpeedRow,
 } from './querySpeedSelectors';
 
@@ -16,31 +16,45 @@ const row = (
   over: Partial<QuerySpeedRow> = {}
 ): QuerySpeedRow => ({
   queryid: 'q1',
+  userid: 10,
+  toplevel: true,
   captured_at: `2026-12-${String(night).padStart(2, '0')}T06:50:00Z`,
-  query_text: 'WITH pgrst_source AS ( SELECT "public"."armbands"."id" FROM "public"."armbands" )',
+  label: 'Sync read: armbands (ids only)',
   calls,
   total_exec_time_ms: totalMs,
-  stats_reset: '2026-11-25T03:00:00Z',
+  stats_since: '2026-11-25T03:00:00Z',
   ...over,
 });
 
 describe('buildIntervals', () => {
   it('uses the difference between nights, not the lifetime mean', () => {
-    // Lifetime mean on night 2 is still 200 ms (40000/200); the night itself averaged 100 ms.
     const out = buildIntervals([row(1, 100, 30000), row(2, 200, 40000)]);
     expect(out).toHaveLength(1);
     expect(out[0].meanMs).toBe(100);
     expect(out[0].calls).toBe(100);
   });
 
-  it('skips a pair that straddles a stats reset or runs backwards', () => {
-    const reset = buildIntervals([
-      row(1, 500, 90000),
-      row(2, 20, 100, { stats_reset: '2026-12-02T00:00:00Z' }),
-    ]);
-    expect(reset).toEqual([]);
+  it('skips a pair whose counter entry was recreated or ran backwards', () => {
+    expect(
+      buildIntervals([
+        row(1, 500, 90000),
+        row(2, 600, 91000, { stats_since: '2026-12-02T00:00:00Z' }),
+      ])
+    ).toEqual([]);
     expect(buildIntervals([row(1, 500, 90000), row(2, 400, 95000)])).toEqual([]);
     expect(buildIntervals([row(1, 500, 90000), row(2, 500, 90000)])).toEqual([]);
+  });
+
+  it('never subtracts counters of different roles or nesting levels, then combines them', () => {
+    const out = buildIntervals([
+      row(1, 100, 10000, { userid: 10 }),
+      row(1, 5000, 5000, { userid: 20 }),
+      row(2, 200, 20000, { userid: 10 }), // +100 calls, +10000 ms
+      row(2, 5100, 6000, { userid: 20 }), // +100 calls, +1000 ms
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0].calls).toBe(200);
+    expect(out[0].meanMs).toBe(55);
   });
 
   it('orders by time whatever the input order', () => {
@@ -49,7 +63,7 @@ describe('buildIntervals', () => {
   });
 });
 
-describe('summarizeQuerySpeed', () => {
+describe('buildQuerySpeedView', () => {
   const nights = [
     row(1, 0, 0),
     row(2, 100, 40000), // 400 ms
@@ -57,8 +71,8 @@ describe('summarizeQuerySpeed', () => {
     row(4, 300, 85000), // 50 ms
   ];
 
-  it('flags a fix as faster against the earlier nights', () => {
-    const [s] = summarizeQuerySpeed(nights);
+  it('flags a fix as faster against the nights before', () => {
+    const [s] = buildQuerySpeedView(nights).rows;
     expect(s.latestMeanMs).toBe(50);
     expect(s.baselineMeanMs).toBe(400);
     expect(s.changeFraction).toBeCloseTo(-0.875);
@@ -68,18 +82,48 @@ describe('summarizeQuerySpeed', () => {
   });
 
   it('flags slower and steady', () => {
-    expect(summarizeQuerySpeed([...nights.slice(0, 3), row(4, 300, 160000)])[0].trend).toBe(
+    expect(buildQuerySpeedView([...nights.slice(0, 3), row(4, 300, 160000)]).rows[0].trend).toBe(
       'slower'
     );
-    expect(summarizeQuerySpeed([...nights.slice(0, 3), row(4, 300, 120500)])[0].trend).toBe(
+    expect(buildQuerySpeedView([...nights.slice(0, 3), row(4, 300, 120500)]).rows[0].trend).toBe(
       'steady'
     );
   });
 
   it('does not call a trend on too few calls or without a baseline', () => {
-    expect(summarizeQuerySpeed([row(1, 0, 0), row(2, 100, 5000)])[0].trend).toBe('new');
-    const thin = [...nights.slice(0, 3), row(4, 210, 80100)];
-    expect(summarizeQuerySpeed(thin)[0].trend).toBe('new');
+    expect(buildQuerySpeedView([row(1, 0, 0), row(2, 100, 5000)]).rows[0].trend).toBe('new');
+    expect(buildQuerySpeedView([...nights.slice(0, 3), row(4, 210, 80100)]).rows[0].trend).toBe(
+      'new'
+    );
+  });
+
+  it('never shows an older night as last night: a query missing from the latest snapshot is counted, not shown', () => {
+    const other = [row(1, 0, 0, { queryid: 'q2' }), row(2, 100, 5000, { queryid: 'q2' })];
+    const view = buildQuerySpeedView([...nights, ...other]);
+    expect(view.rows.map(r => r.queryid)).toEqual(['q1']);
+    expect(view.missingCount).toBe(1);
+  });
+
+  it('treats a gap longer than a night as no night, and keeps the baseline within a week', () => {
+    const gap = [
+      row(1, 0, 0),
+      row(2, 100, 40000),
+      row(9, 200, 50000), // 7 days later: not a night
+      row(10, 300, 55000), // 50 ms latest
+      row(11, 400, 60000),
+    ];
+    const [s] = buildQuerySpeedView(gap).rows;
+    expect(s.latestMeanMs).toBe(50);
+    // Night 1->2 ended 8 days before the latest night began (day 10): outside the 7-day baseline.
+    expect(s.baselineMeanMs).toBe(50);
+    const stale = buildQuerySpeedView([row(1, 0, 0), row(2, 100, 40000), row(9, 200, 50000)]);
+    expect(stale.rows).toEqual([]);
+  });
+
+  it('reports the age of the newest snapshot', () => {
+    const view = buildQuerySpeedView(nights);
+    expect(snapshotAgeHours(view, new Date('2026-12-05T06:50:00Z'))).toBe(24);
+    expect(snapshotAgeHours(buildQuerySpeedView([]), new Date())).toBeNull();
   });
 
   it('ranks by the time the latest night used and caps at 12', () => {
@@ -87,7 +131,7 @@ describe('summarizeQuerySpeed', () => {
       row(1, 0, 0, { queryid: `q${i}` }),
       row(2, 100, (i + 1) * 1000, { queryid: `q${i}` }),
     ]).flat();
-    const out = summarizeQuerySpeed(many);
+    const out = buildQuerySpeedView(many).rows;
     expect(out).toHaveLength(12);
     expect(out[0].queryid).toBe('q14');
   });
@@ -98,30 +142,7 @@ describe('summarizeQuerySpeed', () => {
   });
 });
 
-describe('labels and formatting', () => {
-  it('names the usual query shapes', () => {
-    expect(labelForQuery('SELECT wal->>$5 as type FROM realtime.list_changes')).toBe(
-      'Realtime change feed'
-    );
-    expect(
-      labelForQuery(
-        'WITH pgrst_source AS (SELECT "public"."class_results_push_health"() pgrst_scalar) pgrst_call'
-      )
-    ).toBe('Function class_results_push_health');
-    expect(
-      labelForQuery(
-        'WITH pgrst_source AS ( SELECT "public"."armbands"."id" FROM "public"."armbands" )'
-      )
-    ).toBe('Sync read: armbands (ids only)');
-    expect(
-      labelForQuery(
-        'WITH pgrst_source AS ( SELECT "public"."armbands".* FROM "public"."armbands" )'
-      )
-    ).toBe('Sync read: armbands (full rows)');
-    expect(labelForQuery('select 1 from something_else')).toBe('select 1 from something_else');
-    expect(labelForQuery('x'.repeat(100))).toHaveLength(60);
-  });
-
+describe('formatting', () => {
   it('formats milliseconds and changes', () => {
     expect(formatMs(370.6)).toBe('371 ms');
     expect(formatMs(7.34)).toBe('7.3 ms');

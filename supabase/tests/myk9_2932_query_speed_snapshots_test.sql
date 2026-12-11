@@ -24,18 +24,23 @@ begin
   end if;
   raise notice 'PASS: capture stored % rows', captured;
 
-  if exists (select 1 from public.query_speed_snapshots where query_text ilike '%pg_stat_statements%') then
+  -- No SQL text is stored: every label is one of the fixed shapes.
+  if exists (
+    select 1 from public.query_speed_snapshots
+    where label !~ '^(Realtime change feed|Function [a-z0-9_]+|Sync read: [a-z0-9_]+( \(ids only\)| \(full rows\))?|Other query #[0-9a-f]{4})$'
+  ) then
+    raise exception 'FAIL: a label is not from the fixed set';
+  end if;
+  if exists (select 1 from public.query_speed_snapshots where label ilike '%pg_stat_statements%') then
     raise exception 'FAIL: pg_stat_statements queries must be excluded';
   end if;
-  if exists (select 1 from public.query_speed_snapshots where length(query_text) > 400) then
-    raise exception 'FAIL: query_text must be capped at 400 characters';
-  end if;
-  raise notice 'PASS: self-queries excluded, text capped';
+  raise notice 'PASS: labels are safe, self-queries excluded';
 
   -- Rows older than 90 days are pruned by the next capture.
-  insert into public.query_speed_snapshots (captured_at, queryid, query_text, calls, total_exec_time_ms)
-  values (now() - interval '91 days', 'old', 'select 1', 1, 1),
-         (now() - interval '89 days', 'recent', 'select 2', 1, 1);
+  insert into public.query_speed_snapshots
+    (captured_at, queryid, userid, toplevel, label, calls, total_exec_time_ms, stats_since)
+  values (now() - interval '91 days', 'old', 1, true, 'Other query #0000', 1, 1, now()),
+         (now() - interval '89 days', 'recent', 1, true, 'Other query #0001', 1, 1, now());
   perform public.capture_query_speed_snapshot();
   if exists (select 1 from public.query_speed_snapshots where queryid = 'old') then
     raise exception 'FAIL: 91-day-old row should be pruned';

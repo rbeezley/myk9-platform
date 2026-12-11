@@ -9,10 +9,12 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import {
+  STALE_AFTER_HOURS,
+  buildQuerySpeedView,
   formatChange,
   formatMs,
+  snapshotAgeHours,
   snapshotCount,
-  summarizeQuerySpeed,
   type QuerySpeedSummary,
 } from '@/features/admin-system-health/querySpeedSelectors';
 import { useQuerySpeedSnapshots } from '@/features/admin-system-health/useQuerySpeedSnapshots';
@@ -58,7 +60,9 @@ function TrendText({ row }: { row: QuerySpeedSummary }) {
 
 export function QuerySpeedCard() {
   const { data, isLoading, error, refetch } = useQuerySpeedSnapshots();
-  const rows = useMemo(() => summarizeQuerySpeed(data ?? []), [data]);
+  const view = useMemo(() => buildQuerySpeedView(data ?? []), [data]);
+  const rows = view.rows;
+  const ageHours = snapshotAgeHours(view, new Date());
   const nights = useMemo(() => snapshotCount(data ?? []), [data]);
 
   let body;
@@ -88,7 +92,7 @@ export function QuerySpeedCard() {
   } else if (rows.length === 0) {
     body = (
       <p className="mt-2 text-sm text-muted-foreground">
-        No query had calls in both of the last two snapshots.
+        No query has a comparison for the latest snapshot.
       </p>
     );
   } else {
@@ -98,7 +102,15 @@ export function QuerySpeedCard() {
           <li key={row.queryid} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <span className="min-w-0 flex-1 basis-40 text-sm font-medium">{row.label}</span>
             <Sparkline series={row.series} label={`${row.label}: mean time per night`} />
-            <span className="font-mono text-sm tabular-nums">{formatMs(row.latestMeanMs)}</span>
+            <span className="font-mono text-sm tabular-nums">
+              {formatMs(row.latestMeanMs)}
+              {row.baselineMeanMs !== null && (
+                <span className="text-xs text-muted-foreground">
+                  {' '}
+                  (was {formatMs(row.baselineMeanMs)})
+                </span>
+              )}
+            </span>
             <span className="text-xs text-muted-foreground">{row.latestCalls} calls</span>
             <span className="text-sm">
               <TrendText row={row} />
@@ -115,7 +127,19 @@ export function QuerySpeedCard() {
       <p className="mt-1 text-xs text-muted-foreground">
         Mean time last night, against the week before. Heaviest queries first.
       </p>
+      {ageHours !== null && ageHours > STALE_AFTER_HOURS && (
+        <p className="mt-2 text-sm text-warning">
+          The newest snapshot is {Math.round(ageHours / 24)} days old, so these numbers are not from
+          last night. Check the nightly job.
+        </p>
+      )}
       {body}
+      {view.missingCount > 0 && rows.length > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {view.missingCount} other {view.missingCount === 1 ? 'query' : 'queries'} had no calls to
+          compare last night.
+        </p>
+      )}
     </BoardCard>
   );
 }

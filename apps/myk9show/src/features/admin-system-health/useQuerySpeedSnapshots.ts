@@ -2,7 +2,7 @@
  * Reads the last three weeks of nightly query-speed snapshots (MYK9-2932).
  *
  * A deliberate direct Supabase read of server-authoritative, site-admin-only data; it is not
- * show-day data, so it does not go through `@myk9/replication`. 30 queries x 21 nights stays under
+ * show-day data, so it does not go through `@myk9/replication`. 30 counters x 21 nights stays under
  * PostgREST's 1000-row cap.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +16,7 @@ export async function fetchQuerySpeedRows(now: Date = new Date()): Promise<Query
   const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
   const { data, error } = await supabase
     .from('query_speed_snapshots')
-    .select('queryid, captured_at, query_text, calls, total_exec_time_ms, stats_reset')
+    .select('queryid, userid, toplevel, captured_at, label, calls, total_exec_time_ms, stats_since')
     .gte('captured_at', since)
     .order('captured_at', { ascending: true })
     .limit(1000);

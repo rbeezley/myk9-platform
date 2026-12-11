@@ -6402,29 +6402,35 @@ export type Database = {
           calls: number
           captured_at: string
           id: string
-          query_text: string
+          label: string
           queryid: string
-          stats_reset: string | null
+          stats_since: string
+          toplevel: boolean
           total_exec_time_ms: number
+          userid: number
         }
         ComputedFields: never
         Insert: {
           calls: number
           captured_at?: string
           id?: string
-          query_text: string
+          label: string
           queryid: string
-          stats_reset?: string | null
+          stats_since: string
+          toplevel: boolean
           total_exec_time_ms: number
+          userid: number
         }
         Update: {
           calls?: number
           captured_at?: string
           id?: string
-          query_text?: string
+          label?: string
           queryid?: string
-          stats_reset?: string | null
+          stats_since?: string
+          toplevel?: boolean
           total_exec_time_ms?: number
+          userid?: number
         }
         Relationships: []
       }

@@ -14,11 +14,13 @@ import { QuerySpeedCard } from './QuerySpeedCard';
 
 const row = (night: number, calls: number, totalMs: number): QuerySpeedRow => ({
   queryid: 'q1',
+  userid: 10,
+  toplevel: true,
   captured_at: `2026-12-0${night}T06:50:00Z`,
-  query_text: 'SELECT "public"."armbands"."id" FROM "public"."armbands"',
+  label: 'Sync read: armbands (ids only)',
   calls,
   total_exec_time_ms: totalMs,
-  stats_reset: null,
+  stats_since: '2026-11-25T03:00:00Z',
 });
 
 describe('QuerySpeedCard', () => {
@@ -43,11 +45,20 @@ describe('QuerySpeedCard', () => {
     expect(screen.getByText(/Couldn.t read the query times/)).toBeInTheDocument();
   });
 
+  it('warns when the newest snapshot is stale instead of calling it last night', () => {
+    state.value.data = [row(1, 0, 0), row(2, 100, 40000), row(3, 200, 80000), row(4, 300, 85000)];
+    render(<QuerySpeedCard />);
+    expect(
+      screen.getByText(/days old, so these numbers are not from last night/)
+    ).toBeInTheDocument();
+  });
+
   it('shows the latest mean, call count and the drop against earlier nights', () => {
     state.value.data = [row(1, 0, 0), row(2, 100, 40000), row(3, 200, 80000), row(4, 300, 85000)];
     render(<QuerySpeedCard />);
     expect(screen.getByText('Sync read: armbands (ids only)')).toBeInTheDocument();
-    expect(screen.getByText('50.0 ms')).toBeInTheDocument();
+    expect(screen.getByText(/50\.0 ms/)).toBeInTheDocument();
+    expect(screen.getByText(/was 400 ms/)).toBeInTheDocument();
     expect(screen.getByText('100 calls')).toBeInTheDocument();
     expect(screen.getByText(/↓ 88% faster/)).toBeInTheDocument();
   });

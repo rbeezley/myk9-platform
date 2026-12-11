@@ -36,7 +36,7 @@ export interface PaymentMethodResolution {
   cardCheckoutAvailable: boolean;
   /** The club's Stripe readiness is still in flight; a card pick may yet stand. */
   accountCheckPending: boolean;
-  /** Why card is not on offer, or undefined when it is (or the user is staff). */
+  /** Why card is not on offer (read only when it is not). */
   cardCheckoutUnavailableReason: string | undefined;
   /** Staff entering on an exhibitor's behalf. Also gates the entry agreement. */
   isOnBehalf: boolean;
@@ -91,11 +91,11 @@ export function usePaymentMethodResolution(
   const { shows = [] } = useShowStore();
   const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
   const { userWithRoles } = useAuthContext();
-  // On-behalf entries cannot be paid by card: Stripe checkout runs under the
-  // logged-in user and stripe-checkout 403s any cart they don't own. They
-  // record check/cash/secretary_paid/waived instead. MYK9-2930: this follows the
-  // wizard's mode, not the person's roles. A secretary entering her own dog on the
-  // exhibitor page fills her own cart, so she is offered card like anyone else.
+  // On-behalf entries are not paid through the cart: Stripe checkout runs under the
+  // logged-in user and stripe-checkout 403s any cart they don't own. MYK9-2930: this
+  // follows the wizard's mode, not the person's roles. A secretary entering her own dog
+  // on the exhibitor page fills her own cart, like anyone else. MYK9-2931: on behalf,
+  // a card is taken through a payment link once the entry is saved.
   const isOnBehalf = staffWorkflow;
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
@@ -104,15 +104,12 @@ export function usePaymentMethodResolution(
   const canRecordDeskPayment = useCanRecordDeskPayment(show?.clubId);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
+  // MYK9-2931: staff are offered card too. Their entry is filed under the dog's owner and paid
+  // through a payment link for those entries (stripe-payment-link), not through a cart.
   const cardCheckoutAvailable =
-    !isOnBehalf &&
-    !noEntryFeeSet &&
-    clubStripeAccountQuery.isSuccess &&
-    clubStripeAccountQuery.data === true;
+    !noEntryFeeSet && clubStripeAccountQuery.isSuccess && clubStripeAccountQuery.data === true;
   const accountCheckPending =
-    !isOnBehalf &&
-    !noEntryFeeSet &&
-    (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching);
+    !noEntryFeeSet && (clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching);
   const acceptedMethods: AcceptedPaymentMethods = {
     check: show?.acceptCheckPayments ?? true,
     cash: show?.acceptCashPayments ?? true,
@@ -150,20 +147,18 @@ export function usePaymentMethodResolution(
     canRecordDeskPayment: staffWorkflow && canRecordDeskPayment,
     canUseDeskPaymentActions: staffWorkflow && canUseDeskPaymentActions,
     show,
-    cardCheckoutUnavailableReason: isOnBehalf
-      ? undefined
-      : noEntryFeeSet
-        ? NO_ENTRY_FEE_MESSAGE
-        : !show?.clubId
-          ? withOfferedAlternatives(
-              "Online card payment isn't available because this show has no hosting club bank account.",
+    cardCheckoutUnavailableReason: noEntryFeeSet
+      ? NO_ENTRY_FEE_MESSAGE
+      : !show?.clubId
+        ? withOfferedAlternatives(
+            "Online card payment isn't available because this show has no hosting club bank account.",
+            acceptedMethods
+          )
+        : clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching
+          ? 'Checking online payment availability for this club.'
+          : withOfferedAlternatives(
+              "Online card payment isn't available for this club.",
               acceptedMethods
-            )
-          : clubStripeAccountQuery.isPending || clubStripeAccountQuery.isFetching
-            ? 'Checking online payment availability for this club.'
-            : withOfferedAlternatives(
-                "Online card payment isn't available for this club.",
-                acceptedMethods
-              ),
+            ),
   };
 }

@@ -1,5 +1,6 @@
 import type { PaymentMethodResolution } from './PaymentStep/usePaymentMethodResolution';
 import { DeskFormOutcomeNotice } from './DeskFormOutcomeNotice';
+import { StaffCardPaymentPanel } from './StaffCardPaymentPanel';
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { useMemo } from 'react';
 import { DogSelectionStep } from './DogSelectionStep';
@@ -411,6 +412,7 @@ export function WorkflowStepContent({
             preTickAgreement={currentWorkflowMode !== 'exhibitor'}
             staffWorkflow={currentWorkflowMode !== 'exhibitor'}
             formHeldCents={desk?.formHeldCents ?? null}
+            offlineFirst={offlineFirstCreate}
             juniorDeclaration={juniorDeclaration}
             capacityReady={capacityReady}
             capacityError={capacityError}
@@ -426,6 +428,14 @@ export function WorkflowStepContent({
       {currentStepId === 'confirmation' && desk?.outcome && (
         <DeskFormOutcomeNotice showId={showId} outcome={desk.outcome} />
       )}
+      {currentStepId === 'confirmation' &&
+        currentWorkflowMode !== 'exhibitor' &&
+        optimisticState.formData.paymentMethod === 'credit_card' && (
+          <StaffCardPaymentPanel
+            showId={showId}
+            entryIds={(createdEntryOutcomes ?? []).flatMap(o => (o.entryId ? [o.entryId] : []))}
+          />
+        )}
       {currentStepId === 'confirmation' &&
         (styledReceipt && styledReceiptProps && hasCreatedCapacityOutcome ? (
           <div className="space-y-6">

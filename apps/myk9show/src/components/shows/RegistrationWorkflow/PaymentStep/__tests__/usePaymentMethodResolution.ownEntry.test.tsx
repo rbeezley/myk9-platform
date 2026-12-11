@@ -67,12 +67,12 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(resolution.effectivePaymentMethod).toBe('credit_card');
   });
 
-  it('withholds card from the staff wizard, where the cart is not hers', () => {
+  // MYK9-2931: in the staff wizard the card is taken by payment link, not through her cart.
+  it('offers card in the staff wizard too, still on behalf', () => {
     const resolution = resolveFor([UserRole.SECRETARY], true);
     expect(resolution.isOnBehalf).toBe(true);
-    expect(resolution.cardCheckoutAvailable).toBe(false);
-    expect(resolution.accountCheckPending).toBe(false);
-    expect(resolution.effectivePaymentMethod).not.toBe('credit_card');
+    expect(resolution.cardCheckoutAvailable).toBe(true);
+    expect(resolution.effectivePaymentMethod).toBe('credit_card');
   });
 
   it('does not offer the desk junior-fee override on her own entry', () => {

@@ -226,7 +226,9 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
   if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
-  if (ctx.paymentMethod === 'credit_card') return 'cardCheckout';
+  if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') {
+    return 'cardCheckout';
+  }
   return ctx.currentWorkflowMode === 'exhibitor' ? 'exhibitorSubmit' : 'organizerSubmit';
 }
 
@@ -263,19 +265,24 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
-    if (ctx.paymentMethod === 'credit_card' || waitlistJoin) {
-      // Card checkout is exhibitor-self-service only. Stripe-hosted checkout
-      // runs under the logged-in user's account and stripe-checkout 403s any
-      // cart that user doesn't own, so an organizer paying on behalf of an
-      // exhibitor can't go through card checkout — and exhibitorProfileId here
-      // is the ORGANIZER's profile, not the selected dogs' owner. The UI hides
-      // the card option for these modes; this guards loaded drafts and any
-      // other path that bypasses it. Caught below → toast + flag reset.
-      if (ctx.currentWorkflowMode !== 'exhibitor') {
-        throw new PlainEntryError(
-          'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
-        );
-      }
+    // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved
+    // entries (the confirmation step opens it), never through the cart: Stripe cart checkout
+    // runs under the logged-in user, and exhibitorProfileId here is the ORGANIZER's profile.
+    // The show-desk late entry is saved on this device first and is not offered card; this
+    // guards a loaded draft that still holds it.
+    if (
+      ctx.paymentMethod === 'credit_card' &&
+      ctx.currentWorkflowMode !== 'exhibitor' &&
+      ctx.isLateEntryMode
+    ) {
+      throw new PlainEntryError(
+        'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.'
+      );
+    }
+    if (
+      (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') ||
+      waitlistJoin
+    ) {
       const classSelections = selectionsOfSelectedDogs(ctx);
       const handoff = await submitRegistrationCartCheckout({
         showId: ctx.showId,

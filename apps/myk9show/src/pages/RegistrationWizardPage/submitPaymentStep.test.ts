@@ -257,7 +257,10 @@ describe('submitPaymentStep', () => {
     );
   });
 
-  it('rejects stale on-behalf card checkout state before Stripe handoff', async () => {
+  // MYK9-2931 (owner decision 2026-12-11): staff take a card on the owner's behalf. The entry is
+  // filed pending under the owner and the card is taken through a payment link afterwards; the
+  // cart (which runs under the signed-in secretary) is never used for it.
+  it('files a staff card entry through the organizer submit, never the cart', async () => {
     const { ctx } = makeContextAndOrder({
       currentWorkflowMode: 'secretary_new',
       paymentMethod: 'credit_card',
@@ -266,12 +269,26 @@ describe('submitPaymentStep', () => {
     await submitPaymentStep(ctx);
 
     expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
-    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
-    expect(ctx.updateShowRegistration).toHaveBeenCalledWith('registration-1', {
-      status: 'draft',
+    expect(submitShowRegistrationMock).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'credit_card', submissionSource: 'organizer' })
+    );
+    expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+  });
+
+  it('refuses a staff card on the late entry, which is saved on this device first', async () => {
+    const { ctx } = makeContextAndOrder({
+      isLateEntryMode: true,
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'credit_card',
     });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
+    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(submitOfflineLateEntryMock).not.toHaveBeenCalled();
     expect(notificationErrorMock).toHaveBeenCalledWith(
-      'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
+      'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.'
     );
   });
 

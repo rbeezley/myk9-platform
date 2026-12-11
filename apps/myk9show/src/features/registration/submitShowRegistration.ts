@@ -137,7 +137,9 @@ export async function submitShowRegistration({
     throw new Error('Payment method is required to submit show registration');
   }
 
-  if (paymentMethod === 'credit_card') {
+  // MYK9-2931: staff may save an entry to be paid by card; it is filed pending, and the card
+  // is taken afterwards through a payment link. An exhibitor's card goes through the cart.
+  if (paymentMethod === 'credit_card' && submissionSource !== 'organizer') {
     throw new Error('Invariant: submitShowRegistration called with credit_card payment method');
   }
 

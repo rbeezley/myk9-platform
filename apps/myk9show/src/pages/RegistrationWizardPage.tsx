@@ -162,14 +162,14 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   // copies would double the tab stops and the blocked-reason `aria-describedby`
   // target.
   const isDesktopLayout = useMediaQuery('(min-width: 1024px)', true);
-  // MYK9-1964: card Pay names the total the panel shows (same derivation).
+  const isStaff = currentWorkflowMode !== 'exhibitor';
+  // MYK9-1964: card Pay names the total the panel shows. MYK9-2931: staff save first, then pay.
   const payAmountDueCents = usePaymentAmountDueCents({
-    paymentMethod: paymentResolution.effectivePaymentMethod,
+    paymentMethod: isStaff ? '' : paymentResolution.effectivePaymentMethod,
     feeCalculation: liveFeeCalculation,
     capacityReady,
     feeTier: entryWindowTimezoneState,
   });
-  const isStaff = currentWorkflowMode !== 'exhibitor';
 
   // The reason travels WITH the navigation, rendered once wherever the buttons
   // are, so `aria-describedby` always resolves to a visible node.

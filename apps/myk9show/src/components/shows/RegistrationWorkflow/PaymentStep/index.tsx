@@ -29,6 +29,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
+  offlineFirst = false,
   showId,
   capacityReady = true,
   capacityError,
@@ -223,6 +224,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           show={show}
           formHeldCents={formHeldCents}
+          allowCardPayment={cardCheckoutAvailable && canUseDeskPaymentActions && !offlineFirst}
         />
       ) : waitlistOnly ? null : (
         <PaymentMethodSelector

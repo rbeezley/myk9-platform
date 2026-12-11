@@ -1,6 +1,15 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Banknote, CircleDollarSign, FileCheck, FileText, Tag, Users, Wallet } from 'lucide-react';
+import {
+  Banknote,
+  CircleDollarSign,
+  CreditCard,
+  FileCheck,
+  FileText,
+  Tag,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -18,13 +27,21 @@ import type { PaymentMethodSelectorProps } from './types';
 
 /** One secretary choice: a payment method, and for money in hand how it came. */
 type StaffChoice =
-  'check_received' | 'cash_received' | 'group_payment' | 'check' | 'cash' | 'waived' | 'form_money';
+  | 'check_received'
+  | 'cash_received'
+  | 'group_payment'
+  | 'card'
+  | 'check'
+  | 'cash'
+  | 'waived'
+  | 'form_money';
 
 const CHOICE_METHOD: Record<StaffChoice, PaymentMethod> = {
   form_money: 'form_money',
   check_received: 'secretary_paid',
   cash_received: 'secretary_paid',
   group_payment: 'group_payment',
+  card: 'credit_card',
   check: 'check',
   cash: 'cash',
   waived: 'waived',
@@ -100,6 +117,12 @@ type StaffPaymentChoicesProps = Pick<
 > & {
   /** MYK9-2149: money a confirmed read says the exhibitor's form already holds, or null. */
   formHeldCents?: number | null | undefined;
+  /**
+   * MYK9-2931: the club takes cards and this person may ask for a payment on this show. The
+   * entry is saved under the dog's owner, then she opens Stripe's card page for it and types
+   * the card the exhibitor reads out or wrote on the mail-in form.
+   */
+  allowCardPayment?: boolean | undefined;
 };
 
 /**
@@ -135,6 +158,7 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
   allowDeskPayment = false,
   show,
   formHeldCents = null,
+  allowCardPayment = false,
 }) => {
   const { fields, update } = usePaymentDetailsFields(getInitialDetails, onPaymentDetailsChange);
   // MYK9-2162: check received, cash received and free entry each keep their own details.
@@ -290,6 +314,17 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
               )}
             </ChoiceGroup>
           </PermissionGuard>
+        )}
+
+        {allowCardPayment && (
+          <ChoiceGroup id="staff-payment-card" title="Pay by card now">
+            {card(
+              'card',
+              CreditCard,
+              'Credit or debit card',
+              "Save the entry, then type the card on Stripe's secure page. For a card given over the phone or written on the entry form."
+            )}
+          </ChoiceGroup>
         )}
 
         {(showCheck || showCash) && (

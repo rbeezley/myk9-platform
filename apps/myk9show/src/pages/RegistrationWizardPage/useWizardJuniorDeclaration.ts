@@ -39,7 +39,8 @@ export function useWizardJuniorDeclaration({
   });
   const declaration = useJuniorHandlerDeclaration({
     selectedDogs,
-    paymentMethod: paymentResolution.effectivePaymentMethod,
+    // MYK9-2931: the declaration is the exhibitor's own; staff charge the junior fee explicitly.
+    paymentMethod: staffWorkflow ? '' : paymentResolution.effectivePaymentMethod,
     show,
   });
   return { paymentResolution, ...declaration };

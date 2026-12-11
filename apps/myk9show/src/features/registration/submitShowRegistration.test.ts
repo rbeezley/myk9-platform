@@ -113,14 +113,25 @@ describe('submitShowRegistration', () => {
     expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
   });
 
-  it('throws when called with credit_card payment method', async () => {
-    const params = makeParams({ paymentMethod: 'credit_card' });
+  it('throws when an exhibitor submit is called with credit_card (that goes through the cart)', async () => {
+    const params = makeParams({ paymentMethod: 'credit_card', submissionSource: 'self_service' });
 
     await expect(submitShowRegistration(params)).rejects.toThrow(
       'Invariant: submitShowRegistration called with credit_card payment method'
     );
 
     expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2931: a secretary's card entry is filed pending, the card taken by payment link after.
+  it('files a staff card entry pending with the card method, recording no money', async () => {
+    const params = makeParams({ paymentMethod: 'credit_card', submissionSource: 'organizer' });
+
+    await submitShowRegistration(params);
+
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'credit_card' })
+    );
   });
 
   it('skips armband assignment for exhibitor self-entries (canAssignArmbands=false)', async () => {

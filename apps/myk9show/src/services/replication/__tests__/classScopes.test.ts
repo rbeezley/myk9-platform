@@ -34,7 +34,7 @@ vi.mock('../ReplicatedClassesTable', () => ({
   },
 }));
 
-import { hydrateClassScope } from '../hydrateClassScope';
+import { getClassHydrating, hydrateClassScope } from '../hydrateClassScope';
 import { refreshClassScopes } from '../refreshClassScopes';
 
 describe('hydrateClassScope', () => {
@@ -83,5 +83,31 @@ describe('refreshClassScopes', () => {
     flags.replicationSkipPastShows = false;
     await refreshClassScopes(['c1']);
     expect(world.calls).toEqual(['classes:']);
+  });
+});
+
+describe('getClassHydrating', () => {
+  beforeEach(() => {
+    flags.replicationSkipPastShows = true;
+    world.calls = [];
+    world.classes = {};
+    world.trialsOk = true;
+    world.remote = { data: { trial_id: 't1', trials: { show_id: 's1' } }, error: null };
+  });
+
+  it('answers from the device without asking the server when the class is there', async () => {
+    world.classes = { c1: { trialId: 't1' } };
+    expect((await getClassHydrating('c1')).cls).toEqual({ trialId: 't1' });
+    expect(world.calls).toEqual([]);
+  });
+
+  it('downloads the trial scope for an absent class and reads it again', async () => {
+    const stored = world.classes;
+    const originalSync = world.calls;
+    expect(stored).toEqual({});
+    const result = await getClassHydrating('c9');
+    expect(result.hydration).toBe('found');
+    expect(originalSync).toEqual(['trials:s1', 'classes:t1']);
+    expect(result.cls).toBeNull();
   });
 });

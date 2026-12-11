@@ -5,9 +5,16 @@ import { render, screen } from '@/test/utils/testUtils';
 
 const useSecretaryShowEntriesQueryMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/services/replication/hydrateClassScope', () => ({
-  hydrateClassScope: async () => 'missing',
-}));
+vi.mock('@/services/replication/hydrateClassScope', async () => {
+  const { replicatedClassesTable } = await import('@/services/replication/ReplicatedClassesTable');
+  return {
+    hydrateClassScope: async () => 'missing',
+    getClassHydrating: async (classId: string) => ({
+      cls: await replicatedClassesTable.getClassById(classId),
+      hydration: 'missing',
+    }),
+  };
+});
 vi.mock('./useDeskMaxTimeGate', () => ({
   useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
 }));

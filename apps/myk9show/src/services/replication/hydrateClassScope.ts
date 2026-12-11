@@ -13,7 +13,7 @@
  */
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
-import { replicatedClassesTable } from './ReplicatedClassesTable';
+import { replicatedClassesTable, type ReplicatedClass } from './ReplicatedClassesTable';
 import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 
 export type ClassHydration = 'found' | 'missing' | 'unavailable';
@@ -48,4 +48,15 @@ export async function hydrateClassScope(
   } catch {
     return 'unavailable';
   }
+}
+
+/** The class from the device, or, when it is absent, from the server's trial scope (above). */
+export async function getClassHydrating(
+  classId: string
+): Promise<{ cls: ReplicatedClass | null; hydration: ClassHydration }> {
+  const local = await replicatedClassesTable.getClassById(classId);
+  if (local) return { cls: local, hydration: 'found' };
+  const hydration = await hydrateClassScope(classId);
+  const cls = hydration === 'found' ? await replicatedClassesTable.getClassById(classId) : null;
+  return { cls, hydration };
 }

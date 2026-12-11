@@ -116,8 +116,8 @@ will show **stripe.com**. That is expected.
 ### Step 3. Answer Stripe's questions
 
 myK9Show has already told Stripe what kind of account this is, so Stripe skips the "type of
-business" and "industry" questions and fills in your club's name, a description and the statement
-descriptor for you. You can still edit anything it filled in. Stripe updates the wording of its
+business" and "industry" questions and fills in your club's name and a description for you. You
+can still edit anything it filled in. Stripe updates the wording of its
 screens from time to time, so yours may read a little differently, but the questions are the same.
 
 How many screens you see depends on your answer in Step 2. Both paths end on the same review page.
@@ -135,7 +135,7 @@ How many screens you see depends on your answer in Step 2. Both paths end on the
    - **Product description** is filled in: "Dog club that holds scent work trials. Entry fees are
      collected through myK9Show." You can leave it as it is. Stripe does not ask for a website.
 
-   ![Stripe's business details screen, with the legal name and description filled in and the EIN and address empty](../screenshots/stripe-treasurer/step3-business-details.jpg)
+   ![The top of Stripe's business details screen, with the legal name and business name filled in and the EIN box below them](../screenshots/stripe-treasurer/step3-business-details.jpg)
 
 3. **Verify your personal details.** Stripe calls you the "representative". Enter your legal name
    as on your driver's license, your job title (**Treasurer**, or your actual office), your date of
@@ -160,8 +160,6 @@ about the business at all.
 
 **Where the money should go.** Stripe lists banks you can sign in to.
 
-![Stripe's list of banks to connect, with a link to enter account numbers instead](../screenshots/stripe-treasurer/step3-payout-account.jpg)
-
 - You can connect by signing in to your bank, or choose the option to enter the account numbers
   yourself, which is simpler with a check in front of you.
 - Type the **routing number** (nine digits, bottom left of the check) and the **account number**
@@ -169,8 +167,6 @@ about the business at all.
 - Use the club's checking account.
 - Stripe may then offer to save the account with Link, its one-click sign-in service. You do not
   need it. Choose **Finish without saving**.
-
-![Stripe's screen for entering a routing number and account number](../screenshots/stripe-treasurer/step3-bank-details.jpg)
 
 **Review.** Stripe shows everything you entered, with an **Edit** button on each section. Read the
 club's name, EIN and bank account numbers once more, then choose **Agree and submit**. If Stripe

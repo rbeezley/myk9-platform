@@ -112,8 +112,8 @@ has_any_terminator() {  # the above, plus LF
 }
 
 case "$REVIEWER" in
-  codex|claude|agy|adversarial|none|owner) ;;
-  *) echo "post-review-gate: reviewer must be codex, claude, agy, adversarial, none or owner" >&2; exit 2;;
+  codex|claude|agy|adversarial|fallback|none|owner) ;;
+  *) echo "post-review-gate: reviewer must be codex, claude, agy, adversarial, fallback, none or owner" >&2; exit 2;;
 esac
 
 # MYK9-1967: the evidence line is `<reviewer> reviewed <base9>..<head9>`, and
@@ -142,7 +142,7 @@ HEAD="$(resolve_commit head "$HEAD")" || exit 2
 # The `adversarial` tier's lens attestation. Checked here, before the dry-run
 # exit, so the poster and the gate agree about what an adversarial record must
 # carry instead of the poster publishing a body the gate will refuse.
-if [ "$REVIEWER" = "adversarial" ]; then
+if [ "$REVIEWER" = "adversarial" ] || { [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; }; then
   [ -n "${REVIEW_LENSES:-}" ] || { echo "post-review-gate: adversarial tier needs REVIEW_LENSES=<one lens name per line, 2 or more>" >&2; exit 2; }
   LENS_LINES="$(printf '%s\n' "$REVIEW_LENSES" | sed -e 's/[[:space:]]*$//' -e 's/^[[:space:]]*//' | grep -v '^$' || true)"
   # Distinct names: the tier's substance is two INDEPENDENT bug-finding lenses,
@@ -198,6 +198,40 @@ if [ "$REVIEWER" = "adversarial" ]; then
   MIGRATION_FILES="$(git diff --name-only "$BASE...$HEAD" 2>/dev/null | grep '^supabase/migrations/' || true)"
   if [ -n "$MIGRATION_FILES" ] && ! printf '%s\n' "$LENS_LINES" | grep -qx 'migration-auditor'; then
     echo "post-review-gate: this diff touches supabase/migrations/, so one REVIEW_LENSES entry must be exactly 'migration-auditor'" >&2
+    exit 2
+  fi
+fi
+
+# MYK9-2922: the `fallback` reviewer is a same-harness Claude review that counts
+# at the independent floor ONLY for everyday paths, and only while Codex AND agy
+# are both unavailable. Validated here, before the lens work above is published,
+# so the poster and review-gate.ts's fallbackProblem never disagree. A
+# withdrawal needs none of it: a withdrawal only ever retracts.
+if [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; then
+  [ -n "${FALLBACK_REASON_TEXT:-}" ] || { echo "post-review-gate: fallback tier needs FALLBACK_REASON_TEXT=\"Codex unavailable — <why>; agy unavailable — <why>\"" >&2; exit 2; }
+  [ -n "${DEFERRED_REVIEW:-}" ] || { echo "post-review-gate: fallback tier needs DEFERRED_REVIEW=<ISSUE-ID> for the Codex re-review" >&2; exit 2; }
+  if has_any_terminator "$FALLBACK_REASON_TEXT" || has_any_terminator "$DEFERRED_REVIEW"; then
+    echo "post-review-gate: FALLBACK_REASON_TEXT and DEFERRED_REVIEW must be single lines" >&2
+    exit 2
+  fi
+  if ! node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+    "$HERE/review-gate.ts" --fallback-reason-line "Fallback reason: $FALLBACK_REASON_TEXT"; then
+    echo "post-review-gate: FALLBACK_REASON_TEXT must read \"Codex unavailable — <why>; agy unavailable — <why>\" (got: \"$FALLBACK_REASON_TEXT\")" >&2
+    exit 2
+  fi
+  if ! node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+    "$HERE/review-gate.ts" --deferred-review-line "Deferred re-review: $DEFERRED_REVIEW"; then
+    echo "post-review-gate: DEFERRED_REVIEW must be an issue id like MYK9-523 (got: \"$DEFERRED_REVIEW\")" >&2
+    exit 2
+  fi
+  # --no-renames lists BOTH ends of a move, so a protected source path counts.
+  FALLBACK_DIFF="$(git diff --name-only --no-renames "$BASE...$HEAD" 2>/dev/null || true)"
+  if [ -z "$FALLBACK_DIFF" ]; then
+    echo "post-review-gate: cannot read the diff $BASE...$HEAD here, so the fallback path check cannot run; nothing posted" >&2
+    exit 2
+  fi
+  if [ "$(printf '%s\n' "$FALLBACK_DIFF" | node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/review-tier.ts" --files-stdin --fallback-eligible)" != "yes" ]; then
+    echo "post-review-gate: this diff has a file outside the fallback allowlist (skill, command and rules-reference docs plus Playwright configs, docs/PLAYBOOK.md § 4); the fallback review does not apply, so follow the outage procedure in § 4 (wait for Codex or agy, or an owner override; the adversarial tier only clears an adversarial floor); nothing posted" >&2
     exit 2
   fi
 fi
@@ -451,12 +485,20 @@ if [ "$HAS_REVIEW_LOG" = 1 ] && [ "$WITHDRAW" != 1 ]; then
     exit 2
   fi
 fi
-if [ "$REVIEWER" = "adversarial" ]; then
+if [ "$REVIEWER" = "adversarial" ] || { [ "$REVIEWER" = "fallback" ] && [ "$WITHDRAW" != 1 ]; }; then
   # Adversarial tier: the lens attestation lines come first, ahead of the log
   # hash — the tier's whole claim is WHICH lenses looked, and review-gate.ts's
   # adversarialBodyProblem refuses the evidence when fewer than two are named
   # (or when a migration diff's lenses omit migration-auditor).
   LENS_BLOCK="$(printf '%s\n' "$LENS_LINES" | sed 's/^/Adversarial subagent review: /')"
+  # MYK9-2922: the fallback reviewer adds its reason and deferred-review lines
+  # between the verdict and the lenses, the same position the owner tier uses.
+  # Prepended to LENS_BLOCK (never a separate trailing-newline variable: command
+  # substitution strips trailing newlines and glued the first lens onto the
+  # deferred issue id).
+  if [ "$REVIEWER" = "fallback" ]; then
+    LENS_BLOCK="$(printf 'Fallback reason: %s\nDeferred re-review: %s\n%s' "$FALLBACK_REASON_TEXT" "$DEFERRED_REVIEW" "$LENS_BLOCK")"
+  fi
   BODY="$(printf 'Review gate: %s reviewed %s..%s — %s\n%s\nlog sha256: %s\n\n<details><summary>%s verdict</summary>\n\n```text\n%s\n```\n\n</details>\n' \
     "$REVIEWER" "${BASE:0:9}" "${HEAD:0:9}" "$VERDICT" "$LENS_BLOCK" "$HASH" "$REVIEWER" "$VERDICT_BLOCK")"
   # The gate counts lens lines ANYWHERE in the body, quoted log included, so a

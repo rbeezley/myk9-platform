@@ -11,10 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { supabase } from '@/lib/supabase';
-import { ensureError } from '@myk9/core';
-import { logger } from '@/services/LoggingService';
-import { PAYMENT_LINK_FAILED, PAYMENT_LINK_SERVER_MESSAGES } from './paymentLinkMessages';
+import { requestEntryPaymentLink } from './requestEntryPaymentLink';
 import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicyDisclosure';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { formatCents } from '@/lib/format/cents';
@@ -75,43 +72,22 @@ export function RequestPaymentDialog({
       // success/cancel point at the show's PUBLIC page so an unauthenticated
       // payer (the mailed-in exhibitor) never hits an auth wall after paying.
       const origin = window.location.origin;
-      const { data, error: invokeError } = await supabase.functions.invoke('stripe-payment-link', {
-        body: {
-          entry_ids: [entry.moneyRootEntryId ?? entry.id],
-          success_url: `${origin}/shows/${entry.showId}?payment=success`,
-          cancel_url: `${origin}/shows/${entry.showId}?payment=cancelled`,
-        },
+      const link = await requestEntryPaymentLink({
+        entryIds: [entry.moneyRootEntryId ?? entry.id],
+        successUrl: `${origin}/shows/${entry.showId}?payment=success`,
+        cancelUrl: `${origin}/shows/${entry.showId}?payment=cancelled`,
       });
-
-      if (invokeError) {
-        // The response body says why; only the answers in PAYMENT_LINK_SERVER_MESSAGES are shown.
-        let message: string | undefined;
-        const context = (invokeError as { context?: Response }).context;
-        if (context) {
-          try {
-            message = (await context.json())?.error;
-          } catch {
-            // fall through to the generic message
-          }
-        }
-        const known = PAYMENT_LINK_SERVER_MESSAGES[message ?? ''];
-        if (!known) {
-          logger.error('Payment link failed', 'secretary', { serverMessage: message }, invokeError);
-        }
-        setError(known ?? PAYMENT_LINK_FAILED);
+      if (!link.ok) {
+        setError(link.message);
         return;
       }
-
       setResult({
-        url: data.url,
-        subtotalCents: data.subtotal_cents ?? 0,
-        platformFeeCents: data.platform_fee_cents ?? 0,
-        totalCents: data.total_cents ?? 0,
+        url: link.url,
+        subtotalCents: link.subtotalCents,
+        platformFeeCents: link.platformFeeCents,
+        totalCents: link.totalCents,
       });
       onRequested?.();
-    } catch (err) {
-      logger.error('Payment link failed', 'secretary', {}, ensureError(err));
-      setError(PAYMENT_LINK_FAILED);
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);

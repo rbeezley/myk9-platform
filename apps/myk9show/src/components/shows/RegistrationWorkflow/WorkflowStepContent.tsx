@@ -1,6 +1,8 @@
 import type { PaymentMethodResolution } from './PaymentStep/usePaymentMethodResolution';
 import { DeskFormOutcomeNotice } from './DeskFormOutcomeNotice';
+import { StaffCardPaymentPanel } from './StaffCardPaymentPanel';
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
+import type { StaffCardRequest } from '@/pages/RegistrationWizardPage/staffCardHandoff';
 import { useMemo } from 'react';
 import { DogSelectionStep } from './DogSelectionStep';
 import { DogSelectionStepEnhanced } from './DogSelectionStepEnhanced';
@@ -69,6 +71,8 @@ interface WorkflowStepContentProps {
   currentRegistrationTotalFees: number;
   /** MYK9-2149: money the form holds before submit, and what it still owes after. */
   desk?: { formHeldCents: number | null; outcome: DeskFormOutcome | null } | undefined;
+  /** MYK9-2931: the staff card entry just filed; the receipt's card panel takes its payment. */
+  staffCardRequest?: StaffCardRequest | null | undefined;
   capacityReady?: boolean | undefined;
   capacityError?: string | null | undefined;
   /** Availability could not be read at all, as opposed to still loading. */
@@ -131,6 +135,7 @@ export function WorkflowStepContent({
   armbandAssignments,
   entryOutcomes,
   createdEntryOutcomes,
+  staffCardRequest = null,
   onDogSelectionChange,
   onClassSelectionChange,
   onHandlerAssignmentChange,
@@ -425,6 +430,9 @@ export function WorkflowStepContent({
 
       {currentStepId === 'confirmation' && desk?.outcome && (
         <DeskFormOutcomeNotice showId={showId} outcome={desk.outcome} />
+      )}
+      {currentStepId === 'confirmation' && staffCardRequest && (
+        <StaffCardPaymentPanel showId={showId} request={staffCardRequest} />
       )}
       {currentStepId === 'confirmation' &&
         (styledReceipt && styledReceiptProps && hasCreatedCapacityOutcome ? (

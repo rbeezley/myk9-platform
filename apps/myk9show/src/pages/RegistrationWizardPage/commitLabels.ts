@@ -19,15 +19,20 @@ import type { PaymentMethod } from '@/types/show-registration-types';
  *
  * MYK9-2673: when every selected class is a waitlist request nothing is
  * charged, whatever method is preselected, so the label says what happens.
+ *
+ * MYK9-2931: in the staff wizard a card press only SAVES the unpaid entry; the card is typed on
+ * Stripe's page from the receipt after. The label says so, so filing is not mistaken for payment.
  */
 export function getPaymentSubmitLabel(
   paymentMethod: PaymentMethod | undefined,
   amountDueCents: number | null = null,
-  waitlistOnly = false
+  waitlistOnly = false,
+  staffWorkflow = false
 ): string {
   if (waitlistOnly) return 'Join waitlist';
   switch (paymentMethod) {
     case 'credit_card':
+      if (staffWorkflow) return 'Save entry, then take card';
       return amountDueCents !== null && amountDueCents > 0
         ? `Pay ${formatCartCurrency(amountDueCents)}`
         : 'Submit & pay';

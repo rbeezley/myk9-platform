@@ -256,7 +256,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     (total, s) => total + s.selectedClasses.length,
     0
   );
-  const heroCopy = getConfirmationHeroCopy(entryStatus, paymentStatus);
+  const heroCopy = getConfirmationHeroCopy(entryStatus, paymentStatus, paymentMethod);
   const { createdCount: createdOutcomeCount, waitlistedCount: waitlistedOutcomeCount } =
     summarizeEntrySubmissionOutcomes(entryOutcomes);
   const hasCreatedOutcome = hasCreatedEntryOutcome(entryOutcomes);

@@ -113,14 +113,33 @@ describe('submitShowRegistration', () => {
     expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
   });
 
-  it('throws when called with credit_card payment method', async () => {
-    const params = makeParams({ paymentMethod: 'credit_card' });
+  it('throws when an exhibitor submit is called with credit_card (that goes through the cart)', async () => {
+    const params = makeParams({ paymentMethod: 'credit_card', submissionSource: 'self_service' });
 
     await expect(submitShowRegistration(params)).rejects.toThrow(
       'Invariant: submitShowRegistration called with credit_card payment method'
     );
 
     expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2931: a secretary's card entry is filed pending, the card taken by payment link after.
+  // `credit_card` is the wizard's choice, never a stored method: entries_payment_method_check
+  // refuses it, and the Stripe webhook sets `online` once the card is charged (Codex P1, PR 5115).
+  it('files a staff card entry pending with no stored method and no money', async () => {
+    const params = makeParams({ paymentMethod: 'credit_card', submissionSource: 'organizer' });
+
+    await submitShowRegistration(params);
+
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentMethod: null,
+        entries: [expect.objectContaining({ paymentMethod: null })],
+      })
+    );
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.not.objectContaining({ payment: expect.anything() })
+    );
   });
 
   it('skips armband assignment for exhibitor self-entries (canAssignArmbands=false)', async () => {

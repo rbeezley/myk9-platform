@@ -37,7 +37,11 @@ import {
   calculateTotalFees,
   findNoEntryFeeClassIds,
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
-import { useWizardJuniorDeclaration } from './useWizardJuniorDeclaration';
+import {
+  hasPaymentMethodInForce,
+  useWizardJuniorDeclaration,
+  wizardPaymentMode,
+} from './useWizardJuniorDeclaration';
 import { useDraftPersistence } from '@/hooks/useDraftPersistence';
 import { useAutoTickMarker } from './useAutoTickMarker';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -60,6 +64,7 @@ import { useClearFormMoneyOnOwnerChange } from './useClearFormMoneyOnOwnerChange
 import { useDeskFormHeldCents } from '@/components/shows/RegistrationWorkflow/PaymentStep/useDeskFormHeldCents';
 import { useDeskPaymentRecordRight } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
+import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
 import { proceedBlockedReason } from './proceedGating';
@@ -337,6 +342,11 @@ export function useRegistrationWizardState() {
   const [entryOutcomes, setEntryOutcomes] = useState<EntrySubmissionOutcome[]>([]);
   const [createdEntryOutcomes, setCreatedEntryOutcomes] = useState<EntrySubmissionOutcome[]>([]);
   const paymentDetailsRef = useRef<PaymentDetails>({});
+  // MYK9-2931/2934: the staff "charge junior handler fee" tick, mirrored out of the ref so the
+  // entries panel and the card total price it as submit will.
+  const [staffChargesJuniorFee, setStaffChargesJuniorFee] = useState(false);
+  // MYK9-2931: the staff card entry just filed, for the receipt's card panel to take payment for.
+  const [staffCardRequest, setStaffCardRequest] = useState<StaffCardRequest | null>(null);
   // MYK9-2149: what a form that held money still owes after submit (the receipt says so).
   const [deskFormOutcome, setDeskFormOutcome] = useState<DeskFormOutcome | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -474,6 +484,14 @@ export function useRegistrationWizardState() {
   // ONE payment-method derivation for the whole wizard (the entries panel, the
   // payment step and the declarations all read `paymentResolution`); declarations
   // are offered and priced from the EFFECTIVE method, never the raw selection.
+  // MYK9-2149 (inform only): the money the exhibitor's form already holds, read by the server
+  // each time the desk's online Payment step opens. It only feeds a banner and the receipt's
+  // "still owed" notice; it never changes a payment choice or the submit.
+  const formHeldCents = useDeskFormHeldCents({
+    enabled: currentWorkflowMode !== 'exhibitor' && !isLateEntryMode && currentStepId === 'payment',
+    showId,
+    handlerId: ownerResolution.ok ? ownerResolution.ownerId : undefined,
+  });
   const {
     paymentResolution,
     canDeclareJuniorHandler,
@@ -488,7 +506,9 @@ export function useRegistrationWizardState() {
     selectedPaymentMethod: registrationData.paymentMethod,
     show: currentShow,
     noEntryFeeSet: noEntryFeeClassIds.size > 0,
-    staffWorkflow: currentWorkflowMode !== 'exhibitor',
+    ...wizardPaymentMode(currentWorkflowMode, isLateEntryMode),
+    staffChargesJuniorFee,
+    formHoldsMoney: formHeldCents !== null,
   });
   // Sync draft data
   useEffect(() => {
@@ -598,14 +618,6 @@ export function useRegistrationWizardState() {
     ]
   );
   const liveTotalFees = liveFeeCalculation.total;
-  // MYK9-2149 (inform only): the money the exhibitor's form already holds, read by the server
-  // each time the desk's online Payment step opens. It only feeds a banner and the receipt's
-  // "still owed" notice; it never changes a payment choice or the submit.
-  const formHeldCents = useDeskFormHeldCents({
-    enabled: currentWorkflowMode !== 'exhibitor' && !isLateEntryMode && currentStepId === 'payment',
-    showId,
-    handlerId: ownerResolution.ok ? ownerResolution.ownerId : undefined,
-  });
 
   const entryCloseAvailability = useEntryCloseAvailability({
     showId,
@@ -661,7 +673,7 @@ export function useRegistrationWizardState() {
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
-    hasPaymentMethod: !!registrationData.paymentMethod,
+    hasPaymentMethod: hasPaymentMethodInForce(registrationData.paymentMethod, paymentResolution),
     needsAgreement: agreementRequired,
     agreementUnavailable,
     agreementLoadingNow,
@@ -760,6 +772,9 @@ export function useRegistrationWizardState() {
     createdEntryOutcomes,
     setCreatedEntryOutcomes,
     paymentDetailsRef,
+    setStaffChargesJuniorFee,
+    staffCardRequest,
+    setStaffCardRequest,
     isSubmitting,
     setIsSubmitting,
     agreedToEntryAgreement,

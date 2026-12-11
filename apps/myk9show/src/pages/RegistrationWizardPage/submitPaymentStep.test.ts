@@ -14,6 +14,12 @@ const submitRegistrationCartCheckoutMock = vi.hoisted(() => vi.fn());
 const submitOfflineLateEntryMock = vi.hoisted(() => vi.fn());
 const notificationErrorMock = vi.hoisted(() => vi.fn());
 const notificationWarningMock = vi.hoisted(() => vi.fn());
+const sendSubmittedEntryEmailMock = vi.hoisted(() => vi.fn());
+
+vi.mock('./sendSubmittedEntryEmail', async importOriginal => ({
+  ...(await importOriginal<typeof import('./sendSubmittedEntryEmail')>()),
+  sendSubmittedEntryEmail: sendSubmittedEntryEmailMock,
+}));
 
 vi.mock('@/features/registration/submitShowRegistration', () => ({
   submitShowRegistration: submitShowRegistrationMock,
@@ -35,6 +41,7 @@ vi.mock('@/lib/notifications', () => ({
 }));
 
 import { makeContextAndOrder } from './submitPaymentStep.testHelpers';
+import { STAFF_CARD_MAX_ENTRIES, STAFF_CARD_TOO_MANY_MESSAGE } from './staffCardSubmitGuard';
 
 describe('submitPaymentStep', () => {
   beforeEach(() => {
@@ -257,7 +264,10 @@ describe('submitPaymentStep', () => {
     );
   });
 
-  it('rejects stale on-behalf card checkout state before Stripe handoff', async () => {
+  // MYK9-2931 (owner decision 2026-12-11): staff take a card on the owner's behalf. The entry is
+  // filed pending under the owner and the card is taken through a payment link afterwards; the
+  // cart (which runs under the signed-in secretary) is never used for it.
+  it('files a staff card entry through the organizer submit, never the cart', async () => {
     const { ctx } = makeContextAndOrder({
       currentWorkflowMode: 'secretary_new',
       paymentMethod: 'credit_card',
@@ -266,12 +276,112 @@ describe('submitPaymentStep', () => {
     await submitPaymentStep(ctx);
 
     expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
-    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
-    expect(ctx.updateShowRegistration).toHaveBeenCalledWith('registration-1', {
-      status: 'draft',
+    expect(submitShowRegistrationMock).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'credit_card', submissionSource: 'organizer' })
+    );
+    expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+  });
+
+  // MYK9-2931 (owner decision: as frictionless and as like the exhibitor as possible): the one
+  // press saves the entry and goes straight to Stripe's card page, in this tab.
+  describe('the staff card handoff', () => {
+    const createdOutcome = {
+      dogId: 'dog-1',
+      classId: 'class-1',
+      outcome: 'created' as const,
+      entryId: 'entry-1',
+      waitlistEntryId: null,
+      feeCents: 2500,
+      capacityOverride: false,
+    };
+    beforeEach(() => {
+      submitShowRegistrationMock.mockResolvedValue({
+        aborted: false,
+        registrationNumber: 'REG-1',
+        dbRegistrationId: 'form-1',
+        armbandAssignments: [],
+        armbandFailures: [],
+        entryOutcomes: [createdOutcome],
+        createdEntryOutcomes: [createdOutcome],
+      });
     });
+
+    it('hands the filed entry to the receipt card panel and sends no email before payment', async () => {
+      const setStaffCardRequest = vi.fn();
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'credit_card',
+        setStaffCardRequest,
+      });
+
+      await expect(submitPaymentStep(ctx)).resolves.toBe(false);
+
+      expect(setStaffCardRequest).toHaveBeenCalledWith({
+        formId: 'form-1',
+        ownerId: 'owner-1',
+        created: [createdOutcome],
+      });
+      expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalled();
+      // The receipt, where the card panel opens Stripe's page, is the step she lands on.
+      expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
+      expect(sendSubmittedEntryEmailMock).not.toHaveBeenCalled();
+    });
+
+    it('still sends the submission receipt for a staff check entry', async () => {
+      const { ctx } = makeContextAndOrder({
+        currentWorkflowMode: 'secretary_new',
+        paymentMethod: 'check',
+      });
+
+      const setStaffCardRequest = vi.fn();
+      ctx.setStaffCardRequest = setStaffCardRequest;
+
+      await submitPaymentStep(ctx);
+
+      expect(setStaffCardRequest).toHaveBeenCalledWith(null);
+      expect(sendSubmittedEntryEmailMock).toHaveBeenCalledWith(
+        'form-1',
+        ['entry-1'],
+        'secretary_new'
+      );
+    });
+  });
+
+  it('refuses a staff card for more class entries than one card page covers', async () => {
+    const { ctx } = makeContextAndOrder({
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'credit_card',
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: Array.from({ length: STAFF_CARD_MAX_ENTRIES + 1 }, (_, i) => ({
+            classId: `class-${i}`,
+          })),
+        },
+      ],
+    });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(notificationErrorMock).toHaveBeenCalledWith(STAFF_CARD_TOO_MANY_MESSAGE);
+  });
+
+  it('refuses a staff card on the late entry, which is saved on this device first', async () => {
+    const { ctx } = makeContextAndOrder({
+      isLateEntryMode: true,
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'credit_card',
+    });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
+    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(submitOfflineLateEntryMock).not.toHaveBeenCalled();
     expect(notificationErrorMock).toHaveBeenCalledWith(
-      'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
+      'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.'
     );
   });
 

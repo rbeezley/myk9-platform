@@ -137,7 +137,9 @@ export async function submitShowRegistration({
     throw new Error('Payment method is required to submit show registration');
   }
 
-  if (paymentMethod === 'credit_card') {
+  // MYK9-2931: staff may save an entry to be paid by card; it is filed pending, and the card
+  // is taken afterwards through a payment link. An exhibitor's card goes through the cart.
+  if (paymentMethod === 'credit_card' && submissionSource !== 'organizer') {
     throw new Error('Invariant: submitShowRegistration called with credit_card payment method');
   }
 
@@ -176,9 +178,11 @@ export async function submitShowRegistration({
   }
   const receivedMethod =
     feeTotal > 0 && !useFormMoney ? secretaryReceivedMethod(paymentMethod, paymentDetails) : null;
-  const submitMethod: PaymentMethod | null = useFormMoney
-    ? null
-    : (receivedMethod ?? paymentMethod);
+  // MYK9-2931: a staff card entry is saved unpaid with NO method: `credit_card` is the wizard's
+  // choice, not a stored method (entries_payment_method_check refuses it), and `online` is set
+  // by the Stripe webhook only once the card is actually charged (stripe-payment-link).
+  const submitMethod: PaymentMethod | null =
+    useFormMoney || paymentMethod === 'credit_card' ? null : (receivedMethod ?? paymentMethod);
 
   await resolvedDeps.submitRegistration(registrationId, paymentDetails);
   if (!isStillActive(isActive)) return { aborted: true };

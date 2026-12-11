@@ -58,6 +58,7 @@ describe('useScoresheetScoring: a saved run with more areas than the sheet now h
 
   it('lists the carried area for the read-back and does not check it against the limit', () => {
     const { result } = setup({
+      rules: rulesFor({ maxTimeSeconds: 90, storedAreaMaxTimeSeconds: [90, 90, 90] }),
       existingScore: savedScore({ ...twoAreaRun, areaTimes: ['0:45.00', '2:50.00'] }),
       qualifiedRules: {},
     });

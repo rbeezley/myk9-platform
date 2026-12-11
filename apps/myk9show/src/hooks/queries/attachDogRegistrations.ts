@@ -7,15 +7,26 @@ import type { ReportDbEntry } from '@/lib/reports/types';
  * print fingerprint (`usePrintedSheetEntries`) both call this, so they cannot disagree on which
  * registration number a sheet prints (MYK9-2103).
  */
-export async function attachDogRegistrations(
+export type DogRegistrationsRead = Awaited<ReturnType<typeof loadDogRegistrations>>;
+
+/** The network half: keyed on the entries' original dog ids, so it can start before any other hydration step. */
+export async function fetchDogRegistrations(
   entries: ReportDbEntry[]
-): Promise<{ entries: ReportDbEntry[]; registrationsReadComplete: boolean }> {
+): Promise<DogRegistrationsRead | null> {
   const dogIds = [
     ...new Set(entries.map(entry => entry.dog_id).filter((id): id is string => Boolean(id))),
   ];
-  if (dogIds.length === 0) return { entries, registrationsReadComplete: true };
+  if (dogIds.length === 0) return null;
+  return loadDogRegistrations(dogIds);
+}
 
-  const { byDog, registrationsReadComplete } = await loadDogRegistrations(dogIds);
+/** The pure half: merge a finished read into the entries. A null read means there were no dog ids. */
+export function applyDogRegistrations(
+  entries: ReportDbEntry[],
+  read: DogRegistrationsRead | null
+): { entries: ReportDbEntry[]; registrationsReadComplete: boolean } {
+  if (!read) return { entries, registrationsReadComplete: true };
+  const { byDog, registrationsReadComplete } = read;
 
   return {
     entries: entries.map(entry => {
@@ -31,4 +42,10 @@ export async function attachDogRegistrations(
     }),
     registrationsReadComplete,
   };
+}
+
+export async function attachDogRegistrations(
+  entries: ReportDbEntry[]
+): Promise<{ entries: ReportDbEntry[]; registrationsReadComplete: boolean }> {
+  return applyDogRegistrations(entries, await fetchDogRegistrations(entries));
 }

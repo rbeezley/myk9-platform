@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -122,7 +122,12 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
     });
-    await waitFor(() => expect(result.current.entriesStatus).toBe('incomplete'));
+    // The initial loading render is also 'incomplete': wait for the read to have failed first.
+    await waitFor(() => expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1'));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(result.current.entriesStatus).toBe('incomplete');
     expect(result.current.results.flatMap(group => group.rows.map(row => row.label))).toContain(
       'Willow'
     );

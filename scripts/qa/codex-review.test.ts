@@ -266,6 +266,7 @@ describe('codex-review.sh', () => {
       );
       expect(r.code).toBe(0);
       expect(r.out).toMatch(/^Review gate: codex reviewed .* — no findings$/m);
+      expect(r.out.match(/The change is sound\./g)).toHaveLength(1);
     });
 
     it('an empty findings array on an incorrect patch is NOT clean (exit 2, raw explanation printed)', () => {

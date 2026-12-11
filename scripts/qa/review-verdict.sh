@@ -171,7 +171,7 @@ for (const c of cands) {
     // The explanation sits in a LATER paragraph when not clean: only the first
     // paragraph can certify, so an explanation that opens "No actionable
     // defects found" cannot leak a clean verdict.
-    out.push(clean ? "No actionable defects found. " + expl : "Review reported no findings but did not call the patch correct (" + (corr || "no overall_correctness").replace(/[^A-Za-z ]/g, "") + ").", "", expl);
+    out.push(...(clean ? ["No actionable defects found. " + expl] : ["Review reported no findings but did not call the patch correct (" + (corr || "no overall_correctness").replace(/[^A-Za-z ]/g, "") + ").", "", expl]));
     process.stdout.write(out.join("\n").trim() + "\n");
     process.exit(0);
   }

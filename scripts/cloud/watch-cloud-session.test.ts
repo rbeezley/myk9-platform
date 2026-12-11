@@ -281,7 +281,13 @@ describe('decide, fix session', () => {
 
 const SCRIPT = join(process.cwd(), 'scripts/cloud/watch-cloud-session.sh');
 
-type World = { prs?: unknown[]; refs?: unknown[]; view?: unknown; ghFails?: boolean };
+type World = {
+  prs?: unknown[];
+  refs?: unknown[];
+  view?: unknown;
+  commentPages?: unknown[][];
+  ghFails?: boolean;
+};
 
 function runScript(world: World, args: string[], nowOffsetMin: number, cwd = process.cwd()) {
   const dir = mkdtempSync(join(tmpdir(), 'watch-cloud-'));
@@ -294,17 +300,26 @@ function runScript(world: World, args: string[], nowOffsetMin: number, cwd = pro
     JSON.stringify(world.view ?? { comments: [], commits: [] })
   );
   const viewComments = (world.view as { comments?: unknown } | undefined)?.comments;
-  writeFileSync(
-    join(dir, 'comments.json'),
-    JSON.stringify(
-      Array.isArray(viewComments)
-        ? viewComments.map((c: { body: string; createdAt: string; authorAssociation: string }) => ({
+  // The REST comment list, one file per page; the stub serves the page named in the URL.
+  const pages: unknown[][] = world.commentPages ?? [
+    Array.isArray(viewComments)
+      ? viewComments.map(
+          (c: {
+            body: string;
+            createdAt: string;
+            updatedAt?: string;
+            authorAssociation: string;
+          }) => ({
             body: c.body,
-            updated_at: c.createdAt,
+            created_at: c.createdAt,
+            updated_at: c.updatedAt ?? c.createdAt,
             author_association: c.authorAssociation,
-          }))
-        : []
-    )
+          })
+        )
+      : [],
+  ];
+  pages.forEach((rows, n) =>
+    writeFileSync(join(dir, `comments-${n + 1}.json`), JSON.stringify(rows))
   );
   writeFileSync(
     join(bin, 'gh'),
@@ -313,7 +328,7 @@ function runScript(world: World, args: string[], nowOffsetMin: number, cwd = pro
       '[ -n "$GH_FAILS" ] && { echo "gh: network down" >&2; exit 1; }',
       'case "$1" in',
       '  pr) if [ "$2" = list ]; then cat "$WORLD/prs.json"; else cat "$WORLD/view.json"; fi ;;',
-      '  api) case "$2" in *issues/*) cat "$WORLD/comments.json" ;; *) cat "$WORLD/refs.json" ;; esac ;;',
+      '  api) case "$2" in *issues/*) p="${2##*page=}"; cat "$WORLD/comments-$p.json" 2>/dev/null || echo "[]" ;; *) cat "$WORLD/refs.json" ;; esac ;;',
       'esac',
       '',
     ].join('\n')
@@ -372,15 +387,39 @@ describe('watch-cloud-session.sh', () => {
   it('an edited older comment that now withdraws approval is seen (ordered by updated_at)', () => {
     const clean = `Review gate: codex reviewed ${SHAS} — no findings\nx`;
     const edited = `Review gate: codex reviewed ${SHAS} — withdrawn, [P1] race\nx`;
+    // Created BEFORE the clean line, edited AFTER it: only updated_at orders it correctly.
     const view = {
       comments: [
-        { body: edited, createdAt: iso(T0), authorAssociation: 'OWNER' },
+        {
+          body: edited,
+          createdAt: iso(T0 - 1200),
+          updatedAt: iso(T0),
+          authorAssociation: 'OWNER',
+        },
         { body: clean, createdAt: iso(T0 - 600), authorAssociation: 'OWNER' },
       ],
       commits: [{ committedDate: iso(T0 - 3600) }],
     };
     const r = runScript({ prs: [pr], refs: [{}], view }, ['9', 'fix', String(T0)], 11);
     expect(r.status).toBe(EXIT.QUIET_AFTER_FINDINGS);
+  });
+  it('reads every page of comments, so findings past the first 100 count', () => {
+    const row = (body: string, at: number) => ({
+      body,
+      created_at: iso(at),
+      updated_at: iso(at),
+      author_association: 'OWNER',
+    });
+    const filler = Array.from({ length: 100 }, () => row('chatter', T0 - 3000));
+    const clean = row(`Review gate: codex reviewed ${SHAS} — no findings\nx`, T0 - 600);
+    const findings = row(findingsComment(), T0);
+    const world = {
+      prs: [pr],
+      refs: [{}],
+      view: { comments: [], commits: [{ committedDate: iso(T0 - 3600) }] },
+      commentPages: [[clean, ...filler.slice(1)], [findings]],
+    };
+    expect(runScript(world, ['9', 'fix', String(T0)], 11).status).toBe(EXIT.QUIET_AFTER_FINDINGS);
   });
   it('works from a subdirectory', () => {
     const r = runScript({}, ['9', 'first', String(T0)], 31, join(process.cwd(), 'scripts'));

@@ -41,23 +41,19 @@ function comment(body: string, authorAssociation = 'MEMBER'): GateComment {
   };
 }
 
-const EDGE = 'supabase/functions/_shared/askq/supportMode.ts';
+const EDGE = '.claude/skills/ship-pr/SKILL.md';
 const APP_FILE = 'apps/myk9show/src/pages/Foo.tsx';
 const PLAYWRIGHT = 'apps/myk9show/playwright.ci.config.ts';
 
 describe('fallbackEligible (MYK9-2922)', () => {
-  it('accepts edge function, Playwright config and skill or rules docs', () => {
+  it('accepts skill and rules docs and Playwright configs only', () => {
     expect(
       fallbackEligible([
         EDGE,
         PLAYWRIGHT,
-        '.claude/skills/ship-pr/SKILL.md',
-        'docs/agents/rules-reference.md',
-        APP_FILE,
         '.claude/skills/role-journey/SKILL.md',
         '.claude/skills/screenshot-docs/references/guide-authoring.md',
-        'apps/myk9show/src/components/secretary/VenueLocationCard.tsx',
-        'supabase/functions/remind-registry-deadline/index.ts',
+        'docs/agents/rules-reference.md',
       ])
     ).toBe(true);
   });
@@ -70,6 +66,12 @@ describe('fallbackEligible (MYK9-2922)', () => {
     'supabase/functions/send-registration-email/index.ts',
     'supabase/functions/admin-delete-user/index.ts',
     'supabase/functions/_shared/http/handler.ts',
+    APP_FILE,
+    'apps/myk9show/src/components/secretary/VenueLocationCard.tsx',
+    'apps/myk9show/src/features/auth/AuthContext.tsx',
+    'supabase/functions/calendar-feed/index.ts',
+    'supabase/functions/_shared/askq/supportMode.ts',
+    'apps/myk9show/playwright.batch3.config.ts',
     'apps/myk9show/src/features/at-show/Foo.tsx',
     'apps/myk9show/src/pages/scoring/Foo.tsx',
     'package.json',
@@ -248,14 +250,14 @@ describe('fallback evidence written by the real poster', () => {
   }
 
   it('posts a body the gate accepts, and the deferral ledger counts it', () => {
-    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts', APP_FILE]);
+    const repo = repoWith(['docs/agents/rules-reference.md', PLAYWRIGHT]);
     const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
     expect(r.code).toBe(0);
     const gateComment = comment(r.body);
     const result = evaluateReviewGate({
       headSha: repo.head,
       comments: [gateComment],
-      changedFiles: ['supabase/functions/remind-registry-deadline/index.ts', APP_FILE],
+      changedFiles: ['docs/agents/rules-reference.md', PLAYWRIGHT],
     });
     expect(result.state).toBe('success');
     const evidence = parseGateComments([gateComment])[0]!;
@@ -268,7 +270,7 @@ describe('fallback evidence written by the real poster', () => {
     ['passcode validation', 'supabase/functions/validate-passcode/index.ts'],
     ['the shared handler', 'supabase/functions/_shared/http/handler.ts'],
   ])('refuses and posts nothing when the diff includes %s', (_name, file) => {
-    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts', file]);
+    const repo = repoWith(['docs/agents/rules-reference.md', file]);
     const r = post(repo, 'fallback', '2 lenses, all findings addressed', good);
     expect(r.code).toBe(2);
     if (!file.includes('migrations')) expect(r.out).toContain('does not apply');
@@ -276,14 +278,14 @@ describe('fallback evidence written by the real poster', () => {
   });
 
   it('lets a reviewer withdraw fallback evidence with no lenses or reason', () => {
-    const repo = repoWith(['supabase/functions/remind-registry-deadline/index.ts']);
+    const repo = repoWith(['docs/agents/rules-reference.md']);
     const r = post(repo, 'fallback', '1 findings, not addressed', {}, ['--withdraw']);
     expect(r.code).toBe(0);
     expect(r.body.split('\n')[0]).toContain('fallback reviewed');
     const result = evaluateReviewGate({
       headSha: repo.head,
       comments: [comment(r.body)],
-      changedFiles: ['supabase/functions/remind-registry-deadline/index.ts'],
+      changedFiles: ['docs/agents/rules-reference.md'],
     });
     expect(result.state).toBe('failure');
   });

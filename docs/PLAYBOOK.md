@@ -99,21 +99,20 @@ refuses evidence below. Four tiers, weakest to strongest: `none` < `owner` <
   this tier is real evidence, not a substitute for `independent`; do not reach for it
   just because it is cheaper.
 - **`fallback` (MYK9-2922)** — a Claude review that stands in for the cross-harness
-  gate when Codex AND agy have each failed (usage limit, outage), so everyday PRs
+  gate when Codex AND agy have each failed (usage limit, outage), so docs and Playwright-config PRs
   need no owner override. Try Codex first; use this only after both attempts fail.
   It is the `adversarial` evidence (2+ named lenses, `<N> lenses, all findings
 addressed`) plus `FALLBACK_REASON_TEXT="Codex unavailable — <why>; agy
 unavailable — <why>"` and `DEFERRED_REVIEW=<ISSUE-ID>` for the Codex re-review,
   which the weekly deferred-review ledger tracks like an override. It is accepted
-  only when EVERY changed file passes `fallbackEligible` (`review-tier.ts`): skill,
-  command and rules-reference markdown, Playwright configs, a short named list of everyday edge functions
-  (support assistant, calendar feed, push triggers, reminders), and other files that match no guardrail pattern.
-  Never eligible: migrations, ringside and check-in surfaces
-  (`scripts/qa/phone-walk.ts`), money, auth/RBAC, passcode and account-admin edge
-  functions and the shared handler, rls/grants/policies, `packages/replication`,
-  `scripts/qa/`, `.github/`, `.githooks/`, `.claude` hooks and settings, dependency
-  manifests, `supabase/config.toml` and the instruction files. Those keep Codex,
-  agy or an owner override (a migration-only or ringside diff uses `adversarial`).
+  only when EVERY changed file passes `fallbackEligible` (`review-tier.ts`), a short
+  positive list: skill and command markdown under `.claude/`, `.codex/`, `.agents/`,
+  `docs/agents/rules-reference.md`, and Playwright configs other than the ringside
+  walk's. Nothing is inferred from names or directories (path rules cannot tell
+  authorization code from the rest). Edge functions, app code, migrations, money,
+  auth/RBAC, ringside and check-in surfaces, replication, `scripts/qa/`, `.github/`,
+  `.githooks/`, hooks, settings, dependency manifests and the instruction files keep
+  Codex, agy or an owner override; ordinary app code already passes on `adversarial`.
   A `fallback` withdrawal needs only a log with `[P*]` bullets.
 - **Optional review** — the `Review gate` passes without review evidence for
   bounded low-risk diffs; all normal CI checks remain required. The eligible cases

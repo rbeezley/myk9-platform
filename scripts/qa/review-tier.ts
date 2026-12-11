@@ -50,41 +50,26 @@ const MIGRATION_PATTERN = /^supabase\/migrations\//;
 
 /**
  * MYK9-2922: the `independent` floor can be met by a same-harness Claude review
- * (reviewer token `fallback`) when Codex AND agy are both unavailable, but ONLY
- * when EVERY changed file is "everyday". Decided by a POSITIVE test per file, so
- * a path nobody thought about stays on Codex/agy/owner override:
- *  - skill/command markdown and the rules reference, Playwright configs, and
- *    edge functions on the named list below (notifications, emails, the support
- *    assistant, calendar feed, trial packets), or
- *  - any other file that matches no guardrail pattern, is not a migration, is
- *    not on a ringside/check-in surface (PHONE_WALK_PATHS), and is not
- *    dependency or Supabase configuration.
- * Money, auth/RBAC, rls/grants/policies, replication, the remaining edge
- * functions (passcode, account admin, webhooks, the shared handler), the review
- * scripts, workflows, hooks and the instruction files are therefore never
- * eligible.
+ * (reviewer token `fallback`) when Codex AND agy have both failed, but ONLY when
+ * EVERY changed file is on this short positive list: skill and command markdown,
+ * the rules reference, and Playwright configs (except the ringside walk's own).
+ * Nothing is inferred from names or directories, because path rules cannot tell
+ * authorization code from the rest (Codex rounds 1-4 of PR 5098 swung between
+ * too broad and too narrow). Edge functions, app code, migrations and every
+ * guardrail script keep Codex, agy or an owner override; ordinary app code
+ * already passes on the `adversarial` tier.
  */
 const AGENT_DOC_PATTERN =
   /^\.(claude|codex|agents)\/(skills|commands)\/.*\.md$|^docs\/agents\/rules-reference\.md$/;
-const EVERYDAY_EDGE_PATTERN =
-  /^supabase\/functions\/(_shared\/askq\/|(ask-myk9show|calendar-feed|push-trigger-[a-z-]+|remind-[a-z-]+)\/)/;
-const FALLBACK_NEVER_PATTERNS: readonly RegExp[] = [
-  /(^|\/)package\.json$/,
-  /^pnpm-lock\.yaml$/,
-  /^supabase\/config\.toml$/,
-];
 
 /** True when every changed file may be reviewed by the Claude fallback. */
 export function fallbackEligible(files: readonly string[]): boolean {
   if (files.length === 0) return false;
-  return files.every(file => {
-    if (MIGRATION_PATTERN.test(file)) return false;
-    if (walkMatches([file]).length > 0) return false;
-    if (FALLBACK_NEVER_PATTERNS.some(p => p.test(file))) return false;
-    if (AGENT_DOC_PATTERN.test(file) || EVERYDAY_EDGE_PATTERN.test(file)) return true;
-    if (PLAYWRIGHT_CONFIG_PATTERN.test(file)) return true;
-    return !INDEPENDENT_PATTERNS.some(p => p.test(file));
-  });
+  return files.every(
+    file =>
+      walkMatches([file]).length === 0 &&
+      (AGENT_DOC_PATTERN.test(file) || PLAYWRIGHT_CONFIG_PATTERN.test(file))
+  );
 }
 
 /**

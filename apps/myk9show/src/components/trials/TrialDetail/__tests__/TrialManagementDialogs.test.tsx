@@ -21,9 +21,8 @@ vi.mock('@/lib/queryClient', async importOriginal => ({
   },
 }));
 vi.mock('@/hooks/useConnectionHint', () => ({ useConnectionHint: () => undefined }));
-vi.mock('@/services/replication', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/replication')>()),
-  replicatedClassesTable: { sync: vi.fn().mockResolvedValue(undefined) },
+vi.mock('@/services/replication/refreshClassScopes', () => ({
+  refreshClassScopes: vi.fn().mockResolvedValue(undefined),
 }));
 
 // The panels and the shared delete dialog are mocked to testid stubs; this suite

@@ -26,10 +26,7 @@ vi.mock('@/lib/queryClient', async importOriginal => ({
   },
 }));
 vi.mock('@/hooks/useConnectionHint', () => ({ useConnectionHint: () => undefined }));
-vi.mock('@/services/replication', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/replication')>()),
-  replicatedClassesTable: { sync: syncReplica },
-}));
+vi.mock('@/services/replication/refreshClassScopes', () => ({ refreshClassScopes: syncReplica }));
 vi.mock('@/hooks/useClassStoreCompat', () => ({ useClassStoreCompat: () => ({ updateClass }) }));
 vi.mock('@/store/trialStore', () => {
   const state = { trials: [], updateTrial: vi.fn(), loadTrialClasses: vi.fn() };

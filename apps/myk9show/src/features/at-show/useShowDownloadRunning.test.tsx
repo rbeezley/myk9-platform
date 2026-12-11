@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const syncAtShowData = vi.hoisted(() => vi.fn());
 vi.mock('./atShowDataAdapter', () => ({ syncAtShowData }));
 
-import { useShowDownloadRunning } from './useShowDownloadRunning';
+import { resetSettledShowDownloads, useShowDownloadRunning } from './useShowDownloadRunning';
 
 describe('useShowDownloadRunning (MYK9-2917)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetSettledShowDownloads();
   });
 
   it('runs until the download settles, then stops', async () => {
@@ -74,15 +75,57 @@ describe('useShowDownloadRunning (MYK9-2917)', () => {
     expect(result.current.running).toBe(false);
   });
 
-  it('starts again on a fresh mount (the persisted proof, not this hook, remembers)', async () => {
+  it('re-downloads on a revisit but does not block on it (MYK9-2940)', async () => {
     syncAtShowData.mockResolvedValue(undefined);
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    expect(first.result.current.running).toBe(true);
+    await act(async () => {});
+    expect(first.result.current.running).toBe(false);
+    first.unmount();
+
+    syncAtShowData.mockReturnValue(new Promise(() => {}));
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    await act(async () => {});
+    expect(syncAtShowData).toHaveBeenCalledTimes(2);
+    expect(second.result.current.running).toBe(false);
+  });
+
+  it('still blocks a revisit when the first attempt never finished', async () => {
+    syncAtShowData.mockReturnValue(new Promise(() => {}));
+    const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    first.unmount();
+    const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    expect(second.result.current.running).toBe(true);
+  });
+
+  it('blocks again on an explicit Try again after a settled visit', async () => {
+    syncAtShowData.mockRejectedValue(new Error('offline'));
     const first = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
     await act(async () => {});
     first.unmount();
 
     syncAtShowData.mockReturnValue(new Promise(() => {}));
     const second = renderHook(() => useShowDownloadRunning('show-1', vi.fn()));
+    expect(second.result.current.running).toBe(false);
+    await act(async () => second.result.current.rerun());
     expect(second.result.current.running).toBe(true);
+  });
+
+  it('a run for a show the picker left does not re-read the new show', async () => {
+    let release: (() => void) | undefined;
+    syncAtShowData.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        release = resolve;
+      })
+    );
+    syncAtShowData.mockReturnValue(new Promise(() => {}));
+    const onSettled = vi.fn();
+    const { rerender } = renderHook(({ id }) => useShowDownloadRunning(id, onSettled), {
+      initialProps: { id: 'show-1' },
+    });
+    rerender({ id: 'show-2' });
+    await act(async () => release?.());
+    expect(onSettled).not.toHaveBeenCalled();
   });
 
   it('is never running without a show', () => {

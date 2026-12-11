@@ -66,6 +66,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 import { AtShowClassListPage } from './AtShowClassListPage';
+import { resetSettledShowDownloads } from './useShowDownloadRunning';
 import {
   replicatedClassesTable,
   replicatedEntriesTable,
@@ -99,6 +100,7 @@ const midPassStatus: ReplicationSyncContextValue['status'] = {
 describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetSettledShowDownloads();
     showDownload.sync.mockResolvedValue(undefined);
     window.localStorage.clear();
     authState.hasRole = () => false;
@@ -214,6 +216,59 @@ describe('AtShowClassListPage mid-pass empty state (MYK9-2906)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(showDownload.sync).toHaveBeenCalledTimes(2));
+  });
+
+  it('reopens a show whose first download failed on the recovery screen, not a skeleton (MYK9-2940)', async () => {
+    showDownload.sync.mockRejectedValue(new Error('offline'));
+    vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue([] as never);
+
+    const first = renderIdlePicker();
+    expect(
+      await screen.findByText(/classes could not be loaded onto this device/)
+    ).toBeInTheDocument();
+    first.unmount();
+
+    showDownload.sync.mockReturnValue(new Promise<void>(() => {}));
+    renderIdlePicker();
+
+    expect(
+      await screen.findByText(/classes could not be loaded onto this device/)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Loading at-show classes' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a proven-empty picker on screen when an app-wide sync re-reads its classes (MYK9-2940)', async () => {
+    const SKELETON = { name: 'Loading at-show classes' };
+    showDownload.sync.mockResolvedValue(undefined);
+    proveEmptyShow();
+    vi.mocked(replicatedClassesTable.getClassesByTrial)
+      .mockResolvedValueOnce([] as never)
+      .mockImplementation(() => new Promise(() => {}) as never);
+
+    render(
+      <ReplicationSyncTestProvider
+        value={{ status: midPassStatus, triggerSync: vi.fn(), syncTable: vi.fn() }}
+      >
+        <Routes>
+          <Route path="/at-show/:showId" element={<AtShowClassListPage />} />
+        </Routes>
+      </ReplicationSyncTestProvider>,
+      { initialRoute: '/at-show/show-1' }
+    );
+    expect(await screen.findByText(/This show has no classes yet/)).toBeInTheDocument();
+
+    const notify = vi.mocked(replicatedClassesTable.subscribe).mock.calls[0]![0] as () => void;
+    act(() => notify());
+    await waitFor(() =>
+      expect(vi.mocked(replicatedClassesTable.getClassesByTrial).mock.calls.length).toBeGreaterThan(
+        1
+      )
+    );
+
+    expect(screen.getByText(/This show has no classes yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('status', SKELETON)).not.toBeInTheDocument();
   });
 
   it('goes back to the skeleton when a settled empty read is re-read after a download lands', async () => {

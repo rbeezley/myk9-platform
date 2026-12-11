@@ -19,9 +19,10 @@ const currentActions = vi.hoisted(() => ({
 }));
 
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
+const entryStatus = vi.hoisted(() => ({ value: 'idle' as 'idle' | 'loading' | 'error' | 'ready' }));
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
   ENTRY_ROW_PREFIX: 'launcher-entry-',
-  useLauncherEntryRows: () => [],
+  useLauncherEntryRows: () => ({ rows: [], status: entryStatus.value }),
 }));
 
 vi.mock('@/features/actions/useCurrentActions', async importOriginal => {
@@ -346,6 +347,36 @@ describe('CommandPalette dog search', () => {
     fireEvent.click(screen.getByText('COCO'));
     expect(screen.getByText('/dogs/coco-id')).toBeInTheDocument();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('CommandPalette entry lookup state (MYK9-2890)', () => {
+  afterEach(() => {
+    entryStatus.value = 'idle';
+  });
+
+  it.each([
+    ['loading', 'Still loading this show’s entries.'],
+    ['error', 'This show’s entries could not be read.'],
+  ] as const)('says entries are %s instead of "No results found"', (status, note) => {
+    mockAuth([UserRole.SECRETARY]);
+    entryStatus.value = status;
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('zzzzqq');
+
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText('No results found.')).not.toBeInTheDocument();
+  });
+
+  it('still says "No results found" once the entries have loaded', () => {
+    mockAuth([UserRole.SECRETARY]);
+    entryStatus.value = 'ready';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    type('zzzzqq');
+
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
   });
 });
 

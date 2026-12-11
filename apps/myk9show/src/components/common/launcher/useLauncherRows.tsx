@@ -27,7 +27,11 @@ import {
 } from '@/features/command-menu/launcherModel';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
-import { ENTRY_ROW_PREFIX, useLauncherEntryRows } from './useLauncherEntryRows';
+import {
+  ENTRY_ROW_PREFIX,
+  useLauncherEntryRows,
+  type LauncherEntriesStatus,
+} from './useLauncherEntryRows';
 import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
 
 const ICON_CLASS = 'h-5 w-5';
@@ -124,6 +128,8 @@ export interface LauncherRows {
    * then the rest, grouped, so a heading may appear twice. Empty while the query is empty.
    */
   results: LauncherGroupData[];
+  /** Whether this show's entries could be searched; 'loading' and 'error' are not "no match". */
+  entriesStatus: LauncherEntriesStatus;
 }
 
 /**
@@ -255,7 +261,11 @@ export function useLauncherRows(
   );
 
   const records = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange);
-  const entryRows = useLauncherEntryRows(postShowId, search, onOpenChange);
+  const { rows: entryRows, status: entriesStatus } = useLauncherEntryRows(
+    postShowId,
+    search,
+    onOpenChange
+  );
   const recordRows = useMemo<LauncherRowData[]>(
     () =>
       records.map(record => ({
@@ -311,5 +321,5 @@ export function useLauncherRows(
     ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
   }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
 
-  return { groups, results };
+  return { groups, results, entriesStatus };
 }

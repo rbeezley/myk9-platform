@@ -36,6 +36,26 @@ export function entryRowLabel(entry: SecretaryEntry, withTrial = false): string 
 }
 
 /**
+ * Whether the show's entries can be searched yet. 'loading' and 'error' are not "no match": the
+ * launcher says so instead of "No results found" (MYK9-2890).
+ */
+export type LauncherEntriesStatus = 'idle' | 'loading' | 'error' | 'ready';
+
+export interface LauncherEntryRows {
+  rows: LauncherRowData[];
+  status: LauncherEntriesStatus;
+}
+
+/**
+ * The search Entry Forms opens with: this entry's armband and class, so the list stays narrowed
+ * to it, the chosen class is the one marked, and backing out does not land on the full list
+ * (MYK9-2890). Empty when the entry has neither.
+ */
+export function entryFocusSearch(entry: SecretaryEntry): string {
+  return [entry.armband, entry.class?.name].filter(Boolean).join(' ');
+}
+
+/**
  * Entries in the open show that match the typed text (MYK9-2876). Staff only: the same
  * show-wide entry read Entry Forms uses, from the replica, so it works offline. Each row is a
  * deep link to Entry Forms that opens that entry's own form; Entry Forms stays the owner of entry lists.
@@ -44,15 +64,22 @@ export function useLauncherEntryRows(
   showId: string | undefined,
   search: string,
   onOpenChange: (open: boolean) => void
-): LauncherRowData[] {
+): LauncherEntryRows {
   const navigate = useNavigate();
   const scope = useShowManageScope(showId);
   const typed = search.trim() !== '';
   const enabled = Boolean(showId) && typed && scope.status === 'resolved' && scope.canOperate;
 
-  const { data } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
+  const { data, isError } = useSecretaryShowEntriesQuery(showId ?? '', enabled);
+  const status: LauncherEntriesStatus = !enabled
+    ? 'idle'
+    : data
+      ? 'ready'
+      : isError
+        ? 'error'
+        : 'loading';
 
-  return useMemo(() => {
+  const rows = useMemo(() => {
     if (!enabled || !showId || !data) return [];
     const rows: LauncherRowData[] = [];
     const labelCount = new Map<string, number>();
@@ -73,7 +100,13 @@ export function useLauncherEntryRows(
         description: 'Entry in this show · Open in Entry Forms',
         select: () =>
           startTransition(() => {
-            navigate(getEntryManagementHref({ showId, entryId: entry.id }));
+            navigate(
+              getEntryManagementHref({
+                showId,
+                entryId: entry.id,
+                search: entryFocusSearch(entry),
+              })
+            );
             onOpenChange(false);
           }),
       };
@@ -93,4 +126,5 @@ export function useLauncherEntryRows(
     );
     return ranked.slice(0, MAX_ENTRY_RESULTS);
   }, [data, enabled, navigate, onOpenChange, search, showId]);
+  return { rows, status };
 }

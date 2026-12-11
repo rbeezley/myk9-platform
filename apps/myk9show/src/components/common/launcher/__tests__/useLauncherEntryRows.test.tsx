@@ -98,8 +98,30 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     entries?.rows[0]?.select?.();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     await waitFor(() => expect(result.current.location.pathname).toBe('/shows/show-1/entries'));
-    expect(result.current.location.search).toBe('?entry=e1');
+    expect(result.current.location.search).toBe('?entry=e1&search=200+Container+Novice+A');
     expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
+  });
+
+  it('reports loading, then error, then ready, so an empty list is never read as "no match"', async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    read.getEntriesForShow.mockReturnValue(new Promise(r => (resolve = r)));
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    await waitFor(() => expect(result.current.entriesStatus).toBe('loading'));
+    resolve({ data: [entry('e1', 'Willow', '200', 'Container Novice A')], error: null });
+    await waitFor(() => expect(result.current.entriesStatus).toBe('ready'));
+  });
+
+  it('reports an unreadable roster as an error, with the other results still listed', async () => {
+    read.getEntriesForShow.mockResolvedValue({ data: null, error: new Error('read failed') });
+    const { result } = renderHook(() => useLauncherRows('Willow', vi.fn()), {
+      wrapper: wrapperAt('/shows/show-1'),
+    });
+    await waitFor(() => expect(result.current.entriesStatus).toBe('error'));
+    expect(result.current.results.flatMap(group => group.rows.map(row => row.label))).toContain(
+      'Willow'
+    );
   });
 
   it('offers no entry results without staff access to the show, and never reads them', async () => {

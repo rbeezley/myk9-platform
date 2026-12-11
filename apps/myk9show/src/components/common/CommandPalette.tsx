@@ -62,7 +62,14 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   }
 
   const close = () => onOpenChange(false);
-  const { groups: rowGroups, results } = useLauncherRows(search, onOpenChange);
+  const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange);
+  // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
+  const entriesNote =
+    entriesStatus === 'loading'
+      ? 'Still loading this show’s entries.'
+      : entriesStatus === 'error'
+        ? 'This show’s entries could not be read.'
+        : null;
   // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
   const movingOnly = useRef(false);
   const groups = useMemo(
@@ -211,7 +218,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
             {typing ? (
               <>
                 <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
-                  No results found.
+                  {entriesNote ?? 'No results found.'}
                 </Command.Empty>
                 {results.length > 0 && (
                   <div data-testid="launcher-results">
@@ -223,6 +230,15 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                       />
                     ))}
                   </div>
+                )}
+                {entriesNote && results.length > 0 && (
+                  <p
+                    role="status"
+                    className="px-2 py-2 text-center text-xs text-muted-foreground"
+                    data-testid="launcher-entries-note"
+                  >
+                    {entriesNote}
+                  </p>
                 )}
               </>
             ) : layout.columns.length === 0 && !layout.create ? (

@@ -12,13 +12,24 @@ import type { ReportDbEntry } from '@/lib/reports/types';
  * untouched, so the catalog prints those fields blank instead of refusing to
  * print. Nothing is inferred from the call name or the handler.
  */
-export async function hydrateCatalogDogProfiles(
-  entries: ReportDbEntry[]
-): Promise<{ entries: ReportDbEntry[]; readComplete: boolean }> {
-  const dogIds = entries.map(entry => entry.dog_id).filter((id): id is string => Boolean(id));
-  if (dogIds.length === 0) return { entries, readComplete: true };
+export type CatalogDogProfileRead = Awaited<ReturnType<typeof loadCatalogDogProfiles>>;
 
-  const { byDogId, readComplete } = await loadCatalogDogProfiles(dogIds);
+/** The network half: keyed on the entries' original dog ids, so it can start before any other hydration step. */
+export async function fetchCatalogDogProfiles(
+  entries: ReportDbEntry[]
+): Promise<CatalogDogProfileRead | null> {
+  const dogIds = entries.map(entry => entry.dog_id).filter((id): id is string => Boolean(id));
+  if (dogIds.length === 0) return null;
+  return loadCatalogDogProfiles(dogIds);
+}
+
+/** The pure half: merge a finished read into the entries. A null read means there were no dog ids. */
+export function applyCatalogDogProfiles(
+  entries: ReportDbEntry[],
+  read: CatalogDogProfileRead | null
+): { entries: ReportDbEntry[]; readComplete: boolean } {
+  if (!read) return { entries, readComplete: true };
+  const { byDogId, readComplete } = read;
   if (byDogId.size === 0) return { entries, readComplete };
 
   const hydrated = entries.map(entry => {
@@ -47,4 +58,10 @@ export async function hydrateCatalogDogProfiles(
     };
   });
   return { entries: hydrated, readComplete };
+}
+
+export async function hydrateCatalogDogProfiles(
+  entries: ReportDbEntry[]
+): Promise<{ entries: ReportDbEntry[]; readComplete: boolean }> {
+  return applyCatalogDogProfiles(entries, await fetchCatalogDogProfiles(entries));
 }

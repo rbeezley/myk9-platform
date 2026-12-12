@@ -48,6 +48,9 @@ test('Overview check-in chip names the Check-in desk and opens it filtered, sear
     name: /^Check in \d+ entr(y|ies), opens Check-in desk$/,
   });
   await expect(async () => {
+    // Needs attention starts folded, naming only blockers; check-ins are routine (MYK9-2968).
+    const fold = page.getByRole('button', { name: /^Needs attention ·/, expanded: false });
+    if ((await fold.count()) > 0) await fold.first().click();
     const more = page.getByRole('button', { name: /^View \d+ more issues$/ });
     if ((await chip.count()) === 0 && (await more.count()) > 0) await more.click();
     await expect(chip).toBeVisible({ timeout: 2_000 });

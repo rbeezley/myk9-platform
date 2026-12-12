@@ -113,7 +113,10 @@ for (const viewport of [
     await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore + 2);
 
     await result.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByTestId('class-check-in-result')).toHaveCount(0);
+    // As long as the other waits here: the show-day clock is set after sign-in, so the session
+    // token reads as expired and the page refreshes it about every 200ms, which slows every
+    // local write (MYK9-2968: 25 refreshes in 5s pinned, none on the real clock).
+    await expect(page.getByTestId('class-check-in-result')).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => waitingCount(page), { timeout: 20_000 }).toBe(before);
     // Cleanup is only done when the server is back where it started, not just this device.
     await expect.poll(serverCheckedInCount, { timeout: 30_000 }).toBe(serverBefore);

@@ -99,7 +99,7 @@ const before = (a: Element, b: Element) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
-  it('pinned, is one line: the name, the status and the buttons, with no settings drawer', () => {
+  it('pinned, is two short lines: the name and buttons, then the status and values', () => {
     renderClass('panel', focused, { disabled: false, onSelect: vi.fn() });
     expect(screen.getByTestId('focused-class-header')).toHaveAttribute('data-compact', 'true');
 
@@ -109,8 +109,10 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
     expect(summary).toHaveTextContent('Not started');
     expect(summary).toHaveTextContent('Judge Pat Donovan');
     expect(summary).toHaveTextContent(`Expected ${expected}`);
-    // The status sits on the name's own row (MYK9-2379), not on a second line under it.
-    expect(screen.getByRole('heading', { level: 2 }).parentElement?.contains(summary)).toBe(true);
+    // The approved mockup's second line (MYK9-2968): the status and values sit under the name,
+    // so the header is two lines at every width, never three. It still stays under 80px
+    // (showDeskEntriesAboveFold.spec.ts, MYK9-2379).
+    expect(screen.getByRole('heading', { level: 2 }).parentElement?.contains(summary)).toBe(false);
 
     expect(screen.queryByRole('button', { name: 'Class settings' })).not.toBeInTheDocument();
     expect(screen.queryByText('Expected start')).not.toBeInTheDocument();
@@ -197,10 +199,15 @@ describe('SecretaryCockpitFocusedClass header beside its schedule card', () => {
     );
   }
 
-  it('pinned, keeps the status badge and drops the count, the judge and the times', () => {
+  // MYK9-2968 (the approved mockup): the card scrolls away, the pinned header stays, so the
+  // header says the judge and the times too. The entry count stays on the card.
+  it('pinned, keeps the status, the judge and the times, and leaves the count to the card', () => {
     renderListed('panel', true);
     const summary = screen.getByTestId('focused-class-summary');
-    expect(summary).toHaveTextContent(/^Not started$/);
+    expect(summary).toHaveTextContent('Not started');
+    expect(summary).toHaveTextContent('Judge Pat Donovan');
+    expect(summary).toHaveTextContent('Expected 09:00');
+    expect(summary).not.toHaveTextContent(/entr(y|ies)/);
   });
 
   it('unpinned, shows no facts line under the name', () => {

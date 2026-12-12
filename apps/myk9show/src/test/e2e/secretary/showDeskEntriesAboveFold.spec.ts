@@ -13,9 +13,9 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * schedule heading, and a locked check-in is a lock icon, so every row is one line tall.
  *
  * The class's next step is one line above the entries (owner, 2026-12-12, MYK9-2968: the checklist
- * leads, as the approved mockup has it). Without scrolling, at least five whole rows are on screen
- * at 1280x800 and six at 1440x900 (none under the panel's edge or the header), and the first row
- * starts above 60% of the window: the old "upper half" rule left no room for the next step.
+ * leads, one line where height is short, and six entry rows stay in view). Without scrolling, at
+ * least six whole rows are on screen at 1280x800 and 1440x900 (none under the panel's edge or the
+ * header), and the next step comes before the first row.
  * The class name stays in view while the entries scroll. Phone and tablet keep the full card.
  *
  * Read-only. Seeded target only: it needs the demo seed's Heartland show with the load fixture's
@@ -122,7 +122,7 @@ async function measureRows(page: Page) {
 }
 
 for (const viewport of [
-  { width: 1280, height: 800, minRows: 5 },
+  { width: 1280, height: 800, minRows: 6 },
   { width: 1440, height: 900, minRows: 6 },
 ]) {
   test(`${viewport.width}x${viewport.height}: ${viewport.minRows} entry rows show on load, no scrolling (MYK9-1989)`, async ({
@@ -142,12 +142,6 @@ for (const viewport of [
     // No scrolling: the page is where it loaded.
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();
-    // Polled: a sync pass can replace the row element between two reads.
-    await expect
-      .poll(async () => (await firstRow.boundingBox())?.y ?? Number.POSITIVE_INFINITY, {
-        message: 'the first entry row starts above 60% of the window',
-      })
-      .toBeLessThan(viewport.height * 0.6);
     // The next step leads the entries (MYK9-2968).
     const nextStep = await page.getByTestId('class-checklist-summary').boundingBox();
     expect(nextStep?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(

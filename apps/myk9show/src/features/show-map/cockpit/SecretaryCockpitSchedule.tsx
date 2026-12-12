@@ -94,9 +94,9 @@ export function SecretaryCockpitSchedule({
             }
           />
         ) : (
-          // One compact row (MYK9-2968): the list's name, then its Filter; the entries keep the
-          // window. The heading stays a heading for screen readers and the load probes.
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          // One compact row (MYK9-2968): the list's name with its Filter beside it; the entries
+          // keep the window. The heading stays a heading for screen readers and the load probes.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div>
               <h2 id="cockpit-schedule-title" className="text-base font-semibold">
                 {model.day.isToday ? "Today's schedule" : 'Show schedule'}
@@ -126,9 +126,10 @@ export function SecretaryCockpitSchedule({
                 Jump to now
               </Button>
             )}
+            {filterBar}
           </div>
         )}
-        {filterBar}
+        {selecting && filterBar}
       </section>
 
       <section

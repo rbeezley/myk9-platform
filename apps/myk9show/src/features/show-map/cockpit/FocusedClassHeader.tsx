@@ -55,7 +55,7 @@ export function FocusedClassHeader({
       data-compact={compact ? 'true' : undefined}
       className={cn(
         'rounded-t-xl border-b',
-        compact ? 'px-4 py-2' : 'p-5',
+        compact ? 'px-4 py-1' : 'p-5',
         pinMode === 'panel'
           ? FOCUSED_CLASS_HEADER_CLASS_IN_PANEL
           : pinMode === 'page'
@@ -66,30 +66,27 @@ export function FocusedClassHeader({
       {compact ? (
         <>
           {/* The one row: the name group and the actions; inside the group the label wraps under rather than truncating (the name truncates, full name in its title). */}
+          {/* Two lines at every width (MYK9-2968, the approved mockup): the name and the
+              controls, then the status, the judge, the times and the trial in grey. */}
           <div className="flex flex-nowrap items-center gap-x-2">
-            {/* Wraps rather than squeezes: at a narrow width the label drops to its own line, so it never truncates into the status. */}
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2
-                className="max-w-full shrink-0 truncate text-lg font-semibold tracking-tight"
-                title={title}
-              >
-                {title}
-              </h2>
-              {/* The status badge (and, where no card says them, the values) beside the name. */}
-              {summary && (
-                <div className="min-w-0 max-w-full shrink-0 self-center whitespace-nowrap">
-                  {summary}
-                </div>
-              )}
-              {/* A plain grey fact, not a terracotta label: color is for the one action (MYK9-2968). */}
-              <span title={eyebrow} className="max-w-full shrink-0 text-sm text-muted-foreground">
-                {eyebrow}
-              </span>
-            </div>
+            <h2
+              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight"
+              title={title}
+            >
+              {title}
+            </h2>
             <div className="flex shrink-0 items-center gap-1">
               {actions}
               {menu}
             </div>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm leading-5 text-muted-foreground">
+            {summary && <div className="min-w-0 max-w-full">{summary}</div>}
+            {/* A plain grey fact, not a terracotta label: color is for the one action. */}
+            <span title={eyebrow} className="shrink-0">
+              {summary ? '· ' : ''}
+              {eyebrow}
+            </span>
           </div>
         </>
       ) : (

@@ -175,7 +175,8 @@ export function CockpitAttentionStrip({
         {!open && waitlistPending && waitlist && (
           <button
             type="button"
-            className={cn(CHIP_CLASS, 'border border-primary/40 text-primary hover:underline')}
+            // Part of the summary line, not a pill of its own (MYK9-2968, the approved mockup).
+            className="min-h-11 text-sm font-medium text-primary underline-offset-4 hover:underline"
             onClick={() => setOpenChoice(true)}
           >
             A waitlist spot is open

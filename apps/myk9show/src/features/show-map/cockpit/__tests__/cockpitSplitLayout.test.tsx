@@ -261,21 +261,20 @@ describe('the class editor survives the split/stack switch', () => {
 
   // MYK9-2143: the header leans on the class's schedule card only while that card is showing.
   // "Listed" is not enough: a collapsed trial hides its cards.
-  it('trims the header beside its card, and restores the full line when the trial is collapsed', async () => {
+  // MYK9-2968 (the approved mockup): the pinned header keeps the judge and the times beside the
+  // name even with the class's card in view, because the card scrolls away and the header stays.
+  it('keeps the judge and the times in the header whether or not the card is in view', async () => {
     cockpit.width = COCKPIT_SPLIT_MIN_WIDTH;
     const { user } = render(
       <SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1?focus=class-1' }
     );
     const summary = () => screen.getByTestId('focused-class-summary');
-    expect(summary()).toHaveTextContent(/^Not started$/);
+    expect(summary()).toHaveTextContent('Not started');
+    expect(summary()).toHaveTextContent('No expected start');
 
     await user.click(screen.getByRole('button', { name: /^Collapse / }));
     expect(screen.queryByTestId('class-status-line')).not.toBeInTheDocument();
     expect(summary()).toHaveTextContent('No expected start');
-    expect(summary()).not.toHaveTextContent(/^Not started$/);
-
-    await user.click(screen.getByRole('button', { name: /^Expand / }));
-    expect(summary()).toHaveTextContent(/^Not started$/);
   });
 });

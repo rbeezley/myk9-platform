@@ -66,9 +66,15 @@ import { armbandAccessibleName } from '@/utils/armbandUtils';
 // Tight cells and wrapping Dog and Handler keep the table inside the ~600px focus column; the
 // scroll wrapper stays as the fallback for narrower ones. 4px above and below the 44-48px controls
 // keeps a row at about 57px, so a laptop shows six of them under the pinned header (MYK9-1989).
-const CELL = 'px-2 py-1';
+// Tight rows so six show on a 1280x800 laptop (MYK9-2968); the 44px controls set the height.
+const CELL = 'px-1 py-0.5 [@container(min-width:42rem)]:px-2';
+// Place in line shows only where the entries section itself is wide enough (a container query on
+// the section), so the Result column keeps its room beside the Shows list and the schedule.
+const PLACE_COLUMN = 'hidden [@container(min-width:42rem)]:table-cell';
+// The statuses stay on one line only where the section has the room; a phone lets them wrap.
+const WIDE_NOWRAP = '[@container(min-width:42rem)]:whitespace-nowrap';
 /** The grip and menu cells: the control fills the width, the same 4px above and below. */
-const CONTROL_CELL = 'w-11 px-0 py-1';
+const CONTROL_CELL = 'w-11 px-0 py-0.5';
 /** "#110 Hazel": how a dog is named in the grip, the announcements and the Undo summary. */
 const dogLabel = dayOfDogLabel;
 const NO_ACTIONS: readonly SecretaryCockpitEntryAction[] = [];
@@ -300,7 +306,7 @@ export function ClassEntriesTable({
           )}
           {/* Place hides on a phone, and the handler rides under the dog, so the statuses fit
               without sideways scrolling (MYK9-2968). */}
-          <TableHead className={cn(CELL, 'hidden w-8 sm:table-cell')}>#</TableHead>
+          <TableHead className={cn(CELL, PLACE_COLUMN, 'w-8')}>#</TableHead>
           <TableHead className={CELL}>Armband</TableHead>
           <TableHead className={CELL}>Dog</TableHead>
           <TableHead className={CELL}>Check-in</TableHead>
@@ -316,32 +322,34 @@ export function ClassEntriesTable({
           const run = runStatusDisplay(entry);
           const cells = (
             <>
-              <TableCell
-                className={cn(CELL, 'hidden tabular-nums text-muted-foreground sm:table-cell')}
-              >
+              <TableCell className={cn(CELL, PLACE_COLUMN, 'tabular-nums text-muted-foreground')}>
                 {entry.place ?? ''}
               </TableCell>
               <TableCell className={CELL}>
                 <ArmbandBadge armband={entry.armband} plain className="h-8 min-w-8" />
               </TableCell>
               <TableCell className={CELL}>
-                <div className="font-medium">{entry.dogName}</div>
+                <div className="font-medium leading-5">{entry.dogName}</div>
                 {(entry.breed || entry.handler) && (
-                  <div className="whitespace-nowrap text-xs text-muted-foreground">
+                  // One short line that gives way first, so the Result column keeps its room.
+                  <div
+                    className="max-w-[11rem] truncate text-xs leading-4 text-muted-foreground"
+                    title={[entry.breed, entry.handler].filter(Boolean).join(' · ')}
+                  >
                     {[entry.breed, entry.handler].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </TableCell>
-              <TableCell className={cn(CELL, 'whitespace-nowrap')}>
+              <TableCell className={cn(CELL, WIDE_NOWRAP)}>
                 <ClassCheckInCell entry={entry} checkIn={checkIn} />
               </TableCell>
-              <TableCell className={cn(CELL, 'whitespace-nowrap')}>
+              <TableCell className={cn(CELL, WIDE_NOWRAP)}>
                 <StatusPill label={run.label} kind={run.kind} outlined={run.outlined ?? false} />
               </TableCell>
               <TableCell className={CELL}>
                 <ClassEntryResultCell entry={entry} />
               </TableCell>
-              <TableCell className="px-0 py-1">
+              <TableCell className="px-0 py-0.5">
                 {rowMenu && (
                   <ClassEntryRowMenu
                     entry={entry}

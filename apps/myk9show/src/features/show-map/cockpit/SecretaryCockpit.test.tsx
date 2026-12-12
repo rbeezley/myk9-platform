@@ -64,7 +64,7 @@ describe('SecretaryCockpit attention remainder', () => {
     const focusedClass = screen.getByRole('button', { name: 'Container Novice' });
     expect(focusedClass).toHaveAttribute('aria-pressed', 'true');
     expect(document.getElementById('cockpit-anchor-class-1')?.className).toContain(
-      'border-l-primary'
+      'shadow-[inset_4px_0_0_0_var(--primary)]'
     );
     const attentionStrip = screen.getByRole('region', { name: /needs attention/i });
     const issueLinks = () =>

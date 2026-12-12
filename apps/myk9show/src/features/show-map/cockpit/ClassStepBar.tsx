@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { ClassChecklistState, ClassChecklistSummary } from './classChecklist';
 import type { ClassStep } from './classStepBarModel';
 import { ClassStepSegments } from './ClassStepSegments';
-import { buildStepSegmentGroups } from './classStepSegmentModel';
+import { buildStepSegmentGroups, stepPhaseLabel } from './classStepSegmentModel';
 import { classStepAccessibleName, STEP_STATE_TEXT, type ClassStepAction } from './classStepActions';
 
 function StateIcon({ state }: { state: ClassChecklistState }) {
@@ -20,8 +20,9 @@ function StateIcon({ state }: { state: ClassChecklistState }) {
   return <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
 }
 
+// Plain rows with hairlines between them, not a box per step (MYK9-2968): the icon says the state.
 const STEP_CLASS =
-  'flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border px-2.5 py-1.5 text-left text-sm';
+  'flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-0.5 px-1 py-1.5 text-left text-sm';
 const TARGET_CLASS =
   'hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -38,7 +39,7 @@ function StepFace({
   return (
     <>
       <StateIcon state={item.state} />
-      <span className="font-medium">{item.label}</span>
+      <span className={cn('font-medium', isNext && 'text-primary')}>{item.label}</span>
       {isNext && (
         // Spoken as aria-current on the step, so the word stays out of the accessible name.
         <span
@@ -106,8 +107,9 @@ export function ClassStepBar({
    */
   quietNext?: boolean;
   /**
-   * The laptop's one-line next step above the entries (MYK9-2968): a tinted row with the segments
-   * small inside it; the step words and the full bar come with Show steps.
+   * One line above the entries where height is short (MYK9-2968): a tinted row with the segments
+   * small inside it; the step words and the full bar come with Show steps. Without it the bar has
+   * its labels and the next step has an area of its own.
    */
   compact?: boolean;
   /** Said at the end of the row before Show steps: the dog in the ring. */
@@ -137,103 +139,122 @@ export function ClassStepBar({
     else if (action?.kind === 'print') onPrint(action.reportId);
     else onEditStart();
   };
-  return (
+  // The next step's button says what it does. The paperwork step's button carries the step's own
+  // words ("Print paperwork") and opens the print records.
+  const nextButtonText = next?.opensRecords ? stepPhaseLabel(next, 'current') : nextActionLabel;
+  const nextControl = next && (
     <>
-      <div
-        className={cn(
-          'flex items-center gap-x-2 gap-y-1 text-sm',
-          // One line on a laptop: the step's name gives way, never the button (MYK9-2968).
-          compact ? 'flex-nowrap rounded-lg bg-muted/40 px-3' : 'mt-1 flex-wrap'
-        )}
-        data-testid="class-checklist-summary"
-      >
-        {compact ? (
-          <ClassStepSegments groups={groups} total={summary.total} inline />
-        ) : (
-          <>
-            <span aria-hidden="true" className="font-semibold">
-              Checklist
-            </span>
-            <span aria-hidden="true" className="text-muted-foreground">
-              ·
-            </span>
-          </>
-        )}
-        {next ? (
-          <>
-            <span className="shrink-0 whitespace-nowrap font-medium text-muted-foreground">
-              {/* Short on a laptop's one line, so the next step's name keeps its room. */}
-              {summary.done} of {summary.total}
-              {compact ? '' : ' done'}
-              {!compact && summary.unknown > 0 ? ` · ${summary.unknown} unknown` : ''}
-            </span>
-            <span aria-hidden="true" className="text-muted-foreground">
-              ·
-            </span>
-            <span className={cn(compact && 'min-w-0 truncate')}>Next: {next.label}</span>
-            {nextOpenable && nextAction?.kind === 'link' && (
-              // The section's one main action (MYK9-2968): filled, worded as what happens.
-              <Button asChild size="sm" className="min-h-11 shrink-0">
-                <Link to={nextAction.href} aria-label={`${nextAction.label}: ${next.label}`}>
-                  {nextAction.label}
-                </Link>
-              </Button>
-            )}
-            {nextOpenable && nextAction?.kind !== 'link' && (
-              <Button
-                type="button"
-                size="sm"
-                className="min-h-11 shrink-0"
-                ref={!expanded && nextAction?.kind === 'editor' ? editorTriggerRef : undefined}
-                aria-label={`${nextActionLabel}: ${next.label}`}
-                {...(next.opensRecords && {
-                  'aria-controls': recordsId,
-                  'aria-expanded': recordsOpen,
-                })}
-                onClick={() => press(next, nextAction)}
-              >
-                {nextActionLabel}
-              </Button>
-            )}
-            {nextAction?.kind === 'blocked' && (
-              <span className="text-xs text-muted-foreground">{nextAction.label}</span>
-            )}
-          </>
-        ) : (
-          <span className="font-medium text-muted-foreground">all {summary.total} done</span>
-        )}
-        {aside}
+      {nextOpenable && nextAction?.kind === 'link' && (
+        // The section's one main action (MYK9-2968): filled, worded as what happens.
+        <Button asChild size="sm" className="min-h-11 shrink-0">
+          <Link to={nextAction.href} aria-label={`${nextAction.label}: ${next.label}`}>
+            {nextAction.label}
+          </Link>
+        </Button>
+      )}
+      {nextOpenable && nextAction?.kind !== 'link' && (
         <Button
           type="button"
-          variant="ghost"
           size="sm"
-          className="ml-auto min-h-11 shrink-0 gap-1.5 px-2.5"
-          ref={toggleRef}
-          aria-expanded={expanded}
-          aria-controls={listId}
-          onClick={() => setExpanded(open => !open)}
-          {...(compact && { 'aria-label': expanded ? 'Hide steps' : 'Show steps' })}
+          className="min-h-11 shrink-0"
+          ref={!expanded && nextAction?.kind === 'editor' ? editorTriggerRef : undefined}
+          aria-label={`${nextActionLabel}: ${next.label}`}
+          {...(next.opensRecords && {
+            'aria-controls': recordsId,
+            'aria-expanded': recordsOpen,
+          })}
+          onClick={() => press(next, nextAction)}
         >
-          {compact ? 'Steps' : expanded ? 'Hide steps' : 'Show steps'}
-          <ChevronDown
-            className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
-            aria-hidden="true"
-          />
+          {nextButtonText}
         </Button>
-      </div>
-      {(!compact || expanded) && <ClassStepSegments groups={groups} total={summary.total} />}
-      <ol id={listId} hidden={!expanded} className="mt-1 space-y-1.5">
+      )}
+      {nextAction?.kind === 'blocked' && (
+        <span className="text-xs text-muted-foreground">{nextAction.label}</span>
+      )}
+    </>
+  );
+  const toggle = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="ml-auto min-h-11 shrink-0 gap-1.5 px-2.5"
+      ref={toggleRef}
+      aria-expanded={expanded}
+      aria-controls={listId}
+      onClick={() => setExpanded(open => !open)}
+      {...(compact && { 'aria-label': expanded ? 'Hide steps' : 'Show steps' })}
+    >
+      {compact ? 'Steps' : expanded ? 'Hide steps' : 'Show steps'}
+      <ChevronDown
+        className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
+        aria-hidden="true"
+      />
+    </Button>
+  );
+  const count = (
+    <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+      {next ? `${summary.done} of ${summary.total} done` : `all ${summary.total} done`}
+      {/* The one line stays one line: the unknown count waits in the steps. */}
+      {next && !compact && summary.unknown > 0 ? ` · ${summary.unknown} unknown` : ''}
+    </span>
+  );
+  return (
+    <>
+      {compact ? (
+        // One line above the entries where height is short (MYK9-2968): the count, the small bar,
+        // then the next step's button, or its name when it has none. Nothing truncates: a narrow
+        // panel wraps the line instead.
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/40 px-3 text-sm"
+          data-testid="class-checklist-summary"
+        >
+          <span className="font-semibold">Checklist</span>
+          {count}
+          {/* The labelled bar replaces the small one while the steps are open: one bar at a time. */}
+          {!expanded && <ClassStepSegments groups={groups} total={summary.total} inline />}
+          {next && !nextOpenable && <span className="whitespace-nowrap">Next: {next.label}</span>}
+          {nextControl}
+          {aside}
+          {toggle}
+        </div>
+      ) : (
+        // Where there is room: the count, the labelled bar, and the next step in an area of its
+        // own with its words in full and its button.
+        <div data-testid="class-checklist-summary">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="font-semibold">Checklist</span>
+            {count}
+            {aside}
+            {/* Open, the steps' NEXT row says what is next, so the button moves up here and the
+                words below go (MYK9-2968). */}
+            <span className="ml-auto flex items-center gap-2">
+              {expanded && next && nextControl}
+              {toggle}
+            </span>
+          </div>
+          <ClassStepSegments groups={groups} total={summary.total} />
+          {next && !expanded && (
+            <div
+              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2"
+              data-testid="class-next-step"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Next: {next.label}</p>
+                {next.detail && <p className="text-xs text-muted-foreground">{next.detail}</p>}
+              </div>
+              {nextControl}
+            </div>
+          )}
+        </div>
+      )}
+      {compact && expanded && <ClassStepSegments groups={groups} total={summary.total} />}
+      <ol id={listId} hidden={!expanded} className="mt-2 divide-y border-y">
         {expanded &&
           steps.map(item => {
             const action = actionFor(item);
             const openable = action !== null && action.kind !== 'blocked';
-            const className = cn(
-              STEP_CLASS,
-              item.state === 'done' && 'border-success/30 bg-success/10',
-              item.state === 'reprint' && 'border-warning/30 bg-warning/10',
-              item.id === nextId && 'ring-2 ring-primary/40',
-              openable && TARGET_CLASS
-            );
+            const className = cn(STEP_CLASS, openable && TARGET_CLASS);
             const current = item.id === nextId ? ({ 'aria-current': 'step' } as const) : {};
             const name = item.accessibleName ?? classStepAccessibleName(item, action);
             const isNext = item.id === nextId;

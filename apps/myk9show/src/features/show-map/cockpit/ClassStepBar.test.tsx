@@ -402,10 +402,11 @@ describe('class step bar (MYK9-1783)', () => {
       const all = renderBar({
         paperwork: [armband('current'), ...withState('current', 'check-in-sheet', 'scoresheet')],
       });
-      expect(card(/3 of 3 printed/)).toHaveClass('bg-success/10');
+      // Plain rows now (MYK9-2968): the state is in the icon and the name, not a tinted box.
+      expect(card(/Done, 3 of 3 printed/)).toBeVisible();
       all.unmount();
       renderBar({ paperwork: [armband('current'), ...withState('stale', 'scoresheet')] });
-      expect(card(/1 of 3 printed/)).toHaveClass('bg-warning/10');
+      expect(card(/Needs reprint, 1 of 3 printed/)).toBeVisible();
     });
 
     it('says its state in the name for every state, and never shows unknown as not printed', () => {

@@ -1,5 +1,4 @@
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
-import { Clock3, User } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -39,7 +38,7 @@ function CardNextUp({ status }: { status: ScheduledClassModel['cardStatus'] }) {
   const { inRing, nextUp } = status;
   if (!inRing && nextUp.length === 0) return null;
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
       {inRing && (
         <span className="flex min-w-0 items-center gap-1 font-semibold text-foreground">
           <span
@@ -113,9 +112,11 @@ export function CockpitScheduleRow({
       }}
       className={cn(
         // A line in the trial's surface, not a card in a card (MYK9-2968). The selected class is
-        // a tint plus a terracotta left edge.
-        'flex cursor-pointer items-start gap-3 border-l-[3px] border-l-transparent px-3.5 py-3 transition-colors hover:bg-muted/40',
-        (select ? ticked : focused) && 'border-l-primary bg-primary/5 hover:bg-primary/5'
+        // a tint plus a terracotta left edge, drawn as an inset shadow: the list's divide-y
+        // color outranks a border color.
+        'flex cursor-pointer items-start gap-3 px-4 py-2 transition-colors hover:bg-muted/40',
+        (select ? ticked : focused) &&
+          'bg-primary/10 shadow-[inset_4px_0_0_0_var(--primary)] hover:bg-primary/10'
       )}
     >
       {select && (
@@ -148,45 +149,46 @@ export function CockpitScheduleRow({
             </span>
           )}
         </div>
-        {/* The judge and the time wrap onto lines of their own in the rail, and share one when
-            the secretary has dragged it wider. */}
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-          <span data-testid="class-judge" className="flex min-w-0 items-start gap-1 break-words">
-            <User size={13} className="mt-1 shrink-0" aria-hidden="true" />
+        {/* The judge and the times on one small grey line, as in the approved mockup (MYK9-2968).
+            Each part stays whole, so a narrow rail breaks the line between parts, never inside a
+            time. Once a class has a recorded start, a missing planned time goes unsaid. */}
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
+          <span data-testid="class-judge" className="min-w-0 break-words">
             {judgeNameOrUnsetLabel(classItem.judgeName)}
           </span>
-          <span
-            data-testid="class-time"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium"
-          >
-            <Clock3 size={13} className="shrink-0" aria-hidden="true" />
-            {/* Once a class is under way the planned time is labelled, so it is never read as
-                the start. */}
-            {ran ? (time ? `Expected ${time}` : 'No expected time') : (time ?? 'No time')}
-          </span>
-          {/* The card is the one place the times are compared, so it carries all of them: the
-              recorded start and finish, and a start nobody recorded. Each part stays whole, so
-              a narrow card breaks the line between them, never inside a time. */}
-          {ran && (
-            <span data-testid="class-ran" className="text-xs">
-              <span className="whitespace-nowrap">
-                {classItem.startedLabel
-                  ? `Started ${classItem.startedLabel}`
-                  : 'Start not recorded'}
+          {(!ran || time || !classItem.startedLabel) && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="class-time" className="whitespace-nowrap">
+                {/* Once a class is under way the planned time is labelled, so it is never read as
+                    the start. */}
+                {ran ? (time ? `Expected ${time}` : 'No expected time') : (time ?? 'No time')}
               </span>
-              {classItem.finishedLabel && (
-                <>
-                  {' '}
-                  <span className="whitespace-nowrap">· Finished {classItem.finishedLabel}</span>
-                </>
-              )}
-            </span>
+            </>
           )}
-        </div>
+          {ran && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="class-ran">
+                <span className="whitespace-nowrap">
+                  {classItem.startedLabel
+                    ? `Started ${classItem.startedLabel}`
+                    : 'Start not recorded'}
+                </span>
+                {classItem.finishedLabel && (
+                  <>
+                    {' '}
+                    <span className="whitespace-nowrap">· Finished {classItem.finishedLabel}</span>
+                  </>
+                )}
+              </span>
+            </>
+          )}
+        </p>
         <div data-testid="class-status-line">
           <CardNextUp status={classItem.cardStatus} />
           {(pendingCount > 0 || nextStep) && (
-            <div className="mt-1 text-sm text-muted-foreground">
+            <div className="mt-0.5 text-xs text-muted-foreground">
               {pendingCount > 0 && (
                 <Link
                   to={getClassReviewHref({
@@ -204,7 +206,7 @@ export function CockpitScheduleRow({
               {nextStep}
             </div>
           )}
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-1 flex items-center gap-2">
             {/* The badge never wraps or shrinks; the bar is what gives way in a narrow rail. */}
             <span className="shrink-0 whitespace-nowrap">
               <ClassStatusBadge lifecycle={lifecycle} />

@@ -17,10 +17,20 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
  */
 export function useRegistrationNeededEntries(
   showId: string | null,
-  entries: readonly EntryManagementEntry[]
+  entries: readonly EntryManagementEntry[],
+  /**
+   * False holds the roster read back (MYK9-2975). The roster is every dog on the system for staff,
+   * so a cold device reads it only once the show's entries are on screen, never beside them.
+   */
+  { rosterEnabled = true }: { rosterEnabled?: boolean } = {}
 ) {
   const trialsQuery = useShowTrials(showId);
-  const { dogs, isReady: dogsReady, rosterError, refetch: refetchDogs } = useDogStoreCompat();
+  const {
+    dogs,
+    isReady: dogsReady,
+    rosterError,
+    refetch: refetchDogs,
+  } = useDogStoreCompat({ enabled: rosterEnabled });
   // The trials read is untyped rows; narrow to the two fields the rule reads.
   const trials = useMemo(
     () =>

@@ -785,20 +785,22 @@ describe('secretary entry read replication', () => {
       },
     ]);
     mocks.getAllDogs.mockResolvedValue([]);
-    mocks.getAllClasses
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ id: 'class-1', name: 'Novice Containers', maxEntries: 20 }]);
+    mocks.getAllClasses.mockResolvedValue([
+      { id: 'class-1', name: 'Novice Containers', maxEntries: 20 },
+    ]);
     mocks.getArmbandsByShow.mockResolvedValue([]);
-    mocks.getTrialsByShow
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        { id: 'trial-1', name: 'Saturday Trial', date: '2026-06-01', trialType: 'Scent Work' },
-      ]);
+    mocks.getTrialsByShow.mockResolvedValue([
+      { id: 'trial-1', name: 'Saturday Trial', date: '2026-06-01', trialType: 'Scent Work' },
+    ]);
     mocks.syncEntries.mockResolvedValue({ success: true });
     mockMetadataLookups();
 
     const result = await getEntriesForShow('show-1');
 
+    // MYK9-2975: the cold read finds no entries and goes straight to the download; it does not
+    // wait on the dogs, classes, armbands and trials it has nothing to label with.
+    expect(mocks.getAllClasses).toHaveBeenCalledTimes(1);
+    expect(mocks.getTrialsByShow).toHaveBeenCalledTimes(1);
     expect(mocks.syncEntries).toHaveBeenCalledWith('show-1');
     expect(mocks.syncTrials).toHaveBeenCalledWith('show-1');
     expect(mocks.syncClasses).toHaveBeenCalledWith('trial-1');

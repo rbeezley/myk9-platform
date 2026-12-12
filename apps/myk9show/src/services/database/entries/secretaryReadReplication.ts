@@ -440,6 +440,10 @@ export async function getReplicatedSecretaryEntriesForShow(showId: string) {
   // empty queue independently before presenting it as authoritative.
   const isColdStore = syncMetadata?.totalRows === undefined || allEntries.length === 0;
   const entries = allEntries.filter(isNotDeleted);
+  // Nothing to label: skip the joins. On a cold device they wait behind the global pass's own
+  // downloads of those tables (dogs, classes, armbands), which delayed the show's entries
+  // download, the only thing this read was waiting to learn about (MYK9-2975).
+  if (entries.length === 0) return { data: [] as SecretaryEntry[], error: null, isColdStore };
   const [dogs, classes, armbands, trials] = await Promise.all([
     // Joins that label the entries (see joinRowsOrEmpty): throwing would drop
     // readable entries and their unsynced writes for a server list (MYK9-774).

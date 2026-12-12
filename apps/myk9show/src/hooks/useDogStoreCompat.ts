@@ -49,9 +49,11 @@ import {
  * Compatibility hook that provides dogStore-like API using React Query
  * This allows existing components to work unchanged while using the database
  */
-export const useDogStoreCompat = () => {
+export const useDogStoreCompat = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const queryClient = useQueryClient();
-  const dogsQuery = useDogsQuery();
+  // `enabled: false` holds the full roster read back (MYK9-2975): `isReady` stays false and no
+  // error is reported until it runs.
+  const dogsQuery = useDogsQuery({ enabled });
   const createMutation = useCreateDogMutation();
   const statisticsQuery = useDogStatisticsQuery();
 

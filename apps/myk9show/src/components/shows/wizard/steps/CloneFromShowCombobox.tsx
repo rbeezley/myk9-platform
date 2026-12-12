@@ -13,11 +13,13 @@ import { formatShortCalendarDate } from '@/lib/format/dates';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useUserClubIds } from '@/hooks/useUserClubIds';
 import type { Show } from '@/types/show-types';
 import { useCloneFromShow } from './useCloneFromShow';
+import { listManualWork } from './cloneOverwrite';
 
 interface CloneFromShowComboboxProps {
   /** Optional: restrict to this clubId (pre-selected club context) */
@@ -25,8 +27,10 @@ interface CloneFromShowComboboxProps {
 }
 
 export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ clubId }) => {
-  const { cloneHydration } = useWizardStore();
+  const { cloneHydration, show: draftShow, trials, suggestedShowName } = useWizardStore();
   const [open, setOpen] = useState(false);
+  // A pick that would overwrite her entries waits here until she confirms.
+  const [pendingSource, setPendingSource] = useState<Show | null>(null);
   const [search, setSearch] = useState('');
   const { data: allShows = [], isLoading, isError } = useShowsQuery();
   const startClone = useCloneFromShow();
@@ -62,9 +66,15 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
     );
   }, [candidateShows, search]);
 
+  const manualWork = listManualWork({ show: draftShow, trials, suggestedShowName });
+
   const handleSelect = (show: Show) => {
     setOpen(false);
     setSearch('');
+    if (manualWork.length > 0) {
+      setPendingSource(show);
+      return;
+    }
     void startClone(show);
   };
 
@@ -92,7 +102,7 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
           <Copy className="h-4 w-4 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-foreground mb-1">Clone from a previous show</p>
+          <p className="text-sm font-medium text-foreground mb-1">Clone from an existing show</p>
           <p className="text-xs text-muted-foreground mb-3">
             Prefill this form from an existing show. Dates are always left blank for you to set
             fresh.
@@ -109,7 +119,7 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
                 className="max-w-full gap-2 whitespace-normal bg-background/60 border-border text-left hover:bg-background/80 text-sm"
                 aria-expanded={open}
               >
-                Select a past show to clone
+                Select an existing show to clone
                 <ChevronsUpDown className="h-4 w-4 opacity-50 ml-auto" />
               </Button>
             </PopoverTrigger>
@@ -154,6 +164,34 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
           </Popover>
         </div>
       </div>
+      <ConfirmDialog
+        open={pendingSource !== null}
+        onOpenChange={next => {
+          if (!next) setPendingSource(null);
+        }}
+        title="Replace what you've entered?"
+        description={
+          <span className="block space-y-2" data-testid="clone-overwrite-details">
+            <span className="block">
+              Cloning {pendingSource?.name} replaces the entries below with that show&apos;s
+              details. Dates are left blank for you to set.
+            </span>
+            <span className="block">
+              {manualWork
+                .map(({ label, value }) => (value ? `${label}: ${value}` : label))
+                .join(' · ')}
+            </span>
+          </span>
+        }
+        confirmLabel="Replace with clone"
+        cancelLabel="Keep what I've entered"
+        destructive
+        onConfirm={() => {
+          const source = pendingSource;
+          setPendingSource(null);
+          if (source) void startClone(source);
+        }}
+      />
     </div>
   );
 };

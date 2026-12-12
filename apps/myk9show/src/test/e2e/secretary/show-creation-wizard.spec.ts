@@ -121,6 +121,33 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
   });
 
+  test('cloning over a typed name and fee asks first and keeps them on cancel (MYK9-2958)', async ({
+    page,
+  }) => {
+    await signInAsSecretary(page, '/secretary/create-show/wizard');
+
+    const showName = page.getByLabel(/Show Name/i);
+    await expect(showName).toBeVisible({ timeout: 15000 });
+    await showName.fill('Autumn Test Trial');
+    const preEntryFee = page.getByLabel(/Pre-Entry Fee/i);
+    await preEntryFee.fill('47');
+    await preEntryFee.blur();
+
+    const sourceName = await selectFirstShowToClone(page);
+
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText('Autumn Test Trial');
+    await expect(confirm).toContainText('$47.00');
+    await confirm.getByRole('button', { name: "Keep what I've entered" }).click();
+    await expect(showName).toHaveValue('Autumn Test Trial');
+    await expect(preEntryFee).toHaveValue(/47/);
+
+    await selectFirstShowToClone(page);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Replace with clone' }).click();
+    await expect(showName).toHaveValue(sourceName);
+    await expect(page.locator('#show-dates')).toContainText(/select show start and end dates/i);
+  });
+
   test('secretary can set new dates after cloning and continue to trial review', async ({
     page,
   }) => {
@@ -207,7 +234,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
 });
 
 async function selectFirstShowToClone(page: Page) {
-  const cloneTrigger = page.getByRole('button', { name: 'Select a past show to clone' });
+  const cloneTrigger = page.getByRole('button', { name: 'Select an existing show to clone' });
   await expect(cloneTrigger).toBeVisible({ timeout: 15000 });
   await cloneTrigger.click();
 

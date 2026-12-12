@@ -74,7 +74,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Select a past show to clone' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Select an existing show to clone' })).toBeVisible();
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
 
     await page.getByRole('button', { name: /^Next$/ }).click();

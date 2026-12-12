@@ -210,13 +210,22 @@ describe('ResultsFinishRow', () => {
   });
 
   it.each(['needs-checking', 'needs-coin-flip', 'release-unknown'] as const)(
-    'never says nothing is posted when a class is %s (corrected or unreadable release)',
+    'says print status is not known, never ticked or "nothing posted", for a %s class',
     phase => {
-      const list = renderList([row('a', phase)], [trialFor('AKC')]);
+      const list = renderList([row('a', phase, { releasedAt: null })], [trialFor('AKC')]);
 
+      expect(list.getByText('Print status not known yet')).toBeInTheDocument();
       expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
+      expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
     }
   );
+
+  it('a posted class does not hide an uncertain one: still no print tick', () => {
+    const list = renderList([row('a', 'done'), row('b', 'needs-checking')], [trialFor('AKC')]);
+
+    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
+    expect(list.getByText('Print status not known yet')).toBeInTheDocument();
+  });
 
   it('keeps the print tick once a class is posted and nothing waits to print', () => {
     const list = renderList([row('a', 'done'), row('b', 'ready-to-release')], [trialFor('AKC')]);

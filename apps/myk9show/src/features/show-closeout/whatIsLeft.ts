@@ -148,8 +148,11 @@ export interface WhatIsLeftLine {
   entryIds?: readonly string[];
   /** `true` = something left, `false` = nothing left, `null` = this caller cannot say. */
   open: boolean | null;
-  /** A to-print line only: no class has posted, so "nothing to print" is not "all printed" (MYK9-2961). */
-  nothingPosted?: true;
+  /**
+   * A to-print line only (MYK9-2961): `none-posted` = no class has posted, `unknown` = a release
+   * could not be read or a correction is under way. Either way "nothing to print" is not "all printed".
+   */
+  printStatus?: 'none-posted' | 'unknown';
   registryId?: RegistryId;
   /**
    * A results-submission line only: the `YYYY-MM-DD` the registry wants the results by, counted
@@ -264,19 +267,25 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
   const needsInitials = byPhase('needs-initials');
-  // MYK9-2961: "nothing posted yet" holds only when every class is still before release, or has no
-  // results at all. A corrected class (`needs-checking`, `needs-coin-flip`) or an unreadable
-  // release (`release-unknown`) may already be posted, so it never counts as "nothing posted".
-  const NOT_POSTED_PHASES: readonly ResultsClassPhase[] = [
-    'not-started',
-    'in-ring',
-    'ready-to-release',
-    'cancelled',
-    'no-dogs',
-  ];
-  const nothingPostedYet = phased.every(cls =>
-    NOT_POSTED_PHASES.includes(cls.phase as ResultsClassPhase)
-  );
+  // MYK9-2961: what Finish may say about printing, read from each class's own release time, never
+  // inferred from the workflow phase. `posted` = released and past any correction; `uncertain` =
+  // the release could not be read, or a correction is under way, so nothing may be claimed.
+  const live = phased.filter(cls => cls.phase !== 'cancelled' && cls.phase !== 'no-dogs');
+  const isUncertain = (cls: WhatIsLeftClass) =>
+    cls.releasedAt === undefined ||
+    cls.phase === 'release-unknown' ||
+    cls.phase === 'needs-checking' ||
+    cls.phase === 'needs-coin-flip';
+  const uncertainCount = live.filter(isUncertain).length;
+  const postedCount = live.filter(cls => !isUncertain(cls) && Boolean(cls.releasedAt)).length;
+  const printStatus: 'none-posted' | 'unknown' | undefined =
+    toPrint.length > 0
+      ? undefined
+      : uncertainCount > 0
+        ? 'unknown'
+        : postedCount === 0
+          ? 'none-posted'
+          : undefined;
   const phaseCounts = Object.fromEntries(
     PHASES.map(phase => [phase, byPhase(phase).length])
   ) as Record<ResultsClassPhase, number>;
@@ -349,7 +358,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
     // MYK9-2961: no class has posted yet, so there is nothing to print and nothing printed.
-    ...(toPrint.length === 0 && nothingPostedYet ? { nothingPosted: true as const } : {}),
+    ...(printStatus ? { printStatus } : {}),
     ...(toPrint.length > 0
       ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
       : {}),

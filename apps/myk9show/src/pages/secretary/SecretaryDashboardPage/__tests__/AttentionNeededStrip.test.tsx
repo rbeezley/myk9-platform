@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -303,8 +303,13 @@ describe('AttentionNeededStrip', () => {
         href: '/shows/s3',
       },
     ]);
-    expect(screen.getByText('Today')).toBeInTheDocument();
-    expect(screen.getByText('Coming up')).toBeInTheDocument();
+    // Each row sits under the right heading: today alone under Today, the rest under Coming up.
+    const todayGroup = screen.getByText('Today').parentElement!;
+    const comingGroup = screen.getByText('Coming up').parentElement!;
+    expect(within(todayGroup).getByText('Happening today')).toBeInTheDocument();
+    expect(within(todayGroup).queryByText('Entries close in 5 days')).toBeNull();
+    expect(within(comingGroup).getByText('Entries close in 5 days')).toBeInTheDocument();
+    expect(within(comingGroup).getByText('Entries close in 12 days')).toBeInTheDocument();
     // Weight differs: soon is semibold, later is muted regular.
     expect(screen.getByText('Entries close in 5 days')).toHaveClass('font-semibold');
     expect(screen.getByText('Entries close in 12 days')).not.toHaveClass('font-semibold');
@@ -313,5 +318,13 @@ describe('AttentionNeededStrip', () => {
     expect(screen.getByText('Open Show Desk')).toBeInTheDocument();
     // Nothing in the strip is blocked, so nothing is red.
     expect(container.querySelector('[class*="destructive"]')).toBeNull();
+  });
+
+  it('omits a group with no rows, so no empty heading is left behind', () => {
+    renderStrip([
+      { showId: 's3', showName: 'Wichita', kind: 'info', text: 'Draft', href: '/shows/s3' },
+    ]);
+    expect(screen.queryByText('Today')).toBeNull();
+    expect(screen.getByText('Coming up')).toBeInTheDocument();
   });
 });

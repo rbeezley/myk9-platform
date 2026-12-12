@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { differenceInDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { ArrowRight, Pencil, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/base/Chip';
@@ -91,9 +91,9 @@ function UpcomingCard({
   entryCount,
   pin,
 }: Pick<ShowPhaseCardProps, 'show' | 'entryCount' | 'pin'>) {
-  const daysUntil = differenceInDays(toLocalDate(show.startDate), new Date());
+  const daysUntil = differenceInCalendarDays(toLocalDate(show.startDate), new Date());
   const daysUntilClose = show.entryCloseDate
-    ? differenceInDays(toLocalDate(show.entryCloseDate), new Date())
+    ? differenceInCalendarDays(toLocalDate(show.entryCloseDate), new Date())
     : null;
   const deadlineUrgent = daysUntilClose !== null && daysUntilClose <= 7 && daysUntilClose >= 0;
   const entriesOpen = show.status === 'published';

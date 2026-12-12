@@ -243,6 +243,15 @@ describe('useMyShows', () => {
     expect(item?.text).toMatch(/entries close in \d+ day/i);
   });
 
+  it('tiers a live show today, a draft later, and names the action (MYK9-2971)', () => {
+    const live = makeShow({ id: 'live', startDate: TODAY, status: 'in_progress' });
+    const draft = makeShow({ id: 'dr', startDate: FUTURE_30, status: 'draft' });
+    const { result } = renderHook(() => useMyShows([live, draft]));
+    const find = (id: string) => result.current.attentionNeeded.find(i => i.showId === id);
+    expect(find('live')).toMatchObject({ tier: 'today', actionLabel: 'Open Show Desk' });
+    expect(find('dr')).toMatchObject({ tier: 'later', actionLabel: 'Finish setup' });
+  });
+
   it('counts the 7/8 day boundary in calendar days, whatever the time of day', () => {
     const at = (days: number) =>
       makeShow({

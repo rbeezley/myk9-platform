@@ -14,6 +14,7 @@ const HAS_PATH = /^[a-z]+:\/\/[^/]+\/./i;
 const POSITION_SUFFIX = /(?::\d+){1,2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE_SEGMENT = /^[A-Za-z0-9_-]{32,}$/;
+const REFERRER_KEY = /^referr?er$/i;
 const URL_KEY = /(url|href|uri|referrer|referer|location|filename)$/i;
 const MAX_DEPTH = 6;
 
@@ -94,6 +95,8 @@ function scrubContainer<T extends object>(
   }
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
+    // Where a visitor came from can be a sign-in or recovery link: no report keeps it (MYK9-2949).
+    if (REFERRER_KEY.test(k)) continue;
     out[k] = scrubDeep(v, k, depth + 1, seen);
   }
   return out as T;

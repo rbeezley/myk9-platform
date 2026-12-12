@@ -33,22 +33,6 @@ export interface UserMetric {
   properties?: Record<string, unknown> | undefined;
 }
 
-const REFERRER_KEY = /^referr?er$/i;
-
-/** Drop referrer fields at any depth: where a visitor came from can be a sign-in link (MYK9-2949). */
-function withoutReferrers(record: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (REFERRER_KEY.test(key)) continue;
-    const isPlainObject =
-      value !== null &&
-      typeof value === 'object' &&
-      Object.getPrototypeOf(value) === Object.prototype;
-    out[key] = isPlainObject ? withoutReferrers(value as Record<string, unknown>) : value;
-  }
-  return out;
-}
-
 /**
  * Performance Monitor
  */
@@ -257,7 +241,7 @@ class PerformanceMonitor {
       unit,
       timestamp: Date.now(),
       // Navigation and resource entries name the full page or file URL (MYK9-2949).
-      metadata: metadata && withoutReferrers(scrubDeep(metadata)),
+      metadata: metadata && scrubDeep(metadata),
     };
 
     if (!this.metrics.has(name)) {
@@ -487,7 +471,7 @@ class UserAnalyticsMonitor {
   trackEvent(event: string, properties?: Record<string, unknown>): void {
     // INTENT: analytics and the user-action log see the page's route only, never its query,
     // fragment or referrer, whatever the caller passes (MYK9-2949).
-    const callerProperties = properties ? withoutReferrers(scrubDeep(properties)) : {};
+    const callerProperties = properties ? scrubDeep(properties) : {};
     const metric: UserMetric = {
       event,
       userId: this.userId,

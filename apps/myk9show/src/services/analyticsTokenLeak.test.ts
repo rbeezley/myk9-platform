@@ -88,8 +88,13 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
       redirectTo: '/reset-password?token=SYNTH_REDIRECT_8e',
       context: { href: `https://myk9show.com${CALLBACK_PATH}`, referer: REFERRER },
     });
-    monitoring.trackFeatureUsage('lazy_loading', { from: CALLBACK_PATH });
+    monitoring.trackFeatureUsage('lazy_loading', {
+      from: CALLBACK_PATH,
+      referrer: REFERRER,
+      steps: [{ referer: REFERRER }],
+    });
     monitoring.trackApiCall('GET', `${CALLBACK_PATH}`, 200, 12, {
+      referrer: REFERRER,
       returnTo: `https://myk9show.com${CALLBACK_PATH}`,
     });
     // A navigation-style metric over the production warn threshold (LCP 2.5 s).

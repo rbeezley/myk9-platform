@@ -290,6 +290,22 @@ describe('phase folding below lg (MYK9-2973)', () => {
     }
   });
 
+  it('keeps an expanded phase open when a report in it is selected', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ReportPhaseSections {...defaultProps} showPhase="during" reportType="result-labels" />
+    );
+    await user.click(screen.getByRole('button', { name: PHASE_COPY.before.label }));
+    rerender(
+      <ReportPhaseSections {...defaultProps} showPhase="during" reportType="show-catalog" />
+    );
+    expect(screen.getByRole('button', { name: PHASE_COPY.before.label })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
   it('opens the phase of the selected report', () => {
     render(<ReportPhaseSections {...defaultProps} showPhase="during" reportType="show-catalog" />);
     expect(screen.getByRole('button', { name: PHASE_COPY.before.label })).toHaveAttribute(

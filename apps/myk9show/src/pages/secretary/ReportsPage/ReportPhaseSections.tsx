@@ -176,16 +176,11 @@ export function ReportPhaseSections({
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const selectedPhase = visibleReports.find(report => report.id === reportType)?.phase;
   const currentPhase = phases.find(phase => phase === showPhase) ?? phases[0];
-  const [toggled, setToggled] = useState<ReadonlySet<ReportPhase>>(() => new Set());
+  const [overrides, setOverrides] = useState<ReadonlyMap<ReportPhase, boolean>>(() => new Map());
   const isOpen = (phase: ReportPhase) =>
-    isDesktop || (phase === currentPhase || phase === selectedPhase) !== toggled.has(phase);
+    isDesktop || (overrides.get(phase) ?? (phase === currentPhase || phase === selectedPhase));
   const toggle = (phase: ReportPhase) =>
-    setToggled(prev => {
-      const next = new Set(prev);
-      if (next.has(phase)) next.delete(phase);
-      else next.add(phase);
-      return next;
-    });
+    setOverrides(prev => new Map(prev).set(phase, !isOpen(phase)));
 
   return (
     <div

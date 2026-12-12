@@ -7,6 +7,8 @@
 import type { Page } from '@playwright/test';
 
 export async function expandReportPhases(page: Page): Promise<void> {
+  // `count()` does not wait, so wait for the catalog to mount before counting folded headers.
+  await page.getByTestId('report-phase-sections').waitFor({ state: 'visible' });
   const folded = page.locator(
     '[data-testid="report-phase-sections"] button[aria-expanded="false"]'
   );

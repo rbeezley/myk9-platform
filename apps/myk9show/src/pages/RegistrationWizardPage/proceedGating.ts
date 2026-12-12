@@ -9,6 +9,9 @@
 
 /** Alert on the Classes step after the last class is removed from Payment. */
 export const EMPTY_ENTRY_NOTICE = 'No classes left in this entry.';
+/** Classes footer while the entry cart cannot be opened (MYK9-2985). */
+export const CART_OPEN_FAILED_REASON =
+  'We couldn\u2019t open your entry. Use Try again above, then pick your classes.';
 const EMPTY_ENTRY_PAYMENT_REASON = 'No classes left. Go back to Classes to pick one.';
 
 export interface ProceedGatingContext {
@@ -20,6 +23,8 @@ export interface ProceedGatingContext {
   unassignedHandlerCount: number;
   /** MYK9-2021: same-class handler questions with no answer yet (Classes step, exhibitor). */
   unansweredHandlerClashCount: number;
+  /** MYK9-2985: the entry cart failed to open, so every class is unavailable until Try again works. */
+  cartOpenFailed: boolean;
   totalFees: number;
   hasPaymentMethod: boolean;
   needsAgreement: boolean;
@@ -74,6 +79,9 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       }
       return null;
     case 'class-selection':
+      // Outranks "select a class": with the cart closed no class can be picked,
+      // so asking for one hides the real problem (MYK9-2985).
+      if (ctx.cartOpenFailed) return CART_OPEN_FAILED_REASON;
       if (!ctx.hasSelectedClasses) return 'Select at least one class to continue.';
       if (ctx.unansweredHandlerClashCount > 0) {
         return 'Choose who handles the second dog, or Decide at the show, to continue.';

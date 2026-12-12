@@ -75,6 +75,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   handlerAssignments,
   onHandlerAssignmentChange,
   handlerClash,
+  onCartOpenFailedChange,
   workflowMode,
   ownerAddressWarnOnly = false,
 }) => {
@@ -385,6 +386,11 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // opener is bounded in time, so "in flight" cannot be permanent (MYK9-581).
   const [cartOpen, setCartOpen] = useState<EnsureCartResult | null>(null);
   const [cartReopening, setCartReopening] = useState(false);
+  const cartOpenFailed = cartOpen?.kind === 'failed';
+  useEffect(() => {
+    onCartOpenFailedChange?.(cartOpenFailed);
+    return () => onCartOpenFailedChange?.(false);
+  }, [cartOpenFailed, onCartOpenFailedChange]);
   const openedKeyRef = useRef<string | null>(null);
   useEffect(() => {
     // One call, not load-then-create: the two-step opener raced itself and the

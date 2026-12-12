@@ -1,8 +1,7 @@
 /**
  * Tells the operator's phone when a score will not save (MYK9-2402). Renders nothing.
  *
- * Only while this device is signed in, online and reachable does the watcher below exist at
- * all: offline (the judge is expected to keep scoring), unreachable or signed out it is
+ * Mounted by ScoreReporters only while this device is signed in, online and reachable: offline (the judge is expected to keep scoring), unreachable or signed out it is
  * unmounted, so it reads no device storage per save and its online-time clock starts over when
  * the link returns. A score unsent for more than 10 minutes of online, on-screen time is
  * reported once per show per app session, with no retry (stuckScores.ts). Time while the page
@@ -12,10 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { UnsentWork } from '@/services/replication/unsentWork';
-import { useAuthContext } from '@/hooks/useAuthContext';
-import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { useUnsentWorkState } from '@/hooks/useUnsentWork';
-import { useServerReachable } from '@/lib/serverReachability';
+import { useReporterUnsentWork } from './reporterUnsentWork';
 import {
   reportStuckShows,
   setVisibleTime,
@@ -32,8 +28,8 @@ const CLOCK_MS = 30_000;
 /** The test useSyncPassScheduler polls by: only a hidden page is off screen. */
 const isPageVisible = () => document.visibilityState !== 'hidden';
 
-function StuckScoreWatcher() {
-  const { work, status } = useUnsentWorkState();
+export function StuckScoreWatcher() {
+  const { work, status } = useReporterUnsentWork();
   const [clock, setClock] = useState(0);
   // Dies with this component: going offline or unreachable restarts the online clock.
   const unsentSince = useRef<OnlineUnsentClock>(new Map());
@@ -84,13 +80,4 @@ function StuckScoreWatcher() {
   }, [work, status, clock]);
 
   return null;
-}
-
-export function StuckScoreReporter() {
-  const { user } = useAuthContext();
-  const online = useIsOnline();
-  const reachable = useServerReachable();
-
-  if (!user || !online || !reachable) return null;
-  return <StuckScoreWatcher />;
 }

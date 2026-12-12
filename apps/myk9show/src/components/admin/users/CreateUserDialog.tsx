@@ -186,12 +186,12 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         toast.success(`Invitation sent to ${validatedData.email}.`);
       }
     } catch (err) {
-      logger.error(
-        'Failed to send invitation:',
-        'admin',
-        { email: validatedData.email },
-        err as Error
-      );
+      // Diagnostics keep an outcome code only. The invitee's address, and any error
+      // message or stack that may echo it, stay out of the persisted/forwarded log (MYK9-2951).
+      logger.error('Failed to send invitation:', 'admin', {
+        outcome: refusal ? 'refused' : 'invoke_failed',
+        errorName: err instanceof Error ? err.name : typeof err,
+      });
       // The person row exists; only delivery failed. The function's own refusal already says
       // what to do, so it stands alone; the generic case names the person so the operator
       // knows not to re-create them.

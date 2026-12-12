@@ -15,6 +15,7 @@ const BASE_STATE: EntryManagementCockpitState = {
   classIds: [],
   entryIds: [],
   registrationKey: null,
+  markedEntryId: null,
 };
 
 const TRIALS = [

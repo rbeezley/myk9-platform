@@ -18,6 +18,7 @@ const BASE_STATE: EntryManagementCockpitState = {
   classIds: [],
   entryIds: [],
   registrationKey: null,
+  markedEntryId: null,
 };
 
 const QUEUE_COUNTS = { 'needs-review': 12, 'missing-information': 3, 'payment-due': 5, all: 214 };

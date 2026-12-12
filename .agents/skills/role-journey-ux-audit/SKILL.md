@@ -115,6 +115,24 @@ For every major route and requested viewport:
     geometry (Avery 18262 has a 0.83 in unlabeled top strip). Never assume Chrome honors `@page`
     margins; Chrome remembers the last Margins choice across reports. Hermetic specs for this land
     with the MYK9-1771/1772 PRs: point at them, do not duplicate them.
+12. Four journey gaps, once per role (adapted from full-journey-map, owner 2026-12-11). Steps 1-11
+    walk screens; these sit between screens and outside the app. Record each item as handled,
+    partly, or missing, with evidence. Send nothing: read templates and `email_log`, never trigger
+    a real send.
+    a. Messages. For each email or notice the role receives (invite, entry confirmation, waitlist
+    spot, results, refund, password reset): does it exist, does it say what happened and what to
+    do next in plain words, and does its link open the exact show, entry or class it is about?
+    b. First screen. Walk the role's landing page as a brand-new account with no shows, dogs, or
+    club (not the seeded Heartland data): does the empty screen say what this is and give one
+    next step? An invited secretary or steward must not land as if they created the club.
+    c. Ways in. Open each shared or emailed link (premium list, entry, results, invite) signed out
+    and in a fresh private window at 375px. Does it reach the exact thing, through sign-in and back,
+    with a usable link preview (title and description)? A landing on the home page or the wrong
+    role is a finding.
+    d. When it goes wrong. The email never arrives (is there a resend or another way through?),
+    two people change the same thing at once, the person changes their mind (leave class,
+    cancel an invite), and an expired or reused link. Each needs a way out that the user can
+    find without calling the secretary.
 
 Exercise required CRUD without approval only against an isolated local Supabase fixture or through
 an established non-persisting interception: `scripts/qa/readonly-walk.ts` (`installReadOnlyGuard`
@@ -142,7 +160,7 @@ Return an executive role-confidence assessment; scope, viewports, role validity,
 finding counts and transitions; ordered findings; consolidation observations; recent-PR results;
 Linear drafts awaiting approval; top improvements; blocked coverage; and next proof. Scheduled runs
 write the compact lifecycle ledger to automation memory. Write a repository report only when the
-calling prompt explicitly requests one.
+calling prompt explicitly requests one. Report step 12 as a per-role gap table (Messages / First screen / Ways in / When it goes wrong), so later runs can track each gap from missing to handled.
 
 ## Escaped bugs
 

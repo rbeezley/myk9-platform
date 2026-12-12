@@ -536,3 +536,58 @@ describe('CreateUserDialog — ambiguous role-service result', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
+
+// MYK9-2951: a failed invitation must not leave the invitee's address in diagnostics.
+describe('CreateUserDialog invitation failure logging (MYK9-2951)', () => {
+  const SYNTHETIC = 'leak.check.7431@example.test';
+
+  async function failureLogText() {
+    const { logger } = await import('@/services/LoggingService');
+    const calls = vi.mocked(logger.error).mock.calls;
+    // JSON.stringify renders an Error as {}, and LoggingService persists error.stack, so
+    // passing the original error as the fourth argument must itself fail the test.
+    for (const call of calls) {
+      expect(call).toHaveLength(3);
+      expect(call.some(arg => arg instanceof Error)).toBe(false);
+    }
+    return JSON.stringify(calls);
+  }
+
+  beforeEach(async () => {
+    const { logger } = await import('@/services/LoggingService');
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+  });
+
+  it('keeps the address out of the log when the invocation fails, and still guides the operator', async () => {
+    const boom = new Error(`delivery to ${SYNTHETIC} failed`);
+    mockSupabase.functions.invoke.mockResolvedValue({ data: null, error: boom });
+
+    renderDialog();
+    fillRequired(SYNTHETIC);
+    submit();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const message = vi.mocked(toast.error).mock.calls[0][0] as string;
+    expect(message).toContain('Use Send invitation in the Actions menu on their record.');
+    expect(await failureLogText()).toContain('invoke_failed');
+    expect(await failureLogText()).not.toContain(SYNTHETIC);
+    expect(await failureLogText()).not.toContain('delivery to');
+  });
+
+  it('keeps the address out of the log when delivery is refused, and still guides the operator', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: false, outcome: 'use_password_reset' },
+      error: null,
+    });
+
+    renderDialog();
+    fillRequired(SYNTHETIC);
+    submit();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const message = vi.mocked(toast.error).mock.calls[0][0] as string;
+    expect(message).toContain('Send password reset in the Actions menu');
+    expect(await failureLogText()).toContain('refused');
+    expect(await failureLogText()).not.toContain(SYNTHETIC);
+  });
+});

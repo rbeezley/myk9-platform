@@ -591,3 +591,60 @@ describe('CreateUserDialog invitation failure logging (MYK9-2951)', () => {
     expect(await failureLogText()).not.toContain(SYNTHETIC);
   });
 });
+
+// MYK9-2956: creation and role-grant failures must not persist the error text or stack,
+// which can echo the person's address (e.g. a duplicate-key detail).
+describe('CreateUserDialog creation failure logging (MYK9-2956)', () => {
+  const SYNTHETIC = 'leak.check.9152@example.test';
+
+  async function loggedCalls() {
+    const { logger } = await import('@/services/LoggingService');
+    const calls = vi.mocked(logger.error).mock.calls;
+    // JSON.stringify renders an Error as {}, so reject Error arguments directly.
+    for (const call of calls) {
+      expect(call).toHaveLength(3);
+      expect(call.some(arg => arg instanceof Error)).toBe(false);
+    }
+    return JSON.stringify(calls);
+  }
+
+  beforeEach(async () => {
+    const { logger } = await import('@/services/LoggingService');
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+  });
+
+  it('keeps the address out of the log when creation fails, and still shows the duplicate guidance', async () => {
+    mutateAsync.mockRejectedValue(
+      new Error(`duplicate key value violates unique constraint: Key (email)=(${SYNTHETIC})`)
+    );
+
+    renderDialog();
+    fillRequired(SYNTHETIC);
+    submit();
+
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
+    const logged = await loggedCalls();
+    expect(logged).toContain('Failed to create user:');
+    expect(logged).not.toContain(SYNTHETIC);
+    expect(logged).not.toContain('duplicate key');
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+  });
+
+  it('keeps the address out of the log when a role grant fails, and still reports it', async () => {
+    vi.mocked(rbacService.ensureUserHasRole).mockRejectedValue(
+      new Error(`grant failed for ${SYNTHETIC}`)
+    );
+    mockSupabase.functions.invoke.mockResolvedValue({ data: { ok: true }, error: null });
+
+    renderDialog();
+    fillRequired(SYNTHETIC);
+    submit();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(vi.mocked(toast.error).mock.calls[0][0] as string).toContain('could not assign');
+    const logged = await loggedCalls();
+    expect(logged).toContain('Failed to assign role:');
+    expect(logged).not.toContain(SYNTHETIC);
+    expect(logged).not.toContain('grant failed');
+  });
+});

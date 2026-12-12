@@ -13,8 +13,13 @@ import { useUserStore } from '@/store/userStore';
 import { dogsWithoutBirthDate } from '@/features/dogs/birthDate';
 import type { BirthDateDoor } from './management/formChecklist';
 
-export function useDogBirthDateDoor(): { door: BirthDateDoor; dialogs: ReactNode } {
-  const { dogs, isReady, updateDog } = useDogStoreCompat();
+export function useDogBirthDateDoor({ rosterEnabled = true }: { rosterEnabled?: boolean } = {}): {
+  door: BirthDateDoor;
+  dialogs: ReactNode;
+} {
+  // `rosterEnabled` false holds the full roster read back until the page's own entries are shown
+  // (MYK9-2975); until then no dog is reported missing a date.
+  const { dogs, isReady, updateDog } = useDogStoreCompat({ enabled: rosterEnabled });
   const people = useUserStore(state => state.people);
   const { getUserRoles } = useAuthContext();
   const [editingId, setEditingId] = useState<string | null>(null);

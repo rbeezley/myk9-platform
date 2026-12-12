@@ -4,7 +4,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useEntryStore } from '@/store/entryStore';
-import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useOwnedDogs } from '@/hooks/useOwnedDogs';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
 import { selectMessageShows } from '@/features/messages/messageShowScope';
 
@@ -43,11 +43,11 @@ export function useMessageSubscription() {
   const selectedShowId = useShowStore(s => s.selectedShowId);
   const shows = useShowStore(s => s.shows);
   const storeEntries = useEntryStore(s => s.entries);
-  const { dogs } = useDogStoreCompat();
-
   // Exhibitor path: all locally discoverable entered shows, including upcoming
-  // shows that are not part of the active show-day data set.
+  // shows that are not part of the active show-day data set. Only this person's own dogs count,
+  // so read just those (MYK9-2975): the whole roster is every dog on the system for staff.
   const databaseUserId = userWithRoles?.databaseUserId;
+  const dogs = useOwnedDogs(databaseUserId);
   const exhibitorEnteredShowIds = useMemo(() => {
     if (!databaseUserId) return [];
     const ownedDogIds = selectOwnedDogIds(dogs, databaseUserId);

@@ -28,7 +28,7 @@ import {
   useSecretaryShowEntriesQuery,
 } from '@/hooks/queries/useEntriesDatabase';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
-import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useOwnedDogs } from '@/hooks/useOwnedDogs';
 import { ShowPublicLanding } from '@/components/shows/ShowDetails/ShowPublicLanding';
 import { ShowManagementShell } from '@/components/shows/ShowDetails/ShowManagementShell';
 import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorView';
@@ -90,12 +90,9 @@ const ShowDetailsPage: React.FC = () => {
   const trialClassesReadStatus = useTrialStore(s => s.trialClassesReadStatus);
   const loadTrials = useTrialStore(s => s.loadTrials);
   const loadTrialClasses = useTrialStore(s => s.loadTrialClasses);
-  const {
-    data: showEntries = [],
-    isLoading: showEntriesLoading,
-    isError: showEntriesIsError,
-  } = useEntriesByShowQuery(id || '', Boolean(id && isValidUUID(id) && canReadEntryRows));
-  const { dogs } = useDogStoreCompat();
+  // Only the viewer's own dogs feed the exhibitor projection (MYK9-2975); the whole roster is
+  // every dog on the system for staff.
+  const dogs = useOwnedDogs(userWithRoles?.databaseUserId ?? personId);
 
   // Use fast show details loading with cache optimization
   const {
@@ -150,6 +147,21 @@ const ShowDetailsPage: React.FC = () => {
     isError: secretaryEntriesIsError,
     refetch: refetchSecretaryEntries,
   } = useSecretaryShowEntriesQuery(id ?? '', Boolean(id && canManageShow));
+  // The show-wide entries read below is the exhibitor's own-entries source; a manager's page reads
+  // the secretary query above, so a second copy of every entry (the largest read on the page)
+  // waits until that one has landed instead of sharing a cold device's bandwidth with it
+  // (MYK9-2975). Until the show resolves nobody can tell whether they manage it, and a read
+  // started in that gap is the duplicate, so it waits for the show too (nothing renders without it).
+  const holdShowEntries =
+    !actualCurrentShow || (canManageShow && !secretaryEntriesLoaded && !secretaryEntriesIsError);
+  const {
+    data: showEntries = [],
+    isLoading: showEntriesLoading,
+    isError: showEntriesIsError,
+  } = useEntriesByShowQuery(
+    id || '',
+    Boolean(id && isValidUUID(id) && canReadEntryRows && !holdShowEntries)
+  );
   const entryDataState: 'ready' | 'loading' | 'error' = !canManageShow
     ? 'ready'
     : secretaryEntriesLoaded

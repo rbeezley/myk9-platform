@@ -94,6 +94,14 @@ async function openFirstShow(page: Page, group: ShowGroup): Promise<string> {
   return page.url().match(SHOW_URL)![1]!;
 }
 
+/**
+ * The list starts folded on every desktop width (MYK9-2974); these walks assert the list beside
+ * the show, so they save the viewer's "open" choice where the list fits, as clicking Shows does.
+ */
+async function openWideList(page: Page) {
+  await page.evaluate(() => window.localStorage.setItem('view-pref-shows-pane-wide', 'open'));
+}
+
 test.describe('Shows list with a detail pane', () => {
   test('at 1440 a secretary opens a show from Find Shows; the list appears beside it and Back removes it', async ({
     page,
@@ -102,6 +110,7 @@ test.describe('Shows list with a detail pane', () => {
     test.slow();
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAsSecretary(page, '/shows');
+    await openWideList(page);
 
     // Nothing open: Find Shows is the page, full width, with one search and no list pane.
     await expect(page.getByRole('heading', { name: 'Find Shows', level: 1 })).toBeVisible({
@@ -172,6 +181,7 @@ test.describe('Shows list with a detail pane', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await signInAsSecretary(page, '/shows');
     await page.evaluate(() => window.localStorage.removeItem('view-pref-shows-pane'));
+    await openWideList(page);
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}/entries`);
 
     await expect(page.getByRole('list', { name: 'Entry form work queue' })).toBeVisible({
@@ -198,6 +208,7 @@ test.describe('Shows list with a detail pane', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAsSecretary(page, '/shows');
+    await openWideList(page);
     await openShowFromFindShows(page);
     const currentId = await openFirstShow(page, 'Managing');
     await openFirstShow(page, 'Past');

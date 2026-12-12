@@ -12,7 +12,6 @@ import {
   CLASS_MILESTONE_TEXT,
   classMilestone,
   classStepGuidance,
-  type ClassProgress,
   classStepTag,
 } from './classStepGuidance';
 import { classStepAccessibleName, STEP_STATE_TEXT, type ClassStepAction } from './classStepActions';
@@ -34,19 +33,7 @@ const TARGET_CLASS =
   'hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 function BlockedReason({ action }: { action: Extract<ClassStepAction, { kind: 'blocked' }> }) {
-  return (
-    <span className="text-xs text-muted-foreground">
-      {action.label}
-      {action.href && (
-        <>
-          {' '}
-          <Link to={action.href} className="font-medium text-primary underline">
-            {action.linkLabel ?? 'Fix it'}
-          </Link>
-        </>
-      )}
-    </span>
-  );
+  return <span className="text-xs text-muted-foreground">{action.label}</span>;
 }
 
 function StepFace({
@@ -116,7 +103,6 @@ export function ClassStepBar({
   onEditStart,
   editorTriggerRef,
   toggleRef,
-  progress,
   quietNext = false,
   compact = false,
   aside,
@@ -142,8 +128,6 @@ export function ClassStepBar({
    * A finished class (MYK9-2693, decision 9): the line names the next step but offers no button
    * for it, because the class's one button sits in the bar below its scores.
    */
-  /** The class's own progress, for the "ready for show day" line (MYK9-2964). */
-  progress: ClassProgress;
   quietNext?: boolean;
   /**
    * One line above the entries where height is short (MYK9-2968): a tinted row with the segments
@@ -229,7 +213,7 @@ export function ClassStepBar({
       />
     </Button>
   );
-  const milestone = classMilestone(steps, progress);
+  const milestone = classMilestone(steps);
   const milestoneLine = milestone && (
     <p
       role="status"

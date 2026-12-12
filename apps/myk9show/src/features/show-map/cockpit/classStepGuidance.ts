@@ -1,4 +1,3 @@
-import type { CockpitLifecycle } from './secretaryCockpitTypes';
 import { PRINT_BUNDLE_ID, type ClassStep } from './classStepBarModel';
 
 /**
@@ -62,39 +61,18 @@ export function classStepTag(guidance: ClassStepGuidance): string {
   return `${need} · ${guidance.scope}`;
 }
 
-/** What the class itself says about progress; unknown (null/undefined) never counts as untouched. */
-export interface ClassProgress {
-  lifecycle?: CockpitLifecycle | null | undefined;
-  scoredCount?: number | null | undefined;
-}
-
-export type ClassMilestone = 'ready-for-show-day' | 'finished';
-
-const READY_STEP_IDS = [PRINT_BUNDLE_ID, 'check-in-sheet', 'scoresheet'] as const;
+export type ClassMilestone = 'finished';
 
 /**
- * The line that says the secretary can stop: paperwork printed before the class begins is
- * "ready for show day"; every required step done is "finished". Null while required work remains.
+ * The line that says the secretary can stop: every required step done. Read from the steps'
+ * own states only; "ready for show day" was left out because it needs a guess about whether the
+ * class has begun (MYK9-2964, owner decision after two Codex rounds).
  */
-export function classMilestone(
-  steps: readonly ClassStep[],
-  progress: ClassProgress
-): ClassMilestone | null {
-  if (steps.length === 0) return null;
+export function classMilestone(steps: readonly ClassStep[]): ClassMilestone | null {
   const required = steps.filter(step => GUIDANCE[step.id]?.requiredFor);
-  if (required.length > 0 && required.every(step => step.state === 'done')) return 'finished';
-  const byId = new Map(steps.map(step => [step.id, step]));
-  const paperwork = READY_STEP_IDS.map(id => byId.get(id)).filter(
-    (step): step is ClassStep => step !== undefined
-  );
-  // Positive evidence only: a lagging sync can leave a class "not started" with dogs scored.
-  const untouched = progress.lifecycle === 'not-started' && progress.scoredCount === 0;
-  return paperwork.length > 0 && paperwork.every(step => step.state === 'done') && untouched
-    ? 'ready-for-show-day'
-    : null;
+  return required.length > 0 && required.every(step => step.state === 'done') ? 'finished' : null;
 }
 
 export const CLASS_MILESTONE_TEXT: Record<ClassMilestone, string> = {
-  'ready-for-show-day': "You're ready for show day.",
   finished: 'This class is finished.',
 };

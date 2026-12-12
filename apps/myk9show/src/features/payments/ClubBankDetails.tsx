@@ -85,7 +85,7 @@ export function ClubBankDetails({ clubId }: ClubBankDetailsProps) {
             <dd className="font-medium">
               {destination
                 ? destinationLine(destination)
-                : 'Stripe has no bank account on file for your club.'}
+                : 'Stripe didn’t say which account your deposits go to. Check it with Change bank account.'}
             </dd>
           </div>
           {signInEmail && (

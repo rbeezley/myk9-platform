@@ -25,7 +25,7 @@ describe('summarizeClubBank (MYK9-1984)', () => {
     expect(JSON.stringify(summary)).not.toMatch(/110000000|fp_secret|routing/);
   });
 
-  it('prefers the default payout account over the first listed', () => {
+  it('shows the USD default, never the first listed', () => {
     const summary = summarizeClubBank({
       external_accounts: {
         data: [
@@ -47,15 +47,10 @@ describe('summarizeClubBank (MYK9-1984)', () => {
       },
     });
     expect(summary.destination).toEqual({ kind: 'bank', name: 'USD BANK', last4: '4444' });
-    // Two USD accounts with no default, or none in USD: nothing rather than a guess.
+    // No USD account Stripe marks as default (even a lone one marked false): unknown, not a guess.
     expect(
       summarizeClubBank({
-        external_accounts: {
-          data: [
-            bank({ last4: '1111', default_for_currency: false }),
-            bank({ last4: '2222', default_for_currency: false }),
-          ],
-        },
+        external_accounts: { data: [bank({ last4: '1111', default_for_currency: false })] },
       }).destination
     ).toBeNull();
     expect(
@@ -66,7 +61,15 @@ describe('summarizeClubBank (MYK9-1984)', () => {
   it('reads a debit card by its brand', () => {
     const summary = summarizeClubBank({
       external_accounts: {
-        data: [{ object: 'card', brand: 'Visa', last4: '4242', currency: 'usd' }],
+        data: [
+          {
+            object: 'card',
+            brand: 'Visa',
+            last4: '4242',
+            currency: 'usd',
+            default_for_currency: true,
+          },
+        ],
       },
     });
     expect(summary.destination).toEqual({ kind: 'card', name: 'Visa', last4: '4242' });

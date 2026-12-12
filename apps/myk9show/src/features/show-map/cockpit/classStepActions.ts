@@ -6,8 +6,8 @@ export type ClassStepAction =
   | { kind: 'print'; reportId: string; label: string }
   | { kind: 'link'; href: string; label: string }
   | { kind: 'editor'; label: string }
-  /** Nothing to press: the step's task is not this viewer's, and `label` says why. */
-  | { kind: 'blocked'; label: string };
+  /** Nothing to press yet: `label` says why, and `href` (when set) leads to the fix. */
+  | { kind: 'blocked'; label: string; href?: string; linkLabel?: string };
 
 export const STEP_STATE_TEXT: Record<ClassChecklistState, string> = {
   done: 'Done',

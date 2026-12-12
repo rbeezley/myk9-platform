@@ -538,7 +538,27 @@ describe('class step bar (MYK9-1783)', () => {
       renderBar({ paperwork: [] });
       expect(screen.queryByRole('button', { name: /^Print paperwork/ })).toBeNull();
       expect(
-        screen.getByRole('group', { name: 'Print paperwork, not done, Nothing to print yet' })
+        screen.getByRole('group', {
+          name: 'Print paperwork, not done, Nothing to print yet. Blocked: nothing to print until this class has entries.',
+        })
+      ).toBeInTheDocument();
+      // MYK9-2964: the reason links to where entries are added, for this class.
+      expect(screen.getAllByRole('link', { name: 'Open Entry Forms' })[0]).toHaveAttribute(
+        'href',
+        '/shows/show-1/entries?class=c1'
+      );
+    });
+
+    it('says what each open step does and whether it is required (MYK9-2964)', () => {
+      renderBar();
+      const region = screen.getByRole('region', { name: 'Class checklist' });
+      expect(
+        within(region).getByText('Every dog scored, on a phone, tablet or paper.')
+      ).toBeInTheDocument();
+      expect(within(region).getAllByText('Optional · This class')).toHaveLength(2);
+      expect(within(region).getByText('Required for results · This class')).toBeInTheDocument();
+      expect(
+        within(region).getByText("Required for closing out · Whole judge's day")
       ).toBeInTheDocument();
     });
   });

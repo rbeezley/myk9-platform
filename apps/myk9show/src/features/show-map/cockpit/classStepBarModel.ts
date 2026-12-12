@@ -15,6 +15,7 @@ export interface ClassStep {
 }
 
 export const PRINT_BUNDLE_ID = 'print-paperwork';
+export const NOTHING_TO_PRINT = 'Nothing to print yet';
 
 const PAPERWORK_STATE: Record<SecretaryCockpitPaperwork['state'], ClassChecklistState> = {
   current: 'done',
@@ -68,7 +69,7 @@ export function buildClassSteps(
             : 'todo';
   const detail =
     present.length === 0
-      ? 'Nothing to print yet'
+      ? NOTHING_TO_PRINT
       : state === 'unknown'
         ? 'Print status unknown'
         : `${printed} of ${present.length} printed`;

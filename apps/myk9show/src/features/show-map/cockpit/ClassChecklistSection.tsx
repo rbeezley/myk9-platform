@@ -7,10 +7,11 @@ import { getCockpitPaperScoringHref, getShowHomeHref } from './cockpitRoutes';
 import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
-import { resolveClassStepAction } from './classStepActions';
+import { resolveClassStepAction, type ClassStepAction } from './classStepActions';
 import {
   BUNDLED_DOCUMENTS,
   buildClassSteps,
+  NOTHING_TO_PRINT,
   PRINT_BUNDLE_ID,
   type ClassStep,
 } from './classStepBarModel';
@@ -191,9 +192,18 @@ export function ClassChecklistSection({
   );
 
   const steps = buildClassSteps(items, paperwork);
+  // MYK9-2964: a class with nothing to print has no entries yet; say so and link to where to add them.
+  const noEntriesYet: ClassStepAction = {
+    kind: 'blocked',
+    label: 'Blocked: nothing to print until this class has entries.',
+    href: `/shows/${showId}/entries?class=${sourceClass.id}`,
+    linkLabel: 'Open Entry Forms',
+  };
   const actionFor = (step: ClassStep) =>
     step.id === PRINT_BUNDLE_ID
-      ? null
+      ? step.detail === NOTHING_TO_PRINT && !step.opensRecords
+        ? noEntriesYet
+        : null
       : resolveClassStepAction(
           items.find(item => item.id === step.id)!,
           {

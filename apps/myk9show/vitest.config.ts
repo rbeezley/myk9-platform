@@ -39,6 +39,8 @@ export default defineConfig({
       'supabase/functions/stripe-upgrade-subscription/*.test.ts',
       // MYK9-2445: Connect onboarding's lookup / 23505 race handling and body parsing.
       'supabase/functions/stripe-connect-onboard/*.test.ts',
+      // MYK9-1984: the club's payout bank after set-up (name and last four, dashboard link).
+      'supabase/functions/stripe-connect-bank/*.test.ts',
       // MYK9-2447: checkout's fee-drift healer, stale-customer cleanup and body parsing.
       'supabase/functions/stripe-checkout/*.test.ts',
       // MYK9-2451: one payment link per show at a time, under the show money lock.

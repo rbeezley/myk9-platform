@@ -36,6 +36,8 @@ const GATED_CALLERS = [
   'supabase/functions/admin-generate-reset-link/generateResetLinkHandler.ts',
   // Club payout account (MYK9-1393)
   'apps/myk9show/supabase/functions/stripe-connect-onboard/index.ts',
+  // Changing the club's payout bank after set-up (MYK9-1984)
+  'apps/myk9show/supabase/functions/stripe-connect-bank/index.ts',
   // Site-admin account administration (MYK9-1393)
   'supabase/functions/admin-delete-user/deleteUserHandler.ts',
   'supabase/functions/admin-invite-user/inviteUserHandler.ts',

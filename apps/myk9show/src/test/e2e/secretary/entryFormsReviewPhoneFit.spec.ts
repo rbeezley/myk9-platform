@@ -99,21 +99,31 @@ for (const phone of PHONES) {
       await menu.scrollIntoViewIfNeeded();
       await expectInsideWindow(page, menu, `dog actions menu ${index}`);
     }
-    await dogMenus.first().click();
-    const dogMenuPopup = page.getByRole('menu');
-    await expect(dogMenuPopup).toBeVisible();
-    await expectInsideWindow(page, dogMenuPopup, 'the open dog actions menu');
-    await page.keyboard.press('Escape');
-    await expect(dogMenuPopup).toBeHidden();
-
-    await more.scrollIntoViewIfNeeded();
-    await more.click();
-    const morePopup = page.getByRole('menu');
-    await expect(morePopup).toBeVisible();
-    await expectInsideWindow(page, morePopup, 'the "More payment options" menu');
-    await page.keyboard.press('Escape');
-    await expect(morePopup).toBeHidden();
-    await expectNoHorizontalOverflow(page, `open form with menus at ${phone.width}px`);
+    // Every menu is opened in turn and measured while it is open: the form's own "More actions"
+    // menu, each dog's actions menu and "More payment options". A popup that pushes the page
+    // sideways or leaves the window fails here, not after it is dismissed.
+    const menuTriggers: Array<{ label: string; trigger: Locator }> = [
+      {
+        label: 'the form "More actions" menu',
+        trigger: form.getByRole('button', { name: /^More actions for / }),
+      },
+      ...Array.from({ length: dogCount }, (_, index) => ({
+        label: `dog actions menu ${index}`,
+        trigger: dogMenus.nth(index),
+      })),
+      { label: '"More payment options"', trigger: more },
+    ];
+    for (const { label, trigger } of menuTriggers) {
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.click();
+      const popup = page.getByRole('menu');
+      await expect(popup, `${label} opens`).toBeVisible();
+      await expectInsideWindow(page, popup, `the open ${label}`);
+      await expectNoHorizontalOverflow(page, `${label} open at ${phone.width}px`);
+      await page.keyboard.press('Escape');
+      await expect(popup, `${label} closes`).toBeHidden();
+    }
+    await expectNoHorizontalOverflow(page, `open form after the menus at ${phone.width}px`);
 
     // Back to the list: the page still fits.
     await page.getByRole('button', { name: 'Back to list' }).click();

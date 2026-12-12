@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const MARKERS = [
+const TOKEN_MARKERS = [
   'SYNTH_TOKEN_HASH_9f2',
   'SYNTH_ACCESS_TOKEN_77a',
   'SYNTH_REFRESH_31c',
@@ -16,6 +16,8 @@ const MARKERS = [
   'refresh_token',
   'type=recovery',
 ];
+/** Live payloads also carry no referrer at all, not even a scrubbed one. */
+const MARKERS = [...TOKEN_MARKERS, 'mail.example.com', 'referrer'];
 const CALLBACK_PATH =
   '/auth/callback?token_hash=SYNTH_TOKEN_HASH_9f2&type=recovery&redirect=%2Freset-password%3Fnext%3DSYNTH_REDIRECT_8e#access_token=SYNTH_ACCESS_TOKEN_77a&refresh_token=SYNTH_REFRESH_31c';
 const REFERRER = 'https://mail.example.com/open?link=token_hash%3DSYNTH_REFERRER_TOKEN_5d';
@@ -24,12 +26,13 @@ const SHOW_ID = '3f1c2b4a-1111-4222-8333-944455556666';
 const env = import.meta.env as Record<string, unknown>;
 const savedEnv = { ...env };
 const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+const ddRum = { addUserAction: vi.fn(), addError: vi.fn() };
 const gtag = vi.fn();
 const mixpanel = { track: vi.fn() };
 
-function expectNoMarkers(label: string, payload: unknown): void {
+function expectNoMarkers(label: string, payload: unknown, markers = MARKERS): void {
   const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload);
-  for (const marker of MARKERS) {
+  for (const marker of markers) {
     expect(serialized, `${label} carries ${marker}`).not.toContain(marker);
   }
 }
@@ -49,9 +52,10 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
       PROD: true,
       VITE_LOG_ENDPOINT: 'https://logs.example.com/receive-logs',
       VITE_ANALYTICS_ENDPOINT: 'https://analytics.example.com/events',
+      VITE_DATADOG_CLIENT_TOKEN: 'test-token',
     });
     vi.stubGlobal('fetch', fetchMock);
-    Object.assign(window, { gtag, mixpanel });
+    Object.assign(window, { gtag, mixpanel, DD_RUM: ddRum });
     Object.defineProperty(document, 'referrer', { value: REFERRER, configurable: true });
     window.history.replaceState(null, '', CALLBACK_PATH);
   });
@@ -64,6 +68,7 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
     vi.unstubAllGlobals();
     delete (window as { gtag?: unknown }).gtag;
     delete (window as { mixpanel?: unknown }).mixpanel;
+    delete (window as { DD_RUM?: unknown }).DD_RUM;
     Object.defineProperty(document, 'referrer', { value: '', configurable: true });
     window.history.replaceState(null, '', '/');
   });
@@ -81,10 +86,17 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
       url: `https://myk9show.com${CALLBACK_PATH}`,
       referrer: REFERRER,
       redirectTo: '/reset-password?token=SYNTH_REDIRECT_8e',
-      context: { href: REFERRER, link: `https://myk9show.com${CALLBACK_PATH}` },
+      context: { href: `https://myk9show.com${CALLBACK_PATH}`, referer: REFERRER },
     });
     monitoring.trackFeatureUsage('lazy_loading', { from: CALLBACK_PATH });
-    monitoring.trackApiCall('GET', `${CALLBACK_PATH}`, 200, 12, { returnTo: REFERRER });
+    monitoring.trackApiCall('GET', `${CALLBACK_PATH}`, 200, 12, {
+      returnTo: `https://myk9show.com${CALLBACK_PATH}`,
+    });
+    // A navigation-style metric over the production warn threshold (LCP 2.5 s).
+    monitoring.recordPerformanceMetric('webvitals.lcp', 9000, 'ms', {
+      url: `https://myk9show.com${CALLBACK_PATH}`,
+      referrer: REFERRER,
+    });
     await logger.flush();
 
     const pageViews = monitoring.getUserEvents().filter(e => e.event === 'page_view');
@@ -94,6 +106,9 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
     ]);
 
     expectNoMarkers('in-memory events', monitoring.getUserEvents());
+    expectNoMarkers('performance metrics', monitoring.getPerformanceMetrics());
+    expect(ddRum.addUserAction).toHaveBeenCalled();
+    expectNoMarkers('DD_RUM', ddRum.addUserAction.mock.calls);
     expectNoMarkers('gtag', gtag.mock.calls);
     expectNoMarkers('mixpanel', mixpanel.track.mock.calls);
     expect(gtag.mock.calls.filter(([, name]) => name === 'page_view')).toHaveLength(2);
@@ -108,6 +123,7 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
 
     const stored = localStorage.getItem('myk9show_logs') ?? '';
     expect(stored).toContain('User Action: page_view');
+    expect(stored).toContain('Performance issue detected: webvitals.lcp');
     expectNoMarkers('myk9show_logs', stored);
   });
 
@@ -123,7 +139,7 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
     await bootMonitoring();
 
     const stored = localStorage.getItem('myk9show_logs') ?? '';
-    expectNoMarkers('myk9show_logs after purge', stored);
+    expectNoMarkers('myk9show_logs after purge', stored, TOKEN_MARKERS);
     expect(stored).toContain('User Action: button_click');
     expect(localStorage.getItem('myk9show-offline-scores')).toBe('{"armband":12}');
   });

@@ -160,8 +160,12 @@ describe('agy-review.sh', () => {
     };
     expect(settings.permissions.allow).toContain('command(grep)');
     expect(settings.permissions.allow.sort()).toEqual(
-      ['grep', 'ls', 'cat', 'head', 'tail', 'wc'].map(c => `command(${c})`).sort()
+      ['grep', 'ls', 'cat', 'head', 'tail', 'wc', 'git diff', 'git show', 'git log', 'git status']
+        .map(c => `command(${c})`)
+        .sort()
     );
+    expect(settings.permissions.allow).not.toContain('command(git)');
+    expect(args[args.indexOf('--log-file') + 1]).toMatch(/\.cli\.log$/);
     expect(settings.permissions.allow).not.toContain('command(sed)');
     expect(settings.permissions.allow).not.toContain('command(sort)');
     expect(settings.permissions.allow).not.toContain('command(uniq)');
@@ -281,9 +285,12 @@ describe('agy-review.sh', () => {
     const line = prompt.split('\n').find(l => l.includes('Shell commands may only use')) ?? '';
     const told = [...line.split('You may combine')[0]!.matchAll(/`([a-z]+)`/g)].map(m => m[1]!);
     const script = readFileSync(SCRIPT, 'utf8');
-    const allowed = [...script.matchAll(/command\((\w+)\)/g)].map(m => m[1]!);
+    const allowed = [...script.matchAll(/command\(([\w ]+)\)/g)].map(m => m[1]!);
     expect(told.length).toBeGreaterThan(3);
     for (const cmd of told) expect(allowed, `prompt names ${cmd}`).toContain(cmd);
+    for (const sub of ['diff', 'show', 'log', 'status'])
+      expect(allowed, `prompt names git ${sub}`).toContain(`git ${sub}`);
+    expect(prompt).toContain('`git show`');
   });
 
   it('round 2 reviews the fix range after a trusted findings comment, and NEWEST holds only the fix commit', () => {

@@ -133,12 +133,16 @@ if [ -n "$ASSERTION_NOTE" ]; then
 fi
 
 echo "agy-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) model ${MODEL} -> ${LOG}"
+# Denials leave no trace in agy's default log, so keep a
+# per-run CLI log: it names the command that was auto-denied. Git is limited to
+# four read-only subcommands (no blanket git, no find, no sed).
+CLI_LOG="${LOG%.log}.cli.log"
 # Flags BEFORE -p (agy takes the prompt as -p's value). Read-only: plan mode and
 # an allow list with no sed (sed -i writes). stdin is closed.
 cd "$ROOT" || exit 2
 "$AGY" --mode plan --model "$MODEL" --print-timeout "${AGY_REVIEW_TIMEOUT:-20m}" \
-  --settings '{"permissions":{"allow":["command(grep)","command(ls)","command(cat)","command(head)","command(tail)","command(wc)"]}}' \
-  -p "$PROMPT" < /dev/null > "$LOG" 2>&1
+  --settings '{"permissions":{"allow":["command(grep)","command(ls)","command(cat)","command(head)","command(tail)","command(wc)","command(git diff)","command(git show)","command(git log)","command(git status)"]}}' \
+  --log-file "$CLI_LOG" -p "$PROMPT" < /dev/null > "$LOG" 2>&1
 CLI_EXIT=$?
 
 # Column-0 AND status-line shaped only (a colon or the exact phrasing): the log

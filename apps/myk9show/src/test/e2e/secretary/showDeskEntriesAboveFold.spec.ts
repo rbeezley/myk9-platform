@@ -309,6 +309,20 @@ for (const viewport of [
     const width = await area.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(width.scroll).toBeLessThanOrEqual(width.client);
 
+    // No row's check-in runs under its run status, or either under the row menu.
+    const overlaps = await page.getByTestId('class-entry-row').evaluateAll(rows =>
+      rows.flatMap((row, index) => {
+        const cells = [...row.querySelectorAll('td')].map(td => td.getBoundingClientRect());
+        const [checkIn, status, , menu] = cells.slice(-4);
+        if (!checkIn || !status || !menu) return [`row ${index}: cells missing`];
+        const problems: string[] = [];
+        if (checkIn.right > status.left + 0.5) problems.push(`row ${index}: check-in over status`);
+        if (status.right > menu.left + 0.5) problems.push(`row ${index}: status under menu`);
+        return problems;
+      })
+    );
+    expect(overlaps).toEqual([]);
+
     // The first row's parts all sit inside the screen, with no sideways swipe.
     const row = page.getByTestId('class-entry-row').first();
     await row.scrollIntoViewIfNeeded();

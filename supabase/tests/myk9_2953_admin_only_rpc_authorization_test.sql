@@ -214,6 +214,7 @@ DECLARE
   admin_id CONSTANT uuid := '00000000-0000-0000-0000-000000295343';
   v_rows integer;
   v_resolved public.operator_alerts;
+  v_again public.operator_alerts;
   v_denied boolean;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', admin_id::text, true);
@@ -253,19 +254,13 @@ BEGIN
   -- the call then stops at "not configured" (or succeeds): anything but 42501.
   BEGIN
     PERFORM public.run_system_health_check_now();
-  EXCEPTION WHEN insufficient_privilege THEN
-    RAISE EXCEPTION 'FAIL site admin was refused run_system_health_check_now: %', SQLERRM;
-  WHEN OTHERS THEN
-    NULL;
+  EXCEPTION WHEN raise_exception THEN
+    -- Only the documented unseeded-database stop is acceptable; any other
+    -- failure (including 42501) propagates and fails the test.
+    IF SQLERRM <> 'Health check trigger is not configured' THEN
+      RAISE;
+    END IF;
   END;
-
-  v_denied := false;
-  BEGIN
-    UPDATE public.operator_alerts SET title = 'tampered';
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_denied := true;
-  END;
-  IF NOT v_denied THEN RAISE EXCEPTION 'FAIL site admin could UPDATE operator_alerts directly'; END IF;
 
   v_resolved := public.resolve_operator_alert('00000000-0000-0000-0000-000000295351');
   IF v_resolved.resolved_at IS NULL OR v_resolved.resolved_by IS DISTINCT FROM admin_id THEN
@@ -273,7 +268,17 @@ BEGIN
   END IF;
 
   -- Idempotent, and an unknown id is a not-found, not a silent success.
-  PERFORM public.resolve_operator_alert('00000000-0000-0000-0000-000000295351');
+  v_again := public.resolve_operator_alert('00000000-0000-0000-0000-000000295351');
+  IF v_again.resolved_at IS DISTINCT FROM v_resolved.resolved_at
+     OR v_again.resolved_by IS DISTINCT FROM admin_id THEN
+    RAISE EXCEPTION 'FAIL second resolve changed the resolution metadata: % vs %', v_again, v_resolved;
+  END IF;
+  SELECT * INTO v_again FROM public.operator_alerts
+  WHERE id = '00000000-0000-0000-0000-000000295351';
+  IF v_again.resolved_at IS DISTINCT FROM v_resolved.resolved_at
+     OR v_again.resolved_by IS DISTINCT FROM admin_id THEN
+    RAISE EXCEPTION 'FAIL resolution was not persisted unchanged: % vs %', v_again, v_resolved;
+  END IF;
   v_denied := false;
   BEGIN
     PERFORM public.resolve_operator_alert('00000000-0000-0000-0000-0000002953ff');

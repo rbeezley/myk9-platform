@@ -119,6 +119,10 @@ BEGIN
   IF v_rotated = v_token THEN
     RAISE EXCEPTION 'FAIL rotation returned the same token';
   END IF;
+  IF (SELECT token FROM public.calendar_feed_tokens WHERE show_id = v_show) IS DISTINCT FROM v_rotated THEN
+    RAISE EXCEPTION 'FAIL stored token is not the rotated secret (old URL may stay valid)';
+  END IF;
+  PERFORM set_config('myk9.a_token', v_rotated, true);
 
   -- A soft-deleted show cannot be subscribed to.
   v_denied := false;
@@ -173,6 +177,8 @@ DECLARE
   v_show CONSTANT uuid := '00000000-0000-0000-0000-000000295302';
   v_rows integer;
   v_revoked boolean;
+  v_b_first text;
+  v_b_rotated text;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', b_id::text, true);
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', b_id, 'role', 'authenticated')::text, true);
@@ -188,11 +194,21 @@ BEGIN
     RAISE EXCEPTION 'FAIL exhibitor B revoked a token they do not own';
   END IF;
 
-  -- B's own issue leaves A's token alone.
-  PERFORM public.issue_calendar_feed_token(v_show);
+  -- B's own issue and rotation leave A's token alone.
+  v_b_first := public.issue_calendar_feed_token(v_show);
+  v_b_rotated := public.issue_calendar_feed_token(v_show);
+  IF v_b_first = v_b_rotated THEN
+    RAISE EXCEPTION 'FAIL exhibitor B rotation returned the same token';
+  END IF;
   SELECT count(*) INTO v_rows FROM public.calendar_feed_tokens;
   IF v_rows <> 1 THEN
     RAISE EXCEPTION 'FAIL exhibitor B should read exactly their own row, saw %', v_rows;
+  END IF;
+  IF (SELECT token FROM public.calendar_feed_tokens) IS DISTINCT FROM v_b_rotated THEN
+    RAISE EXCEPTION 'FAIL exhibitor B stored token is not their rotated secret';
+  END IF;
+  IF v_b_rotated = current_setting('myk9.a_token') OR v_b_first = current_setting('myk9.a_token') THEN
+    RAISE EXCEPTION 'FAIL exhibitor B was issued exhibitor A''s token';
   END IF;
 END $$;
 
@@ -210,6 +226,11 @@ BEGIN
   WHERE user_id = '00000000-0000-0000-0000-000000295311' AND revoked_at IS NULL;
   IF v_a_live <> 1 THEN
     RAISE EXCEPTION 'FAIL exhibitor A token was disturbed by exhibitor B (live rows: %)', v_a_live;
+  END IF;
+
+  IF (SELECT token FROM public.calendar_feed_tokens WHERE user_id = '00000000-0000-0000-0000-000000295311')
+       IS DISTINCT FROM current_setting('myk9.a_token') THEN
+    RAISE EXCEPTION 'FAIL exhibitor A stored token changed after exhibitor B subscribed';
   END IF;
 
   SELECT count(*) INTO v_total

@@ -472,13 +472,14 @@ class UserAnalyticsMonitor {
     // INTENT: analytics and the user-action log see the page's route only, never its query,
     // fragment or referrer, whatever the caller passes (MYK9-2949).
     const callerProperties = properties ? scrubDeep(properties) : {};
+    const route = scrubUrl(window.location.href);
     const metric: UserMetric = {
       event,
       userId: this.userId,
       sessionId: this.sessionId,
       timestamp: Date.now(),
       properties: {
-        url: scrubUrl(window.location.href),
+        url: route,
         userAgent: navigator.userAgent,
         ...callerProperties,
       },
@@ -490,7 +491,10 @@ class UserAnalyticsMonitor {
     }
 
     // Log user action
-    logger.logUserAction(event, String(callerProperties.target ?? 'unknown'), callerProperties);
+    logger.logUserAction(event, String(callerProperties.target ?? 'unknown'), {
+      url: route,
+      ...callerProperties,
+    });
 
     // Send to external analytics
     this.sendToExternalAnalytics(metric);

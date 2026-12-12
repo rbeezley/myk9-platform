@@ -37,10 +37,13 @@ function expectNoMarkers(label: string, payload: unknown, markers = MARKERS): vo
   }
 }
 
+let activeLogger: { destroy: () => void } | undefined;
+
 async function bootMonitoring() {
   vi.resetModules();
   const { monitoring } = await import('@/services/MonitoringService');
   const { logger } = await import('@/services/LoggingService');
+  activeLogger = logger;
   return { monitoring, logger };
 }
 
@@ -61,6 +64,8 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
   });
 
   afterEach(() => {
+    activeLogger?.destroy(); // stop RemoteTransport's flush interval before fetch is unstubbed
+    activeLogger = undefined;
     for (const key of Object.keys(env)) {
       if (!(key in savedEnv)) delete env[key];
     }
@@ -128,6 +133,8 @@ describe('MYK9-2949 analytics and logs hold no sign-in link data', () => {
 
     const stored = localStorage.getItem('myk9show_logs') ?? '';
     expect(stored).toContain('User Action: page_view');
+    // The user-action log keeps the visited route (origin + path) for each page view.
+    expect(stored).toContain(`"url":"${window.location.origin}/shows/${SHOW_ID}"`);
     expect(stored).toContain('Performance issue detected: webvitals.lcp');
     expectNoMarkers('myk9show_logs', stored);
   });

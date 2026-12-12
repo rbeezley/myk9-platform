@@ -368,6 +368,26 @@ describe('submitPaymentStep', () => {
     expect(notificationErrorMock).toHaveBeenCalledWith(STAFF_CARD_TOO_MANY_MESSAGE);
   });
 
+  it('lets a staff card cover 13 class entries now that one link takes 99 (MYK9-2945)', async () => {
+    expect(STAFF_CARD_MAX_ENTRIES).toBe(99);
+    const { ctx } = makeContextAndOrder({
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'credit_card',
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: Array.from({ length: 13 }, (_, i) => ({ classId: `class-${i}` })),
+        },
+      ],
+    });
+
+    await submitPaymentStep(ctx);
+
+    expect(notificationErrorMock).not.toHaveBeenCalledWith(STAFF_CARD_TOO_MANY_MESSAGE);
+    expect(submitShowRegistrationMock).toHaveBeenCalled();
+  });
+
   it('refuses a staff card on the late entry, which is saved on this device first', async () => {
     const { ctx } = makeContextAndOrder({
       isLateEntryMode: true,

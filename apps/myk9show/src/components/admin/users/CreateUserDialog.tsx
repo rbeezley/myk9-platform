@@ -112,7 +112,11 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       // failed creation: take the same path as any other, and never invite.
       if (!newUser?.id) throw new Error('Created user has no id');
     } catch (error) {
-      logger.error('Failed to create user:', 'admin', {}, error as Error);
+      // Outcome code and error name only: the error text and stack can echo the address
+      // (a duplicate-key detail names it) and would be persisted and forwarded (MYK9-2956).
+      logger.error('Failed to create user:', 'admin', {
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
       // people.email carries a case-insensitive partial unique index, so a
       // repeat submission lands here rather than creating a duplicate person.
       const isDuplicate = /duplicate key|already exists|23505/i.test(String(error));
@@ -133,7 +137,10 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
           await ensureCreatedUserRole(newUser.id, roleName);
           grantedRoles.push(roleName);
         } catch (err) {
-          logger.error('Failed to assign role:', 'admin', { roleName }, err as Error);
+          logger.error('Failed to assign role:', 'admin', {
+            roleName,
+            errorName: err instanceof Error ? err.name : typeof err,
+          });
           failedRoles.push(roleName);
         }
       }
@@ -186,12 +193,12 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         toast.success(`Invitation sent to ${validatedData.email}.`);
       }
     } catch (err) {
-      logger.error(
-        'Failed to send invitation:',
-        'admin',
-        { email: validatedData.email },
-        err as Error
-      );
+      // Diagnostics keep an outcome code only. The invitee's address, and any error
+      // message or stack that may echo it, stay out of the persisted/forwarded log (MYK9-2951).
+      logger.error('Failed to send invitation:', 'admin', {
+        outcome: refusal ? 'refused' : 'invoke_failed',
+        errorName: err instanceof Error ? err.name : typeof err,
+      });
       // The person row exists; only delivery failed. The function's own refusal already says
       // what to do, so it stands alone; the generic case names the person so the operator
       // knows not to re-create them.

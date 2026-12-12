@@ -1,7 +1,7 @@
 import type { ReportDbEntry } from '@/lib/reports/types';
 import { loadEntryHandlerJuniorFlags } from '@/services/database/users/juniorHandlerProfiles';
-import { attachDogRegistrations } from './attachDogRegistrations';
-import { hydrateCatalogDogProfiles } from './reportCatalogHydration';
+import { applyDogRegistrations, fetchDogRegistrations } from './attachDogRegistrations';
+import { applyCatalogDogProfiles, fetchCatalogDogProfiles } from './reportCatalogHydration';
 
 export interface HydratedReportEntries {
   entries: ReportDbEntry[];
@@ -25,14 +25,26 @@ export interface HydratedReportEntries {
  * "unknown", so the catalog prints without junior marks instead of refusing to
  * print.
  */
-async function hydrateHandlerJuniorProfiles(entries: ReportDbEntry[]): Promise<ReportDbEntry[]> {
+type HandlerJuniorRead = Awaited<ReturnType<typeof loadEntryHandlerJuniorFlags>>;
+
+/** The network half: keyed on each entry's own id and handler id, so it needs nothing from the other lookups. */
+async function fetchHandlerJuniorProfiles(
+  entries: ReportDbEntry[]
+): Promise<HandlerJuniorRead | null> {
   const refs = entries.flatMap(entry => {
     const handlerId = (entry as { handler_id?: string | null }).handler_id;
     return handlerId && entry.id ? [{ entryId: entry.id, handlerId }] : [];
   });
-  if (refs.length === 0) return entries;
+  if (refs.length === 0) return null;
+  return loadEntryHandlerJuniorFlags(refs);
+}
 
-  const { byEntryId, readComplete } = await loadEntryHandlerJuniorFlags(refs);
+function applyHandlerJuniorProfiles(
+  entries: ReportDbEntry[],
+  read: HandlerJuniorRead | null
+): ReportDbEntry[] {
+  if (!read) return entries;
+  const { byEntryId, readComplete } = read;
   // A partial read is NOT a partial answer here. An entry whose handler happened
   // to fall in a failed batch would come back with no `handler_person` and print
   // as an ordinary adult, so the catalog would mark some juniors and silently
@@ -60,22 +72,36 @@ async function hydrateHandlerJuniorProfiles(entries: ReportDbEntry[]): Promise<R
  * catalog test (they all inject `handler_person` directly), so without a handle
  * on it the feature could go inert with the suite still green.
  */
-export const hydrateHandlerJuniorProfilesForTest = hydrateHandlerJuniorProfiles;
+export const hydrateHandlerJuniorProfilesForTest = async (
+  entries: ReportDbEntry[]
+): Promise<ReportDbEntry[]> =>
+  applyHandlerJuniorProfiles(entries, await fetchHandlerJuniorProfiles(entries));
 
 /**
  * THE hydration of report entries: handler junior profile, the AKC catalog's dog profile, then
  * the dog registrations. Reports (`useReportData`) and the class card's print fingerprint
  * (`usePrintedSheetEntries`) both call this one function, so their rows cannot diverge (MYK9-2103).
+ *
+ * MYK9-2948: the three reads are keyed on the ORIGINAL entries (entry + handler ids, dog ids), so
+ * they start together and the wait is the slowest one, not the sum. The results are then applied
+ * in the fixed order handler, catalog, registrations, whatever order they resolved in, so the
+ * output is identical to the old sequential chain.
  */
 export async function hydrateReportEntries(
   entries: ReportDbEntry[]
 ): Promise<HydratedReportEntries> {
-  const withHandlerProfiles = await hydrateHandlerJuniorProfiles(entries);
-  // MYK9-1009: the AKC marked catalog's dog date of birth and owner address.
+  const [handlerRead, catalogRead, registrationsRead] = await Promise.all([
+    fetchHandlerJuniorProfiles(entries),
+    fetchCatalogDogProfiles(entries),
+    fetchDogRegistrations(entries),
+  ]);
+  const withHandlerProfiles = applyHandlerJuniorProfiles(entries, handlerRead);
   const { entries: withHandlers, readComplete: catalogProfilesReadComplete } =
-    await hydrateCatalogDogProfiles(withHandlerProfiles);
-  const { entries: withRegistrations, registrationsReadComplete } =
-    await attachDogRegistrations(withHandlers);
+    applyCatalogDogProfiles(withHandlerProfiles, catalogRead);
+  const { entries: withRegistrations, registrationsReadComplete } = applyDogRegistrations(
+    withHandlers,
+    registrationsRead
+  );
 
   return { entries: withRegistrations, registrationsReadComplete, catalogProfilesReadComplete };
 }

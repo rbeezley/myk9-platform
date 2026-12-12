@@ -6,6 +6,7 @@
  */
 
 import { logger } from '@/services/LoggingService';
+import { scrubUrl } from '@/services/error/scrubUrl';
 
 export interface PerformanceMetric {
   name: string;
@@ -27,7 +28,6 @@ export interface PerformanceReport {
   pageInfo: {
     url: string;
     title: string;
-    referrer: string;
   };
   deviceInfo: {
     userAgent: string;
@@ -186,9 +186,8 @@ class PerformanceMonitor {
       sessionId: this.sessionId,
       metrics: this.getMetrics(),
       pageInfo: {
-        url: window.location.href,
+        url: scrubUrl(window.location.href),
         title: document.title,
-        referrer: document.referrer,
       },
       deviceInfo: {
         userAgent: navigator.userAgent,

@@ -11,6 +11,7 @@ import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
 import { JUDGE_CHECK_IN_SCREEN } from './guideJudgeCheckIn';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
 import { PALETTE_TASKS } from './guidePaletteTasks';
+import { CLOSEOUT_SCREEN_NAMES, WAITLIST_SCREEN_NAMES } from './guideWaitlistScreenNames';
 
 /**
  * MYK9-2415: every screen docs/user-guides/rendered-text.json must hold. The walk's last test
@@ -48,6 +49,8 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...ENTRY_FORM_SCREEN_NAMES.map(secretary),
   ...SHOW_DESK_SCREEN_NAMES.map(secretary),
   ...MESSAGE_SCREEN_NAMES.map(secretary),
+  ...CLOSEOUT_SCREEN_NAMES.map(secretary),
+  ...WAITLIST_SCREEN_NAMES.map(screen => ({ role: 'exhibitor', screen })),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),
   { role: 'exhibitor', screen: 'exhibitor: show register' },
   ...[...SIGNED_OUT_SCREEN_NAMES, ...WIZARD_SCREEN_NAMES, ...ENTRY_ACTION_SCREEN_NAMES].map(

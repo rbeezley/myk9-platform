@@ -3,7 +3,8 @@ import { getTrialTimezone, resolveConfiguredRegistryId } from '@/features/regist
 import { getAttentionActions, getDirectActionsForNode } from '../showMapActions';
 import { getShowMapNodeId } from '../showMapTree';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
-import type { ShowDeskPendingSignal, ShowDeskPendingSignalId } from '../showDeskPendingSignals';
+import type { ShowDeskPendingSignal } from '../showDeskPendingSignals';
+import { ACTION_ATTENTION_KIND, signalAttentionKind } from './attentionKinds';
 import type { SecretaryCockpitEntryRow } from './secretaryCockpitTypes';
 import type { ShowMapAction } from '../showMapActions';
 import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showMapTypes';
@@ -16,7 +17,6 @@ import {
 import { isChecklistInUse, isPrintTrackingInUse } from './checklistUsage';
 import { withReturnTo } from './cockpitRoutes';
 import type {
-  CockpitAttentionKind,
   CockpitCloseoutState,
   CockpitLifecycle,
   SecretaryCockpitAction,
@@ -77,18 +77,6 @@ function closeoutFor(value: string | undefined): CockpitCloseoutState {
   return 'none';
 }
 
-function attentionKind(action: ShowMapAction): CockpitAttentionKind {
-  if (action.id === 'score-class' || action.id === 'edit-score') return 'active-work';
-  if (
-    action.id === 'collect-judge-signature' ||
-    action.id === 'review-results' ||
-    action.id === 'submit-final-results'
-  ) {
-    return 'closeout';
-  }
-  return 'blocker';
-}
-
 function destinationFor(action: ShowMapAction): SecretaryCockpitAction['destination'] {
   return action.href
     ? { kind: 'href', href: action.href }
@@ -135,24 +123,6 @@ function entryRowsForClass(classId: string, tree: ShowMapTree): SecretaryCockpit
   }
 
   return rows;
-}
-
-/**
- * Waiting entries, payments and check-ins are work to get through, not something that stops the
- * show: grey, never red, and a folded strip does not name them (MYK9-2968). Every other urgent
- * signal (a judge's signature, a class change for a trial about to start) stays a blocker.
- */
-const ROUTINE_SIGNALS: ReadonlySet<ShowDeskPendingSignalId> = new Set([
-  'entries-waiting-review',
-  'entries-waiting-checkin',
-  'entries-payment-due',
-]);
-
-export function signalAttentionKind(
-  signal: ShowDeskPendingSignal
-): SecretaryCockpitAttention['kind'] {
-  if (signal.priority === 'medium') return 'administrative';
-  return ROUTINE_SIGNALS.has(signal.id) ? 'preparation' : 'blocker';
 }
 
 function administrativeAttention(
@@ -215,7 +185,7 @@ export function buildSecretaryCockpitSnapshot({
             id: `${action.id}:${action.nodeId}`,
             dedupeKey: `${action.id}:${action.nodeId}`,
             classId: classItem.id,
-            kind: attentionKind(action),
+            kind: ACTION_ATTENTION_KIND[action.id],
             label: action.label,
             reason: action.why,
             destination: destinationFor(action),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signalAttentionKind } from '../buildSecretaryCockpitSnapshot';
+import { ACTION_ATTENTION_KIND, signalAttentionKind } from '../attentionKinds';
 import type {
   ShowDeskPendingSignal,
   ShowDeskPendingSignalId,
@@ -32,5 +32,13 @@ describe('signalAttentionKind', () => {
 
   it('keeps a medium signal administrative', () => {
     expect(signalAttentionKind(signal('class-changes-waiting', 'medium'))).toBe('administrative');
+  });
+});
+
+describe('ACTION_ATTENTION_KIND', () => {
+  it("makes a class's judge-initials item a blocker, like the show-level signal it stands in for", () => {
+    expect(ACTION_ATTENTION_KIND['collect-judge-signature']).toBe(
+      signalAttentionKind(signal('classes-needing-signature', 'high'))
+    );
   });
 });

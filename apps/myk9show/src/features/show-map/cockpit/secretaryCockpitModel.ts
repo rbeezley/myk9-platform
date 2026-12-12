@@ -221,9 +221,15 @@ function withoutCoveredSignatureItem(
   candidates: readonly SecretaryCockpitAttention[],
   allClasses: readonly SecretaryCockpitClass[]
 ): readonly SecretaryCockpitAttention[] {
+  const showLevel = candidates.find(item => item.id === 'classes-needing-signature');
+  if (!showLevel) return candidates;
+  // Only an item as visible as the show-level one may stand in for it: a folded strip names
+  // blockers, so a grey class item would hide the reminder (MYK9-2968).
   const listed = new Set(
     candidates
-      .filter(item => item.id.startsWith('collect-judge-signature:'))
+      .filter(
+        item => item.id.startsWith('collect-judge-signature:') && item.kind === showLevel.kind
+      )
       .map(item => item.classId)
   );
   const covered = allClasses

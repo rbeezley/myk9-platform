@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 
+import { namedWhenFolded } from './attentionKinds';
 import { readAttentionOpenChoice, writeAttentionOpenChoice } from './attentionOpenChoice';
 import type { CockpitAttentionKind, SecretaryCockpitAttention } from './secretaryCockpitTypes';
 
@@ -67,8 +68,9 @@ export function CockpitAttentionStrip({
     (onOpenChoiceChange ?? setLocalChoice)(next);
   };
   const open = openChoice ?? false;
-  const blockerCount = all.filter(item => item.kind === 'blocker').length;
-  const visible = open ? (showAll ? all : items) : all.filter(item => item.kind === 'blocker');
+  const named = all.filter(namedWhenFolded);
+  const blockerCount = named.length;
+  const visible = open ? (showAll ? all : items) : named;
 
   return (
     <section

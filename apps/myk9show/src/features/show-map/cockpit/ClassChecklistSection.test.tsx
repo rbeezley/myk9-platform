@@ -215,36 +215,44 @@ describe('ClassChecklistSection batch print', () => {
 });
 
 describe('ClassChecklistSection batch print without checklist items', () => {
-  it('offers Print selected for a class that has only Other paperwork', async () => {
-    const { default: userEvent } = await import('@testing-library/user-event');
-    render(
-      <ClassChecklistSection
-        showId="show-1"
-        sourceClass={fromPartial<SecretaryCockpitClass>({
-          id: 'c1',
-          trialId: 't1',
-          name: 'Novice Container',
-          lifecycle: 'cancelled',
-          registryId: 'AKC',
-        })}
-        paperwork={[
-          {
-            reportId: 'armband-labels',
-            label: 'Armband labels',
-            state: 'unconfirmed',
-            printHref: '/print/armband-labels',
-          },
-        ]}
-        timeZone="America/New_York"
-        onCommand={vi.fn()}
-        printTrackingInUse
-        canManageShow
-        trialDate="2026-07-20"
-      />
-    );
-    expect(screen.queryByRole('region', { name: 'Class checklist' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText('Other paperwork (1)'));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Armband labels to print' }));
-    expect(screen.getByRole('button', { name: 'Print selected (1)' })).toBeInTheDocument();
-  });
+  it.each([false, true])(
+    'offers Print selected for a class that has only Other paperwork (compact %s)',
+    async compact => {
+      const { default: userEvent } = await import('@testing-library/user-event');
+      render(
+        <ClassChecklistSection
+          showId="show-1"
+          sourceClass={fromPartial<SecretaryCockpitClass>({
+            id: 'c1',
+            trialId: 't1',
+            name: 'Novice Container',
+            lifecycle: 'cancelled',
+            registryId: 'AKC',
+          })}
+          paperwork={[
+            {
+              reportId: 'armband-labels',
+              label: 'Armband labels',
+              state: 'unconfirmed',
+              printHref: '/print/armband-labels',
+            },
+          ]}
+          timeZone="America/New_York"
+          onCommand={vi.fn()}
+          printTrackingInUse
+          canManageShow
+          trialDate="2026-07-20"
+          compact={compact}
+        />
+      );
+      // No steps means no Show steps button, so even the one-line form shows the paperwork
+      // (MYK9-2968).
+      expect(screen.queryByRole('region', { name: 'Class checklist' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByText('Other paperwork (1)'));
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Select Armband labels to print' })
+      );
+      expect(screen.getByRole('button', { name: 'Print selected (1)' })).toBeInTheDocument();
+    }
+  );
 });

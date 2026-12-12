@@ -130,6 +130,9 @@ export function ClassChecklistSection({
   const printable = paperwork.filter(item => Boolean(item.printHref));
   // A complete class shows its scores and its one post-and-print step here (MYK9-2693).
   const finished = items.length > 0 && sourceClass.lifecycle === 'complete' && canManageShow;
+  // The one-line checklist keeps the records behind Show steps, so only where that button exists
+  // (a class with steps); a cancelled class with paperwork shows them outright (MYK9-2968).
+  const recordsBehindSteps = compact && items.length > 0;
   const [localStart, setLocalStart] = useState<string | null>(null);
   const editingStart = onEditingStartChange ? (controlledStart ?? null) : localStart;
   const setEditingStart = onEditingStartChange ?? setLocalStart;
@@ -268,7 +271,7 @@ export function ClassChecklistSection({
           sheets behind the steps keep their print record here (Undo, history, tick to print
           together), because the step bar only opens the preview. */}
       {(otherPaperwork.length > 0 || stepSheets.length > 0) &&
-        (!compact || stepsOpen || recordsOpen) && (
+        (!recordsBehindSteps || stepsOpen || recordsOpen) && (
           <details
             id={recordsId}
             ref={recordsRef}

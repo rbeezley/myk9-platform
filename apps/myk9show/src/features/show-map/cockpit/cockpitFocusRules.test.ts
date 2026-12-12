@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
+import { ACTION_ATTENTION_KIND } from './attentionKinds';
 import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
 import { buildSecretaryCockpitModel } from './secretaryCockpitModel';
 import type { SecretaryCockpitClass, SecretaryCockpitSnapshot } from './secretaryCockpitTypes';
@@ -92,7 +93,7 @@ describe('the show-level initials item (MYK9-1727 review)', () => {
       {
         id: 'collect-judge-signature:class:sat',
         classId: 'sat',
-        kind: 'closeout',
+        kind: ACTION_ATTENTION_KIND['collect-judge-signature'],
         label: "Collect judge's initials",
         reason: "Completed class still needs the judge's initials",
         destination: null,
@@ -117,5 +118,17 @@ describe('the show-level initials item (MYK9-1727 review)', () => {
 
   it("keeps it when a day filter hides the class's own item, so Saturday is not forgotten", () => {
     expect(ids(['2026-07-21'])).toContain('classes-needing-signature');
+  });
+
+  it('keeps it when the class items are less visible than it, so a fold cannot hide it (MYK9-2968)', () => {
+    const grey: SecretaryCockpitClass = {
+      ...needsInitials,
+      attention: needsInitials.attention.map(item => ({ ...item, kind: 'closeout' as const })),
+    };
+    const model = buildSecretaryCockpitModel(
+      snapshot([grey, sunday], { administrativeAttention: [showLevel] }),
+      {}
+    );
+    expect(model.attention.all.map(item => item.id)).toContain('classes-needing-signature');
   });
 });

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { differenceInDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { showDateRangeStatus, toLocalDate } from '@/utils/date-format';
 import type { Show } from '@/types/show-types';
 import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
@@ -92,7 +92,7 @@ function buildAttentionItems(
     }
 
     if (phase === 'upcoming' && show.entryCloseDate) {
-      const daysToClose = differenceInDays(toLocalDate(show.entryCloseDate), now);
+      const daysToClose = differenceInCalendarDays(toLocalDate(show.entryCloseDate), now);
       if (daysToClose >= 0 && daysToClose <= 14) {
         items.push({
           showId: show.id,

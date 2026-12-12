@@ -26,6 +26,7 @@ export function InlineChoiceCard({
   children,
   testId,
   quiet = false,
+  fillFirst = true,
 }: {
   heading: ReactNode;
   detail?: ReactNode;
@@ -38,6 +39,8 @@ export function InlineChoiceCard({
   testId?: string;
   /** A tinted block with a smaller heading instead of the outlined card, inside Show Desk. */
   quiet?: boolean;
+  /** False when another action on the page is the one filled button (MYK9-2971): every choice is an outline. */
+  fillFirst?: boolean;
 }) {
   return (
     <section
@@ -60,7 +63,7 @@ export function InlineChoiceCard({
               key={choice.id}
               to={choice.href}
               className={cn(
-                buttonVariants({ variant: index === 0 ? 'default' : 'outline' }),
+                buttonVariants({ variant: index === 0 && fillFirst ? 'default' : 'outline' }),
                 'min-h-11 px-4'
               )}
             >
@@ -70,7 +73,7 @@ export function InlineChoiceCard({
             <Button
               key={choice.id}
               type="button"
-              variant={index === 0 ? 'default' : 'outline'}
+              variant={index === 0 && fillFirst ? 'default' : 'outline'}
               className="min-h-11 px-4"
               disabled={choice.disabled ?? false}
               onClick={choice.onSelect}

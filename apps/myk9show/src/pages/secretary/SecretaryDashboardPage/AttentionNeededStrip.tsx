@@ -20,6 +20,8 @@ const DOT_CLASS: Record<Tier, string> = {
   later: 'bg-muted-foreground/50',
 };
 
+const TIER_RANK: Record<Tier, number> = { today: 0, soon: 1, later: 2 };
+
 function tierOf(item: AttentionItem): Tier {
   return item.tier ?? (item.kind === 'urgent' ? 'soon' : 'later');
 }
@@ -101,7 +103,11 @@ export function AttentionNeededStrip({
     }))
     .filter(({ rows }) => rows.length > 0);
   // One filled action in the whole strip: the first live row that names one.
-  const mainKey = items.find(item => item.actionLabel && item.choice === undefined);
+  // Chosen by urgency, not list order, so a refresh that reorders rows cannot move the fill. Only
+  // today and soon rows qualify; when none does, the review card keeps the fill (it is the work).
+  const mainKey = items
+    .filter(item => item.actionLabel && item.choice === undefined && tierOf(item) !== 'later')
+    .sort((a, b) => TIER_RANK[tierOf(a)] - TIER_RANK[tierOf(b)])[0];
   const mainRowId = mainKey ? rowId(mainKey) : null;
 
   return (
@@ -178,6 +184,7 @@ export function AttentionNeededStrip({
                     showName={item.showName ?? 'this show'}
                     live={liveIds.has(item.showId + (item.choice ?? item.text))}
                     fallback={row}
+                    fillFirst={mainRowId === null}
                   />
                 ) : (
                   row

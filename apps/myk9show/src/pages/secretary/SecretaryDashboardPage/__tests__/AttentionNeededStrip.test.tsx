@@ -28,12 +28,19 @@ vi.mock('../ReviewEntriesChoice', () => ({
     showId,
     live,
     fallback,
+    fillFirst,
   }: {
+    fillFirst: boolean;
     showId: string;
     live: boolean;
     fallback: React.ReactNode;
   }) => (
-    <div data-testid="review-choice" data-show-id={showId} data-live={String(live)}>
+    <div
+      data-testid="review-choice"
+      data-show-id={showId}
+      data-live={String(live)}
+      data-fill-first={String(fillFirst)}
+    >
       {fallback}
     </div>
   ),
@@ -314,5 +321,51 @@ describe('AttentionNeededStrip', () => {
     expect(filled[0]).toHaveTextContent('Open Show Desk');
     // Nothing in the strip is blocked, so nothing is red.
     expect(container.querySelector('[class*="destructive"]')).toBeNull();
+  });
+
+  it('fills the most urgent row whatever order the list arrives in, and the review card yields to it', () => {
+    const soon: AttentionItem = {
+      showId: 's2',
+      showName: 'Lawrence',
+      kind: 'urgent',
+      tier: 'soon',
+      actionLabel: 'Review dates',
+      text: 'Entries close in 5 days',
+      href: '/shows/s2',
+    };
+    const today: AttentionItem = {
+      showId: 's1',
+      showName: 'Topeka',
+      kind: 'urgent',
+      tier: 'today',
+      actionLabel: 'Open Show Desk',
+      text: 'Happening today',
+      href: '/shows/s1',
+    };
+    const review: AttentionItem = {
+      showId: 's3',
+      kind: 'info',
+      text: '2 pending entries',
+      href: '/x',
+      choice: 'review-entries',
+    };
+    const { container } = renderStrip([soon, review, today]);
+    const filled = container.querySelectorAll('.bg-primary');
+    expect(filled).toHaveLength(1);
+    expect(filled[0]).toHaveTextContent('Open Show Desk');
+    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-fill-first', 'false');
+  });
+
+  it('lets the review card keep the fill when no row is due today or soon', () => {
+    renderStrip([
+      {
+        showId: 's3',
+        kind: 'info',
+        text: '2 pending entries',
+        href: '/x',
+        choice: 'review-entries',
+      },
+    ]);
+    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-fill-first', 'true');
   });
 });

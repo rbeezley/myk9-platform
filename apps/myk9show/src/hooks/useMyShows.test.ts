@@ -243,6 +243,20 @@ describe('useMyShows', () => {
     expect(item?.text).toMatch(/entries close in \d+ day/i);
   });
 
+  it('counts the 7/8 day boundary in calendar days, whatever the time of day', () => {
+    const at = (days: number) =>
+      makeShow({
+        id: `d${days}`,
+        startDate: FUTURE_30,
+        status: 'published',
+        entryCloseDate: toDateOnly(addDays(new Date(), days)),
+      });
+    const { result } = renderHook(() => useMyShows([at(7), at(8)]));
+    const tier = (id: string) => result.current.attentionNeeded.find(i => i.showId === id)?.tier;
+    expect(tier('d7')).toBe('soon');
+    expect(tier('d8')).toBe('later');
+  });
+
   it('generates an info attention item when entry close date is within 8–14 days', () => {
     const FUTURE_10 = toDateOnly(addDays(new Date(), 10));
     const show = makeShow({

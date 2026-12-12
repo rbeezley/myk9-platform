@@ -91,6 +91,7 @@ function renderChoice(live = true) {
   return render(
     <MemoryRouter>
       <ReviewEntriesChoice
+        fillFirst
         showId="show-1"
         showName="Spring Classic"
         live={live}
@@ -186,7 +187,13 @@ describe('ReviewEntriesChoice', () => {
       loaded([]);
       view.rerender(
         <MemoryRouter>
-          <ReviewEntriesChoice showId="show-1" showName="Spring Classic" live fallback={<span />} />
+          <ReviewEntriesChoice
+            showId="show-1"
+            showName="Spring Classic"
+            live
+            fallback={<span />}
+            fillFirst
+          />
         </MemoryRouter>
       );
       return view;

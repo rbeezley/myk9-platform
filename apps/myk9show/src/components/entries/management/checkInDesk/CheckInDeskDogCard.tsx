@@ -118,7 +118,7 @@ export function CheckInDeskDogCard({
                   aria-label={
                     row.deskCanUnpull
                       ? `Put ${dog.dogName} back in ${row.className}`
-                      : `Change status for ${dog.dogName}, ${row.className}: ${row.statusLabel}`
+                      : `Change status for ${dog.dogName}, ${deskClassLine(row)}: ${row.statusLabel}`
                   }
                   onClick={() => (row.deskCanUnpull ? onUnpull(row) : setPickerId(row.entryId))}
                   className="flex min-h-11 shrink-0 items-center gap-0.5 rounded-md px-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
@@ -185,7 +185,7 @@ export function CheckInDeskDogCard({
             entryId: pickerRow.entryId,
             armband: dog.armband ?? '',
             dogName: dog.dogName,
-            handlerName: `${personName} · ${pickerRow.className}`,
+            handlerName: `${personName} · ${deskClassLine(pickerRow)}`,
           }}
           currentStatus={pickerRow.checkInStatus}
           onStatusChange={(_, status) => onSetStatus(pickerRow, status)}

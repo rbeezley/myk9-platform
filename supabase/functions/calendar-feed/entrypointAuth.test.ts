@@ -28,6 +28,17 @@ type Recorded = {
 };
 let recorded: Recorded[] = [];
 let tokenRow: Record<string, unknown> | null = null;
+let entryRows: unknown[] = [];
+
+const classRow = (id: string, name: string) => ({
+  id,
+  name,
+  start_time: '09:00:00',
+  estimated_duration: 30,
+  actual_start_time: null,
+  actual_end_time: null,
+  trial_id: 't1',
+});
 
 function fakeClient() {
   return {
@@ -49,6 +60,7 @@ function fakeClient() {
           };
         }
         if (table === 'people') return { data: { id: 'p1' }, error: null };
+        if (table === 'entries') return { data: entryRows, error: null };
         return { data: [], error: null };
       };
       const chain: Record<string, unknown> = {
@@ -88,6 +100,7 @@ beforeAll(async () => {
 beforeEach(() => {
   recorded = [];
   tokenRow = null;
+  entryRows = [];
   createClient.mockReset();
   createClient.mockImplementation(() => fakeClient());
 });
@@ -162,6 +175,32 @@ describe('calendar-feed token gate', () => {
     expect(filtersOf('people')).toContainEqual(['auth_user_id', 'u1']);
     const entries = recorded.find(r => r.table === 'entries');
     expect(entries?.inFilters).toContainEqual(['class.trial_id', ['t1']]);
+  });
+
+  it("puts only the token holder's own classes in the calendar, never another exhibitor's", async () => {
+    tokenRow = { id: 'tk1', user_id: 'u1', show_id: SHOW_ID, revoked_at: null };
+    entryRows = [
+      {
+        id: 'e1',
+        armband: 101,
+        dog: { call_name: 'Mine', owner_id: 'p1', co_owner_id: null },
+        class: classRow('c1', 'Mine Interior'),
+        handler: null,
+      },
+      {
+        id: 'e2',
+        armband: 202,
+        dog: { call_name: 'Stranger', owner_id: 'p2', co_owner_id: null },
+        class: classRow('c2', 'Stranger Exterior'),
+        handler: { auth_user_id: 'u2' },
+      },
+    ];
+    const response = await get(`?token=${TOKEN}`);
+    const ics = await response.text();
+    expect(response.status).toBe(200);
+    expect(ics).toContain('Mine Interior');
+    expect(ics).not.toContain('Stranger');
+    expect(ics).not.toContain('c2');
   });
 
   it('counts a GET as a fetch but not a HEAD', async () => {

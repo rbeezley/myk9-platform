@@ -66,6 +66,9 @@ export function CheckInDeskDogCard({
   // Judged over the classes the desk handles today: another day's class or a real Pull never
   // keeps the confirmation away. A flagged pull or a Conflict does, since it needs the secretary.
   const deskRows = dog.rows.filter(row => row.deskStatusEditable && !row.dayLabel);
+  // A dog with classes on other days: the tap covers today only, so say so on the button and mark
+  // today's lines (MYK9-2960). A dog entered for one day keeps the plain "Check in".
+  const multiDay = dog.rows.some(row => row.dayLabel);
   const allCheckedIn =
     deskRows.length > 0 && deskRows.every(row => ARRIVED_STATUSES.has(row.checkInStatus));
 
@@ -80,10 +83,14 @@ export function CheckInDeskDogCard({
             size="sm"
             className="min-h-11 shrink-0 px-4"
             disabled={busy}
-            aria-label={`Check in ${dog.dogName}`}
+            aria-label={
+              multiDay
+                ? `Check in ${dog.dogName} for today's classes only`
+                : `Check in ${dog.dogName}`
+            }
             onClick={() => onCheckIn(dog)}
           >
-            {busy ? 'Checking in...' : 'Check in'}
+            {busy ? 'Checking in...' : multiDay ? 'Check in today' : 'Check in'}
           </Button>
         ) : allCheckedIn ? (
           <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-success">
@@ -109,6 +116,11 @@ export function CheckInDeskDogCard({
               className="flex flex-wrap items-center justify-between gap-x-2 border-t pt-1 text-sm first:border-t-0 first:pt-0"
             >
               <span className="min-w-0 flex-1 basis-48 text-muted-foreground">
+                {multiDay && !row.dayLabel && (
+                  <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+                    Today
+                  </span>
+                )}
                 {deskClassLine(row)}
               </span>
               {row.deskStatusEditable || row.deskCanUnpull ? (

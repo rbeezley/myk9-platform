@@ -170,6 +170,7 @@ export function CheckInDesk({
           {visible.map(person => {
             const dogs = groupCheckInDeskDogs(person);
             const waitingDogs = dogs.filter(dog => dog.pendingEntryIds.length > 0);
+            const anyOtherDay = person.classRows.some(row => row.dayLabel);
             const anyBusy = person.classRows.some(row => busyIds.has(row.entryId));
             const firstClass = firstClassLine(person.classRows, dayClassIds);
             const owedLines = deskOwedLines(owedForms, person.id);
@@ -200,6 +201,11 @@ export function CheckInDesk({
                       size="sm"
                       className="min-h-11 gap-2"
                       disabled={anyBusy}
+                      aria-label={
+                        anyOtherDay
+                          ? `Check in all ${waitingDogs.length} dogs for today's classes only`
+                          : undefined
+                      }
                       onClick={() =>
                         void setStatus(
                           person.name,
@@ -209,7 +215,7 @@ export function CheckInDesk({
                       }
                     >
                       <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                      Check in all {waitingDogs.length} dogs
+                      Check in all {waitingDogs.length} dogs{anyOtherDay ? ' today' : ''}
                     </Button>
                   )}
                 </div>

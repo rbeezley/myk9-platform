@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ChevronDown, Download, Printer } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -95,7 +96,7 @@ function ReportCard({
       data-report-id={report.id}
       className={cn(
         'flex items-center gap-2 border-b px-3 last:border-b-0',
-        selected && 'bg-primary/5 shadow-[inset_3px_0_0_hsl(var(--primary))]'
+        selected && 'bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]'
       )}
     >
       <div className="min-w-0 flex-1">
@@ -170,15 +171,16 @@ export function ReportPhaseSections({
   const phases = resolvePhaseOrder(showPhase).filter(phase =>
     visibleReports.some(report => report.phase === phase)
   );
-  // Below `lg`, the opened phases. Starts on the current phase; a deep-linked report's phase
-  // is open too, so the selected line is never hidden.
-  const [opened, setOpened] = useState<ReadonlySet<ReportPhase>>(() => new Set());
+  // On a laptop every phase is open and the headings are plain. On a phone the current phase
+  // (or the one holding a deep-linked report) starts open; a header opens or closes any phase.
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const selectedPhase = visibleReports.find(report => report.id === reportType)?.phase;
   const currentPhase = phases.find(phase => phase === showPhase) ?? phases[0];
+  const [toggled, setToggled] = useState<ReadonlySet<ReportPhase>>(() => new Set());
   const isOpen = (phase: ReportPhase) =>
-    opened.has(phase) || phase === selectedPhase || phase === currentPhase;
+    isDesktop || (phase === currentPhase || phase === selectedPhase) !== toggled.has(phase);
   const toggle = (phase: ReportPhase) =>
-    setOpened(prev => {
+    setToggled(prev => {
       const next = new Set(prev);
       if (next.has(phase)) next.delete(phase);
       else next.add(phase);
@@ -204,34 +206,41 @@ export function ReportPhaseSections({
               phase === 'anytime' && 'lg:col-span-3 lg:border-t lg:border-l-0'
             )}
           >
-            {/* The button's ::after stretches over the whole header row, so the row is the
-                toggle while the h2 text stays only the phase label. Inert from `lg` up, where
-                every phase is open. */}
             <div className="relative flex min-h-11 items-center gap-2 border-b px-3">
               <h2 id={headingId} className="text-base font-semibold">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={`${headingId}-list`}
-                  onClick={() => toggle(phase)}
-                  className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring lg:pointer-events-none lg:after:hidden"
-                >
-                  {PHASE_COPY[phase].label}
-                </button>
+                {isDesktop ? (
+                  PHASE_COPY[phase].label
+                ) : (
+                  // The button's ::after stretches over the whole header row, so the row is the
+                  // toggle while the h2 text stays only the phase label.
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`${headingId}-list`}
+                    onClick={() => toggle(phase)}
+                    className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                  >
+                    {PHASE_COPY[phase].label}
+                  </button>
+                )}
               </h2>
               {isNow && <span className="text-xs font-semibold text-primary">Now</span>}
-              <span className="ml-auto text-xs text-muted-foreground lg:hidden">
-                {open ? '' : `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`}
-              </span>
-              <ChevronDown
-                className={cn('h-4 w-4 text-muted-foreground lg:hidden', open && 'rotate-180')}
-                aria-hidden="true"
-              />
+              {!isDesktop && (
+                <>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {open ? '' : `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`}
+                  </span>
+                  <ChevronDown
+                    className={cn('h-4 w-4 text-muted-foreground', open && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
             </div>
             <ul
               id={`${headingId}-list`}
               className={cn(
-                !open && 'hidden lg:block',
+                !open && 'hidden',
                 phase === 'anytime' && 'lg:grid lg:grid-cols-3 lg:[&>li]:border-b-0'
               )}
             >

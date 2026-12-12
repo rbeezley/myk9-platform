@@ -13,6 +13,9 @@ import {
   REPORTS_ALSO_ON_SHOW_DESK,
 } from '../reportCardCopy';
 
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: vi.fn(() => false) }));
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+
 // Partial mock: every test but one uses the REAL registry scoping. The empty-phase test swaps
 // the return value for one render, to reach a state the live registry cannot produce.
 vi.mock('@/lib/reports/reportRegistry', async importOriginal => {
@@ -264,12 +267,27 @@ describe('phase folding below lg (MYK9-2973)', () => {
   it('opens only the current phase, and a header opens another', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup();
-    render(<ReportPhaseSections {...defaultProps} showPhase="during" />);
+    render(<ReportPhaseSections {...defaultProps} showPhase="during" reportType="result-labels" />);
     const toggle = (name: string) => screen.getByRole('button', { name });
     expect(toggle(PHASE_COPY.during.label)).toHaveAttribute('aria-expanded', 'true');
     expect(toggle(PHASE_COPY.before.label)).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle(PHASE_COPY.before.label));
     expect(toggle(PHASE_COPY.before.label)).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle(PHASE_COPY.during.label));
+    expect(toggle(PHASE_COPY.during.label)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('shows plain headings with no toggles on a laptop', () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    try {
+      render(<ReportPhaseSections {...defaultProps} showPhase="during" />);
+      expect(screen.queryByRole('button', { name: PHASE_COPY.before.label })).toBeNull();
+      expect(
+        screen.getByRole('heading', { level: 2, name: PHASE_COPY.before.label })
+      ).toBeVisible();
+    } finally {
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+    }
   });
 
   it('opens the phase of the selected report', () => {

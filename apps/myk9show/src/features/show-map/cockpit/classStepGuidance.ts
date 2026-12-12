@@ -1,0 +1,78 @@
+import { PRINT_BUNDLE_ID, type ClassStep } from './classStepBarModel';
+
+/**
+ * What each class checklist step does, whether it can be skipped, and how far it reaches
+ * (MYK9-2964). Wording approved by the owner on the decision card for the mockup. The steps and
+ * their done-state come from `buildClassChecklist`; this only explains them.
+ */
+export interface ClassStepGuidance {
+  /** One plain-words line: what the step accomplishes. Shown on steps not yet done. */
+  description: string;
+  /** What the step is required for; absent for an optional step. */
+  requiredFor?: string;
+  /** Whether the step reaches this class or more than it. */
+  scope: string;
+}
+
+const THIS_CLASS = 'This class';
+
+const PAPERWORK: ClassStepGuidance = {
+  description: 'Armband labels, check-in sheet and score sheets for this class.',
+  requiredFor: 'show day',
+  scope: THIS_CLASS,
+};
+
+const GUIDANCE: Readonly<Record<string, ClassStepGuidance>> = {
+  [PRINT_BUNDLE_ID]: PAPERWORK,
+  'check-in-sheet': { ...PAPERWORK, description: 'The sheet exhibitors check in against.' },
+  scoresheet: { ...PAPERWORK, description: 'The sheets the judge scores on in the ring.' },
+  'class-started': {
+    description: "Records when the class really began, for the show's timing.",
+    scope: THIS_CLASS,
+  },
+  'scoring-complete': {
+    description: 'Every dog scored, on a phone, tablet or paper.',
+    requiredFor: 'results',
+    scope: THIS_CLASS,
+  },
+  'results-sheet': {
+    description: 'The sheet to post once scoring is done.',
+    requiredFor: 'posting results',
+    scope: THIS_CLASS,
+  },
+  'result-labels': {
+    description: 'Labels for ribbons or exhibitor packets.',
+    scope: THIS_CLASS,
+  },
+  'judge-signature': {
+    description: "The judge signs off the day's results for the registry.",
+    requiredFor: 'closing out',
+    scope: "Whole judge's day",
+  },
+};
+
+export function classStepGuidance(stepId: string): ClassStepGuidance | undefined {
+  return GUIDANCE[stepId];
+}
+
+/** "Required for results · This class", or "Optional · This class". */
+export function classStepTag(guidance: ClassStepGuidance): string {
+  const need = guidance.requiredFor ? `Required for ${guidance.requiredFor}` : 'Optional';
+  return `${need} · ${guidance.scope}`;
+}
+
+export type ClassMilestone = 'finished';
+
+/**
+ * The line that says the secretary can stop: every required step done. Read from the steps'
+ * own states only; "ready for show day" was left out because it needs a guess about whether the
+ * class has begun (MYK9-2964, owner decision after two Codex rounds).
+ */
+export function classMilestone(steps: readonly ClassStep[]): ClassMilestone | null {
+  const required = steps.filter(step => GUIDANCE[step.id]?.requiredFor);
+  return required.length > 0 && required.every(step => step.state === 'done') ? 'finished' : null;
+}
+
+export const CLASS_MILESTONE_TEXT: Record<ClassMilestone, string> = {
+  finished: 'This class is finished.',
+};

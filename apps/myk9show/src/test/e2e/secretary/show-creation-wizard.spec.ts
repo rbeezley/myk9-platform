@@ -530,7 +530,7 @@ test.describe('Show Creation Wizard - compact progress strip (MYK9-2972)', () =>
     const steps = page.getByTestId('show-creation-wizard-steps');
     await expect(steps).toBeVisible({ timeout: 30000 });
     await expect(steps.getByText('Step 1 of 4', { exact: true })).toBeVisible();
-    await expect(steps.getByText('Show Details', { exact: true })).toBeVisible();
+    await expect(steps.getByTestId('wizard-step-current-name')).toHaveText('Show Details');
     const height = await steps.evaluate(el => el.getBoundingClientRect().height);
     expect(height).toBeLessThan(90);
   });

@@ -289,6 +289,16 @@ describe('HorizontalProgressIndicator — compact variant (MYK9-2972)', () => {
     expect(onStepClick).toHaveBeenCalledWith(0);
   });
 
+  it('keeps the step buttons outside the progressbar and the visible label clickable', async () => {
+    const user = userEvent.setup();
+    const { onStepClick } = renderCompact();
+    expect(screen.getByRole('progressbar').querySelector('button')).toBeNull();
+    const label = screen.getByText('Show Details');
+    expect(label.closest('button')).not.toBeNull();
+    await user.click(label);
+    expect(onStepClick).toHaveBeenCalledWith(0);
+  });
+
   it('reports completed count to assistive tech and drops the order hint', () => {
     renderCompact();
     expect(screen.getByRole('progressbar')).toHaveAttribute(

@@ -304,24 +304,31 @@ for (const viewport of [
     page,
   }) => {
     await openClass(page, viewport);
-    const area = page.getByRole('region', { name: 'Entries in run order' });
+    // The table's own scroll wrapper (the section around it carries the same name).
+    const area = page.getByTestId('class-entries-table').locator('xpath=..');
     await expect(area).toBeVisible();
     const width = await area.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(width.scroll).toBeLessThanOrEqual(width.client);
 
-    // No row's check-in runs under its run status, or either under the row menu.
-    const overlaps = await page.getByTestId('class-entry-row').evaluateAll(rows =>
+    // What is drawn stays in its own cell: the check-in, run status and result contents never
+    // run past their cell's edge, so none can sit under its neighbor or the row menu.
+    const overflows = await page.getByTestId('class-entry-row').evaluateAll(rows =>
       rows.flatMap((row, index) => {
-        const cells = [...row.querySelectorAll('td')].map(td => td.getBoundingClientRect());
-        const [checkIn, status, , menu] = cells.slice(-4);
-        if (!checkIn || !status || !menu) return [`row ${index}: cells missing`];
-        const problems: string[] = [];
-        if (checkIn.right > status.left + 0.5) problems.push(`row ${index}: check-in over status`);
-        if (status.right > menu.left + 0.5) problems.push(`row ${index}: status under menu`);
-        return problems;
+        const cells = [...row.querySelectorAll('td')].slice(-4);
+        if (cells.length < 4) return [`row ${index}: cells missing`];
+        return cells.slice(0, 3).flatMap((cell, at) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          const drawn = range.getBoundingClientRect();
+          const box = cell.getBoundingClientRect();
+          if (drawn.width === 0) return [];
+          return drawn.right > box.right + 0.5 || drawn.left < box.left - 0.5
+            ? [`row ${index}: ${['check-in', 'run status', 'result'][at]} runs outside its cell`]
+            : [];
+        });
       })
     );
-    expect(overlaps).toEqual([]);
+    expect(overflows).toEqual([]);
 
     // The first row's parts all sit inside the screen, with no sideways swipe.
     const row = page.getByTestId('class-entry-row').first();

@@ -148,11 +148,6 @@ export interface WhatIsLeftLine {
   entryIds?: readonly string[];
   /** `true` = something left, `false` = nothing left, `null` = this caller cannot say. */
   open: boolean | null;
-  /**
-   * A to-print line only (MYK9-2961): `none-posted` = no class has posted, `unknown` = a release
-   * could not be read or a correction is under way. Either way "nothing to print" is not "all printed".
-   */
-  printStatus?: 'none-posted' | 'unknown';
   registryId?: RegistryId;
   /**
    * A results-submission line only: the `YYYY-MM-DD` the registry wants the results by, counted
@@ -267,31 +262,6 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
   const needsInitials = byPhase('needs-initials');
-  // MYK9-2961: what Finish may say about printing, read from each class's own release time, never
-  // inferred from the workflow phase. `posted` = released and past any correction; `uncertain` =
-  // the release could not be read, or a correction is under way, so nothing may be claimed.
-  const live = phased.filter(cls => cls.phase !== 'cancelled' && cls.phase !== 'no-dogs');
-  // A class counts as posted only when it holds a release time AND sits in a phase that follows
-  // release. A reopened class keeps its release time but is back in the ring: uncertain.
-  const POSTED_PHASES: readonly ResultsClassPhase[] = ['released', 'needs-initials', 'done'];
-  const isPosted = (cls: WhatIsLeftClass) =>
-    Boolean(cls.releasedAt) && POSTED_PHASES.includes(cls.phase as ResultsClassPhase);
-  const isUncertain = (cls: WhatIsLeftClass) =>
-    cls.releasedAt === undefined ||
-    cls.phase === 'release-unknown' ||
-    (Boolean(cls.releasedAt) && !isPosted(cls)) ||
-    cls.phase === 'needs-checking' ||
-    cls.phase === 'needs-coin-flip';
-  const uncertainCount = live.filter(isUncertain).length;
-  const postedCount = live.filter(cls => !isUncertain(cls) && isPosted(cls)).length;
-  const printStatus: 'none-posted' | 'unknown' | undefined =
-    toPrint.length > 0
-      ? undefined
-      : uncertainCount > 0
-        ? 'unknown'
-        : postedCount === 0
-          ? 'none-posted'
-          : undefined;
   const phaseCounts = Object.fromEntries(
     PHASES.map(phase => [phase, byPhase(phase).length])
   ) as Record<ResultsClassPhase, number>;
@@ -364,7 +334,6 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
     // MYK9-2961: no class has posted yet, so there is nothing to print and nothing printed.
-    ...(printStatus ? { printStatus } : {}),
     ...(toPrint.length > 0
       ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
       : {}),

@@ -190,62 +190,33 @@ describe('ResultsFinishRow', () => {
     const list = renderList([row('a', 'done'), row('b', 'cancelled')], [trialFor('AKC')]);
 
     expect(list.getByText('Every class is posted')).toBeInTheDocument();
-    expect(list.getByText('Results printed for every posted class')).toBeInTheDocument();
+    expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
     expect(list.getByText("Judge's initials collected")).toBeInTheDocument();
-    expect(list.getAllByLabelText('Done')).toHaveLength(3);
+    expect(list.getAllByLabelText('Done')).toHaveLength(2);
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
   });
 
-  it('does not tick the print line before any class has posted (MYK9-2961)', () => {
-    const list = renderList(
+  it('never claims results are printed: with nothing waiting it says only what is known (MYK9-2961)', () => {
+    for (const rows of [
       [row('a', 'ready-to-release'), row('b', 'not-started')],
-      [trialFor('AKC')]
-    );
+      [row('a', 'done'), row('b', 'ready-to-release')],
+      [row('a', 'needs-checking', { releasedAt: null })],
+      [row('a', 'in-ring', { releasedAt: RELEASED })],
+    ]) {
+      const list = renderList(rows, [trialFor('AKC')]);
 
-    expect(list.getByText('No posted results to print yet')).toBeInTheDocument();
-    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
-    expect(list.getByText('No posted results to print yet').closest('a')).toBeNull();
-    // The link to the classes still waiting to post stays.
-    expect(list.getByRole('link', { name: /to post/ })).toHaveAttribute('href');
-  });
-
-  it.each(['needs-checking', 'needs-coin-flip', 'release-unknown'] as const)(
-    'says print status is not known, never ticked or "nothing posted", for a %s class',
-    phase => {
-      const list = renderList([row('a', phase, { releasedAt: null })], [trialFor('AKC')]);
-
-      expect(list.getByText('Print status not known yet')).toBeInTheDocument();
-      expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
-      expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
+      expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
+      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
+      expect(list.getByText('No posted results waiting to print').closest('a')).toBeNull();
+      cleanup();
     }
-  );
-
-  it('a reopened class that kept its release time is uncertain, not a print tick', () => {
-    const list = renderList([row('a', 'in-ring', { releasedAt: RELEASED })], [trialFor('AKC')]);
-
-    expect(list.getByText('Print status not known yet')).toBeInTheDocument();
-    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
-  });
-
-  it('a posted class does not hide an uncertain one: still no print tick', () => {
-    const list = renderList([row('a', 'done'), row('b', 'needs-checking')], [trialFor('AKC')]);
-
-    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
-    expect(list.getByText('Print status not known yet')).toBeInTheDocument();
-  });
-
-  it('keeps the print tick once a class is posted and nothing waits to print', () => {
-    const list = renderList([row('a', 'done'), row('b', 'ready-to-release')], [trialFor('AKC')]);
-
-    expect(list.getByText('Results printed for every posted class')).toBeInTheDocument();
-    expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
   });
 
   it('lists posted classes awaiting print as work, not a tick', () => {
     const list = renderList([row('a', 'released')], [trialFor('AKC')]);
 
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
-    expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
+    expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
   });
 
   it('a ticked line is plain text, not a link; an open line keeps its link', () => {

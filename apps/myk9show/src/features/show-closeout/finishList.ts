@@ -165,23 +165,21 @@ function itemFor(
       };
     case 'to-print':
       if (line.open === null) return null;
-      // MYK9-2961: before any class posts there is nothing to print, which is not a ticked task.
-      if (line.printStatus) {
+      // MYK9-2961: myK9 keeps no print record, so it never claims "printed". With nothing posted
+      // and waiting it says only what is known, as information rather than a tick.
+      if (!line.open) {
         return {
           ...base,
           state: 'info',
           opensClassList: false,
           href: null,
-          label:
-            line.printStatus === 'unknown'
-              ? 'Print status not known yet'
-              : 'No posted results to print yet',
+          label: 'No posted results waiting to print',
         };
       }
       return {
         ...base,
-        href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Results printed for every posted class',
+        href: classListHref,
+        label: line.label,
       };
     case 'judge-sign-off': {
       // "Collected" is only true once every class that ran is through, not while some are unreleased.

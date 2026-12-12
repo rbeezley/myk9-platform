@@ -517,3 +517,21 @@ test.describe('Show Creation Wizard - fields clear the sticky chrome (MYK9-764)'
     });
   }
 });
+
+/**
+ * MYK9-2972: the progress indicator is one slim strip, so the first field starts high on a phone.
+ * It was a 168px boxed card at 375px; the strip is about 63px.
+ */
+test.describe('Show Creation Wizard - compact progress strip (MYK9-2972)', () => {
+  test('the strip stays slim and names the current step at 375', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await signInAsSecretary(page, '/secretary/create-show/wizard');
+
+    const steps = page.getByTestId('show-creation-wizard-steps');
+    await expect(steps).toBeVisible({ timeout: 30000 });
+    await expect(steps.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+    await expect(steps.getByText('Show Details', { exact: true })).toBeVisible();
+    const height = await steps.evaluate(el => el.getBoundingClientRect().height);
+    expect(height).toBeLessThan(90);
+  });
+});

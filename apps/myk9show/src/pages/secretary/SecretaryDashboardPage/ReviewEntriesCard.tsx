@@ -21,7 +21,6 @@ export function ReviewEntriesCard({
   offline,
   busy,
   onChoose,
-  fillFirst,
 }: {
   /** Which show this form is in: a secretary with several shows, or one dog in two, must be able to tell. */
   showName: string;
@@ -31,7 +30,6 @@ export function ReviewEntriesCard({
   offline: boolean;
   busy: boolean;
   onChoose: (id: ReviewChoiceId, group: ShowRegistrationGroup) => void;
-  fillFirst: boolean;
 }) {
   const group = model.next;
   if (!group) return null;
@@ -71,7 +69,6 @@ export function ReviewEntriesCard({
           : `${showName} · ${reviewDetail(group, model)}`
       }
       choices={choices}
-      fillFirst={fillFirst}
     />
   );
 }

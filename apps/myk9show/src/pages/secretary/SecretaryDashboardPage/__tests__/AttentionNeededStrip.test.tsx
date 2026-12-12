@@ -28,19 +28,12 @@ vi.mock('../ReviewEntriesChoice', () => ({
     showId,
     live,
     fallback,
-    fillFirst,
   }: {
-    fillFirst: boolean;
     showId: string;
     live: boolean;
     fallback: React.ReactNode;
   }) => (
-    <div
-      data-testid="review-choice"
-      data-show-id={showId}
-      data-live={String(live)}
-      data-fill-first={String(fillFirst)}
-    >
+    <div data-testid="review-choice" data-show-id={showId} data-live={String(live)}>
       {fallback}
     </div>
   ),
@@ -280,7 +273,7 @@ describe('AttentionNeededStrip', () => {
     expect(screen.getByTestId('review-choice')).toHaveAttribute('data-live', 'false');
   });
 
-  it('separates today from coming up by more than color, with one filled action (MYK9-2971)', () => {
+  it('separates today from coming up by more than color, with plain actions (MYK9-2971)', () => {
     const { container } = renderStrip([
       {
         showId: 's1',
@@ -315,57 +308,10 @@ describe('AttentionNeededStrip', () => {
     // Weight differs: soon is semibold, later is muted regular.
     expect(screen.getByText('Entries close in 5 days')).toHaveClass('font-semibold');
     expect(screen.getByText('Entries close in 12 days')).not.toHaveClass('font-semibold');
-    // Exactly one filled action, on the most urgent row.
-    const filled = container.querySelectorAll('.bg-primary');
-    expect(filled).toHaveLength(1);
-    expect(filled[0]).toHaveTextContent('Open Show Desk');
+    // The strip is navigation only: its own actions are plain text, never a filled button.
+    expect(container.querySelector('.bg-primary')).toBeNull();
+    expect(screen.getByText('Open Show Desk')).toBeInTheDocument();
     // Nothing in the strip is blocked, so nothing is red.
     expect(container.querySelector('[class*="destructive"]')).toBeNull();
-  });
-
-  it('fills the most urgent row whatever order the list arrives in, and the review card yields to it', () => {
-    const soon: AttentionItem = {
-      showId: 's2',
-      showName: 'Lawrence',
-      kind: 'urgent',
-      tier: 'soon',
-      actionLabel: 'Review dates',
-      text: 'Entries close in 5 days',
-      href: '/shows/s2',
-    };
-    const today: AttentionItem = {
-      showId: 's1',
-      showName: 'Topeka',
-      kind: 'urgent',
-      tier: 'today',
-      actionLabel: 'Open Show Desk',
-      text: 'Happening today',
-      href: '/shows/s1',
-    };
-    const review: AttentionItem = {
-      showId: 's3',
-      kind: 'info',
-      text: '2 pending entries',
-      href: '/x',
-      choice: 'review-entries',
-    };
-    const { container } = renderStrip([soon, review, today]);
-    const filled = container.querySelectorAll('.bg-primary');
-    expect(filled).toHaveLength(1);
-    expect(filled[0]).toHaveTextContent('Open Show Desk');
-    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-fill-first', 'false');
-  });
-
-  it('lets the review card keep the fill when no row is due today or soon', () => {
-    renderStrip([
-      {
-        showId: 's3',
-        kind: 'info',
-        text: '2 pending entries',
-        href: '/x',
-        choice: 'review-entries',
-      },
-    ]);
-    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-fill-first', 'true');
   });
 });

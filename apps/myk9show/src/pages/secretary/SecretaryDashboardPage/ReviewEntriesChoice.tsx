@@ -34,15 +34,12 @@ export function ReviewEntriesChoice({
   showName,
   live,
   fallback,
-  fillFirst,
 }: {
   showId: string;
   showName: string;
   /** The dashboard's own list still has this item. A retained card whose item left it was never answered here is gone. */
   live: boolean;
   fallback: ReactNode;
-  /** False when a row above already holds the strip's one filled action. */
-  fillFirst: boolean;
 }) {
   // A card for a show in the background must not become the Entries page's remembered show.
   const data = useEntryManagementData(showId, { rememberShow: false });
@@ -136,7 +133,6 @@ export function ReviewEntriesChoice({
           offline={!online}
           busy={actions.isProcessing}
           onChoose={onChoose}
-          fillFirst={fillFirst}
         />
       ) : reviewedAll ? (
         <InlineChoiceCard
@@ -144,7 +140,6 @@ export function ReviewEntriesChoice({
           heading="All entries reviewed"
           detail={`${showName} · nothing left to review.`}
           choices={[{ id: 'open', label: 'Open entries', href: openHref }]}
-          fillFirst={fillFirst}
         />
       ) : live ? (
         fallback

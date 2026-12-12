@@ -20,8 +20,6 @@ const DOT_CLASS: Record<Tier, string> = {
   later: 'bg-muted-foreground/50',
 };
 
-const TIER_RANK: Record<Tier, number> = { today: 0, soon: 1, later: 2 };
-
 function tierOf(item: AttentionItem): Tier {
   return item.tier ?? (item.kind === 'urgent' ? 'soon' : 'later');
 }
@@ -102,14 +100,6 @@ export function AttentionNeededStrip({
       rows: items.filter(item => (tierOf(item) === 'today') === (group === 'today')),
     }))
     .filter(({ rows }) => rows.length > 0);
-  // One filled action in the whole strip: the first live row that names one.
-  // Chosen by urgency, not list order, so a refresh that reorders rows cannot move the fill. Only
-  // today and soon rows qualify; when none does, the review card keeps the fill (it is the work).
-  const mainKey = items
-    .filter(item => item.actionLabel && item.choice === undefined && tierOf(item) !== 'later')
-    .sort((a, b) => TIER_RANK[tierOf(a)] - TIER_RANK[tierOf(b)])[0];
-  const mainRowId = mainKey ? rowId(mainKey) : null;
-
   return (
     <div className="mx-5 mb-4 rounded-xl border border-border bg-card overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border">
@@ -142,7 +132,6 @@ export function AttentionNeededStrip({
             <div className="divide-y divide-border">
               {rows.map(item => {
                 const tier = tierOf(item);
-                const isMain = rowId(item) === mainRowId;
                 const row = (
                   <Link
                     key={rowId(item)}
@@ -163,16 +152,11 @@ export function AttentionNeededStrip({
                         <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
                       )}
                     </div>
-                    {item.actionLabel &&
-                      (isMain ? (
-                        <span className="shrink-0 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
-                          {item.actionLabel}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 text-xs text-muted-foreground underline">
-                          {item.actionLabel}
-                        </span>
-                      ))}
+                    {item.actionLabel && (
+                      <span className="shrink-0 text-xs text-muted-foreground underline">
+                        {item.actionLabel}
+                      </span>
+                    )}
                   </Link>
                 );
                 return item.choice === 'review-entries' ? (
@@ -184,7 +168,6 @@ export function AttentionNeededStrip({
                     showName={item.showName ?? 'this show'}
                     live={liveIds.has(item.showId + (item.choice ?? item.text))}
                     fallback={row}
-                    fillFirst={mainRowId === null}
                   />
                 ) : (
                   row

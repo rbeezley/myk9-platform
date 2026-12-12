@@ -124,7 +124,6 @@ describe('ReviewEntriesCard', () => {
           offline={options.offline ?? false}
           busy={options.busy ?? false}
           onChoose={onChoose}
-          fillFirst
         />
       </MemoryRouter>
     );

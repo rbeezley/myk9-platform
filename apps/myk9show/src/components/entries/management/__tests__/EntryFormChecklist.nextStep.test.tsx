@@ -9,6 +9,7 @@ import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryFormChecklist } from '../EntryFormChecklist';
+import { ClosedShowEntryProvider } from '../ClosedShowEntryContext';
 import type { FormChecklist } from '../formChecklist';
 
 const entry = (dogId: string, dogName: string): EntryManagementEntry => ({
@@ -39,14 +40,16 @@ const payment = {
 
 const isFilled = (button: HTMLElement) => button.className.includes('bg-primary');
 
-function renderChecklist(checklist: FormChecklist) {
+function renderChecklist(checklist: FormChecklist, isShowClosed = false) {
   render(
-    <EntryFormChecklist
-      checklist={checklist}
-      onBulkStatusChange={vi.fn()}
-      onOpenArmbandDialog={vi.fn()}
-      payment={payment}
-    />
+    <ClosedShowEntryProvider isShowClosed={isShowClosed}>
+      <EntryFormChecklist
+        checklist={checklist}
+        onBulkStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        payment={payment}
+      />
+    </ClosedShowEntryProvider>
   );
   return within(screen.getByRole('region', { name: 'To finish this form' }));
 }
@@ -83,5 +86,35 @@ describe('EntryFormChecklist next step', () => {
 
     expect(isFilled(list.getByRole('button', { name: 'Assign armband to Bean' }))).toBe(true);
     expect(isFilled(list.getByRole('button', { name: 'Assign armband to Rex' }))).toBe(false);
+  });
+
+  it('passes the highlight to the armband when a closed show disables Accept', () => {
+    const list = renderChecklist(
+      {
+        items: [
+          {
+            kind: 'review',
+            id: 'review',
+            title: '1 entry needs review',
+            detail: '',
+            entryIds: ['e1'],
+          },
+          {
+            kind: 'armband',
+            id: 'armband-1',
+            title: 'Bean needs an armband',
+            detail: '',
+            entry: entry('dog-1', 'Bean'),
+          },
+        ],
+        done: [],
+      },
+      true
+    );
+
+    const accept = list.getByRole('button', { name: 'Accept' });
+    expect(accept).toBeDisabled();
+    expect(isFilled(accept)).toBe(false);
+    expect(isFilled(list.getByRole('button', { name: 'Assign armband to Bean' }))).toBe(true);
   });
 });

@@ -82,6 +82,8 @@ export function EntryFormChecklist({
   const offersAction = (item: FormChecklistItem): boolean => {
     switch (item.kind) {
       case 'review':
+        // A closed show disables Accept; it must not hold the highlight.
+        return acceptBlock === null;
       case 'armband':
         return true;
       case 'payment':

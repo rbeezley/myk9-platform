@@ -42,7 +42,9 @@ INSERT INTO public.people (id, first_name, last_name, email) VALUES
   ('00000000-0000-0000-0000-000000295374', 'MYK9-2953', 'SecretaryY', 'myk9-2953-sec-y@example.test'),
   ('00000000-0000-0000-0000-000000295375', 'MYK9-2953', 'SiteAdmin', 'myk9-2953-admin2@example.test'),
   ('00000000-0000-0000-0000-000000295376', 'MYK9-2953', 'ManagedTarget', NULL),
-  ('00000000-0000-0000-0000-000000295377', 'MYK9-2953', 'Unmanaged', NULL);
+  ('00000000-0000-0000-0000-000000295377', 'MYK9-2953', 'Unmanaged', NULL),
+  -- Has a login but NO live entry and NO dog: only the login protects it from delete.
+  ('00000000-0000-0000-0000-000000295378', 'MYK9-2953', 'LoginOnly', 'myk9-2953-login-only@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -54,7 +56,8 @@ VALUES
   ('00000000-0000-0000-0000-000000295382', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-ex-b@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000000295383', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-sec-x@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000000295384', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-sec-y@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
-  ('00000000-0000-0000-0000-000000295385', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-admin2@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+  ('00000000-0000-0000-0000-000000295385', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-admin2@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000000295386', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk9-2953-login-only@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 
 UPDATE public.people
 SET auth_user_id = fixture.auth_id
@@ -63,7 +66,8 @@ FROM (VALUES
   ('00000000-0000-0000-0000-000000295372'::uuid, '00000000-0000-0000-0000-000000295382'::uuid),
   ('00000000-0000-0000-0000-000000295373'::uuid, '00000000-0000-0000-0000-000000295383'::uuid),
   ('00000000-0000-0000-0000-000000295374'::uuid, '00000000-0000-0000-0000-000000295384'::uuid),
-  ('00000000-0000-0000-0000-000000295375'::uuid, '00000000-0000-0000-0000-000000295385'::uuid)
+  ('00000000-0000-0000-0000-000000295375'::uuid, '00000000-0000-0000-0000-000000295385'::uuid),
+  ('00000000-0000-0000-0000-000000295378'::uuid, '00000000-0000-0000-0000-000000295386'::uuid)
 ) AS fixture(person_id, auth_id)
 WHERE public.people.id = fixture.person_id;
 
@@ -94,7 +98,11 @@ VALUES
    'confirmed', '2953-1', false, false, NULL),
   ('00000000-0000-0000-0000-000000295368', '00000000-0000-0000-0000-000000295366', '00000000-0000-0000-0000-000000295365',
    '00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295364', '00000000-0000-0000-0000-000000295376',
-   'confirmed', '2953-2', false, false, now());
+   'confirmed', '2953-2', false, false, now()),
+  -- The login-only person's entry is soft-deleted too, so it makes the person managed but protects nothing.
+  ('00000000-0000-0000-0000-000000295369', '00000000-0000-0000-0000-000000295366', '00000000-0000-0000-0000-000000295365',
+   '00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295364', '00000000-0000-0000-0000-000000295378',
+   'confirmed', '2953-3', false, false, now());
 
 -- Checkout order bought by exhibitor A.
 INSERT INTO public.stripe_customers (id, person_id, stripe_customer_id)
@@ -411,8 +419,17 @@ BEGIN
     RAISE EXCEPTION 'FAIL the site admin deleted a person not managed through the show';
   END IF;
 
+  -- Site admin may create a dog for a person, and read a buyer's order.
+  PERFORM public.create_show_managed_dog('00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295371', 'AdminRex2953', 'Beagle', NULL, NULL, NULL);
+  IF (SELECT count(*) FROM public.get_my_checkout_order('cs_test_myk9_2953')) IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'FAIL the site admin could not read the checkout order';
+  END IF;
+
   -- A live person with a login (exhibitor A) is managed through the show but is never deleted.
   PERFORM public.delete_show_managed_person('00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295371');
+
+  -- A person whose ONLY protection is the login (soft-deleted entry, no dogs) is never deleted either.
+  PERFORM public.delete_show_managed_person('00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295378');
 
   -- The managed target with only a soft-deleted entry is deleted, stamped with the admin.
   PERFORM public.delete_show_managed_person('00000000-0000-0000-0000-000000295363', '00000000-0000-0000-0000-000000295376');
@@ -428,12 +445,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.people WHERE email IN ('myk9-2953-new-a@example.test', 'myk9-2953-new-b@example.test', 'myk9-2953-new-y@example.test')) THEN
     RAISE EXCEPTION 'FAIL a refused create_show_managed_person still inserted a person';
   END IF;
-  IF (SELECT count(*) FROM public.dogs WHERE call_name IN ('Nope', '  ')) IS DISTINCT FROM 0 THEN
+  IF (SELECT count(*) FROM public.dogs WHERE owner_id = '00000000-0000-0000-0000-000000295371' AND call_name IN ('Nope', '  ')) IS DISTINCT FROM 0 THEN
     RAISE EXCEPTION 'FAIL a refused create_show_managed_dog still inserted a dog';
   END IF;
   -- Exactly the two permitted people and one dog were created.
   IF (SELECT count(*) FROM public.people WHERE email IN ('myk9-2953-made@example.test', 'myk9-2953-admin-made@example.test')) IS DISTINCT FROM 2
-     OR (SELECT count(*) FROM public.dogs WHERE call_name = 'Rex') IS DISTINCT FROM 1 THEN
+     OR (SELECT count(*) FROM public.dogs WHERE owner_id = '00000000-0000-0000-0000-000000295371' AND call_name = 'Rex') IS DISTINCT FROM 1
+     OR (SELECT count(*) FROM public.dogs WHERE owner_id = '00000000-0000-0000-0000-000000295371' AND call_name = 'AdminRex2953' AND breed = 'Beagle') IS DISTINCT FROM 1 THEN
     RAISE EXCEPTION 'FAIL the permitted creates did not persist exactly once';
   END IF;
   -- Delete: only the managed target went, stamped with the admin; everyone else is untouched.
@@ -442,7 +460,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL the managed target was not soft-deleted by the site admin';
   END IF;
   IF EXISTS (SELECT 1 FROM public.people WHERE id IN
-       ('00000000-0000-0000-0000-000000295371', '00000000-0000-0000-0000-000000295377', '00000000-0000-0000-0000-000000295373')
+       ('00000000-0000-0000-0000-000000295371', '00000000-0000-0000-0000-000000295377', '00000000-0000-0000-0000-000000295373', '00000000-0000-0000-0000-000000295378')
        AND deleted_at IS NOT NULL) THEN
     RAISE EXCEPTION 'FAIL a delete touched a person it must not (login, unmanaged or secretary)';
   END IF;

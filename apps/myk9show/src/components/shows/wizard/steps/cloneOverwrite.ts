@@ -5,6 +5,8 @@
  * straight away as before.
  */
 import type { WizardState } from '@/store/wizardStore';
+import { DEFAULT_PREMIUM_STYLE } from '@/types/premium-types';
+import { resolveBrowserTrialTimezone } from '@/features/registries';
 
 export interface CloneOverwriteItem {
   label: string;
@@ -16,6 +18,8 @@ interface DraftSlice {
   show?: Partial<WizardState['show']> | undefined;
   trials?: readonly unknown[] | undefined;
   suggestedShowName?: string | null | undefined;
+  /** The logged-in secretary the step assigns on its own; hers only if she changes it. */
+  autoSecretaryId?: string | null | undefined;
 }
 
 const money = (amount: unknown): string => `$${Number(amount).toFixed(2)}`;
@@ -25,7 +29,7 @@ const positive = (value: unknown): boolean => Number(value) > 0;
 
 /** The parts of the draft she entered by hand, in the order the form shows them. */
 export function listManualWork(draft: DraftSlice): CloneOverwriteItem[] {
-  const { show, trials, suggestedShowName } = draft;
+  const { show, trials, suggestedShowName, autoSecretaryId } = draft;
   if (!show) return [];
   const items: CloneOverwriteItem[] = [];
   // A name the app suggested is not hers until she changes it.
@@ -45,15 +49,30 @@ export function listManualWork(draft: DraftSlice): CloneOverwriteItem[] {
   if (positive(show.dayOfShowFee)) {
     items.push({ label: 'Day-of-show fee', value: money(show.dayOfShowFee) });
   }
+  if (show.organization && show.organization !== 'AKC') {
+    items.push({ label: 'Organization', value: show.organization });
+  }
+  if (show.startingArmbandNumber !== undefined && show.startingArmbandNumber !== 100) {
+    items.push({ label: 'Starting armband', value: String(show.startingArmbandNumber) });
+  }
+  if (positive(show.juniorHandlerFee)) {
+    items.push({ label: 'Junior handler fee', value: money(show.juniorHandlerFee) });
+  }
+  if (show.style !== undefined && show.style !== DEFAULT_PREMIUM_STYLE) {
+    items.push({ label: 'Premium list style' });
+  }
+  if (show.timezone && show.timezone !== resolveBrowserTrialTimezone()) {
+    items.push({ label: 'Time zone', value: show.timezone });
+  }
+  if (show.latitude != null || show.longitude != null) items.push({ label: 'Venue pin' });
+  if (show.onlineEntriesEnabled === false) items.push({ label: 'Online entries turned off' });
   if (show.acceptCheckPayments || show.acceptCashPayments) {
     items.push({ label: 'Check and cash settings' });
   }
   if (show.judgeIds?.length) items.push({ label: 'Judges' });
   const officials = show.officials;
-  if (
-    officials &&
-    [officials.secretary, officials.chairman, officials.steward].some(r => r?.length)
-  ) {
+  const secretary = (officials?.secretary ?? []).filter(id => id !== autoSecretaryId);
+  if (officials && [secretary, officials.chairman, officials.steward].some(r => r?.length)) {
     items.push({ label: 'Officials' });
   }
   if (trials?.length) {

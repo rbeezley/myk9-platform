@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useUserClubIds } from '@/hooks/useUserClubIds';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import type { Show } from '@/types/show-types';
 import { useCloneFromShow } from './useCloneFromShow';
 import { listManualWork } from './cloneOverwrite';
@@ -28,6 +29,7 @@ interface CloneFromShowComboboxProps {
 
 export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ clubId }) => {
   const { cloneHydration, show: draftShow, trials, suggestedShowName } = useWizardStore();
+  const { userWithRoles } = useAuthContext();
   const [open, setOpen] = useState(false);
   // A pick that would overwrite her entries waits here until she confirms.
   const [pendingSource, setPendingSource] = useState<Show | null>(null);
@@ -66,7 +68,12 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
     );
   }, [candidateShows, search]);
 
-  const manualWork = listManualWork({ show: draftShow, trials, suggestedShowName });
+  const manualWork = listManualWork({
+    show: draftShow,
+    trials,
+    suggestedShowName,
+    autoSecretaryId: userWithRoles?.databaseUserId,
+  });
 
   const handleSelect = (show: Show) => {
     setOpen(false);

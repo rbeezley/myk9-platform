@@ -33,4 +33,33 @@ describe('listManualWork', () => {
       )
     ).toEqual(['Show dates', '2 trials']);
   });
+
+  it('does not count the secretary the step assigned on its own', () => {
+    const officials = { secretary: ['me'], chairman: [], steward: [] };
+    expect(listManualWork({ show: { officials }, autoSecretaryId: 'me' })).toEqual([]);
+    expect(listManualWork({ show: { officials }, autoSecretaryId: 'someone-else' })).toEqual([
+      { label: 'Officials' },
+    ]);
+  });
+
+  it('lists settings that differ from the defaults, with the exact junior fee', () => {
+    expect(
+      listManualWork({
+        show: {
+          organization: 'UKC',
+          startingArmbandNumber: 300,
+          juniorHandlerFee: 12.5,
+          style: 'compact' as never,
+          latitude: 35.1,
+          longitude: -97.4,
+        },
+      })
+    ).toEqual([
+      { label: 'Organization', value: 'UKC' },
+      { label: 'Starting armband', value: '300' },
+      { label: 'Junior handler fee', value: '$12.50' },
+      { label: 'Premium list style' },
+      { label: 'Venue pin' },
+    ]);
+  });
 });

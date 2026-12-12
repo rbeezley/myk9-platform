@@ -28,7 +28,7 @@ import { CLOSEOUT_SCREENS, WAITLIST_SCREENS } from '../../e2e-helpers/guideWaitl
  * (`restoreFullClass`, `markShowCompleted`'s undo). Nothing is paid, declined, closed or reopened:
  * every confirm dialog is opened and left with Escape.
  */
-type Capture = (screen: string, scope?: string) => Promise<string[]>;
+type Capture = (screen: string, scope?: string, settleFirst?: boolean) => Promise<string[]>;
 const POPUP = '[role="dialog"], [role="alertdialog"]';
 
 function expectShown(
@@ -50,8 +50,8 @@ export async function walkWaitlistScreens(
   capture: Capture
 ): Promise<string[]> {
   const missed: string[] = [];
-  const seen = async (name: string, scope?: string) =>
-    expectShown(missed, WAITLIST_SCREENS, name, await capture(name, scope));
+  const seen = async (name: string, scope?: string, settleFirst = true) =>
+    expectShown(missed, WAITLIST_SCREENS, name, await capture(name, scope, settleFirst));
 
   await exhibitor.goto(`/shows/${SHOW_ID}/register`);
   await exhibitor.getByRole('checkbox', { name: /^Select Willow$/ }).click();
@@ -71,7 +71,7 @@ export async function walkWaitlistScreens(
     .getByText('Added to your entry', { exact: true })
     .first()
     .waitFor({ timeout: 10_000 });
-  await seen('exhibitor: register, class selected', '[data-sonner-toast]');
+  await seen('exhibitor: register, class selected', '[data-sonner-toast]', false);
   await exhibitor.getByRole('button', { name: /^Next$/ }).click();
   await expect(exhibitor.getByRole('heading', { name: 'Payment Information' })).toBeVisible({
     timeout: 15_000,

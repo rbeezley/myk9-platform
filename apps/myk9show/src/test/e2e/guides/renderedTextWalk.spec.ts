@@ -60,8 +60,9 @@ test.setTimeout(480_000);
 test.describe.configure({ mode: 'serial' });
 
 function recorder(page: Page, role: string) {
-  return async (screen: string, scope?: string): Promise<string[]> => {
-    await settle(page);
+  // `settleFirst: false` reads at once, for a transient element (a toast) that settling would outlast.
+  return async (screen: string, scope?: string, settleFirst = true): Promise<string[]> => {
+    if (settleFirst) await settle(page);
     const lines = await readScreenLines(page, scope);
     record = upsertScreen(record, { screen, role, lines });
     return lines;

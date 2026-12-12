@@ -271,13 +271,19 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   // inferred from the workflow phase. `posted` = released and past any correction; `uncertain` =
   // the release could not be read, or a correction is under way, so nothing may be claimed.
   const live = phased.filter(cls => cls.phase !== 'cancelled' && cls.phase !== 'no-dogs');
+  // A class counts as posted only when it holds a release time AND sits in a phase that follows
+  // release. A reopened class keeps its release time but is back in the ring: uncertain.
+  const POSTED_PHASES: readonly ResultsClassPhase[] = ['released', 'needs-initials', 'done'];
+  const isPosted = (cls: WhatIsLeftClass) =>
+    Boolean(cls.releasedAt) && POSTED_PHASES.includes(cls.phase as ResultsClassPhase);
   const isUncertain = (cls: WhatIsLeftClass) =>
     cls.releasedAt === undefined ||
     cls.phase === 'release-unknown' ||
+    (Boolean(cls.releasedAt) && !isPosted(cls)) ||
     cls.phase === 'needs-checking' ||
     cls.phase === 'needs-coin-flip';
   const uncertainCount = live.filter(isUncertain).length;
-  const postedCount = live.filter(cls => !isUncertain(cls) && Boolean(cls.releasedAt)).length;
+  const postedCount = live.filter(cls => !isUncertain(cls) && isPosted(cls)).length;
   const printStatus: 'none-posted' | 'unknown' | undefined =
     toPrint.length > 0
       ? undefined

@@ -220,6 +220,13 @@ describe('ResultsFinishRow', () => {
     }
   );
 
+  it('a reopened class that kept its release time is uncertain, not a print tick', () => {
+    const list = renderList([row('a', 'in-ring', { releasedAt: RELEASED })], [trialFor('AKC')]);
+
+    expect(list.getByText('Print status not known yet')).toBeInTheDocument();
+    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
+  });
+
   it('a posted class does not hide an uncertain one: still no print tick', () => {
     const list = renderList([row('a', 'done'), row('b', 'needs-checking')], [trialFor('AKC')]);
 

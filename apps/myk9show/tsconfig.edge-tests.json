@@ -14,7 +14,10 @@
       // supabase-js from esm.sh by URL rather than with `npm:`.
       "https://esm.sh/@supabase/supabase-js@2": [
         "node_modules/@supabase/supabase-js/dist/index.d.mts"
-      ]
+      ],
+      // generate-trial-packet's index.ts is now imported by its entrypoint test
+      // (MYK9-2954); map pdf-lib to the installed package (jspdf is declared in types/edge-runtime.d.ts).
+      "npm:pdf-lib@1.17.1": ["node_modules/pdf-lib/cjs/index.d.ts"]
     }
   },
   "include": [

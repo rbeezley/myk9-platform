@@ -20,3 +20,15 @@ declare const Deno: {
   };
   serve(handler: (req: Request) => Response | Promise<Response>): unknown;
 };
+
+// calendar-feed/index.ts serves with the Deno std `serve` imported by URL; its
+// entrypoint test (MYK9-2954) imports that module, so tsc needs the one member.
+declare module 'https://deno.land/std@0.168.0/http/server.ts' {
+  export function serve(handler: (req: Request) => Response | Promise<Response>): void;
+}
+
+// jspdf's declaration file is global-style, so tsc cannot map the `npm:` specifier
+// to it as a path. Re-export the installed package under the Deno specifier.
+declare module 'npm:jspdf@4.2.1' {
+  export { jsPDF } from 'jspdf';
+}

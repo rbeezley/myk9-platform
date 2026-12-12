@@ -86,7 +86,6 @@ describe('scrubDeep', () => {
     expect(out).toMatchObject({ status: 404, method: 'GET', errorId: 'error-1', requestUrl: '/x' });
   });
 
-<<<<<<< HEAD
   it('scrubs a bare path with a query under any key, keeps plain text (MYK9-2949)', () => {
     const out = scrubDeep({
       target: '/auth/callback?token_hash=SECRET&type=recovery',
@@ -102,8 +101,6 @@ describe('scrubDeep', () => {
     });
   });
 
-=======
->>>>>>> origin/main
   it('survives cycles', () => {
     const a: Record<string, unknown> = { url: '/p?x=SECRET' };
     a.self = a;

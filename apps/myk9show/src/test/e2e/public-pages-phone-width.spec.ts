@@ -223,26 +223,60 @@ async function expectPosterClosingHeadingFits(page: Page) {
  * 327px column and lost its right edge while page width and Entry details still passed. A range
  * over the heading's contents includes letters that spill out of its box.
  */
-async function expectHeroTitleFits(page: Page) {
+async function expectHeroTitleFits(page: Page, firstWord: string) {
   const title = page.locator('[data-monogram] h1.mg-hero__title');
   await expect(title, 'the Monogram hero title must render').toHaveCount(1);
-  const fit = await title.evaluate(h => {
+  // Measure in the real display face, not the fallback serif it swaps from.
+  await page
+    .waitForFunction(
+      () =>
+        !document.querySelector('#monogram-google-fonts') ||
+        document.fonts.check('40px "Bodoni Moda"'),
+      undefined,
+      { timeout: 15_000 }
+    )
+    .catch(() => undefined);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.waitForTimeout(500);
+  const fit = await title.evaluate((h, word) => {
+    const hero = h.closest('.mg-hero')!.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(h);
     const text = range.getBoundingClientRect();
     const box = h.getBoundingClientRect();
+    // The first word is measured on its own: it must stay on one line, not split mid-word.
+    const node = h.firstChild as Text;
+    const wordRange = document.createRange();
+    wordRange.setStart(node, 0);
+    wordRange.setEnd(node, word.length);
     return {
+      fontSize: parseFloat(getComputedStyle(h).fontSize),
       scrollWidth: h.scrollWidth,
       clientWidth: h.clientWidth,
       textLeft: text.left,
       textRight: text.right,
       boxLeft: box.left,
       boxRight: box.right,
+      heroLeft: hero.left,
+      heroRight: hero.right,
+      wordLines: new Set([...wordRange.getClientRects()].map(r => Math.round(r.top))).size,
     };
-  });
+  }, firstWord);
+  expect(fit.fontSize, 'title scales below the 88px desktop size on a phone').toBeLessThan(88);
   expect(fit.scrollWidth, 'title text fits its own box').toBeLessThanOrEqual(fit.clientWidth);
   expect(fit.textLeft, 'title starts inside its box').toBeGreaterThanOrEqual(fit.boxLeft - 0.5);
   expect(fit.textRight, 'title ends inside its box').toBeLessThanOrEqual(fit.boxRight + 0.5);
+  expect(fit.textLeft, 'title starts inside the clipping hero').toBeGreaterThanOrEqual(
+    fit.heroLeft - 0.5
+  );
+  expect(fit.textRight, 'title ends inside the clipping hero').toBeLessThanOrEqual(
+    fit.heroRight + 0.5
+  );
+  if (firstWord && !firstWord.startsWith('Supercali')) {
+    expect(fit.wordLines, `"${firstWord}" stays on one line`).toBe(1);
+  }
 }
 
 for (const title of ["Hunter's Ridge Trial", 'Supercalifragilisticexpialidocious Scent Work']) {
@@ -256,7 +290,7 @@ for (const title of ["Hunter's Ridge Trial", 'Supercalifragilisticexpialidocious
     await expect(page.locator('[data-monogram] h1.mg-hero__title')).toContainText(title, {
       timeout: 200_000,
     });
-    await expectHeroTitleFits(page);
+    await expectHeroTitleFits(page, title.split(' ')[0]);
     await expectNoHorizontalOverflow(page, 'monogram hero title');
   });
 }
@@ -291,7 +325,7 @@ for (const style of STYLES) {
     const { clipped } = await clippedEntryDetailValues(page, style);
     expect(clipped, 'every Entry details value is fully readable').toEqual([]);
     if (style === 'poster') await expectPosterClosingHeadingFits(page);
-    if (style === 'monogram') await expectHeroTitleFits(page);
+    if (style === 'monogram') await expectHeroTitleFits(page, '');
     await expectNoHorizontalOverflow(page, `${style} show page`);
   });
 }

@@ -16,11 +16,16 @@ export function SortableClassEntryRow({
   id,
   label,
   disabled,
+  className,
+  gripCellClassName,
   children,
 }: {
   id: string;
   label: string;
   disabled: boolean;
+  /** The row's own layout classes, so the phone layout lives with the table (MYK9-2980). */
+  className?: string;
+  gripCellClassName?: string;
   children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -35,8 +40,14 @@ export function SortableClassEntryRow({
     opacity: isDragging ? 0.6 : 1,
   };
   return (
-    <TableRow ref={setNodeRef} style={style} data-testid="class-entry-row">
-      <TableCell className="w-11 px-0 py-0.5">
+    <TableRow
+      ref={setNodeRef}
+      style={style}
+      role="row"
+      data-testid="class-entry-row"
+      className={className}
+    >
+      <TableCell role="cell" className={cn('w-11 px-0 py-0.5', gripCellClassName)}>
         <button
           type="button"
           {...attributes}

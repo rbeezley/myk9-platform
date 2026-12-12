@@ -293,3 +293,34 @@ for (const viewport of [
     await expect(page.getByText('Expected start', { exact: true })).toHaveCount(0);
   });
 }
+
+// MYK9-2980: on a phone each row is two lines, so the entries table never scrolls sideways and a
+// row's check-in, run status and menu are reachable without swiping.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+]) {
+  test(`${viewport.width}x${viewport.height}: the entries table does not scroll sideways (MYK9-2980)`, async ({
+    page,
+  }) => {
+    await openClass(page, viewport);
+    const area = page.getByRole('region', { name: 'Entries in run order' });
+    await expect(area).toBeVisible();
+    const width = await area.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(width.scroll).toBeLessThanOrEqual(width.client);
+
+    // The first row's parts all sit inside the screen, with no sideways swipe.
+    const row = page.getByTestId('class-entry-row').first();
+    await row.scrollIntoViewIfNeeded();
+    const parts = [
+      row.getByRole('button', { name: /^Change check-in for|^Check-in for/ }),
+      row.getByRole('button', { name: /^Actions for/ }),
+    ];
+    for (const part of parts) {
+      const box = await part.boundingBox();
+      expect(box, 'the part has a box').not.toBeNull();
+      expect((box?.x ?? -1) >= 0).toBe(true);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+    }
+  });
+}

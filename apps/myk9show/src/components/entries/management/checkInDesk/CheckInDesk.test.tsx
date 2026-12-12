@@ -293,10 +293,12 @@ describe('CheckInDesk', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Change status for Poppy, Interior Novice A: Not checked in',
+        name: 'Change status for Poppy, Interior Novice A · Trial 1 · 10:30 AM: Not checked in',
       })
     );
     const dialog = await screen.findByRole('dialog');
+    // MYK9-2959: the picker names the same trial and time the row shows.
+    expect(dialog).toHaveTextContent('Alice Martin · Interior Novice A · Trial 1 · 10:30 AM');
     // Every staff check-in status (MYK9-1749); In Ring and Completed stay with the judge.
     const choices = within(dialog)
       .getAllByRole('button')
@@ -319,7 +321,7 @@ describe('CheckInDesk', () => {
     );
     expect(
       await screen.findByRole('button', {
-        name: 'Change status for Poppy, Interior Novice A: Conflict',
+        name: 'Change status for Poppy, Interior Novice A · Trial 1 · 10:30 AM: Conflict',
       })
     ).toBeInTheDocument();
 
@@ -335,7 +337,7 @@ describe('CheckInDesk', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Change status for Poppy, Container Novice A: Checked-in',
+        name: 'Change status for Poppy, Container Novice A · Trial 1 · 9:00 AM: Checked-in',
       })
     );
     const dialog = await screen.findByRole('dialog');

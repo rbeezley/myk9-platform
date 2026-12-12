@@ -105,7 +105,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', a_id, 'role', 'authenticated')::text, true);
 
   v_token := public.issue_calendar_feed_token(v_show);
-  IF v_token !~ '^[0-9a-f]{64}$' THEN
+  IF v_token IS NULL OR v_token !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'FAIL issued token is not 64 hex chars: %', v_token;
   END IF;
 
@@ -116,7 +116,7 @@ BEGIN
 
   -- Rotation replaces the secret.
   v_rotated := public.issue_calendar_feed_token(v_show);
-  IF v_rotated = v_token THEN
+  IF v_rotated IS NULL OR v_rotated !~ '^[0-9a-f]{64}$' OR v_rotated IS NOT DISTINCT FROM v_token THEN
     RAISE EXCEPTION 'FAIL rotation returned the same token';
   END IF;
   IF (SELECT token FROM public.calendar_feed_tokens WHERE show_id = v_show) IS DISTINCT FROM v_rotated THEN
@@ -190,14 +190,14 @@ BEGIN
 
   -- Revoking "my" token for the show touches nothing: B holds none.
   v_revoked := public.revoke_calendar_feed_token(v_show);
-  IF v_revoked THEN
+  IF v_revoked IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'FAIL exhibitor B revoked a token they do not own';
   END IF;
 
   -- B's own issue and rotation leave A's token alone.
   v_b_first := public.issue_calendar_feed_token(v_show);
   v_b_rotated := public.issue_calendar_feed_token(v_show);
-  IF v_b_first = v_b_rotated THEN
+  IF v_b_first IS NULL OR v_b_rotated IS NULL OR v_b_first IS NOT DISTINCT FROM v_b_rotated THEN
     RAISE EXCEPTION 'FAIL exhibitor B rotation returned the same token';
   END IF;
   SELECT count(*) INTO v_rows FROM public.calendar_feed_tokens;
@@ -207,7 +207,8 @@ BEGIN
   IF (SELECT token FROM public.calendar_feed_tokens) IS DISTINCT FROM v_b_rotated THEN
     RAISE EXCEPTION 'FAIL exhibitor B stored token is not their rotated secret';
   END IF;
-  IF v_b_rotated = current_setting('myk9.a_token') OR v_b_first = current_setting('myk9.a_token') THEN
+  PERFORM set_config('myk9.b_token', v_b_rotated, true);
+  IF v_b_rotated IS NOT DISTINCT FROM current_setting('myk9.a_token') OR v_b_first IS NOT DISTINCT FROM current_setting('myk9.a_token') THEN
     RAISE EXCEPTION 'FAIL exhibitor B was issued exhibitor A''s token';
   END IF;
 END $$;
@@ -256,10 +257,10 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', a_id, 'role', 'authenticated')::text, true);
 
   v_revoked := public.revoke_calendar_feed_token(v_show);
-  IF NOT v_revoked THEN
+  IF v_revoked IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'FAIL exhibitor A could not revoke their own token';
   END IF;
-  IF public.revoke_calendar_feed_token(v_show) THEN
+  IF public.revoke_calendar_feed_token(v_show) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'FAIL second revoke should report nothing was live';
   END IF;
 END $$;
@@ -300,10 +301,19 @@ RESET ROLE;
 
 DO $$
 BEGIN
-  IF (SELECT revoked_at FROM public.calendar_feed_tokens WHERE user_id = '00000000-0000-0000-0000-000000295311') IS NULL THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.calendar_feed_tokens
+    WHERE user_id = '00000000-0000-0000-0000-000000295311' AND revoked_at IS NOT NULL
+  ) THEN
     RAISE EXCEPTION 'FAIL exhibitor A revocation did not persist';
   END IF;
-  IF (SELECT revoked_at FROM public.calendar_feed_tokens WHERE user_id = '00000000-0000-0000-0000-000000295312') IS NOT NULL THEN
+  -- B's row must still exist, carry the token B was issued, and stay live.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.calendar_feed_tokens
+    WHERE user_id = '00000000-0000-0000-0000-000000295312'
+      AND token = current_setting('myk9.b_token')
+      AND revoked_at IS NULL
+  ) THEN
     RAISE EXCEPTION 'FAIL exhibitor A revocation leaked onto exhibitor B';
   END IF;
 END $$;

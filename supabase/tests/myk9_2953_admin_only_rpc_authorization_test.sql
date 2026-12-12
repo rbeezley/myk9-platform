@@ -305,12 +305,12 @@ BEGIN
   END IF;
   -- An alert someone else already resolved keeps its original metadata.
   v_again := public.resolve_operator_alert('00000000-0000-0000-0000-000000295352');
-  IF v_again.resolved_at <> timestamptz '2020-01-02 03:04:05+00'
+  IF v_again.resolved_at IS DISTINCT FROM timestamptz '2020-01-02 03:04:05+00'
      OR v_again.resolved_by IS DISTINCT FROM '00000000-0000-0000-0000-000000295341'::uuid THEN
     RAISE EXCEPTION 'FAIL resolving an already-resolved alert overwrote it: %', v_again;
   END IF;
   SELECT * INTO v_again FROM public.operator_alerts WHERE id = '00000000-0000-0000-0000-000000295352';
-  IF v_again.resolved_at <> timestamptz '2020-01-02 03:04:05+00'
+  IF v_again.resolved_at IS DISTINCT FROM timestamptz '2020-01-02 03:04:05+00'
      OR v_again.resolved_by IS DISTINCT FROM '00000000-0000-0000-0000-000000295341'::uuid THEN
     RAISE EXCEPTION 'FAIL already-resolved alert was overwritten in the table: %', v_again;
   END IF;

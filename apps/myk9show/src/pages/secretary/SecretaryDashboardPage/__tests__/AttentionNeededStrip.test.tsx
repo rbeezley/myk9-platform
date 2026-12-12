@@ -146,14 +146,14 @@ describe('AttentionNeededStrip', () => {
     const controlledContent = document.getElementById(controlledId!);
     expect(controlledContent).toHaveAttribute('hidden');
     expect(controlledContent).toHaveClass('hidden');
-    expect(controlledContent).not.toHaveClass('flex');
+    expect(controlledContent).not.toHaveClass('block');
     expect(screen.queryByRole('link', { name: /item 1/i })).not.toBeInTheDocument();
 
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(controlledContent).not.toHaveAttribute('hidden');
-    expect(controlledContent).toHaveClass('flex');
+    expect(controlledContent).toHaveClass('block');
     expect(controlledContent).not.toHaveClass('hidden');
     expect(screen.getAllByRole('link')).toHaveLength(4);
 
@@ -271,5 +271,48 @@ describe('AttentionNeededStrip', () => {
     // The retained card is not outstanding work, so the header does not count it.
     expect(screen.getByText(/^0 items need attention/)).toBeInTheDocument();
     expect(screen.getByTestId('review-choice')).toHaveAttribute('data-live', 'false');
+  });
+
+  it('separates today from coming up by more than color, with one filled action (MYK9-2971)', () => {
+    const { container } = renderStrip([
+      {
+        showId: 's1',
+        showName: 'Topeka',
+        kind: 'urgent',
+        tier: 'today',
+        actionLabel: 'Open Show Desk',
+        text: 'Happening today',
+        href: '/shows/s1',
+      },
+      {
+        showId: 's2',
+        showName: 'Lawrence',
+        kind: 'urgent',
+        tier: 'soon',
+        actionLabel: 'Review dates',
+        text: 'Entries close in 5 days',
+        href: '/shows/s2',
+      },
+      {
+        showId: 's3',
+        showName: 'Wichita',
+        kind: 'info',
+        tier: 'later',
+        actionLabel: 'Review dates',
+        text: 'Entries close in 12 days',
+        href: '/shows/s3',
+      },
+    ]);
+    expect(screen.getByText('Today')).toBeInTheDocument();
+    expect(screen.getByText('Coming up')).toBeInTheDocument();
+    // Weight differs: soon is semibold, later is muted regular.
+    expect(screen.getByText('Entries close in 5 days')).toHaveClass('font-semibold');
+    expect(screen.getByText('Entries close in 12 days')).not.toHaveClass('font-semibold');
+    // Exactly one filled action, on the most urgent row.
+    const filled = container.querySelectorAll('.bg-primary');
+    expect(filled).toHaveLength(1);
+    expect(filled[0]).toHaveTextContent('Open Show Desk');
+    // Nothing in the strip is blocked, so nothing is red.
+    expect(container.querySelector('[class*="destructive"]')).toBeNull();
   });
 });

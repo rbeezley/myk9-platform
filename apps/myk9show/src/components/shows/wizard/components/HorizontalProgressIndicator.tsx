@@ -89,7 +89,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
         <ol
           data-testid="wizard-step-list"
           data-sticky-pin=""
-          className="-mb-2.5 -mt-3 grid gap-1 sm:mb-0"
+          className="-mb-2.5 -mt-3 grid gap-1 sm:mb-0 sm:mt-1"
           style={columns}
         >
           {steps.map(step => {

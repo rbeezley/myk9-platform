@@ -71,6 +71,15 @@ VALUES
 INSERT INTO public.operator_alerts (id, source, severity, title)
 VALUES ('00000000-0000-0000-0000-000000295351', 'myk9-2953-test', 'warn', 'MYK9-2953 alert');
 
+-- Already resolved by someone else at a fixed past time: a repeat resolve must
+-- not overwrite it (now() is constant inside this transaction, so the same-admin
+-- double call cannot tell a lost "resolved_at IS NULL" guard from a no-op).
+INSERT INTO public.operator_alerts (id, source, severity, title, resolved_at, resolved_by)
+VALUES (
+  '00000000-0000-0000-0000-000000295352', 'myk9-2953-test', 'info', 'MYK9-2953 pre-resolved alert',
+  timestamptz '2020-01-02 03:04:05+00', '00000000-0000-0000-0000-000000295341'
+);
+
 -- ---------------------------------------------------------------------------
 -- anon: no EXECUTE on any of them, no table read.
 -- ---------------------------------------------------------------------------
@@ -262,6 +271,21 @@ BEGIN
     END IF;
   END;
 
+  -- Direct writes stay closed even for the site admin: the RPC is the only path.
+  v_denied := false;
+  BEGIN
+    UPDATE public.operator_alerts SET title = 'tampered'
+    WHERE id = '00000000-0000-0000-0000-000000295351';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_denied := v_rows = 0;
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'FAIL site admin could UPDATE operator_alerts directly'; END IF;
+  IF (SELECT title FROM public.operator_alerts WHERE id = '00000000-0000-0000-0000-000000295351') <> 'MYK9-2953 alert' THEN
+    RAISE EXCEPTION 'FAIL direct operator_alerts update changed the row';
+  END IF;
+
   v_resolved := public.resolve_operator_alert('00000000-0000-0000-0000-000000295351');
   IF v_resolved.resolved_at IS NULL OR v_resolved.resolved_by IS DISTINCT FROM admin_id THEN
     RAISE EXCEPTION 'FAIL resolve did not stamp resolved_at/resolved_by: %', v_resolved;
@@ -279,6 +303,18 @@ BEGIN
      OR v_again.resolved_by IS DISTINCT FROM admin_id THEN
     RAISE EXCEPTION 'FAIL resolution was not persisted unchanged: % vs %', v_again, v_resolved;
   END IF;
+  -- An alert someone else already resolved keeps its original metadata.
+  v_again := public.resolve_operator_alert('00000000-0000-0000-0000-000000295352');
+  IF v_again.resolved_at <> timestamptz '2020-01-02 03:04:05+00'
+     OR v_again.resolved_by IS DISTINCT FROM '00000000-0000-0000-0000-000000295341'::uuid THEN
+    RAISE EXCEPTION 'FAIL resolving an already-resolved alert overwrote it: %', v_again;
+  END IF;
+  SELECT * INTO v_again FROM public.operator_alerts WHERE id = '00000000-0000-0000-0000-000000295352';
+  IF v_again.resolved_at <> timestamptz '2020-01-02 03:04:05+00'
+     OR v_again.resolved_by IS DISTINCT FROM '00000000-0000-0000-0000-000000295341'::uuid THEN
+    RAISE EXCEPTION 'FAIL already-resolved alert was overwritten in the table: %', v_again;
+  END IF;
+
   v_denied := false;
   BEGIN
     PERFORM public.resolve_operator_alert('00000000-0000-0000-0000-0000002953ff');

@@ -198,11 +198,7 @@ const EntryManagementPage: React.FC = () => {
   const { count: moveUpRequestsCount, refetch: refetchMoveUpRequestsCount } =
     useMoveUpRequestsCount(selectedShowId || null);
   // MYK9-1162: derived from the loaded entries, so the count and the pane agree.
-  const registrationNeeded = useRegistrationNeededEntries(selectedShowId, entries, {
-    // A failed entries read still needs the roster read to settle, or the pane never reaches
-    // its "could not load" state.
-    rosterEnabled: canValidateFocus || Boolean(loadError),
-  });
+  const registrationNeeded = useRegistrationNeededEntries(selectedShowId, entries);
   // MYK9-2591: the entry form checklist's "Add number" opens the same Add registration panel the
   // Registration number needed list does; a dog that is not loaded gets a link to that list.
   const registrationNumber = useRegistrationNumberLauncher();
@@ -212,7 +208,7 @@ const EntryManagementPage: React.FC = () => {
     requestNumber: registrationNumber.requestNumber,
   });
   // MYK9-2648: the checklist's "no date of birth" warning opens the dog's own Edit panel.
-  const birthDate = useDogBirthDateDoor({ rosterEnabled: canValidateFocus });
+  const birthDate = useDogBirthDateDoor();
   // Pull / Withdraw on a held entry is the registration's own entry form (one concern,
   // one page): focus it in the All view rather than re-implement those actions here.
   const openEntryForm = (entry: EntryManagementEntry) => {

@@ -6,9 +6,19 @@ interface ArmbandBadgeProps {
   className?: string;
   /** Adds a visually hidden "Armband" label for places where the bare number would be unclear. */
   srLabel?: boolean;
+  /**
+   * A bold ink number with no filled tile, for a dense table where every row has one (Show Desk
+   * entries, MYK9-2968). The filled tile stays the default everywhere else.
+   */
+  plain?: boolean;
 }
 
-export function ArmbandBadge({ armband, className, srLabel = false }: ArmbandBadgeProps) {
+export function ArmbandBadge({
+  armband,
+  className,
+  srLabel = false,
+  plain = false,
+}: ArmbandBadgeProps) {
   const display = formatArmbandDisplay(armband);
 
   if (display === UNASSIGNED_ARMBAND_DISPLAY) {
@@ -27,6 +37,7 @@ export function ArmbandBadge({ armband, className, srLabel = false }: ArmbandBad
         // Callers resize with height-only classes (`h-8 min-w-8`); a `size-*`
         // or `w-*` override reintroduces the clipping and is caught by test.
         'inline-flex items-center justify-center h-9 min-w-9 px-1.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tabular-nums',
+        plain && 'bg-transparent text-foreground',
         className
       )}
     >

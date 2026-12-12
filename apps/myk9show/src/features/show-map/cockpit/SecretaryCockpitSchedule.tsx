@@ -30,7 +30,6 @@ export function SecretaryCockpitSchedule({
   inlineFocusedContent,
   split = false,
   panelLifted = false,
-  aboveHeading,
   entryBreakdownByClassId,
   renderTrialActions,
   onTrialOpenChange,
@@ -52,8 +51,6 @@ export function SecretaryCockpitSchedule({
   split?: boolean;
   /** The focused panel starts beside this heading (MYK9-1989), so the heading takes the rail column only. */
   panelLifted?: boolean;
-  /** The Needs attention strip, when the lifted panel leaves it the rail to sit in (MYK9-1989). */
-  aboveHeading?: ReactNode;
   /** Entered/pending per class (MYK9-943); absent until entries are read. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   renderTrialActions?: ((trialId: string, label: string) => ReactNode) | undefined;
@@ -83,12 +80,11 @@ export function SecretaryCockpitSchedule({
       <section
         // Split, the heading and its Filter row span both columns, so the chips fit beside the button.
         className={cn(
-          'space-y-3',
+          'space-y-2',
           split && (panelLifted ? 'col-start-1 row-start-1' : 'col-span-2 col-start-1 row-start-1')
         )}
         aria-labelledby="cockpit-schedule-title"
       >
-        {aboveHeading}
         {selecting ? (
           <ScheduleSelectHeader
             selection={selecting}
@@ -98,12 +94,14 @@ export function SecretaryCockpitSchedule({
             }
           />
         ) : (
-          <div className="flex flex-wrap items-start justify-between gap-2">
+          // One compact row (MYK9-2968): the list's name with its Filter beside it; the entries
+          // keep the window. The heading stays a heading for screen readers and the load probes.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div>
-              <h2 id="cockpit-schedule-title" className="text-2xl font-semibold tracking-tight">
+              <h2 id="cockpit-schedule-title" className="text-base font-semibold">
                 {model.day.isToday ? "Today's schedule" : 'Show schedule'}
               </h2>
-              {narrowed && onShowAll ? (
+              {narrowed && onShowAll && (
                 <ListResultLine
                   shown={shownCount}
                   total={sourceClasses.length}
@@ -111,10 +109,6 @@ export function SecretaryCockpitSchedule({
                   filtered
                   onShowAll={onShowAll}
                 />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Pick a class to see its checklist. Filters apply to this schedule only.
-                </p>
               )}
             </div>
             {model.trialGroups.some(group => group.nowMarkerIndex !== null) && (
@@ -132,9 +126,10 @@ export function SecretaryCockpitSchedule({
                 Jump to now
               </Button>
             )}
+            {filterBar}
           </div>
         )}
-        {filterBar}
+        {selecting && filterBar}
       </section>
 
       <section

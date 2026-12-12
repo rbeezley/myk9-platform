@@ -13,6 +13,7 @@ import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
 import { mapClassEntryStatus } from '@/utils/entryManagementUtils';
 
 import { useCheckInDismissalStore } from './checkInDismissalStore';
+import { waitingForCheckIn } from './CheckInFoldButton';
 import type { ClassCheckIn } from './useClassCheckIn';
 
 const NAMES_SHOWN = 5;
@@ -62,11 +63,14 @@ export function ClassCheckInChoice({
   classId,
   checkInDeskHref,
   checkIn,
+  folded = false,
 }: {
   entries: readonly SecretaryCockpitClassEntry[];
   classId: string;
   checkInDeskHref?: string | undefined;
   checkIn: ClassCheckIn;
+  /** Asked from the class header's button instead; a result or failure still shows here. */
+  folded?: boolean;
 }) {
   const dismissed = useCheckInDismissalStore(state => state.dismissed);
   const dismiss = useCheckInDismissalStore(state => state.dismiss);
@@ -84,9 +88,9 @@ export function ClassCheckInChoice({
   }
   if (stored && stored.classId !== classId) setStored(null);
 
-  const waiting = entries.filter(entry => entry.notCheckedIn && entry.deskEditable);
+  const waiting = waitingForCheckIn(entries);
   const locked = entries.filter(entry => entry.notCheckedIn && !entry.deskEditable).length;
-  const showQuestion = waiting.length > 0 && !dismissed.has(classId);
+  const showQuestion = waiting.length > 0 && !dismissed.has(classId) && !folded;
   const here = stored && stored.classId === classId ? stored : null;
 
   async function write(entryIds: readonly string[], noticeFor: (count: number) => string) {
@@ -206,6 +210,7 @@ export function ClassCheckInChoice({
       {failure}
       {result}
       <InlineChoiceCard
+        quiet
         testId="class-check-in-choice"
         heading={heading}
         detail={detail}

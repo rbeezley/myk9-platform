@@ -25,6 +25,7 @@ export function InlineChoiceCard({
   dismissLabel = 'Not now',
   children,
   testId,
+  quiet = false,
 }: {
   heading: ReactNode;
   detail?: ReactNode;
@@ -35,15 +36,21 @@ export function InlineChoiceCard({
   /** Under the choices: the caller's own content, such as a list to tick from. */
   children?: ReactNode;
   testId?: string;
+  /** A tinted block with a smaller heading instead of the outlined card, inside Show Desk. */
+  quiet?: boolean;
 }) {
   return (
     <section
       aria-label="Needs attention"
       data-testid={testId}
-      className="mb-3 space-y-3 rounded-xl border-2 border-primary/60 bg-primary/5 p-4"
+      className={cn(
+        quiet
+          ? 'space-y-2 rounded-lg bg-muted/40 px-4 py-3'
+          : 'mb-3 space-y-3 rounded-xl border-2 border-primary/60 bg-primary/5 p-4'
+      )}
     >
       <div>
-        <p className="text-base font-semibold">{heading}</p>
+        <p className={cn('font-semibold', quiet ? 'text-sm' : 'text-base')}>{heading}</p>
         {detail && <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">

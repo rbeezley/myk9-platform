@@ -55,7 +55,7 @@ export function FocusedClassHeader({
       data-compact={compact ? 'true' : undefined}
       className={cn(
         'rounded-t-xl border-b',
-        compact ? 'px-4 py-2' : 'p-5',
+        compact ? 'px-4 py-1' : 'p-5',
         pinMode === 'panel'
           ? FOCUSED_CLASS_HEADER_CLASS_IN_PANEL
           : pinMode === 'page'
@@ -66,50 +66,43 @@ export function FocusedClassHeader({
       {compact ? (
         <>
           {/* The one row: the name group and the actions; inside the group the label wraps under rather than truncating (the name truncates, full name in its title). */}
+          {/* Two lines at every width (MYK9-2968, the approved mockup): the name and the
+              controls, then the status, the judge, the times and the trial in grey. */}
           <div className="flex flex-nowrap items-center gap-x-2">
-            {/* Wraps rather than squeezes: at a narrow width the label drops to its own line, so it never truncates into the status. */}
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2
-                className="max-w-full shrink-0 truncate text-lg font-semibold tracking-tight"
-                title={title}
-              >
-                {title}
-              </h2>
-              {/* The status badge (and, where no card says them, the values) beside the name. */}
-              {summary && (
-                <div className="min-w-0 max-w-full shrink-0 self-center whitespace-nowrap">
-                  {summary}
-                </div>
-              )}
-              <span
-                title={eyebrow}
-                className="max-w-full shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-primary"
-              >
-                {eyebrow}
-              </span>
-            </div>
+            <h2
+              className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight"
+              title={title}
+            >
+              {title}
+            </h2>
             <div className="flex shrink-0 items-center gap-1">
               {actions}
               {menu}
             </div>
           </div>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm leading-5 text-muted-foreground">
+            {summary && <div className="min-w-0 max-w-full">{summary}</div>}
+            {/* A plain grey fact, not a terracotta label: color is for the one action. */}
+            <span title={eyebrow} className="shrink-0">
+              {summary ? '· ' : ''}
+              {eyebrow}
+            </span>
+          </div>
         </>
       ) : (
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              {eyebrow}
-            </div>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h2>
-            {facts && <p className="mt-1 text-sm text-muted-foreground">{facts}</p>}
+            <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {[eyebrow, facts].filter(Boolean).join(' · ')}
+            </p>
             {summary && <div className="mt-2">{summary}</div>}
+            {/* Under the facts, not beside a name that wraps on a phone (MYK9-2968). */}
+            {actions && (
+              <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-1">{actions}</div>
+            )}
           </div>
-          {(actions || menu) && (
-            <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1">
-              {actions}
-              {menu}
-            </div>
-          )}
+          {menu && <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1">{menu}</div>}
         </div>
       )}
       {children}

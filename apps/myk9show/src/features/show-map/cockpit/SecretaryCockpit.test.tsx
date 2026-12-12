@@ -19,6 +19,7 @@ vi.mock('@/hooks/useElementWidth', () => ({
   useElementWidth: () => ({ ref: { current: null }, width: cockpitWidth.value }),
 }));
 import type { SecretaryCockpitSnapshot } from './secretaryCockpitTypes';
+import { writeAttentionOpenChoice } from './attentionOpenChoice';
 
 const snapshot: SecretaryCockpitSnapshot = {
   showId: 'show-1',
@@ -42,7 +43,8 @@ const snapshot: SecretaryCockpitSnapshot = {
       entryRows: [],
       attention: Array.from({ length: 5 }, (_, index) => ({
         id: `issue-${index + 1}`,
-        kind: 'blocker' as const,
+        // One blocker and four routine items: the open strip shows every blocker, then fills to three.
+        kind: index === 0 ? ('blocker' as const) : ('administrative' as const),
         label: `Issue ${index + 1}`,
         reason: `Resolve issue ${index + 1}`,
         destination: { kind: 'href' as const, href: `/issues/${index + 1}` },
@@ -53,6 +55,8 @@ const snapshot: SecretaryCockpitSnapshot = {
 
 describe('SecretaryCockpit attention remainder', () => {
   it('expands every ranked issue instead of leaving the remainder unreachable', async () => {
+    // Needs attention starts folded (MYK9-2968); this reads the open strip.
+    writeAttentionOpenChoice(true);
     const { user } = render(
       <SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1/show-day' }
@@ -61,7 +65,7 @@ describe('SecretaryCockpit attention remainder', () => {
     const focusedClass = screen.getByRole('button', { name: 'Container Novice' });
     expect(focusedClass).toHaveAttribute('aria-pressed', 'true');
     expect(document.getElementById('cockpit-anchor-class-1')?.className).toContain(
-      'border-primary'
+      'shadow-[inset_4px_0_0_0_var(--primary)]'
     );
     const attentionStrip = screen.getByRole('region', { name: /needs attention/i });
     const issueLinks = () =>

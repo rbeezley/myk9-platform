@@ -271,6 +271,7 @@ export interface TrialScheduleGroupModel {
   summary: {
     classCount: number;
     inProgressCount: number;
+    completeCount: number;
     attentionCount: number;
   };
 }

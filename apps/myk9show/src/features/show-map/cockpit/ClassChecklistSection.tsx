@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Printer } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,8 @@ export function ClassChecklistSection({
   classLabel,
   editingStart: controlledStart,
   onEditingStartChange,
+  compact = false,
+  aside,
 }: {
   showId: string;
   sourceClass: SecretaryCockpitClass;
@@ -61,7 +63,16 @@ export function ClassChecklistSection({
    */
   editingStart?: string | null;
   onEditingStartChange?: (classId: string | null) => void;
+  /**
+   * The laptop's one-line next step above the entries (MYK9-2968): the print records wait behind
+   * Show steps (or the next step's own Show print records) so the line stays one line.
+   */
+  compact?: boolean;
+  /** The dog in the ring, at the end of the one-line next step. */
+  aside?: ReactNode;
 }) {
+  // Keyed by class by the caller, so Show steps belongs to one class (MYK9-2380).
+  const [stepsOpen, setStepsOpen] = useState(false);
   const returnTo = getShowHomeHref({
     showId,
     state: { statuses: [], focusedClassId: sourceClass.id },
@@ -119,6 +130,9 @@ export function ClassChecklistSection({
   const printable = paperwork.filter(item => Boolean(item.printHref));
   // A complete class shows its scores and its one post-and-print step here (MYK9-2693).
   const finished = items.length > 0 && sourceClass.lifecycle === 'complete' && canManageShow;
+  // The one-line checklist keeps the records behind Show steps, so only where that button exists
+  // (a class with steps); a cancelled class with paperwork shows them outright (MYK9-2968).
+  const recordsBehindSteps = compact && items.length > 0;
   const [localStart, setLocalStart] = useState<string | null>(null);
   const editingStart = onEditingStartChange ? (controlledStart ?? null) : localStart;
   const setEditingStart = onEditingStartChange ?? setLocalStart;
@@ -209,6 +223,10 @@ export function ClassChecklistSection({
             editorTriggerRef={startStepRef}
             toggleRef={stepsToggleRef}
             quietNext={finished}
+            compact={compact}
+            aside={aside}
+            expanded={stepsOpen}
+            onExpandedChange={setStepsOpen}
           />
           {canManageShow && (
             <ClassActualStartEditor
@@ -252,43 +270,44 @@ export function ClassChecklistSection({
       {/* Armband labels first: exhibitors need them before check-in (owner, MYK9-1233). The
           sheets behind the steps keep their print record here (Undo, history, tick to print
           together), because the step bar only opens the preview. */}
-      {(otherPaperwork.length > 0 || stepSheets.length > 0) && (
-        <details
-          id={recordsId}
-          ref={recordsRef}
-          className="group"
-          open={recordsOpen}
-          onToggle={event => setRecordsFor({ classId, open: event.currentTarget.open })}
-        >
-          <summary
-            ref={recordsSummaryRef}
-            className={`${HEADING_CLASS} flex min-h-11 cursor-pointer items-center`}
+      {(otherPaperwork.length > 0 || stepSheets.length > 0) &&
+        (!recordsBehindSteps || stepsOpen || recordsOpen) && (
+          <details
+            id={recordsId}
+            ref={recordsRef}
+            className="group"
+            open={recordsOpen}
+            onToggle={event => setRecordsFor({ classId, open: event.currentTarget.open })}
           >
-            {otherPaperwork.length === 0
-              ? 'Print records'
-              : stepSheets.length === 0
-                ? `Other paperwork (${otherPaperwork.length})`
-                : `Other paperwork and print records (${otherPaperwork.length + stepSheets.length})`}
-            <ChevronDown
-              className="ml-2 h-4 w-4 -rotate-90 transition-transform group-open:rotate-0"
-              aria-hidden="true"
-            />
-          </summary>
-          <div className="mt-2 space-y-2">
-            {bundledRows.map(renderRow)}
-            {otherRest.map(item => renderRow({ key: item.reportId, item }))}
-            {otherRest.length > 0 && sheetRest.length > 0 && (
-              <p className="pt-1 text-xs font-medium text-muted-foreground">Print records</p>
-            )}
-            {sheetRest.map(item =>
-              renderRow({
-                key: item.id,
-                item: { ...item.paperwork!, label: item.label },
-              })
-            )}
-          </div>
-        </details>
-      )}
+            <summary
+              ref={recordsSummaryRef}
+              className={`${HEADING_CLASS} flex min-h-11 cursor-pointer items-center`}
+            >
+              {otherPaperwork.length === 0
+                ? 'Print records'
+                : stepSheets.length === 0
+                  ? `Other paperwork (${otherPaperwork.length})`
+                  : `Other paperwork and print records (${otherPaperwork.length + stepSheets.length})`}
+              <ChevronDown
+                className="ml-2 h-4 w-4 -rotate-90 transition-transform group-open:rotate-0"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="mt-2 space-y-2">
+              {bundledRows.map(renderRow)}
+              {otherRest.map(item => renderRow({ key: item.reportId, item }))}
+              {otherRest.length > 0 && sheetRest.length > 0 && (
+                <p className="pt-1 text-xs font-medium text-muted-foreground">Print records</p>
+              )}
+              {sheetRest.map(item =>
+                renderRow({
+                  key: item.id,
+                  item: { ...item.paperwork!, label: item.label },
+                })
+              )}
+            </div>
+          </details>
+        )}
       <ClassPrintPanel
         open={printIds !== null && panelItems.length > 0}
         showId={showId}

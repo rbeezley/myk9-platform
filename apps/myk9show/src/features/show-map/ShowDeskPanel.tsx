@@ -23,6 +23,7 @@ import { getRankedActions } from './showMapActions';
 import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
 import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
 import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
+import { useWaitlistSpotPending } from './cockpit/waitlistSpotAnswerable';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
 import type { BuildShowMapTreeInput } from './showMapTypes';
@@ -99,6 +100,7 @@ export default function ShowDeskPanel({
     timeZone: trials.length > 0 ? getTrialTimezone(trials[0]) : null,
     enabled: canManageShow,
   });
+  const waitlistPending = useWaitlistSpotPending(canManageShow ? waiting.waitlist : null);
   const pendingSignals = useMemo(
     () =>
       canManageShow
@@ -222,6 +224,19 @@ export default function ShowDeskPanel({
       putBackEntries={putBackEntries}
       showName={show.name}
       snapshot={snapshot}
+      {...(canManageShow && {
+        // Inside Needs attention, not a banner of its own (MYK9-2968).
+        waitlist: (
+          <WaitlistSpotChoice
+            showId={show.id}
+            waitlist={waiting.waitlist}
+            timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
+            trialLabelById={trialLabelById}
+            closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
+          />
+        ),
+        waitlistPending,
+      })}
       canManageShow={canManageShow}
       onCommand={runCommand}
       {...(canManageShow && {
@@ -254,7 +269,7 @@ export default function ShowDeskPanel({
   // On show day the publish list is one closed line after the class work (MYK9-2775).
   const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
           rows; paper scoring is per class, in the focused class's Class work. The heading stays
           for screen readers and the load-readiness probe. */}
@@ -287,15 +302,6 @@ export default function ShowDeskPanel({
         />
       )}
       {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}
-      {canManageShow && (
-        <WaitlistSpotChoice
-          showId={show.id}
-          waitlist={waiting.waitlist}
-          timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
-          trialLabelById={trialLabelById}
-          closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
-        />
-      )}
       {canManageShow ? (
         <FocusedClassResultsDataProvider showId={show.id} paperwork={paperwork}>
           {cockpit}

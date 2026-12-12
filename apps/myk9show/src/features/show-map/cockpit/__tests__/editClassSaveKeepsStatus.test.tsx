@@ -7,6 +7,7 @@ import { render } from '@/test/utils/testUtils';
 import { applyManualClassStatus } from '@/services/show-day/classStatusMutations';
 import { SecretaryCockpit } from '../SecretaryCockpit';
 import type { SecretaryCockpitSnapshot } from '../secretaryCockpitTypes';
+import { openEditClassFromMenu } from './openEditClassFromMenu';
 
 /**
  * MYK9-2379: the real cockpit, the real Edit class dialog and panel, and the real Show day
@@ -87,9 +88,7 @@ describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK
     render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
       initialRoute: '/shows/show-1',
     });
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    await openEditClassFromMenu(userEvent.setup(), 'Exterior Excellent');
     const panel = await screen.findByRole('dialog', { name: 'Edit Class' });
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const pickStatus = async () => {
@@ -166,9 +165,7 @@ describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK
       expect(screen.queryByRole('dialog', { name: 'Edit Class' })).not.toBeInTheDocument()
     );
 
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    await openEditClassFromMenu(userEvent.setup(), 'Exterior Excellent');
     const reopened = await screen.findByRole('dialog', { name: 'Edit Class' });
 
     expect(

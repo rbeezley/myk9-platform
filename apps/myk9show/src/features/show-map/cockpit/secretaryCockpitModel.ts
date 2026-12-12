@@ -35,10 +35,10 @@ import {
   operationalMinutes,
 } from './cockpitClock';
 import { buildScheduleCardStatus } from './scheduleCardStatus';
+import { openAttention } from './attentionKinds';
 import { orderCockpitTrials } from './trialStanding';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
-const ATTENTION_LIMIT = 3;
 const PREPARATION_WINDOW_MINUTES = 30;
 const PRE_CLASS_PAPERWORK = new Set(['check-in-sheet', 'scoresheet', 'armband-labels']);
 
@@ -221,9 +221,15 @@ function withoutCoveredSignatureItem(
   candidates: readonly SecretaryCockpitAttention[],
   allClasses: readonly SecretaryCockpitClass[]
 ): readonly SecretaryCockpitAttention[] {
+  const showLevel = candidates.find(item => item.id === 'classes-needing-signature');
+  if (!showLevel) return candidates;
+  // Only an item as visible as the show-level one may stand in for it: a folded strip names
+  // blockers, so a grey class item would hide the reminder (MYK9-2968).
   const listed = new Set(
     candidates
-      .filter(item => item.id.startsWith('collect-judge-signature:'))
+      .filter(
+        item => item.id.startsWith('collect-judge-signature:') && item.kind === showLevel.kind
+      )
       .map(item => item.classId)
   );
   const covered = allClasses
@@ -378,6 +384,7 @@ function buildTrialGroups(
         summary: {
           classCount: allClasses.length,
           inProgressCount: allClasses.filter(cls => cls.lifecycle === 'in-progress').length,
+          completeCount: allClasses.filter(cls => cls.lifecycle === 'complete').length,
           attentionCount: allClasses.reduce((sum, cls) => sum + attentionOf(cls), 0),
         },
       };
@@ -450,11 +457,7 @@ export function buildSecretaryCockpitModel(
       available,
       isToday: days.length === 1 && days[0] === dateKeyInTimeZone(snapshot.now, snapshot.timeZone),
     },
-    attention: {
-      items: allAttention.slice(0, ATTENTION_LIMIT),
-      all: allAttention,
-      overflowCount: Math.max(0, allAttention.length - ATTENTION_LIMIT),
-    },
+    attention: openAttention(allAttention),
     // Every Class scheduled today, unfiltered; `trialGroups` is a filtered slice of these rows and
     // the Filter menu's counts run them through the same predicate (MYK9-812, MYK9-1785).
     daySchedule: dayClasses.map(cls =>

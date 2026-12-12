@@ -164,20 +164,25 @@ export function ClassStatusChoices({
   );
 }
 
-/** The class's status as a read-only badge; changing it goes through the header's Actions menu. */
+/**
+ * The class's status in plain words, read-only; changing it goes through the header's Actions menu.
+ * Color only when it means something (MYK9-2968): done green, cancelled red, running ink, the rest
+ * grey. No pill: the words carry it.
+ */
 export function ClassStatusBadge({ lifecycle }: { lifecycle: CockpitLifecycle | null }) {
   const label = lifecycle ? STATUS_LABEL[lifecycle] : 'Status unknown';
   const tone =
     lifecycle === 'complete'
-      ? 'border-success/30 bg-success/10 text-success'
+      ? 'text-success'
       : lifecycle === 'in-progress'
-        ? 'border-warning/30 bg-warning/10 text-warning'
+        ? 'text-foreground'
         : lifecycle === 'cancelled'
-          ? 'border-destructive/30 bg-destructive/10 text-destructive'
-          : 'border-border bg-muted text-foreground';
+          ? 'text-destructive'
+          : 'text-muted-foreground';
 
   return (
-    <span className={cn('rounded-full border px-2.5 py-1 text-xs font-semibold', tone)}>
+    <span className={cn('inline-flex items-center gap-1 text-xs font-semibold', tone)}>
+      {lifecycle === 'complete' && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
       {label}
     </span>
   );

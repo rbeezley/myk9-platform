@@ -218,10 +218,11 @@ describe('the class table Check-in cell opens the desk status picker (MYK9-1797)
     expect(screen.queryByTestId('locked-reason-icon')).toBeNull();
   });
 
-  it('renders the armband in the shared tile', () => {
+  it('renders the armband as a bold ink number in the shared badge (MYK9-2968)', () => {
     renderTable(true);
     const [tile] = screen.getAllByText('101');
-    expect(tile).toHaveClass('rounded-lg', 'bg-primary', 'h-8', 'min-w-8');
+    expect(tile).toHaveClass('font-bold', 'text-foreground', 'h-8', 'min-w-8');
+    expect(tile).not.toHaveClass('bg-primary');
   });
 
   it('does not say "Not checked in" twice on a dog that has not turned up', () => {

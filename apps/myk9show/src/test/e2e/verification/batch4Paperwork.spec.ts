@@ -56,9 +56,12 @@ for (const width of [375, 1280]) {
     const page = secretary.page;
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
-    // The sheets' print records sit behind a disclosure under the step bar (MYK9-1783).
+    // The sheets' print records sit behind a disclosure under the step bar (MYK9-1783); where the
+    // checklist is one line, Show steps brings them (MYK9-2968).
     const openRecords = async () => {
       const summary = page.locator('summary', { hasText: /^(Other paperwork|Print records)/ });
+      if ((await summary.count()) === 0)
+        await page.getByRole('button', { name: 'Show steps' }).click({ timeout: 3_000 });
       const records = summary.locator('xpath=..');
       if (!(await records.evaluate(el => (el as HTMLDetailsElement).open))) await summary.click();
     };

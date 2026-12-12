@@ -9,6 +9,7 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Show } from '@/types/show-types';
 
 import ShowDeskPanel from '../ShowDeskPanel';
+import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 // The Requirements row reads the class replica; these tests do not exercise it.
 // The card hook also reads the printed-sheet rows (MYK9-2103); not under test here.
@@ -128,7 +129,10 @@ describe('ShowDeskPanel cockpit', () => {
     expect(
       screen.getByRole('button', { name: /^(Collapse|Expand) Friday AM · June 12/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByText('Selected class · Friday AM')).not.toHaveLength(0);
+    // The class header names its trial, not only the schedule (Codex review of #5158).
+    expect(
+      screen.getAllByTestId('focused-class-header').some(h => /Friday AM/.test(h.textContent ?? ''))
+    ).toBe(true);
     expect(screen.getAllByRole('heading', { name: 'Interior Advanced' })).not.toHaveLength(0);
 
     await user.click(screen.getByText('Container Novice'));
@@ -189,7 +193,7 @@ describe('ShowDeskPanel cockpit', () => {
     const trialTrigger = screen.getByRole('button', {
       name: /^(Collapse|Expand) Friday AM · June 12/i,
     });
-    expect(trialTrigger).toHaveTextContent('2 classes (1 in progress)');
+    expect(trialTrigger).toHaveTextContent('2 classes · 1 running');
     await user.click(trialTrigger);
     expect(screen.queryByRole('button', { name: 'Container Novice' })).not.toBeInTheDocument();
 
@@ -291,13 +295,9 @@ describe('ShowDeskPanel cockpit', () => {
     const heading = screen.getByRole('region', { name: /^(Show|Today's) schedule$/ });
     expect(within(heading).getByRole('button', { name: /^Filter/ })).toBeInTheDocument();
     expect(within(heading).getByText('Showing 1 of 2 classes.')).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Pick a class to see its checklist\. Filters/)
-    ).not.toBeInTheDocument();
 
     await user.click(within(heading).getByRole('button', { name: 'Show all classes' }));
     expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument();
-    expect(screen.getByText(/Pick a class to see its checklist\. Filters/)).toBeInTheDocument();
   });
 
   // MYK9-1727: a class that is only in the URL (not clicked this visit) and that the filter hides
@@ -422,7 +422,6 @@ describe('ShowDeskPanel cockpit', () => {
       { initialRoute: '/shows/show-1/show-day' }
     );
 
-    expect(screen.getByText(/Pick a class to see its checklist/)).toBeInTheDocument();
     expect(screen.queryByText(/Select a Class to focus it/)).not.toBeInTheDocument();
     expect(
       screen.getByText(
@@ -488,6 +487,8 @@ describe('ShowDeskPanel cockpit', () => {
   });
 
   it('deep-links actionable entry attention to its canonical owner page', () => {
+    // Needs attention starts folded (MYK9-2968); this reads the open strip.
+    writeAttentionOpenChoice(true);
     render(
       <ShowDeskPanel
         show={show}
@@ -515,6 +516,8 @@ describe('ShowDeskPanel cockpit', () => {
   });
 
   it('opens Finish from the close-out attention pill (MYK9-1727, MYK9-2693)', () => {
+    // Needs attention starts folded (MYK9-2968); this reads the open strip.
+    writeAttentionOpenChoice(true);
     render(
       <ShowDeskPanel
         show={show}

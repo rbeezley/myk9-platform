@@ -117,16 +117,18 @@ describe('the focused class entries table (MYK9-1782)', () => {
     });
     const rows = screen.getAllByTestId('class-entry-row');
     expect(rows).toHaveLength(4);
-    expect(within(rows[0]!).getByText('Border Collie')).toBeInTheDocument();
+    // The handler rides under the dog, with the breed (MYK9-2968).
+    expect(within(rows[0]!).getByText(/^Border Collie · /)).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Scored')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Q')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Willow')).toBeInTheDocument();
     expect(within(rows[1]!).getAllByText('In ring')).toHaveLength(2);
-    // A dog that has not turned up says so once, as a dashed outline in Run status.
+    // A dog that has not turned up says so once in Run status, in grey with a hollow mark
+    // (MYK9-2968: plain words, no pills).
     const notCheckedIn = within(rows[2]!).getAllByText('Not checked in');
     expect(notCheckedIn).toHaveLength(1);
     expect(notCheckedIn[0]).toHaveAttribute('data-outlined', 'true');
-    expect(notCheckedIn[0]!.className).toContain('border-dashed');
+    expect(notCheckedIn[0]!.className).toContain('text-muted-foreground');
     expect(within(rows[2]!).queryByText('Waiting')).not.toBeInTheDocument();
     expect(within(rows[0]!).getByText('Scored')).not.toHaveAttribute('data-outlined');
     expect(within(rows[3]!).getAllByText('Pulled')).toHaveLength(2);
@@ -149,7 +151,8 @@ describe('the focused class entries table (MYK9-1782)', () => {
       initialRoute: '/shows/show-1',
     });
     const work = screen.getByTestId('focused-class-work');
-    expect(within(work).getByTestId('in-ring-tile')).toHaveTextContent('Armband 102, Willow');
+    // Pinned on a laptop, the dog in the ring ends the one-line next step (MYK9-2968).
+    expect(within(work).getByTestId('in-ring-inline')).toHaveTextContent('Armband 102, Willow');
     // The schedule card carries the counts.
     const terms = [...work.querySelectorAll('dt')].map(term => term.textContent);
     expect(terms).not.toContain('Entered');
@@ -213,7 +216,8 @@ describe('the focused class entries table (MYK9-1782)', () => {
       'href',
       '/shows/show-1/entries?tab=exceptions&exception=registration-needed'
     );
-    expect(screen.getByTestId('in-ring-tile')).toBeInTheDocument();
+    // Read, not unloaded: the class's next step still shows above the entries.
+    expect(screen.getByTestId('class-checklist-summary')).toBeInTheDocument();
   });
 
   it('explains a class whose only entries were moved out or not accepted', () => {

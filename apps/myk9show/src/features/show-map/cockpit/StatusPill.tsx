@@ -3,14 +3,19 @@ import { cn } from '@/lib/utils';
 import type { ShowMapStatusKind } from '../showMapTypes';
 
 // Same tokens the rest of the app uses for done / live / waiting / out, so a status reads alike.
-const KIND_CLASS: Record<ShowMapStatusKind, string> = {
-  complete: 'bg-success/15 text-success',
-  active: 'bg-primary/15 text-primary',
-  attention: 'bg-warning/15 text-warning',
-  neutral: 'bg-muted text-muted-foreground',
-  muted: 'bg-muted text-muted-foreground line-through decoration-1',
+// The color is on a small mark only; the words stay plain (MYK9-2968: no filled pills).
+const DOT_CLASS: Record<ShowMapStatusKind, string> = {
+  complete: 'bg-success',
+  active: 'bg-primary',
+  attention: 'bg-warning',
+  neutral: 'bg-muted-foreground/50',
+  muted: 'bg-muted-foreground/30',
 };
 
+/**
+ * An entry's status as plain words with a small colored mark (MYK9-2968). `outlined` is a status
+ * still to happen (not checked in): a hollow mark and grey words.
+ */
 export function StatusPill({
   label,
   kind,
@@ -24,12 +29,20 @@ export function StatusPill({
     <span
       data-outlined={outlined || undefined}
       className={cn(
-        'inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
-        outlined
-          ? 'border border-dashed border-muted-foreground/60 text-muted-foreground'
-          : KIND_CLASS[kind]
+        'inline-flex items-center gap-1.5 whitespace-nowrap text-xs',
+        outlined || kind === 'neutral' || kind === 'muted'
+          ? 'text-muted-foreground'
+          : 'font-medium text-foreground',
+        kind === 'muted' && 'line-through decoration-1'
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'h-2 w-2 shrink-0 rounded-full',
+          outlined ? 'border border-muted-foreground/60' : DOT_CLASS[kind]
+        )}
+      />
       {label}
     </span>
   );

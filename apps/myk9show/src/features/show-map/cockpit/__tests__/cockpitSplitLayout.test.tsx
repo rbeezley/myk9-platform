@@ -223,11 +223,12 @@ describe('the class editor survives the split/stack switch', () => {
   // MYK9-1989: with the class panel lifted, the strip rides the rail above the heading, so the
   // panel starts level with it; stacked it stays above the grid, as before.
   it.each([
-    { name: 'split and pinned', width: COCKPIT_SPLIT_MIN_WIDTH, inRail: true },
-    { name: 'stacked', width: COCKPIT_SPLIT_MIN_WIDTH - 1, inRail: false },
+    { name: 'split and pinned', width: COCKPIT_SPLIT_MIN_WIDTH },
+    { name: 'stacked', width: COCKPIT_SPLIT_MIN_WIDTH - 1 },
   ])(
-    'places the Needs attention strip in the schedule rail when $name: $inRail',
-    ({ width, inRail }) => {
+    // One line across the top in both layouts, never inside the schedule rail (MYK9-2968).
+    'places the Needs attention strip above the schedule when $name',
+    ({ width }) => {
       cockpit.width = width;
       const flagged = {
         ...snapshot,
@@ -253,28 +254,27 @@ describe('the class editor survives the split/stack switch', () => {
       const strip = screen.getByRole('region', { name: /needs attention/i });
       const scheduleHeading = screen.getByRole('heading', { name: /schedule/i });
       const section = scheduleHeading.closest('section');
-      expect(section?.contains(strip)).toBe(inRail);
+      expect(section?.contains(strip)).toBe(false);
       expect(screen.getAllByRole('region', { name: /needs attention/i })).toHaveLength(1);
     }
   );
 
   // MYK9-2143: the header leans on the class's schedule card only while that card is showing.
   // "Listed" is not enough: a collapsed trial hides its cards.
-  it('trims the header beside its card, and restores the full line when the trial is collapsed', async () => {
+  // MYK9-2968 (the approved mockup): the pinned header keeps the judge and the times beside the
+  // name even with the class's card in view, because the card scrolls away and the header stays.
+  it('keeps the judge and the times in the header whether or not the card is in view', async () => {
     cockpit.width = COCKPIT_SPLIT_MIN_WIDTH;
     const { user } = render(
       <SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1?focus=class-1' }
     );
     const summary = () => screen.getByTestId('focused-class-summary');
-    expect(summary()).toHaveTextContent(/^Not started$/);
+    expect(summary()).toHaveTextContent('Not started');
+    expect(summary()).toHaveTextContent('No expected start');
 
     await user.click(screen.getByRole('button', { name: /^Collapse / }));
     expect(screen.queryByTestId('class-status-line')).not.toBeInTheDocument();
     expect(summary()).toHaveTextContent('No expected start');
-    expect(summary()).not.toHaveTextContent(/^Not started$/);
-
-    await user.click(screen.getByRole('button', { name: /^Expand / }));
-    expect(summary()).toHaveTextContent(/^Not started$/);
   });
 });

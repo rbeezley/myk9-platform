@@ -119,6 +119,9 @@ async function secretaryOnShowDesk(browser: Browser, s: Setup, blockRealtime: bo
       void ws.close();
     });
   const page = await context.newPage();
+  // Below the 1024px pin width, where the class panel keeps the full In ring tile with its Next up
+  // list; a pinned laptop panel says the dog in the ring on its one-line next step (MYK9-2968).
+  await page.setViewportSize({ width: 1000, height: 900 });
   const rest = restTraffic(page);
   let realtimeFrames = 0;
   page.on('websocket', socket => {

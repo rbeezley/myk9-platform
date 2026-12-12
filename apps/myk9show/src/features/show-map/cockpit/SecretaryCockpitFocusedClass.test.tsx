@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -9,6 +9,7 @@ import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { FocusedClassModel, SecretaryCockpitClass } from './secretaryCockpitTypes';
 import { queueFor } from './__tests__/queueFixture';
+import { openEditClassFromMenu } from './__tests__/openEditClassFromMenu';
 
 // The Requirements row reads the class replica; these tests do not exercise it.
 vi.mock('@/features/at-show/useLiveClasses', () => ({ useLiveClasses: () => null }));
@@ -402,7 +403,7 @@ describe('SecretaryCockpitFocusedClass layout (owner, 2026-10-03)', () => {
     );
   }
 
-  it('keeps the settings out of the header: it has Edit class, not the fields', async () => {
+  it('keeps the settings out of the header: Edit class is in its menu, not the fields', async () => {
     const onSelect = vi.fn();
     const { user } = render(
       <SecretaryCockpitFocusedClass
@@ -422,7 +423,8 @@ describe('SecretaryCockpitFocusedClass layout (owner, 2026-10-03)', () => {
     expect(within(header).queryByText('Expected start')).toBeNull();
     expect(within(header).queryByText('Actual timing')).toBeNull();
     expect(within(header).queryByRole('button', { name: /Change status/ })).toBeNull();
-    await user.click(within(header).getByRole('button', { name: 'Edit class Container Novice' }));
+    expect(within(header).queryByRole('button', { name: /^Edit class/ })).toBeNull();
+    await openEditClassFromMenu(user, 'Container Novice');
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
@@ -474,7 +476,7 @@ describe('SecretaryCockpitFocusedClass layout (owner, 2026-10-03)', () => {
       new Map([['class-1', { entered: 0, pending: 1 }]])
     );
 
-    expect(screen.getByText('0 entered · 1 pending')).toBeInTheDocument();
+    expect(screen.getByText(/0 entered · 1 pending$/)).toBeInTheDocument();
     expect(screen.queryByText('0 entries')).toBeNull();
   });
 });
@@ -529,6 +531,22 @@ describe('SecretaryCockpitFocusedClass Check-in cell', () => {
     expect(within(row).queryByRole('button', { name: /Change check-in/ })).toBeNull();
     expect(within(row).getAllByText('Not checked in')).toHaveLength(1);
     expect(within(row).queryByText('Scored, so the status is locked')).toBeNull();
+  });
+
+  // Codex review of #5158: the header pins while the entries scroll, so the question it opens is
+  // brought into view.
+  it('scrolls the check-in question into view when the header button opens it', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { user } = renderEntries(true);
+      await user.click(screen.getByRole('button', { name: /^1 not checked in$/ }));
+      expect(await screen.findByTestId('class-check-in-choice')).toBeInTheDocument();
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
 

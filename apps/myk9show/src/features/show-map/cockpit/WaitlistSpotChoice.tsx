@@ -11,9 +11,8 @@ import { offerWaitlistSpot } from '@/features/waiting-for-you';
 import { WAITLIST_COPY } from '@/pages/secretary/WaitlistManagementPage/waitlistErrorCopy';
 import type { WaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
 import { offerConfirmLine } from './waitlistOfferWording';
+import { answerableSpots, type OpenSpot } from './waitlistSpotAnswerable';
 import { useWaitlistSpotDismissalStore, waitlistSpotKey } from './waitlistSpotDismissalStore';
-
-type OpenSpot = WaitlistWaiting['openSpots'][number];
 
 /** The last offer sent from this card: the spot is gone once it is offered, so the card keeps it. */
 interface SentOffer {
@@ -60,15 +59,13 @@ export function WaitlistSpotChoice({
   const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState<SentOffer | null>(null);
 
-  const answerable = (waitlist?.openSpots ?? []).filter(
-    spot =>
-      spot.nextEntryId !== null && !dismissed.has(waitlistSpotKey(spot.classId, spot.nextEntryId))
-  );
+  const answerable = answerableSpots(waitlist, dismissed);
   const spot: OpenSpot | undefined = answerable[0];
   const waitlistHref = getEntryListHref(showId, 'waitlist');
 
   const sentCard = sent ? (
     <InlineChoiceCard
+      quiet
       testId="waitlist-spot-sent"
       heading={`Offer sent to ${sent.dogName}`}
       detail={`${sent.className}. The exhibitor was emailed. Withdraw the offer from the Waitlist if plans change.`}
@@ -133,6 +130,7 @@ export function WaitlistSpotChoice({
       <>
         {sentCard}
         <InlineChoiceCard
+          quiet
           testId="waitlist-spot-confirm"
           heading={heading}
           detail={[
@@ -158,6 +156,7 @@ export function WaitlistSpotChoice({
     <>
       {sentCard}
       <InlineChoiceCard
+        quiet
         testId="waitlist-spot-card"
         heading={heading}
         detail={[place, failed, reason].filter(Boolean).join(' · ') || undefined}

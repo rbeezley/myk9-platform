@@ -1,14 +1,12 @@
 import { screen } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
 import type { ShowMapTree } from '../showMapTypes';
 import { buildSecretaryCockpitSnapshot } from './buildSecretaryCockpitSnapshot';
+import { writeAttentionOpenChoice } from './attentionOpenChoice';
 import { CockpitAttentionStrip } from './CockpitAttentionStrip';
-
-// The strip starts folded on a phone (MYK9-1727); each test picks the width.
-const phone = vi.hoisted(() => ({ value: false }));
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => phone.value }));
 import type { SecretaryCockpitAttention } from './secretaryCockpitTypes';
 
 const items: SecretaryCockpitAttention[] = [
@@ -52,8 +50,9 @@ function renderStrip(onCommand = vi.fn()) {
 }
 
 describe('CockpitAttentionStrip', () => {
+  // Most tests read the open strip; the session's remembered choice opens it (MYK9-2968).
   beforeEach(() => {
-    phone.value = false;
+    writeAttentionOpenChoice(true);
   });
 
   it('keeps the choice the cockpit holds, so moving the strip into the rail keeps it (MYK9-1989)', () => {
@@ -74,12 +73,32 @@ describe('CockpitAttentionStrip', () => {
     );
   });
 
-  it('starts open on a laptop', () => {
+  it('starts folded at every width, still naming every blocker (MYK9-2968)', () => {
+    sessionStorage.clear();
     renderStrip(vi.fn());
+    expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(
+      screen.getByRole('link', { name: 'Container Novice A · Score sheets not printed' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Collect judge's initials" })).toBeNull();
+  });
+
+  it('remembers the open or closed choice for the session', async () => {
+    sessionStorage.clear();
+    const { user, unmount } = renderStrip();
+    await user.click(screen.getByRole('button', { name: /needs attention · 3/i }));
+    unmount();
+
+    renderStrip();
     expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
       'aria-expanded',
       'true'
     );
+    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
   });
 
   it('names the class on its pill and links to where the fix happens', () => {
@@ -189,7 +208,7 @@ describe('CockpitAttentionStrip', () => {
     expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
   });
 
-  // MYK9-1727: on a phone every pill takes its own row, so the heading folds them away.
+  // MYK9-1727: the heading folds the pills away; a folded strip keeps its blockers.
   it('folds and unfolds the pills from its heading, keeping the count', async () => {
     const { user } = renderStrip();
     const toggle = screen.getByRole('button', { name: /needs attention · 3/i });
@@ -198,20 +217,38 @@ describe('CockpitAttentionStrip', () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Container Novice A · Score sheets not printed' })
+    ).toBeInTheDocument();
     expect(toggle).toHaveTextContent('Needs attention · 3');
 
     await user.click(toggle);
     expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
   });
 
-  it('starts folded on a phone and opens on request', async () => {
-    phone.value = true;
-    const { user } = renderStrip();
-    const toggle = screen.getByRole('button', { name: /needs attention · 3/i });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
-
+  it('keeps the waitlist offer mounted while folded, so its own state survives (MYK9-2968)', async () => {
+    let mounts = 0;
+    function Offer() {
+      const [id] = useState(() => ++mounts);
+      return <p>Offer {id}</p>;
+    }
+    const { user } = render(
+      <CockpitAttentionStrip
+        items={items}
+        all={items}
+        overflowCount={0}
+        classNameById={new Map()}
+        onCommand={vi.fn()}
+        waitlist={<Offer />}
+        waitlistPending
+      />
+    );
+    expect(screen.getByText('Offer 1')).toBeVisible();
+    const toggle = screen.getByRole('button', { name: /needs attention/i });
     await user.click(toggle);
-    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
+    expect(screen.getByText('Offer 1')).not.toBeVisible();
+    await user.click(toggle);
+    expect(screen.getByText('Offer 1')).toBeVisible();
+    expect(mounts).toBe(1);
   });
 });

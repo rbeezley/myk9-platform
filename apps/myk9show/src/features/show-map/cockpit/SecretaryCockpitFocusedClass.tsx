@@ -20,7 +20,7 @@ import type {
   SecretaryCockpitTrial,
 } from './secretaryCockpitTypes';
 import { FocusedClassHeader } from './FocusedClassHeader';
-import { FocusedClassHeaderButtons, FocusedClassSummaryLine } from './FocusedClassCompactBits';
+import { FocusedClassSummaryLine } from './FocusedClassCompactBits';
 import {
   actualTimingText,
   expectedStartValue,
@@ -29,6 +29,11 @@ import {
 import { entriesEmptyReason } from './cockpitClassEntries';
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { ClassEntriesTable, InRingTile } from './FocusedClassEntries';
+import { CheckInFoldButton } from './CheckInFoldButton';
+import { InRingInline } from './InRingInline';
+import { useElementWidth } from '@/hooks/useElementWidth';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { FULL_CHECKLIST_HEIGHT_QUERY, FULL_CHECKLIST_MIN_WIDTH } from './checklistLayout';
 import {
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS,
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS_IN_PANEL,
@@ -92,6 +97,11 @@ export function SecretaryCockpitFocusedClass({
 }) {
   // Which class's actual-start editor is open; the header's Actual timing field and the Class started step share it.
   const [editingStart, setEditingStart] = useState<string | null>(null);
+  // The class whose check-in question the secretary opened from the header (MYK9-2968).
+  const [checkInOpenFor, setCheckInOpenFor] = useState<string | null>(null);
+  const { ref: workRef, width: workWidth } = useElementWidth();
+  const tallWindow = useMediaQuery(FULL_CHECKLIST_HEIGHT_QUERY);
+  const checkInFolded = checkInOpenFor !== focused?.id;
   if (!focused || !sourceClass || !trial) {
     return (
       <aside className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
@@ -139,27 +149,27 @@ export function SecretaryCockpitFocusedClass({
       showCount: !cardListed,
     });
   // Where the header pins (from lg), a laptop's height goes to the entries (MYK9-1989): the header
-  // is one line of name and controls plus one line of values, and the entries come before the In
-  // ring tile and the checklist. Below lg nothing pins and the card keeps its full layout.
+  // is one line of name and controls plus one line of values, and the checklist sits above the
+  // entries (MYK9-2968). Below lg nothing pins and the card keeps its full layout.
   const compact = pinMode !== 'none';
   // The same rule as ClassChecklistSection's: a manager's complete class shows its scores there.
   const finished = canManageShow && sourceClass.lifecycle === 'complete';
   // Class settings live in Edit class (MYK9-2379), so the header says the judge itself unless
   // the class's card, beside it, already does.
   const facts = factsOf(!cardListed || !canManageShow);
+  // Pinned, the header says the judge and the times beside the name even with the class's card in
+  // view: the card scrolls away, the header stays (MYK9-2968, the approved mockup).
   const summaryParts = !compact
     ? []
-    : cardListed
-      ? // Beside its card the summary is the status badge alone (and the viewer's judge).
-        facts
-      : focusedClassSummaryParts({
-          facts: factsOf(true),
-          expectedStart: expectedStartValue(sourceClass, timeZone),
-          timing: actualTimingText(focused, sourceClass.lifecycle, timeZone),
-        });
+    : focusedClassSummaryParts({
+        facts: factsOf(true),
+        expectedStart: expectedStartValue(sourceClass, timeZone),
+        timing: actualTimingText(focused, sourceClass.lifecycle, timeZone),
+      });
 
   const entriesSection = (
-    <section aria-labelledby="focused-class-entries">
+    // The query container for the table's Place column (MYK9-2968).
+    <section aria-labelledby="focused-class-entries" className="[container-type:inline-size]">
       <h3
         id="focused-class-entries"
         // Compact: the table's column headings label it, so the kicker is for screen readers only.
@@ -174,6 +184,7 @@ export function SecretaryCockpitFocusedClass({
         entries={focused.entries}
         className={focused.name}
         canChangeCheckIn={canManageShow}
+        checkInFolded={checkInFolded}
         {...(onRefreshEntries && { onRefreshEntries })}
         {...(putBackEntries && { putBackEntries })}
         {...(showName && { showName })}
@@ -198,10 +209,27 @@ export function SecretaryCockpitFocusedClass({
   const undoNotice = canManageShow && runOrder && (
     <RunOrderUndoNotice classId={focused.id} runOrder={runOrder} />
   );
+  // Pinned (a laptop), the dog in the ring is said on the checklist's line, not in a tile of its
+  // own, and the entries keep the window (MYK9-1989).
+  const inRingInline = compact && !finished;
+  // The checklist is one line where the space is short (MYK9-2968, owner 2026-12-12): a narrow
+  // panel (a phone, or the Shows list and the schedule beside it), or a pinned panel in a window
+  // too short to keep six entry rows in view under the full checklist. Elsewhere the bar has its
+  // labels and the next step an area of its own.
+  const lineChecklist =
+    !finished &&
+    ((workWidth !== null && workWidth < FULL_CHECKLIST_MIN_WIDTH) || (compact && !tallWindow));
   const work = (
-    <div className="space-y-5" data-testid="focused-class-work">
-      <InRingTile entries={focused.entries} unread={unread} />
+    <div
+      ref={workRef}
+      className={inRingInline ? 'space-y-2' : 'space-y-5'}
+      data-testid="focused-class-work"
+      data-checklist={lineChecklist ? 'line' : 'full'}
+    >
+      {!inRingInline && <InRingTile entries={focused.entries} unread={unread} />}
       <ClassChecklistSection
+        compact={lineChecklist}
+        aside={inRingInline && <InRingInline entries={focused.entries} unread={unread} />}
         // Keyed by class: the "Show steps" state belongs to one class (MYK9-2380).
         key={focused.id}
         showId={showId}
@@ -224,14 +252,32 @@ export function SecretaryCockpitFocusedClass({
       {/* No overflow-hidden on the card: it would turn the card into the header's scroll
           container and the header would never pin. */}
       <FocusedClassHeader
-        eyebrow={`Selected class · ${formatTrialIdentity(trial)}`}
+        eyebrow={formatTrialIdentity(trial)}
         title={focused.name}
         facts={facts.join(' · ')}
         pinMode={pinMode}
         compact={compact}
-        actions={<FocusedClassHeaderButtons editClass={editClass} className={focused.name} />}
         summary={
           <FocusedClassSummaryLine lifecycle={focused.lifecycle.value} parts={summaryParts} />
+        }
+        actions={
+          canManageShow &&
+          focused.lifecycle.value === 'not-started' &&
+          checkInFolded && (
+            <CheckInFoldButton
+              classId={focused.id}
+              entries={focused.entries}
+              onOpen={() => {
+                setCheckInOpenFor(focused.id);
+                // The header pins while the entries scroll: bring the question it opened into view.
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector('[data-testid="class-check-in-choice"]')
+                    ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+                );
+              }}
+            />
+          )
         }
         menu={
           <FocusedClassActionsMenu
@@ -278,12 +324,6 @@ export function SecretaryCockpitFocusedClass({
                 {undoNotice}
               </div>
             </details>
-          </>
-        ) : compact ? (
-          <>
-            {entriesSection}
-            {undoNotice}
-            {work}
           </>
         ) : (
           <>

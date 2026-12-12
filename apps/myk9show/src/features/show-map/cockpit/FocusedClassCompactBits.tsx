@@ -1,8 +1,4 @@
-import { Pencil } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
 import { ClassStatusBadge } from './ClassOperationalControls';
-import type { FocusedClassEditAction } from './FocusedClassActionsMenu';
 import type { CockpitLifecycle } from './secretaryCockpitTypes';
 
 /**
@@ -30,36 +26,5 @@ export function FocusedClassSummaryLine({
         </span>
       )}
     </div>
-  );
-}
-
-/**
- * The header's button (MYK9-2379): Edit class opens the one panel that holds every class setting
- * (status, judge, scoring, expected start, stewards, time limit).
- */
-export function FocusedClassHeaderButtons({
-  editClass,
-  className,
-}: {
-  editClass: FocusedClassEditAction | undefined;
-  className: string;
-}) {
-  return (
-    <>
-      {editClass && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={editClass.disabled}
-          onClick={editClass.onSelect}
-          aria-label={`Edit class ${className}`}
-          className="min-h-11 gap-1.5 px-2.5"
-        >
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-          Edit class
-        </Button>
-      )}
-    </>
   );
 }

@@ -4,6 +4,7 @@ import { getAttentionActions, getDirectActionsForNode } from '../showMapActions'
 import { getShowMapNodeId } from '../showMapTree';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { ShowDeskPendingSignal } from '../showDeskPendingSignals';
+import { ACTION_ATTENTION_KIND, signalAttentionKind } from './attentionKinds';
 import type { SecretaryCockpitEntryRow } from './secretaryCockpitTypes';
 import type { ShowMapAction } from '../showMapActions';
 import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showMapTypes';
@@ -16,7 +17,6 @@ import {
 import { isChecklistInUse, isPrintTrackingInUse } from './checklistUsage';
 import { withReturnTo } from './cockpitRoutes';
 import type {
-  CockpitAttentionKind,
   CockpitCloseoutState,
   CockpitLifecycle,
   SecretaryCockpitAction,
@@ -77,18 +77,6 @@ function closeoutFor(value: string | undefined): CockpitCloseoutState {
   return 'none';
 }
 
-function attentionKind(action: ShowMapAction): CockpitAttentionKind {
-  if (action.id === 'score-class' || action.id === 'edit-score') return 'active-work';
-  if (
-    action.id === 'collect-judge-signature' ||
-    action.id === 'review-results' ||
-    action.id === 'submit-final-results'
-  ) {
-    return 'closeout';
-  }
-  return 'blocker';
-}
-
 function destinationFor(action: ShowMapAction): SecretaryCockpitAction['destination'] {
   return action.href
     ? { kind: 'href', href: action.href }
@@ -143,7 +131,7 @@ function administrativeAttention(
 ): SecretaryCockpitAttention[] {
   return signals.map(signal => ({
     id: signal.id,
-    kind: signal.priority === 'medium' ? 'administrative' : 'blocker',
+    kind: signalAttentionKind(signal),
     label: signal.label,
     reason: signal.label,
     ...(signal.destinationName ? { destinationName: signal.destinationName } : {}),
@@ -197,7 +185,7 @@ export function buildSecretaryCockpitSnapshot({
             id: `${action.id}:${action.nodeId}`,
             dedupeKey: `${action.id}:${action.nodeId}`,
             classId: classItem.id,
-            kind: attentionKind(action),
+            kind: ACTION_ATTENTION_KIND[action.id],
             label: action.label,
             reason: action.why,
             destination: destinationFor(action),

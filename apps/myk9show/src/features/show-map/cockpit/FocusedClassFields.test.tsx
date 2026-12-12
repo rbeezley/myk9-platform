@@ -75,7 +75,7 @@ describe('FocusedClassFields (MYK9-1867)', () => {
   it('is read-only for someone who cannot manage the show', () => {
     renderFields({ canManageShow: false });
 
-    expect(screen.getByText('Not started', { selector: 'span.rounded-full' })).toBeInTheDocument();
+    expect(screen.getByText('Not started', { selector: 'span.font-semibold' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Change status/ })).toBeNull();
     expect(screen.getByText(/9:00/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /9:00/ })).toBeNull();

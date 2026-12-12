@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { registerDisposableProofHooks } from './disposableClass';
 import { openActionsMenu } from '../helpers/actionsMenu';
+import { readReplicationStoreCount } from '../helpers/isolatedFixtures';
 import {
   evidence,
   fixture,
@@ -368,6 +369,23 @@ async function showUsesRow(client: Client, showId: string) {
   return { ...show.data, self_checkin_enabled: settings.data?.self_checkin_enabled ?? null };
 }
 
+/**
+ * Wait until the page's replica has no queued or failed writes. The server copy can read right
+ * while the page still holds a write it has not seen acknowledged; reloading then replays it
+ * after the next flips (MYK9-2976). A failed write is reported by name rather than by timeout.
+ */
+async function settleWriteQueue(page: Page) {
+  await expect
+    .poll(
+      async () => ({
+        pending: await readReplicationStoreCount(page, 'pending_mutations'),
+        failed: await readReplicationStoreCount(page, 'failed_mutations'),
+      }),
+      { timeout: 30_000, message: 'replica write queue never drained (MYK9-2976)' }
+    )
+    .toEqual({ pending: 0, failed: 0 });
+}
+
 const GATED_ROWS = ['Self check-in', 'Access codes', 'Volunteers'];
 // "Paper fallback packet" no longer gates a Show Desk row (MYK9-2109), but it is still a switch
 // and the server round-trip below still checks `uses_paper_packet`.
@@ -438,6 +456,7 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
       uses_volunteers: false,
       self_checkin_enabled: false,
     });
+  await settleWriteQueue(page);
   await expectGatedRows(page, showId, []);
   const kept = await client.from('volunteers').select('name').eq('show_id', showId);
   if (kept.error) throw kept.error;
@@ -453,6 +472,7 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
       uses_volunteers: true,
       self_checkin_enabled: true,
     });
+  await settleWriteQueue(page);
 
   // A fresh browser proves the server copy, not this tab's replica.
   const fresh = await rolePage(browser, 'SECRETARY', `/shows/${showId}`);

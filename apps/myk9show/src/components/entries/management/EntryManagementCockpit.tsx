@@ -17,6 +17,7 @@ import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
 import { EntryFocusedRegistration } from './EntryFocusedRegistration';
+import { cockpitGridClass } from './cockpitGridClass';
 import { EntryManagementBulkBar } from './EntryManagementBulkBar';
 import { useDecisionEmailedStatusChange } from './useDecisionEmailedStatusChange';
 import {
@@ -321,12 +322,7 @@ export function EntryManagementCockpit({
         </div>
       )}
 
-      <div
-        className={cn(
-          'grid items-start gap-4',
-          !responsive.compact && 'grid-cols-[minmax(30rem,1.1fr)_minmax(25rem,.9fr)]'
-        )}
-      >
+      <div className={cockpitGridClass(responsive.compact)}>
         {/*
           Trial picked, classes not back yet. `trialScopePending` is true here,
           so the queue would render EVERY registration in the show while

@@ -481,6 +481,8 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
       `/shows/${SHOW_ID}`
     );
     expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute('href', '/shows');
+    // Opens beside the wizard so the exhibitor keeps their place.
+    expect(screen.getByRole('link', { name: 'show details' })).toHaveAttribute('target', '_blank');
   });
 
   it('gives no level advice while the class list has not resolved (MYK9-2984)', async () => {

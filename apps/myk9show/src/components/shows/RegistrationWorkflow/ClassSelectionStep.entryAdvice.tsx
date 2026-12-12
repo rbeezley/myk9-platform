@@ -5,9 +5,9 @@ import type { ElementGroup } from './ClassSelectionStep.types';
 
 export type EntryAdviceKind = 'novice-offered' | 'no-novice' | 'unresolved';
 
-/** A scent-work beginner level: Novice, Novice A and Novice B all start with it. */
+/** A scent-work beginner level: Novice, Novice A, Novice B and 'Novice (NHD)' all name it. */
 function isNoviceLevel(level: string): boolean {
-  return level.trim().toLowerCase().startsWith('novice');
+  return /\bnovice\b/i.test(level);
 }
 
 /**
@@ -50,11 +50,16 @@ export function EntryLevelAdvice({
           <>
             This show does not list a Novice class, so every class here is above the beginner level.
             Check the{' '}
-            <Link to={`/shows/${showId}`} className="underline">
+            <Link
+              to={`/shows/${showId}`}
+              className="underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               show details
             </Link>{' '}
-            to see who may enter, or use{' '}
-            <Link to="/shows" className="underline">
+            to see which classes it offers, or use{' '}
+            <Link to="/shows" className="underline" target="_blank" rel="noopener noreferrer">
               Find Shows
             </Link>{' '}
             to look for a show with Novice classes.

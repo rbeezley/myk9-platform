@@ -1,3 +1,4 @@
+import type { CockpitLifecycle } from './secretaryCockpitTypes';
 import { PRINT_BUNDLE_ID, type ClassStep } from './classStepBarModel';
 
 /**
@@ -61,6 +62,12 @@ export function classStepTag(guidance: ClassStepGuidance): string {
   return `${need} · ${guidance.scope}`;
 }
 
+/** What the class itself says about progress; unknown (null/undefined) never counts as untouched. */
+export interface ClassProgress {
+  lifecycle?: CockpitLifecycle | null | undefined;
+  scoredCount?: number | null | undefined;
+}
+
 export type ClassMilestone = 'ready-for-show-day' | 'finished';
 
 const READY_STEP_IDS = [PRINT_BUNDLE_ID, 'check-in-sheet', 'scoresheet'] as const;
@@ -69,7 +76,10 @@ const READY_STEP_IDS = [PRINT_BUNDLE_ID, 'check-in-sheet', 'scoresheet'] as cons
  * The line that says the secretary can stop: paperwork printed before the class begins is
  * "ready for show day"; every required step done is "finished". Null while required work remains.
  */
-export function classMilestone(steps: readonly ClassStep[]): ClassMilestone | null {
+export function classMilestone(
+  steps: readonly ClassStep[],
+  progress: ClassProgress
+): ClassMilestone | null {
   if (steps.length === 0) return null;
   const required = steps.filter(step => GUIDANCE[step.id]?.requiredFor);
   if (required.length > 0 && required.every(step => step.state === 'done')) return 'finished';
@@ -77,9 +87,8 @@ export function classMilestone(steps: readonly ClassStep[]): ClassMilestone | nu
   const paperwork = READY_STEP_IDS.map(id => byId.get(id)).filter(
     (step): step is ClassStep => step !== undefined
   );
-  const untouched = ['class-started', 'scoring-complete'].every(
-    id => byId.get(id)?.state !== 'done'
-  );
+  // Positive evidence only: a lagging sync can leave a class "not started" with dogs scored.
+  const untouched = progress.lifecycle === 'not-started' && progress.scoredCount === 0;
   return paperwork.length > 0 && paperwork.every(step => step.state === 'done') && untouched
     ? 'ready-for-show-day'
     : null;

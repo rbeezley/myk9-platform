@@ -192,7 +192,7 @@ export function ClassChecklistSection({
   );
 
   const steps = buildClassSteps(items, paperwork);
-  // MYK9-2964: a class with nothing to print has no entries yet; say so and link to where to add them.
+  // MYK9-2964: a class confirmed to have no entries (zero, not unknown) has nothing to print; say so and link to where to add them.
   const noEntriesYet: ClassStepAction = {
     kind: 'blocked',
     label: 'Blocked: nothing to print until this class has entries.',
@@ -201,7 +201,7 @@ export function ClassChecklistSection({
   };
   const actionFor = (step: ClassStep) =>
     step.id === PRINT_BUNDLE_ID
-      ? step.detail === NOTHING_TO_PRINT && !step.opensRecords
+      ? step.detail === NOTHING_TO_PRINT && !step.opensRecords && sourceClass.entryCount === 0
         ? noEntriesYet
         : null
       : resolveClassStepAction(
@@ -223,6 +223,7 @@ export function ClassChecklistSection({
           </h3>
           <ClassStepBar
             steps={steps}
+            progress={{ lifecycle: sourceClass.lifecycle, scoredCount: sourceClass.scoredCount }}
             summary={summary}
             actionFor={actionFor}
             onPrint={reportId => setPrintIds([reportId])}

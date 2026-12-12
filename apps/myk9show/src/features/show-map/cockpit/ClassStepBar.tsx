@@ -12,6 +12,7 @@ import {
   CLASS_MILESTONE_TEXT,
   classMilestone,
   classStepGuidance,
+  type ClassProgress,
   classStepTag,
 } from './classStepGuidance';
 import { classStepAccessibleName, STEP_STATE_TEXT, type ClassStepAction } from './classStepActions';
@@ -52,8 +53,10 @@ function StepFace({
   item,
   isNext,
   actionLabel,
+  guideId,
 }: {
   item: ClassStep;
+  guideId?: string | undefined;
   isNext: boolean;
   actionLabel?: string | undefined;
 }) {
@@ -83,12 +86,14 @@ function StepFace({
           {actionLabel}
         </span>
       )}
-      {guidance && item.state !== 'done' && (
-        <span className="basis-full pl-6 text-xs text-foreground/80">{guidance.description}</span>
-      )}
       {guidance && (
-        <span className="basis-full pl-6 text-[0.7rem] text-muted-foreground">
-          {classStepTag(guidance)}
+        <span id={guideId} className="basis-full pl-6">
+          {item.state !== 'done' && (
+            <span className="block text-xs text-foreground/80">{guidance.description}</span>
+          )}
+          <span className="block text-[0.7rem] text-muted-foreground">
+            {classStepTag(guidance)}
+          </span>
         </span>
       )}
     </>
@@ -111,6 +116,7 @@ export function ClassStepBar({
   onEditStart,
   editorTriggerRef,
   toggleRef,
+  progress,
   quietNext = false,
   compact = false,
   aside,
@@ -136,6 +142,8 @@ export function ClassStepBar({
    * A finished class (MYK9-2693, decision 9): the line names the next step but offers no button
    * for it, because the class's one button sits in the bar below its scores.
    */
+  /** The class's own progress, for the "ready for show day" line (MYK9-2964). */
+  progress: ClassProgress;
   quietNext?: boolean;
   /**
    * One line above the entries where height is short (MYK9-2968): a tinted row with the segments
@@ -221,7 +229,7 @@ export function ClassStepBar({
       />
     </Button>
   );
-  const milestone = classMilestone(steps);
+  const milestone = classMilestone(steps, progress);
   const milestoneLine = milestone && (
     <p
       role="status"
@@ -303,6 +311,9 @@ export function ClassStepBar({
             const className = cn(STEP_CLASS, openable && TARGET_CLASS);
             const current = item.id === nextId ? ({ 'aria-current': 'step' } as const) : {};
             const name = item.accessibleName ?? classStepAccessibleName(item, action);
+            const guideId = `${listId}-${item.id}-guide`;
+            // The explicit name replaces the row's visible words, so the guidance is the description.
+            const described = classStepGuidance(item.id) ? { 'aria-describedby': guideId } : {};
             const isNext = item.id === nextId;
             return (
               <li key={item.id} className="min-w-0">
@@ -315,12 +326,29 @@ export function ClassStepBar({
                     aria-expanded={recordsOpen}
                     onClick={onOpenRecords}
                     {...current}
+                    {...described}
                   >
-                    <StepFace item={item} isNext={isNext} actionLabel="Show print records" />
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel="Show print records"
+                    />
                   </button>
                 ) : action?.kind === 'link' ? (
-                  <Link to={action.href} className={className} aria-label={name} {...current}>
-                    <StepFace item={item} isNext={isNext} actionLabel={action.label} />
+                  <Link
+                    to={action.href}
+                    className={className}
+                    aria-label={name}
+                    {...current}
+                    {...described}
+                  >
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel={action.label}
+                    />
                   </Link>
                 ) : action && action.kind !== 'blocked' ? (
                   <button
@@ -330,12 +358,24 @@ export function ClassStepBar({
                     aria-label={name}
                     onClick={() => press(item, action)}
                     {...current}
+                    {...described}
                   >
-                    <StepFace item={item} isNext={isNext} actionLabel={action.label} />
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel={action.label}
+                    />
                   </button>
                 ) : (
-                  <div className={className} role="group" aria-label={name} {...current}>
-                    <StepFace item={item} isNext={isNext} />
+                  <div
+                    className={className}
+                    role="group"
+                    aria-label={name}
+                    {...current}
+                    {...described}
+                  >
+                    <StepFace item={item} isNext={isNext} guideId={guideId} />
                     {action?.kind === 'blocked' && (
                       <span className="basis-full pl-6">
                         <BlockedReason action={action} />

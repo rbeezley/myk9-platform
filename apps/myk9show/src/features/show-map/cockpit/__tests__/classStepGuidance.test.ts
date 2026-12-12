@@ -35,17 +35,24 @@ describe('classStepGuidance (MYK9-2964)', () => {
   });
 });
 
+const NOT_STARTED = { lifecycle: 'not-started', scoredCount: 0 } as const;
+
 describe('classMilestone', () => {
   it('is ready for show day once the paperwork is printed and the class has not begun', () => {
-    expect(classMilestone(steps({ [PRINT_BUNDLE_ID]: 'done' }))).toBe('ready-for-show-day');
+    expect(classMilestone(steps({ [PRINT_BUNDLE_ID]: 'done' }), NOT_STARTED)).toBe(
+      'ready-for-show-day'
+    );
   });
 
   it('says nothing while the paperwork is not done or the class is under way', () => {
-    expect(classMilestone(steps({}))).toBeNull();
-    expect(
-      classMilestone(steps({ [PRINT_BUNDLE_ID]: 'done', 'class-started': 'done' }))
-    ).toBeNull();
-    expect(classMilestone(steps({ [PRINT_BUNDLE_ID]: 'reprint' }))).toBeNull();
+    expect(classMilestone(steps({}), NOT_STARTED)).toBeNull();
+    const printed = steps({ [PRINT_BUNDLE_ID]: 'done' });
+    expect(classMilestone(printed, { lifecycle: 'in-progress', scoredCount: 0 })).toBeNull();
+    // A lagging sync: lifecycle still not-started, but dogs are scored, or counts are unknown.
+    expect(classMilestone(printed, { lifecycle: 'not-started', scoredCount: 3 })).toBeNull();
+    expect(classMilestone(printed, { lifecycle: 'not-started', scoredCount: null })).toBeNull();
+    expect(classMilestone(printed, { lifecycle: null, scoredCount: 0 })).toBeNull();
+    expect(classMilestone(steps({ [PRINT_BUNDLE_ID]: 'reprint' }), NOT_STARTED)).toBeNull();
   });
 
   it('is finished when every required step is done, even with optional ones left', () => {
@@ -55,7 +62,7 @@ describe('classMilestone', () => {
       'results-sheet': 'done',
       'judge-signature': 'done',
     });
-    expect(classMilestone(done)).toBe('finished');
+    expect(classMilestone(done, { lifecycle: 'complete', scoredCount: 4 })).toBe('finished');
   });
 
   it('is not finished while the judge has not initialed', () => {
@@ -64,10 +71,10 @@ describe('classMilestone', () => {
       'scoring-complete': 'done',
       'results-sheet': 'done',
     });
-    expect(classMilestone(open)).toBeNull();
+    expect(classMilestone(open, { lifecycle: 'in-progress', scoredCount: 4 })).toBeNull();
   });
 
   it('says nothing for a class with no steps', () => {
-    expect(classMilestone([])).toBeNull();
+    expect(classMilestone([], NOT_STARTED)).toBeNull();
   });
 });

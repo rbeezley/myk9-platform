@@ -535,17 +535,33 @@ describe('class step bar (MYK9-1783)', () => {
     });
 
     it('is plain status, not a button, when the class has none of the documents', () => {
-      renderBar({ paperwork: [] });
+      renderBar({ paperwork: [], source: { ...sourceClass, entryCount: 0, scoredCount: 0 } });
       expect(screen.queryByRole('button', { name: /^Print paperwork/ })).toBeNull();
       expect(
         screen.getByRole('group', {
-          name: 'Print paperwork, not done, Nothing to print yet. Blocked: nothing to print until this class has entries.',
+          name: /^Print paperwork, not done, Nothing to print yet\. Blocked: nothing to print until this class has entries\./,
         })
       ).toBeInTheDocument();
       // MYK9-2964: the reason links to where entries are added, for this class.
       expect(screen.getAllByRole('link', { name: 'Open Entry Forms' })[0]).toHaveAttribute(
         'href',
         '/shows/show-1/entries?class=c1'
+      );
+    });
+
+    it('does not say the class has no entries when the counts are unknown (MYK9-2964)', () => {
+      renderBar({
+        paperwork: [],
+        source: { ...sourceClass, entryCount: null, scoredCount: null },
+      });
+      expect(screen.queryByRole('link', { name: 'Open Entry Forms' })).toBeNull();
+    });
+
+    it('describes an openable step to screen readers with its guidance (MYK9-2964)', () => {
+      renderBar();
+      const step = screen.getByRole('link', { name: /^Scoring complete/ });
+      expect(step).toHaveAccessibleDescription(
+        /Every dog scored.*Required for results · This class/
       );
     });
 

@@ -14,6 +14,7 @@ import { ClubFinancialReconciliationCard } from '@/features/financial/components
 import { ClubBankStatusCard } from './ClubBankStatusCard';
 import { useIsThisClubsAdmin } from './useCanOpenClubPayments';
 import { ConnectBankChecklist } from './ConnectBankChecklist';
+import { ClubBankDetails } from './ClubBankDetails';
 
 // stripe-connect-onboard appends `?connect=return|refresh` to this path, so it must carry no query of
 // its own. The club rides as a path segment; ClubAdminRedirect turns it into /clubs/:id?tab=payments,
@@ -200,6 +201,12 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
 
           {accountQuery.isSuccess && (
             <>
+              {/* MYK9-1984: whenever set-up is finished, payouts on or off. When Stripe turns
+                  payouts off over a failed deposit, changing the bank is the fix. */}
+              {account?.onboarding_complete && !awaitingStripeConfirmation && (
+                <ClubBankDetails clubId={clubId} />
+              )}
+
               {inReview && !awaitingStripeConfirmation && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">

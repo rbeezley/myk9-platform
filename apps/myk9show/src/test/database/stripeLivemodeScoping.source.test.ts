@@ -19,6 +19,10 @@ const connectSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-connect-onboard/index.ts'),
   'utf8'
 );
+const connectBankSource = readFileSync(
+  resolve(__dirname, '../../../supabase/functions/stripe-connect-bank/index.ts'),
+  'utf8'
+);
 const webhookSource = readStripeWebhookSource();
 const paymentLinkSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-payment-link/index.ts'),
@@ -86,6 +90,11 @@ describe('Stripe persisted-id mode scoping', () => {
     expect(connectSource).toContain('requireStripeLivemode(stripeSecret)');
     expect(connectSource).toContain(".eq('livemode', stripeLivemode)");
     expect(connectSource).toContain('livemode: stripeLivemode');
+  });
+
+  it('reads the club bank only from the account of the key’s own mode (MYK9-1984)', () => {
+    expect(connectBankSource).toContain('requireStripeLivemode(stripeSecret)');
+    expect(connectBankSource).toContain(".eq('livemode', stripeLivemode)");
   });
 
   it('stamps connected account webhook rows with Stripe livemode', () => {

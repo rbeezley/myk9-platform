@@ -148,7 +148,22 @@ describe('money functions refuse before doing anything when the re-auth is stale
         'stripe.accountLinks.create(',
       ],
     },
+    {
+      // MYK9-1984: only the dashboard link is gated; reading the bank's last four is not.
+      fn: 'stripe-connect-bank',
+      after: 'if (!authorization.ok) {',
+      before: [
+        ".from('club_stripe_accounts')",
+        'stripe.accounts.retrieve(',
+        'stripe.accounts.createLoginLink(',
+      ],
+    },
   ];
+
+  it('stripe-connect-bank gates the dashboard link, and only that action', () => {
+    const source = read('stripe-connect-bank');
+    expect(source).toContain(`if (action === 'change') { ${GATE}`);
+  });
 
   for (const { fn, after, before } of cases) {
     it(`${fn} gates after authorization and before its first money step`, () => {

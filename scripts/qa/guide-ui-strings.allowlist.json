@@ -90,6 +90,8 @@
     "When will we get paid",
     "Stripe says our account is under review. What do we do",
     "How do we update our bank account in Stripe",
+    "Our treasurer is leaving. How do we hand over",
+    "I no longer have access to this phone number",
     "What if we need to refund an entry after the show",
     "What does the service fee cover",
     "View current members",
@@ -204,6 +206,10 @@
       },
       {
         "text": "Show Created",
+        "why": "unreachable"
+      },
+      {
+        "text": "Change bank account",
         "why": "unreachable"
       },
       {

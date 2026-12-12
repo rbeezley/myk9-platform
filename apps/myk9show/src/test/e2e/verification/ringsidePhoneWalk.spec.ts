@@ -274,3 +274,96 @@ test('Check-in desk at 375 px: check in, clear a flagged pull, undo (MYK9-1787)'
     afterUndo: await row(client, f.willowId),
   });
 });
+
+const WILLOW_DOG = 'dededede-0000-0000-0000-000000000041';
+const DAY_LABEL = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{1,2}$/;
+
+/** The desk's day label for a trial date, e.g. `Sun Dec 13` (the date is a plain calendar day). */
+function dayLabelFor(trialDate: string) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+    .format(new Date(`${trialDate.slice(0, 10)}T12:00:00Z`))
+    .replace(',', '');
+}
+
+test('Check-in desk status picker tells repeated classes apart by day and trial (MYK9-2978)', async ({
+  browser,
+}, info) => {
+  const client = isolatedClient();
+  // The seed gives Willow a "Container Novice A" on each of seven days, one trial a day, all at
+  // the same time; the disposable class adds one more today. Same class name on every row.
+  const f = await disposableClass(client, 1);
+  const { data: trials, error: trialsError } = await client
+    .from('trials')
+    .select('name,date')
+    .eq('show_id', f.showId)
+    .is('deleted_at', null);
+  if (trialsError || !trials?.length)
+    throw new Error('Local trial read failed: ' + trialsError?.message);
+  const trialByDay = new Map(trials.map(trial => [dayLabelFor(trial.date), trial.name]));
+  const willowEntries = async () => {
+    const { data, error } = await client
+      .from('entries')
+      .select('id,check_in_status,version')
+      .eq('show_id', f.showId)
+      .eq('dog_id', WILLOW_DOG)
+      .is('deleted_at', null)
+      .order('id');
+    if (error || !data) throw new Error('Local entries read failed: ' + error?.message);
+    return data;
+  };
+  const before = await willowEntries();
+
+  const secretary = await rolePage(
+    browser,
+    'SECRETARY',
+    `/shows/${f.showId}/entries?tab=exceptions&exception=check-in`,
+    PHONE
+  );
+  const page = secretary.page;
+  const search = page.getByRole('textbox', { name: 'Search name, dog, armband' });
+  await expect(search).toBeVisible({ timeout: 60_000 });
+  await search.fill('Willow');
+  const dog = page.getByRole('article', { name: 'Willow', exact: true });
+  const changeButtons = dog.getByRole('button', { name: /^Change status for Willow, / });
+  await expect
+    .poll(() => changeButtons.count(), { timeout: 60_000 })
+    .toBeGreaterThanOrEqual(before.length);
+  const names = await changeButtons.evaluateAll(items =>
+    items.map(item => item.getAttribute('aria-label') ?? '')
+  );
+  const lineOf = (name: string) =>
+    name.replace(/^Change status for Willow, /, '').replace(/: [^:]+$/, '');
+  const otherDays = names.map(lineOf).filter(line => DAY_LABEL.test(line.split(' · ')[0] ?? ''));
+  expect(new Set(otherDays).size, 'a day label repeats across rows').toBe(otherDays.length);
+  expect(otherDays.length).toBeGreaterThanOrEqual(2);
+
+  const dialogs: string[] = [];
+  for (const line of [otherDays[0]!, otherDays[otherDays.length - 1]!]) {
+    const [day] = line.split(' · ');
+    const trialName = trialByDay.get(day!);
+    expect(trialName, `no trial on ${day}`).toBeTruthy();
+    // Both the row button and the picker name the day and the trial of this one class.
+    expect(line).toContain(trialName!);
+    await dog
+      .getByRole('button', { name: new RegExp(`^Change status for Willow, ${line} `) })
+      .click();
+    const picker = page.getByRole('dialog');
+    await expect(picker).toBeVisible();
+    await expect(picker).toContainText(` · ${line}`);
+    await expectFitsPhone(page, `status picker, ${day}`);
+    await screenshot(page, info, `phone-picker-${day!.replace(/ /g, '-')}`);
+    dialogs.push((await picker.textContent()) ?? '');
+    // Dismissing without choosing changes nothing.
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+  }
+  expect(dialogs[0], 'the two pickers read the same').not.toBe(dialogs[1]);
+  expect(await willowEntries()).toEqual(before);
+  expect(secretary.nonLocalSocketUrls).toEqual([]);
+  await evidence(info, 'phone-picker-repeated-classes', { viewport: PHONE, names, dialogs });
+});

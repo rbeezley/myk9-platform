@@ -228,7 +228,7 @@ function classInfoMap(classes: readonly PeopleRosterClassInfo[] = []) {
 }
 
 const NOT_TODAY_REASON = 'Not today';
-const DATE_UNAVAILABLE_REASON = 'Date unavailable';
+export const DATE_UNAVAILABLE_REASON = 'Date unavailable';
 
 function checkInEligibility(
   entry: EntryManagementEntry,

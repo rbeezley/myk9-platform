@@ -27,6 +27,14 @@ vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
         timezone: 'America/New_York',
       },
       {
+        id: 'trial-3',
+        showId: 'show-1',
+        name: 'Trial 3',
+        trialNumber: '3',
+        trialDate: '',
+        timezone: 'America/New_York',
+      },
+      {
         id: 'trial-2',
         showId: 'show-1',
         name: 'Trial 2',
@@ -39,6 +47,9 @@ vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
       'trial-1': [
         { id: 'class-1', element: 'Container', level: 'Novice', section: 'A', startTime: '09:00' },
       ],
+      'trial-3': [
+        { id: 'class-3', element: 'Exterior', level: 'Novice', section: 'A', startTime: '09:00' },
+      ],
       'trial-2': [
         { id: 'class-2', element: 'Interior', level: 'Novice', section: 'A', startTime: '09:00' },
       ],
@@ -48,7 +59,12 @@ vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
 
 const NOW = new Date('2026-07-08T16:00:00.000Z');
 
-function entry(dogId: string, dogName: string, tomorrow: CheckInStatus): EntryManagementEntry {
+function entry(
+  dogId: string,
+  dogName: string,
+  tomorrow: CheckInStatus,
+  extraClassIds: string[] = []
+): EntryManagementEntry {
   const cls = (id: string, classId: string, name: string, checkInStatus: CheckInStatus) => ({
     id,
     classId,
@@ -73,6 +89,7 @@ function entry(dogId: string, dogName: string, tomorrow: CheckInStatus): EntryMa
     classes: [
       cls(`entry-${dogId}`, 'class-1', 'Container Novice A', 'no-status'),
       cls(`entry-${dogId}-2`, 'class-2', 'Interior Novice A', tomorrow),
+      ...extraClassIds.map(id => cls(`entry-${dogId}-${id}`, id, 'Exterior Novice A', 'no-status')),
     ],
     totalFee: 50,
     paidAmount: 50,
@@ -99,7 +116,7 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText('Today')).toBeInTheDocument();
     const button = within(card).getByRole('button', {
-      name: "Check in Poppy for today's classes only",
+      name: "Check in today, Poppy, today's classes only",
     });
     expect(button).toHaveTextContent('Check in today');
 
@@ -107,6 +124,18 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(1));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-dog-1', 'checked-in');
+  });
+
+  it('does not tag a class with no trial date as Today', () => {
+    render(
+      <CheckInDesk
+        {...props}
+        currentDate={NOW}
+        entries={[entry('dog-1', 'Poppy', 'no-status', ['class-3'])]}
+      />
+    );
+    const card = screen.getByRole('article', { name: 'Poppy' });
+    expect(within(card).getAllByText('Today')).toHaveLength(1);
   });
 
   it('says today on Check in all when the exhibitor has other days', () => {
@@ -118,7 +147,7 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
       />
     );
     expect(
-      screen.getByRole('button', { name: "Check in all 2 dogs for today's classes only" })
+      screen.getByRole('button', { name: "Check in all 2 dogs today, today's classes only" })
     ).toHaveTextContent('Check in all 2 dogs today');
   });
 });

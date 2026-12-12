@@ -203,7 +203,7 @@ export function CheckInDesk({
                       disabled={anyBusy}
                       aria-label={
                         anyOtherDay
-                          ? `Check in all ${waitingDogs.length} dogs for today's classes only`
+                          ? `Check in all ${waitingDogs.length} dogs today, today's classes only`
                           : undefined
                       }
                       onClick={() =>

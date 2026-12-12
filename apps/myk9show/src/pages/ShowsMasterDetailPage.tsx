@@ -77,8 +77,8 @@ const PANE_TOP_INSET = { '--app-top-inset': '0px' } as CSSProperties;
  *   keeps its full width. The rule is the same on every show tab, so switching tabs never moves the list.
  * - Hide is offered beside an open show at every width, and the viewer's open/folded choice is
  *   remembered separately for each regime (`shows-pane` where the list does not fit, default
- *   folded; `shows-pane-wide` where it fits, default open), so someone who never clicks Hide sees
- *   exactly what they saw before. History: a Hide where the list fits was tried and removed in
+ *   folded; `shows-pane-wide` where it fits, default folded since MYK9-2974 so the working area
+ *   starts at full width; the Shows button opens the list and the choice is remembered). History: a Hide where the list fits was tried and removed in
  *   review (docs/plan-sidebar-browse-pane.md, phase 2) because one shared choice overrode the
  *   automatic fold on every other screen; the owner's 2026-11-10 request (MYK9-1868) reinstated
  *   it for Show Desk, with the second preference so that cannot happen. Reopening a hidden list
@@ -116,11 +116,11 @@ function ShowsPaneSplit({ showId, tab }: { showId: string; tab: ShowPaneTab }) {
     splitWidth === null ? undefined : showsListWidth(splitWidth, readSavedListPercent('shows'));
   const canFold = showsPaneFolds(splitWidth, tab, listWidth);
   // Two remembered choices, one per regime, so neither changes what the other shows: where the
-  // list does not fit it starts folded (`shows-pane`); where it fits it starts open and stays so
-  // until the viewer hides it (`shows-pane-wide`, MYK9-1868).
+  // list does not fit it starts folded (`shows-pane`); where it fits it also starts folded, so the
+  // show gets the full width, and stays as the viewer left it (`shows-pane-wide`, MYK9-1868, MYK9-2974).
   const [paneMode, setPaneMode] = useViewPreference<PaneMode>(
     canFold ? 'shows-pane' : 'shows-pane-wide',
-    canFold ? 'folded' : 'open',
+    'folded',
     PANE_MODES
   );
   const folded = paneMode === 'folded';

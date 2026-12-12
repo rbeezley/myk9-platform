@@ -113,14 +113,27 @@ describe('ShowsMasterDetailPage', () => {
     expect(screen.getByText('show page (in pane)')).toBeInTheDocument();
   });
 
+  it('starts the list folded where it would fit, so the show gets the full width (MYK9-2974)', async () => {
+    const user = userEvent.setup();
+    setWindow(1600);
+    renderAt('/shows/show-1');
+    expect(screen.queryByRole('region', { name: 'Shows list' })).not.toBeInTheDocument();
+    expect(screen.getByText('show page (in pane)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Shows' }));
+    expect(screen.getByRole('region', { name: 'Shows list' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('view-pref-shows-pane-wide')).toBe('open');
+  });
+
   it('keeps the list beside Entry Forms on a 1600 window', () => {
     setWindow(1600);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     renderAt('/shows/show-1/entries');
     expect(screen.getByRole('region', { name: 'Shows list' })).toBeInTheDocument();
   });
 
   it('puts the open show beside the list where the cockpit beside it still splits (1440)', () => {
     setWindow(1440);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     renderAt('/shows/show-1');
     expect(screen.getByTestId('master-detail-layout')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Shows list' })).toHaveTextContent(
@@ -128,7 +141,7 @@ describe('ShowsMasterDetailPage', () => {
     );
     expect(screen.getByRole('region', { name: 'Show' })).toHaveTextContent('show page (in pane)');
     // 1304 - 320 - 33 = 951px for the cockpit, past its 868px split; nothing folds the list.
-    // Where the list fits nothing folds it by default: Hide is offered, the Shows button is not.
+    // Where the list fits and the viewer opened it, Hide is offered, the Shows button is not.
     expect(screen.getByRole('button', { name: 'Hide shows list' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Shows' })).not.toBeInTheDocument();
     // Measured on the box around the split, which folding never resizes.
@@ -155,6 +168,7 @@ describe('ShowsMasterDetailPage', () => {
   it('brings the list in beside a show opened from Find Shows, and Back removes it', async () => {
     const user = userEvent.setup();
     setWindow(1440);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     render(
       <MemoryRouter initialEntries={['/shows']}>
         <Routes>
@@ -187,6 +201,7 @@ describe('ShowsMasterDetailPage', () => {
 
   it('mounts the show only once the split is measured, so it never mounts at a stale width', () => {
     mockViewportWidth(1440);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     split.width = null;
     const { rerender } = renderAt('/shows/show-1');
     expect(screen.queryByRole('region', { name: 'Shows list' })).not.toBeInTheDocument();
@@ -230,6 +245,7 @@ describe('ShowsMasterDetailPage', () => {
   it('lets the viewer hide the list where it fits, remembers it apart from the narrow choice, and brings it back', async () => {
     const user = userEvent.setup();
     setWindow(1440);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     renderAt('/shows/show-1');
 
     await user.click(screen.getByRole('button', { name: 'Hide shows list' }));
@@ -276,6 +292,7 @@ describe('ShowsMasterDetailPage', () => {
     listState.crash = true;
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     setWindow(1440);
+    window.localStorage.setItem('view-pref-shows-pane-wide', 'open');
     renderAt('/shows/show-1');
     expect(screen.getByRole('alert')).toHaveTextContent("The shows list couldn't be shown.");
     expect(screen.getByText('show page (in pane)')).toBeInTheDocument();

@@ -114,15 +114,13 @@ export interface ShowManagementTabDefsInput {
   catalogEntryCount: number;
   /** That read is loading or failed — the badge is omitted, never shown as 0. */
   managerEntryDataUnavailable: boolean;
-  /** `undefined` while the results read is unresolved — the badge is omitted. */
-  resultsCount: number | undefined;
 }
 
 /**
  * The secretary's tabs. Badges keep the sources they had: Entries counts
  * the manager entry read the page already performed (so the badge and the body
- * below it cannot disagree — MYK9-630 AC3), Results counts released result
- * groups. Setup carries no badge: it absorbs three views with three different
+ * below it cannot disagree — MYK9-630 AC3). Finish carries no badge: a count of
+ * released result groups reads as zero work left before any class posts (MYK9-2961). Setup carries no badge: it absorbs three views with three different
  * counts, and those counts live on its own segmented control.
  */
 export function buildShowManagementTabDefs(input: ShowManagementTabDefsInput): PrimaryTabDef[] {
@@ -133,14 +131,6 @@ export function buildShowManagementTabDefs(input: ShowManagementTabDefsInput): P
         label: tab.label,
         icon: ClipboardList,
         ...(input.managerEntryDataUnavailable ? {} : { count: input.catalogEntryCount }),
-      };
-    }
-    if (tab.id === 'results') {
-      return {
-        id: tab.id,
-        label: tab.label,
-        icon: Medal,
-        ...(input.resultsCount === undefined ? {} : { count: input.resultsCount }),
       };
     }
     return { id: tab.id, label: tab.label, icon: SHOW_TAB_ICONS[tab.id] };

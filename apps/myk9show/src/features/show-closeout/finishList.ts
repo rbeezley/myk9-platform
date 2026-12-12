@@ -165,6 +165,16 @@ function itemFor(
       };
     case 'to-print':
       if (line.open === null) return null;
+      // MYK9-2961: before any class posts there is nothing to print, which is not a ticked task.
+      if (line.nothingPosted) {
+        return {
+          ...base,
+          state: 'info',
+          opensClassList: false,
+          href: null,
+          label: 'No posted results to print yet',
+        };
+      }
       return {
         ...base,
         href: line.open ? classListHref : null,

@@ -485,9 +485,8 @@ const ShowDetailsPage: React.FC = () => {
       buildShowManagementTabDefs({
         catalogEntryCount,
         managerEntryDataUnavailable,
-        resultsCount,
       }),
-    [catalogEntryCount, managerEntryDataUnavailable, resultsCount]
+    [catalogEntryCount, managerEntryDataUnavailable]
   );
 
   // Loading state

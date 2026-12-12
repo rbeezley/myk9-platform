@@ -148,6 +148,8 @@ export interface WhatIsLeftLine {
   entryIds?: readonly string[];
   /** `true` = something left, `false` = nothing left, `null` = this caller cannot say. */
   open: boolean | null;
+  /** A to-print line only: no class has posted, so "nothing to print" is not "all printed" (MYK9-2961). */
+  nothingPosted?: true;
   registryId?: RegistryId;
   /**
    * A results-submission line only: the `YYYY-MM-DD` the registry wants the results by, counted
@@ -262,6 +264,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
   const needsInitials = byPhase('needs-initials');
+  const posted = toPrint.length + needsInitials.length + byPhase('done').length;
   const phaseCounts = Object.fromEntries(
     PHASES.map(phase => [phase, byPhase(phase).length])
   ) as Record<ResultsClassPhase, number>;
@@ -333,6 +336,8 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     count: toPrint.length,
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
+    // MYK9-2961: no class has posted yet, so there is nothing to print and nothing printed.
+    ...(toPrint.length === 0 && posted === 0 ? { nothingPosted: true as const } : {}),
     ...(toPrint.length > 0
       ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
       : {}),

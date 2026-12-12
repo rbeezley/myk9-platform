@@ -196,6 +196,33 @@ describe('ResultsFinishRow', () => {
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
   });
 
+  it('does not tick the print line before any class has posted (MYK9-2961)', () => {
+    const list = renderList(
+      [row('a', 'ready-to-release'), row('b', 'not-started')],
+      [trialFor('AKC')]
+    );
+
+    expect(list.getByText('No posted results to print yet')).toBeInTheDocument();
+    expect(list.queryByText('Results printed for every posted class')).not.toBeInTheDocument();
+    expect(list.getByText('No posted results to print yet').closest('a')).toBeNull();
+    // The link to the classes still waiting to post stays.
+    expect(list.getByRole('link', { name: /to post/ })).toHaveAttribute('href');
+  });
+
+  it('keeps the print tick once a class is posted and nothing waits to print', () => {
+    const list = renderList([row('a', 'done'), row('b', 'ready-to-release')], [trialFor('AKC')]);
+
+    expect(list.getByText('Results printed for every posted class')).toBeInTheDocument();
+    expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
+  });
+
+  it('lists posted classes awaiting print as work, not a tick', () => {
+    const list = renderList([row('a', 'released')], [trialFor('AKC')]);
+
+    expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
+    expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
+  });
+
   it('a ticked line is plain text, not a link; an open line keeps its link', () => {
     const list = renderList(
       [row('a', 'done'), row('b', 'cancelled'), row('c', 'released')],

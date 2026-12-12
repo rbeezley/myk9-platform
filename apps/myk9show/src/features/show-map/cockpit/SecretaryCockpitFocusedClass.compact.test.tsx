@@ -128,12 +128,13 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
     );
   });
 
-  it('pinned, puts the entries before the In ring tile and the checklist', () => {
+  it('pinned, puts the one-line next step before the entries, with no In ring tile (MYK9-2968)', () => {
     renderClass('page');
     const entries = screen.getByRole('heading', { name: 'Entries in run order' });
     const checklist = screen.getByRole('heading', { name: 'Class checklist' });
-    expect(before(entries, checklist)).toBe(true);
-    expect(before(entries, screen.getByTestId('focused-class-work'))).toBe(true);
+    expect(before(checklist, entries)).toBe(true);
+    expect(before(screen.getByTestId('focused-class-work'), entries)).toBe(true);
+    expect(screen.queryByTestId('in-ring-tile')).not.toBeInTheDocument();
   });
 
   it('has no Checklist jump button: the checklist is one compact line now (MYK9-2380)', () => {

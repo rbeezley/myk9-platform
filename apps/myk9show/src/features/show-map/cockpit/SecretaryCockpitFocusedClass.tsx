@@ -30,6 +30,7 @@ import { entriesEmptyReason } from './cockpitClassEntries';
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { ClassEntriesTable, InRingTile } from './FocusedClassEntries';
 import { CheckInFoldButton } from './CheckInFoldButton';
+import { InRingInline } from './InRingInline';
 import {
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS,
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS_IN_PANEL,
@@ -203,10 +204,15 @@ export function SecretaryCockpitFocusedClass({
   const undoNotice = canManageShow && runOrder && (
     <RunOrderUndoNotice classId={focused.id} runOrder={runOrder} />
   );
+  // On a laptop (compact, not finished) the next step is one line above the entries, with the dog
+  // in the ring at its end (MYK9-2968); the entries still keep the window (MYK9-1989).
+  const oneLine = compact && !finished;
   const work = (
-    <div className="space-y-5" data-testid="focused-class-work">
-      <InRingTile entries={focused.entries} unread={unread} />
+    <div className={oneLine ? 'space-y-2' : 'space-y-5'} data-testid="focused-class-work">
+      {!oneLine && <InRingTile entries={focused.entries} unread={unread} />}
       <ClassChecklistSection
+        compact={oneLine}
+        aside={oneLine && <InRingInline entries={focused.entries} unread={unread} />}
         // Keyed by class: the "Show steps" state belongs to one class (MYK9-2380).
         key={focused.id}
         showId={showId}
@@ -293,12 +299,6 @@ export function SecretaryCockpitFocusedClass({
                 {undoNotice}
               </div>
             </details>
-          </>
-        ) : compact ? (
-          <>
-            {entriesSection}
-            {undoNotice}
-            {work}
           </>
         ) : (
           <>

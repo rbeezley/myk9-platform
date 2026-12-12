@@ -327,15 +327,15 @@ export function ClassEntriesTable({
               <TableCell className={CELL}>
                 <div className="font-medium">{entry.dogName}</div>
                 {(entry.breed || entry.handler) && (
-                  <div className="text-xs text-muted-foreground">
+                  <div className="whitespace-nowrap text-xs text-muted-foreground">
                     {[entry.breed, entry.handler].filter(Boolean).join(' · ')}
                   </div>
                 )}
               </TableCell>
-              <TableCell className={CELL}>
+              <TableCell className={cn(CELL, 'whitespace-nowrap')}>
                 <ClassCheckInCell entry={entry} checkIn={checkIn} />
               </TableCell>
-              <TableCell className={CELL}>
+              <TableCell className={cn(CELL, 'whitespace-nowrap')}>
                 <StatusPill label={run.label} kind={run.kind} outlined={run.outlined ?? false} />
               </TableCell>
               <TableCell className={CELL}>

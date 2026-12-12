@@ -12,8 +12,10 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, "Needs attention" is one folded line across the top (MYK9-2968), the class panel starts beside the
  * schedule heading, and a locked check-in is a lock icon, so every row is one line tall.
  *
- * Without scrolling, the first entry row's top is in the upper half of a 1280x800 and a 1440x900
- * window and at least six whole rows are on screen (none under the panel's edge or the header).
+ * The class's next step is one line above the entries (owner, 2026-12-12, MYK9-2968: the checklist
+ * leads, as the approved mockup has it). Without scrolling, at least five whole rows are on screen
+ * at 1280x800 and six at 1440x900 (none under the panel's edge or the header), and the first row
+ * starts above 60% of the window: the old "upper half" rule left no room for the next step.
  * The class name stays in view while the entries scroll. Phone and tablet keep the full card.
  *
  * Read-only. Seeded target only: it needs the demo seed's Heartland show with the load fixture's
@@ -120,10 +122,10 @@ async function measureRows(page: Page) {
 }
 
 for (const viewport of [
-  { width: 1280, height: 800 },
-  { width: 1440, height: 900 },
+  { width: 1280, height: 800, minRows: 5 },
+  { width: 1440, height: 900, minRows: 6 },
 ]) {
-  test(`${viewport.width}x${viewport.height}: six entry rows show on load, no scrolling (MYK9-1989)`, async ({
+  test(`${viewport.width}x${viewport.height}: ${viewport.minRows} entry rows show on load, no scrolling (MYK9-1989)`, async ({
     page,
   }) => {
     // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
@@ -143,14 +145,19 @@ for (const viewport of [
     // Polled: a sync pass can replace the row element between two reads.
     await expect
       .poll(async () => (await firstRow.boundingBox())?.y ?? Number.POSITIVE_INFINITY, {
-        message: 'the first entry row starts in the upper half',
+        message: 'the first entry row starts above 60% of the window',
       })
-      .toBeLessThan(viewport.height / 2);
+      .toBeLessThan(viewport.height * 0.6);
+    // The next step leads the entries (MYK9-2968).
+    const nextStep = await page.getByTestId('class-checklist-summary').boundingBox();
+    expect(nextStep?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(
+      (await firstRow.boundingBox())?.y ?? 0
+    );
 
     const rows = await measureRows(page);
-    // Positive control: the class has far more entries than fit, so six is the window's answer.
+    // Positive control: the class has far more entries than fit, so the count is the window's answer.
     expect(rows.total).toBeGreaterThan(20);
-    expect(rows.whole).toBeGreaterThanOrEqual(6);
+    expect(rows.whole).toBeGreaterThanOrEqual(viewport.minRows);
     expect(rows.headerCompact).toBe(true);
     expect(rows.headerPosition).toBe('sticky');
     await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeInViewport();

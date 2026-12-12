@@ -27,13 +27,20 @@ const LABEL_TONE: Record<StepPhase, string> = {
 export function ClassStepSegments({
   groups,
   total,
+  inline = false,
 }: {
   groups: readonly StepSegmentGroup[];
   total: number;
+  /** The segments alone, small, inside the laptop's one-line next step (MYK9-2968). */
+  inline?: boolean;
 }) {
   const columns = { gridTemplateColumns: `repeat(${Math.max(total, 1)}, minmax(0, 1fr))` };
   return (
-    <div aria-hidden="true" data-testid="class-checklist-bar" className="mt-2">
+    <div
+      aria-hidden="true"
+      data-testid="class-checklist-bar"
+      className={inline ? 'w-24 shrink-0' : 'mt-2'}
+    >
       <div className="grid gap-1" style={columns}>
         {groups.flatMap(group =>
           group.states.map((state, index) => (
@@ -45,7 +52,7 @@ export function ClassStepSegments({
           ))
         )}
       </div>
-      <div className="mt-1.5 hidden gap-1 sm:grid" style={columns}>
+      <div className={cn('mt-1.5 hidden gap-1', !inline && 'sm:grid')} style={columns}>
         {groups.map(group => (
           <span
             key={group.id}

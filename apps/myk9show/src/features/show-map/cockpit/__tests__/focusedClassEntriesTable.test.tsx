@@ -150,7 +150,8 @@ describe('the focused class entries table (MYK9-1782)', () => {
       initialRoute: '/shows/show-1',
     });
     const work = screen.getByTestId('focused-class-work');
-    expect(within(work).getByTestId('in-ring-tile')).toHaveTextContent('Armband 102, Willow');
+    // Pinned on a laptop, the dog in the ring ends the one-line next step (MYK9-2968).
+    expect(within(work).getByTestId('in-ring-inline')).toHaveTextContent('Armband 102, Willow');
     // The schedule card carries the counts.
     const terms = [...work.querySelectorAll('dt')].map(term => term.textContent);
     expect(terms).not.toContain('Entered');
@@ -214,7 +215,8 @@ describe('the focused class entries table (MYK9-1782)', () => {
       'href',
       '/shows/show-1/entries?tab=exceptions&exception=registration-needed'
     );
-    expect(screen.getByTestId('in-ring-tile')).toBeInTheDocument();
+    // Read, not unloaded: the class's next step still shows above the entries.
+    expect(screen.getByTestId('class-checklist-summary')).toBeInTheDocument();
   });
 
   it('explains a class whose only entries were moved out or not accepted', () => {

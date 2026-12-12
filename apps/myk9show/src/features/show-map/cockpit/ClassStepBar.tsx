@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { CheckCircle2, ChevronDown, CircleHelp, Clock3, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -80,6 +80,10 @@ export function ClassStepBar({
   editorTriggerRef,
   toggleRef,
   quietNext = false,
+  compact = false,
+  aside,
+  expanded: expandedProp,
+  onExpandedChange,
 }: {
   steps: readonly ClassStep[];
   /** The checklist items' count (the Print paperwork card stands for several of them). */
@@ -101,8 +105,24 @@ export function ClassStepBar({
    * for it, because the class's one button sits in the bar below its scores.
    */
   quietNext?: boolean;
+  /**
+   * The laptop's one-line next step above the entries (MYK9-2968): a tinted row with the segments
+   * small inside it; the step words and the full bar come with Show steps.
+   */
+  compact?: boolean;
+  /** Said at the end of the row before Show steps: the dog in the ring. */
+  aside?: ReactNode;
+  /** Whether the steps are shown: held by the section, which also shows the print records then. */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [ownExpanded, setOwnExpanded] = useState(false);
+  const expanded = expandedProp ?? ownExpanded;
+  const setExpanded = (update: (open: boolean) => boolean) => {
+    const next = update(expanded);
+    setOwnExpanded(next);
+    onExpandedChange?.(next);
+  };
   const listId = recordsId + '-steps';
   const groups = buildStepSegmentGroups(steps, summary);
   // The first step not yet done is the one to do next; the rest stay quiet.
@@ -120,28 +140,40 @@ export function ClassStepBar({
   return (
     <>
       <div
-        className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+        className={cn(
+          'flex items-center gap-x-2 gap-y-1 text-sm',
+          // One line on a laptop: the step's name gives way, never the button (MYK9-2968).
+          compact ? 'flex-nowrap rounded-lg bg-muted/40 px-3' : 'mt-1 flex-wrap'
+        )}
         data-testid="class-checklist-summary"
       >
-        <span aria-hidden="true" className="font-semibold">
-          Checklist
-        </span>
-        <span aria-hidden="true" className="text-muted-foreground">
-          ·
-        </span>
-        {next ? (
+        {compact ? (
+          <ClassStepSegments groups={groups} total={summary.total} inline />
+        ) : (
           <>
-            <span className="font-medium text-muted-foreground">
-              {summary.done} of {summary.total} done
-              {summary.unknown > 0 ? ` · ${summary.unknown} unknown` : ''}
+            <span aria-hidden="true" className="font-semibold">
+              Checklist
             </span>
             <span aria-hidden="true" className="text-muted-foreground">
               ·
             </span>
-            <span>Next: {next.label}</span>
+          </>
+        )}
+        {next ? (
+          <>
+            <span className="shrink-0 whitespace-nowrap font-medium text-muted-foreground">
+              {/* Short on a laptop's one line, so the next step's name keeps its room. */}
+              {summary.done} of {summary.total}
+              {compact ? '' : ' done'}
+              {!compact && summary.unknown > 0 ? ` · ${summary.unknown} unknown` : ''}
+            </span>
+            <span aria-hidden="true" className="text-muted-foreground">
+              ·
+            </span>
+            <span className={cn(compact && 'min-w-0 truncate')}>Next: {next.label}</span>
             {nextOpenable && nextAction?.kind === 'link' && (
               // The section's one main action (MYK9-2968): filled, worded as what happens.
-              <Button asChild size="sm" className="min-h-11">
+              <Button asChild size="sm" className="min-h-11 shrink-0">
                 <Link to={nextAction.href} aria-label={`${nextAction.label}: ${next.label}`}>
                   {nextAction.label}
                 </Link>
@@ -151,7 +183,7 @@ export function ClassStepBar({
               <Button
                 type="button"
                 size="sm"
-                className="min-h-11"
+                className="min-h-11 shrink-0"
                 ref={!expanded && nextAction?.kind === 'editor' ? editorTriggerRef : undefined}
                 aria-label={`${nextActionLabel}: ${next.label}`}
                 {...(next.opensRecords && {
@@ -170,24 +202,26 @@ export function ClassStepBar({
         ) : (
           <span className="font-medium text-muted-foreground">all {summary.total} done</span>
         )}
+        {aside}
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="ml-auto min-h-11 gap-1.5 px-2.5"
+          className="ml-auto min-h-11 shrink-0 gap-1.5 px-2.5"
           ref={toggleRef}
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded(open => !open)}
+          {...(compact && { 'aria-label': expanded ? 'Hide steps' : 'Show steps' })}
         >
-          {expanded ? 'Hide steps' : 'Show steps'}
+          {compact ? 'Steps' : expanded ? 'Hide steps' : 'Show steps'}
           <ChevronDown
             className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
             aria-hidden="true"
           />
         </Button>
       </div>
-      <ClassStepSegments groups={groups} total={summary.total} />
+      {(!compact || expanded) && <ClassStepSegments groups={groups} total={summary.total} />}
       <ol id={listId} hidden={!expanded} className="mt-1 space-y-1.5">
         {expanded &&
           steps.map(item => {

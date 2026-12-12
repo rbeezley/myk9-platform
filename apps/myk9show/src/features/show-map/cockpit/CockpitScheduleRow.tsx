@@ -112,8 +112,10 @@ export function CockpitScheduleRow({
         else onFocusClass(classItem.id);
       }}
       className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-xl border bg-card px-3.5 py-2.5 transition-colors hover:border-primary/40',
-        (select ? ticked : focused) && 'border-primary bg-primary/5 hover:border-primary'
+        // A line in the trial's surface, not a card in a card (MYK9-2968). The selected class is
+        // a tint plus a terracotta left edge.
+        'flex cursor-pointer items-start gap-3 border-l-[3px] border-l-transparent px-3.5 py-3 transition-colors hover:bg-muted/40',
+        (select ? ticked : focused) && 'border-l-primary bg-primary/5 hover:bg-primary/5'
       )}
     >
       {select && (
@@ -202,7 +204,7 @@ export function CockpitScheduleRow({
               {nextStep}
             </div>
           )}
-          <div className="mt-2 flex items-center gap-2 border-t border-border/60 pt-2">
+          <div className="mt-2 flex items-center gap-2">
             {/* The badge never wraps or shrinks; the bar is what gives way in a narrow rail. */}
             <span className="shrink-0 whitespace-nowrap">
               <ClassStatusBadge lifecycle={lifecycle} />
@@ -226,6 +228,7 @@ export function CockpitScheduleRow({
                   label={`${classItem.name} scoring progress`}
                   done={progress.scored}
                   total={progress.total}
+                  fillClassName="bg-success"
                 />
               </span>
             )}

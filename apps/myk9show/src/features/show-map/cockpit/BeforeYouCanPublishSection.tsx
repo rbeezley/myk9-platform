@@ -13,7 +13,6 @@ import type { Show } from '@/types/show-types';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 
 import { isReadyForShowDayWindow } from './readyForShowDay';
-import { isPublishListCollapsed } from './publishList';
 
 interface BeforeYouCanPublishSectionProps {
   show: Show;
@@ -24,18 +23,9 @@ interface BeforeYouCanPublishSectionProps {
   judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
 }
 
-type ContentProps = Omit<BeforeYouCanPublishSectionProps, 'now'> & {
-  /** From the start date on, the list is a collapsed section until it is opened (MYK9-2775). */
-  collapsible: boolean;
-};
+type ContentProps = Omit<BeforeYouCanPublishSectionProps, 'now'>;
 
-function BeforeYouCanPublishContent({
-  show: routeShow,
-  trials,
-  classes,
-  judges,
-  collapsible,
-}: ContentProps) {
+function BeforeYouCanPublishContent({ show: routeShow, trials, classes, judges }: ContentProps) {
   const show = useShowWithLiveUses(routeShow);
   const premiumRequirements = usePremiumRequirements(
     show,
@@ -68,47 +58,34 @@ function BeforeYouCanPublishContent({
     </>
   );
 
-  if (collapsible) {
-    // On show day the class entries come first (MYK9-1989): one line that opens the lists and
-    // closes them again. Without known items it only says the check could not run, quietly
-    // (docs/INTENT.md, Offline Is Normal).
-    return (
-      <details
-        data-testid="before-you-can-publish"
-        data-collapsed={open ? 'false' : 'true'}
-        open={open}
-        onToggle={event => setOpen(event.currentTarget.open)}
-        className="group rounded-xl border bg-card px-4"
-      >
-        <summary
-          className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden ${
-            hasKnownItems ? 'text-warning' : 'text-muted-foreground'
-          }`}
-        >
-          <ChevronRight
-            className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90"
-            aria-hidden="true"
-          />
-          {hasKnownItems
-            ? 'Before you publish: items to fix'
-            : blockers.state === 'offline'
-              ? 'Publishing check waits for a connection'
-              : 'Publishing check could not run'}
-        </summary>
-        <div className="space-y-3 pb-4">{lists}</div>
-      </details>
-    );
-  }
-
+  // One amber line that opens the lists and closes them again (MYK9-2968; on show day since
+  // MYK9-2775), so the class work keeps the window. Without known items it only says the check
+  // could not run, quietly (docs/INTENT.md, Offline Is Normal).
   return (
-    // No heading of its own: each list carries its label ("Before you can publish", "Before you
-    // publish, <registry> still needs").
-    <div
+    <details
       data-testid="before-you-can-publish"
-      className="space-y-3 rounded-xl border bg-card px-4 py-4"
+      data-collapsed={open ? 'false' : 'true'}
+      open={open}
+      onToggle={event => setOpen(event.currentTarget.open)}
+      className="group px-1"
     >
-      {lists}
-    </div>
+      <summary
+        className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden ${
+          hasKnownItems ? 'text-warning' : 'text-muted-foreground'
+        }`}
+      >
+        <ChevronRight
+          className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
+        {hasKnownItems
+          ? 'Before you publish: items to fix'
+          : blockers.state === 'offline'
+            ? 'Publishing check waits for a connection'
+            : 'Publishing check could not run'}
+      </summary>
+      <div className="space-y-3 pb-4">{lists}</div>
+    </details>
   );
 }
 
@@ -116,17 +93,11 @@ function BeforeYouCanPublishContent({
  * MYK9-2643: weeks before the show, outside the Ready for show day window, the registry's
  * missing facts and the publish blockers still need ONE home. Manager-only (the caller gates
  * it); nothing renders inside the window, where the same two lists sit under their checklist
- * lines, or when nothing is missing. From the start date on it is a collapsed section
- * (MYK9-2775).
+ * lines, or when nothing is missing. It is one collapsed line (MYK9-2775 on show day, every day
+ * since MYK9-2968); from the start date on Show Desk moves it below the class work.
  */
 export function BeforeYouCanPublishSection({ now, ...rest }: BeforeYouCanPublishSectionProps) {
   const timeZone = getTrialTimezone(rest.trials[0]);
   if (isReadyForShowDayWindow({ startDate: rest.show.startDate, now, timeZone })) return null;
-  return (
-    <BeforeYouCanPublishContent
-      key={rest.show.id}
-      {...rest}
-      collapsible={isPublishListCollapsed(rest.show, rest.trials, now)}
-    />
-  );
+  return <BeforeYouCanPublishContent key={rest.show.id} {...rest} />;
 }

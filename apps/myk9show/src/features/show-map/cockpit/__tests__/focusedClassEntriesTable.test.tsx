@@ -117,7 +117,8 @@ describe('the focused class entries table (MYK9-1782)', () => {
     });
     const rows = screen.getAllByTestId('class-entry-row');
     expect(rows).toHaveLength(4);
-    expect(within(rows[0]!).getByText('Border Collie')).toBeInTheDocument();
+    // The handler rides under the dog, with the breed (MYK9-2968).
+    expect(within(rows[0]!).getByText(/^Border Collie · /)).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Scored')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Q')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Willow')).toBeInTheDocument();

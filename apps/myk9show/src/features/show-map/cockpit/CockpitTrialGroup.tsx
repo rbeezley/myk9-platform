@@ -65,22 +65,22 @@ export function CockpitTrialGroup({
   };
   const breakdownFor = (classId: string) =>
     entryBreakdownByClassId ? (entryBreakdownByClassId.get(classId) ?? NO_ENTRIES) : undefined;
-  const entryTotal = entryBreakdownByClassId
+  const pendingTotal = entryBreakdownByClassId
     ? [...classById.values()]
         .filter(cls => cls.trialId === group.trialId)
-        .reduce((sum, cls) => {
-          const breakdown = breakdownFor(cls.id)!;
-          return sum + breakdown.entered + breakdown.pending;
-        }, 0)
+        .reduce((sum, cls) => sum + breakdownFor(cls.id)!.pending, 0)
     : null;
-  // One line, so the heading never wraps (owner, 2026-10-03). "In progress"
-  // counts classes, so it rides inside the class count's parentheses.
+  // How far along the trial is, in the words the class rows use (MYK9-2968): classes done and
+  // running, what needs the secretary, and entries still to approve. Zero counts stay out.
+  const { classCount, completeCount, inProgressCount, attentionCount } = group.summary;
   const summary = [
-    entryTotal === null ? null : plural(entryTotal, 'entry', 'entries'),
-    `${plural(group.summary.classCount, 'class', 'classes')} (${group.summary.inProgressCount} in progress)`,
-    group.summary.attentionCount > 0
-      ? `${group.summary.attentionCount} ${group.summary.attentionCount === 1 ? 'needs' : 'need'} attention`
+    plural(classCount, 'class', 'classes'),
+    completeCount > 0 ? `${completeCount} done` : null,
+    inProgressCount > 0 ? `${inProgressCount} running` : null,
+    attentionCount > 0
+      ? `${attentionCount} ${attentionCount === 1 ? 'needs' : 'need'} attention`
       : null,
+    pendingTotal ? plural(pendingTotal, 'pending entry', 'pending entries') : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -103,6 +103,7 @@ export function CockpitTrialGroup({
         ) : undefined
       }
       actions={trialActions}
+      divided
     >
       {group.nextTrialNote && (
         <p
@@ -149,7 +150,7 @@ export function CockpitTrialGroup({
               onFocusClass={onFocusClass}
             />
             {focused && inlineFocusedContent && (
-              <div className="rounded-xl border bg-muted/20 p-3" data-testid="cockpit-inline-focus">
+              <div className="bg-muted/20 p-3" data-testid="cockpit-inline-focus">
                 {inlineFocusedContent}
               </div>
             )}

@@ -217,9 +217,16 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
-  it('weeks before the show it is the full card, not collapsed', async () => {
-    renderOutside('AKC');
-    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeVisible();
-    expect(section().tagName).toBe('DIV');
+  it('weeks before the show it is one amber line that opens the lists (MYK9-2968)', async () => {
+    const { user } = renderOutside('AKC');
+    // The requirements arrive from a query; a loaded full-suite run needs more than the default.
+    const line = await screen.findByText('Before you publish: items to fix', {}, { timeout: 5000 });
+    expect(section().tagName).toBe('DETAILS');
+    expect(section()).toHaveAttribute('data-collapsed', 'true');
+    expect(screen.getByText(/Before you publish, AKC still needs:/)).not.toBeVisible();
+
+    await user.click(line);
+    expect(section()).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByText(/Before you publish, AKC still needs:/)).toBeVisible();
   });
 });

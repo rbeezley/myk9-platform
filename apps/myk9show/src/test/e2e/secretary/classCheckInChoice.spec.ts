@@ -72,6 +72,8 @@ async function openClass(page: Page, viewport: { width: number; height: number }
   await expect(
     page.getByRole('status').filter({ hasText: /offline ready|offline copy: saved/i })
   ).toBeVisible({ timeout: 180_000 });
+  // The question waits behind the class header's "N not checked in" button (MYK9-2968).
+  await page.getByRole('button', { name: /^\d+ not checked in$/ }).click({ timeout: 60_000 });
 }
 
 async function waitingCount(page: Page): Promise<number> {

@@ -50,7 +50,8 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       className={cn(
         // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
         'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',
-        // The search-field shape from md up: a quiet field, the label carries the colour.
+        // The search-field shape from md up: a quiet field with an outlined label. The page keeps its
+        // one filled button for the next step (MYK9-2968).
         'md:w-[min(32rem,45vw)] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
         !hasActions && 'px-2 md:pl-3'
       )}
@@ -64,7 +65,7 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
           hint are aria-hidden: the dialog's own search field says what to type. */}
       {hasActions && (
         <span
-          className="md:flex md:h-8 md:items-center md:rounded-md md:bg-primary md:px-3 md:font-semibold md:text-primary-foreground"
+          className="md:flex md:h-8 md:items-center md:rounded-md md:border md:border-border md:bg-background md:px-3 md:font-semibold md:text-foreground"
           aria-hidden="true"
         >
           Actions

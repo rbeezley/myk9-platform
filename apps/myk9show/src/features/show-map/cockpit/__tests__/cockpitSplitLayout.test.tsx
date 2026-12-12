@@ -223,11 +223,12 @@ describe('the class editor survives the split/stack switch', () => {
   // MYK9-1989: with the class panel lifted, the strip rides the rail above the heading, so the
   // panel starts level with it; stacked it stays above the grid, as before.
   it.each([
-    { name: 'split and pinned', width: COCKPIT_SPLIT_MIN_WIDTH, inRail: true },
-    { name: 'stacked', width: COCKPIT_SPLIT_MIN_WIDTH - 1, inRail: false },
+    { name: 'split and pinned', width: COCKPIT_SPLIT_MIN_WIDTH },
+    { name: 'stacked', width: COCKPIT_SPLIT_MIN_WIDTH - 1 },
   ])(
-    'places the Needs attention strip in the schedule rail when $name: $inRail',
-    ({ width, inRail }) => {
+    // One line across the top in both layouts, never inside the schedule rail (MYK9-2968).
+    'places the Needs attention strip above the schedule when $name',
+    ({ width }) => {
       cockpit.width = width;
       const flagged = {
         ...snapshot,
@@ -253,7 +254,7 @@ describe('the class editor survives the split/stack switch', () => {
       const strip = screen.getByRole('region', { name: /needs attention/i });
       const scheduleHeading = screen.getByRole('heading', { name: /schedule/i });
       const section = scheduleHeading.closest('section');
-      expect(section?.contains(strip)).toBe(inRail);
+      expect(section?.contains(strip)).toBe(false);
       expect(screen.getAllByRole('region', { name: /needs attention/i })).toHaveLength(1);
     }
   );

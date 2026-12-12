@@ -9,7 +9,7 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * measured as the secretary meets it: the class opened and NOT scrolled. The owner, on a MacBook:
  * the headers stacked above the entries filled about three quarters of the window. From lg the
  * class header is always compact (the name, its status and the buttons on one line; the settings
- * are in Edit class, MYK9-2379), the breadcrumb row folds away, "Needs attention" moves into the rail, the class panel starts beside the
+ * are in Edit class, the class menu's first item: MYK9-2379, MYK9-2968), the breadcrumb row folds away, "Needs attention" is one folded line across the top (MYK9-2968), the class panel starts beside the
  * schedule heading, and a locked check-in is a lock icon, so every row is one line tall.
  *
  * Without scrolling, the first entry row's top is in the upper half of a 1280x800 and a 1440x900
@@ -155,9 +155,10 @@ for (const viewport of [
     expect(rows.headerPosition).toBe('sticky');
     await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeInViewport();
 
-    // Nothing was deleted: the settings are one click away, in Edit class.
+    // Nothing was deleted: the settings are in Edit class, the first item in the class's menu.
     await expect(page.getByRole('button', { name: 'Class settings' })).toHaveCount(0);
-    await page.getByRole('button', { name: `Edit class ${CLASS_NAME}` }).click();
+    await page.getByRole('button', { name: `Actions for ${CLASS_NAME}` }).click();
+    await page.getByRole('menuitem', { name: 'Edit class' }).click();
     const settings = page.getByTestId('class-live-settings');
     // A session of its own starts with a cold replica: Edit class may sync the trial's classes
     // before it opens, so it gets the same cold-load allowance as the class itself.
@@ -223,8 +224,9 @@ test('1280x720: with Requirements open the scroll area keeps most of the window 
 });
 
 // MYK9-2379: with the class's trial collapsed the header says the judge, counts and times too;
-// that summary shrinks and truncates, and never runs under Edit class or the menu.
-test('1280x800: a long summary stays left of Edit class and the Actions menu (MYK9-2379)', async ({
+// that summary shrinks and truncates, and never runs under the class menu (Edit class lives in
+// it since MYK9-2968).
+test('1280x800: a long summary stays left of the class Actions menu (MYK9-2379)', async ({
   page,
 }) => {
   await openClass(page, { width: 1280, height: 800 });
@@ -235,17 +237,13 @@ test('1280x800: a long summary stays left of Edit class and the Actions menu (MY
   const summary = page.getByTestId('focused-class-summary');
   await expect(summary).toContainText('·');
   const summaryBox = await summary.boundingBox();
-  const editBox = await page
-    .getByRole('button', { name: `Edit class ${CLASS_NAME}` })
-    .boundingBox();
   const menuBox = await page
     .getByRole('button', { name: `Actions for ${CLASS_NAME}` })
     .boundingBox();
-  expect(summaryBox && editBox && menuBox, 'all three have boxes').toBeTruthy();
+  expect(summaryBox && menuBox, 'both have boxes').toBeTruthy();
   expect((summaryBox?.x ?? 0) + (summaryBox?.width ?? 0)).toBeLessThanOrEqual(
-    (editBox?.x ?? 0) + 1
+    (menuBox?.x ?? 0) + 1
   );
-  expect((editBox?.x ?? 0) + (editBox?.width ?? 0)).toBeLessThanOrEqual((menuBox?.x ?? 0) + 1);
 });
 
 test('1280x800: the class name stays in view while the entries scroll (MYK9-1989)', async ({
@@ -289,8 +287,8 @@ for (const viewport of [
     const header = page.getByTestId('focused-class-header');
     await expect(header).toHaveCSS('position', 'static');
     await expect(header).not.toHaveAttribute('data-compact', 'true');
-    // The settings are in Edit class, so the card has the button and no fields (MYK9-2379).
-    await expect(page.getByRole('button', { name: `Edit class ${CLASS_NAME}` })).toBeVisible();
+    // The settings are in Edit class, in the class menu, so the card has no fields (MYK9-2379).
+    await expect(page.getByRole('button', { name: `Actions for ${CLASS_NAME}` })).toBeVisible();
     await expect(page.getByText('Expected start', { exact: true })).toHaveCount(0);
   });
 }

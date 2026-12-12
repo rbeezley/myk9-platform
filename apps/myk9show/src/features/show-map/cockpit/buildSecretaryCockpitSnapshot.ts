@@ -143,7 +143,9 @@ function administrativeAttention(
 ): SecretaryCockpitAttention[] {
   return signals.map(signal => ({
     id: signal.id,
-    kind: signal.priority === 'medium' ? 'administrative' : 'blocker',
+    // Waiting entries, payments and check-ins are work to get through, not something that stops
+    // the show: grey, never red, and a folded strip does not name them (MYK9-2968).
+    kind: signal.priority === 'medium' ? 'administrative' : 'preparation',
     label: signal.label,
     reason: signal.label,
     ...(signal.destinationName ? { destinationName: signal.destinationName } : {}),

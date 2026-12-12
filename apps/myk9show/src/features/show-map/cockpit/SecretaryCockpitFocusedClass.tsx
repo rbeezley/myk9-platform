@@ -20,7 +20,7 @@ import type {
   SecretaryCockpitTrial,
 } from './secretaryCockpitTypes';
 import { FocusedClassHeader } from './FocusedClassHeader';
-import { FocusedClassHeaderButtons, FocusedClassSummaryLine } from './FocusedClassCompactBits';
+import { FocusedClassSummaryLine } from './FocusedClassCompactBits';
 import {
   actualTimingText,
   expectedStartValue,
@@ -29,6 +29,7 @@ import {
 import { entriesEmptyReason } from './cockpitClassEntries';
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { ClassEntriesTable, InRingTile } from './FocusedClassEntries';
+import { CheckInFoldButton } from './CheckInFoldButton';
 import {
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS,
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS_IN_PANEL,
@@ -92,6 +93,9 @@ export function SecretaryCockpitFocusedClass({
 }) {
   // Which class's actual-start editor is open; the header's Actual timing field and the Class started step share it.
   const [editingStart, setEditingStart] = useState<string | null>(null);
+  // The class whose check-in question the secretary opened from the header (MYK9-2968).
+  const [checkInOpenFor, setCheckInOpenFor] = useState<string | null>(null);
+  const checkInFolded = checkInOpenFor !== focused?.id;
   if (!focused || !sourceClass || !trial) {
     return (
       <aside className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
@@ -174,6 +178,7 @@ export function SecretaryCockpitFocusedClass({
         entries={focused.entries}
         className={focused.name}
         canChangeCheckIn={canManageShow}
+        checkInFolded={checkInFolded}
         {...(onRefreshEntries && { onRefreshEntries })}
         {...(putBackEntries && { putBackEntries })}
         {...(showName && { showName })}
@@ -224,14 +229,24 @@ export function SecretaryCockpitFocusedClass({
       {/* No overflow-hidden on the card: it would turn the card into the header's scroll
           container and the header would never pin. */}
       <FocusedClassHeader
-        eyebrow={`Selected class · ${formatTrialIdentity(trial)}`}
+        eyebrow={formatTrialIdentity(trial)}
         title={focused.name}
         facts={facts.join(' · ')}
         pinMode={pinMode}
         compact={compact}
-        actions={<FocusedClassHeaderButtons editClass={editClass} className={focused.name} />}
         summary={
           <FocusedClassSummaryLine lifecycle={focused.lifecycle.value} parts={summaryParts} />
+        }
+        actions={
+          canManageShow &&
+          focused.lifecycle.value === 'not-started' &&
+          checkInFolded && (
+            <CheckInFoldButton
+              classId={focused.id}
+              entries={focused.entries}
+              onOpen={() => setCheckInOpenFor(focused.id)}
+            />
+          )
         }
         menu={
           <FocusedClassActionsMenu

@@ -5,6 +5,7 @@ import type { ShowMapTree } from '../showMapTypes';
 import { buildSecretaryCockpitSnapshot } from '../cockpit/buildSecretaryCockpitSnapshot';
 import { CockpitAttentionStrip } from '../cockpit/CockpitAttentionStrip';
 import { computeShowDeskPendingSignals } from '../showDeskPendingSignals';
+import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
@@ -82,6 +83,8 @@ describe('Show Desk class changes pill (MYK9-2122)', () => {
   });
 
   it('renders in the Needs attention strip as a link to the Class changes list', () => {
+    // Needs attention starts folded (MYK9-2968); this reads the open strip.
+    writeAttentionOpenChoice(true);
     const pendingSignals = computeShowDeskPendingSignals({
       showId: 'show-1',
       tree,

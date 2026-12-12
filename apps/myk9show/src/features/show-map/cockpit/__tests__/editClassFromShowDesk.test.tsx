@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { SecretaryCockpit } from '../SecretaryCockpit';
 import type { SecretaryCockpitSnapshot } from '../secretaryCockpitTypes';
+import { openEditClassFromMenu } from './openEditClassFromMenu';
 
-// Edit class opens from the header's own button (MYK9-2379); the panel is stubbed to show what
+// Edit class opens from the class's ··· menu (MYK9-2379, MYK9-2968); the panel is stubbed to show what
 // the cockpit hands it. The real panel's behavior is covered in ClassEditPanel.liveSettings.test.
 vi.mock('@/components/shows/tabs/useClassRowActions', async () =>
   (await import('./editClassSettingsStub')).classRowActionsStub(false)
@@ -69,7 +70,7 @@ describe('Edit class from Show Desk (MYK9-2379)', () => {
     expect(within(header).queryByText('Expected start')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Edit Class' })).not.toBeInTheDocument();
 
-    await user.click(within(header).getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    await openEditClassFromMenu(user, 'Exterior Excellent');
 
     const panel = screen.getByRole('dialog', { name: 'Edit Class' });
     expect(within(panel).getByText('Status')).toBeInTheDocument();
@@ -87,7 +88,7 @@ describe('Edit class from Show Desk (MYK9-2379)', () => {
       <SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1' }
     );
-    await user.click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    await openEditClassFromMenu(user, 'Exterior Excellent');
 
     const panel = screen.getByRole('dialog', { name: 'Edit Class' });
     expect(panel).toHaveAttribute('data-live-judge', 'true');
@@ -103,7 +104,7 @@ describe('Edit class from Show Desk (MYK9-2379)', () => {
       <SecretaryCockpit snapshot={started} canManageShow onCommand={vi.fn()} />,
       { initialRoute: '/shows/show-1' }
     );
-    await user.click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    await openEditClassFromMenu(user, 'Exterior Excellent');
 
     const panel = screen.getByRole('dialog', { name: 'Edit Class' });
     expect(panel).toHaveAttribute('data-live-judge', 'false');

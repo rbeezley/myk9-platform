@@ -19,6 +19,7 @@ export function TrialGroupCard({
   leading,
   actions,
   compact = false,
+  divided = false,
   children,
   'data-testid': testId,
 }: {
@@ -33,6 +34,8 @@ export function TrialGroupCard({
   actions?: ReactNode;
   /** Tighter header and padding with the summary beside the label (ringside "Your ring"). */
   compact?: boolean;
+  /** Rows are hairline-divided lines in one white surface, not cards in a card (Show Desk, MYK9-2968). */
+  divided?: boolean;
   children: ReactNode;
   'data-testid'?: string | undefined;
 }) {
@@ -40,7 +43,12 @@ export function TrialGroupCard({
     <Collapsible open={open} onOpenChange={onOpenChange} data-testid={testId}>
       {/* overflow-clip, not -hidden: hidden makes this a scroll container and the focused
           class's pinned header (inline when stacked) would pin to it instead of the page. */}
-      <div className="overflow-clip rounded-xl border bg-card text-card-foreground shadow-sm">
+      <div
+        className={cn(
+          'overflow-clip text-card-foreground',
+          divided ? 'border-b' : 'rounded-xl border bg-card shadow-sm'
+        )}
+      >
         {/* One row at every width: the trial menu stays in the top-right corner (MYK9-1727). */}
         <div className="flex items-start border-b">
           {leading}
@@ -72,7 +80,15 @@ export function TrialGroupCard({
         </div>
         {/* Clip, not hidden, for the same reason as the card above. */}
         <CollapsibleContent className="overflow-clip [&>div]:p-0">
-          <div className={cn('flex flex-col gap-2 p-3', compact && 'p-2')}>{children}</div>
+          <div
+            className={
+              divided
+                ? 'flex flex-col divide-y divide-border/60'
+                : cn('flex flex-col gap-2 p-3', compact && 'p-2')
+            }
+          >
+            {children}
+          </div>
         </CollapsibleContent>
       </div>
     </Collapsible>

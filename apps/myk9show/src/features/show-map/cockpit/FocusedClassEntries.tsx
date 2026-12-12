@@ -92,14 +92,20 @@ export function InRingTile({
   if (unread) return null;
   const { inRing, nextUp } = runQueuePreview(entries);
   return (
-    <dl className="rounded-lg border bg-muted/30 px-4 py-3" data-testid="in-ring-tile">
-      <dt className="text-xs font-medium text-muted-foreground">In ring</dt>
-      <dd className="mt-1">
+    <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="in-ring-tile">
+      <dt className="flex items-center gap-1.5 text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 rounded-full bg-[color:var(--at-show-in-ring)]"
+        />
+        In ring
+      </dt>
+      <dd className="contents">
         {inRing ? (
           <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="flex min-w-0 items-center gap-2">
-              <ArmbandBadge armband={inRing.armband} className="h-9 min-w-9" />
-              <span className="min-w-0 truncate text-lg font-semibold" title={inRing.dogName}>
+            <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5">
+              <ArmbandBadge armband={inRing.armband} plain className="h-7 min-w-7" />
+              <span className="min-w-0 truncate font-semibold" title={inRing.dogName}>
                 {inRing.dogName}
               </span>
             </span>
@@ -110,10 +116,10 @@ export function InRingTile({
             </span>
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">Nobody in the ring</span>
+          <span className="text-muted-foreground">Nobody in the ring</span>
         )}
         {nextUp.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span aria-hidden="true" className="text-xs font-medium text-muted-foreground">
               Next up
             </span>
@@ -121,7 +127,7 @@ export function InRingTile({
               {nextUp.map(entry => (
                 <li key={entry.nodeId} title={entry.dogName}>
                   <span aria-hidden="true">
-                    <ArmbandBadge armband={entry.armband} className="h-7 min-w-7 text-xs" />
+                    <ArmbandBadge armband={entry.armband} plain className="h-7 min-w-7 text-xs" />
                   </span>
                   <span className="sr-only">
                     {[armbandAccessibleName(entry.armband) ?? 'Armband not assigned', entry.dogName]
@@ -146,6 +152,7 @@ export function ClassEntriesTable({
   entries,
   className,
   canChangeCheckIn = false,
+  checkInFolded = false,
   onRefreshEntries,
   putBackEntries,
   showName,
@@ -183,6 +190,8 @@ export function ClassEntriesTable({
   className: string;
   /** Managers only: the Check-in cell opens the Check-in desk's status picker (MYK9-1797). */
   canChangeCheckIn?: boolean;
+  /** The check-in question waits behind the class header's button (MYK9-2968). */
+  checkInFolded?: boolean;
   /** Re-reads the page's entries after a write, so the table speaks for the stored status. */
   onRefreshEntries?: EntriesRefresh;
   /** The stored entries by id, so a real Pull can be put back from its row (MYK9-2038). */
@@ -289,10 +298,11 @@ export function ClassEntriesTable({
               <span className="sr-only">Move</span>
             </TableHead>
           )}
-          <TableHead className={cn(CELL, 'w-8')}>#</TableHead>
+          {/* Place hides on a phone, and the handler rides under the dog, so the statuses fit
+              without sideways scrolling (MYK9-2968). */}
+          <TableHead className={cn(CELL, 'hidden w-8 sm:table-cell')}>#</TableHead>
           <TableHead className={CELL}>Armband</TableHead>
           <TableHead className={CELL}>Dog</TableHead>
-          <TableHead className={CELL}>Handler</TableHead>
           <TableHead className={CELL}>Check-in</TableHead>
           <TableHead className={CELL}>Run status</TableHead>
           <TableHead className={CELL}>Result</TableHead>
@@ -306,17 +316,22 @@ export function ClassEntriesTable({
           const run = runStatusDisplay(entry);
           const cells = (
             <>
-              <TableCell className={cn(CELL, 'tabular-nums text-muted-foreground')}>
+              <TableCell
+                className={cn(CELL, 'hidden tabular-nums text-muted-foreground sm:table-cell')}
+              >
                 {entry.place ?? ''}
               </TableCell>
               <TableCell className={CELL}>
-                <ArmbandBadge armband={entry.armband} className="h-8 min-w-8" />
+                <ArmbandBadge armband={entry.armband} plain className="h-8 min-w-8" />
               </TableCell>
               <TableCell className={CELL}>
                 <div className="font-medium">{entry.dogName}</div>
-                {entry.breed && <div className="text-xs text-muted-foreground">{entry.breed}</div>}
+                {(entry.breed || entry.handler) && (
+                  <div className="text-xs text-muted-foreground">
+                    {[entry.breed, entry.handler].filter(Boolean).join(' · ')}
+                  </div>
+                )}
               </TableCell>
-              <TableCell className={CELL}>{entry.handler ?? ''}</TableCell>
               <TableCell className={CELL}>
                 <ClassCheckInCell entry={entry} checkIn={checkIn} />
               </TableCell>
@@ -396,6 +411,7 @@ export function ClassEntriesTable({
           classId={rowMenu.classId}
           checkInDeskHref={getCheckInDeskHref({ showId: rowMenu.showId, notCheckedIn: true })}
           checkIn={checkIn}
+          folded={checkInFolded}
         />
       )}
       {canReorder ? (

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ClassChecklistState, ClassChecklistSummary } from './classChecklist';
 import type { ClassStep } from './classStepBarModel';
+import { ClassStepSegments } from './ClassStepSegments';
+import { buildStepSegmentGroups } from './classStepSegmentModel';
 import { classStepAccessibleName, STEP_STATE_TEXT, type ClassStepAction } from './classStepActions';
 
 function StateIcon({ state }: { state: ClassChecklistState }) {
@@ -102,6 +104,7 @@ export function ClassStepBar({
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = recordsId + '-steps';
+  const groups = buildStepSegmentGroups(steps, summary);
   // The first step not yet done is the one to do next; the rest stay quiet.
   const next = steps.find(item => item.state !== 'done');
   const nextId = next?.id;
@@ -137,7 +140,8 @@ export function ClassStepBar({
             </span>
             <span>Next: {next.label}</span>
             {nextOpenable && nextAction?.kind === 'link' && (
-              <Button asChild variant="outline" size="sm" className="min-h-11">
+              // The section's one main action (MYK9-2968): filled, worded as what happens.
+              <Button asChild size="sm" className="min-h-11">
                 <Link to={nextAction.href} aria-label={`${nextAction.label}: ${next.label}`}>
                   {nextAction.label}
                 </Link>
@@ -146,7 +150,6 @@ export function ClassStepBar({
             {nextOpenable && nextAction?.kind !== 'link' && (
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
                 className="min-h-11"
                 ref={!expanded && nextAction?.kind === 'editor' ? editorTriggerRef : undefined}
@@ -184,6 +187,7 @@ export function ClassStepBar({
           />
         </Button>
       </div>
+      <ClassStepSegments groups={groups} total={summary.total} />
       <ol id={listId} hidden={!expanded} className="mt-1 space-y-1.5">
         {expanded &&
           steps.map(item => {

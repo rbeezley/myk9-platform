@@ -13,6 +13,7 @@ import { buildSecretaryCockpitSnapshot } from '../cockpit/buildSecretaryCockpitS
 import { CockpitAttentionStrip } from '../cockpit/CockpitAttentionStrip';
 import { computeShowDeskPendingSignals } from '../showDeskPendingSignals';
 import type { ShowDeskWaitingInput } from '../showDeskWaitingSignals';
+import { writeAttentionOpenChoice } from '../cockpit/attentionOpenChoice';
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
@@ -159,6 +160,8 @@ describe('Show Desk waiting pills (MYK9-1949)', () => {
   });
 
   it('renders each pill in the Needs attention strip as a link to its list', () => {
+    // Needs attention starts folded (MYK9-2968); this reads the open strip.
+    writeAttentionOpenChoice(true);
     const pendingSignals = signalsFor({
       heldEntries: 2,
       waitlist: waitlistWaiting(),

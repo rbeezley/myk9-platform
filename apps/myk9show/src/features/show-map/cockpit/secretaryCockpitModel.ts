@@ -378,6 +378,7 @@ function buildTrialGroups(
         summary: {
           classCount: allClasses.length,
           inProgressCount: allClasses.filter(cls => cls.lifecycle === 'in-progress').length,
+          completeCount: allClasses.filter(cls => cls.lifecycle === 'complete').length,
           attentionCount: allClasses.reduce((sum, cls) => sum + attentionOf(cls), 0),
         },
       };

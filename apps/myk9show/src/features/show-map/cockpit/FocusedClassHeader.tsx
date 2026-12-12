@@ -81,10 +81,8 @@ export function FocusedClassHeader({
                   {summary}
                 </div>
               )}
-              <span
-                title={eyebrow}
-                className="max-w-full shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-primary"
-              >
+              {/* A plain grey fact, not a terracotta label: color is for the one action (MYK9-2968). */}
+              <span title={eyebrow} className="max-w-full shrink-0 text-sm text-muted-foreground">
                 {eyebrow}
               </span>
             </div>
@@ -97,19 +95,17 @@ export function FocusedClassHeader({
       ) : (
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              {eyebrow}
-            </div>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h2>
-            {facts && <p className="mt-1 text-sm text-muted-foreground">{facts}</p>}
+            <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {[eyebrow, facts].filter(Boolean).join(' · ')}
+            </p>
             {summary && <div className="mt-2">{summary}</div>}
+            {/* Under the facts, not beside a name that wraps on a phone (MYK9-2968). */}
+            {actions && (
+              <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-1">{actions}</div>
+            )}
           </div>
-          {(actions || menu) && (
-            <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1">
-              {actions}
-              {menu}
-            </div>
-          )}
+          {menu && <div className="-mr-2 -mt-2 flex shrink-0 items-center gap-1">{menu}</div>}
         </div>
       )}
       {children}

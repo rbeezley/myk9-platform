@@ -114,12 +114,18 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
 
     expect(screen.queryByRole('button', { name: 'Class settings' })).not.toBeInTheDocument();
     expect(screen.queryByText('Expected start')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit class Container Novice' })).toBeEnabled();
+    // Edit class is the menu's first item, not a second button beside it (owner, MYK9-2968).
+    expect(screen.queryByRole('button', { name: /^Edit class/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions for Container Novice' })).toBeEnabled();
   });
 
-  it('locks Edit class while a class edit is resolving or open', () => {
-    renderClass('panel', focused, { disabled: true, onSelect: vi.fn() });
-    expect(screen.getByRole('button', { name: 'Edit class Container Novice' })).toBeDisabled();
+  it('locks Edit class in the menu while a class edit is resolving or open', async () => {
+    const { user } = renderClass('panel', focused, { disabled: true, onSelect: vi.fn() });
+    await user.click(screen.getByRole('button', { name: 'Actions for Container Novice' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit class' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('pinned, puts the entries before the In ring tile and the checklist', () => {
@@ -156,12 +162,12 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
     expect(screen.getByRole('button', { name: 'Show steps' })).toBeInTheDocument();
   });
 
-  it('unpinned (below lg), keeps the full card: Edit class, no fields, checklist before the entries', () => {
+  it('unpinned (below lg), keeps the full card: the class menu, no fields, checklist before the entries', () => {
     renderClass('none', focused, { disabled: false, onSelect: vi.fn() });
     expect(screen.getByTestId('focused-class-header')).not.toHaveAttribute('data-compact');
     expect(screen.queryByRole('button', { name: 'Class settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Checklist' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit class Container Novice' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Actions for Container Novice' })).toBeEnabled();
     expect(screen.queryByText('Expected start')).not.toBeInTheDocument();
     // The judge is a fact on the card now: nothing else says it below lg.
     expect(screen.getByTestId('focused-class-header')).toHaveTextContent('Judge Pat Donovan');

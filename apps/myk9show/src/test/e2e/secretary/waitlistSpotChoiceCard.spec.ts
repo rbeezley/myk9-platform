@@ -72,7 +72,10 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
     test.setTimeout(180_000);
     const secretary = await signedInPage(browser, signInAsSecretary, `/shows/${SHOW_ID}`);
     // The three states of the one section ("Needs attention"), told apart by what they offer.
-    const needsAttention = secretary.getByRole('region', { name: 'Needs attention' });
+    // Exact: the Show Desk strip around the card is labelled "Needs attention · <count>".
+    const needsAttention = secretary.getByRole('region', { name: 'Needs attention', exact: true });
+    // The card sits inside the folded Needs attention strip, which names the spot (MYK9-2968).
+    const reveal = secretary.getByRole('button', { name: 'A waitlist spot is open' });
     const card = needsAttention.filter({
       has: secretary.getByRole('button', { name: 'Offer to Willow' }),
     });
@@ -82,7 +85,9 @@ test.describe('Show Desk waitlist-spot card: ask, confirm, send (MYK9-2844)', ()
     const sent = needsAttention.filter({ hasText: 'Offer sent to Willow' });
     const open = async () => {
       await secretary.goto(`/shows/${SHOW_ID}`);
-      await expect(card).toBeVisible({ timeout: 45_000 });
+      await expect(card.or(reveal)).toBeVisible({ timeout: 45_000 });
+      if (await reveal.isVisible()) await reveal.click();
+      await expect(card).toBeVisible();
     };
 
     await test.step('the card names the class and the dog next in line', async () => {

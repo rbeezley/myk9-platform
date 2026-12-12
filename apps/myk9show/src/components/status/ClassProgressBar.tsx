@@ -10,12 +10,15 @@ export function ClassProgressBar({
   done,
   total,
   className,
+  fillClassName,
 }: {
   /** What the bar measures, for screen readers ("Container Novice scoring progress"). */
   label: string;
   done: number;
   total: number;
   className?: string;
+  /** The filled part. Show Desk draws scored dogs green (done); Ringside keeps the brand color. */
+  fillClassName?: string;
 }) {
   const shown = Math.min(done, total);
   return (
@@ -29,7 +32,7 @@ export function ClassProgressBar({
       className={cn('h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-muted', className)}
     >
       <div
-        className="h-full rounded-full bg-primary transition-[width]"
+        className={cn('h-full rounded-full bg-primary transition-[width]', fillClassName)}
         style={{ width: `${total > 0 ? (shown / total) * 100 : 0}%` }}
       />
     </div>

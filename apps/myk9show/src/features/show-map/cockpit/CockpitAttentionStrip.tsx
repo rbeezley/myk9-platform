@@ -1,16 +1,18 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 
+import { readAttentionOpenChoice, writeAttentionOpenChoice } from './attentionOpenChoice';
 import type { CockpitAttentionKind, SecretaryCockpitAttention } from './secretaryCockpitTypes';
 
+// Color only when it means something (MYK9-2968): red blocks the show, amber is work under way,
+// and routine preparation, closeout and admin items are grey.
 const CHIP_TONE: Record<CockpitAttentionKind, string> = {
   blocker: 'bg-destructive/10 text-destructive',
   'active-work': 'bg-warning/10 text-warning',
-  preparation: 'bg-warning/10 text-warning',
+  preparation: 'border border-border bg-muted text-foreground',
   // The outline keeps a grey pill visible on a dark card, where bg-muted nearly matches it.
   closeout: 'border border-border bg-muted text-foreground',
   administrative: 'border border-border bg-muted text-foreground',
@@ -24,8 +26,9 @@ const CHIP_CLASS =
  * the problem, and opens the place to fix it. The reason is the pill's title (hover) and its
  * accessible description (touch and screen readers), where a title alone is never read.
  *
- * The heading folds the pills away (MYK9-1727): on a phone each pill takes its own row, so
- * there it starts folded with the count still showing; wider screens start open.
+ * The heading folds the pills away (MYK9-1727). It starts folded at every width (MYK9-2968) with
+ * the count showing, and a folded strip still names every blocker, so what stops the show is never
+ * hidden. The secretary's choice lasts the session; a new issue never opens it or moves the page.
  */
 export function CockpitAttentionStrip({
   items,
@@ -35,6 +38,8 @@ export function CockpitAttentionStrip({
   onCommand,
   openChoice: openChoiceProp,
   onOpenChoiceChange,
+  waitlist,
+  waitlistPending = false,
 }: {
   items: readonly SecretaryCockpitAttention[];
   all: readonly SecretaryCockpitAttention[];
@@ -47,19 +52,29 @@ export function CockpitAttentionStrip({
    */
   openChoice?: boolean | null;
   onOpenChoiceChange?: (open: boolean) => void;
+  /**
+   * The waitlist offer (MYK9-2834), shown inside the open strip rather than as a banner of its own
+   * (owner, MYK9-2968). Folded, the strip says a spot is waiting and opens on it.
+   */
+  waitlist?: ReactNode;
+  waitlistPending?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const isPhone = useMediaQuery('(max-width: 639px)');
-  const [localChoice, setLocalChoice] = useState<boolean | null>(null);
+  const [localChoice, setLocalChoice] = useState<boolean | null>(readAttentionOpenChoice);
   const openChoice = openChoiceProp === undefined ? localChoice : openChoiceProp;
-  const setOpenChoice = onOpenChoiceChange ?? setLocalChoice;
-  const open = openChoice ?? !isPhone;
-  const visible = showAll ? all : items;
+  const setOpenChoice = (next: boolean) => {
+    writeAttentionOpenChoice(next);
+    (onOpenChoiceChange ?? setLocalChoice)(next);
+  };
+  const open = openChoice ?? false;
+  const blockerCount = all.filter(item => item.kind === 'blocker').length;
+  const visible = open ? (showAll ? all : items) : all.filter(item => item.kind === 'blocker');
 
   return (
     <section
       aria-labelledby="cockpit-attention-title"
-      className="flex flex-wrap items-center gap-2.5 rounded-xl border bg-card px-4 py-3"
+      // One line across the top of Show Desk, not a box (MYK9-2968).
+      className="flex flex-wrap items-center gap-2"
     >
       <h2 id="cockpit-attention-title" className="mr-2 text-sm font-semibold">
         <button
@@ -69,7 +84,13 @@ export function CockpitAttentionStrip({
           aria-controls="cockpit-attention-items"
           onClick={() => setOpenChoice(!open)}
         >
-          <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />
+          <AlertTriangle
+            className={cn(
+              'h-4 w-4',
+              blockerCount > 0 ? 'text-destructive' : 'text-muted-foreground'
+            )}
+            aria-hidden="true"
+          />
           Needs attention · {all.length}
           <ChevronDown
             className={cn(
@@ -81,68 +102,67 @@ export function CockpitAttentionStrip({
         </button>
       </h2>
       <div id="cockpit-attention-items" className="contents">
-        {open &&
-          visible.map(item => {
-            const className = item.classId ? classNameById.get(item.classId) : undefined;
-            const text = className ? `${className} · ${item.label}` : item.label;
-            const tone = cn(CHIP_CLASS, CHIP_TONE[item.kind]);
-            // A reason that only repeats the pill adds nothing to read out.
-            const reasonId =
-              item.reason && item.reason !== text && item.reason !== item.label
-                ? `cockpit-attention-reason-${item.id}`
-                : undefined;
-            const reasonNote = reasonId && (
-              <span id={reasonId} className="sr-only">
-                {item.reason}
-              </span>
-            );
-            // MYK9-1618: the visible text stays the count; the name also says where it goes.
-            const accessibleName = item.destinationName
-              ? `${text}, opens ${item.destinationName}`
+        {visible.map(item => {
+          const className = item.classId ? classNameById.get(item.classId) : undefined;
+          const text = className ? `${className} · ${item.label}` : item.label;
+          const tone = cn(CHIP_CLASS, CHIP_TONE[item.kind]);
+          // A reason that only repeats the pill adds nothing to read out.
+          const reasonId =
+            item.reason && item.reason !== text && item.reason !== item.label
+              ? `cockpit-attention-reason-${item.id}`
               : undefined;
-            if (!item.destination) {
-              return (
-                <Fragment key={item.id}>
-                  <span className={tone} title={item.reason} aria-describedby={reasonId}>
-                    {text}
-                  </span>
-                  {reasonNote}
-                </Fragment>
-              );
-            }
-            if (item.destination.kind === 'href') {
-              return (
-                <Fragment key={item.id}>
-                  <Link
-                    to={item.destination.href}
-                    className={cn(tone, 'hover:underline')}
-                    title={item.reason}
-                    aria-label={accessibleName}
-                    aria-describedby={reasonId}
-                  >
-                    {text}
-                  </Link>
-                  {reasonNote}
-                </Fragment>
-              );
-            }
-            const { commandId } = item.destination;
+          const reasonNote = reasonId && (
+            <span id={reasonId} className="sr-only">
+              {item.reason}
+            </span>
+          );
+          // MYK9-1618: the visible text stays the count; the name also says where it goes.
+          const accessibleName = item.destinationName
+            ? `${text}, opens ${item.destinationName}`
+            : undefined;
+          if (!item.destination) {
             return (
               <Fragment key={item.id}>
-                <button
-                  type="button"
+                <span className={tone} title={item.reason} aria-describedby={reasonId}>
+                  {text}
+                </span>
+                {reasonNote}
+              </Fragment>
+            );
+          }
+          if (item.destination.kind === 'href') {
+            return (
+              <Fragment key={item.id}>
+                <Link
+                  to={item.destination.href}
                   className={cn(tone, 'hover:underline')}
                   title={item.reason}
                   aria-label={accessibleName}
                   aria-describedby={reasonId}
-                  onClick={() => onCommand(commandId)}
                 >
                   {text}
-                </button>
+                </Link>
                 {reasonNote}
               </Fragment>
             );
-          })}
+          }
+          const { commandId } = item.destination;
+          return (
+            <Fragment key={item.id}>
+              <button
+                type="button"
+                className={cn(tone, 'hover:underline')}
+                title={item.reason}
+                aria-label={accessibleName}
+                aria-describedby={reasonId}
+                onClick={() => onCommand(commandId)}
+              >
+                {text}
+              </button>
+              {reasonNote}
+            </Fragment>
+          );
+        })}
         {open && overflowCount > 0 && !showAll && (
           <button
             type="button"
@@ -152,6 +172,16 @@ export function CockpitAttentionStrip({
             View {overflowCount} more issues
           </button>
         )}
+        {!open && waitlistPending && waitlist && (
+          <button
+            type="button"
+            className={cn(CHIP_CLASS, 'border border-primary/40 text-primary hover:underline')}
+            onClick={() => setOpenChoice(true)}
+          >
+            A waitlist spot is open
+          </button>
+        )}
+        {open && waitlist && <div className="basis-full empty:hidden">{waitlist}</div>}
       </div>
     </section>
   );

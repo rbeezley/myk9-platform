@@ -208,7 +208,7 @@ describe('ReportPhaseSections', () => {
       const card = document.querySelector('[data-report-id="check-in-sheet"]') as HTMLElement;
       expect(within(card).getByText('Check-in Sheet')).toBeInTheDocument();
       expect(within(card).getByText('Per trial or per class')).toBeInTheDocument();
-      expect(within(card).getByText(REPORT_WHY['check-in-sheet']!)).toBeInTheDocument();
+      expect(card).toHaveTextContent(REPORT_WHY['check-in-sheet']!);
       expect(within(card).getByTestId('report-card-action')).toHaveTextContent('Print');
     });
 
@@ -257,6 +257,27 @@ describe('ReportPhaseSections', () => {
       await user.click(within(card).getByText('Results Sheet'));
       expect(onReportTypeChange).toHaveBeenCalledWith('results-sheet');
     });
+  });
+});
+
+describe('phase folding below lg (MYK9-2973)', () => {
+  it('opens only the current phase, and a header opens another', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(<ReportPhaseSections {...defaultProps} showPhase="during" />);
+    const toggle = (name: string) => screen.getByRole('button', { name });
+    expect(toggle(PHASE_COPY.during.label)).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle(PHASE_COPY.before.label)).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle(PHASE_COPY.before.label));
+    expect(toggle(PHASE_COPY.before.label)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens the phase of the selected report', () => {
+    render(<ReportPhaseSections {...defaultProps} showPhase="during" reportType="show-catalog" />);
+    expect(screen.getByRole('button', { name: PHASE_COPY.before.label })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
   });
 });
 

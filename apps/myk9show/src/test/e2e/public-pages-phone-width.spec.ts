@@ -129,7 +129,12 @@ async function pickPublishedShowId(): Promise<string> {
   return data![0].id as string;
 }
 
-async function openShowAsStyle(page: Page, showId: string, style: (typeof STYLES)[number]) {
+async function openShowAsStyle(
+  page: Page,
+  showId: string,
+  style: (typeof STYLES)[number],
+  name?: string
+) {
   await page.route('**/rest/v1/shows*', async route => {
     const response = await route.fetch();
     let body: unknown;
@@ -142,6 +147,7 @@ async function openShowAsStyle(page: Page, showId: string, style: (typeof STYLES
     const force = (row: unknown) => {
       if (!row || typeof row !== 'object' || (row as { id?: unknown }).id !== showId) return;
       const r = row as Record<string, unknown>;
+      if (name) r.name = name;
       r.style = style;
       r.landing_style = style;
       r.experience_is_published = false;
@@ -212,6 +218,49 @@ async function expectPosterClosingHeadingFits(page: Page) {
   );
 }
 
+/**
+ * MYK9-2987: the Monogram h1 was a fixed 88px, so an eight-character word measured 377px in a
+ * 327px column and lost its right edge while page width and Entry details still passed. A range
+ * over the heading's contents includes letters that spill out of its box.
+ */
+async function expectHeroTitleFits(page: Page) {
+  const title = page.locator('[data-monogram] h1.mg-hero__title');
+  await expect(title, 'the Monogram hero title must render').toHaveCount(1);
+  const fit = await title.evaluate(h => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    const text = range.getBoundingClientRect();
+    const box = h.getBoundingClientRect();
+    return {
+      scrollWidth: h.scrollWidth,
+      clientWidth: h.clientWidth,
+      textLeft: text.left,
+      textRight: text.right,
+      boxLeft: box.left,
+      boxRight: box.right,
+    };
+  });
+  expect(fit.scrollWidth, 'title text fits its own box').toBeLessThanOrEqual(fit.clientWidth);
+  expect(fit.textLeft, 'title starts inside its box').toBeGreaterThanOrEqual(fit.boxLeft - 0.5);
+  expect(fit.textRight, 'title ends inside its box').toBeLessThanOrEqual(fit.boxRight + 0.5);
+}
+
+for (const title of ["Hunter's Ridge Trial", 'Supercalifragilisticexpialidocious Scent Work']) {
+  test(`Monogram hero title "${title}" is fully visible at 390px (MYK9-2987)`, async ({ page }) => {
+    test.setTimeout(150_000);
+    test.skip(
+      !SUPABASE_URL || !SUPABASE_ANON_KEY,
+      'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
+    );
+    await openShowAsStyle(page, await pickPublishedShowId(), 'monogram', title);
+    await expect(page.locator('[data-monogram] h1.mg-hero__title')).toContainText(title, {
+      timeout: 200_000,
+    });
+    await expectHeroTitleFits(page);
+    await expectNoHorizontalOverflow(page, 'monogram hero title');
+  });
+}
+
 for (const style of STYLES) {
   test(`public show page in ${style} style fits 390px with readable Entry details (MYK9-2726)`, async ({
     page,
@@ -242,6 +291,7 @@ for (const style of STYLES) {
     const { clipped } = await clippedEntryDetailValues(page, style);
     expect(clipped, 'every Entry details value is fully readable').toEqual([]);
     if (style === 'poster') await expectPosterClosingHeadingFits(page);
+    if (style === 'monogram') await expectHeroTitleFits(page);
     await expectNoHorizontalOverflow(page, `${style} show page`);
   });
 }

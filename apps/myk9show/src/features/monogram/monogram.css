@@ -142,6 +142,14 @@
   [data-monogram] .mg-hero {
     padding: 56px 24px !important;
   }
+  /* The 88px display title overflows a phone (an eight-character word measured
+     377px in a 327px column and lost its right edge, MYK9-2987). Scale with the
+     viewport so it stays 88px from tablet width up, and let a very long single
+     word wrap instead of clipping. */
+  [data-monogram] .mg-hero__title {
+    font-size: clamp(40px, 16vw, 88px) !important;
+    overflow-wrap: anywhere;
+  }
   [data-monogram] .mg-section {
     padding: 56px 24px;
   }

@@ -125,7 +125,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {status}
         </p>
       </div>
-      <div className="flex w-full min-w-0 flex-wrap items-center max-sm:flex-nowrap justify-between gap-x-1 gap-y-0 lg:w-auto lg:gap-x-2 lg:flex-initial lg:justify-end lg:gap-y-2">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 lg:w-auto lg:gap-x-2 lg:flex-initial lg:justify-end lg:gap-y-2">
         {controls}
       </div>
     </div>

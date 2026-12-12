@@ -126,7 +126,7 @@ function OfflineReadyStatus({
         // assignments) have no per-scope watermark, so this is the oldest
         // KNOWN sync, not a guarantee about every cached row.
         title={readyDetail}
-        className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-success max-sm:flex-nowrap max-sm:gap-x-1.5 max-sm:text-[13px]"
+        className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-success max-sm:gap-x-1.5 max-sm:text-[13px]"
       >
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />
         {/* A phone's one device row has no room for the long form (MYK9-2969). */}
@@ -146,7 +146,7 @@ function OfflineReadyStatus({
   // user's own action coming back, so it keeps its message.
   if (!inPromptWindow && !primeFailed) {
     return (
-      <span className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:flex-nowrap max-sm:gap-x-1.5 max-sm:text-[13px]">
+      <span className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:gap-x-1.5 max-sm:text-[13px]">
         {noteText && (
           <span role="status" className="inline-flex items-center">
             {noteText}
@@ -179,8 +179,11 @@ function OfflineReadyStatus({
   return (
     <span className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span role="status" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-        {/* Phones keep the amber button as the one visible signal and read the sentence aloud only (MYK9-2969). */}
-        <span className="inline-flex items-center gap-2 text-warning max-sm:sr-only">
+        {/* Phones keep the amber button as the one visible signal for the routine reminder and read
+            the sentence aloud only; a failed save keeps its message on screen (MYK9-2969). */}
+        <span
+          className={`inline-flex items-center gap-2 text-warning ${primeFailed ? '' : 'max-sm:sr-only'}`}
+        >
           <CloudDownload className="h-4 w-4" aria-hidden />
           {primeFailed
             ? "Couldn't save the offline copy"

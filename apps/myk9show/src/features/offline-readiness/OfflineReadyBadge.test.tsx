@@ -163,6 +163,19 @@ describe('OfflineReadyBadge', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('keeps a failed save on screen on a phone, but folds the routine reminder to the amber button (MYK9-2969)', () => {
+    hookState.readiness = { ready: false, missing: ['classes'], asOf: null };
+    hookState.primeFailed = true;
+    const { rerender } = render(<OfflineReadyBadge showId="show-1" />);
+    expect(screen.getByText("Couldn't save the offline copy")).not.toHaveClass('max-sm:sr-only');
+
+    hookState.primeFailed = false;
+    rerender(<OfflineReadyBadge showId="show-1" />);
+    expect(screen.getByText('Offline copy: not saved on this device')).toHaveClass(
+      'max-sm:sr-only'
+    );
+  });
+
   it('reads cleanly when a ready device is offline (no doubled "Offline")', () => {
     hookState.readiness = { ready: true, missing: [], asOf: null };
 

@@ -27,14 +27,11 @@ export const ShowStatusLine: React.FC<{
       onSeeBlockers={onSeeBlockers}
     />
     {showPublishing && (
-      // Not on a phone (MYK9-2969): the "Before you publish" line under the tabs says the same.
-      <span className="inline-flex items-center gap-x-1.5 max-sm:hidden">
-        <PublishAttentionChip
-          showId={show.id}
-          canManageShow={canManageShow}
-          onOpen={onOpenPublishing}
-        />
-      </span>
+      <PublishAttentionChip
+        showId={show.id}
+        canManageShow={canManageShow}
+        onOpen={onOpenPublishing}
+      />
     )}
   </span>
 );

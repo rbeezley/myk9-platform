@@ -61,20 +61,6 @@ describe('ShowStatusLine (MYK9-1282)', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('hides the publishing nudge below sm, where the Before you publish line says the same (MYK9-2969)', () => {
-    render(
-      <ShowStatusLine
-        show={show}
-        canManageShow
-        showPublishing
-        onOpenPublishing={vi.fn()}
-        onSeeBlockers={vi.fn()}
-      />
-    );
-    const nudge = screen.getByRole('button', { name: 'premium list not yet published' });
-    expect(nudge.parentElement).toHaveClass('max-sm:hidden');
-  });
-
   it('is just the status once the premium is published, off the Overview, or for non-managers', () => {
     control.value = { infoState: 'ready', hasPublishedPremium: true, landingUnpublished: false };
     const { container, rerender } = render(

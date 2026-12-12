@@ -143,6 +143,18 @@ export function deskLockedReason(
   return null;
 }
 
+/** True only when the trial has a date and the clock says it is today; an undated trial is not. */
+export function deskIsToday(
+  info: { trialDate?: string; timezone?: string | null } | undefined,
+  currentDate: Date | null | undefined
+): boolean {
+  return (
+    !!currentDate &&
+    !!info?.trialDate &&
+    isTrialDateToday(info.trialDate, info.timezone, currentDate)
+  );
+}
+
 /** The trial's day ("Sun Dec 7") when it is not today; null on today or without a clock or date. */
 export function deskDayLabel(
   info: { trialDate?: string; timezone?: string | null } | undefined,

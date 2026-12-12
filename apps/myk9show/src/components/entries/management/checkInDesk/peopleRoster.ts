@@ -8,6 +8,7 @@ import {
 } from './deskEditable';
 import {
   deskDayLabel,
+  deskIsToday,
   deskLockedReason,
   deskUnpullState,
   PULLED_REFUND_DECIDED_LABEL,
@@ -64,6 +65,8 @@ export interface PeopleRosterClassRow {
   deskStatusEditable: boolean;
   /** The trial's day ("Sun Dec 7") when not today (MYK9-1765); null on today or with no date. */
   dayLabel: string | null;
+  /** The trial has a date and it is today (MYK9-2960). */
+  isToday: boolean;
   /** Why a locked row is locked, when its badge does not already say. */
   lockedReason: string | null;
   /** A real Pull the desk may put back, on any day (MYK9-2038): unscored, no refund issued or decided. */
@@ -349,6 +352,7 @@ function buildClassRows(
         ? statusPresentation(entry, cls, true, null)
         : statusPresentation(entry, cls, eligibility.eligible, eligibility.reason);
       const dayLabel = deskDayLabel(info, currentDate);
+      const isToday = deskIsToday(info, currentDate);
       const unpull = deskUnpullState(entry, cls);
       return {
         id: `${entry.id}:${classId}`,
@@ -366,6 +370,7 @@ function buildClassRows(
         ineligibleReason: eligibility.reason,
         deskStatusEditable,
         dayLabel,
+        isToday,
         lockedReason: deskLockedReason(entry, current, deskStatusEditable),
         deskCanUnpull: unpull.canUnpull,
         putBackReason: unpull.blockedReason,

@@ -382,6 +382,7 @@ describe('peopleRoster', () => {
         statusLabel: 'Not checked in',
         deskStatusEditable: true,
         dayLabel: 'Thu Jul 9',
+        isToday: false,
       })
     );
   });
@@ -424,6 +425,7 @@ describe('peopleRoster', () => {
         statusLabel: 'Not checked in',
         deskStatusEditable: true,
         dayLabel: null,
+        isToday: false,
       })
     );
   });

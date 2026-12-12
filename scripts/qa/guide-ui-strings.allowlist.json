@@ -397,10 +397,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Added to your entry",
-        "why": "unreachable"
-      },
-      {
         "text": "Credit/Debit Card",
         "why": "unreachable"
       },
@@ -1130,10 +1126,6 @@
       },
       {
         "text": "Marked paid online (amount not recorded",
-        "why": "unreachable"
-      },
-      {
-        "text": "Close anyway",
         "why": "unreachable"
       },
       {

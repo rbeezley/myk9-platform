@@ -654,12 +654,14 @@ Print or download each one as you finish it, before you close the show (card 26)
 
 **Finish → Close the show.**
 
-1. Read the summary: the entries, the entries made during the show, the payments received, the entries not running (pulled, withdrawn, removed or absent), any paid entries waiting for a refund decision, and the incident log with how many incidents are reportable. Check the cash box against the payments.
+1. Read **Before you close the show**: **Entries**, **Entries made during the show**, **Payments received**, **Not running** (pulled, withdrawn, removed or absent), **Refund review** (paid entries waiting for a refund decision) and **Incidents** (the incident log, with how many are reportable). Check the cash box against the payments.
 2. Choose **Close the show**, then confirm it in the dialog. The page then says the show is closed and marked completed.
 
 > If something is still open, the dialog lists it and its button reads **Close anyway**. That's your decision to make, but read the list first. It names, for example, unscored classes, results not posted or printed, no results submission recorded, refund decisions not made, money still owed, or reportable incidents.
 
 > **The show stays open until you do this.** Reading the summary is not closing the show.
+
+If you closed the show too early, the page reads Show closed. Choose **Reopen show** and answer "Why are you reopening it?"; your reason is kept with your name and the time. On a closed show you can still score, correct scores, check dogs in, pull, withdraw and reject entries. Accepting an entry, adding a late entry, putting an entry back to Pending and approving a class change each ask you to reopen the show first.
 
 ## 27 · High in Trial
 

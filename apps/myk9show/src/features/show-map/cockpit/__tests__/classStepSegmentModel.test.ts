@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClassChecklistItem, ClassChecklistState } from '../classChecklist';
 import { summarizeClassChecklist } from '../classChecklist';
 import { buildClassSteps } from '../classStepBarModel';
+import { judgeSignOffWording } from '../../judgeSignOff';
 import { buildStepSegmentGroups, stepPhaseLabel } from '../classStepSegmentModel';
 import type { SecretaryCockpitPaperwork } from '../secretaryCockpitTypes';
 
@@ -85,7 +86,7 @@ describe('checklist bar segments (MYK9-2968)', () => {
     ]);
   });
 
-  it('says print and printed for the sheets after scoring, and recorded for the judge', () => {
+  it('says print and printed for the sheets after scoring', () => {
     expect(stepPhaseLabel({ id: 'results-sheet', label: 'Results' }, 'current')).toBe(
       'Print results'
     );
@@ -95,8 +96,28 @@ describe('checklist bar segments (MYK9-2968)', () => {
     expect(stepPhaseLabel({ id: 'class-started', label: 'Class started' }, 'current')).toBe(
       'Start the class'
     );
-    expect(stepPhaseLabel({ id: 'judge-signature', label: "Judge's initials" }, 'done')).toBe(
-      "Judge's initials recorded"
+  });
+
+  // Codex review of #5158: the registry's own words, and no false "collected" when nothing
+  // needed signing.
+  it('uses the registry wording for the judge step and says when no sign-off was needed', () => {
+    const akc = judgeSignOffWording('AKC');
+    const ukc = judgeSignOffWording('UKC');
+    const step = { id: 'judge-signature', label: akc.checklistLabel };
+    expect(stepPhaseLabel(step, 'later')).toBe("Judge's initials");
+    expect(stepPhaseLabel(step, 'current')).toBe("Judge's initials");
+    expect(stepPhaseLabel(step, 'done')).toBe("Judge's initials collected");
+    expect(stepPhaseLabel({ ...step, detail: akc.checklistNoneDetail }, 'done')).toBe(
+      'No entries to initial'
+    );
+    expect(
+      stepPhaseLabel(
+        { id: 'judge-signature', label: ukc.checklistLabel, detail: ukc.checklistNoneDetail },
+        'done'
+      )
+    ).toBe('No entries to sign');
+    expect(stepPhaseLabel({ id: 'judge-signature', label: ukc.checklistLabel }, 'current')).toBe(
+      'Judge signature'
     );
   });
 });

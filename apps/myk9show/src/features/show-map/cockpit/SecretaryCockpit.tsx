@@ -177,7 +177,11 @@ export function SecretaryCockpit({
   const railShown = isSplit && panelShows && model.focusedClass !== null;
   // Pinned beside the rail, the panel starts at the schedule heading, not under it (MYK9-1989).
   const panelLifted = pinMode === 'panel' && railShown && !selecting;
-  const attentionStrip = (model.attention.items.length > 0 || waitlistPending) && (
+  // Once a waitlist spot has been open, the strip stays so the offer's "sent" or failure line
+  // stays readable after the last item clears (MYK9-2968).
+  const [waitlistSeen, setWaitlistSeen] = useState(false);
+  if (waitlistPending && !waitlistSeen) setWaitlistSeen(true);
+  const attentionStrip = (model.attention.items.length > 0 || waitlistPending || waitlistSeen) && (
     <CockpitAttentionStrip
       openChoice={attentionOpenChoice}
       onOpenChoiceChange={setAttentionOpenChoice}

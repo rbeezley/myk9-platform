@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -223,5 +224,31 @@ describe('CockpitAttentionStrip', () => {
 
     await user.click(toggle);
     expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
+  });
+
+  it('keeps the waitlist offer mounted while folded, so its own state survives (MYK9-2968)', async () => {
+    let mounts = 0;
+    function Offer() {
+      const [id] = useState(() => ++mounts);
+      return <p>Offer {id}</p>;
+    }
+    const { user } = render(
+      <CockpitAttentionStrip
+        items={items}
+        all={items}
+        overflowCount={0}
+        classNameById={new Map()}
+        onCommand={vi.fn()}
+        waitlist={<Offer />}
+        waitlistPending
+      />
+    );
+    expect(screen.getByText('Offer 1')).toBeVisible();
+    const toggle = screen.getByRole('button', { name: /needs attention/i });
+    await user.click(toggle);
+    expect(screen.getByText('Offer 1')).not.toBeVisible();
+    await user.click(toggle);
+    expect(screen.getByText('Offer 1')).toBeVisible();
+    expect(mounts).toBe(1);
   });
 });

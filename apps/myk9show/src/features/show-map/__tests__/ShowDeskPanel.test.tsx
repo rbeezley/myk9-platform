@@ -129,7 +129,10 @@ describe('ShowDeskPanel cockpit', () => {
     expect(
       screen.getByRole('button', { name: /^(Collapse|Expand) Friday AM · June 12/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/Friday AM/)).not.toHaveLength(0);
+    // The class header names its trial, not only the schedule (Codex review of #5158).
+    expect(
+      screen.getAllByTestId('focused-class-header').some(h => /Friday AM/.test(h.textContent ?? ''))
+    ).toBe(true);
     expect(screen.getAllByRole('heading', { name: 'Interior Advanced' })).not.toHaveLength(0);
 
     await user.click(screen.getByText('Container Novice'));

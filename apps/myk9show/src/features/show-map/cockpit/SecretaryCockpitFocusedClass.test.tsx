@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -531,6 +531,22 @@ describe('SecretaryCockpitFocusedClass Check-in cell', () => {
     expect(within(row).queryByRole('button', { name: /Change check-in/ })).toBeNull();
     expect(within(row).getAllByText('Not checked in')).toHaveLength(1);
     expect(within(row).queryByText('Scored, so the status is locked')).toBeNull();
+  });
+
+  // Codex review of #5158: the header pins while the entries scroll, so the question it opens is
+  // brought into view.
+  it('scrolls the check-in question into view when the header button opens it', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { user } = renderEntries(true);
+      await user.click(screen.getByRole('button', { name: /^1 not checked in$/ }));
+      expect(await screen.findByTestId('class-check-in-choice')).toBeInTheDocument();
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
 

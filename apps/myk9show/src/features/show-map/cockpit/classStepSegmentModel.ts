@@ -1,4 +1,5 @@
 import type { ClassChecklistState, ClassChecklistSummary } from './classChecklist';
+import { judgeSignOffWording } from '../judgeSignOff';
 import { PRINT_BUNDLE_ID, type ClassStep } from './classStepBarModel';
 
 /** Where a step stands for its label: not reached yet, the one to do now, or done. */
@@ -29,9 +30,12 @@ const PRINT_STEP_IDS: ReadonlySet<string> = new Set(['results-sheet', 'result-la
 /**
  * The words a step shows under the bar (MYK9-2968, the owner's state wording table). The results
  * sheet keeps its own label ("Preliminary results" until the judge initials, MYK9-2763), and the
- * judge step keeps the registry's word for initials or signature.
+ * judge step keeps the registry's own words for initials or signature.
  */
-export function stepPhaseLabel(step: Pick<ClassStep, 'id' | 'label'>, phase: StepPhase): string {
+export function stepPhaseLabel(
+  step: Pick<ClassStep, 'id' | 'label' | 'detail'>,
+  phase: StepPhase
+): string {
   const fixed = FIXED_WORDS[step.id];
   if (fixed) return fixed[phase];
   if (PRINT_STEP_IDS.has(step.id)) {
@@ -39,7 +43,24 @@ export function stepPhaseLabel(step: Pick<ClassStep, 'id' | 'label'>, phase: Ste
     if (phase === 'done') return `${step.label} printed`;
     return step.label;
   }
-  return phase === 'done' ? `${step.label} recorded` : step.label;
+  if (step.id === 'judge-signature') return judgeStepLabel(step, phase);
+  return step.label;
+}
+
+/** Every registry's "nothing needed signing" line (every entry pulled or scratched). */
+const NO_SIGN_OFF_DETAILS: ReadonlySet<string> = new Set(
+  [judgeSignOffWording('AKC'), judgeSignOffWording('UKC')].map(w => w.checklistNoneDetail)
+);
+
+/**
+ * The registry's own words ("Judge's initials collected", "Judge signature collected"): the
+ * thing before it is done, the full label once it is, and the no-sign-off line when every entry
+ * was pulled or scratched, so nothing needed signing.
+ */
+function judgeStepLabel(step: Pick<ClassStep, 'label' | 'detail'>, phase: StepPhase): string {
+  if (phase !== 'done') return step.label.replace(/ collected$/, '');
+  if (step.detail && NO_SIGN_OFF_DETAILS.has(step.detail)) return step.detail;
+  return step.label;
 }
 
 /**

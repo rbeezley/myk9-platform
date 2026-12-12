@@ -181,7 +181,12 @@ export function CockpitAttentionStrip({
             A waitlist spot is open
           </button>
         )}
-        {open && waitlist && <div className="basis-full empty:hidden">{waitlist}</div>}
+        {/* Mounted while folded too, so a sent offer's confirmation survives a fold (MYK9-2968). */}
+        {waitlist && (
+          <div className="basis-full empty:hidden" hidden={!open}>
+            {waitlist}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -3,7 +3,7 @@ import { getTrialTimezone, resolveConfiguredRegistryId } from '@/features/regist
 import { getAttentionActions, getDirectActionsForNode } from '../showMapActions';
 import { getShowMapNodeId } from '../showMapTree';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
-import type { ShowDeskPendingSignal } from '../showDeskPendingSignals';
+import type { ShowDeskPendingSignal, ShowDeskPendingSignalId } from '../showDeskPendingSignals';
 import type { SecretaryCockpitEntryRow } from './secretaryCockpitTypes';
 import type { ShowMapAction } from '../showMapActions';
 import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showMapTypes';
@@ -137,15 +137,31 @@ function entryRowsForClass(classId: string, tree: ShowMapTree): SecretaryCockpit
   return rows;
 }
 
+/**
+ * Waiting entries, payments and check-ins are work to get through, not something that stops the
+ * show: grey, never red, and a folded strip does not name them (MYK9-2968). Every other urgent
+ * signal (a judge's signature, a class change for a trial about to start) stays a blocker.
+ */
+const ROUTINE_SIGNALS: ReadonlySet<ShowDeskPendingSignalId> = new Set([
+  'entries-waiting-review',
+  'entries-waiting-checkin',
+  'entries-payment-due',
+]);
+
+export function signalAttentionKind(
+  signal: ShowDeskPendingSignal
+): SecretaryCockpitAttention['kind'] {
+  if (signal.priority === 'medium') return 'administrative';
+  return ROUTINE_SIGNALS.has(signal.id) ? 'preparation' : 'blocker';
+}
+
 function administrativeAttention(
   signals: readonly ShowDeskPendingSignal[],
   returnTo: string
 ): SecretaryCockpitAttention[] {
   return signals.map(signal => ({
     id: signal.id,
-    // Waiting entries, payments and check-ins are work to get through, not something that stops
-    // the show: grey, never red, and a folded strip does not name them (MYK9-2968).
-    kind: signal.priority === 'medium' ? 'administrative' : 'preparation',
+    kind: signalAttentionKind(signal),
     label: signal.label,
     reason: signal.label,
     ...(signal.destinationName ? { destinationName: signal.destinationName } : {}),

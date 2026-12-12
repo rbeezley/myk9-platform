@@ -250,7 +250,15 @@ export function SecretaryCockpitFocusedClass({
             <CheckInFoldButton
               classId={focused.id}
               entries={focused.entries}
-              onOpen={() => setCheckInOpenFor(focused.id)}
+              onOpen={() => {
+                setCheckInOpenFor(focused.id);
+                // The header pins while the entries scroll: bring the question it opened into view.
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector('[data-testid="class-check-in-choice"]')
+                    ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+                );
+              }}
             />
           )
         }

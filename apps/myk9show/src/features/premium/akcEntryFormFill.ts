@@ -6,6 +6,7 @@ import {
   type EntryGridElement,
   type EntryGridLevel,
 } from '@/features/organization-forms/akcScentWorkEntryForm';
+import { toWinAnsiSafeText } from '@/features/organization-forms/winAnsiText';
 
 /**
  * MYK9-1952: the blank AKC entry form carries "Fri., x/x/17" dates and a yellow "CLUBS: Remove any
@@ -139,6 +140,21 @@ function dropCheckbox(doc: PDFDocument, page: PDFPage, name: string) {
   form.removeField(field);
 }
 
+/**
+ * The trial editor takes any name, but pdf-lib's Helvetica throws on a character WinAnsi cannot
+ * encode ("Łódź Trial"), which would fail the whole premium PDF. Names and dates are made safe once,
+ * before any width measuring or drawing (the same policy as the other entry forms, MYK9-846).
+ */
+async function withWinAnsiSafeTrials(trials: PremiumTrial[]): Promise<PremiumTrial[]> {
+  return Promise.all(
+    trials.map(async trial => ({
+      ...trial,
+      name: await toWinAnsiSafeText(trial.name),
+      date: await toWinAnsiSafeText(trial.date),
+    }))
+  );
+}
+
 /** "Trial 3", then the day and date, in the row's label cell. */
 function drawRowLabel(
   page: PDFPage,
@@ -200,9 +216,10 @@ function entryFeeLine(premium: GeneratedPremium, trials: PremiumTrial[]): string
 export async function fillAkcEntryFormForShow(
   formDoc: PDFDocument,
   premium: GeneratedPremium,
-  trials: PremiumTrial[],
+  unsafeTrials: PremiumTrial[],
   firstTrialNumber = 1
 ): Promise<{ keyOverflowed: boolean }> {
+  const trials = await withWinAnsiSafeTrials(unsafeTrials);
   const page = formDoc.getPage(0);
   const font = await formDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await formDoc.embedFont(StandardFonts.HelveticaBold);
@@ -229,7 +246,8 @@ export async function fillAkcEntryFormForShow(
   // Wider than the text: the template's yellow highlight and its end marks run past the key.
   whiteOut(page, 10, top - 1, 370, height + 1);
   let y = top;
-  const fee = entryFeeLine(premium, trials);
+  const rawFee = entryFeeLine(premium, trials);
+  const fee = rawFee ? await toWinAnsiSafeText(rawFee) : rawFee;
   if (fee) {
     page.drawText(fee, {
       x: left,
@@ -269,7 +287,11 @@ export function trialKeyEntries(trials: PremiumTrial[], firstTrialNumber = 1): s
  * The key on a page of its own, for a show whose trial names do not fit the form's band: every
  * trial, numbered as on the form, in full, over as many pages as the names need.
  */
-export async function addTrialKeyPages(doc: PDFDocument, trials: PremiumTrial[]): Promise<void> {
+export async function addTrialKeyPages(
+  doc: PDFDocument,
+  unsafeTrials: PremiumTrial[]
+): Promise<void> {
+  const trials = await withWinAnsiSafeTrials(unsafeTrials);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
   const [width, height] = [792, 612];

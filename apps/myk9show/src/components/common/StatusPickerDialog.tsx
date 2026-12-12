@@ -64,7 +64,7 @@ export function StatusPickerDialog({
             <ArmbandBadge armband={entry.armband} className="h-11 min-w-11 rounded-lg text-base" />
             <div className="min-w-0">
               <DialogTitle className="text-base truncate">{entry.dogName}</DialogTitle>
-              <DialogDescription className="text-sm truncate">
+              <DialogDescription className="text-sm break-words">
                 {entry.handlerName}
               </DialogDescription>
             </div>

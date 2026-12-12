@@ -247,6 +247,29 @@ describe('premium PDF ends with the official AKC entry form (MYK9-2057)', () => 
     expect(await pageCount(short)).toBe(PREMIUM_PAGES + templatePages);
   });
 
+  it('survives a trial name WinAnsi cannot encode, inline and on the key pages (MYK9-1952)', async () => {
+    const premium = makePremium('AKC', 'monogram');
+    premium.trials = [{ ...premium.trials[0], name: '1 Łódź Trial' }];
+    const out = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(out)).toBe(PREMIUM_PAGES + templatePages);
+
+    const longName = 'Łódź Saturday Morning Novice and Advanced Scent Work Qualifying Trial';
+    premium.trials = Array.from({ length: 6 }, (_, i) => ({
+      ...premium.trials[0],
+      name: `${longName} ${longName} ${i + 1} 🐕`,
+    }));
+    const long = await appendAkcEntryForm(
+      await fakePremiumBlob(),
+      premium,
+      async () => TEMPLATE_BYTES
+    );
+    expect(await pageCount(long)).toBe(PREMIUM_PAGES + templatePages + 1);
+  });
+
   it('puts the premium first and the entry form last', async () => {
     const premium = await PDFDocument.create();
     for (let i = 0; i < PREMIUM_PAGES; i++) premium.addPage([500 + i, 700]);

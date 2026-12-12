@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatDateRange } from '@/utils/date-format';
 import type { HeroParent } from '@/components/common/DetailHero';
@@ -25,6 +26,11 @@ interface ShowHeaderProps {
   controls: React.ReactNode;
   /** The show's one status line (status, plus a publishing nudge), under the name. */
   status?: React.ReactNode;
+  /**
+   * A phone's way back to the list (MYK9-2969): the breadcrumb row is not drawn below `sm`, so a
+   * 44px chevron beside the name takes its place. Home stays in the menu.
+   */
+  backHref?: string | undefined;
   /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
   wrapName?: boolean;
 }
@@ -48,6 +54,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   controls,
   status,
   wrapName = false,
+  backHref,
 }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
@@ -68,6 +75,8 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         // row under them, so Show Desk starts in the top half of a 375x812 screen (MYK9-1729). From lg
         // it is one line (name, controls).
         'flex flex-wrap items-center gap-x-3 gap-y-0 border-b border-border bg-background py-1 lg:flex-nowrap lg:gap-y-2 lg:py-2',
+        // Phones: the breadcrumb row is gone, so the header also gives back most of the page's top gap.
+        backHref && 'max-sm:!-mt-4',
         SHOW_HEADER_CLASS
       )}
     >
@@ -75,6 +84,15 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
       {/* The name keeps a floor; the controls wrap onto a second line before it truncates. */}
       <div className="min-w-0 flex-1 basis-48 lg:min-w-[14rem]">
         <div className="flex min-w-0 items-center gap-2">
+          {backHref && (
+            <Link
+              to={backHref}
+              aria-label="Back to Shows"
+              className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden />
+            </Link>
+          )}
           <h1
             title={name}
             className={cn(
@@ -99,7 +117,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
                 {parent.label}
               </Link>
             ) : (
-              <span>{parent.label}</span>
+              <span className={backHref ? 'max-sm:hidden' : undefined}>{parent.label}</span>
             ))}
           {facts.map(fact => (
             <span key={fact}>{fact}</span>

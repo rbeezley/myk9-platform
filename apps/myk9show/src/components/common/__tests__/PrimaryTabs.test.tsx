@@ -234,3 +234,20 @@ describe('PrimaryTabs', () => {
     expect(screen.getByText('Classes panel content')).toBeInTheDocument();
   });
 });
+
+describe('PrimaryTabs fit on a phone (MYK9-2969)', () => {
+  it('drops the icon and rides the count on the corner below sm, keeping every label', () => {
+    const { container } = render(
+      <PrimaryTabs tabs={tabsWithIcons} value="classes" onValueChange={vi.fn()} fit>
+        <TabsContent value="classes">content</TabsContent>
+      </PrimaryTabs>
+    );
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Classes5', 'Entries12', 'Settings']);
+    for (const tab of tabs) expect(tab).toHaveClass('relative', 'max-sm:flex-auto');
+    for (const svg of container.querySelectorAll('[role="tab"] svg')) {
+      expect(svg.parentElement).toHaveClass('max-sm:hidden');
+    }
+    expect(screen.getByText('5')).toHaveClass('max-sm:absolute');
+  });
+});

@@ -6,7 +6,9 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  * MYK9-2970: the open entry form leads with its next step. Measured as the secretary meets it:
  * the form opened from the queue and NOT scrolled. Every checklist button, the filled next step
  * among them, is on screen at 1280x800, 1440x900 and a 375px phone, and the form never grows wider than the window (MYK9-2962). Only the form's next step is the filled
- * (primary) button; every other checklist button is outlined or a link.
+ * (primary) button; every other checklist button is outlined or a link. The entry rows start
+ * below the checklist and the page's own header, so a laptop reaches them by scrolling the panel:
+ * the spec does not promise them above the fold.
  *
  * Read-only: opens the form and measures. Seeded target only (entries 053/054/057 are pending
  * review). It skips unless MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true.
@@ -72,6 +74,10 @@ for (const viewport of VIEWPORTS) {
         buttonBox!.y + buttonBox!.height,
         `checklist button ${index} is above the fold`
       ).toBeLessThanOrEqual(viewport.height);
+      // In the window and not clipped by a scrolling ancestor (the pane or the page).
+      await expect(buttons.nth(index), `checklist button ${index} is in view`).toBeInViewport({
+        ratio: 1,
+      });
     }
 
     if (process.env.ENTRY_FORM_SHOT_DIR) {

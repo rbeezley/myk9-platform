@@ -136,7 +136,7 @@ export function EntryFocusedRegistration({
       className="overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size]"
       aria-label={`Entry form for ${registration.exhibitorName}`}
     >
-      <header className="px-5 pb-2 pt-3">
+      <header className="px-5 pb-1.5 pt-2.5">
         {onBack && (
           <Button variant="ghost" size="sm" className="-ml-2 mb-1 gap-2" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -179,7 +179,7 @@ export function EntryFocusedRegistration({
       </header>
 
       <div className="px-5 pb-2">
-        <div className="border-t border-border/60 py-3">
+        <div className="border-t border-border/60 py-2">
           <EntryFormChecklist
             checklist={checklist}
             onBulkStatusChange={onBulkStatusChange}

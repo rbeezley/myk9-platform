@@ -42,7 +42,7 @@ function ItemCard({ item, actions }: { item: FormChecklistItem; actions: ReactNo
   return (
     <li
       className={
-        'grid grid-cols-1 gap-x-3 gap-y-1.5 border-t border-border/60 py-2 first:border-t-0 ' +
+        'grid grid-cols-1 gap-x-3 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 ' +
         '[@container(min-width:40rem)]:grid-cols-[minmax(0,1fr)_auto] [@container(min-width:40rem)]:items-center'
       }
     >
@@ -77,7 +77,26 @@ export function EntryFormChecklist({
 }: EntryFormChecklistProps) {
   const { items, done } = checklist;
   const acceptBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
-  const nextId = items[0]?.id;
+  // The form's next step is the first item that offers an action: an informational row, or an
+  // item whose door is unavailable here, never takes the highlight from the one after it.
+  const offersAction = (item: FormChecklistItem): boolean => {
+    switch (item.kind) {
+      case 'review':
+      case 'armband':
+        return true;
+      case 'payment':
+        return item.canRecord;
+      case 'registration-number':
+        return (registrationNumberDoor?.(item.entry).kind ?? 'link') !== 'unavailable';
+      case 'date-of-birth':
+        return birthDateDoor !== undefined;
+      case 'check-in':
+        return onCheckInAll !== undefined;
+      case 'missing-information':
+        return false;
+    }
+  };
+  const nextId = items.find(offersAction)?.id;
   const mainVariant = (id: string) => (id === nextId ? 'default' : 'outline');
 
   if (items.length === 0 && checkInUnknown) return null;
@@ -179,7 +198,7 @@ export function EntryFormChecklist({
                   actions={
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant={mainVariant(item.id)}
                       className="min-h-11"
                       aria-label={`Assign armband to ${item.entry.dogName}`}
                       onClick={() => onOpenArmbandDialog(item.entry)}
@@ -208,7 +227,7 @@ export function EntryFormChecklist({
                     ) : door.kind === 'add' ? (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={label}
                         onClick={door.open}
@@ -219,7 +238,7 @@ export function EntryFormChecklist({
                       <Button
                         asChild
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={label}
                       >
@@ -239,7 +258,7 @@ export function EntryFormChecklist({
                     birthDateDoor ? (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={`Add date of birth for ${item.entry.dogName}`}
                         onClick={() => birthDateDoor.open(item.entry.dogId)}

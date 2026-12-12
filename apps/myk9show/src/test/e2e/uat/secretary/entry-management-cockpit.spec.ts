@@ -16,7 +16,7 @@ test('registration focus remains clear across desktop, history, and narrow layou
   await expect(page.getByRole('textbox', { name: SEARCH_LABEL })).toBeVisible({ timeout: 30_000 });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect(page.getByText('Entry form', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Entry form for / })).toBeVisible();
 
   const queueRows = page.getByRole('list', { name: 'Entry form work queue' }).getByRole('listitem');
   await expect(queueRows).not.toHaveCount(0);

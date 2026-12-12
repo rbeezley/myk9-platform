@@ -190,10 +190,47 @@ describe('ResultsFinishRow', () => {
     const list = renderList([row('a', 'done'), row('b', 'cancelled')], [trialFor('AKC')]);
 
     expect(list.getByText('Every class is posted')).toBeInTheDocument();
-    expect(list.getByText('Results printed for every posted class')).toBeInTheDocument();
+    expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
     expect(list.getByText("Judge's initials collected")).toBeInTheDocument();
-    expect(list.getAllByLabelText('Done')).toHaveLength(3);
+    expect(list.getAllByLabelText('Done')).toHaveLength(2);
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
+  });
+
+  it('never claims results are printed: with nothing waiting it says only what is known (MYK9-2961)', () => {
+    for (const rows of [
+      [row('a', 'ready-to-release'), row('b', 'not-started')],
+      [row('a', 'done'), row('b', 'ready-to-release')],
+      [row('a', 'needs-checking', { releasedAt: null })],
+      [row('a', 'in-ring', { releasedAt: RELEASED })],
+    ]) {
+      const list = renderList(rows, [trialFor('AKC')]);
+
+      expect(list.getByText('No posted results waiting to print')).toBeInTheDocument();
+      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
+      expect(list.getByText('No posted results waiting to print').closest('a')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('an unreadable release is not an empty print queue, alone or beside finished classes', () => {
+    for (const rows of [
+      [row('a', 'release-unknown', { releasedAt: undefined })],
+      [row('a', 'done'), row('b', 'release-unknown', { releasedAt: undefined })],
+    ]) {
+      const list = renderList(rows, [trialFor('AKC')]);
+
+      expect(list.getByText('Print status not known yet')).toBeInTheDocument();
+      expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
+      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it('lists posted classes awaiting print as work, not a tick', () => {
+    const list = renderList([row('a', 'released')], [trialFor('AKC')]);
+
+    expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
+    expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
   });
 
   it('a ticked line is plain text, not a link; an open line keeps its link', () => {

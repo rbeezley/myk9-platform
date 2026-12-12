@@ -266,7 +266,6 @@ function shellProps(overrides: Partial<ShowManagementShellProps>): ShowManagemen
     sectionTabs: buildShowManagementTabDefs({
       catalogEntryCount: 517,
       managerEntryDataUnavailable: false,
-      resultsCount: 2,
     }),
     ...overrides,
   };

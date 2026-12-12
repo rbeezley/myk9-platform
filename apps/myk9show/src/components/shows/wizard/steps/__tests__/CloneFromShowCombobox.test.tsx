@@ -15,6 +15,11 @@ const mockCloneHydration = {
   failureReason: undefined as 'load-failed' | undefined,
 };
 const mockGetClassesByTrialId = vi.hoisted(() => vi.fn());
+const mockDraft: {
+  show: Record<string, unknown>;
+  trials: unknown[];
+  suggestedShowName: string | null;
+} = { show: {}, trials: [], suggestedShowName: null };
 
 const mockShows: Show[] = [
   {
@@ -78,6 +83,9 @@ vi.mock('@/store/wizardStore', () => ({
     completeCloneHydration: mockCompleteCloneHydration,
     cloneHydration: mockCloneHydration,
     cloneGeneration: 1,
+    show: mockDraft.show,
+    trials: mockDraft.trials,
+    suggestedShowName: mockDraft.suggestedShowName,
   })),
 }));
 
@@ -143,7 +151,7 @@ async function selectSourceShow(options: { waitForCompletion?: boolean } = {}) {
   const user = userEvent.setup();
   const rendered = render(<CloneFromShowCombobox />);
 
-  await user.click(screen.getByRole('button', { name: /select a past show to clone/i }));
+  await user.click(screen.getByRole('button', { name: /select an existing show to clone/i }));
   const list =
     screen.getByText('Heartland Spring Trial').closest('[data-radix-popper-content-wrapper]') ??
     document.body;
@@ -160,6 +168,7 @@ async function selectSourceShow(options: { waitForCompletion?: boolean } = {}) {
 describe('CloneFromShowCombobox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(mockDraft, { show: {}, trials: [], suggestedShowName: null });
     Object.assign(mockCloneHydration, {
       status: 'idle',
       sourceShowId: null,
@@ -225,6 +234,54 @@ describe('CloneFromShowCombobox', () => {
         }),
       })
     );
+  });
+
+  describe('a form with entries of her own (MYK9-2958)', () => {
+    async function pickSourceOverTypedEntries() {
+      mockDraft.show = { name: 'Autumn Test Trial', preEntryFee: 47, dayOfShowFee: 0 };
+      const user = userEvent.setup();
+      render(<CloneFromShowCombobox />);
+      await user.click(screen.getByRole('button', { name: /select an existing show to clone/i }));
+      await user.click(await screen.findByText('Heartland Spring Trial'));
+      return user;
+    }
+
+    it('asks before replacing and names the typed name and exact fee', async () => {
+      await pickSourceOverTypedEntries();
+
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveTextContent('Show name: Autumn Test Trial');
+      expect(dialog).toHaveTextContent('Pre-entry fee: $47.00');
+      expect(mockBeginCloneHydration).not.toHaveBeenCalled();
+    });
+
+    it('keeps her entries when she cancels', async () => {
+      const user = await pickSourceOverTypedEntries();
+
+      await user.click(await screen.findByRole('button', { name: "Keep what I've entered" }));
+
+      expect(mockBeginCloneHydration).not.toHaveBeenCalled();
+      expect(mockCompleteCloneHydration).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('clones only after she chooses to replace', async () => {
+      const user = await pickSourceOverTypedEntries();
+
+      await user.click(await screen.findByRole('button', { name: 'Replace with clone' }));
+
+      await waitFor(() => expect(mockCompleteCloneHydration).toHaveBeenCalled());
+      expect(mockBeginCloneHydration).toHaveBeenCalledWith('show-1', 'Heartland Spring Trial');
+    });
+
+    it('does not ask when the only name is the one the app suggested', async () => {
+      mockDraft.show = { name: 'Club October 2026' };
+      mockDraft.suggestedShowName = 'Club October 2026';
+      await selectSourceShow();
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(mockCompleteCloneHydration).toHaveBeenCalled();
+    });
   });
 
   it('copies assigned judges when the person record is available', async () => {
@@ -415,7 +472,7 @@ describe('CloneFromShowCombobox', () => {
 
     render(<CloneFromShowCombobox />);
 
-    expect(screen.queryByRole('button', { name: /select a past show to clone/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /select an existing show to clone/i })).toBeNull();
   });
 
   it('shows a non-blocking plain-English message when prior shows fail to load', () => {
@@ -425,7 +482,7 @@ describe('CloneFromShowCombobox', () => {
 
     expect(screen.getByText(/we could not load previous shows/i)).toBeVisible();
     expect(screen.getByText(/you can still enter this show manually/i)).toBeVisible();
-    expect(screen.queryByRole('button', { name: /select a past show to clone/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /select an existing show to clone/i })).toBeNull();
   });
 });
 

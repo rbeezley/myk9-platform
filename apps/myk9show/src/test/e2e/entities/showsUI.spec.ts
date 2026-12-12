@@ -83,7 +83,9 @@ test.describe('Shows UI — Create wizard (secretary)', () => {
     ]);
     await expect(page.getByRole('heading', { name: 'Add Show', level: 2 })).toBeVisible();
     // Clone is owned by the wizard, not a second Calendar-page dialog.
-    await expect(page.getByRole('button', { name: 'Select a past show to clone' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Select an existing show to clone' })
+    ).toBeVisible();
     // Required fields are surfaced inline.
     // The shared required marker reads "(required)" to assistive tech (MYK9-931), so assert
     // the field is labelled AND required, not a literal "Show Name *" text node.

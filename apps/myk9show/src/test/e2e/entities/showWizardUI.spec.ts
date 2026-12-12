@@ -48,7 +48,9 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
 
   test('clone affordance is present (Phase 1 — Quiet the Noise)', async ({ page }) => {
     await page.goto('/secretary/create-show/wizard');
-    await expect(page.getByRole('button', { name: 'Select a past show to clone' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Select an existing show to clone' })
+    ).toBeVisible();
   });
 });
 

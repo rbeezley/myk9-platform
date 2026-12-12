@@ -1,6 +1,6 @@
 # Show Desk visual cleanup: fewer boxes, one main action, color only when it means something
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-2968. Owner approved the mockup on 2026-12-12; the approval comment on the issue holds the pattern rules and every decision. This plan turns them into code. It is a visual pass: no workflow, data or permission changes, no new page and no second checklist.
 

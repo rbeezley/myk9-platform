@@ -352,9 +352,9 @@ test('Check-in desk status picker tells repeated classes apart by day and trial 
     expect(trialName, `no trial on ${day}`).toBeTruthy();
     // Both the row button and the picker name the day and the trial of this one class.
     expect(line).toContain(trialName!);
-    await dog
-      .getByRole('button', { name: new RegExp(`^Change status for Willow, ${line} `) })
-      .click();
+    // The accessible name is the line plus the status after a colon; click it by its full name.
+    const buttonName = names.find(name => lineOf(name) === line)!;
+    await dog.getByRole('button', { name: buttonName, exact: true }).click();
     const picker = page.getByRole('dialog');
     await expect(picker).toBeVisible();
     await expect(picker).toContainText(` · ${line}`);

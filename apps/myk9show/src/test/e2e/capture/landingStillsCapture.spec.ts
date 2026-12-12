@@ -49,8 +49,12 @@ const SCALE = 2;
  */
 type Clip = { x: number; y: number; width: number; height: number };
 type Rect = Clip;
-/** The wizard's four steps whole, from Show Details to Review, with the progress bar over them. */
-const CLUBS_WINDOW: Clip = { x: 455, y: 232, width: 600, height: 160 };
+/**
+ * The wizard's four steps whole, from Show Details to Review, with the progress bar over them.
+ * The compact strip (MYK9-2972) starts at the content's left edge and is 576px wide on a
+ * desktop, so the window starts a little left of the content instead of at the old centered rail.
+ */
+const CLUBS_WINDOW: Clip = { x: 207, y: 232, width: 600, height: 160 };
 /**
  * Past Results: from just above the Competitions card to the bottom of the phone. The Career view
  * selector sticks under the app header on this page (it names the view the card is already
@@ -235,11 +239,13 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       await desk.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await desk.mouse.move(0, 0);
       await desk.waitForTimeout(1200);
-      // The four steps are whole in the window, first label to last.
+      // The four steps are whole in the window, first label to last. The labels sit in the step
+      // list; the current step's name is repeated beside the count, so scope to the list.
+      const stepList = desk.getByTestId('wizard-step-list');
       for (const step of ['Show Details', 'Trials', 'Classes', 'Review']) {
         expectInside(
           `the ${step} step`,
-          await textBox(desk.getByText(step, { exact: true })),
+          await textBox(stepList.getByText(step, { exact: true })),
           CLUBS_WINDOW
         );
       }

@@ -38,6 +38,7 @@ export function EntryClassCheckInMenu({
             size="sm"
             showLabel={true}
             showTooltip={false}
+            className="border-transparent bg-transparent px-0"
           />
           <ChevronDown className="h-3 w-3 text-muted-foreground" />
         </button>

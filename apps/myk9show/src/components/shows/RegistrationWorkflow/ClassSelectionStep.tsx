@@ -386,11 +386,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // opener is bounded in time, so "in flight" cannot be permanent (MYK9-581).
   const [cartOpen, setCartOpen] = useState<EnsureCartResult | null>(null);
   const [cartReopening, setCartReopening] = useState(false);
-  const cartOpenFailed = cartOpen?.kind === 'failed';
-  useEffect(() => {
-    onCartOpenFailedChange?.(cartOpenFailed);
-    return () => onCartOpenFailedChange?.(false);
-  }, [cartOpenFailed, onCartOpenFailedChange]);
   const openedKeyRef = useRef<string | null>(null);
   useEffect(() => {
     // One call, not load-then-create: the two-step opener raced itself and the
@@ -435,6 +430,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // wizard-created classes may only be in the replication layer. Local selection state is
   // sufficient — the cart is only needed for exhibitor self-service persistence.
   const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin;
+
+  // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
+  // tell the wizard to point at it; staff get no dead-end footer.
+  const cartOpenFailed = useCartFlow && cartOpen?.kind === 'failed';
+  useEffect(() => {
+    onCartOpenFailedChange?.(cartOpenFailed);
+    return () => onCartOpenFailedChange?.(false);
+  }, [cartOpenFailed, onCartOpenFailedChange]);
 
   // When returning to the form in a new session, the Supabase cart loads with
   // persisted items but classSelections (wizard-level state) starts empty.

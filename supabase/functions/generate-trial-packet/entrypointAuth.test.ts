@@ -40,14 +40,15 @@ let currentEnv: Record<string, string | undefined> = ENV;
 
 async function run(
   headers: Record<string, string>,
-  env: Record<string, string | undefined> = ENV
+  env: Record<string, string | undefined> = ENV,
+  rawBody: string = JSON.stringify({ showId: 'show-1' })
 ): Promise<Response> {
   currentEnv = env;
   const { processRequest } = await import('../_shared/http/handler.ts');
   const request = new Request('https://example.com/fn', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'https://myk9show.com', ...headers },
-    body: JSON.stringify({ showId: 'show-1' }),
+    body: rawBody,
   });
   return processRequest(request, registered.options as never, registered.fn as never, {
     getEnv: name => env[name],
@@ -84,6 +85,14 @@ describe('generate-trial-packet caller gate', () => {
       const response = await run({ Authorization: authorization });
       expect(response.status).toBe(401);
     }
+    expect(generateTrialPackets).not.toHaveBeenCalled();
+  });
+
+  it('checks the secret before it parses the body: malformed JSON without it is 401, not 400', async () => {
+    const response = await run({}, ENV, '{not json');
+    expect(response.status).toBe(401);
+    const wrong = await run({ Authorization: 'Bearer wrong' }, ENV, '{not json');
+    expect(wrong.status).toBe(401);
     expect(generateTrialPackets).not.toHaveBeenCalled();
   });
 

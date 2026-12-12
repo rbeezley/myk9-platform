@@ -20,14 +20,19 @@ vi.mock('https://esm.sh/@supabase/supabase-js@2', () => ({
 const TOKEN = 'a'.repeat(64);
 const SHOW_ID = 'show-1';
 
-type Recorded = { table: string; selects: string[]; filters: string[] };
+type Recorded = {
+  table: string;
+  selects: string[];
+  filters: Array<[string, unknown]>;
+  inFilters: Array<[string, unknown]>;
+};
 let recorded: Recorded[] = [];
 let tokenRow: Record<string, unknown> | null = null;
 
 function fakeClient() {
   return {
     from: (table: string) => {
-      const rec: Recorded = { table, selects: [], filters: [] };
+      const rec: Recorded = { table, selects: [], filters: [], inFilters: [] };
       recorded.push(rec);
       const result = () => {
         if (table === 'calendar_feed_tokens') return { data: tokenRow, error: null };
@@ -52,12 +57,15 @@ function fakeClient() {
           return chain;
         },
         update: () => chain,
-        eq: (column: string) => {
-          rec.filters.push(column);
+        eq: (column: string, value: unknown) => {
+          rec.filters.push([column, value]);
           return chain;
         },
         is: () => chain,
-        in: () => chain,
+        in: (column: string, values: unknown) => {
+          rec.inFilters.push([column, values]);
+          return chain;
+        },
         not: () => chain,
         maybeSingle: async () => result(),
         then: (resolve?: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve),
@@ -142,6 +150,18 @@ describe('calendar-feed token gate', () => {
         /fee|price|amount|paid|payment|refund|score|result|placement|qualif|email|phone|entry_status|note/i
       );
     }
+  });
+
+  it('scopes every read to the token holder: their token, their show, their account', async () => {
+    tokenRow = { id: 'tk1', user_id: 'u1', show_id: SHOW_ID, revoked_at: null };
+    await get(`?token=${TOKEN}`);
+    const filtersOf = (table: string) =>
+      recorded.filter(r => r.table === table).flatMap(r => r.filters);
+    expect(filtersOf('calendar_feed_tokens')).toContainEqual(['token', TOKEN]);
+    expect(filtersOf('shows')).toContainEqual(['id', SHOW_ID]);
+    expect(filtersOf('people')).toContainEqual(['auth_user_id', 'u1']);
+    const entries = recorded.find(r => r.table === 'entries');
+    expect(entries?.inFilters).toContainEqual(['class.trial_id', ['t1']]);
   });
 
   it('counts a GET as a fetch but not a HEAD', async () => {

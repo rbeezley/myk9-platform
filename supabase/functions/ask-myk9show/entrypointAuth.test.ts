@@ -57,11 +57,14 @@ beforeEach(() => {
 });
 
 const post = (headers: Record<string, string> = {}, body: unknown = { message: 'hello' }) =>
+  postRaw(headers, JSON.stringify(body));
+
+const postRaw = (headers: Record<string, string>, raw: string) =>
   handler!(
     new Request('https://example.com/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify(body),
+      body: raw,
     })
   );
 
@@ -84,6 +87,19 @@ describe('ask-myk9show caller gate', () => {
     expect(response.status).toBe(401);
     expect(createClient).not.toHaveBeenCalled();
     expect(reserveAskQQuery).not.toHaveBeenCalled();
+  });
+
+  it('checks the caller before it parses the body: malformed JSON from a stranger is 401, not 400', async () => {
+    const noHeader = await postRaw({}, '{not json');
+    expect(noHeader.status).toBe(401);
+
+    getUser.mockResolvedValue({ data: { user: null }, error: { message: 'bad jwt' } });
+    const badSession = await postRaw({ Authorization: 'Bearer nope' }, '{not json');
+    expect(badSession.status).toBe(401);
+
+    getUser.mockResolvedValue({ data: { user: { id: 'a', is_anonymous: true } }, error: null });
+    const anonymous = await postRaw({ Authorization: 'Bearer anon' }, '{not json');
+    expect(anonymous.status).toBe(403);
   });
 
   it('refuses a session that does not resolve to a user', async () => {

@@ -34,10 +34,16 @@ const ENV: Record<string, string> = {
 
 type Call = { table: string; filters: unknown[] };
 
-function makeSupabase(options: { user?: { id: string } | null; authError?: boolean } = {}) {
+function makeSupabase(
+  options: {
+    user?: { id: string } | null;
+    authError?: boolean;
+    acceptedToken?: string;
+  } = {}
+) {
   const calls: Call[] = [];
-  const getUser = vi.fn(async () => ({
-    data: { user: options.user ?? null },
+  const getUser = vi.fn(async (token?: string) => ({
+    data: { user: token === (options.acceptedToken ?? 'session') ? (options.user ?? null) : null },
     error: options.authError ? { message: 'bad jwt' } : null,
   }));
   const supabase = {
@@ -121,25 +127,27 @@ describe('send-push-notification caller gate', () => {
   });
 
   it('refuses a signed-in user pushing to someone else, and reads and sends nothing', async () => {
-    const { supabase, calls } = makeSupabase({ user: { id: 'u1' } });
+    const { supabase, calls, getUser } = makeSupabase({ user: { id: 'u1' } });
     const response = await run(
       supabase,
       { Authorization: 'Bearer session' },
       { user_id: 'u2', payload }
     );
     expect(response.status).toBe(403);
+    expect(getUser).toHaveBeenCalledWith('session');
     expect(calls).toHaveLength(0);
     expect(sendGuardedNotification).not.toHaveBeenCalled();
   });
 
   it('lets a signed-in user push to their own devices only', async () => {
-    const { supabase, calls } = makeSupabase({ user: { id: 'u1' } });
+    const { supabase, calls, getUser } = makeSupabase({ user: { id: 'u1' } });
     const response = await run(
       supabase,
       { Authorization: 'Bearer session' },
       { user_id: 'u1', payload }
     );
     expect(response.status).toBe(200);
+    expect(getUser).toHaveBeenCalledWith('session');
     expect(calls[0]).toMatchObject({ table: 'push_subscriptions' });
     expect(calls[0].filters).toContainEqual(['user_id', 'u1']);
     expect(sendGuardedNotification).toHaveBeenCalledTimes(1);
@@ -158,13 +166,17 @@ describe('send-push-notification caller gate', () => {
   });
 
   it('does not treat a near-miss of the service key as the service key', async () => {
-    const { supabase, calls, getUser } = makeSupabase({ user: { id: 'u1' } });
+    const { supabase, calls, getUser } = makeSupabase({
+      user: { id: 'u1' },
+      acceptedToken: `${SERVICE_KEY}x`,
+    });
     const response = await run(
       supabase,
       { Authorization: `Bearer ${SERVICE_KEY}x` },
       { user_id: 'u2', payload }
     );
     expect(response.status).toBe(403);
+    expect(getUser).toHaveBeenCalledWith(`${SERVICE_KEY}x`);
     expect(getUser).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(0);
   });

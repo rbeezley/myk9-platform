@@ -64,6 +64,14 @@ test('secretary Overview with a class focused has no horizontal scroll at 375px 
   ).toBeLessThanOrEqual(SMALL_PHONE.width);
   await expectNoHorizontalOverflow(page, 'secretary Overview');
 
+  // MYK9-2969: the header stack (back button and name, one facts line, one device row, text tabs)
+  // leaves the working content in the top third of the phone. It measured 390-430px before.
+  const tabStripBottom = await page
+    .getByRole('tablist')
+    .first()
+    .evaluate(el => el.getBoundingClientRect().bottom);
+  expect(tabStripBottom, 'the show tab strip ends by y=260 at 375px').toBeLessThanOrEqual(260);
+
   // Inside the page, every inline settings field stays within the header card (the walk's second
   // finding: values ran past the card's right edge once the column narrowed).
   const settings = page.getByTestId('focused-class-header');

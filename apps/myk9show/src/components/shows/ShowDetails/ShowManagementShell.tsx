@@ -1,11 +1,11 @@
 import React, { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
+import { EntryDataUnavailableNotice } from './EntryDataUnavailableNotice';
 import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
 import { ShowStatusLine } from './ShowStatusLine';
@@ -282,7 +282,12 @@ function AuthorizedShowManagementShell({
           {/* Folded with a class selected on a laptop (MYK9-1989): the Shows button and the nav
               rail's Home cover it, and the class's entries need the row's height. */}
           {!hideBreadcrumb && (
-            <PageHeader breadcrumbs={breadcrumbs} title={show.name || 'Show Details'} omitTitle />
+            <PageHeader
+              breadcrumbs={breadcrumbs}
+              title={show.name || 'Show Details'}
+              omitTitle
+              className="max-sm:hidden"
+            />
           )}
 
           <ShowHeader
@@ -293,6 +298,7 @@ function AuthorizedShowManagementShell({
             parent={showHeroParent(show, { viewer: heroViewer })}
             entryCount={detailsEntryCount}
             controls={headerControls}
+            backHref="/shows"
             status={
               <ShowStatusLine
                 show={show}
@@ -306,28 +312,10 @@ function AuthorizedShowManagementShell({
         </>
 
         {entryDataUnavailable && (
-          <div className="mt-4 rounded-md border border-dashed bg-muted/20 px-4 py-3 text-sm">
-            <div className="font-medium text-foreground">
-              {entryDataState === 'loading'
-                ? 'Entry counts are loading.'
-                : "Couldn't load entry counts."}
-            </div>
-            <p className="mt-1 text-muted-foreground">
-              Entry-derived counts and Show Map are paused so this page does not show a false
-              zero-entry state.
-            </p>
-            {entryDataState === 'error' && onRetryEntryData && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={onRetryEntryData}
-              >
-                Try again
-              </Button>
-            )}
-          </div>
+          <EntryDataUnavailableNotice
+            state={entryDataState === 'loading' ? 'loading' : 'error'}
+            onRetry={onRetryEntryData}
+          />
         )}
 
         {/* INTENT: ONE horizontal row on this page, and it is the tabs
@@ -340,7 +328,7 @@ function AuthorizedShowManagementShell({
             tabs={sectionTabs}
             value={activeTabId}
             onValueChange={goToTab}
-            className="mt-2 sm:mt-4"
+            className="mt-2 max-sm:!mt-0 sm:mt-4"
             stripClassName={SHOW_TAB_STRIP_CLASS}
             fit
           >

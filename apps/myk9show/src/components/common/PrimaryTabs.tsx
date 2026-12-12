@@ -44,6 +44,10 @@ interface PrimaryTabsProps {
   fit?: boolean;
 }
 
+/** Fit mode below `sm`: a count rides the tab's top corner so the label keeps its one line. */
+const FIT_CORNER_BADGE =
+  'max-sm:absolute max-sm:right-0.5 max-sm:top-0.5 max-sm:ml-0 max-sm:h-4 max-sm:min-w-0 max-sm:px-1 max-sm:text-[10px] max-sm:leading-none';
+
 export function PrimaryTabs({
   tabs,
   value,
@@ -100,7 +104,7 @@ export function PrimaryTabs({
                 className={cn(
                   'inline-flex min-h-[48px] items-center justify-center gap-1.5 text-xs font-medium',
                   fit
-                    ? 'min-w-0 flex-1 flex-wrap content-center gap-x-0 gap-y-0 px-0.5 py-1.5 lg:min-w-max lg:flex-none lg:flex-nowrap lg:gap-1.5 lg:px-4 lg:py-2 lg:text-sm'
+                    ? 'relative min-w-0 flex-1 max-sm:flex-auto flex-wrap content-center gap-x-0 gap-y-0 px-0.5 py-1.5 lg:min-w-max lg:flex-none lg:flex-nowrap lg:gap-1.5 lg:px-4 lg:py-2 lg:text-sm'
                     : 'min-w-[92px] flex-none px-2 py-2 sm:min-w-max sm:px-4 sm:text-sm',
                   'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
                   'aria-selected:text-primary aria-selected:border-primary',
@@ -109,9 +113,18 @@ export function PrimaryTabs({
                 )}
               >
                 {icon &&
-                  (React.isValidElement(icon)
-                    ? icon
-                    : React.createElement(icon as LucideIcon, { className: 'h-4 w-4' }))}
+                  (fit ? (
+                    // Phones (below `sm`): one line of text, no icon (MYK9-2969).
+                    <span className="inline-flex max-sm:hidden">
+                      {React.isValidElement(icon)
+                        ? icon
+                        : React.createElement(icon as LucideIcon, { className: 'h-4 w-4' })}
+                    </span>
+                  ) : React.isValidElement(icon) ? (
+                    icon
+                  ) : (
+                    React.createElement(icon as LucideIcon, { className: 'h-4 w-4' })
+                  ))}
                 {/* In fit mode below `lg` the label wraps onto its own line under the icon and
                     counts (`order-last w-full`); the DOM order, and so the accessible name, stays
                     label first. */}
@@ -130,13 +143,21 @@ export function PrimaryTabs({
                 {tab.count !== undefined && (
                   <Badge
                     variant="secondary"
-                    className="ml-1 px-1.5 py-0 text-xs min-w-[20px] justify-center"
+                    className={cn(
+                      'ml-1 px-1.5 py-0 text-xs min-w-[20px] justify-center',
+                      fit && FIT_CORNER_BADGE
+                    )}
                   >
                     {tab.count}
                   </Badge>
                 )}
                 {tab.badge != null && tab.badge > 0 && (
-                  <span className="ml-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1 text-xs font-bold text-white">
+                  <span
+                    className={cn(
+                      'ml-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1 text-xs font-bold text-white',
+                      fit && FIT_CORNER_BADGE
+                    )}
+                  >
                     {tab.badge}
                   </span>
                 )}

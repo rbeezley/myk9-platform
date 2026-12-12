@@ -63,7 +63,7 @@ function entry(
   dogId: string,
   dogName: string,
   tomorrow: CheckInStatus,
-  extraClassIds: string[] = []
+  extraClasses: [string, CheckInStatus][] = []
 ): EntryManagementEntry {
   const cls = (id: string, classId: string, name: string, checkInStatus: CheckInStatus) => ({
     id,
@@ -89,7 +89,9 @@ function entry(
     classes: [
       cls(`entry-${dogId}`, 'class-1', 'Container Novice A', 'no-status'),
       cls(`entry-${dogId}-2`, 'class-2', 'Interior Novice A', tomorrow),
-      ...extraClassIds.map(id => cls(`entry-${dogId}-${id}`, id, 'Exterior Novice A', 'no-status')),
+      ...extraClasses.map(([id, status]) =>
+        cls(`entry-${dogId}-${id}`, id, 'Exterior Novice A', status)
+      ),
     ],
     totalFee: 50,
     paidAmount: 50,
@@ -126,17 +128,20 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-dog-1', 'checked-in');
   });
 
-  it('does not tag a class with no trial date as Today', () => {
-    render(
-      <CheckInDesk
-        {...props}
-        currentDate={NOW}
-        entries={[entry('dog-1', 'Poppy', 'no-status', ['class-3'])]}
-      />
-    );
-    const card = screen.getByRole('article', { name: 'Poppy' });
-    expect(within(card).getAllByText('Today')).toHaveLength(1);
-  });
+  it.each<CheckInStatus>(['no-status', 'checked-in', 'at-gate', 'in-ring', 'pulled'])(
+    'does not tag a %s class with no trial date as Today',
+    status => {
+      render(
+        <CheckInDesk
+          {...props}
+          currentDate={NOW}
+          entries={[entry('dog-1', 'Poppy', 'no-status', [['class-3', status]])]}
+        />
+      );
+      const card = screen.getByRole('article', { name: 'Poppy' });
+      expect(within(card).getAllByText('Today')).toHaveLength(1);
+    }
+  );
 
   it('says today on Check in all when the exhibitor has other days', () => {
     render(

@@ -11,7 +11,6 @@ import { deskPutBackReason, flaggedPullLabel, isFlaggedPull } from './deskStatus
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
   DESK_CHECK_IN_STATUSES,
-  DATE_UNAVAILABLE_REASON,
   DESK_STATUS_LABELS,
   type PeopleRosterClassRow,
 } from './peopleRoster';
@@ -117,7 +116,7 @@ export function CheckInDeskDogCard({
               className="flex flex-wrap items-center justify-between gap-x-2 border-t pt-1 text-sm first:border-t-0 first:pt-0"
             >
               <span className="min-w-0 flex-1 basis-48 text-muted-foreground">
-                {multiDay && !row.dayLabel && row.ineligibleReason !== DATE_UNAVAILABLE_REASON && (
+                {multiDay && row.isToday && (
                   <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
                     Today
                   </span>

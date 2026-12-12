@@ -64,6 +64,8 @@ export interface PeopleRosterClassRow {
   deskStatusEditable: boolean;
   /** The trial's day ("Sun Dec 7") when not today (MYK9-1765); null on today or with no date. */
   dayLabel: string | null;
+  /** The trial is confirmed to be today: it has a date and a clock says it is today (MYK9-2960). */
+  isToday: boolean;
   /** Why a locked row is locked, when its badge does not already say. */
   lockedReason: string | null;
   /** A real Pull the desk may put back, on any day (MYK9-2038): unscored, no refund issued or decided. */
@@ -228,7 +230,7 @@ function classInfoMap(classes: readonly PeopleRosterClassInfo[] = []) {
 }
 
 const NOT_TODAY_REASON = 'Not today';
-export const DATE_UNAVAILABLE_REASON = 'Date unavailable';
+const DATE_UNAVAILABLE_REASON = 'Date unavailable';
 
 function checkInEligibility(
   entry: EntryManagementEntry,
@@ -349,6 +351,10 @@ function buildClassRows(
         ? statusPresentation(entry, cls, true, null)
         : statusPresentation(entry, cls, eligibility.eligible, eligibility.reason);
       const dayLabel = deskDayLabel(info, currentDate);
+      const isToday =
+        !!currentDate &&
+        !!info?.trialDate &&
+        isTrialDateToday(info.trialDate, info.timezone, currentDate);
       const unpull = deskUnpullState(entry, cls);
       return {
         id: `${entry.id}:${classId}`,
@@ -366,6 +372,7 @@ function buildClassRows(
         ineligibleReason: eligibility.reason,
         deskStatusEditable,
         dayLabel,
+        isToday,
         lockedReason: deskLockedReason(entry, current, deskStatusEditable),
         deskCanUnpull: unpull.canUnpull,
         putBackReason: unpull.blockedReason,

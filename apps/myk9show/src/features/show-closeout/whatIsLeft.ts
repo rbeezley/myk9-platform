@@ -264,7 +264,19 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
   const needsInitials = byPhase('needs-initials');
-  const posted = toPrint.length + needsInitials.length + byPhase('done').length;
+  // MYK9-2961: "nothing posted yet" holds only when every class is still before release, or has no
+  // results at all. A corrected class (`needs-checking`, `needs-coin-flip`) or an unreadable
+  // release (`release-unknown`) may already be posted, so it never counts as "nothing posted".
+  const NOT_POSTED_PHASES: readonly ResultsClassPhase[] = [
+    'not-started',
+    'in-ring',
+    'ready-to-release',
+    'cancelled',
+    'no-dogs',
+  ];
+  const nothingPostedYet = phased.every(cls =>
+    NOT_POSTED_PHASES.includes(cls.phase as ResultsClassPhase)
+  );
   const phaseCounts = Object.fromEntries(
     PHASES.map(phase => [phase, byPhase(phase).length])
   ) as Record<ResultsClassPhase, number>;
@@ -337,7 +349,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
     // MYK9-2961: no class has posted yet, so there is nothing to print and nothing printed.
-    ...(toPrint.length === 0 && posted === 0 ? { nothingPosted: true as const } : {}),
+    ...(toPrint.length === 0 && nothingPostedYet ? { nothingPosted: true as const } : {}),
     ...(toPrint.length > 0
       ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
       : {}),

@@ -209,6 +209,15 @@ describe('ResultsFinishRow', () => {
     expect(list.getByRole('link', { name: /to post/ })).toHaveAttribute('href');
   });
 
+  it.each(['needs-checking', 'needs-coin-flip', 'release-unknown'] as const)(
+    'never says nothing is posted when a class is %s (corrected or unreadable release)',
+    phase => {
+      const list = renderList([row('a', phase)], [trialFor('AKC')]);
+
+      expect(list.queryByText('No posted results to print yet')).not.toBeInTheDocument();
+    }
+  );
+
   it('keeps the print tick once a class is posted and nothing waits to print', () => {
     const list = renderList([row('a', 'done'), row('b', 'ready-to-release')], [trialFor('AKC')]);
 

@@ -32,3 +32,13 @@ declare module 'https://deno.land/std@0.168.0/http/server.ts' {
 declare module 'npm:jspdf@4.2.1' {
   export { jsPDF } from 'jspdf';
 }
+
+// send-push-notification/index.ts is imported by its entrypoint test (MYK9-2954);
+// it uses only these two web-push members.
+declare module 'npm:web-push@3.6.7' {
+  const webpush: {
+    setVapidDetails(subject: string, publicKey: string, privateKey: string): void;
+    sendNotification(subscription: unknown, payload?: string, options?: unknown): Promise<unknown>;
+  };
+  export default webpush;
+}

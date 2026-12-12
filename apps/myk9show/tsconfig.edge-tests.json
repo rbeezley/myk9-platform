@@ -61,6 +61,8 @@
     "../../supabase/functions/page-operator/*.test.ts",
     "../../supabase/functions/_shared/showEveNudge.test.ts",
     "../../supabase/functions/calendar-feed/*.test.ts",
+    "../../supabase/functions/send-push-notification/entrypointAuth.test.ts",
+    "../../supabase/functions/ask-myk9show/entrypointAuth.test.ts",
     "../../supabase/functions/deliver-trial-packet/*.test.ts",
     "../../supabase/functions/send-judge-record/*.test.ts",
     "../../supabase/functions/_shared/trialPacket/*.test.ts",

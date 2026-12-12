@@ -86,7 +86,7 @@ describe('wizard sticky chrome vs focus (MYK9-764)', () => {
   });
 
   it('does not move the page for a control whose bottom edge overflows the fold by a sub-pixel', () => {
-    // Measured at 390x600: mount focus lands on "Select a past show to clone",
+    // Measured at 390x600: mount focus lands on "Select an existing show to clone",
     // whose bottom sits at 600.5. Revealing that half pixel scrolled the page
     // by 1px (MYK9-764, the flaking "stays pinned at 390" regression test).
     const { input, focus, scrollIntoView } = mountInput({

@@ -73,8 +73,10 @@ function CloneUi() {
 async function pickSourceShow() {
   const user = userEvent.setup();
   const rendered = render(<CloneUi />);
-  await user.click(screen.getByRole('button', { name: /select a past show to clone/i }));
+  await user.click(screen.getByRole('button', { name: /select an existing show to clone/i }));
   await user.click(screen.getByText('Heartland Spring Trial'));
+  // These tests seed a typed draft, so the clone waits for her to confirm the replacement.
+  await user.click(await screen.findByRole('button', { name: 'Replace with clone' }));
   return { ...rendered, user };
 }
 
@@ -158,7 +160,7 @@ describe('CloneStatusBanner', () => {
     expect(cloneStatus()).toBe('idle');
     expect(draftName()).toBe('Existing draft');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /select a past show to clone/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /select an existing show to clone/i })).toBeVisible();
   });
 
   it('on failure with the source no longer listed, still offers Choose another show', async () => {

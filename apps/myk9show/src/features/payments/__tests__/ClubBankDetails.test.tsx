@@ -112,6 +112,22 @@ describe('ClubBankDetails (MYK9-1984)', () => {
     expect(screen.getByRole('button', { name: 'Change bank account' })).toBeInTheDocument();
   });
 
+  it('back from Stripe (page restored from cache) offers the button again and rereads the bank', async () => {
+    answer({ data: { destination: null, sign_in_email: null }, error: null });
+    render(<ClubBankDetails clubId="club-1" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Change bank account' }));
+    expect(await screen.findByRole('button', { name: 'Opening Stripe' })).toBeDisabled();
+    const detailsCalls = () =>
+      invoke.mock.calls.filter(([, o]) => (o?.body as { action?: string }).action === 'details')
+        .length;
+    const before = detailsCalls();
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+
+    expect(await screen.findByRole('button', { name: 'Change bank account' })).toBeEnabled();
+    await waitFor(() => expect(detailsCalls()).toBeGreaterThan(before));
+  });
+
   it('never shows raw Stripe text', () => {
     expect(mapClubBankError('No such account: acct_123')).toBe(
       "We couldn't reach Stripe just now. Please try again in a moment."

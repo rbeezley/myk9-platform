@@ -283,12 +283,12 @@ failures are on our side, such as recent card payments that have not finished cl
 then reads "We couldn't send this. We're on it, and you don't need to do anything." If Stripe
 cannot pay into your club's bank account, the show reads "Your bank account needs attention. See
 Bank account above." Check the **Bank account** card at the top of the Payments tab, and correct
-the account with **Change bank account**. That payout keeps failing until the account is
-fixed. If you have not been paid within five business days of your show's last day, the show says
+the account with **Change bank account** (or sign in at **express.stripe.com**). That payout
+keeps failing until the account is fixed. If you have not been paid within five business days of your show's last day, the show says
 so, and we email your club.
 
 **Can we change our bank account later?**
-Yes. Once payouts are enabled, the Bank account box shows the bank's name, the last four digits
+Yes. Once set-up is finished, the Bank account box shows the bank's name, the last four digits
 of the account, and the email Stripe uses to sign the club in. myK9Show never sees or keeps the
 full numbers. To change it:
 
@@ -298,22 +298,24 @@ full numbers. To change it:
 3. Open payout settings, add the new account and make it the default. The next deposit goes
    there.
 
-Any of the club's admins can start this, but Stripe's code goes to the person who connected the
-bank. If that is someone else, ask them for the code, or follow the handover steps below.
+Stripe's code goes to the person who connected the bank, so that person makes the change,
+signed in to myK9Show as themselves. Never pass a Stripe code to anyone else. If that person can
+no longer do it, follow the handover steps below.
 
 **What happens when we get a new treasurer?**
 The account belongs to the club, not to the person, but Stripe signs the club in with the
 departing treasurer's phone and email. Change them before the handover if you can:
 
 1. The new treasurer must be one of the club's admins in myK9Show.
-2. With the departing treasurer, choose **Change bank account** and sign in to Stripe with their
-   code. In Stripe's account settings, change the phone number and email to the new
-   treasurer's. Stripe may also ask who the new responsible person is.
-3. If the departing treasurer is gone, choose **Change bank account** anyway, then choose
-   "I no longer have access to this phone number" on Stripe's sign-in page. Stripe sends a code
-   to the email shown in the Bank account box instead. If no one can read that email either,
-   email us at the address below with the club's name and the new treasurer's name, and we will
-   work it out with Stripe.
+2. The departing treasurer, signed in to myK9Show as themselves, chooses
+   **Change bank account**, enters Stripe's code, and in Stripe's account settings changes the
+   phone number and email to the new treasurer's. Stripe may also ask who the new responsible
+   person is.
+3. If the departing treasurer is gone, the new treasurer chooses **Change bank account**, then
+   "I no longer have access to this phone number" on Stripe's sign-in page. This is Stripe's own
+   recovery: it sends a code to the email shown in the Bank account box. If no one at the club
+   can read that email, email us at the address below with the club's name and the new
+   treasurer's name, and we will work it out with Stripe.
 
 **Is my personal information safe?**
 You enter it on Stripe's pages, not ours. myK9Show never receives your date of birth, home address

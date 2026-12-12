@@ -8,6 +8,7 @@ const bank = (fields: Record<string, unknown>) => ({
   routing_number: '110000000',
   fingerprint: 'fp_secret',
   default_for_currency: true,
+  currency: 'usd',
   ...fields,
 });
 
@@ -36,9 +37,37 @@ describe('summarizeClubBank (MYK9-1984)', () => {
     expect(summary.destination).toEqual({ kind: 'bank', name: 'SECOND BANK', last4: '2222' });
   });
 
+  it('reads only the USD payout account, never another currency’s default', () => {
+    const summary = summarizeClubBank({
+      external_accounts: {
+        data: [
+          bank({ last4: '3333', bank_name: 'CAD BANK', currency: 'cad' }),
+          bank({ last4: '4444', bank_name: 'USD BANK', currency: 'usd' }),
+        ],
+      },
+    });
+    expect(summary.destination).toEqual({ kind: 'bank', name: 'USD BANK', last4: '4444' });
+    // Two USD accounts with no default, or none in USD: nothing rather than a guess.
+    expect(
+      summarizeClubBank({
+        external_accounts: {
+          data: [
+            bank({ last4: '1111', default_for_currency: false }),
+            bank({ last4: '2222', default_for_currency: false }),
+          ],
+        },
+      }).destination
+    ).toBeNull();
+    expect(
+      summarizeClubBank({ external_accounts: { data: [bank({ currency: 'cad' })] } }).destination
+    ).toBeNull();
+  });
+
   it('reads a debit card by its brand', () => {
     const summary = summarizeClubBank({
-      external_accounts: { data: [{ object: 'card', brand: 'Visa', last4: '4242' }] },
+      external_accounts: {
+        data: [{ object: 'card', brand: 'Visa', last4: '4242', currency: 'usd' }],
+      },
     });
     expect(summary.destination).toEqual({ kind: 'card', name: 'Visa', last4: '4242' });
   });

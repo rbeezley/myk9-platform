@@ -25,6 +25,7 @@ interface ExternalAccountLike {
   brand?: unknown;
   last4?: unknown;
   default_for_currency?: unknown;
+  currency?: unknown;
 }
 
 interface AccountLike {
@@ -48,16 +49,25 @@ function toDestination(external: ExternalAccountLike): PayoutDestination | null 
   return null;
 }
 
+/** Payouts to clubs are in US dollars (cron-process-payouts transfers `usd`). */
+export const PAYOUT_CURRENCY = 'usd';
+
 /**
- * The account Stripe pays the club's money into: the default for its currency when Stripe
- * marks one, otherwise the first it lists. A club normally has exactly one.
+ * The account Stripe pays the club's dollars into: Stripe keeps one default per currency, so
+ * the USD default, else the only USD account. Anything else would name the wrong bank, so a
+ * club with no clear USD account reads no destination. A club normally has exactly one.
  */
 export function summarizeClubBank(account: AccountLike): BankSummary {
   const raw = account.external_accounts?.data;
   const externals = (Array.isArray(raw) ? raw : []).filter(
     (entry): entry is ExternalAccountLike => typeof entry === 'object' && entry !== null
   );
-  const chosen = externals.find(entry => entry.default_for_currency === true) ?? externals[0];
+  const usd = externals.filter(
+    entry => typeof entry.currency === 'string' && entry.currency.toLowerCase() === PAYOUT_CURRENCY
+  );
+  const chosen =
+    usd.find(entry => entry.default_for_currency === true) ??
+    (usd.length === 1 ? usd[0] : undefined);
   return {
     destination: chosen ? toDestination(chosen) : null,
     signInEmail: text(account.email),

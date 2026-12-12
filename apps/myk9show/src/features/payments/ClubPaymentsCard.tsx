@@ -201,7 +201,11 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
 
           {accountQuery.isSuccess && (
             <>
-              {enabled && !awaitingStripeConfirmation && <ClubBankDetails clubId={clubId} />}
+              {/* MYK9-1984: whenever set-up is finished, payouts on or off. When Stripe turns
+                  payouts off over a failed deposit, changing the bank is the fix. */}
+              {account?.onboarding_complete && !awaitingStripeConfirmation && (
+                <ClubBankDetails clubId={clubId} />
+              )}
 
               {inReview && !awaitingStripeConfirmation && (
                 <div className="space-y-3">

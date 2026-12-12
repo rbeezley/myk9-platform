@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,7 +17,7 @@ function destinationLine(destination: ClubPayoutDestination): string {
 }
 
 /**
- * The club's bank once payouts are on (MYK9-1984, owner decision 2026-11-14 "show it, and link
+ * The club's bank once set-up is finished (MYK9-1984, owner decision 2026-11-14 "show it, and link
  * to Stripe to change it"). Shown to this club's admins only; a site admin who is not the
  * club's admin reads the status card instead (MYK9-2542).
  *
@@ -30,6 +30,19 @@ export function ClubBankDetails({ clubId }: ClubBankDetailsProps) {
   const [changeError, setChangeError] = useState<string | null>(null);
   const [isOpening, setIsOpening] = useState(false);
   const inFlightRef = useRef(false);
+
+  // Back from Stripe can restore this page from the back-forward cache mid-"Opening": offer the
+  // button again, and read the bank afresh in case it was just changed.
+  const { refetch } = details;
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setIsOpening(false);
+      void refetch();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [refetch]);
 
   const handleChange = async () => {
     if (inFlightRef.current) return;

@@ -86,6 +86,31 @@ describe('scrubDeep', () => {
     expect(out).toMatchObject({ status: 404, method: 'GET', errorId: 'error-1', requestUrl: '/x' });
   });
 
+  it('drops referrer fields at any depth, inside arrays too (MYK9-2949)', () => {
+    expect(
+      scrubDeep({
+        referrer: 'https://mail.test/o',
+        a: [{ referer: 'x', ok: 1 }],
+        b: { Referrer: 'y' },
+      })
+    ).toEqual({ a: [{ ok: 1 }], b: {} });
+  });
+
+  it('scrubs a bare path with a query under any key, keeps plain text (MYK9-2949)', () => {
+    const out = scrubDeep({
+      target: '/auth/callback?token_hash=SECRET&type=recovery',
+      redirectTo: '/reset-password#access_token=SECRET',
+      page: 'home',
+      title: 'Ready to check in?',
+    });
+    expect(out).toEqual({
+      target: '/auth/callback',
+      redirectTo: '/reset-password',
+      page: 'home',
+      title: 'Ready to check in?',
+    });
+  });
+
   it('survives cycles', () => {
     const a: Record<string, unknown> = { url: '/p?x=SECRET' };
     a.self = a;

@@ -173,7 +173,10 @@ function itemFor(
           state: 'info',
           opensClassList: false,
           href: null,
-          label: 'No posted results waiting to print',
+          // An unreadable release is not an empty print queue: say so rather than "none waiting".
+          label: line.releaseUnknown
+            ? 'Print status not known yet'
+            : 'No posted results waiting to print',
         };
       }
       return {

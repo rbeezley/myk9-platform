@@ -212,6 +212,20 @@ describe('ResultsFinishRow', () => {
     }
   });
 
+  it('an unreadable release is not an empty print queue, alone or beside finished classes', () => {
+    for (const rows of [
+      [row('a', 'release-unknown', { releasedAt: undefined })],
+      [row('a', 'done'), row('b', 'release-unknown', { releasedAt: undefined })],
+    ]) {
+      const list = renderList(rows, [trialFor('AKC')]);
+
+      expect(list.getByText('Print status not known yet')).toBeInTheDocument();
+      expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
+      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
   it('lists posted classes awaiting print as work, not a tick', () => {
     const list = renderList([row('a', 'released')], [trialFor('AKC')]);
 

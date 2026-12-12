@@ -1,6 +1,6 @@
 import type { ShowDeskPendingSignal, ShowDeskPendingSignalId } from '../showDeskPendingSignals';
 import type { ShowMapActionId } from '../showMapActions';
-import type { CockpitAttentionKind } from './secretaryCockpitTypes';
+import type { CockpitAttentionKind, SecretaryCockpitAttention } from './secretaryCockpitTypes';
 
 /**
  * What every Needs attention item is, in one place (MYK9-2968). The folded strip names blockers
@@ -50,4 +50,21 @@ export function signalAttentionKind(signal: ShowDeskPendingSignal): CockpitAtten
 /** What a folded Needs attention strip still names: blockers, so what stops the show is never hidden. */
 export function namedWhenFolded(item: { kind: CockpitAttentionKind }): boolean {
   return item.kind === 'blocker';
+}
+
+const ATTENTION_LIMIT = 3;
+
+/**
+ * What the open strip shows: every blocker (a folded strip names them all, so opening it never
+ * shows fewer, MYK9-2968), then the next items up to the limit; the rest wait behind View more.
+ */
+export function openAttention(all: readonly SecretaryCockpitAttention[]) {
+  let room = Math.max(0, ATTENTION_LIMIT - all.filter(namedWhenFolded).length);
+  const items = all.filter(item => {
+    if (namedWhenFolded(item)) return true;
+    if (room === 0) return false;
+    room -= 1;
+    return true;
+  });
+  return { items, all, overflowCount: all.length - items.length };
 }

@@ -43,7 +43,8 @@ const snapshot: SecretaryCockpitSnapshot = {
       entryRows: [],
       attention: Array.from({ length: 5 }, (_, index) => ({
         id: `issue-${index + 1}`,
-        kind: 'blocker' as const,
+        // One blocker and four routine items: the open strip shows every blocker, then fills to three.
+        kind: index === 0 ? ('blocker' as const) : ('administrative' as const),
         label: `Issue ${index + 1}`,
         reason: `Resolve issue ${index + 1}`,
         destination: { kind: 'href' as const, href: `/issues/${index + 1}` },

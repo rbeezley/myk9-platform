@@ -35,10 +35,10 @@ import {
   operationalMinutes,
 } from './cockpitClock';
 import { buildScheduleCardStatus } from './scheduleCardStatus';
+import { openAttention } from './attentionKinds';
 import { orderCockpitTrials } from './trialStanding';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
-const ATTENTION_LIMIT = 3;
 const PREPARATION_WINDOW_MINUTES = 30;
 const PRE_CLASS_PAPERWORK = new Set(['check-in-sheet', 'scoresheet', 'armband-labels']);
 
@@ -457,11 +457,7 @@ export function buildSecretaryCockpitModel(
       available,
       isToday: days.length === 1 && days[0] === dateKeyInTimeZone(snapshot.now, snapshot.timeZone),
     },
-    attention: {
-      items: allAttention.slice(0, ATTENTION_LIMIT),
-      all: allAttention,
-      overflowCount: Math.max(0, allAttention.length - ATTENTION_LIMIT),
-    },
+    attention: openAttention(allAttention),
     // Every Class scheduled today, unfiltered; `trialGroups` is a filtered slice of these rows and
     // the Filter menu's counts run them through the same predicate (MYK9-812, MYK9-1785).
     daySchedule: dayClasses.map(cls =>

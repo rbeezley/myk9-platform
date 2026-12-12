@@ -294,7 +294,7 @@ export function ClassEntriesTable({
                   {(entry.breed || entry.handler) && (
                     // One short line that gives way first, so the Result column keeps its room.
                     <div
-                      className="min-w-0 max-w-[11rem] truncate text-xs leading-4 text-muted-foreground [@container(max-width:41.99rem)]:max-w-none"
+                      className="min-w-0 max-w-[11rem] truncate text-xs leading-4 text-muted-foreground [@container(width<42rem)]:max-w-none"
                       title={[entry.breed, entry.handler].filter(Boolean).join(' · ')}
                     >
                       {[entry.breed, entry.handler].filter(Boolean).join(' · ')}

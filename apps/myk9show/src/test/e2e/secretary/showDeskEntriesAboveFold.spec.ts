@@ -294,54 +294,79 @@ for (const viewport of [
   });
 }
 
-// MYK9-2980: on a phone each row is two lines, so the entries table never scrolls sideways and a
-// row's check-in, run status and menu are reachable without swiping.
+// MYK9-2980: on a phone each row is a few short stacked lines, so the entries table never scrolls
+// sideways and a row's check-in, run status, result and menu are reachable without swiping. The
+// widths run from a small phone to a wide one, below the 42rem section width where the laptop
+// table takes over.
+async function expectPhoneRowsFit(page: Page, viewport: { width: number }) {
+  // The table's own scroll wrapper (the section around it carries the same name).
+  const area = page.getByTestId('class-entries-table').locator('xpath=..');
+  await expect(area).toBeVisible();
+  const width = await area.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+
+  // What is drawn stays in its own cell: the check-in, run status and result contents never run
+  // past their cell's edge, so none can sit under its neighbor or the row menu.
+  const overflows = await page.getByTestId('class-entry-row').evaluateAll(rows =>
+    rows.flatMap((row, index) => {
+      const cells = [...row.querySelectorAll('td')].slice(-4);
+      if (cells.length < 4) return [`row ${index}: cells missing`];
+      return cells.slice(0, 3).flatMap((cell, at) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const drawn = range.getBoundingClientRect();
+        const box = cell.getBoundingClientRect();
+        if (drawn.width === 0) return [];
+        return drawn.right > box.right + 0.5 || drawn.left < box.left - 0.5
+          ? [`row ${index}: ${['check-in', 'run status', 'result'][at]} runs outside its cell`]
+          : [];
+      });
+    })
+  );
+  expect(overflows).toEqual([]);
+
+  // The first row's parts all sit inside the screen, with no sideways swipe.
+  const row = page.getByTestId('class-entry-row').first();
+  await row.scrollIntoViewIfNeeded();
+  const parts = [
+    row.getByRole('button', { name: /^Change check-in for|^Check-in for/ }),
+    row.getByRole('button', { name: /^Actions for/ }),
+  ];
+  for (const part of parts) {
+    const box = await part.boundingBox();
+    expect(box, 'the part has a box').not.toBeNull();
+    expect((box?.x ?? -1) >= 0).toBe(true);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+  }
+}
+
 for (const viewport of [
   { width: 375, height: 812 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 560, height: 900 },
 ]) {
   test(`${viewport.width}x${viewport.height}: the entries table does not scroll sideways (MYK9-2980)`, async ({
     page,
   }) => {
     await openClass(page, viewport);
-    // The table's own scroll wrapper (the section around it carries the same name).
-    const area = page.getByTestId('class-entries-table').locator('xpath=..');
-    await expect(area).toBeVisible();
-    const width = await area.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(width.scroll).toBeLessThanOrEqual(width.client);
+    await expectPhoneRowsFit(page, viewport);
+  });
+}
 
-    // What is drawn stays in its own cell: the check-in, run status and result contents never
-    // run past their cell's edge, so none can sit under its neighbor or the row menu.
-    const overflows = await page.getByTestId('class-entry-row').evaluateAll(rows =>
-      rows.flatMap((row, index) => {
-        const cells = [...row.querySelectorAll('td')].slice(-4);
-        if (cells.length < 4) return [`row ${index}: cells missing`];
-        return cells.slice(0, 3).flatMap((cell, at) => {
-          const range = document.createRange();
-          range.selectNodeContents(cell);
-          const drawn = range.getBoundingClientRect();
-          const box = cell.getBoundingClientRect();
-          if (drawn.width === 0) return [];
-          return drawn.right > box.right + 0.5 || drawn.left < box.left - 0.5
-            ? [`row ${index}: ${['check-in', 'run status', 'result'][at]} runs outside its cell`]
-            : [];
-        });
-      })
-    );
-    expect(overflows).toEqual([]);
-
-    // The first row's parts all sit inside the screen, with no sideways swipe.
-    const row = page.getByTestId('class-entry-row').first();
-    await row.scrollIntoViewIfNeeded();
-    const parts = [
-      row.getByRole('button', { name: /^Change check-in for|^Check-in for/ }),
-      row.getByRole('button', { name: /^Actions for/ }),
-    ];
-    for (const part of parts) {
-      const box = await part.boundingBox();
-      expect(box, 'the part has a box').not.toBeNull();
-      expect((box?.x ?? -1) >= 0).toBe(true);
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
-    }
+// A finished class: its rows carry a result (time, faults, placement), the widest cell.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 560, height: 900 },
+]) {
+  test(`${viewport.width}x${viewport.height}: a scored class's rows fit too (MYK9-2980)`, async ({
+    page,
+  }) => {
+    await openClass(page, viewport, SCORED_CLASS_ID, SCORED_CLASS_NAME);
+    const entries = page.getByTestId('finished-class-entries');
+    await entries.getByText('Entries and run order').click();
+    await expect(entries).toHaveAttribute('open', '');
+    await expect(page.getByTestId('class-entry-result').first()).toBeVisible();
+    await expectPhoneRowsFit(page, viewport);
   });
 }

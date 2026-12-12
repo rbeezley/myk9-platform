@@ -264,10 +264,9 @@ const ShowDetailsPage: React.FC = () => {
 
   // The Results badge counts what the Results tab renders: result groups from
   // view_public_entry_results, which withholds unreleased placements (MYK9-419).
-  // Only the two tabbed surfaces have a Results tab — a 'public' landing or a
-  // still-'pending' visitor (who may yet land on it) pays nothing; the Results
-  // tab itself reuses the same query key.
-  const hasResultsTab = audience === 'exhibitor' || audience === 'management';
+  // Only the exhibitor has a Results badge (MYK9-2961: the manager's Finish tab carries none, so
+  // a manager opening the show pays no read for it); the Results tab itself reuses the same key.
+  const hasResultsTab = audience === 'exhibitor';
   const showResultsQuery = useShowResults(hasResultsTab && id && isValidUUID(id) ? id : undefined);
   const resultsCount = resolveResultsTabCount(showResultsQuery);
 
@@ -485,9 +484,8 @@ const ShowDetailsPage: React.FC = () => {
       buildShowManagementTabDefs({
         catalogEntryCount,
         managerEntryDataUnavailable,
-        resultsCount,
       }),
-    [catalogEntryCount, managerEntryDataUnavailable, resultsCount]
+    [catalogEntryCount, managerEntryDataUnavailable]
   );
 
   // Loading state

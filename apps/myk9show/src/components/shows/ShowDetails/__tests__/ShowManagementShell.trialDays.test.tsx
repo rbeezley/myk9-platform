@@ -134,7 +134,6 @@ function props(): ShowManagementShellProps {
     sectionTabs: buildShowManagementTabDefs({
       catalogEntryCount: 0,
       managerEntryDataUnavailable: false,
-      resultsCount: 0,
     }),
   };
 }

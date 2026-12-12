@@ -127,7 +127,6 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
       buildShowManagementTabDefs({
         catalogEntryCount: 517,
         managerEntryDataUnavailable: false,
-        resultsCount: 2,
       }).map(tab => tab.label)
     ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });
@@ -137,16 +136,23 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
       buildShowManagementTabDefs({
         catalogEntryCount: 0,
         managerEntryDataUnavailable: false,
-        resultsCount: undefined,
       }).map(tab => tab.id)
     ).toEqual(MANAGER_SHOW_TABS.map(tab => tab.id));
+  });
+
+  it('gives Finish no count: released groups read as no work left before any class posts (MYK9-2961)', () => {
+    const finish = buildShowManagementTabDefs({
+      catalogEntryCount: 5,
+      managerEntryDataUnavailable: false,
+    }).find(tab => tab.id === 'results');
+    expect(finish?.label).toBe('Finish');
+    expect(finish?.count).toBeUndefined();
   });
 
   it('badges Entries with the show entry count the page already read', () => {
     const entries = buildShowManagementTabDefs({
       catalogEntryCount: 517,
       managerEntryDataUnavailable: false,
-      resultsCount: undefined,
     }).find(tab => tab.id === 'entries');
     expect(entries?.count).toBe(517);
   });
@@ -155,7 +161,6 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
     const entries = buildShowManagementTabDefs({
       catalogEntryCount: 0,
       managerEntryDataUnavailable: true,
-      resultsCount: undefined,
     }).find(tab => tab.id === 'entries');
     expect(entries?.count).toBeUndefined();
   });
@@ -164,7 +169,6 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
     const setup = buildShowManagementTabDefs({
       catalogEntryCount: 5,
       managerEntryDataUnavailable: false,
-      resultsCount: 2,
     }).find(tab => tab.id === 'setup');
     expect(setup?.count).toBeUndefined();
   });

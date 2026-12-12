@@ -46,7 +46,6 @@ describe('SHOW_TABS audience', () => {
       buildShowManagementTabDefs({
         catalogEntryCount: 1,
         managerEntryDataUnavailable: false,
-        resultsCount: 1,
       }).map(tab => tab.label)
     ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
   });

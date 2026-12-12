@@ -160,8 +160,17 @@ describe('agy-review.sh', () => {
     };
     expect(settings.permissions.allow).toContain('command(grep)');
     expect(settings.permissions.allow.sort()).toEqual(
-      ['grep', 'ls', 'cat', 'head', 'tail', 'wc'].map(c => `command(${c})`).sort()
+      ['grep', 'ls', 'cat', 'head', 'tail', 'wc', 'git diff', 'git show', 'git log', 'git status']
+        .map(c => `command(${c})`)
+        .sort()
     );
+    expect(settings.permissions.allow).not.toContain('command(git)');
+    // git's --output flag writes files; deny beats allow.
+    const deny = (settings as { permissions: { deny?: string[] } }).permissions.deny ?? [];
+    for (const sub of ['diff', 'show', 'log'])
+      expect(deny).toContain(`command(git ${sub} --output)`);
+    expect(deny.some(d => d.includes('--output.*'))).toBe(true);
+    expect(args[args.indexOf('--log-file') + 1]).toMatch(/\.cli\.log$/);
     expect(settings.permissions.allow).not.toContain('command(sed)');
     expect(settings.permissions.allow).not.toContain('command(sort)');
     expect(settings.permissions.allow).not.toContain('command(uniq)');
@@ -281,9 +290,18 @@ describe('agy-review.sh', () => {
     const line = prompt.split('\n').find(l => l.includes('Shell commands may only use')) ?? '';
     const told = [...line.split('You may combine')[0]!.matchAll(/`([a-z]+)`/g)].map(m => m[1]!);
     const script = readFileSync(SCRIPT, 'utf8');
-    const allowed = [...script.matchAll(/command\((\w+)\)/g)].map(m => m[1]!);
+    const allowed = [...script.matchAll(/command\(([\w ]+)\)/g)].map(m => m[1]!);
     expect(told.length).toBeGreaterThan(3);
     for (const cmd of told) expect(allowed, `prompt names ${cmd}`).toContain(cmd);
+    const gitLine = prompt.split('\n').find(l => l.includes('are also allowed')) ?? '';
+    const told2 = [...gitLine.split('are also allowed')[0]!.matchAll(/`(git [a-z]+)`/g)].map(
+      m => m[1]!
+    );
+    expect(told2.length).toBeGreaterThan(2);
+    for (const cmd of told2) expect(allowed, `prompt names ${cmd}`).toContain(cmd);
+    // and the reverse: every git subcommand on the allow list is one the prompt names.
+    for (const cmd of allowed.filter(c => c.startsWith('git ')))
+      expect(told2, `allow list has ${cmd}`).toContain(cmd);
   });
 
   it('round 2 reviews the fix range after a trusted findings comment, and NEWEST holds only the fix commit', () => {

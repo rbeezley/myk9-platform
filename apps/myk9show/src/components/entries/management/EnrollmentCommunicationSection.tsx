@@ -41,12 +41,15 @@ export function EnrollmentCommunicationSection({
   );
   return (
     <section
-      className="border-t border-border/60 px-4 py-3"
+      className="mt-3 border-t border-border/60 pt-3"
       aria-labelledby="focused-registration-communication"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 id="focused-registration-communication" className="font-semibold">
+          <h3
+            id="focused-registration-communication"
+            className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+          >
             Communication and history
           </h3>
           {lastDecisionEmailedAt && (

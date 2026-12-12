@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -125,37 +124,33 @@ export function EntryFocusedRegistration({
           })
       : undefined;
 
+  // MYK9-2970: red only when information is missing, amber while review is pending, grey otherwise.
+  const statusDot = registration.attentionReasons.includes('missing_information')
+    ? 'bg-destructive'
+    : registration.attentionReasons.includes('pending_review')
+      ? 'bg-warning'
+      : 'bg-muted-foreground/60';
+
   return (
     <section
-      className="overflow-hidden rounded-xl border bg-card shadow-sm"
+      className="overflow-hidden rounded-xl border bg-card shadow-sm [container-type:inline-size]"
       aria-label={`Entry form for ${registration.exhibitorName}`}
     >
-      <header className="border-b px-5 py-4">
+      <header className="px-5 pb-2 pt-3">
         {onBack && (
-          <Button variant="ghost" size="sm" className="-ml-2 mb-2 gap-2" onClick={onBack}>
+          <Button variant="ghost" size="sm" className="-ml-2 mb-1 gap-2" onClick={onBack}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             Back to list
           </Button>
         )}
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-              Entry form
-            </p>
-            <h2
-              ref={headingRef}
-              tabIndex={-1}
-              className="mt-1 text-xl font-bold focus:outline-none"
-            >
-              {registration.exhibitorName}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {registration.confirmationNumber
-                ? formatConfirmationNumberLabel(registration.confirmationNumber)
-                : 'No confirmation number'}{' '}
-              · {registration.exhibitorEmail || 'No email'}
-            </p>
-          </div>
+        <div className="flex items-center gap-3">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="min-w-0 flex-1 break-words text-xl font-bold focus:outline-none"
+          >
+            {registration.exhibitorName}
+          </h2>
           <EntryFormHeaderMenu
             exhibitorName={registration.exhibitorName}
             entries={registration.entries}
@@ -167,39 +162,36 @@ export function EntryFocusedRegistration({
             }
           />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge
-            variant="outline"
-            className={cn(
-              'font-medium',
-              registration.attentionReasons.includes('missing_information') &&
-                'border-destructive/40 bg-destructive/10 text-destructive',
-              registration.attentionReasons.includes('pending_review') &&
-                !registration.attentionReasons.includes('missing_information') &&
-                'border-warning/40 bg-warning/10 text-warning'
-            )}
-          >
-            {reviewLabel(registration)}
-          </Badge>
-          <span className="text-xs text-muted-foreground">
-            {registration.entryCount} {registration.entryCount === 1 ? 'Entry' : 'Entries'} ·{' '}
-            {registration.dogCount} {registration.dogCount === 1 ? 'Dog' : 'Dogs'}
-          </span>
-        </div>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          <span
+            className={cn('mr-1.5 inline-block h-2 w-2 rounded-full align-middle', statusDot)}
+            aria-hidden
+          />
+          {[
+            reviewLabel(registration),
+            registration.confirmationNumber
+              ? formatConfirmationNumberLabel(registration.confirmationNumber)
+              : 'No confirmation number',
+            registration.exhibitorEmail || 'No email',
+            `${registration.entryCount} ${registration.entryCount === 1 ? 'entry' : 'entries'}, ${registration.dogCount} ${registration.dogCount === 1 ? 'dog' : 'dogs'}`,
+          ].join(' · ')}
+        </p>
       </header>
 
-      <div className="space-y-4 p-4">
-        <EntryFormChecklist
-          checklist={checklist}
-          onBulkStatusChange={onBulkStatusChange}
-          onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
-          registrationNumberDoor={registrationNumberDoor}
-          birthDateDoor={birthDateDoor}
-          onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
-          checkInBusy={checkIn.busyIds.size > 0}
-          checkInUnknown={checkIn.scheduleFailed}
-          payment={controls}
-        />
+      <div className="px-5 pb-2">
+        <div className="border-t border-border/60 py-3">
+          <EntryFormChecklist
+            checklist={checklist}
+            onBulkStatusChange={onBulkStatusChange}
+            onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
+            registrationNumberDoor={registrationNumberDoor}
+            birthDateDoor={birthDateDoor}
+            onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
+            checkInBusy={checkIn.busyIds.size > 0}
+            checkInUnknown={checkIn.scheduleFailed}
+            payment={controls}
+          />
+        </div>
 
         {checkIn.scheduleFailed && (
           <div
@@ -227,21 +219,25 @@ export function EntryFocusedRegistration({
           </p>
         )}
 
-        <EntryFormCheckInProvider value={checkIn}>
-          <EnrollmentCard
-            group={registration}
-            {...enrollmentCardProps}
-            hideAssignArmband={hideAssignArmband}
-            dialogControls={controls}
-          />
-        </EntryFormCheckInProvider>
+        <div className="border-t border-border/60 py-3">
+          <EntryFormCheckInProvider value={checkIn}>
+            <EnrollmentCard
+              group={registration}
+              {...enrollmentCardProps}
+              hideAssignArmband={hideAssignArmband}
+              dialogControls={controls}
+            />
+          </EntryFormCheckInProvider>
+        </div>
 
         {registration.enrollmentId && (
-          <EntryFormNotes
-            enrollmentId={registration.enrollmentId}
-            showId={registration.entries[0]?.showId ?? ''}
-            focusRequest={noteFocusRequest}
-          />
+          <div className="border-t border-border/60 py-3">
+            <EntryFormNotes
+              enrollmentId={registration.enrollmentId}
+              showId={registration.entries[0]?.showId ?? ''}
+              focusRequest={noteFocusRequest}
+            />
+          </div>
         )}
       </div>
 

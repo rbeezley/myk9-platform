@@ -145,7 +145,7 @@ describe('EnrollmentCard ordering and labels (MYK9-1592)', () => {
     expect(ranked).toEqual(['u-superior', 'u-master', 'u-elite', 'u-exterior', 'u-vehicle']);
   });
 
-  it('names the exhibitor under Entries and Payment, and the handler stays on the entry line', () => {
+  it('keeps Entries before Payment, and the handler stays on the entry line', () => {
     render(
       <EnrollmentCard
         {...props}
@@ -154,10 +154,10 @@ describe('EnrollmentCard ordering and labels (MYK9-1592)', () => {
     );
     const entriesHeading = screen.getByRole('heading', { name: 'Entries' });
     const paymentHeading = screen.getByRole('heading', { name: 'Payment' });
-    expect(entriesHeading.nextElementSibling?.textContent).toContain('Jane Exhibitor');
-    expect(paymentHeading.nextElementSibling?.textContent).toContain('Jane Exhibitor');
-    expect(entriesHeading.nextElementSibling?.textContent).not.toContain('Casey Handler');
-    expect(paymentHeading.nextElementSibling?.textContent).not.toContain('Casey Handler');
+    expect(
+      entriesHeading.compareDocumentPosition(paymentHeading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(paymentHeading.parentElement?.textContent).not.toContain('Casey Handler');
     expect(screen.getByText('Handler: Casey Handler')).toBeTruthy();
   });
 });

@@ -199,7 +199,9 @@ const EntryManagementPage: React.FC = () => {
     useMoveUpRequestsCount(selectedShowId || null);
   // MYK9-1162: derived from the loaded entries, so the count and the pane agree.
   const registrationNeeded = useRegistrationNeededEntries(selectedShowId, entries, {
-    rosterEnabled: canValidateFocus,
+    // A failed entries read still needs the roster read to settle, or the pane never reaches
+    // its "could not load" state.
+    rosterEnabled: canValidateFocus || Boolean(loadError),
   });
   // MYK9-2591: the entry form checklist's "Add number" opens the same Add registration panel the
   // Registration number needed list does; a dog that is not loaded gets a link to that list.

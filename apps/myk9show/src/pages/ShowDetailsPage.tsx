@@ -153,7 +153,9 @@ const ShowDetailsPage: React.FC = () => {
   // (MYK9-2975). Until the show resolves nobody can tell whether they manage it, and a read
   // started in that gap is the duplicate, so it waits for the show too (nothing renders without it).
   const holdShowEntries =
-    !actualCurrentShow || (canManageShow && !secretaryEntriesLoaded && !secretaryEntriesIsError);
+    !actualCurrentShow ||
+    (rbacLoading && !userWithRoles) ||
+    (canManageShow && !secretaryEntriesLoaded && !secretaryEntriesIsError);
   const {
     data: showEntries = [],
     isLoading: showEntriesLoading,

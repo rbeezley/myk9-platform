@@ -51,6 +51,8 @@ const state = vi.hoisted(() => ({
   entries: [] as EntryManagementEntry[],
   dogs: [] as Dog[],
   dogsReady: true,
+  loadError: null as string | null,
+  rosterEnabledArgs: [] as boolean[],
 }));
 
 const dog = (id: string, registrations: unknown[]): Dog =>
@@ -73,7 +75,7 @@ vi.mock('@/hooks/useEntryManagementData', () => ({
     isLoading: false,
     error: null,
     setError: vi.fn(),
-    loadError: null,
+    loadError: state.loadError,
     loadEntries: vi.fn(),
     lastEmailedMap: {},
     refreshEmailLog: vi.fn(),
@@ -87,12 +89,15 @@ vi.mock('@/hooks/queries/useShowTrials', () => ({
   }),
 }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
-  useDogStoreCompat: () => ({
-    dogs: state.dogs,
-    isReady: state.dogsReady,
-    rosterError: null,
-    refetch: vi.fn(),
-  }),
+  useDogStoreCompat: ({ enabled = true }: { enabled?: boolean } = {}) => {
+    state.rosterEnabledArgs.push(enabled);
+    return {
+      dogs: state.dogs,
+      isReady: state.dogsReady,
+      rosterError: null,
+      refetch: vi.fn(),
+    };
+  },
 }));
 vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({
@@ -177,6 +182,7 @@ describe('EntryManagementPage registration number needed (MYK9-1162)', () => {
     usePageEditTargetStore.setState({ showTools: null, showToolsOwner: null, exports: [] });
     state.dogsReady = true;
     state.trialsFailed = false;
+    state.loadError = null;
     // The server marks e1 and e2 as held (MYK9-1162); the pane never rederives it.
     state.entries = [
       entry('e1', 'd1', 'Scout', true),
@@ -255,6 +261,13 @@ describe('EntryManagementPage registration number needed (MYK9-1162)', () => {
     expect(await screen.findByText("Couldn't load this show's entries")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: /Loading entries awaiting/ })).toBeNull();
+  });
+
+  it('still reads the roster when the entries read failed, so the pane can say so (MYK9-2975)', async () => {
+    state.loadError = 'offline';
+    state.rosterEnabledArgs.length = 0;
+    render(page(), { initialRoute: PANE });
+    await waitFor(() => expect(state.rosterEnabledArgs).toContain(true));
   });
 
   // MYK9-2591: the entry form checklist's "Add number" opens the same panel as the list.

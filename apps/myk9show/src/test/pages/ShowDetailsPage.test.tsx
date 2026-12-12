@@ -962,6 +962,17 @@ describe('ShowDetailsPage', () => {
     expect(showEntriesEnabledArgs.at(-1)).toBe(true);
   });
 
+  it('holds the show-wide entries read while the viewer roles are still resolving (MYK9-2975)', () => {
+    mockAuthContext.rbacLoading = true;
+    mockAuthContext.userWithRoles = null;
+    showEntriesEnabledArgs.length = 0;
+
+    renderPage(SHOW_UUID);
+
+    expect(showEntriesEnabledArgs.length).toBeGreaterThan(0);
+    expect(showEntriesEnabledArgs.every(enabled => enabled === false)).toBe(true);
+  });
+
   it('reads the show-wide entries at once for a viewer who does not manage the show (MYK9-2975)', () => {
     mockShowEntriesLoading = true;
     showEntriesEnabledArgs.length = 0;

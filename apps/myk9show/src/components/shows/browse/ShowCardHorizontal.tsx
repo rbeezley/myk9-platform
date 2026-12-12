@@ -11,6 +11,7 @@ import { getEntryStatus } from '@/utils/entryStatusUtils';
 import { getTypeBadge } from '@/utils/browseShowsUtils';
 import { getShowCardStatus } from '@/utils/showCardUtils';
 import { formatShowDateRange } from '@/lib/format/dates';
+import { getShowPlaceLabel } from './showPlaceLabel';
 import { formatMiles } from '@/features/location/distance';
 import type { Show } from '@/types/show-types';
 
@@ -37,6 +38,7 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
   const entryDogLink = useEntryDogLink();
   const entryStatus = getEntryStatus(show, userHasEntries);
   const showCardStatus = getShowCardStatus(show, entryStatus.status);
+  const placeLabel = getShowPlaceLabel(show);
 
   return (
     <div
@@ -77,14 +79,14 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
         {/* Center: title + meta + tags */}
         <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-start gap-2 flex-wrap">
-            <h3 className="text-base font-semibold leading-tight group-hover:text-primary transition-colors truncate">
+            <h3 className="text-base font-semibold leading-tight group-hover:text-primary transition-colors break-words min-w-0">
               {show.name}
             </h3>
             <EntryStatusBadge show={show} userHasEntries={userHasEntries} size="sm" />
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            {show.clubName && <span className="truncate">{show.clubName}</span>}
+          <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            {show.clubName && <span className="min-w-0 break-words">{show.clubName}</span>}
             {show.clubName && show.startDate && <span className="text-muted-foreground/30">|</span>}
             {show.startDate && (
               <span className="flex-shrink-0">
@@ -93,11 +95,13 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            {show.location && (
-              <div className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-                <span className="truncate">{show.location}</span>
+          <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {placeLabel && (
+              <div className="flex items-start gap-1.5 min-w-0">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                <span className="min-w-0 break-words" data-testid="show-place">
+                  {placeLabel}
+                </span>
                 {distanceMiles !== null && (
                   <span
                     className="flex-shrink-0 font-medium text-foreground"

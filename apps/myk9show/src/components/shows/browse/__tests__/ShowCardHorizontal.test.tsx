@@ -236,3 +236,33 @@ describe('ShowCardHorizontalSkeleton', () => {
     expect(pulsingElements.length).toBeGreaterThan(0);
   });
 });
+
+// MYK9-2986: similar names are told apart by city and state, and long text
+// wraps instead of being cut off on a phone.
+describe('ShowCardHorizontal place and wrapping', () => {
+  it('leads with city and state when both are known', () => {
+    renderCard(
+      <ShowCardHorizontal
+        show={createMockShow({
+          location: '100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS',
+          city: 'Topeka',
+          state: 'KS',
+        })}
+      />
+    );
+    expect(screen.getByTestId('show-place')).toHaveTextContent('Topeka, KS');
+  });
+
+  it('keeps the stored location for a street-only venue', () => {
+    renderCard(
+      <ShowCardHorizontal show={createMockShow({ location: '100 Dog Show Rd', city: undefined })} />
+    );
+    expect(screen.getByTestId('show-place')).toHaveTextContent('100 Dog Show Rd');
+  });
+
+  it('lets the show name and club wrap instead of truncating', () => {
+    renderCard(<ShowCardHorizontal show={createMockShow()} />);
+    expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('truncate');
+    expect(screen.getByText('Rocky Mountain Agility Club')).not.toHaveClass('truncate');
+  });
+});

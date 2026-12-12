@@ -227,18 +227,16 @@ async function expectHeroTitleFits(page: Page, firstWord: string) {
   const title = page.locator('[data-monogram] h1.mg-hero__title');
   await expect(title, 'the Monogram hero title must render').toHaveCount(1);
   // Measure in the real display face, not the fallback serif it swaps from.
-  await page
-    .waitForFunction(
-      () =>
-        !document.querySelector('#monogram-google-fonts') ||
-        document.fonts.check('40px "Bodoni Moda"'),
-      undefined,
-      { timeout: 15_000 }
-    )
-    .catch(() => undefined);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-  });
+  // The face must be registered AND loaded: `document.fonts.check` is true while no
+  // @font-face exists yet, and the stylesheet link is injected after first render.
+  await page.waitForFunction(
+    () =>
+      [...document.fonts].some(
+        f => f.family.replaceAll('"', '') === 'Bodoni Moda' && f.status === 'loaded'
+      ),
+    undefined,
+    { timeout: 30_000 }
+  );
   await page.waitForTimeout(500);
   const fit = await title.evaluate((h, word) => {
     const hero = h.closest('.mg-hero')!.getBoundingClientRect();

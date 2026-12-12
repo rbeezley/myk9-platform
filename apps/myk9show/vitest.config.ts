@@ -87,7 +87,8 @@ export default defineConfig({
       '../../supabase/functions/send-auth-email/delivery.test.ts',
       '../../supabase/functions/resend-webhook/handler.test.ts',
       '../../supabase/functions/_shared/webhookAuth.source.test.ts',
-      '../../supabase/functions/_shared/entrypointAuthGates.source.test.ts',
+      '../../supabase/functions/send-push-notification/entrypointAuth.test.ts',
+      '../../supabase/functions/ask-myk9show/entrypointAuth.test.ts',
       // Whole directory: template builders, parity, auth, venue-directions. Before
       // 2026-08-16 only auth.test.ts was registered, so the template tests
       // never ran in CI (the allowlist trap) — all 13 files pass under this
@@ -234,6 +235,18 @@ export default defineConfig({
         'src/test/mocks/denoEdgeRuntime.ts'
       ),
       'npm:stripe@17.7.0': path.resolve(__dirname, 'src/test/mocks/npmStripe.ts'),
+      // Deno-only URL imports of calendar-feed / ask-myk9show index.ts (MYK9-2954).
+      'https://esm.sh/@supabase/supabase-js@2': path.resolve(
+        __dirname,
+        'node_modules/@supabase/supabase-js/dist/index.mjs'
+      ),
+      'https://deno.land/std@0.168.0/http/server.ts': path.resolve(
+        __dirname,
+        'src/test/mocks/denoStdServe.ts'
+      ),
+      'npm:web-push@3.6.7': path.resolve(__dirname, 'src/test/mocks/npmDenoOnlyStub.ts'),
+      'npm:jspdf@4.2.1': path.resolve(__dirname, 'src/test/mocks/npmDenoOnlyStub.ts'),
+      'npm:pdf-lib@1.17.1': path.resolve(__dirname, 'src/test/mocks/npmDenoOnlyStub.ts'),
       // Stub packages that are not installed but imported by source files under test.
       // Tests that need real behavior mock these via vi.mock() in the test file.
       'virtual:pwa-register': path.resolve(__dirname, 'src/test/mocks/virtual-pwa-register.ts'),

@@ -7,6 +7,8 @@
  *             Check-in   Run status
  *             Result (only for a dog that has one)
  *
+ * Where the section is under 20rem the run status drops to its own line under the check-in, because
+ * one line cannot hold both (a phone's page and panel padding leave a section well under 375px).
  * The two status cells may wrap their words on a phone, so a narrow row never lets one run under
  * the next. The Result cell, empty for a dog without one, keeps its place in the accessibility
  * tree and only loses its height (`empty:py-0`), so the Actions cell stays in the Actions column.
@@ -32,10 +34,10 @@ export const PHONE_DOG =
 export const PHONE_DOG_LINE =
   '[@container(max-width:41.99rem)]:flex [@container(max-width:41.99rem)]:items-baseline [@container(max-width:41.99rem)]:gap-2';
 export const PHONE_CHECK_IN =
-  '[@container(max-width:41.99rem)]:col-start-2 [@container(max-width:41.99rem)]:row-start-2 [@container(max-width:41.99rem)]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:whitespace-normal';
+  '[@container(max-width:41.99rem)]:col-start-2 [@container(max-width:41.99rem)]:row-start-2 [@container(max-width:41.99rem)]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:whitespace-normal [@container(max-width:19.99rem)]:col-span-3';
 export const PHONE_RUN_STATUS =
-  '[@container(max-width:41.99rem)]:col-start-3 [@container(max-width:41.99rem)]:row-start-2 [@container(max-width:41.99rem)]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:whitespace-normal';
+  '[@container(max-width:41.99rem)]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:min-w-0 [@container(max-width:41.99rem)]:[&_span]:whitespace-normal [@container(min-width:20rem)_and_(max-width:41.99rem)]:col-start-3 [@container(min-width:20rem)_and_(max-width:41.99rem)]:row-start-2 [@container(max-width:19.99rem)]:col-span-3 [@container(max-width:19.99rem)]:col-start-2 [@container(max-width:19.99rem)]:row-start-3';
 export const PHONE_RESULT =
-  '[@container(max-width:41.99rem)]:col-span-3 [@container(max-width:41.99rem)]:col-start-2 [@container(max-width:41.99rem)]:row-start-3 [@container(max-width:41.99rem)]:empty:py-0';
+  '[@container(max-width:41.99rem)]:col-span-3 [@container(max-width:41.99rem)]:col-start-2 [@container(max-width:41.99rem)]:empty:py-0 [@container(min-width:20rem)_and_(max-width:41.99rem)]:row-start-3 [@container(max-width:19.99rem)]:row-start-4';
 export const PHONE_MENU =
   '[@container(max-width:41.99rem)]:col-start-5 [@container(max-width:41.99rem)]:row-span-2 [@container(max-width:41.99rem)]:row-start-1';

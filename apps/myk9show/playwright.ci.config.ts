@@ -100,6 +100,9 @@ const REGRESSION_SPECS = [
   // 1440x900 and the first one starts in the window's upper half. Read-only; needs the seeded
   // Heartland show, so it skips unless the isolated target is set.
   '**/secretary/showDeskEntriesAboveFold.spec.ts',
+  // MYK9-2979: the open Entry Forms Review form (multi-dog, balance due) and its menus fit a 375 and
+  // 390px phone, and the list fits after Back to list. Read-only; seeded isolated target only.
+  '**/secretary/entryFormsReviewPhoneFit.spec.ts',
   // MYK9-2829: the class card's check-in choices and Undo. Stateful (restores itself); isolated only.
   '**/secretary/classCheckInChoice.spec.ts',
   '**/authentication-validation.spec.ts',

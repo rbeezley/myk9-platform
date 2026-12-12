@@ -170,12 +170,12 @@ describe('EntryListCard - check-in button affordance', () => {
     expect(button).toHaveClass('cursor-pointer');
   });
 
-  it('renders check-in status button with border for visual affordance', () => {
+  it('renders the check-in status control as plain text, not a bordered box', () => {
     render(<EntryListCard {...defaultProps} />);
 
     const statusIndicator = screen.getByTestId('checkin-status');
     const button = statusIndicator.closest('button');
-    expect(button).toHaveClass('border');
+    expect(button).not.toHaveClass('border');
   });
 
   // Each chip control still names its own action distinctly. The names now also

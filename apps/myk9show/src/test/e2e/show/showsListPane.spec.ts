@@ -193,7 +193,7 @@ test.describe('Shows list with a detail pane', () => {
     // time with a "Back to list" button, so all three are read together.
     await expect(async () => {
       await expect(page.getByRole('list', { name: 'Entry form work queue' })).toBeVisible();
-      await expect(page.getByText('Entry form', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: /^Entry form for / })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Back to list' })).toHaveCount(0);
     }).toPass({ timeout: 10_000 });
 

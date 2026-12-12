@@ -36,36 +36,33 @@ interface EntryFormChecklistProps {
   };
 }
 
-function ItemCard({
-  item,
-  actions,
-  inline = false,
-}: {
-  item: FormChecklistItem;
-  actions: ReactNode;
-  inline?: boolean;
-}) {
+function ItemCard({ item, actions }: { item: FormChecklistItem; actions: ReactNode }) {
+  // MYK9-2970: a line, not a box. Title left, actions right where the form pane is wide, stacked
+  // under the title where it is not (container query, so an open side list counts).
   return (
     <li
       className={
-        inline
-          ? 'flex items-center gap-3 rounded-[10px] border bg-card p-3'
-          : 'rounded-[10px] border bg-card p-3'
+        'grid grid-cols-1 gap-x-3 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 ' +
+        '[@container(min-width:40rem)]:grid-cols-[minmax(0,1fr)_auto] [@container(min-width:40rem)]:items-center'
       }
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <p className="font-semibold">{item.title}</p>
         {item.detail && <p className="text-sm text-muted-foreground">{item.detail}</p>}
       </div>
-      {actions && (inline ? actions : <div className="mt-2.5 flex flex-wrap gap-2">{actions}</div>)}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 [@container(min-width:40rem)]:justify-end">
+          {actions}
+        </div>
+      )}
     </li>
   );
 }
 
 /**
- * "To finish this form": one card per open item, each button a door to an
- * existing dialog or handler (MYK9-1600). With nothing open it collapses to one
- * green line saying what was done.
+ * "To finish this form": one line per open item, each button a door to an existing dialog or
+ * handler (MYK9-1600). Only the first open item's main button is filled (MYK9-2970): the form's
+ * next step. With nothing open it collapses to one green line saying what was done.
  */
 export function EntryFormChecklist({
   checklist,
@@ -80,12 +77,35 @@ export function EntryFormChecklist({
 }: EntryFormChecklistProps) {
   const { items, done } = checklist;
   const acceptBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
+  // The form's next step is the first item that offers an action: an informational row, or an
+  // item whose door is unavailable here, never takes the highlight from the one after it.
+  const offersAction = (item: FormChecklistItem): boolean => {
+    switch (item.kind) {
+      case 'review':
+        // A closed show disables Accept; it must not hold the highlight.
+        return acceptBlock === null;
+      case 'armband':
+        return true;
+      case 'payment':
+        return item.canRecord;
+      case 'registration-number':
+        return (registrationNumberDoor?.(item.entry).kind ?? 'link') !== 'unavailable';
+      case 'date-of-birth':
+        return birthDateDoor !== undefined;
+      case 'check-in':
+        return onCheckInAll !== undefined;
+      case 'missing-information':
+        return false;
+    }
+  };
+  const nextId = items.find(offersAction)?.id;
+  const mainVariant = (id: string) => (id === nextId ? 'default' : 'outline');
 
   if (items.length === 0 && checkInUnknown) return null;
 
   if (items.length === 0) {
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-success/30 bg-success/10 px-3.5 py-3 text-sm text-success">
+      <div className="flex items-center gap-2.5 px-1 py-1 text-sm text-success">
         <Check className="h-5 w-5 shrink-0" aria-hidden />
         <p>
           <strong className="font-bold">All set.</strong>
@@ -96,17 +116,14 @@ export function EntryFormChecklist({
   }
 
   return (
-    <section
-      aria-label="To finish this form"
-      className="rounded-xl border border-primary/25 bg-primary/5 p-4"
-    >
+    <section aria-label="To finish this form">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           To finish this form
         </h3>
-        <span className="text-sm font-semibold text-primary">{items.length} to do</span>
+        <span className="text-sm text-muted-foreground">{items.length} to do</span>
       </div>
-      <ul className="mt-3 flex flex-col gap-2.5">
+      <ul className="mt-1 flex flex-col">
         {items.map(item => {
           switch (item.kind) {
             case 'review':
@@ -118,6 +135,7 @@ export function EntryFormChecklist({
                     <>
                       <Button
                         size="sm"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         disabled={acceptBlock !== null}
                         onClick={() => onBulkStatusChange(item.entryIds, EntryStatus.ACCEPTED)}
@@ -131,8 +149,8 @@ export function EntryFormChecklist({
                       )}
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="min-h-11 border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        variant="ghost"
+                        className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => onBulkStatusChange(item.entryIds, EntryStatus.REJECTED)}
                       >
                         {STATUS_COMMAND_LABELS[EntryStatus.REJECTED]}
@@ -151,6 +169,7 @@ export function EntryFormChecklist({
                       <>
                         <Button
                           size="sm"
+                          variant={mainVariant(item.id)}
                           className="min-h-11"
                           onClick={() => payment.openFullPayment('cash')}
                         >
@@ -178,11 +197,10 @@ export function EntryFormChecklist({
                 <ItemCard
                   key={item.id}
                   item={item}
-                  inline
                   actions={
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant={mainVariant(item.id)}
                       className="min-h-11"
                       aria-label={`Assign armband to ${item.entry.dogName}`}
                       onClick={() => onOpenArmbandDialog(item.entry)}
@@ -202,7 +220,6 @@ export function EntryFormChecklist({
                 <ItemCard
                   key={item.id}
                   item={item}
-                  inline
                   actions={
                     door.kind === 'unavailable' ? (
                       <p className="max-w-56 text-sm text-muted-foreground">
@@ -212,7 +229,7 @@ export function EntryFormChecklist({
                     ) : door.kind === 'add' ? (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={label}
                         onClick={door.open}
@@ -223,7 +240,7 @@ export function EntryFormChecklist({
                       <Button
                         asChild
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={label}
                       >
@@ -239,12 +256,11 @@ export function EntryFormChecklist({
                 <ItemCard
                   key={item.id}
                   item={item}
-                  inline
                   actions={
                     birthDateDoor ? (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         aria-label={`Add date of birth for ${item.entry.dogName}`}
                         onClick={() => birthDateDoor.open(item.entry.dogId)}
@@ -260,11 +276,11 @@ export function EntryFormChecklist({
                 <ItemCard
                   key={item.id}
                   item={item}
-                  inline
                   actions={
                     onCheckInAll ? (
                       <Button
                         size="sm"
+                        variant={mainVariant(item.id)}
                         className="min-h-11"
                         disabled={checkInBusy}
                         onClick={() => onCheckInAll(item.entryIds)}

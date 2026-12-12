@@ -87,4 +87,11 @@ begin
 end
 $$;
 
+-- Explicit grant decisions (the migration grant contract wants them restated whenever a
+-- function is redefined). They match prod today: anon none, authenticated and service_role
+-- keep EXECUTE. The function only ever reads the caller's own entries (auth.uid()), so this
+-- change neither widens nor narrows access.
+revoke all on function public._account_ringside_show_id(text) from public, anon;
+grant execute on function public._account_ringside_show_id(text) to authenticated, service_role;
+
 commit;

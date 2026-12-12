@@ -443,16 +443,57 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     });
   }
 
+  // The fixture lists only Advanced; add a Novice class to make it a mixed-level show.
+  function addNoviceClass() {
+    const availability = mockUseClassAvailability();
+    const [row] = availability.classes;
+    mockUseClassAvailability.mockReturnValue({
+      ...availability,
+      classes: [
+        ...availability.classes,
+        { ...row, classId: SECOND_CLASS_ID, className: 'Interior Novice', level: 'Novice' },
+      ],
+    });
+  }
+
   it('gives the exhibitor the class-choice advice, and the secretary none', async () => {
     setupStepMocks({ owner: COMPLETE });
+    addNoviceClass();
     const { unmount } = renderStep({ workflowMode: 'exhibitor' });
     expect(await screen.findByText(NOVICE_ADVICE)).toBeInTheDocument();
     unmount();
 
     setupStepMocks({ owner: COMPLETE, isStaff: true });
+    addNoviceClass();
     renderStep({ workflowMode: 'secretary_new' });
     expect(await screen.findByText('Advanced')).toBeInTheDocument();
     expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
+  });
+
+  it('does not recommend Novice at an advanced-only show, and says so plainly (MYK9-2984)', async () => {
+    setupStepMocks({ owner: COMPLETE });
+    renderStep({ workflowMode: 'exhibitor' });
+
+    expect(await screen.findByText(/does not list a Novice class/)).toBeInTheDocument();
+    expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'show details' })).toHaveAttribute(
+      'href',
+      `/shows/${SHOW_ID}`
+    );
+    expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute('href', '/shows');
+  });
+
+  it('gives no level advice while the class list has not resolved (MYK9-2984)', async () => {
+    setupStepMocks({ owner: COMPLETE });
+    mockUseClassAvailability.mockReturnValue({
+      ...mockUseClassAvailability(),
+      classes: [],
+    });
+    renderStep({ workflowMode: 'exhibitor' });
+
+    expect(await screen.findByText(/No classes available yet/)).toBeInTheDocument();
+    expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
+    expect(screen.queryByText(/does not list a Novice class/)).not.toBeInTheDocument();
   });
 
   it('tells the secretary what she can change about a full class, not to contact herself', async () => {

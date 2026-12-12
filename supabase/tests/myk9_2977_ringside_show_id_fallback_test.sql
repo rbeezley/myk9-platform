@@ -22,8 +22,7 @@ insert into auth.users (
 );
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
 values ('00000000-0000-0000-0000-000002977101', 'https://push.example/myk9-2977', 'k', 'a');
-insert into public.people (id, first_name, last_name, auth_user_id) values
-  ('00000000-0000-0000-0000-000002977011', 'Ex', 'Hibitor', '00000000-0000-0000-0000-000002977101');
+-- handle_new_user() creates the people row for the non-anonymous auth user above.
 insert into public.clubs (id, name) values ('00000000-0000-0000-0000-000002977020', 'MYK9-2977 Club');
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status) values
   ('00000000-0000-0000-0000-000002977021', 'MYK9-2977 Show A', 'AKC', current_date, current_date,
@@ -40,9 +39,16 @@ insert into public.classes (id, trial_id, name, status, element, level, section)
    'Container Novice A', 'upcoming', 'Container', 'Novice', 'A'),
   ('00000000-0000-0000-0000-000002977033', '00000000-0000-0000-0000-000002977032',
    'Container Novice A', 'upcoming', 'Container', 'Novice', 'A');
-insert into public.dogs (id, name, call_name, breed, owner_id) values
-  ('00000000-0000-0000-0000-000002977041', 'MYK9-2977 Dog', 'Dog', 'Beagle',
-   '00000000-0000-0000-0000-000002977011');
+insert into public.dogs (id, name, call_name, breed, owner_id)
+select '00000000-0000-0000-0000-000002977041', 'MYK9-2977 Dog', 'Dog', 'Beagle', p.id
+  from public.people p
+ where p.auth_user_id = '00000000-0000-0000-0000-000002977101';
+do $$
+begin
+  if not exists (select 1 from public.dogs where id = '00000000-0000-0000-0000-000002977041') then
+    raise exception 'FAIL setup: signup trigger did not create the exhibitor person';
+  end if;
+end $$;
 
 alter table public.entries disable trigger trg_entries_require_dog_registration;
 insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order, check_in_status) values

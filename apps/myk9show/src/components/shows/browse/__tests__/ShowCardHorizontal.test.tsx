@@ -240,29 +240,36 @@ describe('ShowCardHorizontalSkeleton', () => {
 // MYK9-2986: similar names are told apart by city and state, and long text
 // wraps instead of being cut off on a phone.
 describe('ShowCardHorizontal place and wrapping', () => {
-  it('leads with city and state when both are known', () => {
+  const place = () => screen.getByTestId('show-place').textContent;
+
+  it.each([
+    ['100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS 66601', 'Topeka, KS'],
+    ['Heartland Fairgrounds\n100 Dog Show Rd, Wichita, ks', 'Wichita, KS'],
+    ['Denver, CO', 'Denver, CO'],
+    ['100 Dog Show Rd', '100 Dog Show Rd'],
+    ['100 Dog Show Rd, Heartland Fairgrounds', '100 Dog Show Rd, Heartland Fairgrounds'],
+  ])('shows %j as %j', (location, expected) => {
+    renderCard(<ShowCardHorizontal show={createMockShow({ location })} />);
+    expect(place()).toBe(expected);
+  });
+
+  it('follows the edited location, not stale city and state columns', () => {
     renderCard(
       <ShowCardHorizontal
         show={createMockShow({
-          location: '100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS',
+          location: '200 Oak Ave, Wichita, KS',
           city: 'Topeka',
           state: 'KS',
         })}
       />
     );
-    expect(screen.getByTestId('show-place')).toHaveTextContent('Topeka, KS');
+    expect(place()).toBe('Wichita, KS');
   });
 
-  it('keeps the stored location for a street-only venue', () => {
-    renderCard(
-      <ShowCardHorizontal show={createMockShow({ location: '100 Dog Show Rd', city: undefined })} />
-    );
-    expect(screen.getByTestId('show-place')).toHaveTextContent('100 Dog Show Rd');
-  });
-
-  it('lets the show name and club wrap instead of truncating', () => {
+  it('lets the show name, club and place wrap instead of truncating', () => {
     renderCard(<ShowCardHorizontal show={createMockShow()} />);
     expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('truncate');
     expect(screen.getByText('Rocky Mountain Agility Club')).not.toHaveClass('truncate');
+    expect(screen.getByTestId('show-place')).not.toHaveClass('truncate');
   });
 });

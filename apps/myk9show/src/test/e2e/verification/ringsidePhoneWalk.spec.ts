@@ -330,9 +330,12 @@ test('Check-in desk status picker tells repeated classes apart by day and trial 
   await search.fill('Willow');
   const dog = page.getByRole('article', { name: 'Willow', exact: true });
   const changeButtons = dog.getByRole('button', { name: /^Change status for Willow, / });
-  await expect
-    .poll(() => changeButtons.count(), { timeout: 60_000 })
-    .toBeGreaterThanOrEqual(before.length);
+  // Scored entries (left by the specs that run before this one) get no status button, so wait
+  // for the other days' rows themselves, not for a count of every entry.
+  const dayButtons = dog.getByRole('button', {
+    name: /^Change status for Willow, (Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{1,2} · /,
+  });
+  await expect.poll(() => dayButtons.count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
   const names = await changeButtons.evaluateAll(items =>
     items.map(item => item.getAttribute('aria-label') ?? '')
   );

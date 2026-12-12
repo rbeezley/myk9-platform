@@ -484,6 +484,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
               currentStep={currentStep}
               completedSteps={completedSteps}
               variant="compact"
+              className="sm:max-w-xl"
               {...(modeAllowedSteps === null ? { onStepClick: handleStepClick } : {})}
             />
           </div>

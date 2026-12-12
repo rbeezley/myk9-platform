@@ -237,14 +237,15 @@ Deno.serve(async (req: Request) => {
         const toolResult = await executeTool(
           name,
           input,
-          serviceClient,
+          // Type-only: tsc resolves the esm.sh client twice with different generics (MYK9-2954).
+          serviceClient as Parameters<typeof executeTool>[2],
           '', // myK9Show uses show_id scoping via userContext, not license_key
           undefined,
           undefined,
           userContext,
           // Entry results are read as the caller, so the server's release
           // and privacy rules apply to them (MYK9-969).
-          supabaseClient
+          supabaseClient as Parameters<typeof executeTool>[7]
         );
         // Fixed argument order: (sources, toolName, result)
         collectSource(sources, name, toolResult.result);

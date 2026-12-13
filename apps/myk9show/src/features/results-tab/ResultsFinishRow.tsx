@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { ArrowRight, CheckCircle2, Info, Printer } from 'lucide-react';
+import { ArrowRight, Circle, CheckCircle2, Info, Minus, Printer } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
@@ -104,6 +104,9 @@ export function ResultsFinishRow({
     ]
   );
   const firstJudgeStep = items.find(candidate => candidate.isJudgeSignOff);
+  // MYK9-2961: one row is the next thing to do. Its arrow is the one terracotta action; the other
+  // open rows keep a grey arrow, so the eye lands on a single place (the Show Desk pattern).
+  const nextItem = items.find(candidate => candidate.state === 'open' && candidate.href !== null);
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   useEffect(() => {
@@ -119,18 +122,28 @@ export function ResultsFinishRow({
       <h2 className="text-sm font-semibold">Finish the show</h2>
       <ul className="divide-y">
         {items.map(item => {
+          const isNext = item === nextItem;
           const text = (
             <span
               className={cn(
                 'flex items-center gap-2',
-                item.state === 'done' && 'text-muted-foreground'
+                // Done reads as finished, unavailable as unknown or informational: both recede.
+                (item.state === 'done' || item.state === 'unknown' || item.state === 'info') &&
+                  'text-muted-foreground',
+                isNext && 'font-medium'
               )}
             >
-              {item.state === 'info' && (
-                <Info className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              )}
               {item.state === 'done' && (
-                <CheckCircle2 className="h-4 w-4 text-primary" aria-label="Done" />
+                <CheckCircle2 className="h-4 w-4 flex-none text-emerald-600" aria-label="Done" />
+              )}
+              {item.state === 'open' && (
+                <Circle className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+              )}
+              {item.state === 'unknown' && (
+                <Minus className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+              )}
+              {item.state === 'info' && (
+                <Info className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
               )}
               <span>
                 {item.label}
@@ -144,7 +157,7 @@ export function ResultsFinishRow({
             </span>
           );
           return (
-            <li key={item.key}>
+            <li key={item.key} data-state={item.state}>
               {item.href === null ? (
                 <div className="flex min-h-11 items-center justify-between gap-3 rounded-md py-1 text-sm">
                   {text}
@@ -155,7 +168,13 @@ export function ResultsFinishRow({
                   className="flex min-h-11 items-center justify-between gap-3 rounded-md py-1 text-sm hover:bg-muted/50"
                 >
                   {text}
-                  <ArrowRight className="h-4 w-4 flex-none" aria-hidden="true" />
+                  <ArrowRight
+                    className={cn(
+                      'h-4 w-4 flex-none',
+                      isNext ? 'text-primary' : 'text-muted-foreground'
+                    )}
+                    aria-hidden="true"
+                  />
                 </Link>
               )}
               {item.isJudgeSignOff && item === firstJudgeStep && judgeDays?.rows}

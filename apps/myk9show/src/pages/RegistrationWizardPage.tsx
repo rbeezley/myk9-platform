@@ -24,6 +24,7 @@ import { DraftManager } from '@/components/shows/RegistrationWorkflow/DraftManag
 import { DraftIndicator } from '@/components/shows/RegistrationWorkflow/DraftIndicator';
 import { RegistrationProvider } from '@/context/RegistrationContext';
 import HorizontalProgressIndicator from '@/components/shows/wizard/components/HorizontalProgressIndicator';
+import { WizardTitleLine } from '@/components/shows/wizard/components/WizardTitleLine';
 import WizardNavigation from '@/components/shows/wizard/components/WizardNavigation';
 import { ReceiptExits } from '@/components/shows/wizard/components/ReceiptExits';
 import { WorkflowStepContent } from '@/components/shows/RegistrationWorkflow/WorkflowStepContent';
@@ -289,21 +290,13 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               </a>
             </div>
 
-            {/* One task title line (title, then the show on the same line) and one compact
-                stepper (MYK9-2990): the old title block, "Step N of T" line, progress bar and
-                numbered rail took ~370px of a phone before any dog showed. */}
+            {/* One title line and one compact stepper (MYK9-2990). */}
             <div className="mt-1 sm:mt-3">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <h1 className="shrink-0 text-base font-semibold text-foreground">{sidebarTitle}</h1>
-                {currentShow && (
-                  <p className="min-w-0 truncate text-sm font-normal text-muted-foreground">
-                    {currentShow.name}
-                  </p>
-                )}
-              </div>
-              {workflowSubtitle && (
-                <p className="text-sm text-muted-foreground">{workflowSubtitle}</p>
-              )}
+              <WizardTitleLine
+                title={sidebarTitle}
+                showName={currentShow?.name}
+                subtitle={workflowSubtitle || undefined}
+              />
               <div className="mt-2">
                 <HorizontalProgressIndicator
                   variant="compact"

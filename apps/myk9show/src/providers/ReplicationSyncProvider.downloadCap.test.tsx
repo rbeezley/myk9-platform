@@ -3,8 +3,8 @@
  * once, starts them in table order, and an aborted pass never starts the queued ones.
  */
 import { useEffect } from 'react';
-import { act, render, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, waitFor } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
@@ -125,13 +125,11 @@ describe('ReplicationSyncProvider download cap (MYK9-3015)', () => {
 
   function mount() {
     render(
-      <QueryClientProvider client={new QueryClient()}>
-        <NetworkStatusTestProvider value={{ isOnline: true, quality: null }}>
-          <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
-            <Probe />
-          </ReplicationSyncProvider>
-        </NetworkStatusTestProvider>
-      </QueryClientProvider>
+      <NetworkStatusTestProvider value={{ isOnline: true, quality: null }}>
+        <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
+          <Probe />
+        </ReplicationSyncProvider>
+      </NetworkStatusTestProvider>
     );
   }
 
@@ -179,17 +177,39 @@ describe('ReplicationSyncProvider download cap (MYK9-3015)', () => {
     expect(latest!.status.isSyncing).toBe(false);
   });
 
+  it('shares the cap with single-table syncs fired during a pass', async () => {
+    mount();
+    await waitFor(() => expect(latest).not.toBeNull());
+    act(() => {
+      void latest!.triggerSync();
+    });
+    await waitFor(() => expect(mocks.gate.started.length).toBe(MAX_PARALLEL_TABLE_DOWNLOADS));
+
+    act(() => {
+      void latest!.syncTable('dogs');
+      void latest!.syncTable('clubs');
+    });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(mocks.gate.inFlight).toBe(MAX_PARALLEL_TABLE_DOWNLOADS);
+
+    await act(async () => {
+      for (let i = 0; i < 14; i++) {
+        await waitFor(() => expect(mocks.gate.waiting.length).toBeGreaterThan(0));
+        mocks.gate.waiting.shift()!();
+      }
+    });
+    expect(mocks.gate.peak).toBe(MAX_PARALLEL_TABLE_DOWNLOADS);
+  });
+
   it('does not start queued tables once the pass is aborted by going offline', async () => {
     mocks.upload.mockResolvedValue([]);
     function Wrapper({ online }: { online: boolean }) {
       return (
-        <QueryClientProvider client={new QueryClient()}>
-          <NetworkStatusTestProvider value={{ isOnline: online, quality: null }}>
-            <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
-              <Probe />
-            </ReplicationSyncProvider>
-          </NetworkStatusTestProvider>
-        </QueryClientProvider>
+        <NetworkStatusTestProvider value={{ isOnline: online, quality: null }}>
+          <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
+            <Probe />
+          </ReplicationSyncProvider>
+        </NetworkStatusTestProvider>
       );
     }
     const view = render(<Wrapper online />);

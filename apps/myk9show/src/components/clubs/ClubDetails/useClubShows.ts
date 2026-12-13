@@ -116,7 +116,9 @@ export function clubShowsStat({ upcoming, past, status }: ClubShows): StatCard {
   return {
     ...base,
     value: total.toString(),
-    detail1: total > 0 ? `Upcoming: ${upcoming.length}` : 'No shows scheduled',
-    detail2: total > 0 ? `Completed: ${past.length}` : 'Add your first show',
+    // A zero here is navigation only: the one "add your first show" action lives in the
+    // Upcoming Shows empty state and the header Actions menu (MYK9-3005).
+    detail1: total > 0 ? `Upcoming: ${upcoming.length}` : 'No shows yet',
+    detail2: total > 0 ? `Completed: ${past.length}` : '',
   };
 }

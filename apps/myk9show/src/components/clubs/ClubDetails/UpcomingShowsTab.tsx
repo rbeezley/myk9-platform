@@ -19,6 +19,8 @@ interface UpcomingShowsTabProps {
   onRegisterForShow: (showId: string) => void;
   /** Omitted when the viewer cannot create shows for this club (MYK9-890). */
   onAddShow?: (() => void) | undefined;
+  /** Past shows exist, so an empty list means no upcoming dates, not no shows ever. */
+  hasPastShows?: boolean;
 }
 
 export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
@@ -26,6 +28,7 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
   onViewShowDetails,
   onRegisterForShow,
   onAddShow,
+  hasPastShows = false,
 }) => {
   if (shows.length === 0) {
     return (
@@ -33,14 +36,18 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
         <Calendar className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-60" />
         <div className="text-lg font-medium mb-2 text-foreground">No Upcoming Shows</div>
         <div className="text-sm text-muted-foreground leading-relaxed mb-5">
-          {onAddShow
-            ? "This club doesn't have any shows scheduled yet. Add your first show to get started organizing events."
-            : "This club doesn't have any shows scheduled yet. Shows are added by the club's admins and appointed secretaries."}
+          {hasPastShows
+            ? onAddShow
+              ? 'Nothing is scheduled ahead. Past shows are under Past Shows.'
+              : "Nothing is scheduled ahead. Past shows are under Past Shows. Shows are added by the club's admins and appointed secretaries."
+            : onAddShow
+              ? "This club doesn't have any shows scheduled yet. Add your first show to get started organizing events."
+              : "This club doesn't have any shows scheduled yet. Shows are added by the club's admins and appointed secretaries."}
         </div>
         {onAddShow && (
           <Button onClick={onAddShow} className="inline-flex items-center gap-2">
             <Plus className="w-4 h-4" />
-            Add First Show
+            {hasPastShows ? 'Add a Show' : 'Add First Show'}
           </Button>
         )}
       </div>

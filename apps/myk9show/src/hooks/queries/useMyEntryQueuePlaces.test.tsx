@@ -7,6 +7,8 @@ import {
   readOwnClaimStates,
   settledQueuePlaces,
   settledQueuePlacesWithFreshness,
+  QUEUE_PLACES_BROADCAST_COALESCE_MS,
+  QUEUE_PLACES_LIVE_BACKSTOP_MS,
   QUEUE_PLACES_REFETCH_MS,
   QUEUE_PLACES_REPLICA_COALESCE_MS,
   useMyEntryQueuePlaces,
@@ -30,7 +32,16 @@ vi.mock('@/services/replication', () => ({
     },
   },
 }));
-const channel = vi.hoisted(() => ({ live: false }));
+const channel = vi.hoisted(() => ({
+  live: false,
+  listeners: new Set<(signal: { table: string }) => void>(),
+}));
+vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
+  subscribeToShowChanges: (_showId: string, listener: (signal: { table: string }) => void) => {
+    channel.listeners.add(listener);
+    return () => channel.listeners.delete(listener);
+  },
+}));
 vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => channel.live }));
 let online = true;
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online }));
@@ -230,27 +241,42 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
     });
     online = true;
     channel.live = false;
+    channel.listeners.clear();
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  // MYK9-3020: no timer while the show's live channel is connected.
-  it('makes no timed call while the live channel is connected, but still re-counts on a replica change', async () => {
+  // MYK9-3020: while the show's live channel is connected the 60 s timer slows to a backstop.
+  it('makes no 60 s call while the live channel is connected, only the slow backstop', async () => {
     channel.live = true;
     mount();
     await settle();
     expect(rpc).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS * 5);
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_LIVE_BACKSTOP_MS - 1_000);
     });
     expect(rpc).toHaveBeenCalledTimes(1);
 
-    replica.listeners.forEach(listener => listener());
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REPLICA_COALESCE_MS + 100);
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("re-counts on another exhibitor's progress (entries broadcast), once per window", async () => {
+    channel.live = true;
+    mount();
+    await settle();
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    channel.listeners.forEach(listener => listener({ table: 'classes' }));
+    channel.listeners.forEach(listener => listener({ table: 'entries' }));
+    channel.listeners.forEach(listener => listener({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_BROADCAST_COALESCE_MS + 100);
     });
     expect(rpc).toHaveBeenCalledTimes(2);
   });

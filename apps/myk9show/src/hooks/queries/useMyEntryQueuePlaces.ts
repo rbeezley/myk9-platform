@@ -5,8 +5,12 @@ import { cacheStrategies } from '@/lib/queryClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { parseClaimState, type ClaimState } from '@myk9/ringside/run-queue';
+import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
-import { useEntriesReplicaInvalidation } from './useEntriesReplicaInvalidation';
+import {
+  useEntriesReplicaInvalidation,
+  type ReplicaChangeSource,
+} from './useEntriesReplicaInvalidation';
 
 /**
  * MYK9-995: the caller's place in line for their own entries, counted on the
@@ -124,10 +128,33 @@ export function settledQueuePlacesWithFreshness(
 export const QUEUE_PLACES_REFETCH_MS = 60_000;
 /** Folds the replica's leading + trailing notices (and a sync burst) into one RPC. */
 export const QUEUE_PLACES_REPLICA_COALESCE_MS = 1_000;
+/**
+ * While the live channel is connected: how often a place is re-counted even with
+ * no signal. The server turns a quiet ring's claim from live to stale by elapsed
+ * time (10 min), which no row change announces, so this stays well inside it.
+ */
+export const QUEUE_PLACES_LIVE_BACKSTOP_MS = 180_000;
+/**
+ * Another exhibitor's dog entering the ring or finishing moves a place without
+ * changing this device's own entries, so the show's entries broadcast also
+ * re-counts, at most once per window to keep a busy ring from fanning out.
+ */
+export const QUEUE_PLACES_BROADCAST_COALESCE_MS = 10_000;
 /** Query key prefix shared by every queue-places query (see the key in the hook). */
 const QUEUE_PLACES_KEY = 'my-entry-queue-places';
 
 const NO_SHOW_IDS: readonly string[] = [];
+const NO_SOURCES: readonly ReplicaChangeSource[] = [];
+
+/** The show's entries broadcast as a change source for `useEntriesReplicaInvalidation`. */
+function showEntriesBroadcast(showId: string): ReplicaChangeSource {
+  return {
+    subscribe: callback =>
+      subscribeToShowChanges(showId, signal => {
+        if (signal.table === 'entries') callback();
+      }),
+  };
+}
 
 export function useMyEntryQueuePlacesWithFreshness(
   entryIds: readonly string[],
@@ -137,9 +164,10 @@ export function useMyEntryQueuePlacesWithFreshness(
   const isOnline = useIsOnline();
   const ids = useMemo(() => [...new Set(entryIds)].sort(), [entryIds]);
   const key = ids.join(',');
-  // MYK9-3020: while the show's live channel is SUBSCRIBED the replica-change
-  // refresh below carries freshness, so the timer stops (MYK9-1306 pattern).
-  // Any other state, or no show given, keeps the 60 s fallback.
+  // MYK9-3020: while the show's live channel is SUBSCRIBED, the replica-change
+  // refresh and the show's entries broadcast (both below) carry freshness, so the
+  // 60 s timer slows to a 3 min backstop (MYK9-1306 pattern). Any other state, or
+  // no show given, keeps the 60 s fallback.
   const showIds = useMemo(() => (showId ? [showId] : NO_SHOW_IDS), [showId]);
   const channelLive = useShowChannelsLive(showIds);
 
@@ -153,12 +181,22 @@ export function useMyEntryQueuePlacesWithFreshness(
     // its own, so re-count each minute while the page is visible and the live
     // channel is down, and at once (below) when a score or check-in reaches
     // this device. `dataUpdatedAt` stays the time of the last real answer.
-    refetchInterval: channelLive ? false : QUEUE_PLACES_REFETCH_MS,
+    refetchInterval: channelLive ? QUEUE_PLACES_LIVE_BACKSTOP_MS : QUEUE_PLACES_REFETCH_MS,
   });
 
   useEntriesReplicaInvalidation(
     [[QUEUE_PLACES_KEY, user?.id ?? 'anonymous']],
     QUEUE_PLACES_REPLICA_COALESCE_MS
+  );
+
+  const broadcastSources = useMemo(
+    () => (showId ? [showEntriesBroadcast(showId)] : NO_SOURCES),
+    [showId]
+  );
+  useEntriesReplicaInvalidation(
+    [[QUEUE_PLACES_KEY, user?.id ?? 'anonymous']],
+    QUEUE_PLACES_BROADCAST_COALESCE_MS,
+    broadcastSources
   );
 
   return settledQueuePlacesWithFreshness(query, isOnline);

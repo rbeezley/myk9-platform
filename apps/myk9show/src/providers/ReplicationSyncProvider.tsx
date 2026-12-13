@@ -35,6 +35,7 @@ import {
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
 import { toast } from 'sonner';
+import { mapWithConcurrency } from './mapWithConcurrency';
 import { showConflictNotice } from './conflictNotice';
 import { showFailedWriteNotice } from './failedWriteNotice';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
@@ -130,6 +131,9 @@ export const REPLICATED_TABLES = [
   { name: 'waitlist_entries', table: replicatedWaitlistEntriesTable },
   { name: 'paperwork_prints', table: replicatedPaperworkPrintsTable },
 ] as const;
+
+/** MYK9-3015: table downloads one device runs in parallel during a pass. */
+export const MAX_PARALLEL_TABLE_DOWNLOADS = 4;
 
 const REPLICATED_TABLE_NAMES = REPLICATED_TABLES.map(({ name }) => name);
 const REPLICATED_TABLE_NAME_SET: ReadonlySet<string> = new Set(REPLICATED_TABLE_NAMES);
@@ -470,8 +474,15 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           tablesStatus: { ...prev.tablesStatus, ...createTablesStatus(selectedNames, 'syncing') },
         }));
 
-        const syncResults = await Promise.all(
-          selectedTables.map(async ({ name, table, scope }) => {
+        // MYK9-3015: at most MAX_PARALLEL_TABLE_DOWNLOADS reads per device at once (full and
+        // scoped passes alike), started in table order so shows, trials, classes and entries land
+        // first. A table that has not started when the pass aborts never starts.
+        const syncResults = await mapWithConcurrency(
+          selectedTables,
+          MAX_PARALLEL_TABLE_DOWNLOADS,
+          async ({ name, table, scope }) => {
+            if (signal.aborted)
+              return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
             try {
               // Bounded by the pass signal whatever a table does after its download.
               const result = await abortableWait(table.sync(scope, { signal }), signal);
@@ -496,7 +507,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
                 recoveredFromEmptyReplica: false,
               };
             }
-          })
+          }
         );
 
         if (signal.aborted) {

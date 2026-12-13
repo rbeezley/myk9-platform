@@ -72,7 +72,7 @@ describe('second dog on a two-dog order (MYK9-2776)', () => {
     const { onOpenCheckIn } = renderTwoDogOrder({ checkInStatus: 'at-gate' });
 
     await userEvent.click(
-      screen.getByRole('button', { name: "Change Willow's check-in for Container Novice A" })
+      screen.getByRole('button', { name: 'Change check-in for Willow, Container Novice A' })
     );
 
     expect(onOpenCheckIn).toHaveBeenCalledWith(

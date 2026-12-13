@@ -1,0 +1,135 @@
+/**
+ * The secondary line of a My Shows class row (MYK9-2988): change check-in, change class,
+ * requirements and the one destructive verb, each labelled in words and at least 44px tall.
+ *
+ * @module MyEntriesPage/modules/MyShowClassRowTools
+ */
+
+import React from 'react';
+import { ClassChangeRowControls } from './ClassChangeRowControls';
+import type { ClassRowKind } from './myShowDogState';
+import type { MyShowClass } from './groupEntriesByShow';
+import type { MyEntry } from './my-entries-types';
+
+/** States that carry a "change" link into the existing check-in dialog. */
+const CHANGEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
+  'at-gate',
+  'come-to-gate',
+  'conflict',
+  'pulled',
+  'checked-in',
+]);
+
+const LINK_BASE_CLASS =
+  'inline-flex min-h-[44px] items-center rounded font-medium ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
+
+/** Brand link colour: "change" and "Check in". */
+export const LINK_CLASS = `${LINK_BASE_CLASS} text-primary hover:underline`;
+
+/**
+ * The leave verb: the status text's grey, underlined at rest so it still reads
+ * as a link. Its own variant rather than `LINK_CLASS` plus an override, because
+ * two colour utilities on one element are decided by stylesheet order, and
+ * `text-primary` won.
+ */
+const MUTED_LINK_CLASS = `${LINK_BASE_CLASS} text-muted-foreground underline`;
+
+export interface MyShowClassRowToolsProps {
+  cls: MyShowClass;
+  kind: ClassRowKind;
+  dogName: string;
+  showId: string;
+  order: MyEntry | undefined;
+  /** The order seen as the dog that owns this row, or undefined. */
+  dogOrder: MyEntry | undefined;
+  dogClassIds: ReadonlySet<string>;
+  /** Date and trial label: the discriminator the withdraw label and chooser name. */
+  classWhen: string;
+  canLeave: boolean;
+  canChange: boolean;
+  onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
+  onOpenRequirements: () => void;
+  onLeaveClass: (cls: MyShowClass, classWhen: string) => void;
+  onClassChanged?: (() => void | Promise<void>) | undefined;
+}
+
+export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
+  cls,
+  kind,
+  dogName,
+  showId,
+  order,
+  dogOrder,
+  dogClassIds,
+  classWhen,
+  canLeave,
+  canChange,
+  onOpenCheckIn,
+  onOpenRequirements,
+  onLeaveClass,
+  onClassChanged,
+}) => (
+  <span className="myk9-entries-class-tools">
+    {CHANGEABLE.has(kind) && dogOrder && (
+      <>
+        <button
+          type="button"
+          onClick={() => onOpenCheckIn(dogOrder, cls)}
+          aria-label={`Change check-in for ${dogName}, ${cls.name}`}
+          className={LINK_CLASS}
+        >
+          Change check-in
+        </button>
+      </>
+    )}
+    {/* The one destructive verb on this page, anchored to the row that
+            owns it. Muted rather than `text-destructive`: it sits beside a
+            check-in control the exhibitor uses far more often, and the
+            chooser it opens is where the consequences are stated. */}
+    <ClassChangeRowControls
+      cls={cls}
+      dogName={dogName}
+      showId={showId}
+      dogClassIds={dogClassIds}
+      allowSameDayMoveUps={order?.allowSameDayMoveUps}
+      canChange={canChange}
+      onChanged={onClassChanged}
+    />
+    {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
+    {cls.classId && !cls.unresolved && (
+      <>
+        <button
+          type="button"
+          onClick={() => onOpenRequirements()}
+          aria-label={`Requirements for ${cls.name}`}
+          aria-haspopup="dialog"
+          className={LINK_CLASS}
+        >
+          Requirements
+        </button>
+      </>
+    )}
+    {canLeave && (
+      <>
+        <button
+          type="button"
+          onClick={() => onLeaveClass(cls, classWhen)}
+          // WCAG 2.5.3 Label in Name: the accessible name has to START with
+          // the visible words, or a voice-control user saying "click Leave
+          // class" does not reach the one destructive control on the page.
+          // The two sibling controls this file renders already satisfy it
+          // ("Check in …", "Change …"); this one did not.
+          aria-label={
+            classWhen
+              ? `Pull or withdraw: ${dogName} from ${cls.name}, ${classWhen}`
+              : `Pull or withdraw: ${dogName} from ${cls.name}`
+          }
+          className={`${MUTED_LINK_CLASS} ml-auto`}
+        >
+          Pull or withdraw…
+        </button>
+      </>
+    )}
+  </span>
+);

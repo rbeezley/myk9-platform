@@ -17,7 +17,11 @@ import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
 import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
-import { ShowTodayBanner } from '@/features/show-today/ShowTodayBanner';
+import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
+import { useEntryCloseNow } from './modules/useEntryCloseNow';
+import { useTodayClock } from './modules/useTodayClock';
+import { groupEntriesByShow } from './modules/groupEntriesByShow';
+import { buildShowTodayCardItems } from './modules/myShowsToday';
 import { FinishSetupLine } from './modules/FinishSetupLine';
 import { FirstRunZeroState } from '@/components/exhibitor/FirstRunZeroState';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
@@ -157,6 +161,17 @@ const MyEntriesPage: React.FC = () => {
     [entries]
   );
   const selfCheckinByClassId = useSelfCheckinMap(selfCheckinClassIds);
+  // MYK9-2988: today's dog, class and time, from the same show groups the list renders.
+  const todayNow = useTodayClock();
+  // The list keeps its precise entry-close wakes (useEntryCloseNow) and also follows the
+  // rollover clock, so the card and the list's check-in rows never disagree about today.
+  const closeNow = useEntryCloseNow(entries, true);
+  const listNow = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
+  const todayCardItems = useMemo(
+    () => buildShowTodayCardItems(groupEntriesByShow(entries), todayNow),
+    [entries, todayNow]
+  );
+  const showDayActive = todayCardItems.length > 0;
 
   const navigate = useNavigate();
 
@@ -300,41 +315,36 @@ const MyEntriesPage: React.FC = () => {
                 onRetry={refreshEntries}
               />
             )}
-            {/* A flat card, not a tinted gradient. The previous primary-tinted
-              gradient panel never actually rendered: opacity modifiers on
-              var()-backed tokens do not compile, and only the handful written
-              out by hand in index.css (see the color-mix block near line 265)
-              produce any CSS at all. None of this panel's three were on that
-              list, so the header has been an unpainted box the whole time.
-              DESIGN.md's Flat-by-Default rule says a resting surface is carried
-              by border and tone rather than decorative chroma, so it becomes a
-              real card instead of a gradient that was only ever theoretical. */}
-            <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                    My Shows
-                  </h1>
+            {/* MYK9-2988: a compact header, not a card. On a show day the greeting steps aside and
+              "Enter a Show" drops to an outline button, so the show-day card below carries the one
+              filled action. Without a show today, "Enter a Show" stays the filled primary. */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                  My Shows
+                </h1>
+                {!showDayActive && (
                   <DashboardGreeting
                     firstName={firstName}
-                    subtitle="Here's what's happening with your shows"
-                    className="text-base font-medium text-muted-foreground mt-1"
+                    className="mt-0.5 text-base font-medium text-muted-foreground"
                   />
-                </div>
-                <Button onClick={() => navigate('/shows')} className="min-h-[44px]">
-                  <CalendarIcon className="h-4 w-4 mr-2" />
-                  Enter a Show
-                </Button>
+                )}
               </div>
+              <Button
+                variant={showDayActive ? 'outline' : 'default'}
+                onClick={() => navigate('/shows')}
+                className={`min-h-[44px] shrink-0 ${showDayActive ? 'border-primary bg-background text-primary' : ''}`}
+              >
+                <CalendarIcon className="mr-2 hidden h-4 w-4 sm:block" />
+                Enter a Show
+              </Button>
             </div>
 
-            {/* Canonical "Show today" entry point into /at-show (auto-favorites
-              today's dogs). Replaces a stale ad-hoc card that linked to the
-              retired /exhibitor/show-day route. Renders nothing when no show is
-              today. This is the surface an entered exhibitor actually lands on,
+            {/* Today's dog, class and time, with the one filled "Go to show day" action. Renders
+              nothing when no show is today. This is the surface an entered exhibitor lands on,
               since HomeRedirect keeps them off Home (where the banner also mounts). */}
+            <ShowTodayCard items={todayCardItems} />
             <FinishSetupLine />
-            <ShowTodayBanner />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, an empty dog-strip gap, and an
@@ -449,6 +459,7 @@ const MyEntriesPage: React.FC = () => {
                       }
                       filteredEntries={filteredEntries}
                       allOrders={entries}
+                      now={listNow}
                       source={entriesSource}
                       selectedStatus={selectedStatus}
                       selfCheckinByClassId={selfCheckinByClassId}

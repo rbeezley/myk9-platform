@@ -1,8 +1,7 @@
-import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { CalendarDays, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useShowTodayBanner } from './useShowTodayBanner';
+import { useOpenShowDay } from './useOpenShowDay';
 import { formatClassTime, type ShowTodayBannerItem } from './showTodayBanner.helpers';
 import { pluralize } from '@/utils/pluralize';
 
@@ -28,20 +27,8 @@ const iconClassName =
   'flex size-10 shrink-0 items-center justify-center rounded-lg bg-success/20 text-success ';
 
 export function ShowTodayBanner() {
-  const navigate = useNavigate();
   const { items, variant, isLoading, preFavoriteShow } = useShowTodayBanner();
-
-  const openShow = useCallback(
-    async (showId: string) => {
-      try {
-        await preFavoriteShow(showId);
-      } catch {
-        // Route anyway; /at-show mount makes the same pre-favorite attempt.
-      }
-      navigate(`/at-show/${showId}`);
-    },
-    [navigate, preFavoriteShow]
-  );
+  const openShow = useOpenShowDay(preFavoriteShow);
 
   if (isLoading || variant === 'hidden') return null;
 

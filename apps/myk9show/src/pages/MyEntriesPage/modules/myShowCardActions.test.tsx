@@ -314,7 +314,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
       })
     ).toBeInTheDocument();
     // And the check-in "change" link is still there — the two do different things.
-    expect(screen.getByRole('button', { name: /Change Juni's check-in/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Change check-in for Juni/ })).toBeInTheDocument();
   });
 
   // Round 1, lens K (P2-2) + the owner rule this PR states in its body and in

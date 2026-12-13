@@ -33,7 +33,7 @@ import { formatStartTime } from '@/components/schedule/schedule-timeline.utils';
 import { runQueueStateNote } from '@myk9/ringside/run-queue';
 import { canLeaveClass } from './leaveClassRow';
 import { canChangeClass, classChangesClosedByShow } from './changeClassRow';
-import { ClassChangeRowControls } from './ClassChangeRowControls';
+import { LINK_CLASS, MyShowClassRowTools } from './MyShowClassRowTools';
 import type { ClassRowKind } from './myShowDogState';
 import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
 import type { DayCheckInContext } from './dayCheckIn';
@@ -62,29 +62,13 @@ function runOrderText(kind: ClassRowKind, runOrder: number | undefined): string 
     : null;
 }
 
-/** States that carry a "change" link into the existing check-in dialog. */
-const CHANGEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
-  'at-gate',
-  'come-to-gate',
-  'conflict',
-  'pulled',
-  'checked-in',
-]);
-
-const LINK_BASE_CLASS =
-  'inline-flex min-h-[44px] items-center rounded font-medium ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
-
-/** Brand link colour: "change" and "Check in". */
-const LINK_CLASS = `${LINK_BASE_CLASS} text-primary hover:underline`;
-
-/**
- * The leave verb: the status text's grey, underlined at rest so it still reads
- * as a link. Its own variant rather than `LINK_CLASS` plus an override, because
- * two colour utilities on one element are decided by stylesheet order, and
- * `text-primary` won.
- */
-const MUTED_LINK_CLASS = `${LINK_BASE_CLASS} text-muted-foreground underline`;
+/** Rows with a muted word and no control. */
+const PASSIVE_TEXT: Partial<Record<ClassRowKind, string>> = {
+  'opens-later': CLASS_ROW_TEXT.opensLater,
+  'closed-today': CLASS_ROW_TEXT.closedToday,
+  'day-unknown': CLASS_ROW_TEXT.dayUnknown,
+  'not-run': CLASS_ROW_TEXT.notRun,
+};
 
 export interface MyShowClassRowProps {
   cls: MyShowClass;
@@ -156,21 +140,21 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   const state = classRowDisplay(cls, checkInContext);
   const dogOrder = asDogOrder(order, cls.id);
   const word = state.word;
+  const passiveText = PASSIVE_TEXT[state.kind];
 
-  const when = [
-    cls.trialDate ? formatWeekdayMonthDay(cls.trialDate) : null,
+  const startTime = formatStartTime(cls.startTime ?? null);
+  // Day and time lead the row so two classes with the same name on different days or times are
+  // told apart without reading further (MYK9-2988). A missing time is simply absent, never "TBD".
+  const when = [cls.trialDate ? formatWeekdayMonthDay(cls.trialDate) : null, startTime].filter(
+    (part): part is string => Boolean(part)
+  );
+  const timeNotPosted = Boolean(cls.trialDate) && !startTime;
+  const trialLabel =
     showTrialNumber && (cls.trialName || cls.trialNumber)
       ? formatTrialLabel({ name: cls.trialName, trialNumber: cls.trialNumber })
-      : null,
-  ].filter((part): part is string => Boolean(part));
-  // Judge and time sit on their own line: both are optional and the judge's
-  // name can be long, while the date stays on one line (never "TBD").
+      : null;
   const runOrder = runOrderText(state.kind, cls.runOrder);
   const paperNote = onPaper ? runQueueStateNote({ kind: 'paper' }) : null;
-  const detailParts = [
-    judgeName ? `Judge ${judgeName}` : null,
-    formatStartTime(cls.startTime ?? null),
-  ].filter((part): part is string => Boolean(part));
 
   // All five terms live in `leaveClassRow.ts` so the rule is drivable without a
   // render. Deliberately NOT gated on the entry-close deadline — see that
@@ -197,151 +181,91 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   // keys its body on the class id — but the destructive control and all three
   // of the chooser's steps were naming the class by that ambiguous string
   // alone, so a screen-reader user got two identical buttons.
-  const classWhen = when.join(' · ');
+  const classWhen = [when[0] ?? null, trialLabel].filter(Boolean).join(' · ');
 
   return (
     <div className="myk9-entries-class-row">
-      <span className="myk9-entries-class-name text-foreground">{cls.name}</span>
       <span className="myk9-entries-class-when">
-        {classWhen}
-        {(detailParts.length > 0 || runOrder) && (
-          <span className="myk9-entries-class-when-detail">
-            {detailParts.length > 0 && (
-              // Parts wrap as units with a gap and no separator glyph, so no line
-              // can start or end on a dangling "·".
-              <span className="flex flex-wrap gap-x-3">
-                {detailParts.map(part => (
-                  <span key={part}>{part}</span>
-                ))}
-              </span>
-            )}
-            {/* Its own line, one unit: "Running order" never wraps away from its number,
-                and no separator is left to dangle at a line end. */}
-            {runOrder && (
-              <span className="block whitespace-nowrap" data-testid="class-row-running-order">
-                {runOrder}
-              </span>
-            )}
-            {runOrder && paperNote && (
-              <span className="block" data-testid="class-row-paper-note">
-                {paperNote}
-              </span>
-            )}
-          </span>
-        )}
+        <span className="font-semibold text-foreground">{when.join(' · ')}</span>
+        {timeNotPosted && <span className="block">Time not posted</span>}
+        {trialLabel && <span className="block">{trialLabel}</span>}
+      </span>
+      <span className="myk9-entries-class-main">
+        <span className="myk9-entries-class-name text-foreground">{cls.name}</span>
+        {judgeName && <span className="myk9-entries-class-when-detail">Judge {judgeName}</span>}
       </span>
       <span className="myk9-entries-class-state">
-        {state.kind === 'result' && renderResult()}
-        {word && (
-          <span className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}>
-            {word.text}
-          </span>
-        )}
-        {refundNote && (
-          <span className="block text-sm text-muted-foreground" data-testid="class-row-refund">
-            {refundNoteText(refundNote)}
-          </span>
-        )}
-        {CHANGEABLE.has(state.kind) && dogOrder && (
-          <>
+        <span className="myk9-entries-class-status">
+          {state.kind === 'result' && renderResult()}
+          {word && (
+            <span
+              className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}
+            >
+              {word.text}
+            </span>
+          )}
+          {refundNote && (
+            <span className="block text-sm text-muted-foreground" data-testid="class-row-refund">
+              {refundNoteText(refundNote)}
+            </span>
+          )}
+          {state.kind === 'check-in-available' && (
             <button
               type="button"
-              onClick={() => onOpenCheckIn(dogOrder, cls)}
-              aria-label={`Change ${dogName}'s check-in for ${cls.name}`}
+              onClick={() => onCheckInClass(cls)}
+              aria-label={`Check in ${dogName} for ${cls.name}`}
               className={LINK_CLASS}
             >
-              change
+              {CLASS_ROW_TEXT.checkIn}
             </button>
-          </>
-        )}
-        {state.kind === 'check-in-available' && (
-          <button
-            type="button"
-            onClick={() => onCheckInClass(cls)}
-            aria-label={`Check in ${dogName} for ${cls.name}`}
-            className={LINK_CLASS}
-          >
-            {CLASS_ROW_TEXT.checkIn}
-          </button>
-        )}
-        {state.kind === 'opens-later' && (
-          <span className="text-muted-foreground">{CLASS_ROW_TEXT.opensLater}</span>
-        )}
-        {/* Ahead of the trial day AND not eligible for check-in that day
-            either way (pending review, self check-in disabled, unresolved
-            class) — no control to offer and no promise to make. The
-            dog-level status and the row's own date already say what is
-            true. */}
-        {state.kind === 'not-yet-eligible' && null}
-        {/* The trial day, but no control for this row: self check-in closed by
-            the secretary, entry not accepted yet, or an unresolved class. The
-            secretary owns check-in in every one of those cases. */}
-        {state.kind === 'closed-today' && (
-          <span className="text-muted-foreground">{CLASS_ROW_TEXT.closedToday}</span>
-        )}
-        {state.kind === 'day-unknown' && (
-          <span className="text-muted-foreground">{CLASS_ROW_TEXT.dayUnknown}</span>
-        )}
-        {state.kind === 'not-run' && (
-          <span className="text-muted-foreground">{CLASS_ROW_TEXT.notRun}</span>
-        )}
-        {/* Settled without a score — absent, excused, withdrawn. The existing
+          )}
+          {/* One muted word, no control. 'not-yet-eligible' has none on purpose: ahead of the trial
+            day and not eligible either way (pending review, self check-in off, unresolved class),
+            the dog-level status and the row's date already say what is true. 'closed-today' is the
+            trial day with the secretary owning check-in. */}
+          {passiveText && <span className="text-muted-foreground">{passiveText}</span>}
+          {/* Settled without a score — absent, excused, withdrawn. The existing
             ResultBadge already names each one; only a row whose outcome was
             never recorded falls back to the bare word. */}
-        {state.kind === 'absent' &&
-          (state.outcomeStatus ? (
-            <ResultBadge resultStatus={state.outcomeStatus} />
-          ) : (
-            <span className="text-muted-foreground">{CLASS_ROW_TEXT.absent}</span>
-          ))}
-        {/* The one destructive verb on this page, anchored to the row that
-            owns it. Muted rather than `text-destructive`: it sits beside a
-            check-in control the exhibitor uses far more often, and the
-            chooser it opens is where the consequences are stated. */}
-        <ClassChangeRowControls
+          {state.kind === 'absent' &&
+            (state.outcomeStatus ? (
+              <ResultBadge resultStatus={state.outcomeStatus} />
+            ) : (
+              <span className="text-muted-foreground">{CLASS_ROW_TEXT.absent}</span>
+            ))}
+          {/* Grouped with check-in: the posted running order is a fact about this class, shown
+            beside the check-in state rather than buried under the class name. */}
+          {runOrder && (
+            <span
+              className="whitespace-nowrap text-muted-foreground"
+              data-testid="class-row-running-order"
+            >
+              {runOrder}
+            </span>
+          )}
+          {runOrder && paperNote && (
+            <span className="basis-full text-muted-foreground" data-testid="class-row-paper-note">
+              {paperNote}
+            </span>
+          )}
+        </span>
+        {/* Secondary, but labelled in words: change, requirements and the one destructive verb. */}
+        <MyShowClassRowTools
           cls={cls}
+          kind={state.kind}
           dogName={dogName}
           showId={showId}
+          order={order}
+          dogOrder={dogOrder}
           dogClassIds={dogClassIds}
-          allowSameDayMoveUps={order?.allowSameDayMoveUps}
+          classWhen={classWhen}
+          canLeave={canLeave}
           canChange={canChange}
-          onChanged={onClassChanged}
+          onOpenCheckIn={onOpenCheckIn}
+          onOpenRequirements={() => setRequirementsOpen(true)}
+          onLeaveClass={onLeaveClass}
+          onClassChanged={onClassChanged}
         />
-        {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
-        {cls.classId && !cls.unresolved && (
-          <>
-            <button
-              type="button"
-              onClick={() => setRequirementsOpen(true)}
-              aria-label={`Requirements for ${cls.name}`}
-              aria-haspopup="dialog"
-              className={LINK_CLASS}
-            >
-              Requirements
-            </button>
-          </>
-        )}
-        {canLeave && (
-          <>
-            <button
-              type="button"
-              onClick={() => onLeaveClass(cls, classWhen)}
-              // WCAG 2.5.3 Label in Name: the accessible name has to START with
-              // the visible words, or a voice-control user saying "click Leave
-              // class" does not reach the one destructive control on the page.
-              // The two sibling controls this file renders already satisfy it
-              // ("Check in …", "Change …"); this one did not.
-              aria-label={
-                classWhen
-                  ? `Pull or withdraw: ${dogName} from ${cls.name}, ${classWhen}`
-                  : `Pull or withdraw: ${dogName} from ${cls.name}`
-              }
-              className={MUTED_LINK_CLASS}
-            >
-              Pull or withdraw…
-            </button>
-          </>
-        )}
       </span>
       {requirementsOpen && cls.classId && (
         <ClassRequirementsDialog

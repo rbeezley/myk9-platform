@@ -126,9 +126,8 @@ test('phone 390px: class row running order is one line, no dangling separator, R
 
   const details = await page
     .locator('.myk9-entries-class-when-detail')
-    .evaluateAll(els =>
-      els.flatMap(el => Array.from(el.children).map(child => child.textContent ?? ''))
-    );
+    .evaluateAll(els => els.map(el => el.textContent ?? ''));
+  expect(details.length).toBeGreaterThan(0);
   for (const text of details) {
     const trimmed = text.trim();
     expect(trimmed.startsWith('·'), `detail line starts with a separator: "${trimmed}"`).toBe(
@@ -218,7 +217,7 @@ test('phone 390px: show header and show-day banner have no separator glyphs', as
   }
 
   const banner = page.locator(
-    'section[aria-label="Show today"], section[aria-label="Shows today"]'
+    'section[aria-label^="Show today"], section[aria-label="Shows today"]'
   );
   if ((await banner.count()) === 0) {
     test.info().annotations.push({

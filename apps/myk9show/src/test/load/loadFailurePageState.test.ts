@@ -60,6 +60,34 @@ describe('failure page state', () => {
     ]);
   });
 
+  it('redacts credentials in page text, console errors and the route', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(2, directory);
+    const { page, handlers } = fakePage({ ...snapshot, text: 'Bearer abc.def.ghi expired' });
+    collector.watch(page);
+    handlers[0]({
+      type: () => 'error',
+      text: () => 'GET /rest?apikey=sekret failed, token=hunter2',
+    });
+    await collector.capture(page, 'w', '/s/class?access_token=xyz');
+    const raw = await readFile(join(directory, 'shard-2-page-states.json'), 'utf8');
+    expect(raw).not.toMatch(/abc\.def|sekret|hunter2|xyz/);
+    expect(raw).toContain('[REDACTED]');
+  });
+
+  it('keeps the cap and a valid file when many sessions fail at the same time', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(4, directory);
+    const { page } = fakePage(snapshot);
+    await Promise.all(
+      Array.from({ length: MAX_PAGE_STATES_PER_SHARD + 6 }, (_value, index) =>
+        collector.capture(page, 'w', `/r${index}`)
+      )
+    );
+    const written = JSON.parse(await readFile(join(directory, 'shard-4-page-states.json'), 'utf8'));
+    expect(written).toHaveLength(MAX_PAGE_STATES_PER_SHARD);
+  });
+
   it('never throws when the snapshot fails, and stops after the per-shard cap', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
     const collector = new FailurePageStateCollector(1, directory);

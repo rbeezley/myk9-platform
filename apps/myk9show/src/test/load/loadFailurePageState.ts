@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
+import { sanitizeFailureMessage } from './loadShardFailure';
 
 /**
  * MYK9-126: a failed workflow record only says WHICH wait timed out. This keeps a
@@ -31,7 +32,7 @@ export interface FailurePageState {
 }
 
 export function redactPageText(text: string): string {
-  return text
+  return sanitizeFailureMessage(text)
     .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '<email>')
     .replace(/\s+/g, ' ')
     .trim()
@@ -40,6 +41,9 @@ export function redactPageText(text: string): string {
 
 export class FailurePageStateCollector {
   private readonly states: FailurePageState[] = [];
+  /** Slots taken, counted before the slow page read so concurrent failures cannot all pass the cap. */
+  private reserved = 0;
+  private writeChain: Promise<void> = Promise.resolve();
   private readonly consoleErrors = new WeakMap<Page, string[]>();
 
   constructor(
@@ -60,7 +64,8 @@ export class FailurePageStateCollector {
 
   /** Best effort: a snapshot that cannot be taken must never change the run's outcome. */
   async capture(page: Page, workload: string, route: string): Promise<void> {
-    if (this.states.length >= MAX_PAGE_STATES_PER_SHARD) return;
+    if (this.reserved >= MAX_PAGE_STATES_PER_SHARD) return;
+    this.reserved += 1;
     try {
       const snapshot = await Promise.race([
         page.evaluate(() => ({
@@ -79,7 +84,7 @@ export class FailurePageStateCollector {
       ]);
       this.states.push({
         workload,
-        route,
+        route: redactPageText(route),
         title: redactPageText(snapshot.title),
         headings: snapshot.headings.slice(0, 5).map(heading => redactPageText(heading)),
         textExcerpt: redactPageText(snapshot.text),
@@ -90,15 +95,20 @@ export class FailurePageStateCollector {
       });
       await this.write();
     } catch {
-      // Evidence only.
+      // Evidence only. A snapshot that could not be taken frees its slot.
+      this.reserved -= 1;
     }
   }
 
-  private async write(): Promise<void> {
-    await mkdir(this.directory, { recursive: true });
-    await writeFile(
-      resolve(this.directory, `shard-${this.shardIndex}-page-states.json`),
-      `${JSON.stringify(this.states, null, 2)}\n`
-    );
+  /** One write at a time, each carrying every state taken so far. */
+  private write(): Promise<void> {
+    this.writeChain = this.writeChain.then(async () => {
+      await mkdir(this.directory, { recursive: true });
+      await writeFile(
+        resolve(this.directory, `shard-${this.shardIndex}-page-states.json`),
+        `${JSON.stringify(this.states, null, 2)}\n`
+      );
+    });
+    return this.writeChain;
   }
 }

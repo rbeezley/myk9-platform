@@ -62,7 +62,7 @@ export async function walkWizardScreens(
   };
   await page.goto(`/shows/${showId}/register`);
   await waitForScreenText(page);
-  await page.getByRole('button', { name: 'Add a new dog' }).click();
+  await page.getByRole('button', { name: 'Add a dog' }).click();
   await page.getByRole('dialog').getByText('Registration Organization').first().waitFor();
   check(
     'exhibitor: register, Add dog',

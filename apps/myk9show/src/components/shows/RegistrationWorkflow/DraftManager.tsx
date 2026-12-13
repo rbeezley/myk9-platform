@@ -1,5 +1,4 @@
 import { Button } from '../../ui/button';
-import { CheckCircle } from 'lucide-react';
 import { SavedDraft, DraftMetadata } from '../../../hooks/useDraftPersistence';
 import { notifications } from '@/lib/notifications';
 
@@ -8,7 +7,6 @@ interface DraftManagerProps {
   /** Start over: discards a saved entry so it stops prompting on every visit. */
   deleteDraft: (draftId: string) => void;
   availableDrafts: DraftMetadata[];
-  hasUnsavedChanges: boolean;
   onDraftLoaded?: (draft: SavedDraft) => boolean | void;
   showResume?: boolean;
   dogsReady?: boolean;
@@ -23,7 +21,6 @@ export function DraftManager({
   loadDraft,
   deleteDraft,
   availableDrafts,
-  hasUnsavedChanges,
   onDraftLoaded,
   showResume = false,
   dogsReady = true,
@@ -54,11 +51,12 @@ export function DraftManager({
     );
   };
 
-  return (
-    <div className="flex w-full flex-wrap items-center justify-end gap-3">
-      {/* Save Status Indicator */}
-      <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />
+  // The save status lives in the pinned wizard header (DraftIndicator); this renders only the
+  // resume prompt, so with no resumable draft it takes no space in the step.
+  if (!latestEntryDraft) return null;
 
+  return (
+    <div className="mb-4 flex w-full flex-wrap items-center justify-end gap-3">
       {latestEntryDraft && (
         <section className="flex w-full flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -97,24 +95,4 @@ export function DraftManager({
       )}
     </div>
   );
-}
-
-interface DraftIndicatorProps {
-  hasUnsavedChanges: boolean;
-}
-
-/**
- * Simple indicator component showing draft status
- */
-export function DraftIndicator({ hasUnsavedChanges }: DraftIndicatorProps) {
-  if (!hasUnsavedChanges) {
-    return (
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-        <CheckCircle className="h-3 w-3 text-green-500" />
-        <span>Saved</span>
-      </div>
-    );
-  }
-
-  return null;
 }

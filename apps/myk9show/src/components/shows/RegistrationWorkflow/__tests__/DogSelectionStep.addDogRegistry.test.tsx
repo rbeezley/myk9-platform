@@ -68,12 +68,12 @@ describe('DogSelectionStep Add Dog panel registry (MYK9-2983)', () => {
   it.each([
     ['UKC', 'UKC (United Kennel Club)'],
     ['ASCA', 'ASCA (Australian Shepherd Club of America)'],
-  ])('with dogs: "Add a new dog" starts on the %s registry', async (registry, label) => {
+  ])('with dogs: "Add a dog" starts on the %s registry', async (registry, label) => {
     storeDogs = [seededDog];
     const { user } = render(
       <DogSelectionStep selectedDogs={[]} onSelectionChange={vi.fn()} showRegistryId={registry} />
     );
-    await user.click(await screen.findByRole('button', { name: /Add a new dog/ }));
+    await user.click(await screen.findByRole('button', { name: /Add a dog/ }));
     expect(
       await screen.findByRole('combobox', { name: /Registration Organization/ })
     ).toHaveTextContent(label);

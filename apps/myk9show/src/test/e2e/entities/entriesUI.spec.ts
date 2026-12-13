@@ -119,7 +119,7 @@ test.describe('Browse entries', () => {
     // MYK9-1242: one Add Entry, straight to the secretary flow; no "who are you entering" choice.
     await chooseAction(page, /^Add entry/);
     await page.waitForURL(`**/secretary/register/${LIVE_SECRETARY_SHOW_ID}`, { timeout: 10_000 });
-    await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
       timeout: 15_000,
     });
   });

@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DogSelectionStep } from '@/components/shows/RegistrationWorkflow/DogSelectionStep';
 import { UserRole } from '@/types/auth-types';
-import type { Dog } from '@/types/dog-types';
+import { getDogDisplayName, type Dog } from '@/types/dog-types';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 // Mock the dog store compat hook
@@ -500,7 +500,7 @@ describe('DogSelectionStep', () => {
 
     expect(screen.getByText(/no eligible dogs found/i)).toBeInTheDocument();
     expect(screen.queryByTestId('add-dog-panel')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /add a new dog/i }));
+    await user.click(screen.getByRole('button', { name: /add a dog/i }));
     expect(screen.getByTestId('add-dog-panel')).toBeInTheDocument();
   });
 
@@ -529,14 +529,44 @@ describe('DogSelectionStep', () => {
   // to add a dog that is not already listed... is this because the account
   // already has dogs? If so we should offer it to accounts with dogs too."
   // Round 1 only offered the affordance on a zero-dog account.
-  it('offers Add a new dog even when the account already has an eligible dog', () => {
+  it('offers Add a dog even when the account already has an eligible dog', () => {
     vi.mocked(useDogStoreCompat).mockReturnValue(
       fromPartial({ dogs: [mockDog()], isLoading: false })
     );
 
     render(<DogSelectionStep selectedDogs={[]} onSelectionChange={() => {}} />);
 
-    expect(screen.getByRole('button', { name: /add a new dog/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add a dog/i })).toBeInTheDocument();
+  });
+
+  // MYK9-2990: stacked, the heading, sentence, button and search pushed the first dog under the
+  // fixed summary bar on a phone. One row keeps both within a thumb's reach.
+  it('puts search and Add a dog on one row, under a single heading', () => {
+    vi.mocked(useDogStoreCompat).mockReturnValue(
+      fromPartial({ dogs: [mockDog()], isLoading: false })
+    );
+
+    render(<DogSelectionStep selectedDogs={[]} onSelectionChange={() => {}} />);
+
+    const search = screen.getByRole('textbox', { name: 'Search dogs by call name' });
+    const add = screen.getByRole('button', { name: /add a dog/i });
+    expect(search.closest('div.flex')).toBe(add.closest('div.flex'));
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(screen.queryByText(/You can select multiple dogs/)).not.toBeInTheDocument();
+  });
+
+  it('marks a selected dog with a checked box and the selected outline, not color alone', () => {
+    vi.mocked(useDogStoreCompat).mockReturnValue(
+      fromPartial({ dogs: [mockDog()], isLoading: false })
+    );
+    const dog = mockDog();
+
+    render(<DogSelectionStep selectedDogs={[dog.id]} onSelectionChange={() => {}} />);
+
+    expect(
+      screen.getByRole('checkbox', { name: `Select ${getDogDisplayName(dog)}` })
+    ).toBeChecked();
+    expect(document.querySelector('.myk9-dog-card.myk9-dog-card--compact.selected')).not.toBeNull();
   });
 
   it('opens the reused Add Dog panel in place, without navigating away from the wizard', async () => {
@@ -547,10 +577,10 @@ describe('DogSelectionStep', () => {
     const { user } = render(<DogSelectionStep selectedDogs={[]} onSelectionChange={() => {}} />);
 
     expect(screen.queryByTestId('add-dog-panel')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /add a new dog/i }));
+    await user.click(screen.getByRole('button', { name: /add a dog/i }));
     expect(screen.getByTestId('add-dog-panel')).toBeInTheDocument();
     // Still on the dog step — this is a panel opened in place, not a route change.
-    expect(screen.getByText('Select Dogs to Enter')).toBeInTheDocument();
+    expect(screen.getByText('Choose dogs to enter')).toBeInTheDocument();
   });
 
   it('returns to the wizard with a newly created eligible dog selected, keeping prior selections', async () => {
@@ -562,7 +592,7 @@ describe('DogSelectionStep', () => {
       <DogSelectionStep selectedDogs={['dog-1']} onSelectionChange={onSelectionChange} />
     );
 
-    await user.click(screen.getByRole('button', { name: /add a new dog/i }));
+    await user.click(screen.getByRole('button', { name: /add a dog/i }));
     await user.click(screen.getByRole('button', { name: /simulate eligible dog created/i }));
 
     expect(onSelectionChange).toHaveBeenCalledWith(['dog-1', 'dog-new']);
@@ -580,7 +610,7 @@ describe('DogSelectionStep', () => {
       <DogSelectionStep selectedDogs={[]} onSelectionChange={onSelectionChange} />
     );
 
-    await user.click(screen.getByRole('button', { name: /add a new dog/i }));
+    await user.click(screen.getByRole('button', { name: /add a dog/i }));
     await user.click(screen.getByRole('button', { name: /simulate ineligible dog created/i }));
 
     expect(onSelectionChange).not.toHaveBeenCalled();

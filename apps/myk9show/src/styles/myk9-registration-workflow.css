@@ -39,6 +39,21 @@
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 10%, transparent) !important;
 }
 
+.myk9-dog-card.myk9-dog-card--compact {
+  /* The exhibitor dog list (MYK9-2990): the 24px padding and 16px gap meant one dog per screen
+     on a phone. Same card, same selected outline, tighter box. */
+  padding: 10px 12px !important;
+  margin-bottom: 0 !important;
+}
+
+.myk9-dog-card.myk9-dog-card--compact:hover {
+  transform: none !important;
+}
+
+.myk9-dog-card.myk9-dog-card--compact.selected {
+  padding: 9px 11px !important;
+}
+
 /* Class Selection Grid */
 .myk9-class-grid {
   display: grid !important;

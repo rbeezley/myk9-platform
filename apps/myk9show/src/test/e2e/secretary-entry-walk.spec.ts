@@ -178,7 +178,7 @@ test.describe('Secretary Entry Walk', () => {
 
     await signInAsSecretary(page, `/secretary/register/${TEST_SHOW_ID}`);
     await page.goto(`/secretary/register/${TEST_SHOW_ID}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
       timeout: 15000,
     });
 
@@ -249,7 +249,7 @@ test.describe('Secretary Entry Walk', () => {
     // MYK9-1742: the next paper form starts here, with nothing carried over.
     await expect(page.getByRole('button', { name: 'Return to Entry Forms' })).toBeVisible();
     await page.getByRole('button', { name: 'Add another entry' }).click();
-    await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
       timeout: 15000,
     });
     await expect(page).toHaveURL(new RegExp(`/secretary/register/${TEST_SHOW_ID}$`));

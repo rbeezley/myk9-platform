@@ -26,7 +26,7 @@ type PhoneShot = keyof typeof PHONE_SHOTS;
 type DeskShot = keyof typeof DESK_SHOTS;
 
 const PHONE_ALT: Record<PhoneShot, string> = {
-  dogs: 'The entry wizard on the exhibitor’s phone, Select Dogs to Enter, with Piper chosen',
+  dogs: 'The entry wizard on the exhibitor’s phone, Choose dogs to enter, with Piper chosen',
   classes:
     'The wizard’s Select Classes step, with Handler Discrimination Advanced marked Full and a reason that the class is full',
   payment:

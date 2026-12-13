@@ -203,7 +203,7 @@ test('reaches payment with one selected dog and one selected class', async ({ pa
   await signInAsSecretary(page, `/secretary/register/${SHOW_ID}`);
   await gotoSecretaryRegistration(page);
 
-  await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible();
   await searchAndSelectDog(page);
   await page.getByRole('button', { name: /^Next/ }).click();
 

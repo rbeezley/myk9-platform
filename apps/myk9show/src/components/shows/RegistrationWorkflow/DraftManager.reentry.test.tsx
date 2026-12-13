@@ -5,6 +5,7 @@ import { useShowRegistrationStore } from '@/store/showRegistrationStore';
 import { render } from '@/test/utils/testUtils';
 import type { DraftMetadata, SavedDraft } from '@/hooks/useDraftPersistence';
 import { DraftManager } from './DraftManager';
+import { DraftIndicator } from './DraftIndicator';
 
 const metadata: DraftMetadata = {
   id: 'draft-1',
@@ -29,7 +30,6 @@ function renderManager(overrides: Partial<React.ComponentProps<typeof DraftManag
       loadDraft={loadDraft}
       deleteDraft={deleteDraft}
       availableDrafts={[metadata]}
-      hasUnsavedChanges={false}
       onDraftLoaded={onDraftLoaded}
       showResume
       {...overrides}
@@ -49,27 +49,30 @@ describe('DraftManager reentry', () => {
     expect(screen.getByText(/select a dog below to start a different entry/i)).toBeInTheDocument();
   });
 
-  it('offers no manual save or load draft buttons and keeps the quiet saved indicator', () => {
-    renderManager({ showResume: false });
+  it('offers no manual save or load draft buttons', () => {
+    renderManager();
 
     expect(screen.queryByRole('button', { name: /Save Draft/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Load Draft/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Saved')).toBeInTheDocument();
   });
 
-  it('shows the Saved indicator only while nothing is waiting to be autosaved', () => {
-    const { unmount } = render(
+  it('renders nothing when there is no resumable draft, so the step gets the space', () => {
+    const { container } = render(
       <DraftManager
         loadDraft={vi.fn(() => savedDraft)}
         deleteDraft={vi.fn()}
         availableDrafts={[]}
-        hasUnsavedChanges
       />
     );
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    unmount();
-    renderManager({ showResume: false, hasUnsavedChanges: false });
-    expect(screen.getByText('Saved')).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows Draft saved when nothing is waiting to be autosaved and Saving while a change is', () => {
+    const { rerender } = render(<DraftIndicator hasUnsavedChanges={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Draft saved');
+    rerender(<DraftIndicator hasUnsavedChanges />);
+    expect(screen.getByRole('status')).toHaveTextContent('Saving');
+    expect(screen.queryByText('Draft saved')).not.toBeInTheDocument();
   });
 
   it('puts Resume entry first as the primary action and Start over after it as outline', () => {
@@ -105,7 +108,6 @@ describe('DraftManager reentry', () => {
           loadDraft={drafts.loadDraft}
           deleteDraft={drafts.deleteDraft}
           availableDrafts={drafts.availableDrafts}
-          hasUnsavedChanges={drafts.hasUnsavedChanges}
           showResume
         />
       );
@@ -144,7 +146,6 @@ describe('DraftManager reentry', () => {
         loadDraft={vi.fn(() => savedDraft)}
         deleteDraft={vi.fn()}
         availableDrafts={[metadata]}
-        hasUnsavedChanges={false}
         showResume
         dogsReady={false}
         loadingDogs
@@ -158,7 +159,6 @@ describe('DraftManager reentry', () => {
         loadDraft={vi.fn(() => savedDraft)}
         deleteDraft={vi.fn()}
         availableDrafts={[metadata]}
-        hasUnsavedChanges={false}
         showResume
         dogsReady={false}
         loadError
@@ -173,7 +173,6 @@ describe('DraftManager reentry', () => {
         loadDraft={vi.fn(() => savedDraft)}
         deleteDraft={vi.fn()}
         availableDrafts={[metadata]}
-        hasUnsavedChanges={false}
         showResume
         dogsReady={false}
         onRetryDogs={onRetryDogs}

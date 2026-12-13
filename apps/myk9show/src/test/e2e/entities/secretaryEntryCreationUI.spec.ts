@@ -2,7 +2,7 @@
  * Secretary Entry Creation — E2E
  *
  * Walks the secretary path through the 4-step registration wizard
- * (Select Dogs → Classes → Payment → Confirmation).
+ * (Choose dogs → Classes → Payment → Confirmation).
  *
  * Prerequisites (seeded in staging DB):
  *  - Secretary fixture (E2E_SECRETARY_EMAIL, agreed_to_tos_at set)
@@ -57,7 +57,7 @@ test.describe('Secretary Entry Creation', () => {
   test('wizard: step 1 — dog search returns results', async ({ page }) => {
     await signInAsSecretary(page);
     await page.goto(`/secretary/register/${TEST_SHOW_ID}`);
-    await page.waitForSelector('text=Select Dogs', { timeout: 10000 });
+    await page.waitForSelector('text=Choose dogs to enter', { timeout: 10000 });
 
     const searchInput = page
       .locator(
@@ -81,7 +81,7 @@ test.describe('Secretary Entry Creation', () => {
 
     await signInAsSecretary(page);
     await page.goto(`/secretary/register/${TEST_SHOW_ID}`);
-    await page.waitForSelector('text=Select Dogs', { timeout: 10000 });
+    await page.waitForSelector('text=Choose dogs to enter', { timeout: 10000 });
 
     // ── Step 1: Select dog ────────────────────────────────────────────────
     const searchInput = page

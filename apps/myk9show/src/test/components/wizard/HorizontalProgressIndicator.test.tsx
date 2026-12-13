@@ -271,6 +271,22 @@ describe('HorizontalProgressIndicator — compact variant (MYK9-2972)', () => {
     expect(screen.getByTestId('wizard-step-segment-0').className).not.toContain('h-2');
   });
 
+  it('shows a trailing status on the step line only when one is given (MYK9-2990)', () => {
+    const { unmount } = render(
+      <HorizontalProgressIndicator
+        steps={STEPS}
+        currentStep={0}
+        completedSteps={[]}
+        variant="compact"
+        trailing={<span>Draft saved</span>}
+      />
+    );
+    expect(screen.getByText('Draft saved')).toBeInTheDocument();
+    unmount();
+    renderCompact();
+    expect(screen.queryByText('Draft saved')).not.toBeInTheDocument();
+  });
+
   it('marks done, current and later segments', () => {
     renderCompact();
     expect(screen.getByTestId('wizard-step-segment-0')).toHaveAttribute('data-state', 'done');

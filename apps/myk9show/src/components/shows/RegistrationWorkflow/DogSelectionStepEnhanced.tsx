@@ -403,7 +403,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
     return (
       <div className="space-y-4">
         <div className="mb-4">
-          <h3 className="text-lg font-semibold">Select Dogs to Enter</h3>
+          <h3 className="text-lg font-semibold">Choose dogs to enter</h3>
           <p className="text-sm text-muted-foreground mt-1">
             Search and filter to find dogs, then select which ones to register.
             {` (Max: ${getMaxDogsPerRegistration()} dogs)`}

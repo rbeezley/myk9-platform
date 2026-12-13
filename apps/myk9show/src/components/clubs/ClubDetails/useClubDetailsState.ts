@@ -1,7 +1,7 @@
 import { useState, startTransition, useMemo, useCallback, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUrlTab } from '@/hooks/useUrlTab';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useClubStore } from '@/store/clubStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
@@ -42,7 +42,7 @@ function processPhotoFile(file: File, onResult: (dataUrl: string) => void): void
 }
 
 // Old links: ?tab=upcoming and ?tab=branding fall back to Shows (the default); ?tab=past opens
-// Shows on its Past list (`legacyPastLink`). Nothing stored changes (MYK9-3003).
+// Shows on its Past list (ClubShowsPanel). Nothing stored changes (MYK9-3003).
 const CLUB_TAB_IDS = ['shows', 'about', 'members', 'payments'] as const;
 
 export function useClubDetailsState(selectedClub: Club | null) {
@@ -50,8 +50,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
   const { updateClub, selectClub, selectedClubId, selectedClubUserId } = useClubStore();
   // Tab state — URL-synced
   const [activeTab, setActiveTabRaw] = useUrlTab(CLUB_TAB_IDS, 'shows');
-  const [searchParams] = useSearchParams();
-  const legacyPastLink = searchParams.get('tab') === 'past';
   const setActiveTab = setActiveTabRaw as (tab: ClubTab) => void;
 
   // Edit panel state
@@ -344,7 +342,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
   return {
     // Tab
     activeTab: visibleActiveTab,
-    legacyPastLink,
     setActiveTab,
     // Shows (useClubShows: replica when signed in, server for guests)
     upcomingShows: clubShows.upcoming,

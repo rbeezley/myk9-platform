@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -17,8 +18,6 @@ interface ClubShowsPanelProps {
   onRegisterForShow: (showId: string) => void;
   /** Omitted when the viewer cannot create shows for this club (MYK9-890). */
   onAddShow?: (() => void) | undefined;
-  /** Open on Past (an old `?tab=past` link). */
-  initialView?: 'upcoming' | 'past';
 }
 
 const SEGMENT =
@@ -37,9 +36,23 @@ export const ClubShowsPanel: React.FC<ClubShowsPanelProps> = ({
   onViewShowDetails,
   onRegisterForShow,
   onAddShow,
-  initialView = 'upcoming',
 }) => {
-  const [view, setView] = useState<'upcoming' | 'past'>(initialView);
+  // The list lives in the URL (`?list=past`) so Back from a show returns to the same list. An old
+  // `?tab=past` link also reads as Past; choosing a list clears it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: 'upcoming' | 'past' =
+    searchParams.get('list') === 'past' || searchParams.get('tab') === 'past' ? 'past' : 'upcoming';
+  const setView = (next: 'upcoming' | 'past') =>
+    setSearchParams(
+      prev => {
+        const params = new URLSearchParams(prev);
+        if (params.get('tab') === 'past') params.delete('tab');
+        if (next === 'past') params.set('list', 'past');
+        else params.delete('list');
+        return params;
+      },
+      { replace: true }
+    );
 
   if (status !== 'ready') {
     return <ClubShowsUnsettled status={status} onRetry={onRetry} />;

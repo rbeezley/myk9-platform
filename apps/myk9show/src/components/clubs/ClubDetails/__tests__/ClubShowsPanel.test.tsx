@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
+import { useSearchParams } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { ClubShowsPanel } from '../ClubShowsPanel';
 import type { ClubShow } from '../types';
@@ -13,6 +14,11 @@ const show = (id: string, name: string): ClubShow => ({
 });
 const upcoming = [show('u1', 'Winter Trial'), show('u2', 'Spring Trial')];
 const past = [show('p1', 'Autumn Trial')];
+function UrlProbe() {
+  const [params] = useSearchParams();
+  return <output data-testid="url-params">{params.toString()}</output>;
+}
+
 const base = {
   status: 'ready' as const,
   onRetry: vi.fn(),
@@ -55,10 +61,37 @@ describe('ClubShowsPanel (MYK9-3003)', () => {
     expect(screen.queryByRole('button', { name: /add show/i })).not.toBeInTheDocument();
   });
 
-  it('opens on Past for an old ?tab=past link', () => {
-    render(
-      <ClubShowsPanel {...base} upcomingShows={upcoming} pastShows={past} initialView="past" />
+  it('opens on Past for an old ?tab=past link, and choosing Upcoming clears it', async () => {
+    const { user } = render(
+      <>
+        <ClubShowsPanel {...base} upcomingShows={upcoming} pastShows={past} />
+        <UrlProbe />
+      </>,
+      { initialRoute: '/clubs/c1?tab=past' }
     );
+    expect(screen.getByText('Autumn Trial')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Upcoming (2)' }));
+    expect(screen.getByText('Winter Trial')).toBeInTheDocument();
+    expect(screen.getByTestId('url-params')).toHaveTextContent('');
+  });
+
+  // Codex review of #5212: Back from a show must return to the same list.
+  it('keeps the chosen list in the URL so a remount (Back) returns to it', async () => {
+    const first = render(
+      <>
+        <ClubShowsPanel {...base} upcomingShows={upcoming} pastShows={past} />
+        <UrlProbe />
+      </>,
+      { initialRoute: '/clubs/c1' }
+    );
+    await first.user.click(screen.getByRole('button', { name: 'Past (1)' }));
+    expect(screen.getByTestId('url-params')).toHaveTextContent('list=past');
+    first.unmount();
+
+    render(<ClubShowsPanel {...base} upcomingShows={upcoming} pastShows={past} />, {
+      initialRoute: '/clubs/c1?list=past',
+    });
     expect(screen.getByText('Autumn Trial')).toBeInTheDocument();
   });
 

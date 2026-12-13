@@ -21,7 +21,8 @@ async function readProfileRoster(page: Page): Promise<{ count: number; names: st
   });
   await expect(page.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
 
-  const cardText = await page.getByRole('button', { name: /Active Members/ }).innerText();
+  // MYK9-3003: the count rides the Members tab; the statistic cards are gone.
+  const cardText = await page.getByRole('tab', { name: /^Members/ }).innerText();
   const count = Number(cardText.match(/\b\d+\b/)?.[0]);
   const names = (await page.locator('h4').allTextContents()).map(name => name.trim()).sort();
 

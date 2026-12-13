@@ -24,7 +24,6 @@ vi.mock('../useClubDetailsState', () => ({
     retryShows: vi.fn(),
     activeMembers: [],
     clubMembers: [],
-    legacyPastLink: false,
     canEditBranding: false,
     canEditClub: true,
     canAddShow: false,

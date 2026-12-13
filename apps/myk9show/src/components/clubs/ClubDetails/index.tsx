@@ -126,7 +126,6 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                 onViewShowDetails={state.handleViewShowDetails}
                 onRegisterForShow={state.handleRegisterForShow}
                 onAddShow={state.canAddShow ? state.handleAddShow : undefined}
-                initialView={state.legacyPastLink ? 'past' : 'upcoming'}
               />
             </TabsContent>
 

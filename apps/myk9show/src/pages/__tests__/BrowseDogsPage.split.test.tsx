@@ -157,6 +157,12 @@ describe('BrowseDogsPage beside an open dog', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
   });
 
+  it('does not reopen the first dog after a directly requested dog is closed', async () => {
+    renderSplit('/dogs/d2');
+    await userEvent.click(screen.getByRole('link', { name: 'Close dog' }));
+    expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
+  });
+
   it('leaves the list alone while the Add Dog panel is open, and keeps a requested dog', () => {
     const { unmount } = renderSplit('/dogs?add=true');
     expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);

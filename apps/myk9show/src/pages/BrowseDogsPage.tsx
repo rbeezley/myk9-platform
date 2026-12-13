@@ -222,7 +222,8 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
     />
   );
   useOpenFirstDog({
-    enabled: splitOpen && !showCreateDogPanel,
+    enabled: splitOpen,
+    hold: showCreateDogPanel,
     selectedId,
     firstDogId: filteredDogs[0]?.id,
     filterQuery,

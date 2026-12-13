@@ -147,8 +147,12 @@ describe('BrowseDogsPage beside an open dog', () => {
     expect(await screen.findByTestId('loc')).toHaveTextContent('/dogs/d1');
   });
 
-  it('stays closed after the viewer closes the open dog', async () => {
-    renderSplit('/dogs/d2');
+  it('opens a dog once per visit: closing it leaves the list, and it stays closed', async () => {
+    renderSplit('/dogs');
+    expect(await screen.findByTestId('loc')).toHaveTextContent('/dogs/d1');
+    await userEvent.click(screen.getByRole('link', { name: 'Close dog' }));
+    expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
+    await userEvent.click(screen.getByRole('link', { name: 'add shortcut' }));
     await userEvent.click(screen.getByRole('link', { name: 'Close dog' }));
     expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
   });

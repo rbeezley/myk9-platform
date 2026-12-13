@@ -188,7 +188,7 @@ const AppHeader: React.FC = () => {
 
           {/* Tighten gaps on small phones so a populated cart still leaves room
               for the wordmark without shrinking the 44px controls. */}
-          <div className="flex shrink-0 items-center gap-0 min-[400px]:gap-1 md:gap-2">
+          <div className="flex items-center gap-0 min-[400px]:gap-1 md:shrink-0 md:gap-2">
             {user ? (
               <>
                 {/* Notifications */}

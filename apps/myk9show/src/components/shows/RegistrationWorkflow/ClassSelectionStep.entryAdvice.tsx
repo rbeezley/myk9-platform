@@ -3,29 +3,39 @@ import { Link } from 'react-router-dom';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { ElementGroup } from './ClassSelectionStep.types';
 
-export type EntryAdviceKind = 'novice-offered' | 'no-novice' | 'unresolved';
+export type EntryAdviceKind = 'novice-offered' | 'no-novice' | 'unresolved' | 'other-levels';
 
 /** A scent-work beginner level: Novice, Novice A, Novice B and 'Novice (NHD)' all name it. */
 function isNoviceLevel(level: string): boolean {
   return /\bnovice\b/i.test(level);
 }
 
+/** The scent-work progression levels above Novice; only these make a show "advanced-only". */
+function isAdvancedProgressionLevel(level: string): boolean {
+  return /\b(open|intermediate|advanced|superior|excellent|masters?|elite)\b/i.test(level);
+}
+
 /**
  * Which class-choice tip is true for the classes this show actually lists.
  * Decided from the listed classes only, never from a guess about the dog.
  * 'unresolved' means no class list has loaded, so there is nothing to advise on.
+ * 'other-levels' means some class is not a recognised progression level (puppy,
+ * Detective, another sport), so nothing here can claim the show is advanced-only.
  */
 export function getEntryAdviceKind(groupsByTrial: Iterable<ElementGroup[]>): EntryAdviceKind {
   let sawClass = false;
+  let allAdvanced = true;
   for (const groups of groupsByTrial) {
     for (const group of groups) {
       for (const level of group.levels) {
         sawClass = true;
         if (isNoviceLevel(level.level)) return 'novice-offered';
+        if (!isAdvancedProgressionLevel(level.level)) allAdvanced = false;
       }
     }
   }
-  return sawClass ? 'no-novice' : 'unresolved';
+  if (!sawClass) return 'unresolved';
+  return allAdvanced ? 'no-novice' : 'other-levels';
 }
 
 /** The exhibitor's class-choice tip, tailored to the classes the show lists (MYK9-2984). */
@@ -36,7 +46,7 @@ export function EntryLevelAdvice({
   kind: EntryAdviceKind;
   showId: string;
 }): React.ReactElement | null {
-  if (kind === 'unresolved') return null;
+  if (kind === 'unresolved' || kind === 'other-levels') return null;
   return (
     <Alert>
       <Info className="h-4 w-4" />

@@ -11,14 +11,20 @@ import {
 
 function fakePage(snapshot: unknown, failure?: Error) {
   const handlers: Array<(message: { type: () => string; text: () => string }) => void> = [];
+  const events = new Map<string, Array<(payload: unknown) => void>>();
   const page = {
-    on: (_event: string, handler: (typeof handlers)[number]) => handlers.push(handler),
+    on: (event: string, handler: (payload: never) => void) => {
+      if (event === 'console') handlers.push(handler as (typeof handlers)[number]);
+      events.set(event, [...(events.get(event) ?? []), handler as (payload: unknown) => void]);
+    },
     evaluate: vi.fn(async () => {
       if (failure) throw failure;
       return snapshot;
     }),
   };
-  return { page: page as unknown as Page, handlers };
+  const emit = (event: string, payload: unknown) =>
+    (events.get(event) ?? []).forEach(handler => handler(payload));
+  return { page: page as unknown as Page, handlers, emit };
 }
 
 const snapshot = {
@@ -28,6 +34,9 @@ const snapshot = {
   dogCards: 0,
   submitButtons: 0,
   online: true,
+  rootChildren: 0,
+  readyState: 'complete',
+  scripts: { loaded: 3, failed: 1, slowestMs: 4200 },
 };
 
 describe('failure page state', () => {
@@ -57,6 +66,11 @@ describe('failure page state', () => {
         submitButtons: 0,
         online: true,
         consoleErrors: ['Failed to load resource: 504'],
+        pageErrors: [],
+        badRequests: [],
+        rootChildren: 0,
+        readyState: 'complete',
+        scripts: { loaded: 3, failed: 1, slowestMs: 4200 },
       },
     ]);
   });
@@ -75,6 +89,33 @@ describe('failure page state', () => {
     const raw = await readFile(join(directory, 'shard-2-page-states.json'), 'utf8');
     expect(raw).not.toMatch(/abc\.def|sekret|hunter2|xyz/);
     expect(raw).toContain('[REDACTED]');
+  });
+
+  it('records page errors and failed requests without query strings', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(6, directory);
+    const { page, emit } = fakePage(snapshot);
+    collector.watch(page);
+    emit('pageerror', { message: 'TypeError: x is undefined' });
+    emit('response', {
+      status: () => 500,
+      url: () => 'https://p.supabase.co/rest/v1/entries?apikey=sekret&id=1',
+    });
+    emit('response', { status: () => 200, url: () => 'https://p.supabase.co/ok' });
+    emit('requestfailed', {
+      url: () => 'https://p.supabase.co/rest/v1/classes?token=abc',
+      failure: () => ({ errorText: 'net::ERR_ABORTED' }),
+    });
+    await collector.capture(page, 'w', '/r');
+    await collector.flush();
+    const raw = await readFile(join(directory, 'shard-6-page-states.json'), 'utf8');
+    const [state] = JSON.parse(raw);
+    expect(state.pageErrors).toEqual(['TypeError: x is undefined']);
+    expect(state.badRequests).toEqual([
+      '500 p.supabase.co/rest/v1/entries',
+      'failed p.supabase.co/rest/v1/classes net::ERR_ABORTED',
+    ]);
+    expect(raw).not.toMatch(/sekret|abc/);
   });
 
   it('keeps the cap and a valid file when many sessions fail at the same time', async () => {

@@ -29,6 +29,39 @@ export interface FailurePageState {
   readonly submitButtons: number;
   readonly online: boolean;
   readonly consoleErrors: readonly string[];
+  /** Uncaught exceptions: a render crash shows here, not in the console. */
+  readonly pageErrors: readonly string[];
+  /** Recent HTTP errors and failed requests, as `status host/path` with no query string. */
+  readonly badRequests: readonly string[];
+  /** Did the app mount, and did its scripts load? */
+  readonly rootChildren: number;
+  readonly readyState: string;
+  readonly scripts: {
+    readonly loaded: number;
+    readonly failed: number;
+    readonly slowestMs: number;
+  };
+}
+
+interface PageSignals {
+  consoleErrors: string[];
+  pageErrors: string[];
+  badRequests: string[];
+}
+
+function remember(list: string[], entry: string): void {
+  list.push(redactPageText(entry).slice(0, MAX_CONSOLE_CHARS));
+  if (list.length > MAX_CONSOLE_ERRORS) list.shift();
+}
+
+/** Host and path only: query strings carry tokens and keys. */
+function requestLabel(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`;
+  } catch {
+    return '(unparseable url)';
+  }
 }
 
 export function redactPageText(text: string): string {
@@ -41,22 +74,32 @@ export function redactPageText(text: string): string {
 
 export class FailurePageStateCollector {
   private readonly states: FailurePageState[] = [];
-  private readonly consoleErrors = new WeakMap<Page, string[]>();
+  private readonly signals = new WeakMap<Page, PageSignals>();
 
   constructor(
     private readonly shardIndex: number,
     private readonly directory = resolve(process.cwd(), 'test-results/load-shards')
   ) {}
 
-  /** Remember the latest console errors of a page, for the snapshot taken on failure. */
+  /** Remember recent console and page errors and failed requests, for the snapshot taken on failure. */
   watch(page: Page): void {
-    const errors: string[] = [];
-    this.consoleErrors.set(page, errors);
+    const signals: PageSignals = { consoleErrors: [], pageErrors: [], badRequests: [] };
+    this.signals.set(page, signals);
     page.on('console', message => {
-      if (message.type() !== 'error') return;
-      errors.push(redactPageText(message.text()).slice(0, MAX_CONSOLE_CHARS));
-      if (errors.length > MAX_CONSOLE_ERRORS) errors.shift();
+      if (message.type() === 'error') remember(signals.consoleErrors, message.text());
     });
+    page.on('pageerror', error => remember(signals.pageErrors, error.message));
+    page.on('response', response => {
+      if (response.status() >= 400) {
+        remember(signals.badRequests, `${response.status()} ${requestLabel(response.url())}`);
+      }
+    });
+    page.on('requestfailed', request =>
+      remember(
+        signals.badRequests,
+        `failed ${requestLabel(request.url())} ${request.failure()?.errorText ?? ''}`
+      )
+    );
   }
 
   /** Best effort: a snapshot that cannot be taken must never change the run's outcome. */
@@ -73,6 +116,19 @@ export class FailurePageStateCollector {
           dogCards: document.querySelectorAll('[data-testid="dog-card"]').length,
           submitButtons: document.querySelectorAll('[data-testid="submit-btn"]').length,
           online: navigator.onLine,
+          rootChildren: document.getElementById('root')?.childElementCount ?? -1,
+          readyState: document.readyState,
+          scripts: (() => {
+            const entries = performance
+              .getEntriesByType('resource')
+              .filter(entry => (entry as PerformanceResourceTiming).initiatorType === 'script')
+              .map(entry => entry as PerformanceResourceTiming & { responseStatus?: number });
+            return {
+              loaded: entries.length,
+              failed: entries.filter(entry => (entry.responseStatus ?? 200) >= 400).length,
+              slowestMs: Math.round(Math.max(0, ...entries.map(entry => entry.duration))),
+            };
+          })(),
         })),
         new Promise<never>((_resolve, reject) =>
           setTimeout(() => reject(new Error('snapshot timeout')), SNAPSHOT_TIMEOUT_MS)
@@ -90,7 +146,12 @@ export class FailurePageStateCollector {
         dogCards: snapshot.dogCards,
         submitButtons: snapshot.submitButtons,
         online: snapshot.online,
-        consoleErrors: [...(this.consoleErrors.get(page) ?? [])],
+        consoleErrors: [...(this.signals.get(page)?.consoleErrors ?? [])],
+        pageErrors: [...(this.signals.get(page)?.pageErrors ?? [])],
+        badRequests: [...(this.signals.get(page)?.badRequests ?? [])],
+        rootChildren: snapshot.rootChildren,
+        readyState: snapshot.readyState,
+        scripts: snapshot.scripts,
       });
     } catch {
       // Evidence only.

@@ -204,20 +204,31 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
       line
     );
 
-  /** The follow-up reads of the SECOND pass on each side, the class edited between passes or not. */
-  async function secondPass(edit: boolean) {
-    const options: MutableOptions = { classOnEveryRead: true };
+  /**
+   * The reads of the measured pass on each side. `edit` changes the server between the passes;
+   * the judge assignment is answered on both, as the overlap re-returns the newest one.
+   */
+  async function secondPass(edit: (options: MutableOptions) => void, measured = 1) {
+    const base = { classOnEveryRead: true, assignmentOnEveryRead: true };
+    const options: MutableOptions = { ...base };
     const appServer = createFakePostgrest(options);
     wire.fetch = appServer.fetch;
+    // The first pass's assignment delta invalidates while its classes are being enriched, so
+    // nothing is kept; the second fills the cache. The pass measured is the third.
+    await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
+    resetPastShowsFilterCache();
     await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
     const before = appServer.requests.length;
     // Passes a minute apart: the app's 30 s completed-shows lookup has expired by the next one.
     resetPastShowsFilterCache();
-    if (edit) options.classElement = 'Interior';
-    await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
+    edit(options);
+    for (let pass = 0; pass < measured; pass++) {
+      if (pass > 0) resetPastShowsFilterCache();
+      await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
+    }
     const app = appServer.requests.slice(before).map(normalizeRequest).sort();
 
-    const readerOptions: MutableOptions = { classOnEveryRead: true };
+    const readerOptions: MutableOptions = { ...base };
     const readerServer = createFakePostgrest(readerOptions);
     const user = new LoadVirtualUser(
       {
@@ -230,15 +241,16 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
       LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
     );
     await user.syncOnce();
-    const readerBefore = readerServer.requests.length;
-    if (edit) readerOptions.classElement = 'Interior';
     await user.syncOnce();
+    const readerBefore = readerServer.requests.length;
+    edit(readerOptions);
+    for (let pass = 0; pass < measured; pass++) await user.syncOnce();
     const reader = readerServer.requests.slice(readerBefore).map(normalizeRequest).sort();
     return { app, reader };
   }
 
-  it('makes no follow-up read for a class it already holds unchanged', async () => {
-    const { app, reader } = await secondPass(false);
+  it('makes no follow-up read for a class it already holds unchanged, assignment overlap included', async () => {
+    const { app, reader } = await secondPass(() => undefined);
 
     expect(app.filter(isFollowUp)).toEqual([]);
     expect(reader.filter(isFollowUp)).toEqual([]);
@@ -246,7 +258,20 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
   });
 
   it('asks again for a class whose enrichment inputs changed, as the application does', async () => {
-    const { app, reader } = await secondPass(true);
+    const { app, reader } = await secondPass(options => {
+      options.classElement = 'Interior';
+    });
+
+    expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
+    expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));
+  });
+
+  it('asks again for a show whose judge assignment changed, as the application does', async () => {
+    // Classes and assignments sync at once, so the class lookup may still hit the cache the
+    // assignment delta is dropping; the next pass asks. Two passes are measured.
+    const { app, reader } = await secondPass(options => {
+      options.assignmentUpdatedAt = '2026-10-01T11:30:00.000Z';
+    }, 2);
 
     expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
     expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));

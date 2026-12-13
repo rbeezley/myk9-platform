@@ -36,6 +36,7 @@ import {
   HideCountLookupFailedError,
   affectsClassEnrichment,
   invalidateClassEnrichment,
+  invalidateClassEnrichmentForChangedAssignments,
   invalidateClassEnrichmentForShows,
   resolveClassEnrichment,
   type ClassEnrichmentDeps,
@@ -276,6 +277,43 @@ describe('class enrichment cache (MYK9-1360)', () => {
 
       invalidateClassEnrichmentForShows(['show-1', null]);
       await resolve(rows);
+      expect(calledFor(resolvers.judges, 1)).toEqual(['c1', 'c2']);
+    });
+  });
+
+  // MYK9-3028: the overlap re-returns the newest assignment on every pass; dropping the show's
+  // cache for it made every pass re-ask the follow-up reads.
+  describe('invalidateClassEnrichmentForChangedAssignments', () => {
+    const rows = [row('c1', 'trial-1'), row('c2', 'trial-2')];
+    const assignment = (updated_at: string, showId: string | null = 'show-1') => ({
+      id: 'a1',
+      updated_at,
+      showId,
+    });
+
+    it('drops a show for an assignment it has not seen, and keeps it for the overlap repeat', async () => {
+      invalidateClassEnrichmentForChangedAssignments([assignment('2026-10-01T11:00:00Z')]);
+      await resolve(rows);
+      invalidateClassEnrichmentForChangedAssignments([assignment('2026-10-01T11:00:00Z')]);
+      await resolve(rows);
+
+      expect(resolvers.judges).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the show again when the same assignment changed', async () => {
+      invalidateClassEnrichmentForChangedAssignments([assignment('2026-10-01T11:00:00Z')]);
+      await resolve(rows);
+      invalidateClassEnrichmentForChangedAssignments([assignment('2026-10-01T11:30:00Z')]);
+      await resolve(rows);
+
+      expect(calledFor(resolvers.judges, 1)).toEqual(['c1']);
+    });
+
+    it('drops every show for a changed assignment that names none', async () => {
+      await resolve(rows);
+      invalidateClassEnrichmentForChangedAssignments([assignment('2026-10-01T11:00:00Z', null)]);
+      await resolve(rows);
+
       expect(calledFor(resolvers.judges, 1)).toEqual(['c1', 'c2']);
     });
   });

@@ -43,6 +43,10 @@ const JUDGE_ASSIGNMENT_SELECT = `id, person_id, show_id, trial_id, class_id, sta
              )`;
 
 type TimestampedRow = { id?: string; updated_at?: string };
+type AssignmentShowRow = {
+  show_id?: string | null;
+  classes?: { trials?: { show_id?: string | null } | null } | null;
+};
 
 /**
  * A filter applied to a PostgREST builder. Builders are chained generics keyed by
@@ -235,12 +239,20 @@ async function syncClubs(ctx: ReaderContext): Promise<void> {
 }
 
 async function syncJudgeAssignments(ctx: ReaderContext): Promise<void> {
-  await countedDelta(
+  const rows = await countedDelta(
     ctx,
     'judge_assignments',
     q => q,
-    () => readKeysetDelta(ctx, 'judge_assignments', JUDGE_ASSIGNMENT_SELECT)
+    () =>
+      readKeysetDelta<TimestampedRow & AssignmentShowRow>(
+        ctx,
+        'judge_assignments',
+        JUDGE_ASSIGNMENT_SELECT
+      )
   );
+  // MYK9-1360: a remote judge change must reach the class judge names before the TTL; the
+  // overlap's re-returned row is not one (MYK9-3028).
+  if (rows) ctx.enrichmentCache.noteAssignments(rows);
 }
 
 /**

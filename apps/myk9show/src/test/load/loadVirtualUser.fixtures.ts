@@ -37,6 +37,10 @@ export interface FakePostgrestOptions {
    * pass (MYK9-3028). Without it the fixture answers only a delta, which a cold app skips.
    */
   readonly classOnEveryRead?: boolean;
+  /** Answer every judge_assignments read with one assignment, as the overlap re-returns the newest. */
+  readonly assignmentOnEveryRead?: boolean;
+  /** Change an assignment's `updated_at` between passes to edit it. */
+  assignmentUpdatedAt?: string;
   /** The fixture class's element; change it between passes to edit the class. */
   classElement?: string;
   /** Fail this table's GETs (the delta) with a 500 while its HEAD count still answers. */
@@ -125,6 +129,22 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
           allow_waitlist: false,
           updated_at: '2026-10-01T12:00:00.000Z',
           judge_assignments: [],
+        },
+      ]);
+    }
+    if (
+      table === 'judge_assignments' &&
+      method === 'GET' &&
+      options.assignmentOnEveryRead &&
+      !url.searchParams.has('or')
+    ) {
+      return json([
+        {
+          id: 'dededede-0000-0000-0000-000000000041',
+          show_id: FIXTURE_SHOW_ID,
+          class_id: FIXTURE_CLASS_ID,
+          status: 'confirmed',
+          updated_at: options.assignmentUpdatedAt ?? '2026-10-01T11:00:00.000Z',
         },
       ]);
     }

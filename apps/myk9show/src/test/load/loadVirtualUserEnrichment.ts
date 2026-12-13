@@ -220,6 +220,7 @@ export async function enrichClassRows(
   rows: readonly EnrichableClassRow[]
 ): Promise<void> {
   const cache = ctx.enrichmentCache;
+  const startedGeneration = cache.startedGeneration;
   const trialIds = unique(rows.map(row => row.trial_id));
   let trials: readonly TrialRow[] | null = null;
   if (cache.hasUnknownTrial(trialIds)) {
@@ -239,5 +240,5 @@ export async function enrichClassRows(
       : missedTrialIds.length === 0
         ? []
         : ((await readTrials(ctx, 'id, show_id, registry_id', missedTrialIds)) ?? undefined);
-  if (await runStages(ctx, missed, preloaded)) cache.remember(missed);
+  if (await runStages(ctx, missed, preloaded)) cache.remember(missed, startedGeneration);
 }

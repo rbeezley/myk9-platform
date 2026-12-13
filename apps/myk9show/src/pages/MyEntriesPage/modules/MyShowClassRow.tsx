@@ -190,8 +190,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
         {timeNotPosted && <span className="block">Time not posted</span>}
         {trialLabel && <span className="block">{trialLabel}</span>}
       </span>
-      <span className="myk9-entries-class-name text-foreground">
-        {cls.name}
+      <span className="myk9-entries-class-main">
+        <span className="myk9-entries-class-name text-foreground">{cls.name}</span>
         {judgeName && <span className="myk9-entries-class-when-detail">Judge {judgeName}</span>}
       </span>
       <span className="myk9-entries-class-state">

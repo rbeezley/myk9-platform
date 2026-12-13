@@ -125,7 +125,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
               ? `Pull or withdraw: ${dogName} from ${cls.name}, ${classWhen}`
               : `Pull or withdraw: ${dogName} from ${cls.name}`
           }
-          className={MUTED_LINK_CLASS}
+          className={`${MUTED_LINK_CLASS} ml-auto`}
         >
           Pull or withdraw…
         </button>

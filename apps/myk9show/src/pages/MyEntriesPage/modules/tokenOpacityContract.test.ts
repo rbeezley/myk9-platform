@@ -40,6 +40,7 @@ const PAGE_FILES = [
   'components/exhibitor/DogStripCard.tsx',
   'components/exhibitor/FirstRunZeroState.tsx',
   'features/show-today/ShowTodayBanner.tsx',
+  'features/show-today/ShowTodayCard.tsx',
 ];
 
 const OPACITY_CLASS =

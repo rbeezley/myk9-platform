@@ -39,10 +39,16 @@ function DogLine({ line }: { line: ShowTodayDogLine }) {
       </div>
       {!line.allDone && (
         <p
-          className={`shrink-0 text-right ${line.nextClassTime ? 'font-bold text-foreground' : 'text-sm text-muted-foreground'}`}
+          className={`shrink-0 text-right ${line.nextClassTime ? 'font-bold text-foreground' : 'text-sm text-foreground'}`}
         >
-          <span className="sr-only">Class starts </span>
-          {line.nextClassTime ? formatClassTime(line.nextClassTime) : 'Time not posted'}
+          {line.nextClassTime ? (
+            <>
+              <span className="sr-only">Class starts </span>
+              {formatClassTime(line.nextClassTime)}
+            </>
+          ) : (
+            'Time not posted'
+          )}
         </p>
       )}
     </li>

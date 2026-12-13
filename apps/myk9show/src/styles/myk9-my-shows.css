@@ -186,11 +186,14 @@
 /* When (day and time, bold) · class name + judge · state, with the secondary actions on a
    line of their own beneath (MYK9-2988). `.myk9-entries-class-state` stays in the tree as the
    wrapper existing tests and specs key on, but lays out as `display: contents` so its two
-   children (status, tools) are grid items of the row. The when column is a fixed 11rem on a
-   wide row so the day and time of stacked rows line up. */
+   children (status, tools) are grid items of the row. The when column is capped like the name track
+   (11rem, at most 28% of the row) so large text sizes never push the status off a 769-900px row. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: 11rem minmax(min(12rem, 35%), 1fr) minmax(0, max-content);
+  grid-template-columns: minmax(0, min(11rem, 28%)) minmax(min(12rem, 35%), 1fr) minmax(
+      0,
+      max-content
+    );
   grid-template-areas:
     'when name status'
     '. tools tools';
@@ -207,10 +210,14 @@
   color: var(--muted-foreground);
 }
 
-.myk9-entries-class-name {
+.myk9-entries-class-main {
   grid-area: name;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.myk9-entries-class-name {
+  display: block;
 }
 
 /* The judge sits under the class name; free to wrap so a long name never pushes the check-in
@@ -244,10 +251,6 @@
   align-items: center;
   gap: 0 16px;
   font-size: 0.875rem;
-}
-
-.myk9-entries-class-tools > :last-child:not(:first-child) {
-  margin-left: auto;
 }
 
 .myk9-entries-dog-note {

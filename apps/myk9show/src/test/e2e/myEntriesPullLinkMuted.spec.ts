@@ -126,9 +126,8 @@ test('phone 390px: class row running order is one line, no dangling separator, R
 
   const details = await page
     .locator('.myk9-entries-class-when-detail')
-    .evaluateAll(els =>
-      els.flatMap(el => Array.from(el.children).map(child => child.textContent ?? ''))
-    );
+    .evaluateAll(els => els.map(el => el.textContent ?? ''));
+  expect(details.length).toBeGreaterThan(0);
   for (const text of details) {
     const trimmed = text.trim();
     expect(trimmed.startsWith('·'), `detail line starts with a separator: "${trimmed}"`).toBe(

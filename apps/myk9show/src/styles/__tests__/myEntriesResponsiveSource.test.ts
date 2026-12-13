@@ -17,7 +17,7 @@ describe('My Entries responsive source guards', () => {
     // unreachable on the phone this audience uses at a venue, and banned by
     // PRODUCT.md ("no hover-only affordances"). Wrapping serves the same
     // intent: the row grows taller instead of hiding its own label.
-    expect(css).toMatch(/\.myk9-entries-class-name\s*{[\s\S]*overflow-wrap: anywhere;/);
+    expect(css).toMatch(/\.myk9-entries-class-main\s*{[\s\S]*overflow-wrap: anywhere;/);
     expect(css).not.toMatch(/\.myk9-entries-class-name\s*{[^}]*white-space: nowrap;/);
     // The row is a three-column grid now (class name · when · state), so the
     // phone rescue is collapsing it to one column rather than switching a

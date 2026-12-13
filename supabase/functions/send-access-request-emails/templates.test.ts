@@ -100,8 +100,8 @@ describe('reviewerNoticeEmail', () => {
     expect(email.emailType).toBe('access_request_role_submitted');
     expect(email.html).toContain('show-secretary access');
     expect(email.html).toContain('I run entries.');
-    expect(email.html).toContain(`${SITE}/clubs/club-1?tab=members`);
-    expect(email.html).not.toContain('/club-admin/members');
+    expect(email.html).toContain(`${SITE}/club-admin/members/club-1`);
+    expect(email.html).not.toContain('/club-admin/members"');
   });
 
   it("sends a membership request to that club's Members tab", () => {
@@ -111,7 +111,7 @@ describe('reviewerNoticeEmail', () => {
     );
 
     expect(email.emailType).toBe('access_request_membership_submitted');
-    expect(email.html).toContain(`${SITE}/clubs/club-2?tab=members`);
+    expect(email.html).toContain(`${SITE}/club-admin/members/club-2`);
   });
 
   it('encodes the club id in the link', () => {
@@ -120,7 +120,7 @@ describe('reviewerNoticeEmail', () => {
       SITE
     );
 
-    expect(email.html).toContain(`${SITE}/clubs/a%2Fb%3Fc?tab=members`);
+    expect(email.html).toContain(`${SITE}/club-admin/members/a%2Fb%3Fc`);
   });
 
   it('sends a site admin to Role Requests for a role request with no club', () => {

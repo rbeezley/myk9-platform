@@ -30,6 +30,18 @@ export function ClubAdminRoutes() {
         }
       />
       <Route
+        path="/club-admin/members/:clubId"
+        element={
+          <ClubAdminRoute>
+            <SuspenseWrapper>
+              <PageTransition>
+                <ClubAdminRedirect />
+              </PageTransition>
+            </SuspenseWrapper>
+          </ClubAdminRoute>
+        }
+      />
+      <Route
         path="/club-admin/payments"
         element={
           <ClubAdminRoute>

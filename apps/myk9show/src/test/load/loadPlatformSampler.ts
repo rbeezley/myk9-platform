@@ -94,27 +94,24 @@ export async function startLoadPlatformSampler(
   // With a barrier the scheduled-write window opens AT it, not at the (earlier)
   // baseline, so a cron run in the idle lead is not attributed to the load.
   const scheduledWindowStart = new Date(options.loadStartAtMs ?? Date.now()).toISOString();
-  let baselineRetried = false;
-  const [baseline, firstResources, initialScheduledWrites] = await Promise.all([
-    readStatementBaselineWithRetry(command, () => {
-      baselineRetried = true;
-    }),
+  let initialResourcesAt = Date.now();
+  const [baseline, initialResources, initialScheduledWrites] = await Promise.all([
+    readStatementBaselineWithRetry(command, options.loadStartAtMs),
     // Retried like every other sample. Unprotected, a startup timeout rejects
     // the whole sampler and produces no artifact at all — losing everything in
     // precisely the transient case the retry exists to survive.
-    readResourceCountersWithRetry(env),
+    readResourceCountersWithRetry(env).then(counters => {
+      // Stamped when the counters were read, not when a slower baseline finishes,
+      // so the first utilization interval is not shortened by a baseline retry.
+      initialResourcesAt = Date.now();
+      return counters;
+    }),
     captureScheduledWrites
       ? readScheduledWriteSnapshot(command, scheduledWindowStart)
           .then(snapshot => ({ snapshot, succeeded: true }))
           .catch(() => ({ snapshot: new Map(), succeeded: false }))
       : Promise.resolve(undefined),
   ]);
-  // The counters above were read before the retry pauses, but the interval clock
-  // starts below. Reading again after a delayed baseline keeps the first
-  // utilization sample from spanning pre-load activity over a too-short interval.
-  const initialResources = baselineRetried
-    ? await readResourceCountersWithRetry(env)
-    : firstResources;
   let peakConnections = 0;
   let connectionAttempts = 0;
   let connectionSuccesses = 0;
@@ -131,7 +128,7 @@ export async function startLoadPlatformSampler(
   let peakCpuPercent = Number.NaN;
   let peakIoPercent = Number.NaN;
   let previousResources = initialResources;
-  let previousResourceSampleAt = Date.now();
+  let previousResourceSampleAt = initialResourcesAt;
   let stopPromise: Promise<PlatformObservation> | undefined;
   let connectionSample: Promise<void> | undefined;
   let resourceSample: Promise<void> | undefined;
@@ -597,7 +594,7 @@ async function runPsql(command: DatabaseCommand, sql: string): Promise<string> {
         env: command.env,
         encoding: 'utf8',
         maxBuffer: 4 * 1024 * 1024,
-        timeout: 15_000,
+        timeout: PSQL_ATTEMPT_TIMEOUT_MS,
         killSignal: 'SIGKILL',
       }
     );
@@ -645,6 +642,7 @@ function describePsqlFailure(error: unknown): string {
 
 const BASELINE_ATTEMPTS = 3;
 const BASELINE_BACKOFF_MS = 5_000;
+const PSQL_ATTEMPT_TIMEOUT_MS = 15_000;
 
 /**
  * The startup baseline is read ~15 s before the barrier, exactly when 16 shards
@@ -653,19 +651,28 @@ const BASELINE_BACKOFF_MS = 5_000;
  */
 async function readStatementBaselineWithRetry(
   command: DatabaseCommand,
-  onRetry: () => void = () => {}
+  barrierAtMs?: number
 ): Promise<Map<string, StatementSnapshot>> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await readStatementSnapshot(command);
     } catch (error) {
       if (attempt >= BASELINE_ATTEMPTS) throw error;
-      onRetry();
+      const pauseMs = attempt * BASELINE_BACKOFF_MS;
+      // Ahead of a barrier the baseline has a fixed budget (assertBaselineBeforeStart
+      // discards a run whose baseline lands after the start), so a retry is only
+      // worth starting when a whole further attempt can still finish before it.
+      if (
+        barrierAtMs !== undefined &&
+        Date.now() + pauseMs + PSQL_ATTEMPT_TIMEOUT_MS > barrierAtMs
+      ) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : 'unknown failure';
       console.warn(
-        `[platform-sampler] baseline statement snapshot attempt ${attempt} failed (${message}); retrying in ${attempt * BASELINE_BACKOFF_MS} ms`
+        `[platform-sampler] baseline statement snapshot attempt ${attempt} failed (${message}); retrying in ${pauseMs} ms`
       );
-      await new Promise(resolve => setTimeout(resolve, attempt * BASELINE_BACKOFF_MS));
+      await new Promise(resolve => setTimeout(resolve, pauseMs));
     }
   }
 }

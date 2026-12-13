@@ -192,10 +192,28 @@ describe('runtime platform evidence', () => {
     expect(
       psql.mock.calls.filter(([, args]) => args.at(-1)?.includes('pg_stat_statements')).length
     ).toBe(2);
-    // Initial counters, then a second read after the delayed baseline, so the first
-    // utilization interval does not span the retry pause.
-    expect(request).toHaveBeenCalledTimes(2);
+    // One counter read: a baseline retry must not add a second Metrics API call.
+    expect(request).toHaveBeenCalledTimes(1);
     await sampler.stop();
+  });
+
+  it('does not retry a baseline that could no longer finish before the barrier', async () => {
+    vi.useFakeTimers();
+    mockImmediateSamples();
+    psql.mockRejectedValue(Object.assign(new Error('x'), { code: 2, stderr: 'psql: timeout' }));
+    // 20 s of budget: a 5 s pause plus another 15 s attempt cannot fit.
+    const outcome = startLoadPlatformSampler(testEnv, 60, {
+      loadStartAtMs: Date.now() + 19_000,
+    }).then(
+      () => new Error('sampler unexpectedly started'),
+      (error: Error) => error
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    const error = await outcome;
+    expect(error.message).toContain('Platform database telemetry query failed.');
+    expect(
+      psql.mock.calls.filter(([, args]) => args.at(-1)?.includes('pg_stat_statements')).length
+    ).toBe(1);
   });
 
   it.each([

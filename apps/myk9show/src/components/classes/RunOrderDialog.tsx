@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { countLabel } from '@/utils/pluralize';
 import { hasMultipleSections } from '@/lib/runOrderUtils';
 import type { RunOrderPreset, RunOrderEntry } from '@/lib/runOrderUtils';
 import {
@@ -303,9 +304,11 @@ export const RunOrderDialog: React.FC<RunOrderDialogProps> = ({
             <Button onClick={handleApply} disabled={!selected || isApplying}>
               {isApplying
                 ? 'Applying...'
-                : scope !== 'all' && selected !== 'manual'
-                  ? 'Next'
-                  : 'Apply'}
+                : selected === 'manual'
+                  ? 'Reorder by hand'
+                  : scope !== 'all'
+                    ? 'Next: choose numbering'
+                    : `Apply to ${countLabel(entryCount, 'entry', 'entries')}`}
             </Button>
           </DialogFooter>
         )}

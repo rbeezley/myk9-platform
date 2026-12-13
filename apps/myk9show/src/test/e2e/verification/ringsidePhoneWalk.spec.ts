@@ -214,7 +214,7 @@ test('Check-in desk at 375 px: check in, clear a flagged pull, undo (MYK9-1787)'
   await expect(search).toBeVisible({ timeout: 60_000 });
   await search.fill('Willow');
   const dog = page.getByRole('article', { name: 'Willow', exact: true });
-  const checkIn = dog.getByRole('button', { name: /^Check in (today, )?Willow/ });
+  const checkIn = dog.getByRole('button', { name: /^Check in \d+ runs? today, Willow/ });
   await expect(checkIn).toBeVisible({ timeout: 60_000 });
   await expectFitsPhone(page, 'check-in desk');
   await screenshot(page, info, 'phone-check-in-desk');

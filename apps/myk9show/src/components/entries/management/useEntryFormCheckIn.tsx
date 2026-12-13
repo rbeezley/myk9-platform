@@ -17,7 +17,8 @@ export interface EntryFormCheckIn {
   /** The schedule behind eligibility failed to read: no eligibility is known, so never "All set". */
   scheduleFailed: boolean;
   retrySchedule: () => void;
-  checkIn: (personName: string, entryIds: readonly string[]) => Promise<void>;
+  /** Resolves to the entry ids whose check-in was stored. */
+  checkIn: (personName: string, entryIds: readonly string[]) => Promise<readonly string[]>;
 }
 
 /**
@@ -52,9 +53,7 @@ export function useEntryFormCheckIn(
     error,
     scheduleFailed: readFailed,
     retrySchedule: () => void retry(),
-    checkIn: async (personName, entryIds) => {
-      await setStatus(personName, entryIds, 'checked-in');
-    },
+    checkIn: (personName, entryIds) => setStatus(personName, entryIds, 'checked-in'),
   };
 }
 

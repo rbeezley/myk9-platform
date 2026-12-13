@@ -137,7 +137,9 @@ test.describe('Phase 1 UAT - Secretary disposable entry management', () => {
     const classRow = page.locator('section').filter({ hasText: seed.dogName });
     await expect(classRow).toHaveCount(1);
     await expect(classRow.getByText(seed.armband, { exact: true })).toBeVisible();
-    await classRow.getByRole('button', { name: `Check in ${seed.dogName}` }).click();
+    await classRow
+      .getByRole('button', { name: new RegExp(`^Check in \\d+ runs? today, ${seed.dogName}$`) })
+      .click();
     await expect(classRow.getByText('Checked-in', { exact: true })).toBeVisible({
       timeout: 10_000,
     });

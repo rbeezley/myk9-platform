@@ -23,7 +23,7 @@ export function useCheckInDeskActions(onRefreshEntries?: EntriesRefresh) {
   /**
    * Sets `status` on each entry; `subject` names who or what in the messages ("Alice Martin").
    * Resolves to the ids whose write was stored, so a caller can undo exactly those (MYK9-2829).
-   * `noticeText` replaces the screen-reader notice when every write was stored, for a caller whose
+   * `noticeText` replaces the notice line when every write was stored, for a caller whose
    * ids are dogs in one class rather than one dog's classes.
    */
   const setStatus = useCallback(

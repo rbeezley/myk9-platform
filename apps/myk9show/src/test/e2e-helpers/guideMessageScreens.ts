@@ -51,7 +51,7 @@ export async function walkMessageScreens(
   check(
     'message center: compose',
     await capture('message center: compose', '[role="dialog"]'),
-    /^Send message$/
+    /^Send (to|and email) /
   );
 
   await panel.getByText('Everyone in show', { exact: true }).first().click();

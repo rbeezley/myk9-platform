@@ -98,7 +98,7 @@ Set it before you accept the first entry. The starting number only matters until
 
 ## 2 · Publish the show
 
-On the show page, open the **status pill** under the show's name and choose **Publish Show**. Exhibitors can find and enter the show once it is published.
+On the show page, open the **status pill** under the show's name and choose **Publish show to exhibitors**. A message, "Show published. Exhibitors can now see it.", confirms it. Exhibitors can find and enter the show once it is published.
 
 **Before you can publish.** Every draft show carries a list headed **Before you can publish**. It shows only what stands in the way. Most lines link to the place to fix them. A line that waits on someone else says who: myK9Show, Stripe or your club's admins. It is on the show's page, on the wizard's **Review** step and on **Show Created!**. Publish is refused until every line is gone, and the refusal names what is missing. The lines are:
 
@@ -187,7 +187,7 @@ Under it, **To finish this form** lists only what is left, one card each, with t
 - **$ due**: **Cash…**, **Check…**, or the more options (**Partial Payment…**, **Paid in Full: Online**). A form that shows a balance with none of these buttons cannot record a payment here.
 - **A dog has no armband**: **Assign**.
 - **A dog needs a registration number**: **Add number**.
-- **On a show day, N runs to check in**: **Check in all** (card 18).
+- **On a show day, N runs to check in**: the button reads Check in all, then the number of runs, then today (for example _Check in all 4 runs today_) (card 18).
 
 When nothing is left it collapses to a green **All set.** line saying what was done.
 
@@ -333,7 +333,7 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Message**. Only **Everyone in show** also has a **Title**.
 4. **Send push alert** starts on, for time-sensitive news. Turn it off to send quietly.
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
-6. Choose **Send message**.
+6. Choose the send button. It names who the tap reaches, for example _Send to everyone in the show_, or _Send to everyone in the show, email 42 people_ once the email count shows.
 
 If an email fails, a note says so, links to **See Email delivery history**, and keeps your text.
 
@@ -485,12 +485,12 @@ The **Check-in desk** is the one list of exhibitors, with armband, class, time a
 - Open it from **Show Desk → Actions → Check-in desk**, or **Entry Forms → Actions → Check-in desk**. On **Show Desk**, the "Check in N entries" chip in the **Needs attention** strip opens it already filtered to **Not checked in**.
 - An exhibitor who still owes money shows **Owes $…** with the amount, so you can collect it at the desk. A form someone else placed names who owes it.
 - The search box is ready when it opens. Type a name, a dog or an armband. **All exhibitors** and **Not checked in** switch the list.
-- Each dog's card on the desk is one dog with one armband. **Check in** on a card checks in every run on that card that is ready today, not just one class. A dog with a different armband for another trial the same day has a second card, and that card needs its own **Check in**. **Check in all** appears on an exhibitor with two or more cards waiting (it shows how many, for example _Check in all 3 dogs_) and checks in everything of theirs that is ready. An exhibitor with one card waiting has only that card's **Check in**.
+- Each dog's card on the desk is one dog with one armband. The check-in button on a card names the runs it covers (for example _Check in 3 runs today_) and checks in every run on that card that is ready today, not just one class. A line then says who was checked in and how many dogs are still waiting. A dog with a different armband for another trial the same day has a second card, and that card needs its own check-in button. **Check in all** appears on an exhibitor with two or more cards waiting (it shows how many, for example _Check in all 3 dogs_) and checks in everything of theirs that is ready. An exhibitor with one card waiting has only that card's button.
 - Check in is offered only on the trial's own day, for an accepted entry that is not in yet. Other rows say why (for example **Not today**). A dog already at the gate or in the ring shows its ringside status, such as **At Gate** or **In Ring**, and has no **Check in** button.
 
 ![Check-in desk listing each exhibitor with their dogs, armbands and classes](../screenshots/S-24.png)
 
-On a show day you can also check in from an exhibitor's form on **Entry Forms**. **To finish this form** gets a "N runs to check in" card with **Check in all**, and each entry's **⋯** menu has **Check in**.
+On a show day you can also check in from an exhibitor's form on **Entry Forms**. **To finish this form** gets a "N runs to check in" card with a button that reads Check in all, the number of runs and today, and each entry's **⋯** menu has **Check in**.
 
 For one class, **Show Desk → click the class** lists its entries in the panel on the right, with a check-in status on every dog's row.
 

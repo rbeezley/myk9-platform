@@ -101,7 +101,7 @@ describe('CheckInDesk money (MYK9-1937)', () => {
 
   it('keeps check-in available while a balance is owed', () => {
     renderDesk([entry()]);
-    expect(screen.getByRole('button', { name: 'Check in Poppy' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })).toBeEnabled();
   });
 
   it('shows each owing form on its own line, each linking to that form by key', () => {

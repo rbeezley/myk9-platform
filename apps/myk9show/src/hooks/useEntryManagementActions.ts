@@ -337,6 +337,12 @@ export function useEntryManagementActions({
                 : undefined,
             onFullSuccess,
             ...snapshot.stoodRunOption(options, () => entriesRef.current),
+            ...(options?.successMessage
+              ? {
+                  successMessage: (done: { succeeded: unknown[] }) =>
+                    options.successMessage!(done.succeeded.length),
+                }
+              : {}),
             applicableWhen: entry => {
               const fresh = entriesRef.current.find(e => e.id === entry.id) ?? entry;
               // Retry ONLY if no other actor has touched this entry since our first

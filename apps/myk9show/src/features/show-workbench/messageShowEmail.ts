@@ -78,3 +78,25 @@ export function buildEmailAudienceCopy(audience: string, preview: MessageShowEma
   const base = `Will also email ${peopleLabel(preview.recipients)} in ${audience}.`;
   return preview.missing.length ? `${base} ${missingSentence(preview.missing)}` : base;
 }
+
+/**
+ * The composer's send button says who the tap reaches (MYK9-2963): "Send to everyone in the show",
+ * or, once the email count is known, "Send to everyone in the show, email 42 people" (the audience stays; the count is only the email half). The count is the server's own
+ * dry-run answer, so the label never promises an email nobody can get.
+ */
+export function buildSendButtonLabel(input: {
+  audience: string;
+  personName?: string | undefined;
+  emailPreview?: MessageShowEmailResult | undefined;
+}): string {
+  const { audience, personName, emailPreview } = input;
+  if (personName) {
+    return emailPreview && emailPreview.recipients > 0
+      ? `Send and email ${personName}`
+      : `Send to ${personName}`;
+  }
+  if (emailPreview && emailPreview.recipients > 0) {
+    return `Send to ${audience}, email ${peopleLabel(emailPreview.recipients)}`;
+  }
+  return `Send to ${audience}`;
+}

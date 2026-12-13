@@ -8,6 +8,7 @@ import type { BirthDateDoor, FormChecklist, FormChecklistItem } from './formChec
 import { EntryFormPaymentMoreOptions } from './EntryFormPaymentMoreOptions';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
 import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { checkInAllRunsLabel } from './checkInDesk/checkInResultLines';
 import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { registrationNumberListHref, type RegistrationNumberDoor } from './registrationNumberDoor';
 
@@ -285,7 +286,7 @@ export function EntryFormChecklist({
                         disabled={checkInBusy}
                         onClick={() => onCheckInAll(item.entryIds)}
                       >
-                        {checkInBusy ? 'Checking in...' : 'Check in all'}
+                        {checkInBusy ? 'Checking in...' : checkInAllRunsLabel(item.entryIds.length)}
                       </Button>
                     ) : null
                   }

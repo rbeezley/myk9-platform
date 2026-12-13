@@ -387,7 +387,7 @@ describe('SecretaryCockpit Results hand-off (MYK9-1032)', () => {
     expect(handoff).toHaveTextContent(
       "Every class is complete. Post each class here; the judge's initials and closing the show are on Finish."
     );
-    expect(within(handoff).getByRole('link', { name: 'Finish' })).toHaveAttribute(
+    expect(within(handoff).getByRole('link', { name: 'Review remaining tasks' })).toHaveAttribute(
       'href',
       '/shows/show-1/results#finish-the-show'
     );

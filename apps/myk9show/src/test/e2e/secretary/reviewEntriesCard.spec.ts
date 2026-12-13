@@ -48,7 +48,7 @@ const reviewCard = (page: Page) =>
   page
     .locator('section[aria-label="Needs attention"]')
     .filter({
-      has: page.getByRole('button', { name: 'Accept', exact: true }),
+      has: page.getByRole('button', { name: /^Accept \d+ entr/ }),
     })
     .last();
 
@@ -86,23 +86,26 @@ test.describe('Needs attention: Review entries card', () => {
       const card = await openDashboard(page, viewport);
 
       await expect(card.getByText('payment received')).toBeVisible();
-      const accept = card.getByRole('button', { name: 'Accept', exact: true });
+      const accept = card.getByRole('button', { name: /^Accept \d+ entr/ });
       await expect(accept).toBeEnabled();
-      await expect(card.getByRole('button', { name: 'Waitlist', exact: true })).toBeEnabled();
+      await expect(card.getByRole('button', { name: /^Waitlist \d+ entr/ })).toBeEnabled();
       await expect(card.getByRole('link', { name: 'Open entry' })).toHaveAttribute(
         'href',
         /\/entries.*attention=pending/
       );
-      await expect(card.getByRole('button', { name: 'Decline', exact: true })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: /^Decline \d+ entr/ })).toHaveCount(0);
 
       // Accept is the recommended choice, so it alone is the filled button.
-      const fill = (name: string) =>
+      const fill = (name: string | RegExp) =>
         card
-          .getByRole(name === 'Open entry' ? 'link' : 'button', { name, exact: true })
+          .getByRole(name === 'Open entry' ? 'link' : 'button', {
+            name,
+            ...(typeof name === 'string' ? { exact: true } : {}),
+          })
           .evaluate(el => getComputedStyle(el).backgroundColor);
-      const filled = await fill('Accept');
+      const filled = await fill(/^Accept \d+ entr/);
       expect(filled).not.toBe('rgba(0, 0, 0, 0)');
-      expect(await fill('Waitlist')).not.toBe(filled);
+      expect(await fill(/^Waitlist \d+ entr/)).not.toBe(filled);
       expect(await fill('Open entry')).not.toBe(filled);
 
       await expectNoHorizontalOverflow(page, `Review entries card at ${viewport.name} width`);
@@ -113,8 +116,8 @@ test.describe('Needs attention: Review entries card', () => {
       const card = await openDashboard(page, viewport);
 
       await expect(card.getByText('not paid yet')).toBeVisible();
-      for (const name of ['Accept', 'Waitlist', 'Decline']) {
-        await expect(card.getByRole('button', { name, exact: true })).toBeEnabled();
+      for (const name of [/^Accept \d+ entr/, /^Waitlist \d+ entr/, /^Decline \d+ entr/]) {
+        await expect(card.getByRole('button', { name })).toBeEnabled();
       }
       await expect(card.getByRole('link', { name: 'Open entry' })).toBeVisible();
       await expectNoHorizontalOverflow(page, `Unpaid review card at ${viewport.name} width`);
@@ -125,8 +128,8 @@ test.describe('Needs attention: Review entries card', () => {
     }) => {
       await stageWaiting(admin, UNPAID_FORM_ENTRIES);
       const card = await openDashboard(page, viewport);
-      const buttons = ['Accept', 'Waitlist', 'Decline'].map(name =>
-        card.getByRole('button', { name, exact: true })
+      const buttons = [/^Accept \d+ entr/, /^Waitlist \d+ entr/, /^Decline \d+ entr/].map(name =>
+        card.getByRole('button', { name })
       );
 
       await page.context().setOffline(true);
@@ -150,7 +153,7 @@ test.describe('Needs attention: Review entries card', () => {
       PAID_FORM_ENTRIES.map(() => WAITING)
     );
 
-    await card.getByRole('button', { name: 'Accept', exact: true }).click();
+    await card.getByRole('button', { name: /^Accept \d+ entr/ }).click();
 
     // The card answers one form: every entry of it that was waiting is accepted.
     const undo = page.getByRole('button', { name: 'Undo', exact: true });
@@ -166,7 +169,7 @@ test.describe('Needs attention: Review entries card', () => {
     // The card is still there with its choices, for the next decision.
     const again = reviewCard(page);
     await expect(again).toBeVisible();
-    await expect(again.getByRole('button', { name: 'Accept', exact: true })).toBeEnabled();
+    await expect(again.getByRole('button', { name: /^Accept \d+ entr/ })).toBeEnabled();
   });
 
   // MYK9-2846: Waitlist stores the decision on the entries ('waitlisted'), the way Accept stores
@@ -178,7 +181,7 @@ test.describe('Needs attention: Review entries card', () => {
       PAID_FORM_ENTRIES.map(() => WAITING)
     );
 
-    await card.getByRole('button', { name: 'Waitlist', exact: true }).click();
+    await card.getByRole('button', { name: /^Waitlist \d+ entr/ }).click();
 
     const undo = page.getByRole('button', { name: 'Undo', exact: true });
     await expect(undo).toBeVisible({ timeout: 15_000 });
@@ -193,6 +196,6 @@ test.describe('Needs attention: Review entries card', () => {
       .toEqual(PAID_FORM_ENTRIES.map(() => WAITING));
     const again = reviewCard(page);
     await expect(again).toBeVisible();
-    await expect(again.getByRole('button', { name: 'Waitlist', exact: true })).toBeEnabled();
+    await expect(again.getByRole('button', { name: /^Waitlist \d+ entr/ })).toBeEnabled();
   });
 });

@@ -114,16 +114,26 @@ describe('ReviewEntriesChoice', () => {
   it('Accept sends the form’s pending entries through the review screen’s email-aware status change', async () => {
     loaded([pending('e1', 'reg-1'), pending('e2', 'reg-1')]);
     renderChoice();
-    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(mocks.bulk).toHaveBeenCalledWith(['e1', 'e2'], EntryStatus.ACCEPTED);
+    await userEvent.click(screen.getByRole('button', { name: /^Accept \d+ entr/ }));
+    expect(mocks.bulk).toHaveBeenCalledWith(
+      ['e1', 'e2'],
+      EntryStatus.ACCEPTED,
+      undefined,
+      expect.objectContaining({ successMessage: expect.any(Function) })
+    );
+    // The toast after the decision says what changed and what is left (MYK9-2963).
+    const options = mocks.bulk.mock.calls[0]?.[3] as { successMessage: (n: number) => string };
+    expect(options.successMessage(2)).toBe(
+      "2 entries accepted. No entries to review. You're caught up."
+    );
   });
 
   it('Waitlist and Decline send their own statuses', async () => {
     loaded([pending('e1', 'reg-1')]);
     renderChoice();
-    await userEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
-    expect(mocks.bulk.mock.calls).toEqual([
+    await userEvent.click(screen.getByRole('button', { name: /^Waitlist \d+ entr/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Decline \d+ entr/ }));
+    expect(mocks.bulk.mock.calls.map(call => [call[0], call[1]])).toEqual([
       [['e1'], EntryStatus.WAITLIST],
       [['e1'], EntryStatus.REJECTED],
     ]);
@@ -156,7 +166,7 @@ describe('ReviewEntriesChoice', () => {
     mocks.online = false;
     loaded([pending('e1', 'reg-1')]);
     renderChoice();
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Accept \d+ entr/ })).toBeDisabled();
   });
 
   it('reads the show without making it the Entries page’s remembered show', () => {

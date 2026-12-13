@@ -12,6 +12,7 @@ import {
   pendingEntryIds,
   reviewDetail,
   reviewHeading,
+  reviewResultLine,
 } from '../reviewCardModel';
 
 function entry(id: string, overrides: Partial<EntryManagementEntry> = {}): EntryManagementEntry {
@@ -133,7 +134,7 @@ describe('ReviewEntriesCard', () => {
   it('offers Accept first, then Waitlist, Decline and the Open entry link', () => {
     renderCard();
     const labels = screen.getAllByRole('button').map(button => button.textContent);
-    expect(labels).toEqual(['Accept', 'Waitlist', 'Decline']);
+    expect(labels).toEqual(['Accept 1 entry', 'Waitlist 1 entry', 'Decline 1 entry']);
     expect(screen.getByRole('link', { name: 'Open entry' })).toHaveAttribute(
       'href',
       '/shows/show-1/entries?attention=pending&mode=review'
@@ -142,7 +143,7 @@ describe('ReviewEntriesCard', () => {
 
   it('hands the form and the choice to the caller', async () => {
     const { onChoose, group } = renderCard();
-    await userEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Waitlist \d+ entr/ }));
     expect(onChoose).toHaveBeenCalledWith('waitlist', group);
   });
 
@@ -153,19 +154,31 @@ describe('ReviewEntriesCard', () => {
 
   it('leaves out Decline on a paid form', () => {
     renderCard({ paid: true });
-    expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^Decline \d+ entr/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Accept \d+ entr/ })).toBeEnabled();
   });
 
   it('disables the buttons offline and says why, keeping the link', () => {
     renderCard({ offline: true });
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Accept \d+ entr/ })).toBeDisabled();
     expect(screen.getByText(/offline: reviews need a connection/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open entry' })).toBeInTheDocument();
   });
 
   it('disables the buttons while a write is running', () => {
     renderCard({ busy: true });
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Accept \d+ entr/ })).toBeDisabled();
+  });
+});
+
+describe('reviewResultLine (MYK9-2963)', () => {
+  it('says what changed, then what is left, at 0, 1 and many', () => {
+    expect(reviewResultLine('accept', 3, 2)).toBe('3 entries accepted. 2 forms still need review.');
+    expect(reviewResultLine('waitlist', 1, 1)).toBe(
+      '1 entry waitlisted. 1 form still needs review.'
+    );
+    expect(reviewResultLine('decline', 2, 0)).toBe(
+      "2 entries declined. No entries to review. You're caught up."
+    );
   });
 });

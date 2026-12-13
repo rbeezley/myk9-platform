@@ -1,3 +1,4 @@
+import { checkInDogAriaLabel, checkInDogLabel } from './checkInResultLines';
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { CheckInStatus } from '@myk9/core';
@@ -66,8 +67,8 @@ export function CheckInDeskDogCard({
   // Judged over the classes the desk handles today: another day's class or a real Pull never
   // keeps the confirmation away. A flagged pull or a Conflict does, since it needs the secretary.
   const deskRows = dog.rows.filter(row => row.deskStatusEditable && !row.dayLabel);
-  // A dog with classes on other days: the tap covers today only, so say so on the button and mark
-  // today's lines (MYK9-2960). A dog entered for one day keeps the plain "Check in".
+  // A dog with classes on other days: the tap covers today only. The button always says "today"
+  // and how many runs (MYK9-2963); other days' lines are marked (MYK9-2960).
   const multiDay = dog.rows.some(row => row.dayLabel);
   const allCheckedIn =
     deskRows.length > 0 && deskRows.every(row => ARRIVED_STATUSES.has(row.checkInStatus));
@@ -83,14 +84,10 @@ export function CheckInDeskDogCard({
             size="sm"
             className="min-h-11 shrink-0 px-4"
             disabled={busy}
-            aria-label={
-              multiDay
-                ? `Check in today, ${dog.dogName}, today's classes only`
-                : `Check in ${dog.dogName}`
-            }
+            aria-label={checkInDogAriaLabel(dog.dogName, dog.pendingEntryIds.length)}
             onClick={() => onCheckIn(dog)}
           >
-            {busy ? 'Checking in...' : multiDay ? 'Check in today' : 'Check in'}
+            {busy ? 'Checking in...' : checkInDogLabel(dog.pendingEntryIds.length)}
           </Button>
         ) : allCheckedIn ? (
           <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-success">

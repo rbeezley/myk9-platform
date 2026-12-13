@@ -14,7 +14,7 @@ import { useShowStore } from '@/store/showStore';
 import { EntryStatus } from '@/types/show-registration-types';
 import { InlineChoiceCard } from '@/components/common/InlineChoiceCard';
 import { ReviewEntriesCard, type ReviewChoiceId } from './ReviewEntriesCard';
-import { buildReviewCardModel, pendingEntryIds } from './reviewCardModel';
+import { buildReviewCardModel, pendingEntryIds, reviewResultLine } from './reviewCardModel';
 
 const STATUS_FOR: Record<ReviewChoiceId, EntryStatus> = {
   accept: EntryStatus.ACCEPTED,
@@ -79,9 +79,12 @@ export function ReviewEntriesChoice({
     (id, group) => {
       const ids = pendingEntryIds(group);
       if (ids.length === 0) return;
-      void decided.onBulkStatusChange(ids, STATUS_FOR[id]);
+      const stillWaiting = Math.max(0, model.waiting - 1);
+      void decided.onBulkStatusChange(ids, STATUS_FOR[id], undefined, {
+        successMessage: changed => reviewResultLine(id, changed, stillWaiting),
+      });
     },
-    [decided]
+    [decided, model.waiting]
   );
 
   const ready = loadedEntriesShowId === showId && !isLoading && !loadError;
@@ -138,7 +141,7 @@ export function ReviewEntriesChoice({
         <InlineChoiceCard
           testId="review-entries-done"
           heading="All entries reviewed"
-          detail={`${showName} · nothing left to review.`}
+          detail={`${showName} · No entries to review. You're caught up.`}
           choices={[{ id: 'open', label: 'Open entries', href: openHref }]}
         />
       ) : live ? (

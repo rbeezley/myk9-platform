@@ -68,10 +68,10 @@ function pillConfig(status: string): { label: string; className: string } {
 }
 
 const TRANSITIONS: Record<string, { label: string; next: string }[]> = {
-  draft: [{ label: 'Publish Show', next: 'published' }],
+  draft: [{ label: 'Publish show to exhibitors', next: 'published' }],
   published: [{ label: 'Move to Draft', next: 'draft' }],
-  upcoming: [{ label: 'Publish Show', next: 'published' }],
-  in_progress: [{ label: 'Publish Show', next: 'published' }],
+  upcoming: [{ label: 'Publish show to exhibitors', next: 'published' }],
+  in_progress: [{ label: 'Publish show to exhibitors', next: 'published' }],
   completed: [],
   cancelled: [],
 };
@@ -143,7 +143,11 @@ export function ShowStatusPill({
 
     try {
       await mutateAsync({ id: showId, updates: { status: next } });
-      toast.success(`Show ${next === 'published' ? 'published' : 'moved to draft'}.`);
+      toast.success(
+        next === 'published'
+          ? 'Show published. Exhibitors can now see it.'
+          : 'Show moved to draft. Exhibitors can no longer see it.'
+      );
     } catch (error) {
       // Backstop: the client-side checks above already cover the common
       // case, but a stale cache or a race can still reach the DB trigger

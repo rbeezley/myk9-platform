@@ -11,8 +11,11 @@ import { EntryFocusedRegistration } from '../EntryFocusedRegistration';
 
 const h = vi.hoisted(() => ({
   updateReplicatedCheckInStatus: vi.fn(),
+  toastSuccess: vi.fn(),
   schedule: { readPending: false, readFailed: false, retry: vi.fn() },
 }));
+
+vi.mock('sonner', () => ({ toast: { success: h.toastSuccess, error: vi.fn(), info: vi.fn() } }));
 
 vi.mock('@/services/show-day/checkInStatus', () => ({
   updateReplicatedCheckInStatus: h.updateReplicatedCheckInStatus,
@@ -143,11 +146,16 @@ describe('check-in on the entry form (MYK9-1691)', () => {
     const checklist = screen.getByRole('region', { name: 'To finish this form' });
     expect(within(checklist).getByText('2 runs to check in')).toBeInTheDocument();
 
-    await user.click(within(checklist).getByRole('button', { name: 'Check in all' }));
+    await user.click(within(checklist).getByRole('button', { name: 'Check in all 2 runs today' }));
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(2));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-2', 'checked-in');
+    await waitFor(() =>
+      expect(h.toastSuccess).toHaveBeenCalledWith(
+        expect.stringMatching(/^2 runs checked in for .+\. No other runs are ready to check in\.$/)
+      )
+    );
     // The count drops with the check-in and each row now reads checked in.
     await waitFor(() => expect(screen.queryByText(/to check in$/)).not.toBeInTheDocument());
     expect(screen.getAllByText(getStatusDescriptor('entry', 'checked-in').label)).toHaveLength(2);
@@ -194,7 +202,9 @@ describe('check-in on the entry form (MYK9-1691)', () => {
     vi.setSystemTime(NOT_SHOW_DAY);
     const { user } = renderForm(twoEntries());
     expect(screen.queryByText(/to check in/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check in all' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Check in all \d+ runs? today$/ })
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Actions for Poppy' }));
     await screen.findByRole('menuitem', { name: /Change handler|Remove entry/ });

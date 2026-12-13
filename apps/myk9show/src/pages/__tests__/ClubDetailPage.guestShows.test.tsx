@@ -227,6 +227,7 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
     expect(await screen.findByText("You're offline")).toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
     expect(screen.queryByText(/No upcoming shows/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
   });
 });
 

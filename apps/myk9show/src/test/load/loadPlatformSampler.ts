@@ -94,12 +94,18 @@ export async function startLoadPlatformSampler(
   // With a barrier the scheduled-write window opens AT it, not at the (earlier)
   // baseline, so a cron run in the idle lead is not attributed to the load.
   const scheduledWindowStart = new Date(options.loadStartAtMs ?? Date.now()).toISOString();
+  let initialResourcesAt = Date.now();
   const [baseline, initialResources, initialScheduledWrites] = await Promise.all([
-    readStatementSnapshot(command),
+    readStatementBaselineWithRetry(command, options.loadStartAtMs),
     // Retried like every other sample. Unprotected, a startup timeout rejects
     // the whole sampler and produces no artifact at all — losing everything in
     // precisely the transient case the retry exists to survive.
-    readResourceCountersWithRetry(env),
+    readResourceCountersWithRetry(env).then(counters => {
+      // Stamped when the counters were read, not when a slower baseline finishes,
+      // so the first utilization interval is not shortened by a baseline retry.
+      initialResourcesAt = Date.now();
+      return counters;
+    }),
     captureScheduledWrites
       ? readScheduledWriteSnapshot(command, scheduledWindowStart)
           .then(snapshot => ({ snapshot, succeeded: true }))
@@ -122,7 +128,7 @@ export async function startLoadPlatformSampler(
   let peakCpuPercent = Number.NaN;
   let peakIoPercent = Number.NaN;
   let previousResources = initialResources;
-  let previousResourceSampleAt = Date.now();
+  let previousResourceSampleAt = initialResourcesAt;
   let stopPromise: Promise<PlatformObservation> | undefined;
   let connectionSample: Promise<void> | undefined;
   let resourceSample: Promise<void> | undefined;
@@ -588,13 +594,83 @@ async function runPsql(command: DatabaseCommand, sql: string): Promise<string> {
         env: command.env,
         encoding: 'utf8',
         maxBuffer: 4 * 1024 * 1024,
-        timeout: 15_000,
+        timeout: PSQL_ATTEMPT_TIMEOUT_MS,
         killSignal: 'SIGKILL',
       }
     );
     return result.stdout;
-  } catch {
-    throw new Error('Platform database telemetry query failed.');
+  } catch (error) {
+    throw new Error(`Platform database telemetry query failed. ${describePsqlFailure(error)}`);
+  }
+}
+
+const PSQL_STDERR_EXCERPT_CHARS = 200;
+
+/**
+ * Run 49121022030 lost its whole platform record to a bare "query failed": the
+ * cause (statement timeout, the 15 s kill, a refused connection) was thrown away.
+ * Reports the exit status or kill signal and the first stderr line, with
+ * connection strings and passwords removed and the length bounded. Never the
+ * error's own message, which can echo the command line.
+ */
+function describePsqlFailure(error: unknown): string {
+  const failure = (typeof error === 'object' && error !== null ? error : {}) as {
+    code?: unknown;
+    signal?: unknown;
+    killed?: unknown;
+    stderr?: unknown;
+  };
+  const status =
+    typeof failure.signal === 'string' && failure.signal
+      ? `killed by ${failure.signal}`
+      : typeof failure.code === 'number'
+        ? `exit status ${failure.code}`
+        : failure.killed === true
+          ? 'killed'
+          : 'no exit status';
+  const stderrLine =
+    typeof failure.stderr === 'string'
+      ? (failure.stderr.split(/\r?\n/).find(line => line.trim()) ?? '')
+      : '';
+  const excerpt = stderrLine
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+    .replace(/password\s*=\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\S+)/gi, 'password=<redacted>')
+    .trim()
+    .slice(0, PSQL_STDERR_EXCERPT_CHARS);
+  return excerpt ? `psql ${status}: ${excerpt}` : `psql ${status}.`;
+}
+
+const BASELINE_ATTEMPTS = 3;
+const BASELINE_BACKOFF_MS = 5_000;
+const PSQL_ATTEMPT_TIMEOUT_MS = 15_000;
+
+/**
+ * The startup baseline is read ~15 s before the barrier, exactly when 16 shards
+ * are hydrating, and one slow answer used to end the whole sampler with no
+ * artifact. A late baseline is better than none: retry with a growing pause.
+ */
+async function readStatementBaselineWithRetry(
+  command: DatabaseCommand,
+  barrierAtMs: number | undefined
+): Promise<Map<string, StatementSnapshot>> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await readStatementSnapshot(command);
+    } catch (error) {
+      // Only a barrier run retries: its baseline is pre-load evidence with a fixed
+      // budget (assertBaselineBeforeStart discards a baseline landing after the
+      // start). Without a barrier, load starts when the baseline returns, so a
+      // retry would only add idle time to the first utilization interval.
+      if (barrierAtMs === undefined || attempt >= BASELINE_ATTEMPTS) throw error;
+      const pauseMs = attempt * BASELINE_BACKOFF_MS;
+      // Only start a retry when a whole further attempt can still finish before the barrier.
+      if (Date.now() + pauseMs + PSQL_ATTEMPT_TIMEOUT_MS > barrierAtMs) throw error;
+      const message = error instanceof Error ? error.message : 'unknown failure';
+      console.warn(
+        `[platform-sampler] baseline statement snapshot attempt ${attempt} failed (${message}); retrying in ${pauseMs} ms`
+      );
+      await new Promise(resolve => setTimeout(resolve, pauseMs));
+    }
   }
 }
 

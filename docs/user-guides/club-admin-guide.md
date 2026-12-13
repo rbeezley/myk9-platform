@@ -195,7 +195,7 @@ Entry fees are sent to your club's bank account within five business days of eac
 
 **When does the deposit arrive?**
 
-Within five business days (Monday to Friday) of your show's last day. During the launch period myK9Show checks each payout before it is sent. Once it is sent, your bank usually posts it the next business day.
+Within five business days (Monday to Friday) of your show's last day. During the launch period myK9Show checks each payout before it is sent, and your club's first payout is always released after a short review. Once it is sent, your bank usually posts it the next business day.
 
 **What is the deposit amount?**
 

@@ -5,8 +5,8 @@ import { UpcomingShowsTab } from '../UpcomingShowsTab';
 
 const noop = vi.fn();
 
-describe('UpcomingShowsTab Add First Show (MYK9-890)', () => {
-  it('offers Add First Show when the viewer can create shows', () => {
+describe('UpcomingShowsTab first-show invitation (MYK9-890, MYK9-3003)', () => {
+  it('offers Add show under Create your first show when the viewer can create shows', () => {
     render(
       <UpcomingShowsTab
         shows={[]}
@@ -15,12 +15,13 @@ describe('UpcomingShowsTab Add First Show (MYK9-890)', () => {
         onAddShow={noop}
       />
     );
-    expect(screen.getByRole('button', { name: /add first show/i })).toBeInTheDocument();
+    expect(screen.getByText('Create your first show')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^add show$/i })).toBeInTheDocument();
   });
 
   it('hides it, and says who can add shows, when the viewer cannot', () => {
     render(<UpcomingShowsTab shows={[]} onViewShowDetails={noop} onRegisterForShow={noop} />);
-    expect(screen.queryByRole('button', { name: /add first show/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add show/i })).not.toBeInTheDocument();
     expect(
       screen.getByText(/added by the club's admins and appointed secretaries/i)
     ).toBeInTheDocument();
@@ -36,19 +37,17 @@ describe('UpcomingShowsTab Add First Show (MYK9-890)', () => {
         hasPastShows
       />
     );
-    expect(screen.getByText(/nothing is scheduled ahead/i)).toBeInTheDocument();
-    expect(screen.queryByText(/add your first show/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /add a show/i })).toBeInTheDocument();
+    expect(screen.getByText(/no upcoming shows/i)).toBeInTheDocument();
+    expect(screen.queryByText(/create your first show/i)).not.toBeInTheDocument();
+    // The panel's own Add show button is the action here, not the empty state's.
+    expect(screen.queryByRole('button', { name: /add show/i })).not.toBeInTheDocument();
   });
 
-  it('keeps the past-shows copy and hides the button for a viewer who cannot add shows', () => {
+  it('points to Past and has no button for a viewer who cannot add shows', () => {
     render(
       <UpcomingShowsTab shows={[]} onViewShowDetails={noop} onRegisterForShow={noop} hasPastShows />
     );
-    expect(screen.getByText(/nothing is scheduled ahead/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/added by the club's admins and appointed secretaries/i)
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /add (a|first) show/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/no upcoming shows/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add show/i })).not.toBeInTheDocument();
   });
 });

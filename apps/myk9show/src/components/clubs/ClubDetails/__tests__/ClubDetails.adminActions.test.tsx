@@ -224,12 +224,12 @@ describe('club page admin tabs (MYK9-1293)', () => {
   it.each([
     ['an admin of club B viewing club A', CLUB_A, adminOf(CLUB_B)],
     ['a viewer without the club_admin scope', CLUB_A, null],
-  ])('%s cannot manage, and ?tab=payments falls back to Upcoming', async (_l, club, user) => {
+  ])('%s cannot manage, and ?tab=payments falls back to Shows', async (_l, club, user) => {
     mockAuth.userWithRoles = user;
     validated.value = ready(CLUB_A);
     renderPage(club, '?tab=payments');
 
     expect(await screen.findByTestId('can-manage')).toHaveTextContent('false');
-    expect(screen.getByTestId('active-tab')).toHaveTextContent('upcoming');
+    expect(screen.getByTestId('active-tab')).toHaveTextContent('shows');
   });
 });

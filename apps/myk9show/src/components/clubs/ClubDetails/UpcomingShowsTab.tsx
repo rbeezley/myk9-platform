@@ -1,6 +1,5 @@
 import React from 'react';
 import { Calendar, MapPin, Eye, ExternalLink, Plus, MoreVertical } from 'lucide-react';
-import { accentBorderStyle } from '@/lib/branding';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -31,23 +30,28 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
   hasPastShows = false,
 }) => {
   if (shows.length === 0) {
+    if (hasPastShows) {
+      return (
+        <div className="py-10 text-center text-sm text-muted-foreground">
+          No upcoming shows. Past shows are under Past.
+        </div>
+      );
+    }
+    // A club with no shows at all: the one invitation (MYK9-3005 keeps this the single prompt).
     return (
-      <div className="text-center py-16 px-8 bg-muted/50 rounded-2xl border border-dashed border-border">
-        <Calendar className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-60" />
-        <div className="text-lg font-medium mb-2 text-foreground">No Upcoming Shows</div>
-        <div className="text-sm text-muted-foreground leading-relaxed mb-5">
-          {hasPastShows
-            ? onAddShow
-              ? 'Nothing is scheduled ahead. Past shows are under Past Shows.'
-              : "Nothing is scheduled ahead. Past shows are under Past Shows. Shows are added by the club's admins and appointed secretaries."
-            : onAddShow
-              ? "This club doesn't have any shows scheduled yet. Add your first show to get started organizing events."
-              : "This club doesn't have any shows scheduled yet. Shows are added by the club's admins and appointed secretaries."}
+      <div className="px-4 py-6 text-center">
+        <div className="mb-1 text-base font-semibold text-foreground">
+          {onAddShow ? 'Create your first show' : 'No shows yet'}
+        </div>
+        <div className="mx-auto mb-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+          {onAddShow
+            ? 'Start with a private draft. Publish when your club is approved and you are ready.'
+            : "Shows are added by the club's admins and appointed secretaries."}
         </div>
         {onAddShow && (
-          <Button onClick={onAddShow} className="inline-flex items-center gap-2">
-            <Plus className="w-4 h-4" />
-            {hasPastShows ? 'Add a Show' : 'Add First Show'}
+          <Button onClick={onAddShow} className="inline-flex h-11 items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Add show
           </Button>
         )}
       </div>
@@ -63,7 +67,6 @@ export const UpcomingShowsTab: React.FC<UpcomingShowsTabProps> = ({
           <div
             key={show.id}
             className="relative bg-card border border-border rounded-2xl p-5 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 cursor-pointer"
-            style={accentBorderStyle(show.accentColor)}
           >
             <button
               type="button"

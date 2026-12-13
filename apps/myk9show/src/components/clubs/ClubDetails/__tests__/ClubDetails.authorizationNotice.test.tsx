@@ -76,9 +76,6 @@ function Harness() {
     <ClubHeader
       club={club}
       onEditPhoto={vi.fn()}
-      onCoverUpload={vi.fn()}
-      onCoverRemove={vi.fn()}
-      isUploadingCover={false}
       canEditBranding={state.canEditBranding}
       canAuthorizeClub={state.canAuthorizeClub}
       isClubAuthorized={state.isClubAuthorized}

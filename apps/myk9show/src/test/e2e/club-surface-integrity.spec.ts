@@ -55,7 +55,7 @@ test.describe('club surface integrity — read-only', () => {
     expect(errors).toEqual([]);
   });
 
-  test('authenticated profile tabs and statistic cards keep URL and panel state aligned', async ({
+  test('authenticated profile tabs keep URL and panel state aligned, old Branding links fall back to Shows', async ({
     page,
   }) => {
     const errors = installRuntimeGuards(page);
@@ -64,27 +64,39 @@ test.describe('club surface integrity — read-only', () => {
       timeout: 30_000,
     });
 
-    for (const tab of ['Past Shows', 'About', 'Members', 'Branding']) {
-      await page.getByRole('tab', { name: tab }).click();
-      const tabId = tab === 'Past Shows' ? 'past' : tab.toLowerCase();
-      await expect(page).toHaveURL(new RegExp(`\\/clubs\\/[^?]+\\?tab=${tabId}$`));
-      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+    const clubTabs = page.getByRole('tablist', { name: 'Club sections' });
+    // MYK9-3003: one row of four tabs (Shows, Members, Payments for admins, About), counts in the
+    // tabs, no statistic cards and no Branding tab.
+    await expect(clubTabs.getByRole('tab', { name: 'Branding' })).toHaveCount(0);
+    for (const tab of ['About', 'Members']) {
+      await clubTabs.getByRole('tab', { name: tab }).click();
+      await expect(page).toHaveURL(new RegExp(`\\/clubs\\/[^?]+\\?tab=${tab.toLowerCase()}$`));
+      await expect(clubTabs.getByRole('tab', { name: tab })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
     }
 
-    await page.getByRole('button', { name: /Total Shows/ }).click();
+    await clubTabs.getByRole('tab', { name: 'Shows' }).click();
     await expect(page).toHaveURL(`/clubs/${SEEDED_CLUB_ID}`);
-    await expect(page.getByRole('tab', { name: 'Upcoming Shows' })).toHaveAttribute(
+    await expect(clubTabs.getByRole('tab', { name: 'Shows' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page.getByRole('button', { name: /^Upcoming \(/ })).toBeVisible();
+
+    // An old ?tab=branding link lands on Shows instead of a blank panel.
+    await page.goto(`/clubs/${SEEDED_CLUB_ID}?tab=branding`);
+    await expect(clubTabs.getByRole('tab', { name: 'Shows' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
 
-    const membersCard = page.getByRole('button', { name: /Active Members/ });
-    await membersCard.press('Enter');
+    const membersTab = clubTabs.getByRole('tab', { name: 'Members' });
+    await membersTab.focus();
+    await membersTab.press('Enter');
     await expect(page).toHaveURL(/\/clubs\/[^?]+\?tab=members$/);
-    await expect(page.getByRole('tab', { name: 'Members' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    );
+    await expect(membersTab).toHaveAttribute('aria-selected', 'true');
     await expectNoHorizontalOverflow(page);
     expect(errors).toEqual([]);
   });

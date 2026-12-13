@@ -24,7 +24,7 @@ vi.mock('../useClubDetailsState', () => ({
     retryShows: vi.fn(),
     activeMembers: [],
     clubMembers: [],
-    stats: [],
+    legacyPastLink: false,
     canEditBranding: false,
     canEditClub: true,
     canAddShow: false,
@@ -38,16 +38,12 @@ vi.mock('../useClubDetailsState', () => ({
 vi.mock('../ClubHeader', () => ({
   ClubHeader: ({ club }: { club: Club }) => <h1 data-testid="club-hero-title">{club.name}</h1>,
 }));
-vi.mock('../ClubStatistics', () => ({ ClubStatistics: () => null }));
-vi.mock('../UpcomingShowsTab', () => ({ UpcomingShowsTab: () => null }));
-vi.mock('../PastShowsTab', () => ({ PastShowsTab: () => null }));
 vi.mock('../AboutTab', () => ({ AboutTab: () => null }));
 vi.mock('../MembersTab', () => ({ MembersTab: () => null }));
-vi.mock('../BrandingTab', () => ({ BrandingTab: () => null }));
 vi.mock('../ClubDialogs', () => ({
   ClubDialogs: () => <div data-testid="club-dialogs" />,
 }));
-vi.mock('../ClubShowsUnsettled', () => ({ ClubShowsUnsettled: () => null }));
+vi.mock('../ClubShowsPanel', () => ({ ClubShowsPanel: () => <div data-testid="shows-panel" /> }));
 
 const club = {
   id: 'club-1',

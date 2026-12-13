@@ -25,7 +25,7 @@ vi.mock('../useClubDetailsState', () => ({
     retryShows: vi.fn(),
     activeMembers: state.activeMembers,
     clubMembers: [],
-    stats: [],
+    legacyPastLink: false,
     canEditBranding: false,
     canEditClub: true,
     canAddShow: false,
@@ -40,18 +40,14 @@ vi.mock('../useClubDetailsState', () => ({
   }),
 }));
 vi.mock('../ClubHeader', () => ({ ClubHeader: () => null }));
-vi.mock('../ClubStatistics', () => ({ ClubStatistics: () => null }));
-vi.mock('../UpcomingShowsTab', () => ({ UpcomingShowsTab: () => null }));
-vi.mock('../PastShowsTab', () => ({ PastShowsTab: () => null }));
 vi.mock('../AboutTab', () => ({ AboutTab: () => null }));
 vi.mock('../MembersTab', () => ({
   MembersTab: ({ canSeeFullRoster }: { canSeeFullRoster?: boolean }) => (
     <div data-testid="readonly-members" data-full-roster={String(canSeeFullRoster)} />
   ),
 }));
-vi.mock('../BrandingTab', () => ({ BrandingTab: () => null }));
 vi.mock('../ClubDialogs', () => ({ ClubDialogs: () => null }));
-vi.mock('../ClubShowsUnsettled', () => ({ ClubShowsUnsettled: () => null }));
+vi.mock('../ClubShowsPanel', () => ({ ClubShowsPanel: () => <div data-testid="shows-panel" /> }));
 vi.mock('@/pages/club-admin/ClubMembersManager', () => ({
   ClubMembersManager: ({ clubId }: { clubId: string }) => (
     <div data-testid="members-manager">{clubId}</div>
@@ -89,6 +85,19 @@ describe('ClubDetails admin tabs (MYK9-1293)', () => {
     render(<ClubDetails selectedClub={club} />);
 
     expect(await screen.findByTestId('payments-tab')).toHaveTextContent('club-1');
+  });
+
+  // MYK9-3003: the work is one row: Shows, Members, Payments (admins only), About. No Branding.
+  it('lists Shows, Members, Payments and About, with no Branding tab', () => {
+    state.canManageClubAdmin = true;
+    render(<ClubDetails selectedClub={club} />);
+
+    expect(screen.getAllByRole('tab').map(t => t.textContent?.trim())).toEqual([
+      'Shows',
+      'Members',
+      'Payments',
+      'About',
+    ]);
   });
 
   it('keeps everyone else on the read-only Members tab with no Payments tab', () => {

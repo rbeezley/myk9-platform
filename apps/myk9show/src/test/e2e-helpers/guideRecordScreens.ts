@@ -59,7 +59,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
       screen,
     })
   ),
-  ...['Upcoming Shows', 'Past Shows', 'About', 'Members', 'Payments', 'Branding'].map(tab =>
+  ...['Shows', 'Members', 'Payments', 'About'].map(tab =>
     clubAdmin(`club page tab: ${tab}`)
   ),
   clubAdmin('club palette'),

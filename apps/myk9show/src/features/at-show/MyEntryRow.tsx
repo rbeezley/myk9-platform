@@ -15,7 +15,12 @@ import {
   type AtShowEntryDetail,
 } from './myAtShowEntryDetails.helpers';
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
-import { formatPlaceUpdatedAt, formatRingConflictNotice } from './myEntriesTodayCopy';
+import { Link } from 'react-router-dom';
+import {
+  formatDogsAhead,
+  formatPlaceUpdatedAt,
+  formatRingConflictNotice,
+} from './myEntriesTodayCopy';
 
 // The shared check-in state word (MYK9-2093), the one My Shows and Ringside show; a state
 // without one (completed) falls back to the staff-grade label. The dialog's first-person
@@ -64,7 +69,7 @@ export function MyEntryRow({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate font-medium">{detail.dogName}</span>
+          <span className="truncate text-lg font-bold">{detail.dogName}</span>
           {detail.armband && (
             <ArmbandBadge
               armband={detail.armband}
@@ -73,7 +78,7 @@ export function MyEntryRow({
             />
           )}
         </div>
-        <div className="mt-0.5 truncate text-sm text-muted-foreground">
+        <div className="mt-0.5 truncate text-base text-muted-foreground">
           {detail.trialLabel ? `${detail.trialLabel} · ` : ''}
           {detail.className ?? 'Running order not posted yet'}
         </div>
@@ -96,17 +101,35 @@ export function MyEntryRow({
           />
         )}
         {queueLine && (
-          <div className="mt-1 text-sm font-medium" data-testid="at-show-my-entry-place">
+          <div
+            className={
+              queueLine.kind === 'waiting'
+                ? 'mt-1 text-3xl font-extrabold leading-tight tabular-nums'
+                : 'mt-1 text-base font-semibold'
+            }
+            data-testid="at-show-my-entry-place"
+          >
             {queueLine.kind === 'pending'
               ? 'Position pending: running order not posted yet'
-              : formatRunQueueState(queueLine)}
+              : queueLine.kind === 'waiting'
+                ? formatDogsAhead(queueLine.place)
+                : formatRunQueueState(queueLine)}
             {queueLine.kind === 'waiting' && placeUpdatedAt !== null && (
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                 {formatPlaceUpdatedAt(placeUpdatedAt, detail.trialTimezone)}
               </span>
             )}
             {paperNote && (
-              <div className="text-xs font-normal text-muted-foreground">{paperNote}</div>
+              <div className="text-sm font-normal text-muted-foreground">{paperNote}</div>
+            )}
+            {queueLine.kind === 'waiting' && (
+              // MYK9-3025: a link only. Whether and when an alert is sent depends on the
+              // account's switch, threshold and delivery channels, which this row does not read.
+              <div className="text-sm font-normal">
+                <Link className="underline" to="/account?section=notifications">
+                  Alert settings
+                </Link>
+              </div>
             )}
           </div>
         )}
@@ -181,7 +204,7 @@ export function MyEntryRow({
         <Button
           type="button"
           size="sm"
-          className="min-h-11 shrink-0 gap-1.5"
+          className="min-h-12 shrink-0 gap-1.5"
           disabled={checkInPending}
           aria-label={`Check in ${detail.dogName}${detail.className ? `, ${detail.className}` : ''}`}
           onClick={() => onCheckIn(detail)}
@@ -201,7 +224,7 @@ export function MyEntryRow({
           type="button"
           variant="ghost"
           size="sm"
-          className="min-h-11 shrink-0 gap-1"
+          className="min-h-12 shrink-0 gap-1"
           aria-label={`View class${detail.className ? ` ${detail.className}` : ''} for ${detail.dogName}`}
           onClick={() => detail.classId && onOpenClass(detail.classId)}
         >

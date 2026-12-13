@@ -20,3 +20,10 @@ export function formatPlaceUpdatedAt(
 ): string {
   return `updated ${formatTime(new Date(updatedAt), timeZone ?? undefined)}`;
 }
+
+/** The big line on a waiting dog's card: dogs in front of it, from the server's place (1 = next). */
+export function formatDogsAhead(place: number): string {
+  if (place <= 1) return 'Next up';
+  const ahead = place - 1;
+  return ahead === 1 ? '1 dog ahead' : `${ahead} dogs ahead`;
+}

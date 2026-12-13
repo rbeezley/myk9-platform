@@ -110,7 +110,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await expect
       .poll(async () => (await row(client, willowId)).check_in_status, { timeout: 30_000 })
       .toBe('checked-in');
-    await expect(place).toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(place).toContainText(/1 dog ahead/, { timeout: ARRIVES_WITHIN_MS });
     await expect(result).toHaveCount(0);
     expect(await classPageLinks(phone)).toEqual([]);
     await screenshot(phone, info, 'handoff-phone-checked-in');
@@ -138,7 +138,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await expect
       .poll(async () => (await row(client, cooperId)).is_scored, { timeout: 60_000 })
       .toBe(true);
-    await expect(place).not.toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(place).not.toContainText(/1 dog ahead/, { timeout: ARRIVES_WITHIN_MS });
     await expect(place).toContainText(/Next up|1st/);
     await expect(result).toHaveCount(0);
     expect(await classPageLinks(phone)).toEqual([]);

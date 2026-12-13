@@ -84,10 +84,28 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
     renderRow(entry({}));
 
-    expect(screen.getByText('3rd up')).toBeInTheDocument();
+    expect(screen.getByText('2 dogs ahead')).toBeInTheDocument();
     expect(screen.getByText('updated 12:05 PM')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /view class/i })).toBeInTheDocument();
     expect(mockPlaceRequests).toHaveBeenLastCalledWith(['entry-1']);
+  });
+
+  it('links to the alert settings under the number, with no promise about alerts', () => {
+    mockPlaces.current = new Map([['entry-1', live(3)]]);
+    renderRow(entry({}));
+
+    expect(screen.getByRole('link', { name: 'Alert settings' })).toHaveAttribute(
+      'href',
+      '/account?section=notifications'
+    );
+    expect(screen.queryByText(/Alert when|you will be alerted/i)).not.toBeInTheDocument();
+  });
+
+  it('shows no alert link for a paper class position', () => {
+    mockPlaces.current = new Map([['entry-1', { place: 7, claimState: 'paper' }]]);
+    renderRow(entry({}));
+
+    expect(screen.queryByRole('link', { name: 'Alert settings' })).not.toBeInTheDocument();
   });
 
   it('shows a paper class as its position in the running order, with the paper note', () => {
@@ -117,7 +135,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     renderRow(entry({}));
 
     expect(screen.getByText('Order may be out of date')).toBeInTheDocument();
-    expect(screen.queryByText('3rd up')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 dogs ahead')).not.toBeInTheDocument();
   });
 
   it('says Waiting, not a place, when an order is posted but the count is unavailable', () => {
@@ -144,7 +162,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
 
   it.each([
     [1, 'Next up'],
-    [12, '12th up'],
+    [12, '11 dogs ahead'],
   ])('labels place %i with when it was counted, on the trial clock', (place, text) => {
     mockPlaces.current = new Map([['entry-1', live(place)]]);
     renderRow(entry({}));
@@ -159,7 +177,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     try {
       renderRow(entry({}));
 
-      expect(screen.queryByText('3rd up')).not.toBeInTheDocument();
+      expect(screen.queryByText('2 dogs ahead')).not.toBeInTheDocument();
       expect(screen.queryByText(/updated/)).not.toBeInTheDocument();
       expect(screen.getByText('Waiting')).toBeInTheDocument();
     } finally {

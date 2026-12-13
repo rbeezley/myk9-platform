@@ -10,7 +10,6 @@ import { PageShell } from '@/components/common/PageShell';
 import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { ListEmptyState, ListViewToggle } from '@/components/list-toolkit';
 import { ErrorState } from '@/components/common/ErrorState';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useViewPreference } from '@/hooks/useViewPreference';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { exportRowsCsv } from '@/utils/downloadCsv';
@@ -56,7 +55,6 @@ const BrowsePeoplePage: React.FC<BrowsePeoplePageProps> = ({ detail = null }) =>
   const splitCapable = detail !== null;
 
   const [viewMode, setViewMode] = useViewPreference('people', defaultListView(true));
-  const isMobileViewport = useMediaQuery('(max-width: 767px)');
   // From the URL, not seeded once: beside an open person this page stays mounted, so the Add
   // shortcut (`/people?add=true`) must open the dialog on a page that is already showing.
   const showCreatePersonDialog = searchParams.get('add') === 'true';
@@ -233,9 +231,7 @@ const BrowsePeoplePage: React.FC<BrowsePeoplePageProps> = ({ detail = null }) =>
 
     switch (selectMode ? 'table' : viewMode) {
       case 'table':
-        return isMobileViewport ? (
-          <PeopleGridView people={filteredPeople} />
-        ) : (
+        return (
           <PeopleTableView
             key={selectionEpoch}
             people={filteredPeople}
@@ -327,7 +323,15 @@ const BrowsePeoplePage: React.FC<BrowsePeoplePageProps> = ({ detail = null }) =>
                   selectAction={selectAction}
                   resultLineExtra={
                     splitCapable ? undefined : (
-                      <ListViewToggle active={viewMode} onChange={setViewMode} />
+                      <ListViewToggle
+                        active={viewMode}
+                        onChange={mode => {
+                          if (mode === viewMode) return;
+                          // The table unmounts on Cards and its ticks go with it; the bar must too.
+                          clearSelection();
+                          setViewMode(mode);
+                        }}
+                      />
                     )
                   }
                 />

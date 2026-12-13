@@ -52,7 +52,7 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
         'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',
         // The search-field shape from md up: a quiet field with an outlined label. The page keeps its
         // one filled button for the next step (MYK9-2968).
-        'md:w-[min(32rem,45vw)] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
+        'md:w-full md:max-w-[32rem] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
         !hasActions && 'px-2 md:pl-3'
       )}
       data-testid="header-actions-trigger"
@@ -72,13 +72,24 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
         </span>
       )}
       <span className="sr-only">{hasActions ? 'Actions and search' : 'Search'}</span>
-      <span className="hidden flex-1 truncate text-left font-normal md:inline" aria-hidden="true">
+      {/* Tablet widths (md to lg) get the short hint so the bar keeps its room beside the bell, guide
+          link and Help (MYK9-2995); from lg the full hint and the key hint return. */}
+      <span
+        className="hidden min-w-0 flex-1 truncate text-left font-normal md:inline lg:hidden"
+        aria-hidden="true"
+      >
+        {hasActions ? 'Search or pick a task' : 'Search dogs, people, shows'}
+      </span>
+      <span
+        className="hidden min-w-0 flex-1 truncate text-left font-normal lg:inline"
+        aria-hidden="true"
+      >
         {hasActions
           ? 'search dogs, people, or pick a task'
           : 'search dogs, people, shows and clubs'}
       </span>
       <kbd
-        className="hidden items-center rounded border bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground md:inline-flex"
+        className="hidden items-center rounded border bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground lg:inline-flex"
         aria-hidden="true"
       >
         {shortcutHint}

@@ -3,7 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { TODAY_CLOCK_TICK_MS, useTodayClock } from './useTodayClock';
 
 describe('useTodayClock (MYK9-2988)', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('moves on across a day boundary on its slow tick', () => {
     vi.useFakeTimers();

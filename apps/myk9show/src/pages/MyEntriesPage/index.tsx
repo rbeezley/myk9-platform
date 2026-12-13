@@ -18,6 +18,7 @@ import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
+import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
 import { groupEntriesByShow } from './modules/groupEntriesByShow';
 import { buildShowTodayCardItems } from './modules/myShowsToday';
@@ -162,6 +163,10 @@ const MyEntriesPage: React.FC = () => {
   const selfCheckinByClassId = useSelfCheckinMap(selfCheckinClassIds);
   // MYK9-2988: today's dog, class and time, from the same show groups the list renders.
   const todayNow = useTodayClock();
+  // The list keeps its precise entry-close wakes (useEntryCloseNow) and also follows the
+  // rollover clock, so the card and the list's check-in rows never disagree about today.
+  const closeNow = useEntryCloseNow(entries, true);
+  const listNow = closeNow.getTime() > todayNow.getTime() ? closeNow : todayNow;
   const todayCardItems = useMemo(
     () => buildShowTodayCardItems(groupEntriesByShow(entries), todayNow),
     [entries, todayNow]
@@ -454,6 +459,7 @@ const MyEntriesPage: React.FC = () => {
                       }
                       filteredEntries={filteredEntries}
                       allOrders={entries}
+                      now={listNow}
                       source={entriesSource}
                       selectedStatus={selectedStatus}
                       selfCheckinByClassId={selfCheckinByClassId}

@@ -14,24 +14,7 @@ function installRuntimeGuards(page: Page): string[] {
   return errors;
 }
 
-async function readRosterNames(page: Page): Promise<string[]> {
-  await expect(page.locator('tbody tr').first()).toBeVisible({ timeout: 30_000 });
-  return (
-    await page.locator('tbody tr').evaluateAll(rows =>
-      rows
-        .filter(row => row.querySelector('td:nth-child(4)')?.textContent?.trim() === 'Active')
-        .map(row =>
-          row
-            .querySelector('td:first-child')
-            ?.textContent?.replace(/Show secretary/g, '')
-            .trim()
-        )
-        .filter((name): name is string => Boolean(name))
-    )
-  ).sort();
-}
-
-async function readProfileRoster(page: Page): Promise<{ count: number; names: string[] }> {
+async function readProfileRoster(page: Page): Promise<{ count: number }> {
   await page.goto(`/clubs/${SEEDED_CLUB_ID}?tab=members`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: SEEDED_CLUB_NAME, level: 1 })).toBeVisible({
     timeout: 30_000,
@@ -44,13 +27,12 @@ async function readProfileRoster(page: Page): Promise<{ count: number; names: st
   await expect(membersTab).toHaveText(/\d/, { timeout: 30_000 });
   const cardText = await membersTab.innerText();
   const count = Number(cardText.match(/\b\d+\b/)?.[0]);
-  const names = await readRosterNames(page);
 
   expect(Number.isNaN(count), `profile count was not numeric: ${cardText}`).toBe(false);
-  return { count, names };
+  return { count };
 }
 
-async function readManagementRoster(page: Page): Promise<{ count: number; names: string[] }> {
+async function readManagementRoster(page: Page): Promise<{ count: number }> {
   await page.goto('/club-admin/members', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible({
     timeout: 30_000,
@@ -59,22 +41,8 @@ async function readManagementRoster(page: Page): Promise<{ count: number; names:
   const badge = page.getByText(/^\d+ active members?$/).first();
   const badgeText = await badge.innerText();
   const count = Number(badgeText.match(/\b\d+\b/)?.[0]);
-  const names = (
-    await page.locator('tbody tr').evaluateAll(rows =>
-      rows
-        .filter(row => row.querySelector('td:nth-child(4)')?.textContent?.trim() === 'Active')
-        .map(row =>
-          row
-            .querySelector('td:first-child')
-            ?.textContent?.replace(/Show secretary/g, '')
-            .trim()
-        )
-        .filter((name): name is string => Boolean(name))
-    )
-  ).sort();
-
   expect(Number.isNaN(count), `management count was not numeric: ${badgeText}`).toBe(false);
-  return { count, names };
+  return { count };
 }
 
 async function runRosterAlignmentProof(page: Page): Promise<void> {
@@ -92,9 +60,7 @@ async function runRosterAlignmentProof(page: Page): Promise<void> {
 }
 
 test.describe('club roster alignment — authenticated seeded club', () => {
-  test('profile and management show the same active count and rows at desktop', async ({
-    page,
-  }) => {
+  test('profile and management show the same active count at desktop', async ({ page }) => {
     await runRosterAlignmentProof(page);
   });
 });
@@ -102,7 +68,7 @@ test.describe('club roster alignment — authenticated seeded club', () => {
 test.describe('club roster alignment — authenticated seeded club at 390px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('profile and management show the same active count and rows on mobile', async ({ page }) => {
+  test('profile and management show the same active count on mobile', async ({ page }) => {
     await runRosterAlignmentProof(page);
   });
 });

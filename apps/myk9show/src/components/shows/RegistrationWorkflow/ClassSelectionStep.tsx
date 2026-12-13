@@ -1,3 +1,4 @@
+import { EntryLevelAdvice, getEntryAdviceKind } from './ClassSelectionStep.entryAdvice';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Info } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -75,6 +76,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   handlerAssignments,
   onHandlerAssignmentChange,
   handlerClash,
+  onCartOpenFailedChange,
   workflowMode,
   ownerAddressWarnOnly = false,
 }) => {
@@ -377,6 +379,11 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     [classesByTrialElement]
   );
 
+  const entryAdviceKind = useMemo(
+    () => getEntryAdviceKind(classesByTrialElement.values()),
+    [classesByTrialElement]
+  );
+
   const exhibitorId = exhibitorProfile?.id;
   const [cartOpenAttempt, setCartOpenAttempt] = useState(0);
   // What the opener said, which is the ONLY thing this step renders its cart
@@ -429,6 +436,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // wizard-created classes may only be in the replication layer. Local selection state is
   // sufficient — the cart is only needed for exhibitor self-service persistence.
   const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin;
+
+  // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
+  // tell the wizard to point at it; staff get no dead-end footer.
+  const cartOpenFailed = useCartFlow && cartOpen?.kind === 'failed';
+  useEffect(() => {
+    onCartOpenFailedChange?.(cartOpenFailed);
+    return () => onCartOpenFailedChange?.(false);
+  }, [cartOpenFailed, onCartOpenFailedChange]);
 
   // When returning to the form in a new session, the Supabase cart loads with
   // persisted items but classSelections (wizard-level state) starts empty.
@@ -539,15 +554,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
       {/* Advice for an exhibitor choosing their own classes, not for a secretary
           keying in a form that already names them (MYK9-2020). */}
-      {isOwnAddress && (
-        <Alert>
-          <Info className="h-4 w-4" />
-          <AlertDescription>
-            New to this sport? Start with Novice or the entry-level class named by the show. Move to
-            higher levels only after earning the required qualifications.
-          </AlertDescription>
-        </Alert>
-      )}
+      {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
 
       {availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
         <WaitlistFreeNote />

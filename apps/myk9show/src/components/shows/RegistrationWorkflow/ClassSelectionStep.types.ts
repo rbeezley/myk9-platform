@@ -18,6 +18,8 @@ export interface ClassSelectionStepProps {
   handlerAssignments?: Record<string, HandlerInfo>;
   onHandlerAssignmentChange?: (assignments: Record<string, HandlerInfo>) => void;
   handlerClash?: HandlerClashControl | undefined;
+  /** MYK9-2985: told when the entry cart failed to open, so the wizard's footer can point at Try again. */
+  onCartOpenFailedChange?: ((failed: boolean) => void) | undefined;
   /**
    * Which flow is rendering this shared step. Drives the already-entered
    * recovery path: exhibitors are pointed at the show team, staff at Entry

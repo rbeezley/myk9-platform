@@ -11,6 +11,8 @@ interface DuplicateDogAlertProps {
   onUseExistingDog: () => void;
   /** Omitted when a separate dog is not an option (the number is already taken). */
   onCreateSeparateDog?: (() => void) | undefined;
+  /** Offered on a number match: the user says this is not their dog and goes back to the number. */
+  onNotMyDog?: (() => void) | undefined;
 }
 
 /**
@@ -22,6 +24,7 @@ export const DuplicateDogAlert: React.FC<DuplicateDogAlertProps> = ({
   reason,
   onUseExistingDog,
   onCreateSeparateDog,
+  onNotMyDog,
 }) => (
   <Alert className="border-amber-300 bg-amber-50 text-amber-950">
     <AlertCircle className="h-4 w-4 text-amber-700" />
@@ -34,6 +37,11 @@ export const DuplicateDogAlert: React.FC<DuplicateDogAlertProps> = ({
           <Button size="sm" onClick={onUseExistingDog}>
             Use existing dog
           </Button>
+          {onNotMyDog && (
+            <Button size="sm" variant="outline" onClick={onNotMyDog}>
+              Not my dog: change number
+            </Button>
+          )}
           {onCreateSeparateDog && (
             <Button size="sm" variant="outline" onClick={onCreateSeparateDog}>
               Create separate dog

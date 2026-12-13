@@ -1,11 +1,13 @@
 import React from 'react';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Heart, FileText, Settings, CheckCircle } from 'lucide-react';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface TabNavigationProps {
   /** The Essential tab holds the only required fields — a check means "done". */
   isBasicValid: boolean;
+  /** Essential has a visible validation error (a refused Next or Add Dog); the only time it is red. */
+  basicHasError?: boolean | undefined;
   /** Only a *started* (non-empty) registration set can be "complete" or
    *  "incomplete". Empty = untouched, no indicator. */
   hasRegistrations: boolean;
@@ -23,9 +25,14 @@ interface TabNavigationProps {
   compact?: boolean | undefined;
 }
 
+// The open tab is the heavy underline and bold dark text; the rest stay muted. Colour alone never
+// marks it, and the brand terracotta is never the label colour, so it cannot read as an error
+// (MYK9-2993). Overrides the shared trigger's pill (aria-selected:bg/text/shadow).
 const TAB_TRIGGER_BASE = cn(
-  'flex items-center justify-center gap-2 rounded-lg transition-all duration-300 ease-apple',
-  'hover:bg-muted/20 hover:scale-[1.01] active:scale-[0.98]'
+  'flex items-center justify-center gap-2 rounded-none border-b-[3px] border-transparent',
+  'transition-colors duration-200',
+  'aria-selected:border-primary aria-selected:bg-transparent aria-selected:font-bold',
+  'aria-selected:text-foreground aria-selected:shadow-none'
 );
 
 const COMPACT_TRIGGER = cn(
@@ -36,11 +43,11 @@ const COMPACT_TRIGGER = cn(
 // "Registration" is one unbreakable word, so its tab takes its width and the two
 // that can wrap share the rest; equal thirds left it 4px short at 320px.
 const COMPACT_STRIP = 'grid-cols-[auto_1fr_1fr] sm:grid-cols-3';
-const COMPACT_ICON = 'hidden shrink-0 sm:block';
 const COMPACT_CHECK = 'absolute right-0.5 top-0 h-3 w-3 sm:static sm:h-4 sm:w-4';
 
 export const TabNavigation: React.FC<TabNavigationProps> = ({
   isBasicValid,
+  basicHasError = false,
   hasRegistrations,
   isRegistrationValid,
   compact = false,
@@ -53,7 +60,6 @@ export const TabNavigation: React.FC<TabNavigationProps> = ({
   const showRegistrationCheck = hasRegistrations && isRegistrationValid;
   const showRegistrationError = hasRegistrations && !isRegistrationValid;
   const trigger = cn(TAB_TRIGGER_BASE, compact && COMPACT_TRIGGER);
-  const icon = cn('h-4 w-4', compact && COMPACT_ICON);
   const check = cn(
     'text-emerald-500 animate-in zoom-in-0 duration-200',
     compact ? COMPACT_CHECK : 'h-4 w-4'
@@ -61,26 +67,33 @@ export const TabNavigation: React.FC<TabNavigationProps> = ({
   return (
     <TabsList
       className={cn(
-        'grid w-full grid-cols-3 bg-transparent bg-gradient-to-r from-muted/50 to-muted/30 border border-border/30 rounded-xl p-1 backdrop-blur-xl',
+        'grid w-full grid-cols-3 gap-0 rounded-none border-b border-border bg-transparent p-0',
         compact && COMPACT_STRIP
       )}
     >
       <TabsTrigger
         value="registration"
-        className={cn(trigger, showRegistrationError && 'text-destructive/80')}
+        className={cn(
+          trigger,
+          showRegistrationError && 'text-destructive aria-selected:text-destructive'
+        )}
       >
-        <FileText className={icon} />
-        <span className="font-medium">Registration</span>
-        {showRegistrationCheck && <CheckCircle className={check} />}
+        <span>Registration</span>
+        {showRegistrationCheck && <CheckCircle className={check} aria-hidden />}
+        {showRegistrationCheck && <span className="sr-only">complete</span>}
       </TabsTrigger>
-      <TabsTrigger value="basic" className={cn(trigger, !isBasicValid && 'text-destructive/80')}>
-        <Heart className={icon} />
-        <span className="font-medium">Essential</span>
-        {isBasicValid && <CheckCircle className={check} />}
+      <TabsTrigger
+        value="basic"
+        className={cn(trigger, basicHasError && 'text-destructive aria-selected:text-destructive')}
+      >
+        {basicHasError && <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />}
+        <span>Essential</span>
+        {basicHasError && <span className="sr-only">needs attention</span>}
+        {isBasicValid && !basicHasError && <CheckCircle className={check} aria-hidden />}
+        {isBasicValid && !basicHasError && <span className="sr-only">complete</span>}
       </TabsTrigger>
       <TabsTrigger value="optional" className={trigger}>
-        <Settings className={icon} />
-        <span className="font-medium">Optional details</span>
+        <span>Optional details</span>
       </TabsTrigger>
     </TabsList>
   );

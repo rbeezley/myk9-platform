@@ -233,6 +233,38 @@ describe('ResultsFinishRow', () => {
     expect(list.queryByText('No posted results waiting to print')).not.toBeInTheDocument();
   });
 
+  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
+    const stateIn = (rows: ResultsClassRow[], text: string | RegExp) =>
+      renderList(rows, [trialFor('AKC')])
+        .getByText(text)
+        .closest('li')
+        ?.getAttribute('data-state');
+
+    expect(stateIn([row('a', 'done')], 'Every class is posted')).toBe('done');
+    cleanup();
+    expect(stateIn([row('a', 'ready-to-release')], /to post/)).toBe('open');
+    cleanup();
+    expect(
+      stateIn(
+        [row('a', 'release-unknown', { releasedAt: undefined })],
+        'Print status not known yet'
+      )
+    ).toBe('info');
+  });
+
+  it('only the first open line is the next action', () => {
+    const list = renderList(
+      [row('a', 'ready-to-release'), row('b', 'released')],
+      [trialFor('AKC')]
+    );
+    const arrows = list
+      .getAllByRole('link')
+      .map(link => Array.from(link.querySelectorAll('svg')).at(-1)?.getAttribute('class') ?? '');
+
+    expect(arrows.filter(cls => cls.includes('text-primary'))).toHaveLength(1);
+    expect(arrows[0]).toContain('text-primary');
+  });
+
   it('a ticked line is plain text, not a link; an open line keeps its link', () => {
     const list = renderList(
       [row('a', 'done'), row('b', 'cancelled'), row('c', 'released')],
@@ -448,6 +480,18 @@ describe('ResultsFinishRow', () => {
       class: null,
       trial: { trial_type: null, trial_date: trialDate, trial_number: trialNumber },
     });
+
+  it('off-desk flags with no link are still the next action, not Close the show (MYK9-2961)', () => {
+    flags.current = readFlags([orphan('entry-e22222')]);
+    const list = renderList([row('a', 'done')], [trialFor('AKC')]);
+    const open = list
+      .getAllByRole('listitem')
+      .filter(li => li.getAttribute('data-state') === 'open');
+
+    expect(open[0]).toHaveTextContent(/pull/i);
+    expect(open[0]?.querySelector('span.font-medium')).not.toBeNull();
+    expect(list.getByText('Close the show').closest('span.font-medium')).toBeNull();
+  });
 
   it('lists a flag whose class is not on this device under the neutral group', () => {
     flags.current = readFlags([flagged('e1', 'dog-1'), orphan('entry-e22222')]);

@@ -91,17 +91,15 @@ describe('TabNavigation completion indicators (4.E)', () => {
  */
 describe('TabNavigation compact (inline) strip', () => {
   const tabs = () => screen.getAllByRole('tab');
-  const leadingIcons = () => tabs().map(tab => tab.querySelector('svg') as SVGElement);
   const props = { isBasicValid: true, hasRegistrations: true, isRegistrationValid: true };
 
-  it('hides the leading icons and lets labels wrap below sm', () => {
+  it('lets labels wrap below sm and drops the decorative icons', () => {
     renderTabs({ ...props, compact: true });
-    for (const icon of leadingIcons()) expect(icon).toHaveClass('hidden', 'sm:block');
     for (const tab of tabs()) {
       expect(tab).toHaveClass('whitespace-normal', 'px-0', 'text-xs', 'sm:px-4', 'sm:text-sm');
       expect(tab).not.toHaveClass('whitespace-nowrap', 'px-4');
     }
-    // The completion checks still show: they carry meaning, the icons do not.
+    // The completion checks still show: they carry meaning.
     expect(screen.getAllByRole('tab')[0]?.querySelectorAll('.text-emerald-500')).toHaveLength(1);
   });
 
@@ -114,7 +112,34 @@ describe('TabNavigation compact (inline) strip', () => {
 
   it('leaves the default strip unchanged', () => {
     renderTabs(props);
-    for (const icon of leadingIcons()) expect(icon).not.toHaveClass('hidden');
     for (const tab of tabs()) expect(tab).toHaveClass('whitespace-nowrap', 'px-4');
+  });
+});
+
+/**
+ * MYK9-2993: the open tab is the underline and bold dark text, never the brand colour, and
+ * red appears only for a real validation error, with a text alternative.
+ */
+describe('TabNavigation open tab and error cues (MYK9-2993)', () => {
+  const base = { isBasicValid: false, hasRegistrations: false, isRegistrationValid: true };
+
+  it('marks the open tab with an underline and weight, not a colour', () => {
+    renderTabs(base);
+    const open = screen.getByRole('tab', { name: 'Essential' });
+    expect(open).toHaveClass('aria-selected:border-primary', 'aria-selected:font-bold');
+    expect(open).toHaveClass('aria-selected:text-foreground');
+    expect(open.className).not.toContain('text-primary');
+  });
+
+  it('is not red before any input, even with Essential incomplete', () => {
+    renderTabs(base);
+    for (const tab of screen.getAllByRole('tab')) expect(tab).not.toHaveClass('text-destructive');
+  });
+
+  it('turns Essential red with "needs attention" text only for a real error', () => {
+    renderTabs({ ...base, basicHasError: true });
+    const essential = screen.getByRole('tab', { name: /Essential/ });
+    expect(essential).toHaveClass('text-destructive', 'aria-selected:text-destructive');
+    expect(essential).toHaveTextContent('needs attention');
   });
 });

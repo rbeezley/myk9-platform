@@ -1017,6 +1017,74 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     expect(ensureCart).toHaveBeenLastCalledWith(SHOW_ID, EXHIBITOR_ID);
   });
 
+  it('(i4) tells the wizard while the cart is failed, through a repeated failure, and clears it on success (MYK9-2985)', async () => {
+    const ensureCart = vi
+      .fn()
+      .mockResolvedValueOnce({ kind: 'failed', error: 'first' })
+      .mockResolvedValueOnce({ kind: 'failed', error: 'second' })
+      .mockResolvedValue({ kind: 'ready', cart: { show_id: SHOW_ID, exhibitor_id: EXHIBITOR_ID } });
+    mockCartStore({ cart: null, error: null, ensureCart });
+    const onCartOpenFailedChange = vi.fn();
+
+    const { user } = render(
+      <ClassSelectionStep
+        selectedDogs={[DOG_ID]}
+        classSelections={[]}
+        onSelectionChange={vi.fn()}
+        showId={SHOW_ID}
+        onCartOpenFailedChange={onCartOpenFailedChange}
+      />
+    );
+
+    await screen.findByText(/couldn’t open your entry/i);
+    await waitFor(() => expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(true));
+
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(ensureCart).toHaveBeenCalledTimes(2));
+    await screen.findByText(/couldn’t open your entry/i);
+    expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(true);
+
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(ensureCart).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it('(i5) staff never get the Try again footer, and leaving the step clears it (MYK9-2985)', async () => {
+    mockCartStore({
+      cart: null,
+      error: null,
+      ensureCart: vi.fn().mockResolvedValue({ kind: 'failed', error: 'offline' }),
+    });
+    const onCartOpenFailedChange = vi.fn();
+    mockUseAuthContext.mockReturnValue({ isSecretary: true, isAdmin: false, user: null });
+    const staff = render(
+      <ClassSelectionStep
+        selectedDogs={[DOG_ID]}
+        classSelections={[]}
+        onSelectionChange={vi.fn()}
+        showId={SHOW_ID}
+        onCartOpenFailedChange={onCartOpenFailedChange}
+      />
+    );
+    await screen.findByRole('checkbox', { name: /enter rex in .*novice a/i });
+    expect(onCartOpenFailedChange).not.toHaveBeenCalledWith(true);
+    staff.unmount();
+
+    mockUseAuthContext.mockReturnValue({ isSecretary: false, isAdmin: false, user: null });
+    const exhibitor = render(
+      <ClassSelectionStep
+        selectedDogs={[DOG_ID]}
+        classSelections={[]}
+        onSelectionChange={vi.fn()}
+        showId={SHOW_ID}
+        onCartOpenFailedChange={onCartOpenFailedChange}
+      />
+    );
+    await waitFor(() => expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(true));
+    exhibitor.unmount();
+    expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('(i2) a failed open stops the chips claiming to be loading, and a pending one does not (MYK9-581)', async () => {
     // The round-3 restructure had two halves; shipping only the alert left every
     // chip captioned "Loading your entry…" forever underneath it, including as

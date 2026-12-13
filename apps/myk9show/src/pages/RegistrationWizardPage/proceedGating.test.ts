@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { proceedBlockedReason, type ProceedGatingContext } from './proceedGating';
+import {
+  CART_OPEN_FAILED_REASON,
+  proceedBlockedReason,
+  type ProceedGatingContext,
+} from './proceedGating';
 
 function ctx(overrides: Partial<ProceedGatingContext>): ProceedGatingContext {
   return {
@@ -10,6 +14,7 @@ function ctx(overrides: Partial<ProceedGatingContext>): ProceedGatingContext {
     entryCount: 1,
     unassignedHandlerCount: 0,
     unansweredHandlerClashCount: 0,
+    cartOpenFailed: false,
     totalFees: 25,
     hasPaymentMethod: true,
     needsAgreement: false,
@@ -61,6 +66,23 @@ describe('proceedBlockedReason', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', unansweredHandlerClashCount: 0 }))
       ).toBeNull();
+    });
+
+    it('points at Try again, not at a class pick, when the cart failed to open', () => {
+      const reason = proceedBlockedReason(
+        ctx({ stepId: 'class-selection', hasSelectedClasses: false, cartOpenFailed: true })
+      );
+      expect(reason).toBe(CART_OPEN_FAILED_REASON);
+      expect(reason).toContain('Try again');
+      expect(reason).not.toContain('Select at least one class');
+    });
+
+    it('goes back to normal guidance once the cart opens', () => {
+      expect(
+        proceedBlockedReason(
+          ctx({ stepId: 'class-selection', hasSelectedClasses: false, cartOpenFailed: false })
+        )
+      ).toBe('Select at least one class to continue.');
     });
 
     it('blocks with no classes selected', () => {

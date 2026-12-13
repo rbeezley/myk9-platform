@@ -43,6 +43,12 @@ export interface EditPanelSteps {
    * a save) and will move the walk on itself: Next then neither validates nor advances.
    */
   interceptNext?: (tab: string) => boolean;
+  /**
+   * Whether Next is the one filled button on `tab` (default true). Return false while something
+   * else on the screen, or an unfinished step, is the better next action: Next stays pressable
+   * but is drawn as a secondary button (MYK9-2993).
+   */
+  nextIsPrimary?: (tab: string, data: unknown) => boolean;
 }
 
 export interface EditPanelWrapperProps<T = Record<string, unknown>> {

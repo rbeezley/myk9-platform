@@ -218,7 +218,7 @@ test('phone 390px: show header and show-day banner have no separator glyphs', as
   }
 
   const banner = page.locator(
-    'section[aria-label="Show today"], section[aria-label="Shows today"]'
+    'section[aria-label^="Show today"], section[aria-label="Shows today"]'
   );
   if ((await banner.count()) === 0) {
     test.info().annotations.push({

@@ -84,8 +84,10 @@ describe('MyShowsList — a multi-order show renders once, dog-first', () => {
     renderList();
     const willow = within(dogCard('Willow'));
 
-    expect(willow.getByText('Sat, Oct 24 · Trial 1')).toBeInTheDocument();
-    expect(willow.getByText('Sat, Oct 24 · Trial 2')).toBeInTheDocument();
+    // Day and time lead each row; the trial label sits under them (MYK9-2988).
+    expect(willow.getByText('Trial 1')).toBeInTheDocument();
+    expect(willow.getByText('Trial 2')).toBeInTheDocument();
+    expect(willow.getAllByText(/^Sat, Oct 24/).length).toBeGreaterThanOrEqual(2);
   });
 
   it('shows each class its own state without expanding anything', () => {

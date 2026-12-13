@@ -82,9 +82,11 @@ describe('My Shows card facts', () => {
 
     const judgePart = await screen.findByText('Judge Dana Whitlock');
     expect(judgePart).toBeInTheDocument();
-    expect(judgePart.parentElement).toHaveTextContent('Judge Dana Whitlock9:00 AM');
-    expect(within(judgePart.parentElement as HTMLElement).getByText('9:00 AM')).toBeInTheDocument();
-    expect(judgePart.parentElement).not.toHaveTextContent('·');
+    // MYK9-2988: the time leads the row beside the day; the judge sits under the class name.
+    const row = judgePart.closest('.myk9-entries-class-row') as HTMLElement;
+    expect(within(row).getByText(/9:00 AM/)).toBeInTheDocument();
+    expect(row.querySelector('.myk9-entries-class-when')).toHaveTextContent('9:00 AM');
+    expect(judgePart).not.toHaveTextContent('9:00 AM');
     expect(screen.getByText('Judge Lee Okafor')).toBeInTheDocument();
     expect(fetchShowsJudgeNameParts).toHaveBeenCalledWith(['show-1']);
   });

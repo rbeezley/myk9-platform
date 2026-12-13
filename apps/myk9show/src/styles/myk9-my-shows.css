@@ -183,45 +183,71 @@
   border-top: 1px solid var(--border);
 }
 
-/* Class name · when · state. The name gives way first, but never below 12rem:
-   a long state line (a waiting class change and its reason, MYK9-2597) once took
-   its whole width as an `auto` track and left the name 0px wide, one letter per
-   line. The state track can now shrink to 0 and wrap instead. The floor is also
-   capped at 35% of the row: at large text sizes (12rem = 384px at 200%) between
-   769px and about 1000px, a full 12rem name plus the date pushed the row past
-   its card and the page scrolled sideways. */
+/* When (day and time, bold) · class name + judge · state, with the secondary actions on a
+   line of their own beneath (MYK9-2988). `.myk9-entries-class-state` stays in the tree as the
+   wrapper existing tests and specs key on, but lays out as `display: contents` so its two
+   children (status, tools) are grid items of the row. The when column is a fixed 11rem on a
+   wide row so the day and time of stacked rows line up. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: minmax(min(12rem, 35%), 1fr) auto minmax(0, max-content);
+  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'when name status'
+    '. tools tools';
   align-items: center;
-  gap: 12px;
+  gap: 0 16px;
   min-width: 0;
   min-height: 44px;
   padding: 6px 0;
 }
 
-/* Judge and time: their own line, free to wrap, so a long name never pushes the
-   check-in control off a phone. */
-.myk9-entries-class-when-detail {
-  display: block;
-  white-space: normal;
-  max-width: 16rem;
+.myk9-entries-class-when {
+  grid-area: when;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
 }
 
-.myk9-entries-class-when {
-  white-space: nowrap;
+.myk9-entries-class-name {
+  grid-area: name;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The judge sits under the class name; free to wrap so a long name never pushes the check-in
+   control off a phone. */
+.myk9-entries-class-when-detail {
+  display: block;
   font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
 .myk9-entries-class-state {
+  display: contents;
+}
+
+.myk9-entries-class-status {
+  grid-area: status;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  /* No "·" separators between the verbs: a wrapped line would start or end on one. */
   gap: 4px 16px;
   font-size: 0.875rem;
+}
+
+/* Quiet, never hidden: Change, Requirements and the leave verb stay labelled in words. The
+   leave verb is pushed to the far end so a wrapped line cannot put it beside the others. */
+.myk9-entries-class-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  font-size: 0.875rem;
+}
+
+.myk9-entries-class-tools > :last-child:not(:first-child) {
+  margin-left: auto;
 }
 
 .myk9-entries-dog-note {
@@ -234,11 +260,20 @@
      check-in control about 60px each. */
   .myk9-entries-class-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    grid-template-areas:
+      'when'
+      'name'
+      'status'
+      'tools';
+    gap: 2px;
     padding: 10px 0;
   }
 
-  .myk9-entries-class-state {
+  .myk9-entries-class-when {
+    font-size: 1rem;
+  }
+
+  .myk9-entries-class-status {
     justify-content: flex-start;
   }
 

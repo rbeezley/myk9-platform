@@ -16,7 +16,7 @@ export const JUDGE_SCREENS: readonly (WalkedPage & { screen: string })[] = [
   {
     screen: 'judge: Ringside, pick a show',
     path: '/at-show',
-    expects: /^Pick a show to step into the ring\.$/i,
+    expects: /^Select your show$/i,
   },
   {
     screen: 'judge: show class list',

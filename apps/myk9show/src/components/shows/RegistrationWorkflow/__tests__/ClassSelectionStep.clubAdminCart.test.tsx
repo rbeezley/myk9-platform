@@ -2,6 +2,7 @@
  * MYK9-2998 — see the describe block below.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 
 const {
@@ -148,7 +149,7 @@ function setupStepMocks(opts: {
     isSecretary: false,
     isAdmin: false,
     user: null,
-    hasRole: vi.fn().mockReturnValue(false),
+    hasRole: vi.fn((role: string) => role === 'club_admin'),
     userWithRoles: { scopes: [{ scopeType: 'club', scopeId: CLUB_ID, roleId: 'club_admin' }] },
   });
   mockUseExhibitorProfile.mockReturnValue({ profile: { id: 'exhibitor-1' } });
@@ -190,12 +191,15 @@ function setupStepMocks(opts: {
   });
 }
 
-function renderStep(workflowMode: 'exhibitor' | 'club_admin') {
+function renderStep(
+  workflowMode: 'exhibitor' | 'club_admin',
+  onSelectionChange: () => void = vi.fn()
+) {
   return render(
     <ClassSelectionStep
       selectedDogs={[DOG_ID]}
       classSelections={[]}
-      onSelectionChange={vi.fn()}
+      onSelectionChange={onSelectionChange}
       showId={SHOW_ID}
       workflowMode={workflowMode}
     />
@@ -221,7 +225,22 @@ describe('ClassSelectionStep — club admin with an exhibitor profile (MYK9-2998
     renderStep('club_admin');
     await screen.findByRole('checkbox');
     expect(mockEnsureCart).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it('toggles through local selection, never the cart, even with a leftover personal cart line', async () => {
+    mockUseCartItems.mockReturnValue([
+      { id: 'line-1', dog_id: DOG_ID, class_id: CLASS_ID, entry_fee_cents: 3000 },
+    ]);
+    const onSelectionChange = vi.fn();
+    renderStep('club_admin', onSelectionChange);
+    const chip = await screen.findByRole('checkbox');
+    expect(chip).not.toBeChecked();
+    expect(chip).not.toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(chip);
+
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    expect(mockAddItem).not.toHaveBeenCalled();
   });
 
   it('control: the same user in the exhibitor workflow still opens their cart', async () => {

@@ -126,7 +126,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     await refetchExhibitorProfile();
   }, isOwnAddress);
 
-  const cartItems = useCartItems();
+  const storeCartItems = useCartItems();
   const cartShowId = useCartStore(state => state.cart?.show_id ?? null);
   const cartExhibitorId = useCartStore(state => state.cart?.exhibitor_id ?? null);
   const cartIsLoading = useCartStore(state => state.isLoading);
@@ -394,6 +394,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // cart. `workflowMode` is derived from the same role flags plus club admin.
   const isStaffWorkflow = (workflowMode ?? 'exhibitor') !== 'exhibitor';
   const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow;
+  // Staff entries ignore any personal cart the signed-in user holds: a leftover item there
+  // would show a chip checked that the local-selection toggle can never uncheck.
+  const cartItems = useMemo(
+    () => (useCartFlow ? storeCartItems : storeCartItems.slice(0, 0)),
+    [useCartFlow, storeCartItems]
+  );
   const [cartOpenAttempt, setCartOpenAttempt] = useState(0);
   // What the opener said, which is the ONLY thing this step renders its cart
   // state from — the alert AND the chips. `null` means "not asked yet / in

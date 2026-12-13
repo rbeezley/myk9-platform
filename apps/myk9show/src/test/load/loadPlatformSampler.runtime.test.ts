@@ -157,17 +157,20 @@ describe('runtime platform evidence', () => {
     async source => {
       vi.useFakeTimers();
       const request = mockImmediateSamples();
-      if (source === 'database') psql.mockRejectedValueOnce(new Error('secret-body'));
+      // The baseline statement snapshot is retried (three attempts), so a startup
+      // failure has to fail every attempt to abort the sampler.
+      if (source === 'database') psql.mockRejectedValue(new Error('secret-body'));
       // The initial resource sample is retried like every other one, so a
       // startup failure has to fail both attempts to abort the sampler.
       else request.mockRejectedValue(new Error('secret-body'));
 
-      await expect(startLoadPlatformSampler(testEnv, 60)).rejects.toThrow(
+      const started = expect(startLoadPlatformSampler(testEnv, 60)).rejects.toThrow(
         source === 'database'
           ? 'Platform database telemetry query failed.'
           : 'Platform resource sample failed: transport'
       );
       await vi.advanceTimersByTimeAsync(60_000);
+      await started;
       expect(psql).toHaveBeenCalledTimes(1);
       // Resource startup: one attempt plus its retry. Database startup fails
       // before the resource read is awaited, so only the initial call happens.

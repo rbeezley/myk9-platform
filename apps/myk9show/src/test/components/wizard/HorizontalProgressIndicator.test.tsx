@@ -242,3 +242,69 @@ describe('HorizontalProgressIndicator stepping back (MYK9-2861)', () => {
     expect(screen.getByTestId('wizard-step-circle-2')).not.toHaveClass('ring-2');
   });
 });
+
+describe('HorizontalProgressIndicator — compact variant (MYK9-2972)', () => {
+  function renderCompact(
+    props?: Partial<React.ComponentProps<typeof HorizontalProgressIndicator>>
+  ) {
+    const onStepClick = vi.fn();
+    render(
+      <HorizontalProgressIndicator
+        steps={STEPS}
+        currentStep={1}
+        completedSteps={[0]}
+        variant="compact"
+        onStepClick={onStepClick}
+        {...props}
+      />
+    );
+    return { onStepClick };
+  }
+
+  it('says the position and the step name in words, not by color alone', () => {
+    renderCompact();
+    expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
+    // The name beside the count is the current step's, and the current segment is thicker.
+    expect(screen.getAllByText('Trials').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('wizard-step-segment-1')).toHaveAttribute('data-state', 'current');
+    expect(screen.getByTestId('wizard-step-segment-1').className).toContain('h-2');
+    expect(screen.getByTestId('wizard-step-segment-0').className).not.toContain('h-2');
+  });
+
+  it('marks done, current and later segments', () => {
+    renderCompact();
+    expect(screen.getByTestId('wizard-step-segment-0')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('wizard-step-segment-0').className).toContain('bg-success');
+    expect(screen.getByTestId('wizard-step-segment-2')).toHaveAttribute('data-state', 'later');
+  });
+
+  it('keeps the step buttons, their names and 44px targets', async () => {
+    const user = userEvent.setup();
+    const { onStepClick } = renderCompact();
+    const current = screen.getByRole('button', { name: 'Trials (current)' });
+    expect(current).toHaveAttribute('aria-current', 'step');
+    expect(current.className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button', { name: 'Classes' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Show Details (completed)' }));
+    expect(onStepClick).toHaveBeenCalledWith(0);
+  });
+
+  it('keeps the step buttons outside the progressbar and the visible label clickable', async () => {
+    const user = userEvent.setup();
+    const { onStepClick } = renderCompact();
+    expect(screen.getByRole('progressbar').querySelector('button')).toBeNull();
+    const label = screen.getByText('Show Details');
+    expect(label.closest('button')).not.toBeNull();
+    await user.click(label);
+    expect(onStepClick).toHaveBeenCalledWith(0);
+  });
+
+  it('reports completed count to assistive tech and drops the order hint', () => {
+    renderCompact();
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      '1 of 4 steps complete'
+    );
+    expect(screen.queryByText('Complete each step in order')).not.toBeInTheDocument();
+  });
+});

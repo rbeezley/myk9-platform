@@ -58,8 +58,8 @@ const entryState = { entries: [] };
 vi.mock('@/store/entryStore', () => ({
   useEntryStore: (selector: (state: typeof entryState) => unknown) => selector(entryState),
 }));
-const dogState = { dogs: [] };
-vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: () => dogState }));
+const ownedDogs: never[] = [];
+vi.mock('@/hooks/useOwnedDogs', () => ({ useOwnedDogs: () => ownedDogs }));
 
 async function waitForSubscription() {
   await waitFor(() => expect(useMessageStore.getState()._subscribing).toBe(false));

@@ -236,3 +236,35 @@ describe('ShowCardHorizontalSkeleton', () => {
     expect(pulsingElements.length).toBeGreaterThan(0);
   });
 });
+
+// MYK9-2986: long names, clubs and addresses wrap on a phone instead of being
+// cut off, so the city at the end of the address stays visible.
+describe('ShowCardHorizontal wrapping', () => {
+  it('shows the whole location, including the city and state, as typed', () => {
+    const location = '100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS 66601';
+    renderCard(<ShowCardHorizontal show={createMockShow({ location })} />);
+    expect(screen.getByTestId('show-place').textContent).toBe(location);
+  });
+
+  it('lets the show name, club and location wrap instead of truncating', () => {
+    renderCard(<ShowCardHorizontal show={createMockShow()} />);
+    expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('truncate');
+    expect(screen.getByText('Rocky Mountain Agility Club')).not.toHaveClass('truncate');
+    expect(screen.getByTestId('show-place')).not.toHaveClass('truncate');
+  });
+
+  it('keeps club, date, place, distance and fee as inline text that wraps as one flow', () => {
+    renderCard(<ShowCardHorizontal show={createMockShow()} distanceMiles={125} />);
+    const clubDate = screen.getByTestId('show-club-date');
+    expect(clubDate.tagName).toBe('P');
+    expect(clubDate).toHaveClass('break-words');
+    expect(clubDate.textContent).toContain('Rocky Mountain Agility Club');
+    expect(clubDate.textContent).toContain('|');
+    const place = screen.getByTestId('show-place');
+    const line = place.parentElement;
+    expect(line?.tagName).toBe('P');
+    expect(line).toHaveClass('break-words');
+    expect(line).toContainElement(screen.getByTestId('show-distance'));
+    expect(line?.textContent).toContain('$30');
+  });
+});

@@ -44,7 +44,7 @@ export const DOG_ROSTER_QUERY_TIMING = {
 // Get all dogs visible to the current user.
 // The canonical roster predicate controls both the replication and online paths.
 // Role chrome (cards/table and management affordances) is a separate question.
-export const useDogsQuery = () => {
+export const useDogsQuery = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const personId = useCurrentPersonId();
   const { hasRole, userWithRoles } = useAuthContext();
   // `userWithRoles` is null until identity/RBAC resolves (see AuthContext) —
@@ -88,7 +88,7 @@ export const useDogsQuery = () => {
       if (error) throw error;
       return data ?? [];
     },
-    enabled: scope === 'all' || (scope === 'own' && !!personId),
+    enabled: enabled && (scope === 'all' || (scope === 'own' && !!personId)),
     // Replica-backed: runs offline instead of pausing (see DOG_READ_NETWORK_MODE).
     networkMode: DOG_READ_NETWORK_MODE,
     ...DOG_ROSTER_QUERY_TIMING,

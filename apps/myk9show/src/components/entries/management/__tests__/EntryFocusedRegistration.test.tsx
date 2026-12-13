@@ -189,6 +189,25 @@ describe('EntryFocusedRegistration', () => {
     expect(screen.getByRole('button', { name: 'Email Exhibitor' })).toBeInTheDocument();
   });
 
+  it('names the confirmation number once, in the header facts line (MYK9-2970)', () => {
+    const registration = groupEntriesByShowRegistration([
+      entry('entry-1', 'Bean', 'Alice Martin', 'dog-1'),
+    ])[0]!;
+    render(
+      <EntryFocusedRegistration
+        registration={{ ...registration, enrollmentId: null }}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+      />
+    );
+
+    expect(screen.getAllByText(/Confirmation number MYK9-1001/)).toHaveLength(1);
+  });
+
   describe('one armband control per dog (MYK9-1672)', () => {
     const renderForm = (entries: EntryManagementEntry[]) => {
       // No enrollment record: these tests are about armbands, and a form whose record did

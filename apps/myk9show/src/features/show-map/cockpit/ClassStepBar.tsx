@@ -8,6 +8,12 @@ import type { ClassChecklistState, ClassChecklistSummary } from './classChecklis
 import type { ClassStep } from './classStepBarModel';
 import { ClassStepSegments } from './ClassStepSegments';
 import { buildStepSegmentGroups, stepPhaseLabel } from './classStepSegmentModel';
+import {
+  CLASS_MILESTONE_TEXT,
+  classMilestone,
+  classStepGuidance,
+  classStepTag,
+} from './classStepGuidance';
 import { classStepAccessibleName, STEP_STATE_TEXT, type ClassStepAction } from './classStepActions';
 
 function StateIcon({ state }: { state: ClassChecklistState }) {
@@ -26,16 +32,23 @@ const STEP_CLASS =
 const TARGET_CLASS =
   'hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+function BlockedReason({ action }: { action: Extract<ClassStepAction, { kind: 'blocked' }> }) {
+  return <span className="text-xs text-muted-foreground">{action.label}</span>;
+}
+
 function StepFace({
   item,
   isNext,
   actionLabel,
+  guideId,
 }: {
   item: ClassStep;
+  guideId?: string | undefined;
   isNext: boolean;
   actionLabel?: string | undefined;
 }) {
   const detail = item.detail ?? STEP_STATE_TEXT[item.state];
+  const guidance = classStepGuidance(item.id);
   return (
     <>
       <StateIcon state={item.state} />
@@ -58,6 +71,16 @@ function StepFace({
       {actionLabel && (
         <span aria-hidden="true" className="shrink-0 text-xs font-medium text-primary">
           {actionLabel}
+        </span>
+      )}
+      {guidance && (
+        <span id={guideId} className="basis-full pl-6">
+          {item.state !== 'done' && (
+            <span className="block text-xs text-foreground/80">{guidance.description}</span>
+          )}
+          <span className="block text-[0.7rem] text-muted-foreground">
+            {classStepTag(guidance)}
+          </span>
         </span>
       )}
     </>
@@ -168,9 +191,7 @@ export function ClassStepBar({
           {nextButtonText}
         </Button>
       )}
-      {nextAction?.kind === 'blocked' && (
-        <span className="text-xs text-muted-foreground">{nextAction.label}</span>
-      )}
+      {nextAction?.kind === 'blocked' && <BlockedReason action={nextAction} />}
     </>
   );
   const toggle = (
@@ -191,6 +212,16 @@ export function ClassStepBar({
         aria-hidden="true"
       />
     </Button>
+  );
+  const milestone = classMilestone(steps);
+  const milestoneLine = milestone && (
+    <p
+      role="status"
+      className="mt-2 rounded-lg bg-success/10 px-3 py-2 text-sm font-semibold text-success"
+      data-testid="class-milestone"
+    >
+      {CLASS_MILESTONE_TEXT[milestone]}
+    </p>
   );
   const count = (
     <span className="shrink-0 whitespace-nowrap text-muted-foreground">
@@ -242,12 +273,19 @@ export function ClassStepBar({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">Next: {next.label}</p>
                 {next.detail && <p className="text-xs text-muted-foreground">{next.detail}</p>}
+                {classStepGuidance(next.id) && (
+                  <p className="text-xs text-muted-foreground">
+                    {classStepGuidance(next.id)!.description}{' '}
+                    {classStepTag(classStepGuidance(next.id)!)}
+                  </p>
+                )}
               </div>
               {nextControl}
             </div>
           )}
         </div>
       )}
+      {milestoneLine}
       {compact && expanded && <ClassStepSegments groups={groups} total={summary.total} />}
       <ol id={listId} hidden={!expanded} className="mt-2 divide-y border-y">
         {expanded &&
@@ -257,6 +295,9 @@ export function ClassStepBar({
             const className = cn(STEP_CLASS, openable && TARGET_CLASS);
             const current = item.id === nextId ? ({ 'aria-current': 'step' } as const) : {};
             const name = item.accessibleName ?? classStepAccessibleName(item, action);
+            const guideId = `${listId}-${item.id}-guide`;
+            // The explicit name replaces the row's visible words, so the guidance is the description.
+            const described = classStepGuidance(item.id) ? { 'aria-describedby': guideId } : {};
             const isNext = item.id === nextId;
             return (
               <li key={item.id} className="min-w-0">
@@ -269,12 +310,29 @@ export function ClassStepBar({
                     aria-expanded={recordsOpen}
                     onClick={onOpenRecords}
                     {...current}
+                    {...described}
                   >
-                    <StepFace item={item} isNext={isNext} actionLabel="Show print records" />
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel="Show print records"
+                    />
                   </button>
                 ) : action?.kind === 'link' ? (
-                  <Link to={action.href} className={className} aria-label={name} {...current}>
-                    <StepFace item={item} isNext={isNext} actionLabel={action.label} />
+                  <Link
+                    to={action.href}
+                    className={className}
+                    aria-label={name}
+                    {...current}
+                    {...described}
+                  >
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel={action.label}
+                    />
                   </Link>
                 ) : action && action.kind !== 'blocked' ? (
                   <button
@@ -284,15 +342,27 @@ export function ClassStepBar({
                     aria-label={name}
                     onClick={() => press(item, action)}
                     {...current}
+                    {...described}
                   >
-                    <StepFace item={item} isNext={isNext} actionLabel={action.label} />
+                    <StepFace
+                      item={item}
+                      isNext={isNext}
+                      guideId={guideId}
+                      actionLabel={action.label}
+                    />
                   </button>
                 ) : (
-                  <div className={className} role="group" aria-label={name} {...current}>
-                    <StepFace item={item} isNext={isNext} />
+                  <div
+                    className={className}
+                    role="group"
+                    aria-label={name}
+                    {...current}
+                    {...described}
+                  >
+                    <StepFace item={item} isNext={isNext} guideId={guideId} />
                     {action?.kind === 'blocked' && (
-                      <span className="basis-full text-xs text-muted-foreground">
-                        {action.label}
+                      <span className="basis-full pl-6">
+                        <BlockedReason action={action} />
                       </span>
                     )}
                   </div>

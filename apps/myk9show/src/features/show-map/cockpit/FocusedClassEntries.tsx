@@ -44,7 +44,23 @@ import type {
   SecretaryCockpitEntryAction,
   SecretaryCockpitRunOrderControls,
 } from './secretaryCockpitTypes';
+export { InRingTile } from './InRingTile';
 import { SortableClassEntryRow } from './SortableClassEntryRow';
+import {
+  PHONE_ARMBAND,
+  PHONE_CHECK_IN,
+  PHONE_DOG,
+  PHONE_DOG_LINE,
+  PHONE_GRIP_CELL,
+  PHONE_HEAD,
+  PHONE_MENU,
+  PHONE_RESULT,
+  PHONE_ROW,
+  PHONE_ROW_WITH_GRIP,
+  PHONE_RUN_STATUS,
+  PHONE_TABLE,
+  PHONE_TABLE_BODY,
+} from './entriesPhoneLayout';
 import { useRunOrderPlacement } from './useRunOrderPlacement';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,15 +69,10 @@ import {
   movableEntries,
   runOrderAnnouncements,
 } from './runOrderDrag';
-import {
-  runQueuePreview,
-  runStatusDisplay,
-  type SecretaryCockpitClassEntry,
-} from './cockpitClassEntries';
+import { runStatusDisplay, type SecretaryCockpitClassEntry } from './cockpitClassEntries';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
-import { armbandAccessibleName } from '@/utils/armbandUtils';
 
 // Tight cells and wrapping Dog and Handler keep the table inside the ~600px focus column; the
 // scroll wrapper stays as the fallback for narrower ones. 4px above and below the 44-48px controls
@@ -81,74 +92,6 @@ const NO_ACTIONS: readonly SecretaryCockpitEntryAction[] = [];
 const LABEL_ITEMS: readonly SecretaryCockpitPaperwork[] = [
   { reportId: 'armband-labels', label: 'Armband labels', state: 'unknown' },
 ];
-
-/**
- * The one dog in the ring (armband tile and call name) and the next few waiting, in run order.
- * The class's counts are not repeated here: the schedule card carries them, and the header does
- * when the card is not listed (MYK9-2141, MYK9-2143).
- */
-export function InRingTile({
-  entries,
-  unread = false,
-}: {
-  entries: readonly SecretaryCockpitClassEntry[];
-  /** The entries have not been read, so there is nobody true to name yet. */
-  unread?: boolean;
-}) {
-  if (unread) return null;
-  const { inRing, nextUp } = runQueuePreview(entries);
-  return (
-    <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="in-ring-tile">
-      <dt className="flex items-center gap-1.5 text-muted-foreground">
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 rounded-full bg-[color:var(--at-show-in-ring)]"
-        />
-        In ring
-      </dt>
-      <dd className="contents">
-        {inRing ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5">
-              <ArmbandBadge armband={inRing.armband} plain className="h-7 min-w-7" />
-              <span className="min-w-0 truncate font-semibold" title={inRing.dogName}>
-                {inRing.dogName}
-              </span>
-            </span>
-            <span className="sr-only">
-              {[armbandAccessibleName(inRing.armband) ?? 'Armband not assigned', inRing.dogName]
-                .filter(Boolean)
-                .join(', ')}
-            </span>
-          </span>
-        ) : (
-          <span className="text-muted-foreground">Nobody in the ring</span>
-        )}
-        {nextUp.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span aria-hidden="true" className="text-xs font-medium text-muted-foreground">
-              Next up
-            </span>
-            <ul aria-label="Next up" className="flex flex-wrap gap-1.5">
-              {nextUp.map(entry => (
-                <li key={entry.nodeId} title={entry.dogName}>
-                  <span aria-hidden="true">
-                    <ArmbandBadge armband={entry.armband} plain className="h-7 min-w-7 text-xs" />
-                  </span>
-                  <span className="sr-only">
-                    {[armbandAccessibleName(entry.armband) ?? 'Armband not assigned', entry.dogName]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </dd>
-    </dl>
-  );
-}
 
 /**
  * Every entry in the class in run order with its run status (MYK9-1782). The last column holds
@@ -296,28 +239,45 @@ export function ClassEntriesTable({
   }
   const movableSet = new Set(movableIds);
   const table = (
-    <Table scrollAreaLabel="Entries in run order" data-testid="class-entries-table">
-      <TableHeader>
-        <TableRow>
+    <Table
+      scrollAreaLabel="Entries in run order"
+      data-testid="class-entries-table"
+      role="table"
+      className={PHONE_TABLE}
+    >
+      <TableHeader role="rowgroup" className={PHONE_HEAD}>
+        <TableRow role="row">
           {canReorder && (
-            <TableHead className="w-11 px-0">
+            <TableHead role="columnheader" className="w-11 px-0">
               <span className="sr-only">Move</span>
             </TableHead>
           )}
           {/* Place hides on a phone, and the handler rides under the dog, so the statuses fit
               without sideways scrolling (MYK9-2968). */}
-          <TableHead className={cn(CELL, PLACE_COLUMN, 'w-8')}>#</TableHead>
-          <TableHead className={CELL}>Armband</TableHead>
-          <TableHead className={CELL}>Dog</TableHead>
-          <TableHead className={CELL}>Check-in</TableHead>
-          <TableHead className={CELL}>Run status</TableHead>
-          <TableHead className={CELL}>Result</TableHead>
-          <TableHead className="w-11 px-0">
+          <TableHead role="columnheader" className={cn(CELL, PLACE_COLUMN, 'w-8')}>
+            #
+          </TableHead>
+          <TableHead role="columnheader" className={CELL}>
+            Armband
+          </TableHead>
+          <TableHead role="columnheader" className={CELL}>
+            Dog
+          </TableHead>
+          <TableHead role="columnheader" className={CELL}>
+            Check-in
+          </TableHead>
+          <TableHead role="columnheader" className={CELL}>
+            Run status
+          </TableHead>
+          <TableHead role="columnheader" className={CELL}>
+            Result
+          </TableHead>
+          <TableHead role="columnheader" className="w-11 px-0">
             <span className="sr-only">Actions</span>
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody role="rowgroup" className={PHONE_TABLE_BODY}>
         {entries.map(entry => {
           const run = runStatusDisplay(entry);
           const cells = (
@@ -325,31 +285,33 @@ export function ClassEntriesTable({
               <TableCell className={cn(CELL, PLACE_COLUMN, 'tabular-nums text-muted-foreground')}>
                 {entry.place ?? ''}
               </TableCell>
-              <TableCell className={CELL}>
+              <TableCell role="cell" className={cn(CELL, PHONE_ARMBAND)}>
                 <ArmbandBadge armband={entry.armband} plain className="h-8 min-w-8" />
               </TableCell>
-              <TableCell className={CELL}>
-                <div className="font-medium leading-5">{entry.dogName}</div>
-                {(entry.breed || entry.handler) && (
-                  // One short line that gives way first, so the Result column keeps its room.
-                  <div
-                    className="max-w-[11rem] truncate text-xs leading-4 text-muted-foreground"
-                    title={[entry.breed, entry.handler].filter(Boolean).join(' · ')}
-                  >
-                    {[entry.breed, entry.handler].filter(Boolean).join(' · ')}
-                  </div>
-                )}
+              <TableCell role="cell" className={cn(CELL, PHONE_DOG)}>
+                <div className={PHONE_DOG_LINE}>
+                  <div className="font-medium leading-5">{entry.dogName}</div>
+                  {(entry.breed || entry.handler) && (
+                    // One short line that gives way first, so the Result column keeps its room.
+                    <div
+                      className="min-w-0 max-w-[11rem] truncate text-xs leading-4 text-muted-foreground max-lg:[@container(width<42rem)]:max-w-none"
+                      title={[entry.breed, entry.handler].filter(Boolean).join(' · ')}
+                    >
+                      {[entry.breed, entry.handler].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                </div>
               </TableCell>
-              <TableCell className={cn(CELL, WIDE_NOWRAP)}>
+              <TableCell role="cell" className={cn(CELL, WIDE_NOWRAP, PHONE_CHECK_IN)}>
                 <ClassCheckInCell entry={entry} checkIn={checkIn} />
               </TableCell>
-              <TableCell className={cn(CELL, WIDE_NOWRAP)}>
+              <TableCell role="cell" className={cn(CELL, WIDE_NOWRAP, PHONE_RUN_STATUS)}>
                 <StatusPill label={run.label} kind={run.kind} outlined={run.outlined ?? false} />
               </TableCell>
-              <TableCell className={CELL}>
+              <TableCell role="cell" className={cn(CELL, PHONE_RESULT)}>
                 <ClassEntryResultCell entry={entry} />
               </TableCell>
-              <TableCell className="px-0 py-0.5">
+              <TableCell role="cell" className={cn('px-0 py-0.5', PHONE_MENU)}>
                 {rowMenu && (
                   <ClassEntryRowMenu
                     entry={entry}
@@ -377,6 +339,8 @@ export function ClassEntriesTable({
                 id={entry.nodeId}
                 label={`Drag ${dogLabel(entry)} to change run order`}
                 disabled={reorder?.runOrder.isAutoSorting ?? false}
+                className={cn(PHONE_ROW, PHONE_ROW_WITH_GRIP)}
+                gripCellClassName={PHONE_GRIP_CELL}
               >
                 {cells}
               </SortableClassEntryRow>
@@ -387,9 +351,16 @@ export function ClassEntriesTable({
               key={entry.nodeId}
               data-testid="class-entry-row"
               data-entry-state={entry.state}
-              className={entry.state === 'pending' ? 'text-muted-foreground' : undefined}
+              role="row"
+              className={cn(
+                PHONE_ROW,
+                canReorder && PHONE_ROW_WITH_GRIP,
+                entry.state === 'pending' && 'text-muted-foreground'
+              )}
             >
-              {canReorder && <TableCell className={CONTROL_CELL} />}
+              {canReorder && (
+                <TableCell role="cell" className={cn(CONTROL_CELL, PHONE_GRIP_CELL)} />
+              )}
               {cells}
             </TableRow>
           );

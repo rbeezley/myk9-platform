@@ -126,9 +126,13 @@ describe('OfflineReadyBadge', () => {
   it('folds the note into the ready sentence too, and shows it alone while readiness is unknown', () => {
     hookState.readiness = { ready: true, missing: [], asOf: null };
     const { rerender } = render(<OfflineReadyBadge showId="show-1" note="All changes saved" />);
+    // jsdom reads no CSS, so both forms are in the text: the long one hides below `sm`, the
+    // short one from `sm` up (MYK9-2969), and only one is ever shown.
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Offline copy: saved on this device·All changes saved'
+      'Offline copy: saved on this deviceSaved on this device·All changes saved'
     );
+    expect(screen.getByText('Saved on this device')).toHaveClass('sm:hidden');
+    expect(screen.getByText('Offline copy: saved on this device')).toHaveClass('max-sm:hidden');
 
     hookState.readiness = null;
     rerender(<OfflineReadyBadge showId="show-1" note="All changes saved" />);
@@ -159,13 +163,26 @@ describe('OfflineReadyBadge', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('keeps a failed save on screen on a phone, but folds the routine reminder to the amber button (MYK9-2969)', () => {
+    hookState.readiness = { ready: false, missing: ['classes'], asOf: null };
+    hookState.primeFailed = true;
+    const { rerender } = render(<OfflineReadyBadge showId="show-1" />);
+    expect(screen.getByText("Couldn't save the offline copy")).not.toHaveClass('max-sm:sr-only');
+
+    hookState.primeFailed = false;
+    rerender(<OfflineReadyBadge showId="show-1" />);
+    expect(screen.getByText('Offline copy: not saved on this device')).toHaveClass(
+      'max-sm:sr-only'
+    );
+  });
+
   it('reads cleanly when a ready device is offline (no doubled "Offline")', () => {
     hookState.readiness = { ready: true, missing: [], asOf: null };
 
     render(<OfflineReadyBadge showId="show-1" note="Offline · 2 changes saved on this device" />);
 
     expect(screen.getByRole('status').textContent).toBe(
-      'Offline copy: saved on this device·Offline · 2 changes saved on this device'
+      'Offline copy: saved on this deviceSaved on this device·Offline · 2 changes saved on this device'
     );
   });
 

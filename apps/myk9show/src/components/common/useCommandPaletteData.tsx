@@ -15,11 +15,13 @@ import type { CommandAction } from '@/features/command-menu/commandPaletteAdapte
 export function useCommandPaletteData(
   canBrowsePeople: boolean,
   navigate: NavigateFunction,
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean) => void,
+  /** False keeps the full dog roster read off: it is the heaviest read the app shell would make. */
+  loadRoster = true
 ): CommandAction[] {
   // The legacy dog UI store no longer holds records. Use the role-scoped
   // replication-backed query that supplies the Dogs page.
-  const { data: dogRows } = useDogsQuery();
+  const { data: dogRows } = useDogsQuery({ enabled: loadRoster });
   const dogs = useMemo(() => (dogRows ? mapDatabaseDogsArray(dogRows) : []), [dogRows]);
   const people = useUserStore(state => state.people);
   const shows = useShowStore(state => state.shows);

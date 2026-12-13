@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AttentionItem } from '@/hooks/useMyShows';
 import { ReviewEntriesChoice } from './ReviewEntriesChoice';
 
@@ -8,6 +8,24 @@ interface AttentionNeededStripProps {
   items: AttentionItem[];
   countFailed?: boolean;
   scopeLabel?: string;
+}
+
+type Tier = NonNullable<AttentionItem['tier']>;
+
+// Weight, not alarm (MYK9-2971): dot color AND text weight AND the Today/Coming up grouping carry
+// the difference. Red is left for work that is blocked, which nothing in this strip is yet.
+const DOT_CLASS: Record<Tier, string> = {
+  today: 'bg-emerald-600',
+  soon: 'bg-amber-500',
+  later: 'bg-muted-foreground/50',
+};
+
+function tierOf(item: AttentionItem): Tier {
+  return item.tier ?? (item.kind === 'urgent' ? 'soon' : 'later');
+}
+
+function rowId(item: AttentionItem): string {
+  return `${item.showId}-${item.text}`;
 }
 
 const STORAGE_KEY = 'myk9-secretary-dashboard-attention-open';
@@ -76,10 +94,15 @@ export function AttentionNeededStrip({
     });
   }
 
+  const groups = (['today', 'coming-up'] as const)
+    .map(group => ({
+      group,
+      rows: items.filter(item => (tierOf(item) === 'today') === (group === 'today')),
+    }))
+    .filter(({ rows }) => rows.length > 0);
   return (
     <div className="mx-5 mb-4 rounded-xl border border-border bg-card overflow-hidden">
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border bg-muted/40">
-        <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border">
         <div className="min-w-0 flex-1">
           <span className="text-xs font-semibold uppercase tracking-widest text-foreground">
             Needs attention
@@ -94,55 +117,65 @@ export function AttentionNeededStrip({
           aria-expanded={open}
           aria-controls={contentId}
           aria-label={toggleLabel}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span aria-hidden="true">{open ? 'Hide' : 'Show'}</span>
           {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
       </div>
-      <div
-        id={contentId}
-        hidden={!open}
-        className={`${open ? 'flex' : 'hidden'} flex-col divide-y divide-border`}
-      >
-        {items.map(item => {
-          const row = (
-            <Link
-              key={`${item.showId}-${item.text}`}
-              to={item.href}
-              className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
-            >
-              {item.kind === 'urgent' ? (
-                <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
-              ) : (
-                <Info className="h-4 w-4 text-muted-foreground shrink-0" />
-              )}
-              <div className="flex-1 min-w-0">
-                <p
-                  className={`text-sm font-medium ${item.kind === 'urgent' ? 'text-destructive' : 'text-foreground'}`}
-                >
-                  {item.text}
-                </p>
-                {item.showName && (
-                  <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
-                )}
-              </div>
-            </Link>
-          );
-          return item.choice === 'review-entries' ? (
-            <ReviewEntriesChoice
-              // Not the text: it carries the count, and a count change must not remount the card
-              // (and drop an open decision-email preview).
-              key={`${item.showId}-review-entries`}
-              showId={item.showId}
-              showName={item.showName ?? 'this show'}
-              live={liveIds.has(item.showId + (item.choice ?? item.text))}
-              fallback={row}
-            />
-          ) : (
-            row
-          );
-        })}
+      <div id={contentId} hidden={!open} className={open ? 'block' : 'hidden'}>
+        {groups.map(({ group, rows }) => (
+          <div key={group}>
+            <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              {group === 'today' ? 'Today' : 'Coming up'}
+            </p>
+            <div className="divide-y divide-border">
+              {rows.map(item => {
+                const tier = tierOf(item);
+                const row = (
+                  <Link
+                    key={rowId(item)}
+                    to={item.href}
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT_CLASS[tier]}`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className={`text-sm ${tier === 'later' ? 'text-muted-foreground' : 'font-semibold text-foreground'}`}
+                      >
+                        {item.text}
+                      </p>
+                      {item.showName && (
+                        <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
+                      )}
+                    </div>
+                    {item.actionLabel && (
+                      <span className="shrink-0 text-xs text-muted-foreground underline">
+                        {item.actionLabel}
+                      </span>
+                    )}
+                  </Link>
+                );
+                return item.choice === 'review-entries' ? (
+                  <ReviewEntriesChoice
+                    // Not the text: it carries the count, and a count change must not remount the card
+                    // (and drop an open decision-email preview).
+                    key={`${item.showId}-review-entries`}
+                    showId={item.showId}
+                    showName={item.showName ?? 'this show'}
+                    live={liveIds.has(item.showId + (item.choice ?? item.text))}
+                    fallback={row}
+                  />
+                ) : (
+                  row
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

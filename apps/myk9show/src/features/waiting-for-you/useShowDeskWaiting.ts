@@ -26,7 +26,8 @@ export function useShowDeskWaiting(input: {
 }): ShowDeskWaitingInput {
   const { showId, entries, showEndDate, timeZone, enabled } = input;
   const list = useMemo(() => (entries ? [...entries.values()] : []), [entries]);
-  const held = useRegistrationNeededEntries(showId, list);
+  // The roster waits for the show's entries (MYK9-2975): the pills need them first anyway.
+  const held = useRegistrationNeededEntries(showId, list, { rosterEnabled: entries !== undefined });
   const waitlist = useWaitlistWaiting(showId, enabled);
   // The Pulls menu count is this same call over the same entries (MYK9-2099).
   const refunds = useMemo(() => findEntryRefundsToDecide(list), [list]);

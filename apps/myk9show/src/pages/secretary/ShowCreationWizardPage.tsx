@@ -477,12 +477,14 @@ const ShowCreationWizardPageContent: React.FC = () => {
           <div
             ref={stepsRef}
             data-testid="show-creation-wizard-steps"
-            className="sticky top-[calc(var(--app-top-inset,3rem)+var(--show-wizard-header-height,4rem))] z-30 mb-4 rounded-2xl border border-border bg-card px-3 py-4 shadow-sm sm:mb-6 sm:px-6 sm:py-5"
+            className="sticky top-[calc(var(--app-top-inset,3rem)+var(--show-wizard-header-height,4rem))] z-30 mb-4 border-b border-border bg-background py-2 sm:mb-6"
           >
             <HorizontalProgressIndicator
               steps={WIZARD_STEPS}
               currentStep={currentStep}
               completedSteps={completedSteps}
+              variant="compact"
+              className="sm:max-w-xl"
               {...(modeAllowedSteps === null ? { onStepClick: handleStepClick } : {})}
             />
           </div>

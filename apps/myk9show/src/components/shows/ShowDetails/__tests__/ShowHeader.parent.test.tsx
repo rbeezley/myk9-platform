@@ -54,3 +54,37 @@ describe('ShowHeader host club', () => {
     expect(screen.queryByText(/entr(y|ies)$/)).toBeNull();
   });
 });
+
+describe('ShowHeader on a phone (MYK9-2969)', () => {
+  it('offers a 44px back link to the list beside the name, shown below sm only', () => {
+    render(
+      <MemoryRouter>
+        <ShowHeader name="Test Show" backHref="/shows" entryCount={null} controls={null} />
+      </MemoryRouter>
+    );
+    const back = screen.getByRole('link', { name: 'Back to Shows' });
+    expect(back).toHaveAttribute('href', '/shows');
+    expect(back).toHaveClass('h-11', 'w-11', 'sm:hidden');
+  });
+
+  it('draws no back link, and keeps the host club visible, when no back target is given', () => {
+    renderHeader();
+    expect(screen.queryByRole('link', { name: 'Back to Shows' })).toBeNull();
+    expect(screen.getByText('Bergen KC')).not.toHaveClass('max-sm:hidden');
+  });
+
+  it('hides the host club below sm when the back link stands in for the breadcrumb', () => {
+    render(
+      <MemoryRouter>
+        <ShowHeader
+          name="Test Show"
+          parent={parent}
+          backHref="/shows"
+          entryCount={null}
+          controls={null}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Bergen KC')).toHaveClass('max-sm:hidden');
+  });
+});

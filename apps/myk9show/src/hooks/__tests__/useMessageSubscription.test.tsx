@@ -47,8 +47,9 @@ vi.mock('@/store/entryStore', () => ({
 }));
 
 let dogs: Array<{ id: string; ownerId: string }> = [];
-vi.mock('@/hooks/useDogStoreCompat', () => ({
-  useDogStoreCompat: () => ({ dogs }),
+// Only the signed-in person's own dogs are read (MYK9-2975), never the whole roster.
+vi.mock('@/hooks/useOwnedDogs', () => ({
+  useOwnedDogs: () => dogs,
 }));
 
 beforeEach(() => {

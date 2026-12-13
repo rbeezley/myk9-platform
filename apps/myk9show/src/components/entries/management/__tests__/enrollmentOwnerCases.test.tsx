@@ -87,7 +87,7 @@ function renderForm(entries: ReturnType<typeof row>[]) {
 
 /** The money line of one entry's own row on the form, found by its dog's name. */
 function rowMoney(dogName: string) {
-  const name = screen.getByText(dogName, { selector: 'span.font-semibold' });
+  const name = screen.getByText(dogName, { selector: 'span.sr-only' });
   const card = name.parentElement?.parentElement;
   expect(card).toBeTruthy();
   return within(card as HTMLElement).getByText(/^Fee: /).textContent;

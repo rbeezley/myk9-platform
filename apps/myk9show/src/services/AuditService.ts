@@ -12,6 +12,7 @@ import {
   ImpersonationContext,
 } from '@/types/audit-types';
 import { logger } from '@/services/LoggingService';
+import { scrubAuditMetadata, scrubStoredAuditEntries, scrubUrl } from '@/services/error/scrubUrl';
 
 export interface AuditServiceConfig {
   enableLocalStorage?: boolean;
@@ -60,11 +61,11 @@ export class AuditService {
       ipAddress: this.getClientIP(),
       userAgent: this.getUserAgent(),
       requestId: this.getRequestId(),
+      // Route only: a sign-in or recovery link in the URL or referrer must not stay on the device (MYK9-2967).
       metadata: {
-        ...input.metadata,
+        ...scrubAuditMetadata(input.metadata ?? {}),
         timestamp: new Date().toISOString(),
-        url: window.location.href,
-        referrer: document.referrer,
+        url: scrubUrl(window.location.href),
       },
     };
 
@@ -398,6 +399,7 @@ export class AuditService {
 
   private loadFromLocalStorage(): void {
     try {
+      scrubStoredAuditEntries(localStorage);
       const stored = localStorage.getItem('auditEntries');
       if (stored) {
         const entries = JSON.parse(stored);

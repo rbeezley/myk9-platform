@@ -40,6 +40,19 @@ vi.mock('@/features/financial/useClubFinancialReconciliation', () => ({
   })),
 }));
 
+// MYK9-1984: the bank's name and last four come from Stripe; ClubBankDetails.test.tsx covers
+// them. Here the read stays settled and empty so no test reaches the edge function.
+vi.mock('../clubBank', async importOriginal => ({
+  ...(await importOriginal<typeof import('../clubBank')>()),
+  useClubBankDetails: () => ({
+    data: { destination: null, sign_in_email: null },
+    isLoading: false,
+    isError: false,
+    isSuccess: true,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock('../useClubShowPayoutFigures', () => ({
   useClubShowPayoutFigures: vi.fn(),
 }));
@@ -313,6 +326,21 @@ describe('ClubPaymentsCard', () => {
     expect(screen.getByText(/payouts enabled/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /connect bank account/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /finish setting up/i })).not.toBeInTheDocument();
+    // MYK9-1984: the one action once payouts are on.
+    expect(screen.getByRole('button', { name: 'Change bank account' })).toBeInTheDocument();
+  });
+
+  it('a finished set-up with payouts off still offers Change bank account (MYK9-1984)', () => {
+    // Stripe turns payouts off over a failed deposit; changing the bank is the fix.
+    mockAccountState(connectedAccount({ onboarding_complete: true, payouts_enabled: false }));
+    render(<ClubPaymentsCard clubId="club-1" />);
+    expect(screen.getByRole('button', { name: 'Change bank account' })).toBeInTheDocument();
+  });
+
+  it('an unfinished set-up offers no Change bank account (MYK9-1984)', () => {
+    mockAccountState(connectedAccount({ onboarding_complete: false, payouts_enabled: false }));
+    render(<ClubPaymentsCard clubId="club-1" />);
+    expect(screen.queryByRole('button', { name: 'Change bank account' })).not.toBeInTheDocument();
   });
 
   it('query error: shows load failure with retry', () => {

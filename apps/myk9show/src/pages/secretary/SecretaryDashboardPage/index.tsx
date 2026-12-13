@@ -74,12 +74,14 @@ export function SecretaryDashboardPage() {
     return map;
   }, [pendingEntries, shows]);
 
+  const todayShowIds = new Set(today.map(show => show.id));
   const attentionNeeded = [
     ...[...attentionByShow.entries()].flatMap(([showId, { showName, counts }]) => {
       const rows: Array<{
         showId: string;
         showName: string;
         kind: 'info' | 'urgent';
+        tier?: 'today';
         text: string;
         href: string;
         choice?: 'review-entries';
@@ -89,6 +91,8 @@ export function SecretaryDashboardPage() {
           showId,
           showName,
           kind: 'info',
+          // A live show's pending entries belong under Today, not Coming up (MYK9-2971).
+          ...(todayShowIds.has(showId) ? { tier: 'today' as const } : {}),
           text: `${counts.pending_review} ${
             counts.pending_review === 1 ? 'pending entry' : 'pending entries'
           }`,

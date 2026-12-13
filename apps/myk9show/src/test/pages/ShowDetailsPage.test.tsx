@@ -134,13 +134,17 @@ let mockShowEntries: Array<{
   check_in_status?: string;
   dog?: { owner?: { id?: string } | null } | null;
 }> = [];
+const showEntriesEnabledArgs: boolean[] = [];
 vi.mock('@/hooks/queries/useEntriesDatabase', () => ({
-  useEntriesByShowQuery: () => ({
-    data: mockShowEntries,
-    isLoading: mockShowEntriesLoading,
-    isError: mockShowEntriesError,
-    refetch: refetchShowEntriesMock,
-  }),
+  useEntriesByShowQuery: (_showId: string, enabled: boolean) => {
+    showEntriesEnabledArgs.push(enabled);
+    return {
+      data: mockShowEntries,
+      isLoading: mockShowEntriesLoading,
+      isError: mockShowEntriesError,
+      refetch: refetchShowEntriesMock,
+    };
+  },
   useSecretaryShowEntriesQuery: () => ({
     data: mockShowEntries,
     isLoading: mockShowEntriesLoading,
@@ -164,8 +168,8 @@ vi.mock('@/services/database/entries', async () => {
 });
 
 let mockDogs: Array<{ id: string; ownerId: string }> = [];
-vi.mock('@/hooks/useDogStoreCompat', () => ({
-  useDogStoreCompat: () => ({ dogs: mockDogs }),
+vi.mock('@/hooks/useOwnedDogs', () => ({
+  useOwnedDogs: () => mockDogs,
 }));
 
 // Mock shows query
@@ -353,6 +357,8 @@ function PageLocationProbe() {
     <span data-testid="page-location">{`${location.pathname}${location.search}${location.hash}`}</span>
   );
 }
+
+const SHOW_UUID = 'dededede-0000-0000-0000-000000000010';
 
 function renderPage(showId = 'show-1', subPath = '', query = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -936,6 +942,44 @@ describe('ShowDetailsPage', () => {
     // which MYK9-630 phase 1 deleted, then the section nav, which phase 2 did.
     expect(screen.getByRole('tab', { name: /^Entry Forms/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /premium list/i })).toBeNull();
+  });
+
+  it('holds the show-wide entries read for staff until their own entries have loaded (MYK9-2975)', () => {
+    // A manager's page reads the secretary query; the show-wide read is a second copy of every
+    // entry, and on a cold device it competed with the first for bandwidth.
+    mockAuthContext.isSecretary = true;
+    mockShowEntriesLoading = true;
+    showEntriesEnabledArgs.length = 0;
+
+    const { unmount } = renderPage(SHOW_UUID);
+    expect(showEntriesEnabledArgs.length).toBeGreaterThan(0);
+    expect(showEntriesEnabledArgs.every(enabled => enabled === false)).toBe(true);
+    unmount();
+
+    mockShowEntriesLoading = false;
+    showEntriesEnabledArgs.length = 0;
+    renderPage(SHOW_UUID);
+    expect(showEntriesEnabledArgs.at(-1)).toBe(true);
+  });
+
+  it('holds the show-wide entries read while the viewer roles are still resolving (MYK9-2975)', () => {
+    mockAuthContext.rbacLoading = true;
+    mockAuthContext.userWithRoles = null;
+    showEntriesEnabledArgs.length = 0;
+
+    renderPage(SHOW_UUID);
+
+    expect(showEntriesEnabledArgs.length).toBeGreaterThan(0);
+    expect(showEntriesEnabledArgs.every(enabled => enabled === false)).toBe(true);
+  });
+
+  it('reads the show-wide entries at once for a viewer who does not manage the show (MYK9-2975)', () => {
+    mockShowEntriesLoading = true;
+    showEntriesEnabledArgs.length = 0;
+
+    renderPage(SHOW_UUID);
+
+    expect(showEntriesEnabledArgs.at(-1)).toBe(true);
   });
 
   it('keeps show manager status in the show header, with no overflow menu beside it', () => {

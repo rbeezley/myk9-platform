@@ -151,12 +151,12 @@ export function AmountDueSection({
   if (summary.amountDueCents <= 0) {
     return (
       <Card className="border-success/30">
-        <CardContent className="flex flex-col gap-2 py-5 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex items-center justify-between gap-4 py-4">
           <div>
             <h2 className="text-sm font-medium text-muted-foreground">Amount due</h2>
             <p className="text-2xl font-semibold tabular-nums text-success">$0.00</p>
           </div>
-          <p className="text-sm text-muted-foreground">Current entries are paid up.</p>
+          <p className="text-right text-sm text-muted-foreground">Current entries are paid up.</p>
         </CardContent>
       </Card>
     );
@@ -180,18 +180,21 @@ export function AmountDueSection({
         : null;
 
   return (
-    <Card className="border-warning/40">
-      <CardContent className="space-y-4 py-5">
+    // One block for what is owed (MYK9-2992): the amount, the show and its
+    // pay-by date, then Finish payment as the only filled button on the page.
+    // The faint warning tint sets it apart from the quiet history below.
+    <Card className="border-warning/40 bg-warning/5">
+      <CardContent className="space-y-3 py-4 sm:py-5">
         {hasUnresolvedShows && (
           <p role="status" className="text-sm text-muted-foreground">
             Some show balances could not be confirmed yet; the amount shown covers confirmed
             balances only.
           </p>
         )}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-medium text-muted-foreground">Amount due</h2>
-            <p className="text-3xl font-semibold tabular-nums text-warning">
+            <p className="text-3xl font-bold tabular-nums text-warning">
               {formatPaymentCents(summary.amountDueCents, 'usd')}
             </p>
             {/* Name the show in the single-show case too: the name used to
@@ -237,18 +240,13 @@ export function AmountDueSection({
                   )}`}
                 </p>
               ))}
-            <p className="mt-1 text-sm text-muted-foreground">
-              {includesPastBalance
-                ? 'This includes an outstanding balance from an earlier entry.'
-                : 'This matches Current Fees on My Shows for current entries.'}
-            </p>
           </div>
           {singleOnlineShowBalance?.isPastShow ? (
             <p className="max-w-xs text-sm text-muted-foreground">
               Please contact the club to settle this outstanding balance.
             </p>
           ) : singleOnlineShowBalance && singleOnlineButtonLabel ? (
-            <Button asChild className="min-h-11 shrink-0">
+            <Button asChild size="touch" className="w-full shrink-0 sm:w-auto">
               <Link to={singleOnlineShowBalance.paymentHref}>
                 <CreditCard className="h-4 w-4" aria-hidden="true" />
                 {singleOnlineButtonLabel}
@@ -256,6 +254,14 @@ export function AmountDueSection({
             </Button>
           ) : null}
         </div>
+
+        {/* Supporting detail sits under the action, so the amount, the show and
+            Finish payment read as one unit on a phone. */}
+        <p className="text-sm text-muted-foreground">
+          {includesPastBalance
+            ? 'This includes an outstanding balance from an earlier entry.'
+            : 'This matches Current Fees on My Shows for current entries.'}
+        </p>
 
         {/* A positive balance with no online breakdown and nothing marked pay
             at show would otherwise render a number and no way to act on it.

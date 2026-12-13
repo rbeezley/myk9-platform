@@ -16,7 +16,7 @@ export interface WalkedPage {
 
 export const EXHIBITOR_PAGES: readonly WalkedPage[] = [
   { path: '/exhibitor/entries', expects: /entry fees due|class entries/i },
-  { path: '/exhibitor/payments', expects: /^Current balances and online entry payments/i },
+  { path: '/exhibitor/payments', expects: /^What you owe and what you've paid online/i },
   { path: '/account', expects: /^Profile photo$/i },
   {
     path: '/exhibitor/analytics',

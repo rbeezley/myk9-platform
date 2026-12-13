@@ -73,6 +73,11 @@ grant select, insert, delete on public.presence_show_samples to service_role;
 grant select, insert, update, delete on public.app_presence to service_role;
 grant select, insert, delete on public.presence_samples to service_role;
 
+-- The person-merge column map (MYK9-2883) must name every column that points at a sign-in.
+insert into private.person_merge_column_map (table_name, column_name, refers_to, rule, note) values
+  ('app_presence', 'user_id', 'sign_in', 'stays', 'transient heartbeat, pruned after a day')
+on conflict (table_name, column_name) do nothing;
+
 create or replace function public.record_app_heartbeat(p_show_id uuid default null)
 returns void
 language sql

@@ -79,6 +79,33 @@ describe('DogSelectionStep Add Dog panel registry (MYK9-2983)', () => {
     ).toHaveTextContent(label);
   });
 
+  it.each([
+    ['AKC', 'AKC (American Kennel Club)'],
+    ['UKC', 'UKC (United Kennel Club)'],
+    ['ASCA', 'ASCA (Australian Shepherd Club of America)'],
+  ])(
+    '"Add registration" on a dog starts on the %s registry (MYK9-2997)',
+    async (registry, label) => {
+      storeDogs = [seededDog];
+      const { user } = render(
+        <DogSelectionStep selectedDogs={[]} onSelectionChange={vi.fn()} showRegistryId={registry} />
+      );
+      await user.click(await screen.findByRole('button', { name: /Add registration/ }));
+      expect(
+        await screen.findByRole('combobox', { name: /Registration Organization/ })
+      ).toHaveTextContent(label);
+    }
+  );
+
+  it('"Add registration" keeps the manual choice when the show registry is unknown', async () => {
+    storeDogs = [seededDog];
+    const { user } = render(<DogSelectionStep selectedDogs={[]} onSelectionChange={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: /Add registration/ }));
+    expect(
+      await screen.findByRole('combobox', { name: /Registration Organization/ })
+    ).toHaveTextContent(/Select organization/);
+  });
+
   it('keeps the manual choice when the show registry is unknown', async () => {
     const { user } = render(<DogSelectionStep selectedDogs={[]} onSelectionChange={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: /Add a dog/ }));

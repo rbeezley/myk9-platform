@@ -19,6 +19,20 @@ export const READ_DEADLINE_RETRY_JITTER_MS = 5_000;
 export const readDeadlineRetryDelayMs = (): number =>
   READ_DEADLINE_RETRY_BASE_MS + Math.floor(Math.random() * READ_DEADLINE_RETRY_JITTER_MS);
 
+/**
+ * How a query retries a server, gateway or transport failure (MYK9-3016). Every device
+ * fails together when the API is struggling, so the old two retries at 0.5 s and 1 s sent
+ * three requests inside 1.5 s from each device at the moment the server could least take
+ * them. One retry, 3 to 6 s later and jittered per device, lets a brief blip recover on
+ * its own while the page keeps showing what it has. The fetch layer separately retries 503
+ * and 520 inside a read (readDeadlineFetch); this governs the query layer above it.
+ */
+export const SERVER_ERROR_RETRIES = 1;
+export const SERVER_ERROR_RETRY_BASE_MS = 3_000;
+export const SERVER_ERROR_RETRY_JITTER_MS = 3_000;
+export const serverErrorRetryDelayMs = (): number =>
+  SERVER_ERROR_RETRY_BASE_MS + Math.floor(Math.random() * SERVER_ERROR_RETRY_JITTER_MS);
+
 // Create custom query cache with enhanced deduplication
 const createAppQueryCache = () =>
   new QueryCache({
@@ -73,7 +87,7 @@ export const createAppQueryClient = () =>
         staleTime: 5 * 60 * 1000, // 5 minutes default
         // Enhanced cache time for better memory management
         gcTime: 10 * 60 * 1000, // 10 minutes default
-        // Smart retry strategy with exponential backoff
+        // Smart retry strategy: never 4xx; one jittered retry for server errors
         retry: (failureCount, error: unknown) => {
           // Don't retry for client errors (4xx)
           if (error && typeof error === 'object' && 'status' in error) {
@@ -85,13 +99,11 @@ export const createAppQueryClient = () =>
           // A read the 30 s deadline cut off is still running on the server
           // (MYK9-1374): one more try, later, not two more at once.
           if (isReadDeadlineTimeout(error)) return failureCount < READ_DEADLINE_RETRIES;
-          // Retry up to 2 times for server errors (reduced for performance)
-          return failureCount < 2;
+          // Server, gateway and transport failures: one slow, jittered retry (MYK9-3016).
+          return failureCount < SERVER_ERROR_RETRIES;
         },
-        retryDelay: (attemptIndex, error: unknown) =>
-          isReadDeadlineTimeout(error)
-            ? readDeadlineRetryDelayMs()
-            : Math.min(500 * 2 ** attemptIndex, 15000), // Faster retry with shorter backoff
+        retryDelay: (_attemptIndex, error: unknown) =>
+          isReadDeadlineTimeout(error) ? readDeadlineRetryDelayMs() : serverErrorRetryDelayMs(),
 
         // Optimized refetch settings for mobile performance
         refetchOnWindowFocus: false,

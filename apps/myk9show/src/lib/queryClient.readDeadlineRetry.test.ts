@@ -5,6 +5,9 @@ import {
   READ_DEADLINE_RETRIES,
   READ_DEADLINE_RETRY_BASE_MS,
   READ_DEADLINE_RETRY_JITTER_MS,
+  SERVER_ERROR_RETRIES,
+  SERVER_ERROR_RETRY_BASE_MS,
+  SERVER_ERROR_RETRY_JITTER_MS,
 } from './queryClient';
 
 type RetryFn = (failureCount: number, error: unknown) => boolean;
@@ -24,14 +27,35 @@ describe('query retries after a read-deadline timeout', () => {
     vi.restoreAllMocks();
   });
 
-  it('retries a server error twice, half a second apart and doubling', () => {
+  it('retries a server error once, between 3 and 6 seconds later (MYK9-3016)', () => {
     const { retry, retryDelay } = retryOptions();
-    const serverError = Object.assign(new Error('Internal Server Error'), { status: 500 });
-    expect(retry(0, serverError)).toBe(true);
-    expect(retry(1, serverError)).toBe(true);
-    expect(retry(2, serverError)).toBe(false);
-    expect(retryDelay(0, serverError)).toBe(500);
-    expect(retryDelay(1, serverError)).toBe(1000);
+    for (const status of [500, 503, 504, 520, 525]) {
+      const serverError = Object.assign(new Error('Server error'), { status });
+      expect(retry(0, serverError)).toBe(true);
+      expect(retry(SERVER_ERROR_RETRIES, serverError)).toBe(false);
+      const delay = retryDelay(0, serverError);
+      expect(delay).toBeGreaterThanOrEqual(SERVER_ERROR_RETRY_BASE_MS);
+      expect(delay).toBeLessThan(SERVER_ERROR_RETRY_BASE_MS + SERVER_ERROR_RETRY_JITTER_MS);
+    }
+    expect(SERVER_ERROR_RETRIES).toBe(1);
+  });
+
+  it('retries a transport failure with no status the same slow way', () => {
+    const { retry, retryDelay } = retryOptions();
+    const offline = new TypeError('Failed to fetch');
+    expect(retry(0, offline)).toBe(true);
+    expect(retry(1, offline)).toBe(false);
+    expect(retryDelay(0, offline)).toBeGreaterThanOrEqual(SERVER_ERROR_RETRY_BASE_MS);
+  });
+
+  it('spreads a server-error retry with jitter so devices do not retry in step', () => {
+    const { retryDelay } = retryOptions();
+    const serverError = Object.assign(new Error('Gateway Timeout'), { status: 504 });
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.999);
+    expect(retryDelay(0, serverError)).toBe(SERVER_ERROR_RETRY_BASE_MS);
+    expect(retryDelay(0, serverError)).toBe(
+      SERVER_ERROR_RETRY_BASE_MS + Math.floor(0.999 * SERVER_ERROR_RETRY_JITTER_MS)
+    );
   });
 
   it('retries a deadline timeout once, between 10 and 15 seconds later', () => {
@@ -61,5 +85,6 @@ describe('query retries after a read-deadline timeout', () => {
   it('still refuses to retry a 4xx, deadline or not', () => {
     const { retry } = retryOptions();
     expect(retry(0, Object.assign(new Error('Forbidden'), { status: 403 }))).toBe(false);
+    expect(retry(0, Object.assign(new Error('Not found'), { status: 404 }))).toBe(false);
   });
 });

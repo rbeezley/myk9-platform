@@ -470,7 +470,7 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
   });
 
-  it('does not recommend Novice at an advanced-only show, and says so plainly (MYK9-2984)', async () => {
+  it('does not recommend Novice at a show that lists none, and says so plainly (MYK9-2984)', async () => {
     setupStepMocks({ owner: COMPLETE });
     renderStep({ workflowMode: 'exhibitor' });
 
@@ -483,21 +483,6 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute('href', '/shows');
     // Opens beside the wizard so the exhibitor keeps their place.
     expect(screen.getByRole('link', { name: 'show details' })).toHaveAttribute('target', '_blank');
-  });
-
-  it('makes no advanced-only claim when a class is not a progression level (MYK9-2984)', async () => {
-    setupStepMocks({ owner: COMPLETE });
-    const availability = mockUseClassAvailability();
-    const [row] = availability.classes;
-    mockUseClassAvailability.mockReturnValue({
-      ...availability,
-      classes: [{ ...row, className: 'Puppy 6-9', element: 'Puppy', level: 'Puppy 6-9' }],
-    });
-    renderStep({ workflowMode: 'exhibitor' });
-
-    expect(await screen.findByText('Puppy 6-9')).toBeInTheDocument();
-    expect(screen.queryByText(/does not list a Novice class/)).not.toBeInTheDocument();
-    expect(screen.queryByText(NOVICE_ADVICE)).not.toBeInTheDocument();
   });
 
   it('gives no level advice while the class list has not resolved (MYK9-2984)', async () => {

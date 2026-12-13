@@ -29,6 +29,7 @@ describe('hasClassNotBegun (MYK9-2982)', () => {
   });
 
   it.each<[string, Partial<ClassReadinessFacts>]>([
+    ['no entry is expected (all pending)', { entryCount: 0, runListCount: 3 }],
     ['the lifecycle is unknown', { lifecycle: null }],
     ['the lifecycle is missing', { lifecycle: undefined }],
     ['the class is in progress', { lifecycle: 'in-progress' }],
@@ -69,6 +70,10 @@ describe('isClassReadyForShowDay', () => {
     expect(isClassReadyForShowDay([bundle('done')], { lifecycle: 'not-started' })).toBe(false);
   });
 
+  it('is false while a dog is held for a registration number', () => {
+    expect(isClassReadyForShowDay([bundle('done')], { ...NOT_BEGUN, entriesHeld: 1 })).toBe(false);
+  });
+
   it('is false for a class confirmed empty', () => {
     expect(
       isClassReadyForShowDay([bundle('done')], { ...NOT_BEGUN, entryCount: 0, runListCount: 0 })
@@ -98,6 +103,7 @@ describe('noEntriesFix', () => {
     ['a missing entry count', { runListCount: 0 }],
     ['an unknown run list', { entryCount: 0, runListCount: null }],
     ['entries', { entryCount: 3, runListCount: 3 }],
+    ['entries moved out or not accepted', { entryCount: 0, runListCount: 0, entriesFiltered: 2 }],
   ])('does not fire for %s', (_name, facts) => {
     expect(noEntriesFix(bundle('todo'), facts)).toBe(false);
   });

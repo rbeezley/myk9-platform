@@ -13,6 +13,8 @@ export type ClassReadinessFacts = Pick<
   | 'entryCount'
   | 'scoredCount'
   | 'runListCount'
+  | 'entriesHeld'
+  | 'entriesFiltered'
   | 'actualStart'
   | 'actualFinish'
   | 'wrapUpStatus'
@@ -29,6 +31,7 @@ export function hasClassNotBegun(facts: ClassReadinessFacts): boolean {
   return (
     facts.lifecycle === 'not-started' &&
     typeof facts.entryCount === 'number' &&
+    facts.entryCount > 0 &&
     facts.scoredCount === 0 &&
     !facts.actualStart &&
     !facts.actualFinish &&
@@ -47,7 +50,14 @@ export function isClassReadyForShowDay(
   facts: ClassReadinessFacts
 ): boolean {
   const paperwork = steps.find(step => step.id === PRINT_BUNDLE_ID);
-  return paperwork?.state === 'done' && hasClassNotBegun(facts) && !isClassConfirmedEmpty(facts);
+  // A dog held for a registration number is off the printed run list, so the paper is not the
+  // whole class until it is released.
+  return (
+    paperwork?.state === 'done' &&
+    hasClassNotBegun(facts) &&
+    !isClassConfirmedEmpty(facts) &&
+    !facts.entriesHeld
+  );
 }
 
 export const NO_ENTRIES_DETAIL = 'No entries in this class yet';
@@ -59,7 +69,13 @@ export const NO_ENTRIES_DETAIL = 'No entries in this class yet';
  */
 export function noEntriesFix(
   step: ClassStep,
-  facts: Pick<ClassReadinessFacts, 'entryCount' | 'runListCount'>
+  facts: Pick<ClassReadinessFacts, 'entryCount' | 'runListCount' | 'entriesFiltered'>
 ): boolean {
-  return step.id === PRINT_BUNDLE_ID && !step.opensRecords && isClassConfirmedEmpty(facts);
+  // Entries moved out or not accepted are in the tree but never counted: the class is not "empty".
+  return (
+    step.id === PRINT_BUNDLE_ID &&
+    !step.opensRecords &&
+    isClassConfirmedEmpty(facts) &&
+    !facts.entriesFiltered
+  );
 }

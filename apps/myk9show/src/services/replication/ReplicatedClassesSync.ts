@@ -351,9 +351,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       fetchRemoteRows: async ({ scope, since, forceFullSync, signal }) => {
         // A full sync re-derives everything; never answer it from the enrichment cache.
         if (forceFullSync) invalidateClassEnrichment();
-        // MYK9-2907: a cold (no watermark) trial-scoped pass names its trial now, so its `trials` read overlaps the
-        // class fetch instead of following it.
-        if (scope.value && since === undefined) prefetchClassTrials(scope.value, signal);
+        // MYK9-2907: a cold or forced (full) trial-scoped pass names its trial now, so its
+        // `trials` read overlaps the class fetch instead of following it.
+        if (scope.value && forceFullSync) prefetchClassTrials(scope.value, signal);
         const rows = (await fetchKeysetPages({
           base: () => supabase.from('classes').select(classReplicationSelect()),
           since,
@@ -365,7 +365,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
               past?.trialIds
             ),
         })) as unknown as ClassRow[];
-        if (scope.value && rows.length === 0) noteTrialHadNoClasses(scope.value);
+        if (scope.value && forceFullSync && rows.length === 0) noteTrialHadNoClasses(scope.value);
         return this.enrichClassRows(
           [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))],
           answered

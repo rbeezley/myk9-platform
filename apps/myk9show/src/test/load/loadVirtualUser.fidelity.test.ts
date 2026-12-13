@@ -194,6 +194,71 @@ describe("virtual reader replays the application's real poll", () => {
   });
 });
 
+// MYK9-3028: the overlap re-returns the newest classes on every pass; the app answers a class it
+// already enriched from its cache, so the reader must too, or it measures follow-ups the app
+// never sends.
+describe('virtual reader skips class follow-ups the application skips (MYK9-3028)', () => {
+  type MutableOptions = { -readonly [K in keyof FakePostgrestOptions]: FakePostgrestOptions[K] };
+  const isFollowUp = (line: string) =>
+    /\/rpc\/get_shows_(judges|class_hide_counts)|\/sport_class_rules|\/(show|trial|class)_visibility_overrides|\/show_visibility_settings|GET \/rest\/v1\/trials .*select=id,/.test(
+      line
+    );
+
+  /** The follow-up reads of the SECOND pass on each side, the class edited between passes or not. */
+  async function secondPass(edit: boolean) {
+    const options: MutableOptions = { classOnEveryRead: true };
+    const appServer = createFakePostgrest(options);
+    wire.fetch = appServer.fetch;
+    await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
+    const before = appServer.requests.length;
+    // Passes a minute apart: the app's 30 s completed-shows lookup has expired by the next one.
+    resetPastShowsFilterCache();
+    if (edit) options.classElement = 'Interior';
+    await Promise.all(APP_POLL_TABLES.map(table => table.sync('')));
+    const app = appServer.requests.slice(before).map(normalizeRequest).sort();
+
+    const readerOptions: MutableOptions = { classOnEveryRead: true };
+    const readerServer = createFakePostgrest(readerOptions);
+    const user = new LoadVirtualUser(
+      {
+        supabaseUrl: FIXTURE_URL,
+        anonKey: FIXTURE_ANON_KEY,
+        accessToken: 'fixture-secretary-token',
+        role: 'secretary',
+        fetchImpl: readerServer.fetch,
+      },
+      LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
+    );
+    await user.syncOnce();
+    const readerBefore = readerServer.requests.length;
+    if (edit) readerOptions.classElement = 'Interior';
+    await user.syncOnce();
+    const reader = readerServer.requests.slice(readerBefore).map(normalizeRequest).sort();
+    return { app, reader };
+  }
+
+  it('makes no follow-up read for a class it already holds unchanged', async () => {
+    const { app, reader } = await secondPass(false);
+
+    expect(app.filter(isFollowUp)).toEqual([]);
+    expect(reader.filter(isFollowUp)).toEqual([]);
+    expect(reader).toEqual(app);
+  });
+
+  it('asks again for a class whose enrichment inputs changed, as the application does', async () => {
+    const { app, reader } = await secondPass(true);
+
+    expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
+    expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));
+  });
+
+  it("trusts a class's enrichment for the application's time only", async () => {
+    const { CLASS_ENRICHMENT_TTL_MS } = await import('@/services/replication/classEnrichmentCache');
+    const { ENRICHMENT_TTL_MS } = await import('./loadVirtualUserEnrichmentCache');
+    expect(ENRICHMENT_TTL_MS).toBe(CLASS_ENRICHMENT_TTL_MS);
+  });
+});
+
 describe('constants the reader copies from the application', () => {
   it("keeps the harness class column list identical to the application's", () => {
     // The harness holds a copy because importing the real constant pulls in

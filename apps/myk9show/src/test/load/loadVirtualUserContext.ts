@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { EnrichmentCache } from './loadVirtualUserEnrichmentCache';
 
 /**
  * What one virtual-reader pass shares across its table queries: the client, the
@@ -68,6 +69,8 @@ export interface ReaderContext {
     readonly scan: boolean;
     record(): void;
   };
+  /** What the app remembers between classes deltas, so an unchanged class costs no follow-up. */
+  readonly enrichmentCache: EnrichmentCache;
   /** Count rows a pass downloaded, for the pass result. */
   tally(rows: number): void;
   /** Issue one request, record a sample for it, and never throw. */

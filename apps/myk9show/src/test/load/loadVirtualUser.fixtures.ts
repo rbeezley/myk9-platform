@@ -32,6 +32,13 @@ export interface FakePostgrestOptions {
   readonly seedScannedTables?: boolean;
   /** Answer this table's first delta page with a full page (1000 rows), then an empty continuation. */
   readonly fullPageDeltaTable?: string;
+  /**
+   * Answer every classes read with the fixture class, as a warm device's overlap does on each
+   * pass (MYK9-3028). Without it the fixture answers only a delta, which a cold app skips.
+   */
+  readonly classOnEveryRead?: boolean;
+  /** The fixture class's element; change it between passes to edit the class. */
+  classElement?: string;
   /** Fail this table's GETs (the delta) with a 500 while its HEAD count still answers. */
   readonly failDeltaTable?: string;
 }
@@ -102,13 +109,17 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
     if (table === 'trials' && select !== '*') {
       return json([{ id: FIXTURE_TRIAL_ID, show_id: FIXTURE_SHOW_ID, registry_id: 'AKC' }]);
     }
-    if (table === 'classes' && isDelta) {
+    if (
+      table === 'classes' &&
+      method === 'GET' &&
+      (isDelta || (options.classOnEveryRead && !url.searchParams.has('or')))
+    ) {
       return json([
         {
           id: FIXTURE_CLASS_ID,
           trial_id: FIXTURE_TRIAL_ID,
           name: 'Fixture class',
-          element: 'Container',
+          element: options.classElement ?? 'Container',
           level: 'Novice',
           status: 'open',
           allow_waitlist: false,

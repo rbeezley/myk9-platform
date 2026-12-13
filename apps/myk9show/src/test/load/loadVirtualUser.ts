@@ -8,6 +8,7 @@ import {
 } from './loadVirtualUserContext';
 import { observingFetch, type ApiErrorObservation } from './loadVirtualUserFetch';
 import { runReaderPass } from './loadVirtualUserTables';
+import { EnrichmentCache } from './loadVirtualUserEnrichmentCache';
 
 export type { VirtualUserRequestSample } from './loadVirtualUserContext';
 
@@ -123,6 +124,8 @@ export class LoadVirtualUser {
    * lifecycle were captured, still reaching shared staging past the workload
    * boundary.
    */
+  /** Held across passes, as the app's cache is held across a device's polls (MYK9-3028). */
+  private readonly enrichmentCache = new EnrichmentCache();
   private readonly inFlight = new Set<Promise<void>>();
   /** Ticks that fired while the previous pass was still running, and so did nothing. */
   private skipped = 0;
@@ -235,6 +238,7 @@ export class LoadVirtualUser {
           },
         };
       },
+      enrichmentCache: this.enrichmentCache,
       tally: rows => {
         recorder.rows += rows;
       },

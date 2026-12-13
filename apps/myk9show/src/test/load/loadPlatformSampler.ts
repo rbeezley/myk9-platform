@@ -651,23 +651,20 @@ const PSQL_ATTEMPT_TIMEOUT_MS = 15_000;
  */
 async function readStatementBaselineWithRetry(
   command: DatabaseCommand,
-  barrierAtMs?: number
+  barrierAtMs: number | undefined
 ): Promise<Map<string, StatementSnapshot>> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await readStatementSnapshot(command);
     } catch (error) {
-      if (attempt >= BASELINE_ATTEMPTS) throw error;
+      // Only a barrier run retries: its baseline is pre-load evidence with a fixed
+      // budget (assertBaselineBeforeStart discards a baseline landing after the
+      // start). Without a barrier, load starts when the baseline returns, so a
+      // retry would only add idle time to the first utilization interval.
+      if (barrierAtMs === undefined || attempt >= BASELINE_ATTEMPTS) throw error;
       const pauseMs = attempt * BASELINE_BACKOFF_MS;
-      // Ahead of a barrier the baseline has a fixed budget (assertBaselineBeforeStart
-      // discards a run whose baseline lands after the start), so a retry is only
-      // worth starting when a whole further attempt can still finish before it.
-      if (
-        barrierAtMs !== undefined &&
-        Date.now() + pauseMs + PSQL_ATTEMPT_TIMEOUT_MS > barrierAtMs
-      ) {
-        throw error;
-      }
+      // Only start a retry when a whole further attempt can still finish before the barrier.
+      if (Date.now() + pauseMs + PSQL_ATTEMPT_TIMEOUT_MS > barrierAtMs) throw error;
       const message = error instanceof Error ? error.message : 'unknown failure';
       console.warn(
         `[platform-sampler] baseline statement snapshot attempt ${attempt} failed (${message}); retrying in ${pauseMs} ms`

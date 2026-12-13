@@ -171,7 +171,7 @@ describe('runtime platform evidence', () => {
       );
       await vi.advanceTimersByTimeAsync(60_000);
       await started;
-      expect(psql).toHaveBeenCalledTimes(source === 'database' ? 3 : 1);
+      expect(psql).toHaveBeenCalledTimes(1);
       // Resource startup: one attempt plus its retry. Database startup fails
       // before the resource read is awaited, so only the initial call happens.
       expect(request).toHaveBeenCalledTimes(source === 'resource' ? 2 : 1);

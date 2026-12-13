@@ -46,7 +46,7 @@ describe('platform sampler startup baseline failures', () => {
     psql.mockRejectedValueOnce(
       Object.assign(new Error('boom'), { killed: true, signal: 'SIGKILL' })
     );
-    const started = startLoadPlatformSampler(testEnv, 60);
+    const started = startLoadPlatformSampler(testEnv, 60, { loadStartAtMs: Date.now() + 60_000 });
     await vi.advanceTimersByTimeAsync(5_000);
     const sampler = await started;
     expect(
@@ -55,6 +55,22 @@ describe('platform sampler startup baseline failures', () => {
     // One counter read: a baseline retry must not add a second Metrics API call.
     expect(request).toHaveBeenCalledTimes(1);
     await sampler.stop();
+  });
+
+  it('does not retry a baseline without a barrier, where load starts when it returns', async () => {
+    vi.useFakeTimers();
+    mockImmediateSamples();
+    psql.mockRejectedValueOnce(new Error('boom'));
+    const started = startLoadPlatformSampler(testEnv, 60);
+    const failure = started.then(
+      () => undefined,
+      (error: Error) => error
+    );
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await failure).toBeInstanceOf(Error);
+    expect(
+      psql.mock.calls.filter(([, args]) => args.at(-1)?.includes('pg_stat_statements')).length
+    ).toBe(1);
   });
 
   it('does not retry a baseline that could no longer finish before the barrier', async () => {

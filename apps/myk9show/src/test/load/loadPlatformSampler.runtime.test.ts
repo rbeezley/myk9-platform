@@ -157,18 +157,21 @@ describe('runtime platform evidence', () => {
     async source => {
       vi.useFakeTimers();
       const request = mockImmediateSamples();
-      if (source === 'database') psql.mockRejectedValueOnce(new Error('secret-body'));
+      // The baseline statement snapshot is retried (three attempts), so a startup
+      // failure has to fail every attempt to abort the sampler.
+      if (source === 'database') psql.mockRejectedValue(new Error('secret-body'));
       // The initial resource sample is retried like every other one, so a
       // startup failure has to fail both attempts to abort the sampler.
       else request.mockRejectedValue(new Error('secret-body'));
 
-      await expect(startLoadPlatformSampler(testEnv, 60)).rejects.toThrow(
+      const started = expect(startLoadPlatformSampler(testEnv, 60)).rejects.toThrow(
         source === 'database'
           ? 'Platform database telemetry query failed.'
           : 'Platform resource sample failed: transport'
       );
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(psql).toHaveBeenCalledTimes(1);
+      await started;
+      expect(psql).toHaveBeenCalledTimes(source === 'database' ? 3 : 1);
       // Resource startup: one attempt plus its retry. Database startup fails
       // before the resource read is awaited, so only the initial call happens.
       expect(request).toHaveBeenCalledTimes(source === 'resource' ? 2 : 1);
@@ -176,6 +179,43 @@ describe('runtime platform evidence', () => {
       expect(vi.getTimerCount()).toBe(0);
     }
   );
+
+  it('retries a failed baseline statement snapshot instead of losing the sampler', async () => {
+    vi.useFakeTimers();
+    const request = mockImmediateSamples();
+    psql.mockRejectedValueOnce(
+      Object.assign(new Error('boom'), { killed: true, signal: 'SIGKILL' })
+    );
+    const started = startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const sampler = await started;
+    expect(
+      psql.mock.calls.filter(([, args]) => args.at(-1)?.includes('pg_stat_statements')).length
+    ).toBe(2);
+    expect(request).toHaveBeenCalled();
+    await sampler.stop();
+  });
+
+  it('names the psql exit status and a redacted stderr line, never the raw error', async () => {
+    vi.useFakeTimers();
+    mockImmediateSamples();
+    psql.mockRejectedValue(
+      Object.assign(new Error('Command failed: psql postgresql://postgres:hunter2@db/postgres'), {
+        code: 2,
+        stderr:
+          'psql: error: connection to server at "db" failed: password=hunter2 postgresql://postgres:hunter2@db/postgres\nsecond line',
+      })
+    );
+    const outcome = startLoadPlatformSampler(testEnv, 60).catch((error: Error) => error);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const error = await outcome;
+    expect(error.message).toContain('Platform database telemetry query failed.');
+    expect(error.message).toContain('psql exit status 2');
+    expect(error.message).toContain('connection to server');
+    expect(error.message).not.toContain('hunter2');
+    expect(error.message).not.toContain('Command failed');
+    expect(error.message).not.toContain('second line');
+  });
 
   it.each(['initial connection', 'final connection', 'final statement'])(
     'preserves missing evidence after a failed %s query',

@@ -19,6 +19,16 @@ on:
           # fails the run.
           - '25'
           - '35'
+      compute_tier:
+        description: 'Supabase compute size the project is on now; labels the evidence, changes nothing'
+        required: true
+        default: 'Small'
+        type: choice
+        options:
+          - 'Micro'
+          - 'Small'
+          - 'Medium'
+          - 'Large'
       sessions:
         description: 'Total sessions across the 16 shards; the 358 role mix scales proportionally'
         required: true
@@ -437,7 +447,7 @@ jobs:
           CI: 'true'
           LOAD_TEST_MODE: e2e
           LOAD_TEST_CLOUD_APPROVED: 'true'
-          LOAD_TEST_COMPUTE_TIER: Micro
+          LOAD_TEST_COMPUTE_TIER: ${{ inputs.compute_tier }}
           LOAD_TEST_APPROVED_PROJECT_REFS: sojmvhhwsjxmfistvzbe
           LOAD_TEST_SUPABASE_PROJECT_REF: sojmvhhwsjxmfistvzbe
           LOAD_TEST_START_APP: 'true'
@@ -476,6 +486,7 @@ jobs:
           path: |
             apps/myk9show/test-results/load-shards/shard-${{ matrix.shard }}.json
             apps/myk9show/test-results/load-shards/shard-*-failure.json
+            apps/myk9show/test-results/load-shards/shard-*-page-states.json
           if-no-files-found: warn
           retention-days: 14
 

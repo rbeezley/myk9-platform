@@ -1,0 +1,116 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  FailurePageStateCollector,
+  MAX_PAGE_STATES_PER_SHARD,
+  redactPageText,
+} from './loadFailurePageState';
+
+function fakePage(snapshot: unknown, failure?: Error) {
+  const handlers: Array<(message: { type: () => string; text: () => string }) => void> = [];
+  const page = {
+    on: (_event: string, handler: (typeof handlers)[number]) => handlers.push(handler),
+    evaluate: vi.fn(async () => {
+      if (failure) throw failure;
+      return snapshot;
+    }),
+  };
+  return { page: page as unknown as Page, handlers };
+}
+
+const snapshot = {
+  title: 'Run order',
+  headings: ['Run order'],
+  text: 'Signed in as judge@example.com   Loading classes',
+  dogCards: 0,
+  submitButtons: 0,
+  online: true,
+};
+
+describe('failure page state', () => {
+  it('redacts emails, collapses whitespace and bounds the excerpt', () => {
+    expect(redactPageText('a@b.co   x')).toBe('<email> x');
+    expect(redactPageText('y'.repeat(900))).toHaveLength(400);
+  });
+
+  it('writes what the page showed and its recent console errors', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(3, directory);
+    const { page, handlers } = fakePage(snapshot);
+    collector.watch(page);
+    handlers[0]({ type: () => 'error', text: () => 'Failed to load resource: 504' });
+    handlers[0]({ type: () => 'log', text: () => 'ignored' });
+    await collector.capture(page, 'run-order-read', '/at-show/s/class/c');
+    await collector.flush();
+    const written = JSON.parse(await readFile(join(directory, 'shard-3-page-states.json'), 'utf8'));
+    expect(written).toEqual([
+      {
+        workload: 'run-order-read',
+        route: '/at-show/s/class/c',
+        title: 'Run order',
+        headings: ['Run order'],
+        textExcerpt: 'Signed in as <email> Loading classes',
+        dogCards: 0,
+        submitButtons: 0,
+        online: true,
+        consoleErrors: ['Failed to load resource: 504'],
+      },
+    ]);
+  });
+
+  it('redacts credentials in page text, console errors and the route', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(2, directory);
+    const { page, handlers } = fakePage({ ...snapshot, text: 'Bearer abc.def.ghi expired' });
+    collector.watch(page);
+    handlers[0]({
+      type: () => 'error',
+      text: () => 'GET /rest?apikey=sekret failed, token=hunter2',
+    });
+    await collector.capture(page, 'w', '/s/class?access_token=xyz');
+    await collector.flush();
+    const raw = await readFile(join(directory, 'shard-2-page-states.json'), 'utf8');
+    expect(raw).not.toMatch(/abc\.def|sekret|hunter2|xyz/);
+    expect(raw).toContain('[REDACTED]');
+  });
+
+  it('keeps the cap and a valid file when many sessions fail at the same time', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(4, directory);
+    const { page } = fakePage(snapshot);
+    await Promise.all(
+      Array.from({ length: MAX_PAGE_STATES_PER_SHARD + 6 }, (_value, index) =>
+        collector.capture(page, 'w', `/r${index}`)
+      )
+    );
+    await collector.flush();
+    const written = JSON.parse(await readFile(join(directory, 'shard-4-page-states.json'), 'utf8'));
+    expect(written).toHaveLength(MAX_PAGE_STATES_PER_SHARD);
+  });
+
+  it('does not throw or write anything when nothing failed or the directory is unwritable', async () => {
+    const blocker = join(await mkdtemp(join(tmpdir(), 'page-state-')), 'file');
+    await writeFile(blocker, 'x');
+    const collector = new FailurePageStateCollector(5, join(blocker, 'sub'));
+    await expect(collector.flush()).resolves.toBeUndefined();
+    await collector.capture(fakePage(snapshot).page, 'w', '/r');
+    await expect(collector.flush()).resolves.toBeUndefined();
+  });
+
+  it('never throws when the snapshot fails, and stops after the per-shard cap', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'page-state-'));
+    const collector = new FailurePageStateCollector(1, directory);
+    const broken = fakePage(snapshot, new Error('page closed'));
+    await expect(collector.capture(broken.page, 'w', '/r')).resolves.toBeUndefined();
+    const ok = fakePage(snapshot);
+    for (let index = 0; index < MAX_PAGE_STATES_PER_SHARD + 3; index += 1) {
+      await collector.capture(ok.page, 'w', `/r${index}`);
+    }
+    await collector.flush();
+    const written = JSON.parse(await readFile(join(directory, 'shard-1-page-states.json'), 'utf8'));
+    expect(written).toHaveLength(MAX_PAGE_STATES_PER_SHARD);
+  });
+});

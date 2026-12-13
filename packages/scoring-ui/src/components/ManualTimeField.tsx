@@ -63,7 +63,7 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
         </label>
       )}
       {/* Labelled (multi-area) rows, below sm: line 1 is the label and Max, line 2 the input with Use max time beside it (MYK9-3002); the input keeps at least 11rem so a time like 0:03.28 stays readable (MYK9-2714); on a phone too narrow for both, Use max time wraps to its own line instead of squeezing the input. Only the non-interactive label, Max and the line-break spacer are reordered; the input, Clear and Use max time stay in DOM order, so Tab follows the visual order. */}
-      <div className="min-w-[11rem] flex-1">
+      <div className={label ? 'min-w-[11rem] flex-1' : 'min-w-0 flex-1'}>
         <DurationInput
           kind="search"
           id={inputId}

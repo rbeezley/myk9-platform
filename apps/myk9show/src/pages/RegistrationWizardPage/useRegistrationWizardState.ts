@@ -334,6 +334,7 @@ export function useRegistrationWizardState() {
   // how many same-class handler questions the Classes step still has open.
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
   const [handlerClashPending, setHandlerClashPending] = useState(0);
+  const [cartOpenFailed, setCartOpenFailed] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(PaymentStatus.PENDING);
@@ -670,6 +671,7 @@ export function useRegistrationWizardState() {
     hasSelectedClasses: selectedDogSelections.some(s => s.selectedClasses.length > 0),
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
+    cartOpenFailed,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
@@ -758,6 +760,7 @@ export function useRegistrationWizardState() {
     handlerClashDeferred,
     setHandlerClashDeferred,
     setHandlerClashPending,
+    setCartOpenFailed,
     registrationId,
     setRegistrationId,
     registrationNumber,

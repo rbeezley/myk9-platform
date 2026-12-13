@@ -76,6 +76,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   handlerAssignments,
   onHandlerAssignmentChange,
   handlerClash,
+  onCartOpenFailedChange,
   workflowMode,
   ownerAddressWarnOnly = false,
 }) => {
@@ -435,6 +436,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // wizard-created classes may only be in the replication layer. Local selection state is
   // sufficient — the cart is only needed for exhibitor self-service persistence.
   const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin;
+
+  // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
+  // tell the wizard to point at it; staff get no dead-end footer.
+  const cartOpenFailed = useCartFlow && cartOpen?.kind === 'failed';
+  useEffect(() => {
+    onCartOpenFailedChange?.(cartOpenFailed);
+    return () => onCartOpenFailedChange?.(false);
+  }, [cartOpenFailed, onCartOpenFailedChange]);
 
   // When returning to the form in a new session, the Supabase cart loads with
   // persisted items but classSelections (wizard-level state) starts empty.

@@ -119,6 +119,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handlerClashDeferred,
     setHandlerClashDeferred,
     setHandlerClashPending,
+    setCartOpenFailed,
     handlePaymentMethodChange,
     handlePaymentMethodClear,
     handlePaymentDetailsChange,
@@ -438,6 +439,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 onDeferredChange: setHandlerClashDeferred,
                 onPendingChange: setHandlerClashPending,
               }}
+              onCartOpenFailedChange={setCartOpenFailed}
               onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
               onPaymentMethodClear={handlePaymentMethodClear}
               getPaymentDetails={() => paymentDetailsRef.current}

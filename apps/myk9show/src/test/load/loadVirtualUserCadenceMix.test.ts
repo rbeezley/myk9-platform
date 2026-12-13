@@ -93,18 +93,15 @@ describe('fleet cadence mix', () => {
           index,
           count: DISTRIBUTED_G9_SHARD_COUNT,
         });
-        const mix = new VirtualUserFleet(shardReaders, {
-          supabaseUrl: 'https://fixture.supabase.co',
-          anonKey: 'anon',
-          accessTokenFor: () => 'token',
-          classColumnSelect: 'id,updated_at',
-          onSample: () => {},
-          subscribedPercent: percent,
-        }).cadenceMix;
-        expect(
-          Math.abs(mix.subscribedReaders - (shardReaders.length * percent) / 100)
-        ).toBeLessThan(1);
-        subscribed += mix.subscribedReaders;
+        const first = shardReaders[0]?.sequence ?? 0;
+        const quota = subscribedReaderQuota(
+          shardReaders.length,
+          percent,
+          first % DISTRIBUTED_G9_SHARD_COUNT,
+          DISTRIBUTED_G9_SHARD_COUNT
+        );
+        expect(Math.abs(quota - (shardReaders.length * percent) / 100)).toBeLessThan(1);
+        subscribed += quota;
       }
       expect(Math.abs(subscribed - (plan.virtualUser.length * percent) / 100)).toBeLessThanOrEqual(
         4

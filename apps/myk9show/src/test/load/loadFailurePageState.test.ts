@@ -7,6 +7,7 @@ import {
   FailurePageStateCollector,
   MAX_PAGE_STATES_PER_SHARD,
   redactPageText,
+  summarizeScripts,
 } from './loadFailurePageState';
 
 function fakePage(snapshot: unknown, failure?: Error) {
@@ -36,13 +37,29 @@ const snapshot = {
   online: true,
   rootChildren: 0,
   readyState: 'complete',
-  scripts: { loaded: 3, failed: 1, slowestMs: 4200 },
+  scriptTimings: [
+    { duration: 120.4, status: 200 },
+    { duration: 4200.2, status: 200 },
+    { duration: 300, status: 500 },
+    { duration: 50 },
+  ],
 };
 
 describe('failure page state', () => {
   it('redacts emails, collapses whitespace and bounds the excerpt', () => {
     expect(redactPageText('a@b.co   x')).toBe('<email> x');
     expect(redactPageText('y'.repeat(900))).toHaveLength(400);
+  });
+
+  it('counts a failed script once, as failed, and tolerates a missing status', () => {
+    expect(summarizeScripts([])).toEqual({ loaded: 0, failed: 0, slowestMs: 0 });
+    expect(
+      summarizeScripts([
+        { duration: 10.6 },
+        { duration: 900, status: 404 },
+        { duration: 5, status: 200 },
+      ])
+    ).toEqual({ loaded: 2, failed: 1, slowestMs: 900 });
   });
 
   it('writes what the page showed and its recent console errors', async () => {

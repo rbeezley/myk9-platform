@@ -43,6 +43,21 @@ export interface FailurePageState {
   };
 }
 
+export interface ScriptTiming {
+  readonly duration: number;
+  readonly status?: number;
+}
+
+/** A script that answered 400 or more counts as failed only, never also as loaded. */
+export function summarizeScripts(timings: readonly ScriptTiming[]): FailurePageState['scripts'] {
+  const failed = timings.filter(timing => (timing.status ?? 200) >= 400).length;
+  return {
+    loaded: timings.length - failed,
+    failed,
+    slowestMs: Math.round(Math.max(0, ...timings.map(timing => timing.duration))),
+  };
+}
+
 interface PageSignals {
   consoleErrors: string[];
   pageErrors: string[];
@@ -118,17 +133,14 @@ export class FailurePageStateCollector {
           online: navigator.onLine,
           rootChildren: document.getElementById('root')?.childElementCount ?? -1,
           readyState: document.readyState,
-          scripts: (() => {
-            const entries = performance
-              .getEntriesByType('resource')
-              .filter(entry => (entry as PerformanceResourceTiming).initiatorType === 'script')
-              .map(entry => entry as PerformanceResourceTiming & { responseStatus?: number });
-            return {
-              loaded: entries.length,
-              failed: entries.filter(entry => (entry.responseStatus ?? 200) >= 400).length,
-              slowestMs: Math.round(Math.max(0, ...entries.map(entry => entry.duration))),
-            };
-          })(),
+          scriptTimings: performance
+            .getEntriesByType('resource')
+            .filter(entry => (entry as PerformanceResourceTiming).initiatorType === 'script')
+            .map(entry => ({
+              duration: entry.duration,
+              status: (entry as PerformanceResourceTiming & { responseStatus?: number })
+                .responseStatus,
+            })),
         })),
         new Promise<never>((_resolve, reject) =>
           setTimeout(() => reject(new Error('snapshot timeout')), SNAPSHOT_TIMEOUT_MS)
@@ -151,7 +163,7 @@ export class FailurePageStateCollector {
         badRequests: [...(this.signals.get(page)?.badRequests ?? [])],
         rootChildren: snapshot.rootChildren,
         readyState: snapshot.readyState,
-        scripts: snapshot.scripts,
+        scripts: summarizeScripts(snapshot.scriptTimings),
       });
     } catch {
       // Evidence only.

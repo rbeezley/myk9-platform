@@ -258,9 +258,16 @@ describe('ExhibitorPaymentsPage payment queries', () => {
       ];
       render(<ExhibitorPaymentsPage />, { initialRoute: '/exhibitor/payments?year=2026' });
 
-      expect(screen.getAllByText('-$53.00')).toHaveLength(3);
-      expect(screen.getByText('Gross paid')).toBeInTheDocument();
-      expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
+      // Net is signed (the summary's net figure plus the history row); the
+      // summary's refunded figure reads as a plain amount after "refunded".
+      expect(screen.getAllByText('-$53.00')).toHaveLength(2);
+      expect(
+        screen.getByText(
+          (_, el) =>
+            el?.tagName === 'P' &&
+            el.textContent === '$0.00 paid, $53.00 refunded · 0 payments, 1 refund in 2026'
+        )
+      ).toBeInTheDocument();
     });
   });
 });

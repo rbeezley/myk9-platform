@@ -173,6 +173,37 @@ describe('ExhibitorPaymentsPage on a 390px phone', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('uses phone rows below 800px, where the table would squeeze Description to nothing', () => {
+    useElementWidthMock.mockReturnValue({ ref: { current: null }, width: 700 });
+    render(<ExhibitorPaymentsPage />);
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /payment for spring trial/i })).toBeInTheDocument();
+  });
+
+  it('never clips a refund description, which is what tells two refunds apart', () => {
+    const label = 'Copper - Advanced A Container, Interior, Exterior and Buried';
+    state.data = [
+      {
+        ...payment,
+        netPaidCents: 2300,
+        refunds: [{ entryId: 'e1', amountCents: 3000, date: '2026-06-12T00:00:00Z', label }],
+      },
+    ];
+
+    useElementWidthMock.mockReturnValue({ ref: { current: null }, width: 390 });
+    const { unmount } = render(<ExhibitorPaymentsPage />);
+    const phoneText = screen.getByText(`Refund - ${label}`);
+    expect(phoneText.className).not.toMatch(/line-clamp|truncate/);
+    unmount();
+
+    useElementWidthMock.mockReturnValue({ ref: { current: null }, width: 1024 });
+    render(<ExhibitorPaymentsPage />);
+    const cell = screen.getByText(`Refund - ${label}`);
+    expect(cell.className).not.toMatch(/line-clamp|truncate/);
+    expect(cell).toHaveClass('whitespace-normal');
+  });
+
   it('still renders the full desktop table at a wide container width', () => {
     useElementWidthMock.mockReturnValue({ ref: { current: null }, width: 1024 });
     render(<ExhibitorPaymentsPage />);

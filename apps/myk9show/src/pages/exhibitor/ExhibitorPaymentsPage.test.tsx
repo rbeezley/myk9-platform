@@ -3,6 +3,10 @@ import { render } from '@/test/utils/testUtils';
 import type { MyPayment } from '@/features/payments/useMyPayments';
 import type { EntryBalanceSummary } from '@/features/payments/entryBalanceSummary';
 
+/** The history summary's second line, matched whole across its figure spans. */
+const summaryLine = (text: string) =>
+  screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === text);
+
 const state: {
   data: MyPayment[];
   isLoading: boolean;
@@ -101,8 +105,9 @@ describe('ExhibitorPaymentsPage', () => {
     render(<ExhibitorPaymentsPage />);
     expect(screen.getByText('Spring Trial')).toBeInTheDocument();
     expect(screen.getByText('Online entry fees')).toBeInTheDocument();
-    // $53.00 appears in the gross/net summary plus the table row.
-    expect(screen.getAllByText('$53.00')).toHaveLength(3);
+    // $53.00 appears as the summary's net figure plus the table row. With no
+    // refund, gross equals net, so the paid/refunded figures are not repeated.
+    expect(screen.getAllByText('$53.00')).toHaveLength(2);
     expect(screen.getByText('Paid')).toBeInTheDocument();
     expect(screen.queryByText('pi_abc123')).not.toBeInTheDocument();
     const receipt = screen.getByRole('link', { name: /receipt for spring trial/i });
@@ -138,8 +143,8 @@ describe('ExhibitorPaymentsPage', () => {
     // heading for the whole history section (the failed attempt is still
     // history and still renders in the table), so its presence no longer
     // distinguishes "has paid totals" from "has rows".
-    expect(screen.queryByText('Gross paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Net paid')).not.toBeInTheDocument();
+    expect(screen.queryByText(/refunded ·/)).not.toBeInTheDocument();
   });
 
   it('offers the retry link for a cancelled payment too', () => {
@@ -186,10 +191,10 @@ describe('ExhibitorPaymentsPage', () => {
     render(<ExhibitorPaymentsPage />);
     // Money clarity: a fully refunded legacy order shows the original charge,
     // its signed refund, and a zero net result.
-    expect(screen.getByText('Gross paid')).toBeInTheDocument();
-    expect(screen.getByText('Refunds')).toBeInTheDocument();
     expect(screen.getByText('Net paid')).toBeInTheDocument();
-    expect(screen.getAllByText('$53.00').length).toBeGreaterThan(0);
+    expect(summaryLine('$53.00 paid, $53.00 refunded · 1 payment, 1 refund')).toBeInTheDocument();
+    expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
+    // The history row keeps its signed deduction.
     expect(screen.getAllByText('-$53.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Refunded')).toBeInTheDocument();
   });
@@ -216,7 +221,7 @@ describe('ExhibitorPaymentsPage', () => {
     expect(screen.getByText('$23.00')).toBeInTheDocument();
   });
 
-  it('separates gross paid, refunds, and net paid in the history summary', () => {
+  it('shows net paid, then gross paid and refunds, in the history summary', () => {
     state.data = [
       { ...payment, id: 'paid-order', amountCents: 10000, netPaidCents: 10000 },
       {
@@ -228,12 +233,10 @@ describe('ExhibitorPaymentsPage', () => {
       },
     ];
     render(<ExhibitorPaymentsPage />);
-    expect(screen.getByText('Gross paid')).toBeInTheDocument();
-    expect(screen.getByText('Refunds')).toBeInTheDocument();
     expect(screen.getByText('Net paid')).toBeInTheDocument();
+    expect(summaryLine('$153.00 paid, $53.00 refunded · 2 payments, 1 refund')).toBeInTheDocument();
     expect(screen.getAllByText('-$53.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0);
-    expect(screen.getByText('$153.00')).toBeInTheDocument();
   });
 
   it('labels failed and pending statuses humanely (no raw lowercase tokens)', () => {
@@ -275,7 +278,7 @@ describe('ExhibitorPaymentsPage', () => {
     state.data = [{ ...payment, status: 'refunded', netPaidCents: 0 }];
     render(<ExhibitorPaymentsPage />);
     expect(screen.queryByText('Payment history')).toBeInTheDocument();
-    expect(screen.getByText('1 payment, 1 refund')).toBeInTheDocument();
+    expect(summaryLine('$53.00 paid, $53.00 refunded · 1 payment, 1 refund')).toBeInTheDocument();
     expect(screen.getByText('Refunded')).toBeInTheDocument();
   });
 
@@ -443,9 +446,10 @@ describe('ExhibitorPaymentsPage', () => {
     it('does not render a negative zero when there are no refunds', () => {
       state.data = [{ ...payment, amountCents: 10000, netPaidCents: 10000 }];
       render(<ExhibitorPaymentsPage />);
-      expect(screen.getByText('Refunds')).toBeInTheDocument();
+      // No refund, so no refunded figure at all, and never a "-$0.00".
+      expect(screen.queryByText(/refunded/)).not.toBeInTheDocument();
       expect(screen.queryByText('-$0.00')).not.toBeInTheDocument();
-      expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
+      expect(summaryLine('1 payment')).toBeInTheDocument();
     });
   });
 

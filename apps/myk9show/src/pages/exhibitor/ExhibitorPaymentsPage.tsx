@@ -29,10 +29,8 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Receipt as ReceiptIcon, CreditCard } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -49,18 +47,14 @@ import { useElementWidth } from '@/hooks/useElementWidth';
 import { useMyPaymentYears, useMyPayments } from '@/features/payments/useMyPayments';
 import { useViewerId } from '@/hooks/useViewerId';
 import { useMyEntryBalanceSummary } from '@/features/payments/useMyEntryBalanceSummary';
-import { buildFinishPaymentHref } from '@/features/payments/finishPaymentHref';
-import { buildEntryReceiptHref } from '@/features/payments/entryReceiptHref';
 import {
   buildPaymentDisplayRows,
   formatPaymentCents,
   formatPaymentDate,
-  isRefundedPaymentStatus,
-  isRetryablePaymentStatus,
-  isSettlingPaymentStatus,
   paymentStatusLabel,
   type PaymentDisplayRow,
 } from '@/features/payments/moneyPresentation';
+import { PaymentActionContent, PaymentStatusBadge } from './PaymentHistoryCells';
 import {
   ALL_PAYMENT_YEARS,
   canFilterPaymentYears,
@@ -71,112 +65,6 @@ import {
   type PaymentYearSelection,
 } from '@/features/payments/paymentYearFilter';
 import { PaymentsSummary } from './PaymentsSummaryCard';
-
-/**
- * Status chips drawn from the design system's chip pairs rather than the
- * generic Badge variants. `variant="secondary"` was invisible in dark mode:
- * `--secondary` and `--card` are both #1e1c19 and the variant sets
- * `border-transparent`, so the Refunded chip rendered as bare text on the
- * card and the status column lost its color vocabulary exactly where an
- * exhibitor needs to tell "money came back" from "money still moving".
- */
-const REFUNDED_CHIP =
-  'border-transparent bg-[color:var(--chip-stone-bg)] text-[color:var(--chip-stone-fg)] hover:bg-[color:var(--chip-stone-bg)]';
-const SETTLING_CHIP =
-  'border-transparent bg-[color:var(--chip-amber-bg)] text-[color:var(--chip-amber-fg)] hover:bg-[color:var(--chip-amber-bg)]';
-
-function statusBadge(status: string) {
-  const s = status.toLowerCase();
-  if (s === 'succeeded' || s === 'paid')
-    return <Badge variant="default">{paymentStatusLabel(status)}</Badge>;
-  if (isRefundedPaymentStatus(s))
-    return <Badge className={REFUNDED_CHIP}>{paymentStatusLabel(status)}</Badge>;
-  if (s === 'failed' || s === 'cancelled' || s === 'canceled')
-    return <Badge variant="destructive">{paymentStatusLabel(status)}</Badge>;
-  if (isSettlingPaymentStatus(s))
-    return <Badge className={SETTLING_CHIP}>{paymentStatusLabel(status)}</Badge>;
-  return <Badge variant="outline">{paymentStatusLabel(status)}</Badge>;
-}
-
-/**
- * The row's action affordance — retry link, receipt link, or a dash. Shared
- * between the desktop table cell and the mobile card summary so the two
- * layouts never drift on what a row can do.
- */
-function PaymentActionContent({ row }: { row: PaymentDisplayRow }) {
-  if (isRetryablePaymentStatus(row.status) && row.showId && row.entryIds.length > 0) {
-    // Failed/cancelled: deep-link straight to the cart-recovery flow,
-    // scoped to this order's show + entries, so the exhibitor can retry the
-    // exact payment rather than rebuilding it from scratch under My Shows.
-    return (
-      <Link
-        to={buildFinishPaymentHref(row.showId, row.entryIds)}
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline focus-visible:underline"
-      >
-        <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Finish payment
-      </Link>
-    );
-  }
-
-  // Checked before the receipt branch: an in-flight order usually DOES have
-  // linked entries, so testing for entries first would offer a receipt for
-  // money that has not settled and produced one yet.
-  if (isSettlingPaymentStatus(row.status)) {
-    // Money that has left the exhibitor's account but has not settled has no
-    // receipt to show and nothing to retry — say what is happening rather
-    // than falling through to "No receipt available", which reads as a dead
-    // end on an order that is still moving.
-    return (
-      <span className="inline-flex min-h-11 items-center text-sm text-muted-foreground">
-        Processing, check back shortly
-      </span>
-    );
-  }
-
-  if (row.entryIds.length > 0 && !isRefundedPaymentStatus(row.status)) {
-    // Settled orders: My Shows receives the source order id plus its entry
-    // rows, then fetches that order independently of this list's year bounds.
-    // The label is a bare "Receipt" again because it is finally honest: the
-    // link no longer dumps the exhibitor into every entry they have ever made
-    // to hunt for the right one. The accessible name still names the show, so
-    // the column's links stay distinguishable when tabbing through them.
-    return (
-      <Link
-        to={buildEntryReceiptHref(row.showId, row.entryIds, row.orderId)}
-        aria-label={`Receipt for ${row.showName ?? 'this payment'} in My Shows`}
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline focus-visible:underline"
-      >
-        <ReceiptIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Receipt
-      </Link>
-    );
-  }
-
-  // No retry and no receipt (refunded, or an order with no linked entries) —
-  // say so explicitly rather than a bare dash, which an assistive-tech user
-  // hovering "Receipt: -" can't distinguish from a truncated reference
-  // number. Match the link's min height so rows stay vertically even.
-  return (
-    <span className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
-      {isRefundedPaymentStatus(row.status) ? (
-        'No receipt (refunded)'
-      ) : row.entryIds.length === 0 ? (
-        <>
-          <span>Historical receipt unavailable</span>
-          <a
-            href={`mailto:support@myk9show.com?subject=Payment%20receipt%20help%20(${encodeURIComponent(row.orderId)})`}
-            className="text-primary hover:underline focus-visible:underline"
-          >
-            Contact support
-          </a>
-        </>
-      ) : (
-        'No receipt available'
-      )}
-    </span>
-  );
-}
 
 function PaymentRow({ row }: { row: PaymentDisplayRow }) {
   const showName = row.showName ?? 'Historical payment';
@@ -190,13 +78,16 @@ function PaymentRow({ row }: { row: PaymentDisplayRow }) {
       >
         {showName}
       </TableCell>
-      <TableCell className="max-w-[16rem] truncate" title={row.description}>
-        {row.description}
-      </TableCell>
+      {/* Wraps, never truncates: a refund's description is the only place
+          that names the dog and class it was for, and a title tooltip never
+          fires on touch. */}
+      <TableCell className="whitespace-normal break-words">{row.description}</TableCell>
       <TableCell className="text-right tabular-nums whitespace-nowrap">
         {formatPaymentCents(row.amountCents, row.currency)}
       </TableCell>
-      <TableCell>{statusBadge(row.status)}</TableCell>
+      <TableCell>
+        <PaymentStatusBadge status={row.status} />
+      </TableCell>
       <TableCell>
         <PaymentActionContent row={row} />
       </TableCell>
@@ -205,64 +96,60 @@ function PaymentRow({ row }: { row: PaymentDisplayRow }) {
 }
 
 /**
- * Phone-width disclosure for a single payment. The desktop table hides
+ * Phone-width row for a single payment. The desktop table hides
  * amount/status/receipt past the viewport edge on a 390px phone (MYK9-71
- * elderly/novice audit finding) — this stacks the same three facts as
- * labeled rows instead, so nothing that already renders in `PaymentRow` is
- * duplicated, only reshaped.
+ * elderly/novice audit finding), so the same facts are reshaped here, not
+ * duplicated.
+ *
+ * Compact on purpose (MYK9-2992): show and amount share the first line, with
+ * the amount right-aligned so a column of amounts scans like a statement;
+ * date, description and status share the second; the receipt action sits
+ * below with its 44px target. The previous labeled card spent a tall block on
+ * each payment and pushed the first receipt off a 375 x 812 screen. The
+ * Amount / Status / Receipt labels are still there for assistive tech as
+ * screen-reader-only dt elements, so each value keeps its name.
  */
 function PaymentCard({ row }: { row: PaymentDisplayRow }) {
   const showName = row.showName ?? 'Historical payment';
   const dateLabel = formatPaymentDate(row.date);
+  const amountLabel = formatPaymentCents(row.amountCents, row.currency);
   // The divider is a full-strength border, not border/60: at 60% it measured
-  // 1.20:1 in light and 1.11:1 in dark. Full strength reaches 1.36:1 and
-  // 1.20:1 — better, still a hairline, so the real grouping work is done by
-  // the py-5 rhythm and the role="group" name rather than by the rule.
-  //
-  // No zebra tint here on purpose: --muted and --card are both #1e1c19 in
-  // dark, so an odd:bg-muted stripe composites to the card color exactly
-  // (1.00:1) and is dead in one theme while contributing 1.03:1 in the other.
-  // A striping token has to differ from --card in BOTH themes to be worth the
-  // class.
+  // 1.20:1 in light and 1.11:1 in dark. No zebra tint: --muted and --card are
+  // both #1e1c19 in dark, so a stripe would be dead in one theme.
   return (
     <div
       role="group"
       aria-label={`Payment for ${showName} on ${dateLabel}`}
-      className="space-y-2 border-b border-border px-4 py-5 last:border-b-0"
+      className="border-b border-border px-4 pt-3 pb-1 last:border-b-0"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {/* line-clamp, not truncate: the full name was reachable only through
-              the title attribute, which never fires on touch. */}
-          <p className="line-clamp-2 font-medium">{showName}</p>
-          <p className="line-clamp-2 text-sm text-muted-foreground">{row.description}</p>
-        </div>
-        <p className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">{dateLabel}</p>
-      </div>
-      <dl className="flex items-center justify-between gap-3">
-        <div>
-          <dt className="text-xs text-muted-foreground">Amount</dt>
+        {/* line-clamp, not truncate: the full name was reachable only through
+            the title attribute, which never fires on touch. */}
+        <p className="line-clamp-2 min-w-0 text-base font-medium">{showName}</p>
+        <dl className="shrink-0 text-right">
+          <dt className="sr-only">Amount</dt>
           <dd
-            className="text-lg font-semibold tabular-nums"
-            aria-label={`Amount: ${formatPaymentCents(row.amountCents, row.currency)}`}
+            className="whitespace-nowrap text-base font-semibold tabular-nums"
+            aria-label={`Amount: ${amountLabel}`}
           >
-            {formatPaymentCents(row.amountCents, row.currency)}
+            {amountLabel}
           </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Status</dt>
+        </dl>
+      </div>
+      <div className="mt-0.5 flex items-start justify-between gap-3 text-sm text-muted-foreground">
+        <p className="whitespace-nowrap tabular-nums">{dateLabel}</p>
+        <dl className="shrink-0">
+          <dt className="sr-only">Status</dt>
           <dd aria-label={`Status: ${paymentStatusLabel(row.status)}`}>
-            {statusBadge(row.status)}
+            <PaymentStatusBadge status={row.status} />
           </dd>
-        </div>
-      </dl>
-      {/* A second description list, kept separate from Amount/Status because
-          those two sit side by side and this spans the full width. It was
-          previously a span plus a div carrying aria-labelledby, which ARIA
-          drops on a generic role, so the label/value pairing never reached
-          assistive tech; dt/dd makes it real. */}
+        </dl>
+      </div>
+      {/* Full width and unclamped: a refund row's description names the dog
+          and class, and two refunds for the same show differ only here. */}
+      <p className="mt-0.5 break-words text-sm text-muted-foreground">{row.description}</p>
       <dl>
-        <dt className="text-xs text-muted-foreground">Receipt</dt>
+        <dt className="sr-only">Receipt</dt>
         <dd>
           <PaymentActionContent row={row} />
         </dd>
@@ -271,10 +158,11 @@ function PaymentCard({ row }: { row: PaymentDisplayRow }) {
   );
 }
 
-/** Below this measured container width the desktop table's Description and
- * Date columns no longer fit alongside Amount/Status/Receipt, so those three
- * facts are reshaped into stacked cards instead. */
-const MOBILE_BREAKPOINT = 640;
+/** Below this measured container width the desktop table's Description
+ * column no longer has room beside Date/Show/Amount/Status/Receipt (at 640px
+ * it was left about 3px), so the rows are reshaped into stacked phone rows
+ * instead. At 800px the fixed columns leave Description about 150px. */
+const MOBILE_BREAKPOINT = 800;
 
 /**
  * Payment history, container-width aware. Desktop keeps the existing table;
@@ -301,7 +189,7 @@ function PaymentsHistoryList({ rows }: { rows: PaymentDisplayRow[] }) {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-28">Date</TableHead>
+                <TableHead className="w-32">Date</TableHead>
                 <TableHead className="w-[22%]">Show</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead className="w-28 text-right">Amount</TableHead>
@@ -408,12 +296,10 @@ export default function ExhibitorPaymentsPage() {
   );
 
   return (
-    <div className="container mx-auto px-6 py-8 max-w-4xl space-y-6">
+    <div className="container mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">My Payments</h1>
-        <p className="text-muted-foreground">
-          Current balances and online entry payments. Receipts live with each entry under My Shows.
-        </p>
+        <p className="text-muted-foreground">What you owe and what you&apos;ve paid online.</p>
       </div>
 
       <AmountDueSection
@@ -469,12 +355,12 @@ export default function ExhibitorPaymentsPage() {
         // inside the totals card, which left the table card below it with no
         // heading at all — the whole page exposed a single h1 to a screen
         // reader's heading rotor.
-        <section aria-labelledby="payment-history-heading" className="space-y-6">
+        <section aria-labelledby="payment-history-heading" className="space-y-3">
           {/* The filter sits with the heading it scopes, below the Amount due
               card, so it reads as covering the history and not the balances
               above it. */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="payment-history-heading" className="text-sm font-medium text-muted-foreground">
+            <h2 id="payment-history-heading" className="text-base font-semibold">
               Payment history
             </h2>
             {canFilterByYear ? (
@@ -483,6 +369,7 @@ export default function ExhibitorPaymentsPage() {
                 activeId={selectedYear}
                 onSelect={year => setSelectedYear(year)}
                 label="Filter payment history by year"
+                compact
               />
             ) : null}
           </div>

@@ -1,11 +1,17 @@
 import { useMemo } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { formatPaymentCents, type PaymentDisplayRow } from '@/features/payments/moneyPresentation';
 import { summarizePaymentLedgerTotals } from '@/features/payments/paymentsSummary';
 
 /**
- * At-a-glance net total from the same visible rows in the table, so refunds
+ * At-a-glance net total from the same visible rows in the history, so refunds
  * cannot disappear from the header math.
+ *
+ * Deliberately quiet (MYK9-2992). This used to be a bordered card of three
+ * large figures, the net one in the brand accent, and on a phone it stacked
+ * into three big rows that read like a second "Amount due" and pushed the first
+ * receipt off the screen. Settled history is reference material, so the totals
+ * are now two short lines of body text: the net figure first, then the paid and
+ * refunded figures behind it. Every figure the card showed is still here.
  */
 export function PaymentsSummary({
   rows,
@@ -18,53 +24,40 @@ export function PaymentsSummary({
   const totals = useMemo(() => summarizePaymentLedgerTotals(rows), [rows]);
   if (totals.length === 0) return null;
 
-  // Only pair the cards up when there is genuinely more than one currency.
-  // An unconditional two-column grid left the single-currency case (the normal
-  // case) occupying half the container with an empty half beside it, which
-  // reads as a broken layout rather than deliberate whitespace.
   return (
-    <div className={totals.length > 1 ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'grid gap-4'}>
-      {totals.map(t => (
-        <Card key={t.currency} className="border-primary/40">
-          <CardContent className="py-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Gross paid</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {formatPaymentCents(t.grossPaidCents, t.currency)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Refunds</p>
-                <p className="text-xl font-semibold tabular-nums text-muted-foreground">
-                  {/* Only negate an actual refund: Intl formats -0 as "-$0.00",
-                      so every exhibitor with no refunds was shown a negative
-                      zero on a money surface. */}
-                  {formatPaymentCents(t.refundCents > 0 ? -t.refundCents : 0, t.currency)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Net paid</p>
-                <p className="text-xl font-semibold tabular-nums text-primary">
-                  {formatPaymentCents(t.netPaidCents, t.currency)}
-                </p>
-              </div>
-            </div>
-            {/* The scope rides on the count sentence rather than a separate
-                caption because the card is one unit: "Gross paid $500" above
-                "12 payments in 2025" is scoped, whereas an unlabelled total
-                under a year filter is a money claim about a period the
-                exhibitor never named. */}
-            <p className="mt-3 text-sm text-muted-foreground">
-              {t.paymentCount} {t.paymentCount === 1 ? 'payment' : 'payments'}
-              {t.refundCount > 0
-                ? `, ${t.refundCount} ${t.refundCount === 1 ? 'refund' : 'refunds'}`
-                : ''}
-              {yearLabel ? ` in ${yearLabel}` : ''}
+    <div className="space-y-2">
+      {totals.map(t => {
+        // The scope rides on the count sentence: an unlabelled total under a
+        // year filter is a money claim about a period the exhibitor never named.
+        const counts = `${t.paymentCount} ${t.paymentCount === 1 ? 'payment' : 'payments'}${
+          t.refundCount > 0
+            ? `, ${t.refundCount} ${t.refundCount === 1 ? 'refund' : 'refunds'}`
+            : ''
+        }${yearLabel ? ` in ${yearLabel}` : ''}`;
+        return (
+          <div key={t.currency} className="text-sm leading-6 text-muted-foreground tabular-nums">
+            <dl className="flex gap-1">
+              <dt>Net paid</dt>
+              <dd className="font-semibold text-foreground">
+                {formatPaymentCents(t.netPaidCents, t.currency)}
+              </dd>
+            </dl>
+            {/* Paid and refunded figures appear only when a refund makes them
+                differ from the net. With no refunds, gross equals net, and a
+                "-$0.00 refunded" line (Intl formats -0 that way) would be noise
+                on a money surface. */}
+            <p>
+              {t.refundCents > 0 ? (
+                <>
+                  {formatPaymentCents(t.grossPaidCents, t.currency)} paid,{' '}
+                  {formatPaymentCents(t.refundCents, t.currency)} refunded{' · '}
+                </>
+              ) : null}
+              {counts}
             </p>
-          </CardContent>
-        </Card>
-      ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

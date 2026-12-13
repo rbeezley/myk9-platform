@@ -24,6 +24,7 @@ import {
   resolveStaffCredentials,
 } from './loadStaffCredentials';
 import { startLoadGeneratorSampler, type LoadGeneratorSampler } from './loadGeneratorSampler';
+import { FailurePageStateCollector } from './loadFailurePageState';
 import { LoadMetrics, type LoadMetricSamples } from './loadMetrics';
 import {
   readPendingMutationCount,
@@ -110,6 +111,7 @@ export async function runBrowserLoad(
   await assertApplicationTarget(browser, target);
   await assertCanonicalFixture();
   const metrics = new LoadMetrics();
+  const failurePages = new FailurePageStateCollector(options.shard?.index ?? 0);
   const allAssignments = buildSessionAssignments(scenario, options.smoke === true);
   const assignments = options.shard
     ? selectShardAssignments(allAssignments, options.shard)
@@ -204,6 +206,7 @@ export async function runBrowserLoad(
         });
         contexts.push(context);
         const page = await context.newPage();
+        failurePages.watch(page);
         await metrics.attach(page);
         return { assignment, context, page };
       }
@@ -277,6 +280,7 @@ export async function runBrowserLoad(
         } catch (error) {
           if (options.smoke) throw error;
           lifecycle.markFailed(assignment);
+          await failurePages.capture(page, assignment.kind, pageRoute(page));
           metrics.recordWorkflowFailure({
             workload: assignment.kind,
             route: pageRoute(page),

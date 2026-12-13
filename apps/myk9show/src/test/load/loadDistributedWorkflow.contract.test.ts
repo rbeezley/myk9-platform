@@ -295,6 +295,12 @@ describe('manual distributed load workflow', () => {
     expect(pkg.scripts['test:load:unit']).toBe('vitest run src/test/load');
   });
 
+  it('labels the evidence with the compute size chosen at dispatch, not a hardcoded tier', () => {
+    expect(workflow).toContain('LOAD_TEST_COMPUTE_TIER: ${{ inputs.compute_tier }}');
+    expect(workflow).not.toContain('LOAD_TEST_COMPUTE_TIER: Micro');
+    expect(workflow).toMatch(/compute_tier:[\s\S]*?type: choice[\s\S]*?- 'Medium'/);
+  });
+
   it('uploads JSON shard diagnostics and excludes trace archives for security', () => {
     const uploadStart = workflow.indexOf('      - name: Upload shard observation');
     const uploadEnd = workflow.indexOf('\n  aggregate:', uploadStart);
@@ -303,7 +309,7 @@ describe('manual distributed load workflow', () => {
     expect(uploadEnd).toBeGreaterThan(uploadStart);
     const upload = workflow.slice(uploadStart, uploadEnd);
     expect(upload).toMatch(
-      /path: \|\s+apps\/myk9show\/test-results\/load-shards\/shard-\$\{\{ matrix\.shard \}\}\.json\s+apps\/myk9show\/test-results\/load-shards\/shard-\*-failure\.json\s+if-no-files-found: warn/
+      /path: \|\s+apps\/myk9show\/test-results\/load-shards\/shard-\$\{\{ matrix\.shard \}\}\.json\s+apps\/myk9show\/test-results\/load-shards\/shard-\*-failure\.json\s+apps\/myk9show\/test-results\/load-shards\/shard-\*-page-states\.json\s+if-no-files-found: warn/
     );
     expect(upload).toContain('JSON-only by design');
     expect(upload).not.toContain('.zip');

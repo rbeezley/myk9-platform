@@ -5,7 +5,12 @@ import {
   type VirtualUserRequestSample,
   type VirtualUserSyncResult,
 } from './loadVirtualUser';
-import { isSubscribedReader, type VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
+import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
+import {
+  isSubscribedReader,
+  subscribedReaderQuota,
+  type VirtualUserCadenceMix,
+} from './loadVirtualUserCadenceMix';
 
 /**
  * Constructs and drives the API-level readers for a shard.
@@ -107,11 +112,14 @@ export class VirtualUserFleet {
     assignments: readonly LoadSessionAssignment[],
     assignment: LoadSessionAssignment
   ): boolean {
-    return isSubscribedReader(
-      assignments.indexOf(assignment),
+    const shardIndex = (assignments[0]?.sequence ?? 0) % DISTRIBUTED_G9_SHARD_COUNT;
+    const quota = subscribedReaderQuota(
+      assignments.length,
       this.options.subscribedPercent ?? 0,
-      assignments[0]?.sequence ?? 0
+      shardIndex,
+      DISTRIBUTED_G9_SHARD_COUNT
     );
+    return isSubscribedReader(assignments.indexOf(assignment), assignments.length, quota);
   }
 
   get size(): number {

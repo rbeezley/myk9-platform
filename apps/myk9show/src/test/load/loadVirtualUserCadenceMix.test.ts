@@ -7,6 +7,7 @@ import {
   DEFAULT_SUBSCRIBED_PERCENT,
   describeCadenceMix,
   isSubscribedReader,
+  subscribedReaderQuota,
   subscribedPercentFromEnv,
 } from './loadVirtualUserCadenceMix';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
@@ -40,22 +41,19 @@ describe('subscribedPercentFromEnv', () => {
 });
 
 describe('isSubscribedReader', () => {
-  const share = (percent: number, readers: number) =>
-    Array.from({ length: readers }, (_, sequence) => isSubscribedReader(sequence, percent)).filter(
-      Boolean
-    ).length;
+  const connected = (readers: number, quota: number) =>
+    Array.from({ length: readers }, (_, position) =>
+      isSubscribedReader(position, readers, quota)
+    ).filter(Boolean).length;
 
-  it('puts nobody on the connected cadence at 0 and everybody at 100', () => {
-    expect(share(0, 358)).toBe(0);
-    expect(share(100, 358)).toBe(358);
+  it('marks exactly the quota, including none and all', () => {
+    expect(connected(15, 0)).toBe(0);
+    expect(connected(15, 15)).toBe(15);
+    for (const quota of [1, 7, 12]) expect(connected(15, quota)).toBe(quota);
   });
 
-  it('splits evenly to within one reader at any prefix', () => {
-    for (const percent of [10, 33, 50, 80]) {
-      for (const readers of [1, 7, 100, 248, 358]) {
-        expect(Math.abs(share(percent, readers) - (readers * percent) / 100)).toBeLessThan(1);
-      }
-    }
+  it('has no readers to mark on an empty shard', () => {
+    expect(isSubscribedReader(0, 0, 0)).toBe(false);
   });
 });
 
@@ -81,15 +79,15 @@ describe('fleet cadence mix', () => {
     expect(Math.abs(mix.subscribedReaders - fleet(80).size * 0.8)).toBeLessThan(1);
   });
 
-  it('holds the configured share on every shard of the 16-shard topology', () => {
+  it('holds the configured share per shard AND across the fleet at every percentage', () => {
     // Shards take sequence % 16, so a spread keyed on the global sequence would put
-    // every connected reader on the odd shards at 50%.
+    // every connected reader on the odd shards at 50%, and a per-shard rounding
+    // that all went the same way turned 98% of 248 into 248 (Codex, MYK9-3027).
     const plan = planGeneration(buildSessionAssignments(G9_NORMAL_SCENARIO), {
       browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT,
     });
-    for (const percent of [50, 80]) {
+    for (let percent = 0; percent <= 100; percent += 1) {
       let subscribed = 0;
-      let total = 0;
       for (let index = 0; index < DISTRIBUTED_G9_SHARD_COUNT; index += 1) {
         const shardReaders = selectShardAssignments(plan.virtualUser, {
           index,
@@ -107,12 +105,16 @@ describe('fleet cadence mix', () => {
           Math.abs(mix.subscribedReaders - (shardReaders.length * percent) / 100)
         ).toBeLessThan(1);
         subscribed += mix.subscribedReaders;
-        total += shardReaders.length;
       }
-      expect(Math.abs(subscribed - (total * percent) / 100)).toBeLessThan(
-        DISTRIBUTED_G9_SHARD_COUNT / 2
+      expect(Math.abs(subscribed - (plan.virtualUser.length * percent) / 100)).toBeLessThanOrEqual(
+        3
       );
     }
+  });
+
+  it('never exceeds the readers a shard has', () => {
+    expect(subscribedReaderQuota(3, 100, 15, 16)).toBe(3);
+    expect(subscribedReaderQuota(0, 50, 0, 16)).toBe(0);
   });
 
   it('keeps the all-60 s worst case available', () => {

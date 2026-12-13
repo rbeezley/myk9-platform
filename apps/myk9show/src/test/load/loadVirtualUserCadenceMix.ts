@@ -47,17 +47,35 @@ export function subscribedPercentFromEnv(env: NodeJS.ProcessEnv): number {
 }
 
 /**
- * Whether the reader at this position is on the connected cadence. Evenly spread
- * over the positions (not random), so the same configuration always assigns the
- * same readers. Callers pass the reader's index WITHIN its shard, never the global
- * sequence: shards take `sequence % shardCount`, so a global spread at 50% would put
- * every connected reader on the odd shards and every 60 s reader on the even ones,
- * loading half the runners and distorting generator health. `offset` (the shard's
- * first sequence) staggers where each shard's rounding falls.
+ * How many of one shard's readers run on the connected cadence.
+ *
+ * Shards take `sequence % shardCount`, so the split must hold the share inside
+ * every shard (a spread keyed on the global sequence at 50% would put every
+ * connected reader on the odd shards and load half the runners) AND across the
+ * fleet (rounding each shard the same way drifts by up to one reader per shard:
+ * 98% of 248 readers became 248). The shard's own rounding is dithered by its
+ * index: `(index + 0.5) / shardCount` is evenly spaced over [0, 1), so the
+ * per-shard rounding errors cancel and the fleet total lands within a reader or
+ * two of the exact share, at every percentage.
  */
-export function isSubscribedReader(index: number, percent: number, offset = 0): boolean {
-  const position = index + offset;
-  return Math.floor(((position + 1) * percent) / 100) > Math.floor((position * percent) / 100);
+export function subscribedReaderQuota(
+  readers: number,
+  percent: number,
+  shardIndex: number,
+  shardCount: number
+): number {
+  const dither = (shardIndex + 0.5) / shardCount;
+  return Math.min(readers, Math.floor((readers * percent) / 100 + dither));
+}
+
+/**
+ * Whether the reader at `position` (its index within its shard) is one of the
+ * shard's `quota` connected readers, spread evenly. Deterministic: the same
+ * configuration always assigns the same readers.
+ */
+export function isSubscribedReader(position: number, readers: number, quota: number): boolean {
+  if (readers === 0) return false;
+  return Math.floor(((position + 1) * quota) / readers) > Math.floor((position * quota) / readers);
 }
 
 export function describeCadenceMix(mix: VirtualUserCadenceMix | undefined): string {

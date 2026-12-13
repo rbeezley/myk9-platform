@@ -414,7 +414,7 @@ SELECT
     ELSE 'Buried'
   END,
   NULL,
-  30.00, 'upcoming', 180, 2, 2, false, 'single', true, c, 1
+  30.00, 'upcoming', 180, 2, 1, false, 'single', true, c, 1
 FROM generate_series(1, 3) AS load_shows(s)
 CROSS JOIN generate_series(1, 4) AS load_classes(c);
 

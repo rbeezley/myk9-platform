@@ -16,7 +16,8 @@ const CHICAGO_TIME = new Intl.DateTimeFormat('en-US', {
 });
 
 function clock(iso: string): string {
-  return CHICAGO_TIME.format(new Date(iso));
+  const when = new Date(iso);
+  return CHICAGO_TIME.format(when);
 }
 
 export function ActiveUsersCard() {

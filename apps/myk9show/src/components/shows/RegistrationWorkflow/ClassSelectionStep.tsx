@@ -115,6 +115,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     closeRegistrationEditor,
     saveRegistrationForm,
   } = useInlineDogRegistration(refetch);
+  // MYK9-3009: the registry of the trial that opened the panel (it is shared across trials).
+  const [registrationRegistryId, setRegistrationRegistryId] = useState<string | null>(null);
   // MYK9-1010: the dog whose owner's missing address parts staff are filling.
   const [addressTarget, setAddressTarget] = useState<OwnerAddressFillTarget | null>(null);
   const isOwnAddress = (workflowMode ?? 'exhibitor') === 'exhibitor';
@@ -710,7 +712,10 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                 onToggle={classId =>
                                   handleClassToggle(dogId, trial.id, classId, group.fee)
                                 }
-                                onAddRegistration={() => openRegistrationEditor(dogId)}
+                                onAddRegistration={() => {
+                                  setRegistrationRegistryId(trialRegistryId);
+                                  openRegistrationEditor(dogId);
+                                }}
                                 registrationHelp={
                                   <NoRegistrationNumberHelp showId={showId} opensInNewTab />
                                 }
@@ -755,6 +760,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           onClose={closeRegistrationEditor}
           onSave={saveRegistrationForm}
           announceSaved={false}
+          defaultRegistryId={registrationRegistryId}
           className="md:max-w-2xl lg:max-w-3xl"
           dogName={dogs.find(dog => dog.id === registrationDogId)?.callName}
         />

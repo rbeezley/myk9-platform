@@ -281,6 +281,18 @@ describe('class enrichment cache (MYK9-1360)', () => {
       expect(calledFor(resolvers.judges, 1)).toEqual(['c2']);
     });
 
+    it('keeps deduplicating a repeated assignment whose show is unknown', async () => {
+      const unknown = { ...a1, showId: null };
+      await resolve(rows);
+      invalidateClassEnrichmentForAssignments([unknown]);
+      await resolve(rows);
+      expect(resolvers.judges).toHaveBeenCalledTimes(2);
+
+      invalidateClassEnrichmentForAssignments([unknown]);
+      await resolve(rows);
+      expect(resolvers.judges).toHaveBeenCalledTimes(2);
+    });
+
     it('drops every show when a row names none, and nothing when there are no rows', async () => {
       await resolve(rows);
       invalidateClassEnrichmentForAssignments([]);

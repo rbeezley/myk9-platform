@@ -220,8 +220,13 @@ export function invalidateClassEnrichmentForAssignments(
   });
   if (changed.length === 0) return;
   const showIds = changed.map(row => row.showId);
-  if (showIds.some(showId => !showId)) invalidateClassEnrichment();
-  else new Set(showIds).forEach(showId => invalidateClassEnrichment(showId as string));
+  if (showIds.some(showId => !showId)) {
+    // A row with no show drops every show, but keeps the assignments already seen: clearing
+    // them would make the next overlap repeat look new and drop everything every poll.
+    const seen = new Map(seenAssignments);
+    invalidateClassEnrichment();
+    seen.forEach((updatedAt, id) => seenAssignments.set(id, updatedAt));
+  } else new Set(showIds).forEach(showId => invalidateClassEnrichment(showId as string));
 }
 
 /** Class fields whose change alters an enrichment input; a status or score edit is not one. */

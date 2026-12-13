@@ -48,22 +48,24 @@ describe('createConcurrencyLimiter', () => {
   });
 
   it('does not let a new caller jump the queue between a release and the waiter resuming', async () => {
-    const limiter = createConcurrencyLimiter(2);
-    let inFlight = 0;
-    let peak = 0;
-    const task = async () => {
-      inFlight++;
-      peak = Math.max(peak, inFlight);
-      await Promise.resolve();
-      inFlight--;
-    };
-    const first = limiter.run(task);
-    const second = limiter.run(task);
-    const queued = limiter.run(task);
-    void first.then(() => limiter.run(task));
-    await Promise.all([first, second, queued]);
-    await new Promise(resolve => setTimeout(resolve, 5));
-    expect(peak).toBeLessThanOrEqual(2);
+    const limiter = createConcurrencyLimiter(1);
+    const order: string[] = [];
+    let c: Promise<void> | undefined;
+    const a = limiter.run(async () => {
+      order.push('a');
+      // The newcomer arrives in the microtask right after a's task returns, i.e. while a's slot
+      // is being released and before the queued b has resumed.
+      queueMicrotask(() =>
+        queueMicrotask(() => (c = limiter.run(async () => void order.push('c'))))
+      );
+    });
+    const b = limiter.run(async () => {
+      order.push('b');
+      await new Promise(resolve => setTimeout(resolve, 5));
+    });
+    await Promise.all([a, b]);
+    await c;
+    expect(order).toEqual(['a', 'b', 'c']);
   });
 
   it('keeps advancing after a task throws', async () => {

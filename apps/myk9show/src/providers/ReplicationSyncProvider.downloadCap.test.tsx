@@ -108,8 +108,6 @@ vi.mock('@/services/replication/ReplicatedPaperworkPrintsTable', () => ({
   replicatedPaperworkPrintsTable: mocks.makeTable('paperwork_prints'),
 }));
 
-import { ReplicationSyncProvider } from './ReplicationSyncProvider';
-
 import { ReplicationSyncProvider, MAX_PARALLEL_TABLE_DOWNLOADS } from './ReplicationSyncProvider';
 
 const ENTRY_VERSION_KEY = 'myk9:entry-result-replica-version';

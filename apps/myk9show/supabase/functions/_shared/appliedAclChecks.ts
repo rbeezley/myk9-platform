@@ -17,6 +17,8 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   announcement_reads: 'SELECT',
   announcements: 'SELECT',
   armbands: 'SELECT,INSERT,UPDATE,DELETE',
+  // MYK9-3023: active-user telemetry, reached only through SECURITY DEFINER functions.
+  app_presence: '',
   askq_unanswered_questions: '',
   // SELECT only, deliberately: the webcal URL is the credential, so every write
   // goes through the SECURITY DEFINER RPCs (20260816130000). Widening this to
@@ -99,6 +101,8 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   platform_waitlist: 'SELECT,INSERT',
   premium_generation_attempts: '',
   premium_generations: 'SELECT,INSERT',
+  presence_samples: '',
+  presence_show_samples: '',
   push_notification_queue: 'SELECT,INSERT,UPDATE,DELETE',
   push_subscriptions: 'SELECT,INSERT,UPDATE,DELETE',
   query_speed_snapshots: 'SELECT',

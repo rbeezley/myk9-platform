@@ -68,6 +68,14 @@ alter table public.presence_samples force row level security;
 alter table public.presence_show_samples enable row level security;
 alter table public.presence_show_samples force row level security;
 
+-- Explicit deny-all: nobody but the SECURITY DEFINER functions and service_role touches these tables.
+create policy app_presence_deny_all on public.app_presence
+  for all to anon, authenticated using (false) with check (false);
+create policy presence_samples_deny_all on public.presence_samples
+  for all to anon, authenticated using (false) with check (false);
+create policy presence_show_samples_deny_all on public.presence_show_samples
+  for all to anon, authenticated using (false) with check (false);
+
 revoke all on public.app_presence from public, anon, authenticated;
 revoke all on public.presence_samples from public, anon, authenticated;
 revoke all on public.presence_show_samples from public, anon, authenticated;

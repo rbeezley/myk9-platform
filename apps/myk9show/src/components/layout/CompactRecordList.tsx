@@ -81,6 +81,7 @@ export function CompactRecordList<T>({
         {items.map(item => {
           const id = getId(item);
           const { title, subtitle, leading, titleAdornment } = renderRow(item);
+          const emptyIfBlank = subtitle || '—';
           return (
             <li key={id}>
               <Link
@@ -105,9 +106,7 @@ export function CompactRecordList<T>({
                         <span className="truncate text-base font-semibold">{title}</span>
                         {titleAdornment}
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {subtitle || '—'}
-                      </span>
+                      <span className="truncate text-xs text-muted-foreground">{emptyIfBlank}</span>
                     </span>
                     <ChevronRight
                       className="h-5 w-5 shrink-0 text-muted-foreground"
@@ -117,9 +116,7 @@ export function CompactRecordList<T>({
                 ) : (
                   <>
                     <span className="truncate text-sm font-medium">{title}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {subtitle || '—'}
-                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{emptyIfBlank}</span>
                   </>
                 )}
               </Link>

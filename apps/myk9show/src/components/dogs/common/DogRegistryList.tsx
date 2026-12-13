@@ -62,13 +62,13 @@ export const DogRegistryList: React.FC<DogRegistryListProps> = ({ registry }) =>
           <dt className="text-sm font-semibold uppercase text-muted-foreground">{row.org}</dt>
           <dd className="m-0 flex min-w-0 items-center justify-end gap-1">
             <span className="relative z-10 min-w-0 select-all font-mono text-sm text-foreground [overflow-wrap:anywhere]">
-              {row.number ?? '—'}
+              {row.number ?? 'Not set'}
             </span>
             {row.number && <CopyNumberButton org={row.org} number={row.number} />}
           </dd>
           {registry.breedVaries && (
             <dd className="col-start-2 m-0 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {row.breed ?? '—'}
+              {row.breed ?? 'Not set'}
             </dd>
           )}
         </div>

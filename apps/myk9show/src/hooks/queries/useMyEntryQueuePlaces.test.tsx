@@ -30,6 +30,8 @@ vi.mock('@/services/replication', () => ({
     },
   },
 }));
+const channel = vi.hoisted(() => ({ live: false }));
+vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => channel.live }));
 let online = true;
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online }));
 
@@ -213,7 +215,7 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
     );
     return renderHook(
       () => {
-        return useMyEntryQueuePlaces(['e1']);
+        return useMyEntryQueuePlaces(['e1'], 'show-1');
       },
       { wrapper }
     );
@@ -227,10 +229,47 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
       error: null,
     });
     online = true;
+    channel.live = false;
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // MYK9-3020: no timer while the show's live channel is connected.
+  it('makes no timed call while the live channel is connected, but still re-counts on a replica change', async () => {
+    channel.live = true;
+    mount();
+    await settle();
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS * 5);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    replica.listeners.forEach(listener => listener());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REPLICA_COALESCE_MS + 100);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes the 60 second re-count when the channel drops', async () => {
+    channel.live = true;
+    const view = mount();
+    await settle();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS * 2);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    channel.live = false;
+    view.rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS + 100);
+    });
+    expect(rpc.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('re-counts every 60 seconds, not every 30', async () => {

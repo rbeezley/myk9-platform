@@ -18,6 +18,7 @@ const online = vi.hoisted(() => ({ current: true }));
 
 // The ringside menu has its own tests; these render the screen on its own.
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
+vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
 
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { rpc } }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: { id: 'u1' } }) }));

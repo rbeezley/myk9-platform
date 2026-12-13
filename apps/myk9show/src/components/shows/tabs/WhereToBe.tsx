@@ -35,7 +35,8 @@ export function WhereToBe({ entries, showId }: WhereToBeProps) {
   const scheduleEntries = entries.filter(entry => isRunnableScheduleStatus(entry.entryStatus));
   // Only dogs the row already calls waiting can take a server-counted place.
   const places = useMyEntryQueuePlaces(
-    scheduleEntries.filter(entry => isAwaitingServerPlace(entry.queue)).map(e => e.entryId)
+    scheduleEntries.filter(entry => isAwaitingServerPlace(entry.queue)).map(e => e.entryId),
+    showId
   );
   const { data: trials } = useShowTrials(showId);
   if (scheduleEntries.length === 0) return null;

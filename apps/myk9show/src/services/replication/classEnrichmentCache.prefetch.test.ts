@@ -36,7 +36,9 @@ vi.mock('./resolveClassJudgeNames', () => ({
 }));
 
 import {
+  clearClassTrialPrefetch,
   invalidateClassEnrichment,
+  noteTrialHadNoClasses,
   prefetchClassTrials,
   resolveClassEnrichment,
 } from './classEnrichmentCache';
@@ -54,6 +56,7 @@ describe('class trials prefetch (MYK9-2907)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     invalidateClassEnrichment();
+    clearClassTrialPrefetch();
     mockFrom.mockImplementation(() => {
       const query = {
         select: () => query,
@@ -95,13 +98,25 @@ describe('class trials prefetch (MYK9-2907)', () => {
     expect(trialsCalls()).toHaveLength(0);
   });
 
-  it('adds no request for a trial with no classes on later polls', async () => {
-    prefetchClassTrials('trial-1');
-    await vi.waitFor(() => expect(trialsCalls()).toHaveLength(1));
-    await Promise.resolve();
-    prefetchClassTrials('trial-1');
+  it('adds no request for a trial that just returned no classes', async () => {
     prefetchClassTrials('trial-1');
     expect(trialsCalls()).toHaveLength(1);
+    noteTrialHadNoClasses('trial-1');
+    // A forced pass invalidates before it prefetches, as every poll of an empty trial does.
+    for (let poll = 0; poll < 3; poll += 1) {
+      invalidateClassEnrichment();
+      prefetchClassTrials('trial-1');
+    }
+    expect(trialsCalls()).toHaveLength(1);
+  });
+
+  it('keeps one trial prefetch when a sibling trial pass invalidates meanwhile', async () => {
+    prefetchClassTrials('trial-1');
+    invalidateClassEnrichment();
+    prefetchClassTrials('trial-2');
+    await resolveClassEnrichment(ROWS, deps);
+    expect(trialsCalls()).toHaveLength(2);
+    expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL]);
   });
 
   it('adds no request once the show of the trial is known', async () => {
@@ -121,10 +136,14 @@ describe('class trials prefetch (MYK9-2907)', () => {
     expect(resolvers.visibility).toHaveBeenCalledWith(ROWS, [TRIAL]);
   });
 
-  it('does not reuse a prefetch after an invalidation', async () => {
+  it('lets a retry prefetch again after a failed read', async () => {
+    mockFrom.mockImplementationOnce(() => {
+      throw new Error('network down');
+    });
     prefetchClassTrials('trial-1');
-    invalidateClassEnrichment();
-    await resolveClassEnrichment(ROWS, deps);
+    expect(trialsCalls()).toHaveLength(1);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    prefetchClassTrials('trial-1');
     expect(trialsCalls()).toHaveLength(2);
   });
 });

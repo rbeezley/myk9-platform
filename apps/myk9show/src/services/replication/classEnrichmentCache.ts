@@ -80,6 +80,9 @@ let generation = 0;
  * that started it (or one a moment later).
  */
 const PREFETCH_TTL_MS = 30 * 1000;
+/** How long a trial that returned no classes is left out of the prefetch. */
+const EMPTY_TRIAL_SKIP_MS = CLASS_ENRICHMENT_TTL_MS;
+const emptyTrialUntil = new Map<string, number>();
 const prefetched = new Map<string, { at: number; promise: Promise<ClassTrialRow[] | undefined> }>();
 
 const entryKey = (userId: string, showId: string): string => `${userId}:${showId}`;
@@ -101,7 +104,6 @@ export function invalidateClassEnrichment(showId?: string): void {
   generation += 1;
   if (showId === undefined) {
     entries.clear();
-    prefetched.clear();
     showByTrial.clear();
     return;
   }
@@ -112,9 +114,13 @@ export function invalidateClassEnrichment(showId?: string): void {
 
 /**
  * Start the `trials` read for a trial-scoped class sync before its class rows arrive. A no-op
- * when the show of this trial is already known (a warm device needs no read) or a recent read is
- * in flight, so a trial with no classes, which never moves the watermark, adds no request on
- * later polls. An aborted or failed read is simply not used: enrichment reads for itself.
+ * when the show of this trial is already known (a warm device needs no read), a recent read is
+ * in flight, or the trial answered with no classes a moment ago (`noteTrialHadNoClasses`), so
+ * polling an empty trial adds almost no requests. The prefetch is deliberately not dropped by
+ * `invalidateClassEnrichment`: a forced pass invalidates, and a sibling trial's pass must not
+ * evict this trial's read in flight. It holds trial rows (show, registry) only, keyed by
+ * account, and expires on its own. An aborted or failed read is not used: enrichment reads for
+ * itself.
  */
 export function prefetchClassTrials(trialId: string, signal?: AbortSignal): void {
   if (!trialId || showByTrial.has(trialId) || signal?.aborted) return;
@@ -123,15 +129,28 @@ export function prefetchClassTrials(trialId: string, signal?: AbortSignal): void
   const at = nowMs();
   const existing = prefetched.get(key);
   if (existing && at - existing.at < PREFETCH_TTL_MS) return;
-  const startedGeneration = generation;
+  if ((emptyTrialUntil.get(key) ?? 0) > at) return;
   const promise = readTrialsByIds([trialId], signal);
   prefetched.set(key, { at, promise });
-  // Remember the trial's show once it answers, so a trial with no classes is not asked again.
+  // A failed or aborted read must not block a retry within the expiry.
   void promise.then(trials => {
-    if (trials && generation === startedGeneration) {
-      for (const trial of trials) showByTrial.set(trial.id, trial.show_id);
-    }
+    if (!trials && prefetched.get(key)?.promise === promise) prefetched.delete(key);
   });
+}
+
+/** Forget every prefetched trials read and empty-trial mark (tests; sign-out). */
+export function clearClassTrialPrefetch(): void {
+  prefetched.clear();
+  emptyTrialUntil.clear();
+}
+
+/** A pass over this trial returned no class rows: skip its prefetch for a while. */
+export function noteTrialHadNoClasses(trialId: string): void {
+  if (!trialId) return;
+  emptyTrialUntil.set(
+    entryKey(readPersistedAuthUserId() ?? 'anon', trialId),
+    nowMs() + EMPTY_TRIAL_SKIP_MS
+  );
 }
 
 /** The prefetched `trials` rows for these class rows, or undefined when any is missing or failed. */

@@ -74,7 +74,11 @@ test.describe('registration dog step shows the first dog above the footer', () =
       const stepLine = await page.getByText('Step 1 of 4', { exact: true }).boundingBox();
       const draft = await page.getByTestId('draft-indicator').boundingBox();
       const headerBox = await page.getByTestId('registration-wizard-header').boundingBox();
-      const lastStep = await page.getByTestId('wizard-step-segment-0').boundingBox();
+      const lastStep = await page
+        .getByTestId('wizard-step-list')
+        .locator('button')
+        .last()
+        .boundingBox();
       expect(stepLine).not.toBeNull();
       expect(draft).not.toBeNull();
       expect(headerBox).not.toBeNull();
@@ -87,7 +91,7 @@ test.describe('registration dog step shows the first dog above the footer', () =
       );
       expect(
         lastStep!.y + lastStep!.height,
-        'step segment stays inside the pinned header'
+        'step buttons stay inside the pinned header'
       ).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
       await shell.evaluate(el => el.scrollTo({ top: 0 }));
 

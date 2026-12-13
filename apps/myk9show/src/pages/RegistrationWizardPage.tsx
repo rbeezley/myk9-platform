@@ -293,14 +293,14 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 stepper (MYK9-2990): the old title block, "Step N of T" line, progress bar and
                 numbered rail took ~370px of a phone before any dog showed. */}
             <div className="mt-1 sm:mt-3">
-              <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
-                <span className="shrink-0">{sidebarTitle}</span>
+              <div className="flex min-w-0 items-baseline gap-2">
+                <h1 className="shrink-0 text-base font-semibold text-foreground">{sidebarTitle}</h1>
                 {currentShow && (
-                  <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">
+                  <p className="min-w-0 truncate text-sm font-normal text-muted-foreground">
                     {currentShow.name}
-                  </span>
+                  </p>
                 )}
-              </h1>
+              </div>
               {workflowSubtitle && (
                 <p className="text-sm text-muted-foreground">{workflowSubtitle}</p>
               )}

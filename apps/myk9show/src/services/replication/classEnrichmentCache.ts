@@ -104,7 +104,6 @@ export function invalidateClassEnrichment(showId?: string): void {
   generation += 1;
   if (showId === undefined) {
     entries.clear();
-    assignmentSeenAt.clear();
     showByTrial.clear();
     return;
   }
@@ -192,32 +191,6 @@ export function invalidateClassEnrichmentForShows(
   if (showIds.length === 0) return;
   if (showIds.some(showId => !showId)) invalidateClassEnrichment();
   else new Set(showIds).forEach(showId => invalidateClassEnrichment(showId as string));
-}
-
-/**
- * The `updated_at` of each judge assignment this device last invalidated for. The incremental
- * overlap re-returns the newest assignment on every pass, and dropping the show's cache for a
- * row already seen made every pass re-ask the follow-up reads (MYK9-3028). Cleared by a full
- * invalidation, so the first pass after one invalidates once more, which is harmless.
- */
-const assignmentSeenAt = new Map<string, string>();
-
-/**
- * A judge-assignment delta reached this device: drop the cache of the shows whose assignment is
- * new or changed since the last delta. A row this device already invalidated for, as the overlap
- * re-returns, changes nothing the cache holds.
- */
-export function invalidateClassEnrichmentForChangedAssignments(
-  rows: ReadonlyArray<{ id: string; updated_at?: string | null; showId: string | null | undefined }>
-): void {
-  const changed: Array<string | null | undefined> = [];
-  for (const row of rows) {
-    const stamp = row.updated_at ?? '';
-    if (stamp && assignmentSeenAt.get(row.id) === stamp) continue;
-    assignmentSeenAt.set(row.id, stamp);
-    changed.push(row.showId);
-  }
-  invalidateClassEnrichmentForShows(changed);
 }
 
 /** Class fields whose change alters an enrichment input; a status or score edit is not one. */

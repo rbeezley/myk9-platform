@@ -46,8 +46,6 @@ export class EnrichmentCache {
   /** A trial never changes show, so a known trial needs no `trials` read. */
   private readonly showByTrial = new Map<string, string | null>();
   private readonly entries = new Map<string, ShowEntry>();
-  /** `assignmentSeenAt`: the `updated_at` each judge assignment was last invalidated for. */
-  private readonly assignmentSeenAt = new Map<string, string>();
   /** Bumped by every invalidation, so a read that started before one never writes back. */
   private generation = 0;
 
@@ -57,34 +55,22 @@ export class EnrichmentCache {
   }
 
   /**
-   * `invalidateClassEnrichmentForChangedAssignments`: a judge-assignment delta drops the shows
-   * whose assignment is new or changed; the overlap's re-returned row drops nothing. A row with
-   * no show drops everything.
+   * `invalidateClassEnrichmentForShows` (MYK9-1360): every judge assignment a delta returns drops
+   * its show, a row with no show drops everything. The overlap re-returns the newest assignment
+   * on every pass, so a show with an assignment is re-enriched every pass; the reader must pay
+   * that cost too until the application stops (MYK9-3028).
    */
   noteAssignments(
     rows: ReadonlyArray<{
-      id?: string | number;
-      updated_at?: string | null;
       show_id?: string | null;
       classes?: { trials?: { show_id?: string | null } | null } | null;
     }>
   ): void {
-    const shows: Array<string | null | undefined> = [];
-    for (const row of rows) {
-      const stamp = row.updated_at ?? '';
-      const id = String(row.id);
-      if (stamp && this.assignmentSeenAt.get(id) === stamp) continue;
-      this.assignmentSeenAt.set(id, stamp);
-      shows.push(row.show_id ?? row.classes?.trials?.show_id);
-    }
-    if (shows.length === 0) return;
+    if (rows.length === 0) return;
     this.generation += 1;
-    if (shows.some(showId => !showId)) {
-      this.entries.clear();
-      this.assignmentSeenAt.clear();
-    } else {
-      for (const showId of shows) this.entries.delete(showId as string);
-    }
+    const shows = rows.map(row => row.show_id ?? row.classes?.trials?.show_id);
+    if (shows.some(showId => !showId)) this.entries.clear();
+    else for (const showId of shows) this.entries.delete(showId as string);
   }
 
   /** True when any trial of these rows has no known show yet. */

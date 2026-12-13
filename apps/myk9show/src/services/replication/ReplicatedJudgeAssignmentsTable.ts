@@ -23,7 +23,7 @@ import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import {
   invalidateClassEnrichment,
-  invalidateClassEnrichmentForChangedAssignments,
+  invalidateClassEnrichmentForShows,
 } from './classEnrichmentCache';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 
@@ -215,12 +215,8 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
             cursorId = String(last.id);
           }
           // MYK9-1360: a remote judge change must reach the class judge names before the TTL.
-          invalidateClassEnrichmentForChangedAssignments(
-            rows.map(row => ({
-              id: String(row.id),
-              updated_at: row.updated_at,
-              showId: row.show_id ?? row.classes?.trials?.show_id,
-            }))
+          invalidateClassEnrichmentForShows(
+            rows.map(row => row.show_id ?? row.classes?.trials?.show_id)
           );
           return rows;
         },

@@ -206,10 +206,13 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
 
   /**
    * The reads of the measured pass on each side. `edit` changes the server between the passes;
-   * the judge assignment is answered on both, as the overlap re-returns the newest one.
+   * `assignments` answers one judge assignment on every read, as the overlap re-returns the newest.
    */
-  async function secondPass(edit: (options: MutableOptions) => void, measured = 1) {
-    const base = { classOnEveryRead: true, assignmentOnEveryRead: true };
+  async function secondPass(
+    edit: (options: MutableOptions) => void,
+    { measured = 1, assignments = false } = {}
+  ) {
+    const base = { classOnEveryRead: true, assignmentOnEveryRead: assignments };
     const options: MutableOptions = { ...base };
     const appServer = createFakePostgrest(options);
     wire.fetch = appServer.fetch;
@@ -249,7 +252,7 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
     return { app, reader };
   }
 
-  it('makes no follow-up read for a class it already holds unchanged, assignment overlap included', async () => {
+  it('makes no follow-up read for a class it already holds unchanged', async () => {
     const { app, reader } = await secondPass(() => undefined);
 
     expect(app.filter(isFollowUp)).toEqual([]);
@@ -266,12 +269,11 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
     expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));
   });
 
-  it('asks again for a show whose judge assignment changed, as the application does', async () => {
-    // Classes and assignments sync at once, so the class lookup may still hit the cache the
-    // assignment delta is dropping; the next pass asks. Two passes are measured.
-    const { app, reader } = await secondPass(options => {
-      options.assignmentUpdatedAt = '2026-10-01T11:30:00.000Z';
-    }, 2);
+  // The application drops a show's cache for every assignment its delta returns, and the overlap
+  // returns the newest on every pass, so a show with an assignment is re-asked every pass. The
+  // reader must pay the same until the application stops (MYK9-3028 follow-up).
+  it('asks again every pass for a show with a judge assignment, as the application does', async () => {
+    const { app, reader } = await secondPass(() => undefined, { assignments: true });
 
     expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
     expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));

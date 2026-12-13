@@ -33,7 +33,7 @@ const PHONES = [
 async function expectInsideWindow(page: Page, target: Locator, label: string) {
   const box = await target.boundingBox();
   expect(box, `${label} is rendered`).not.toBeNull();
-  const width = await page.evaluate(() => window.innerWidth);
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
   expect(box!.x, `${label} starts inside the window`).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width, `${label} ends inside the window`).toBeLessThanOrEqual(width);
 }
@@ -47,9 +47,12 @@ async function openMultiDogFormWithBalance(page: Page): Promise<Locator> {
     await rows.nth(index).locator('button[id^="entry-registration-"]').click();
     const form = page.getByRole('region', { name: /^Entry form for / });
     await expect(form).toBeVisible({ timeout: 20_000 });
+    // The payment actions appear once the show list has synced (they need the show's own
+    // payment settings), so wait for them: an instant check would skip the right form.
     const owes = await form
       .getByRole('button', { name: 'More payment options' })
-      .isVisible()
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .then(() => true)
       .catch(() => false);
     const dogMenus = await form
       .getByRole('button', { name: /^Actions for .*, all entries$/ })
@@ -125,15 +128,11 @@ for (const phone of PHONES) {
     }
     await expectNoHorizontalOverflow(page, `open form after the menus at ${phone.width}px`);
 
-    // Back to the list: the page still fits.
+    // Back to the list: the page still fits (scrollWidth against clientWidth, on html and body).
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(
       page.getByRole('list', { name: 'Entry form work queue' }).getByRole('listitem').first()
     ).toBeVisible();
     await expectNoHorizontalOverflow(page, `list after Back to list at ${phone.width}px`);
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      'scrollWidth stays within innerWidth after Back to list'
-    ).toBe(true);
   });
 }

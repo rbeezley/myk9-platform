@@ -21,11 +21,13 @@ declare
   club uuid := gen_random_uuid();
   trial uuid := gen_random_uuid();
   klass uuid := gen_random_uuid();
-  dogs uuid[] := array(select gen_random_uuid() from generate_series(1, 5));
+  dogs uuid[] := array(select gen_random_uuid() from generate_series(1, 6));
   h1 uuid := gen_random_uuid();
   h2 uuid := gen_random_uuid();
   h3 uuid := gen_random_uuid();
   h4 uuid := gen_random_uuid();
+  h5 uuid := gen_random_uuid();
+  base timestamptz := ((date_trunc('day', now() at time zone 'America/Chicago') - interval '1 day' + interval '12 hours') at time zone 'America/Chicago');
 begin
   insert into auth.users (id) values (u1), (u2), (u3);
 
@@ -37,11 +39,12 @@ begin
   update public.shows set deleted_at = now() where id = deleted_show;
   insert into public.people (id, first_name, last_name, email)
   values (h1, 'MYK9-3023', 'H1', 'myk9-3023-h1@example.test'), (h2, 'MYK9-3023', 'H2', 'myk9-3023-h2@example.test'),
-         (h3, 'MYK9-3023', 'H3', 'myk9-3023-h3@example.test'), (h4, 'MYK9-3023', 'H4', 'myk9-3023-h4@example.test');
+         (h3, 'MYK9-3023', 'H3', 'myk9-3023-h3@example.test'), (h4, 'MYK9-3023', 'H4', 'myk9-3023-h4@example.test'),
+         (h5, 'MYK9-3023', 'H5', 'myk9-3023-h5@example.test');
   insert into public.trials (id, show_id, name, date) values (trial, live_show, 'MYK9-3023 Trial', current_date);
   insert into public.classes (id, trial_id, name, status) values (klass, trial, 'MYK9-3023 Class', 'in_progress');
   -- One dog per entry (a dog can hold one entry per class).
-  for i in 1..5 loop
+  for i in 1..6 loop
     insert into public.dogs (id, call_name, breed, owner_id)
     values (dogs[i], 'MYK9-3023 Dog ' || i, 'Beagle', h1);
     insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
@@ -52,18 +55,21 @@ begin
          (dogs[2], klass, live_show, trial, h1, 'paid', '3023-2', false, false, null),
          (dogs[3], klass, live_show, trial, h2, 'draft', '3023-3', false, false, null),
          (dogs[4], klass, live_show, trial, h3, 'not_accepted', '3023-4', false, false, null),
-         (dogs[5], klass, live_show, trial, h4, 'confirmed', '3023-5', false, false, now());
+         (dogs[5], klass, live_show, trial, h4, 'confirmed', '3023-5', false, false, now()),
+         (dogs[6], klass, live_show, trial, h5, 'confirmed', '3023-6', false, false, null);
+  -- h5's only entry is confirmed but the dog was marked absent through the result.
+  update public.entries set result_status = 'absent' where dog_id = dogs[6];
 
   -- Heartbeat: anon does nothing; a user writes only their own row; repeats stay one row.
   perform set_config('request.jwt.claim.sub', '', true);
   perform public.record_app_heartbeat();
-  if (select count(*) from public.app_presence) <> 0 then
+  if (select count(*) from public.app_presence) is distinct from 0 then
     raise exception 'FAIL: an anonymous heartbeat wrote a row';
   end if;
   perform set_config('request.jwt.claim.sub', u1::text, true);
   perform public.record_app_heartbeat();
   perform public.record_app_heartbeat();
-  if (select count(*) from public.app_presence where user_id = u1) <> 1 then
+  if (select count(*) from public.app_presence where user_id = u1) is distinct from 1 then
     raise exception 'FAIL: repeat heartbeats must stay one row';
   end if;
   raise notice 'PASS: heartbeat is one upserted row per user';
@@ -72,8 +78,8 @@ begin
   insert into public.app_presence (user_id, last_seen_at) values
     (u2, now() - interval '2 minutes'), (u3, now() - interval '10 minutes');
   n := public.sample_app_presence();
-  if n <> 2 then raise exception 'FAIL: expected 2 active users, got %', n; end if;
-  if (select active_users from public.presence_samples order by sampled_at desc limit 1) <> 2 then
+  if n is distinct from 2 then raise exception 'FAIL: expected 2 active users, got %', n; end if;
+  if (select active_users from public.presence_samples order by sampled_at desc limit 1) is distinct from 2 then
     raise exception 'FAIL: sample not stored';
   end if;
   raise notice 'PASS: sampler counts only the last 5 minutes';
@@ -82,7 +88,7 @@ begin
   delete from public.app_presence;
   delete from public.presence_samples;
   insert into public.app_presence (user_id, last_seen_at) values (u3, now() - interval '2 days');
-  if public.sample_app_presence() <> 0 or exists (select 1 from public.presence_samples) then
+  if public.sample_app_presence() is distinct from 0 or exists (select 1 from public.presence_samples) then
     raise exception 'FAIL: zero active users must not store a sample';
   end if;
   if exists (select 1 from public.app_presence) then
@@ -105,7 +111,7 @@ begin
   delete from public.presence_show_samples;
   perform set_config('request.jwt.claim.sub', u1::text, true);
   perform public.record_app_heartbeat(gen_random_uuid());
-  if (select show_id from public.app_presence where user_id = u1) is not null then
+  if (select count(*) from public.app_presence where user_id = u1 and show_id is null) is distinct from 1 then
     raise exception 'FAIL: unknown show id must be stored as NULL';
   end if;
   perform public.record_app_heartbeat(live_show);
@@ -113,12 +119,12 @@ begin
   perform public.record_app_heartbeat(live_show);
   perform set_config('request.jwt.claim.sub', u3::text, true);
   perform public.record_app_heartbeat(deleted_show);
-  if (select show_id from public.app_presence where user_id = u3) is not null then
+  if (select count(*) from public.app_presence where user_id = u3 and show_id is null) is distinct from 1 then
     raise exception 'FAIL: a deleted show id must be stored as NULL';
   end if;
   perform public.sample_app_presence();
-  if (select active_users from public.presence_show_samples where show_id = live_show) <> 2
-     or (select active_users from public.presence_samples) <> 3 then
+  if (select active_users from public.presence_show_samples where show_id = live_show) is distinct from 2
+     or (select active_users from public.presence_samples) is distinct from 3 then
     raise exception 'FAIL: expected 2 in the live show and 3 overall';
   end if;
   raise notice 'PASS: per-show sample counts only devices in a live show';
@@ -128,36 +134,36 @@ begin
   delete from public.presence_samples;
   delete from public.presence_show_samples;
   insert into public.presence_samples values
-    (now() - interval '3 hours', 10), (now() - interval '2 hours', 40),
-    (now() - interval '1 hours', 40), (now() - interval '10 days', 6);
+    (base - interval '3 hours', 10), (base - interval '2 hours', 40),
+    (base - interval '1 hours', 40), (base - interval '9 days', 6);
   -- A deleted show with a huge peak must not appear; two live shows rank by most recent activity.
   insert into public.presence_show_samples values
-    (now() - interval '1 hour', deleted_show, 99),
-    (now() - interval '5 hours', live_show, 7), (now() - interval '2 hours', live_show, 9),
-    (now() - interval '1 hour', other_show, 3);
+    (base - interval '1 hour', deleted_show, 99),
+    (base - interval '5 hours', live_show, 7), (base - interval '2 hours', live_show, 9),
+    (base - interval '30 minutes', other_show, 3);
   delete from public.app_presence;
   summary := public.get_presence_summary(30);
-  if (summary ->> 'active_now')::integer <> 0 then
+  if (summary ->> 'active_now')::integer is distinct from 0 then
     raise exception 'FAIL: nobody beat in the last 5 minutes, got %', summary ->> 'active_now';
   end if;
-  if jsonb_array_length(summary -> 'days') <> 2
-     or (summary -> 'days' -> 0 ->> 'peak_users')::integer <> 40 then
+  if jsonb_array_length(summary -> 'days') is distinct from 2
+     or (summary -> 'days' -> 0 ->> 'peak_users')::integer is distinct from 40 then
     raise exception 'FAIL: daily peaks wrong: %', summary -> 'days';
   end if;
-  if (select count(*) from jsonb_array_elements(summary -> 'shows') x where x ->> 'show_id' = deleted_show::text) <> 0 then
+  if (select count(*) from jsonb_array_elements(summary -> 'shows') x where x ->> 'show_id' = deleted_show::text) is distinct from 0 then
     raise exception 'FAIL: a deleted show must not be reported';
   end if;
-  if jsonb_array_length(summary -> 'shows') <> 2
-     or (summary -> 'shows' -> 0 ->> 'show_id') <> other_show::text then
+  if jsonb_array_length(summary -> 'shows') is distinct from 2
+     or (summary -> 'shows' -> 0 ->> 'show_id') is distinct from other_show::text then
     raise exception 'FAIL: shows must be ordered by most recent activity: %', summary -> 'shows';
   end if;
   if (select (x ->> 'peak_users')::integer from jsonb_array_elements(summary -> 'shows') x
-      where x ->> 'show_id' = live_show::text) <> 9 then
+      where x ->> 'show_id' = live_show::text) is distinct from 9 then
     raise exception 'FAIL: live show peak should be its highest sample (9)';
   end if;
   -- Entered people: h1 (two confirmed entries, one person), h2 draft, h3 not_accepted, h4 soft-deleted.
   if (select (x ->> 'entered_people')::integer from jsonb_array_elements(summary -> 'shows') x
-      where x ->> 'show_id' = live_show::text) <> 1 then
+      where x ->> 'show_id' = live_show::text) is distinct from 1 then
     raise exception 'FAIL: entered_people must count distinct handlers with eligible entries only (expected 1)';
   end if;
   raise notice 'PASS: admin summary: daily peaks, show ranking, deleted show hidden, entered people';

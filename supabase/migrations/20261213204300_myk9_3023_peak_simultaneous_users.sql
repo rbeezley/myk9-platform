@@ -18,7 +18,7 @@
 --   * public.get_presence_summary(p_days): site admins only. Returns "active now", the daily peak
 --     (America/Chicago days) and, per show, the peak online at once next to the number of different people
 --     entered (distinct handlers, not dog entries; only submitted, paid, confirmed or in-progress entries count,
---     not drafts, declined, moved, withdrawn, scratched, absent or waitlisted ones), for the 12 shows with the most
+--     not drafts, declined, moved, withdrawn, scratched, absent or waitlisted ones, by status or by result), for the 12 shows with the most
 --     recent activity (deleted shows left out), so the
 --     page does no arithmetic over raw samples.
 --
@@ -198,7 +198,10 @@ begin
                     and e.deleted_at is null
                     and e.handler_id is not null
                     and e.entry_status in ('submitted', 'paid', 'confirmed', 'checked-in', 'at-gate',
-                                           'in-ring', 'competing', 'completed', 'move-up-requested')) as entered_people
+                                           'in-ring', 'competing', 'completed', 'move-up-requested')
+                    -- A result can end an entry without changing its status (ringside marks a dog absent
+                    -- through result_status only).
+                    and lower(btrim(coalesce(e.result_status, ''))) not in ('absent', 'excused', 'withdrawn', 'scratched')) as entered_people
           from public.shows sh
           cross join lateral (
             select s2.active_users as peak_users, s2.sampled_at as peak_at,

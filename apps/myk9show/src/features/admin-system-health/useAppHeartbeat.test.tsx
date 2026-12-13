@@ -70,6 +70,18 @@ describe('useAppHeartbeat', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('a skipped hidden tick does not delay the beat when the tab comes back', () => {
+    mount();
+    vi.advanceTimersByTime(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    setVisibility('hidden');
+    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    setVisibility('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it('beats at once when a tab that slept comes back, and survives a failed call', () => {
     rpc.mockRejectedValue(new Error('offline'));
     mount();

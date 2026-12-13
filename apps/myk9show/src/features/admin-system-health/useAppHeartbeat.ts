@@ -18,8 +18,9 @@ import { showIdFromPath } from './presenceShow';
 export const HEARTBEAT_INTERVAL_MS = 2 * 60_000;
 export const HEARTBEAT_MAX_START_DELAY_MS = 30_000;
 
-function sendHeartbeat(showId: string | null) {
-  if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
+/** Returns whether a beat was actually attempted (a hidden or offline tab sends nothing). */
+function sendHeartbeat(showId: string | null): boolean {
+  if (document.visibilityState !== 'visible' || navigator.onLine === false) return false;
   void Promise.resolve(supabase.rpc('record_app_heartbeat', showId ? { p_show_id: showId } : {}))
     .then(({ error }) => {
       if (error) logger.debug('App heartbeat failed', 'analytics', { error: error.message });
@@ -27,6 +28,7 @@ function sendHeartbeat(showId: string | null) {
     .catch(() => {
       // Non-critical telemetry: a dropped beat is just a gap.
     });
+  return true;
 }
 
 export function useAppHeartbeat(random: () => number = Math.random): void {
@@ -42,8 +44,9 @@ export function useAppHeartbeat(random: () => number = Math.random): void {
     if (!userId) return;
     let lastSentAt = 0;
     const beat = () => {
-      lastSentAt = Date.now();
-      sendHeartbeat(showIdRef.current);
+      // Only a beat that was really attempted resets the clock, so a hidden tick cannot delay the
+      // beat that fires when the tab comes back.
+      if (sendHeartbeat(showIdRef.current)) lastSentAt = Date.now();
     };
     const first = setTimeout(beat, Math.floor(random() * HEARTBEAT_MAX_START_DELAY_MS));
     const timer = setInterval(beat, HEARTBEAT_INTERVAL_MS);

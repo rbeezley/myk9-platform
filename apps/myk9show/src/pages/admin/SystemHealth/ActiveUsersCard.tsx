@@ -23,7 +23,7 @@ function clock(iso: string): string {
 export function ActiveUsersCard() {
   const { data, isLoading, error, refetch } = usePresenceSummary();
   const days = (data?.days ?? []).slice(0, 7);
-  const shows = (data?.shows ?? []).slice(0, 6);
+  const shows = data?.shows ?? [];
 
   let body;
   if (isLoading) {

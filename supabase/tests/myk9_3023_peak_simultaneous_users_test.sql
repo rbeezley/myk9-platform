@@ -14,9 +14,45 @@ declare
   u3 uuid := gen_random_uuid();
   n integer;
   summary jsonb;
-  show1 uuid;
+  live_show uuid := gen_random_uuid();
+  deleted_show uuid := gen_random_uuid();
+  other_show uuid := gen_random_uuid();
+  i integer;
+  club uuid := gen_random_uuid();
+  trial uuid := gen_random_uuid();
+  klass uuid := gen_random_uuid();
+  dogs uuid[] := array(select gen_random_uuid() from generate_series(1, 5));
+  h1 uuid := gen_random_uuid();
+  h2 uuid := gen_random_uuid();
+  h3 uuid := gen_random_uuid();
+  h4 uuid := gen_random_uuid();
 begin
   insert into auth.users (id) values (u1), (u2), (u3);
+
+  insert into public.clubs (id, name) values (club, 'MYK9-3023 Club');
+  insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
+  values (live_show, 'MYK9-3023 Live Show', 'AKC', current_date, current_date + 1, club, 'published'),
+         (deleted_show, 'MYK9-3023 Deleted Show', 'AKC', current_date, current_date + 1, club, 'published'),
+         (other_show, 'MYK9-3023 Other Show', 'AKC', current_date, current_date + 1, club, 'published');
+  update public.shows set deleted_at = now() where id = deleted_show;
+  insert into public.people (id, first_name, last_name, email)
+  values (h1, 'MYK9-3023', 'H1', 'myk9-3023-h1@example.test'), (h2, 'MYK9-3023', 'H2', 'myk9-3023-h2@example.test'),
+         (h3, 'MYK9-3023', 'H3', 'myk9-3023-h3@example.test'), (h4, 'MYK9-3023', 'H4', 'myk9-3023-h4@example.test');
+  insert into public.trials (id, show_id, name, date) values (trial, live_show, 'MYK9-3023 Trial', current_date);
+  insert into public.classes (id, trial_id, name, status) values (klass, trial, 'MYK9-3023 Class', 'in_progress');
+  -- One dog per entry (a dog can hold one entry per class).
+  for i in 1..5 loop
+    insert into public.dogs (id, call_name, breed, owner_id)
+    values (dogs[i], 'MYK9-3023 Dog ' || i, 'Beagle', h1);
+    insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
+    values (dogs[i], 'AKC (American Kennel Club)', 'SR3023000' || i, true);
+  end loop;
+  insert into public.entries (dog_id, class_id, show_id, trial_id, handler_id, entry_status, armband, is_in_ring, is_scored, deleted_at)
+  values (dogs[1], klass, live_show, trial, h1, 'confirmed', '3023-1', false, false, null),
+         (dogs[2], klass, live_show, trial, h1, 'paid', '3023-2', false, false, null),
+         (dogs[3], klass, live_show, trial, h2, 'draft', '3023-3', false, false, null),
+         (dogs[4], klass, live_show, trial, h3, 'not_accepted', '3023-4', false, false, null),
+         (dogs[5], klass, live_show, trial, h4, 'confirmed', '3023-5', false, false, now());
 
   -- Heartbeat: anon does nothing; a user writes only their own row; repeats stay one row.
   perform set_config('request.jwt.claim.sub', '', true);
@@ -63,8 +99,7 @@ begin
   end if;
   raise notice 'PASS: 90-day retention';
 
-  -- Per show: only devices that named a real show count, an unknown show id is stored as NULL, and the
-  -- entered-people figure counts distinct handlers (not dog entries), ignoring withdrawn/scratched/deleted.
+  -- Per show: only devices that named a real, live show count; an unknown or deleted show is stored as NULL.
   delete from public.app_presence;
   delete from public.presence_samples;
   delete from public.presence_show_samples;
@@ -73,28 +108,62 @@ begin
   if (select show_id from public.app_presence where user_id = u1) is not null then
     raise exception 'FAIL: unknown show id must be stored as NULL';
   end if;
-  select id into show1 from public.shows limit 1;
-  if show1 is null then
-    raise notice 'SKIP: no show in this database; per-show checks not run';
-  else
-    perform public.record_app_heartbeat(show1);
-    perform set_config('request.jwt.claim.sub', u2::text, true);
-    perform public.record_app_heartbeat(show1);
-    perform set_config('request.jwt.claim.sub', u3::text, true);
-    perform public.record_app_heartbeat(null);
-    perform public.sample_app_presence();
-    if (select active_users from public.presence_show_samples where show_id = show1) <> 2
-       or (select active_users from public.presence_samples) <> 3 then
-      raise exception 'FAIL: expected 2 in the show and 3 overall';
-    end if;
-    raise notice 'PASS: per-show sample counts only devices in that show';
+  perform public.record_app_heartbeat(live_show);
+  perform set_config('request.jwt.claim.sub', u2::text, true);
+  perform public.record_app_heartbeat(live_show);
+  perform set_config('request.jwt.claim.sub', u3::text, true);
+  perform public.record_app_heartbeat(deleted_show);
+  if (select show_id from public.app_presence where user_id = u3) is not null then
+    raise exception 'FAIL: a deleted show id must be stored as NULL';
   end if;
+  perform public.sample_app_presence();
+  if (select active_users from public.presence_show_samples where show_id = live_show) <> 2
+     or (select active_users from public.presence_samples) <> 3 then
+    raise exception 'FAIL: expected 2 in the live show and 3 overall';
+  end if;
+  raise notice 'PASS: per-show sample counts only devices in a live show';
 
-  -- Daily peak: highest sample per Chicago day, earliest on a tie.
+  -- Summary as a site admin. The fixture replaces is_site_admin() for this transaction only (rolled back).
+  create or replace function public.is_site_admin() returns boolean language sql as 'select true';
   delete from public.presence_samples;
+  delete from public.presence_show_samples;
   insert into public.presence_samples values
     (now() - interval '3 hours', 10), (now() - interval '2 hours', 40),
     (now() - interval '1 hours', 40), (now() - interval '10 days', 6);
+  -- A deleted show with a huge peak must not appear; two live shows rank by most recent activity.
+  insert into public.presence_show_samples values
+    (now() - interval '1 hour', deleted_show, 99),
+    (now() - interval '5 hours', live_show, 7), (now() - interval '2 hours', live_show, 9),
+    (now() - interval '1 hour', other_show, 3);
+  delete from public.app_presence;
+  summary := public.get_presence_summary(30);
+  if (summary ->> 'active_now')::integer <> 0 then
+    raise exception 'FAIL: nobody beat in the last 5 minutes, got %', summary ->> 'active_now';
+  end if;
+  if jsonb_array_length(summary -> 'days') <> 2
+     or (summary -> 'days' -> 0 ->> 'peak_users')::integer <> 40 then
+    raise exception 'FAIL: daily peaks wrong: %', summary -> 'days';
+  end if;
+  if (select count(*) from jsonb_array_elements(summary -> 'shows') x where x ->> 'show_id' = deleted_show::text) <> 0 then
+    raise exception 'FAIL: a deleted show must not be reported';
+  end if;
+  if jsonb_array_length(summary -> 'shows') <> 2
+     or (summary -> 'shows' -> 0 ->> 'show_id') <> other_show::text then
+    raise exception 'FAIL: shows must be ordered by most recent activity: %', summary -> 'shows';
+  end if;
+  if (select (x ->> 'peak_users')::integer from jsonb_array_elements(summary -> 'shows') x
+      where x ->> 'show_id' = live_show::text) <> 9 then
+    raise exception 'FAIL: live show peak should be its highest sample (9)';
+  end if;
+  -- Entered people: h1 (two confirmed entries, one person), h2 draft, h3 not_accepted, h4 soft-deleted.
+  if (select (x ->> 'entered_people')::integer from jsonb_array_elements(summary -> 'shows') x
+      where x ->> 'show_id' = live_show::text) <> 1 then
+    raise exception 'FAIL: entered_people must count distinct handlers with eligible entries only (expected 1)';
+  end if;
+  raise notice 'PASS: admin summary: daily peaks, show ranking, deleted show hidden, entered people';
+
+  -- A non-admin is refused.
+  create or replace function public.is_site_admin() returns boolean language sql as 'select false';
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', u1::text, true);
   begin

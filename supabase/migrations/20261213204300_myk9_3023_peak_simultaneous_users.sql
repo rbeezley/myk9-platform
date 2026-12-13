@@ -17,7 +17,9 @@
 --   * public.sample_app_presence(): run by pg_cron every 5 minutes; also drops presence rows older than a day.
 --   * public.get_presence_summary(p_days): site admins only. Returns "active now", the daily peak
 --     (America/Chicago days) and, per show, the peak online at once next to the number of different people
---     entered (distinct handlers, not dog entries; withdrawn and scratched entries do not count), so the
+--     entered (distinct handlers, not dog entries; only submitted, paid, confirmed or in-progress entries count,
+--     not drafts, declined, moved, withdrawn, scratched, absent or waitlisted ones), for the 12 shows with the most
+--     recent activity (deleted shows left out), so the
 --     page does no arithmetic over raw samples.
 --
 -- Access: nobody reads or writes the tables directly (no grants to anon or authenticated). The heartbeat
@@ -86,7 +88,7 @@ set search_path = ''
 as $$
   insert into public.app_presence (user_id, last_seen_at, show_id)
   select auth.uid(), now(),
-         (select sh.id from public.shows sh where sh.id = p_show_id)
+         (select sh.id from public.shows sh where sh.id = p_show_id and sh.deleted_at is null)
   where auth.uid() is not null
   on conflict (user_id) do update
     set last_seen_at = excluded.last_seen_at, show_id = excluded.show_id;
@@ -179,26 +181,29 @@ begin
           pg_catalog.jsonb_build_object(
             'show_id', x.show_id, 'name', x.name, 'start_date', x.start_date, 'end_date', x.end_date,
             'peak_users', x.peak_users, 'peak_at', x.peak_at, 'entered_people', x.entered_people)
-          order by x.start_date desc, x.name)
+          order by x.last_active_at desc, x.start_date desc, x.name)
         from (
-          select sh.id as show_id, sh.name, sh.start_date, sh.end_date, pk.peak_users, pk.peak_at,
+          select sh.id as show_id, sh.name, sh.start_date, sh.end_date, pk.peak_users, pk.peak_at, pk.last_active_at,
                  (select count(distinct e.handler_id)
                   from public.entries e
                   where e.show_id = sh.id
                     and e.deleted_at is null
                     and e.handler_id is not null
-                    and coalesce(e.entry_status, '') not in ('withdrawn', 'scratched')) as entered_people
+                    and e.entry_status in ('submitted', 'paid', 'confirmed', 'checked-in', 'at-gate',
+                                           'in-ring', 'competing', 'completed', 'move-up-requested')) as entered_people
           from public.shows sh
           cross join lateral (
-            select s2.active_users as peak_users, s2.sampled_at as peak_at
+            select s2.active_users as peak_users, s2.sampled_at as peak_at,
+                   max(s2.sampled_at) over () as last_active_at
             from public.presence_show_samples s2
             where s2.show_id = sh.id
               and s2.sampled_at >= pg_catalog.now() - pg_catalog.make_interval(days => days_back)
             order by s2.active_users desc, s2.sampled_at
             limit 1
           ) pk
-          order by sh.start_date desc
-          limit 20
+          where sh.deleted_at is null
+          order by pk.last_active_at desc, sh.start_date desc
+          limit 12
         ) x
       ), '[]'::jsonb)
   );

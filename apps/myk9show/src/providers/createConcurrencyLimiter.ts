@@ -13,15 +13,18 @@ export function createConcurrencyLimiter(limit: number): ConcurrencyLimiter {
   let active = 0;
   const waiting: Array<() => void> = [];
 
+  // A finishing task hands its slot straight to the next waiter, so a new caller can never slip
+  // in between the release and the waiter resuming and exceed the cap.
   const release = (): void => {
-    active--;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
   };
 
   return {
     async run<R>(task: () => Promise<R>): Promise<R> {
       if (active >= max) await new Promise<void>(resolve => waiting.push(resolve));
-      active++;
+      else active++;
       try {
         return await task();
       } finally {

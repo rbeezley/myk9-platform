@@ -47,6 +47,25 @@ describe('createConcurrencyLimiter', () => {
     expect(started).toEqual(['a', 'b', 'c']);
   });
 
+  it('does not let a new caller jump the queue between a release and the waiter resuming', async () => {
+    const limiter = createConcurrencyLimiter(2);
+    let inFlight = 0;
+    let peak = 0;
+    const task = async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await Promise.resolve();
+      inFlight--;
+    };
+    const first = limiter.run(task);
+    const second = limiter.run(task);
+    const queued = limiter.run(task);
+    void first.then(() => limiter.run(task));
+    await Promise.all([first, second, queued]);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(peak).toBeLessThanOrEqual(2);
+  });
+
   it('keeps advancing after a task throws', async () => {
     const limiter = createConcurrencyLimiter(1);
     const failing = limiter.run(async () => {

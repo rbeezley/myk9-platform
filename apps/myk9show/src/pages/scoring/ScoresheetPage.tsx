@@ -53,6 +53,10 @@ import { useScoringBreadcrumb } from './useScoringBreadcrumb';
 import { MaxTimeNotSetNotice } from '@/features/at-show/MaxTimeNotSetNotice';
 import { HeldEntryNotice } from '@/features/at-show/HeldEntryNotice';
 import { isHeldEntry } from '@/features/dogs/identity';
+import {
+  isClassEnrichmentReady,
+  RULES_PENDING_MESSAGE,
+} from '@/services/replication/classEnrichmentSettle';
 
 /**
  * Main scoresheet page - routes to correct scoresheet component
@@ -123,6 +127,12 @@ export function ScoresheetPage() {
             );
             return;
           }
+        }
+
+        // MYK9-3000: never score on a class whose rules are still being looked up.
+        if (!isClassEnrichmentReady(cls)) {
+          setError(RULES_PENDING_MESSAGE);
+          return;
         }
 
         // Load trial info for header display and sport type derivation

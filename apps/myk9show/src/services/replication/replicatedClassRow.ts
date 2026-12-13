@@ -150,6 +150,13 @@ export interface ReplicatedClass {
    * resolved for so a stale one is detectable. Never uploaded.
    */
   timeLimitRule?: TimeLimitRule | undefined;
+  /**
+   * MYK9-3000: the class row was saved before its server-derived lookups (judge name, hide
+   * count, visibility, max-time rule) finished. A pending class is drawn, but nothing acts on it:
+   * the scoresheet waits and self check-in stays hidden (`isClassEnrichmentReady`). Absent means
+   * ready. Local-only, never uploaded; cleared by the guarded settle write.
+   */
+  enrichmentPending?: true | undefined;
 
   // Scent Work specific fields (snake_case for Compatibility with older hooks)
   trial_id?: string | undefined;
@@ -397,6 +404,8 @@ export type EnrichedClassRow = ClassRow & {
   _timeLimitRule?: TimeLimitRule | undefined;
   _judge?: JudgeNameParts | null | undefined;
   _judgeResolved?: boolean | undefined;
+  /** MYK9-3000: the row is saved raw and settled after its lookups (see `enrichmentPending`). */
+  _enrichmentPending?: boolean | undefined;
 };
 
 // Not `*`: authenticated has no SELECT on num_hides (20260731160000), so a star

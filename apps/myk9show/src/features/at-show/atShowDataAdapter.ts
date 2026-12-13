@@ -46,6 +46,7 @@ import { ringsideEntryRingState } from './atShowEntryRingState';
 import { resolveMovedDestinationNames } from './atShowMovedDestination';
 import { timeLimitString } from './atShowTimeLimit';
 import { classAreaTimeSeconds } from '@/pages/scoring/classScoringRules';
+import { isClassEnrichmentReady } from '@/services/replication/classEnrichmentSettle';
 import {
   classifyEntries,
   countEntryAccounting,
@@ -367,7 +368,8 @@ export function buildClassInfo(
     // Resolved visibility-cascade values, denormalized onto ReplicatedClass at
     // sync time so they survive offline (Phase 1h). Fall back to enabled/
     // 'standard' when a row hasn't been enriched yet (e.g. pre-migration cache).
-    selfCheckin: cls.selfCheckinEnabled ?? true,
+    // MYK9-3000: a class still being enriched is unknown, not "on": hide it until settled.
+    selfCheckin: isClassEnrichmentReady(cls) ? (cls.selfCheckinEnabled ?? true) : false,
     // Ribbon colours differ by registry (MYK9-1086); read via the helper, never the raw column.
     registry: safeRegistryId(trial),
     classStatus: cls.classStatus ?? 'pending',

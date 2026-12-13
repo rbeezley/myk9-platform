@@ -4,6 +4,7 @@
  * (MYK9-2423 split from ReplicatedClassesTable.ts).
  */
 import {
+  REPLICATION_STORES,
   ReplicatedTable,
   syncReplicatedTable,
   parseUpdatedAtMs,
@@ -35,6 +36,11 @@ import {
 } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
+import {
+  rawPendingClassRow,
+  settlePendingClassRows,
+  splitColdClassRows,
+} from './pendingClassSettle';
 import {
   commitExclusion,
   excludeIds,
@@ -101,6 +107,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         selfCheckinEnabled: remote._selfCheckinEnabled,
         visibilityPreset: remote._visibilityPreset,
         timeLimitRule: remote._timeLimitRule,
+        // MYK9-3000: a settled or warm row carries no marker; only a raw cold row does.
+        enrichmentPending: remote._enrichmentPending ? true : undefined,
       }),
       // The full row, server-owned columns included: an acknowledged write moves the
       // row's merge base forward through it (MYK9-1220).
@@ -203,7 +211,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
    */
   private async enrichClassRows(
     rows: ClassRow[],
-    answered?: Set<string>
+    answered?: Set<string>,
+    complete?: Set<string>
   ): Promise<EnrichedClassRow[]> {
     const boundary = this.hideCountBoundaryGeneration;
     let enrichment: ClassEnrichment;
@@ -220,7 +229,11 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       if (this.hideCountBoundaryActive || boundary !== this.hideCountBoundaryGeneration) {
         enrichment = { ...enrichment, hideCounts: new Map() };
       } else {
-        for (const row of rows) answered?.add(String(row.id));
+        for (const row of rows) {
+          answered?.add(String(row.id));
+          // MYK9-3000: answered AND every lookup answered whole; only then may a pending class settle.
+          if (!enrichment.incomplete) complete?.add(String(row.id));
+        }
       }
     } catch (error) {
       if (!(error instanceof HideCountLookupFailedError)) throw error;
@@ -306,9 +319,39 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     settleHideCountsOwed(candidates.filter(id => !dirtyNow.has(id)));
   }
 
+  /** Settle attempts that ended incomplete, by class id; reset when the class settles. */
+  private readonly settleAttempts = new Map<string, number>();
+
+  /** MYK9-3000: see `splitColdClassRows`. */
+  private splitColdClassRows(rows: ClassRow[]) {
+    return splitColdClassRows(rows, () => this.getAll(), this.getTableName());
+  }
+
+  /** MYK9-3000: settle every class this device holds raw, in scope. Never throws. */
+  private settlePendingClasses(
+    scopeId: string,
+    deferred: ReadonlyMap<string, ClassRow>,
+    answered: Set<string>
+  ): Promise<void> {
+    return settlePendingClassRows({
+      scopeId,
+      deferred,
+      tableName: this.getTableName(),
+      attempts: this.settleAttempts,
+      onSettled: id => answered.add(id),
+      boundaryActive: () => this.hideCountBoundaryActive,
+      getAll: () => this.getAll(),
+      enrich: (rows, complete) => this.enrichClassRows(rows, undefined, complete),
+      transact: run =>
+        this.runTransaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite', store => run(store)),
+      notify: () => this.notifyListeners(),
+    });
+  }
+
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     const answered = new Set<string>();
+    const deferred = new Map<string, ClassRow>();
     const boundaryAtStart = this.hideCountBoundaryGeneration;
     const dirtyAtStart = await this.withUnsentEdits(owedHideCountClassIds(undefined));
     // MYK9-2913: an unscoped pass leaves completed shows' classes out (null: nothing left out).
@@ -366,10 +409,12 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
             ),
         })) as unknown as ClassRow[];
         if (scope.value && forceFullSync && rows.length === 0) noteTrialHadNoClasses(scope.value);
-        return this.enrichClassRows(
-          [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))],
-          answered
-        );
+        const all = [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))];
+        // MYK9-3000: classes new to this device are saved raw now and settled after the engine
+        // writes them, so the list draws after this one round trip.
+        const { cold, ready } = await this.splitColdClassRows(all);
+        for (const row of cold) deferred.set(String(row.id), row);
+        return [...(await this.enrichClassRows(ready, answered)), ...cold.map(rawPendingClassRow)];
       },
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
@@ -395,6 +440,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       }
     );
 
+    // MYK9-3000: settle the classes saved raw first; those it settles count as answered below.
+    // A boundary that lands during it is caught by the check that follows, like any other write.
+    if (result.success) await this.settlePendingClasses(syncScopeId, deferred, answered);
     // MYK9-2923: a boundary that ran between enrichment and the row writes lets the old role's
     // counts land after the scrub, or while it still runs. Scrub again (it also resets the
     // watermarks) and settle nothing. The bare scrub, not `clearCachedHideCounts`: it must not

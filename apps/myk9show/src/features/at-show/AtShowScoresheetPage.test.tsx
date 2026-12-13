@@ -35,6 +35,7 @@ import {
 import { UserRole } from '@/types/auth-types';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
+import { RULES_PENDING_MESSAGE } from '@/services/replication/classEnrichmentSettle';
 import { SavedScoreLine } from './SavedScoreLine';
 import { useSavedScoreStore } from './savedScore';
 
@@ -430,6 +431,36 @@ describe('AtShowScoresheetPage (Phase 1h live scoresheet)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Entries' }));
 
     expect(await screen.findByText('Combined list')).toBeInTheDocument();
+  });
+
+  it('does not open a scoresheet on a class whose rules are still being looked up (MYK9-3000)', async () => {
+    const pending = {
+      id: 'class-1',
+      trialId: 'trial-1',
+      element: 'Container',
+      level: 'Novice',
+      enrichmentPending: true,
+    } as never;
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue(pending);
+
+    renderPage();
+
+    expect(await screen.findByText(RULES_PENDING_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByTestId('live-scoresheet')).not.toBeInTheDocument();
+    // It asked for the class to settle before giving up the load.
+    expect(replicatedClassesTable.sync).toHaveBeenCalledWith('trial-1');
+  });
+
+  it('opens by itself once the class settles (MYK9-3000)', async () => {
+    const base = { id: 'class-1', trialId: 'trial-1', element: 'Container', level: 'Novice' };
+    vi.mocked(replicatedClassesTable.getClassById)
+      .mockResolvedValueOnce({ ...base, enrichmentPending: true } as never)
+      .mockResolvedValueOnce({ ...base, enrichmentPending: true } as never)
+      .mockResolvedValue(base as never);
+
+    renderPage();
+
+    expect(await screen.findByTestId('live-scoresheet')).toBeInTheDocument();
   });
 
   it('retries the same scoped hydration path from the recoverable error', async () => {

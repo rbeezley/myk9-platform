@@ -142,10 +142,12 @@ describe('class sync across a hide-count boundary (MYK9-2923)', () => {
   it('strips again when the boundary lands after enrichment, before the sync finishes', async () => {
     const syncing = table.sync(TRIAL);
     (await nextHideCountCall())({ data: [{ class_id: ID, num_hides: 9 }], error: null });
-    // Enrichment has returned with the old role's count and the first row is about to be written.
-    const original = table.batchSet.bind(table);
+    // Enrichment has returned with the old role's count and the settle write is about to run
+    // (MYK9-3000: a new class is saved raw first, then settled with its lookups).
+    const spied = table as unknown as { runTransaction: (...args: unknown[]) => Promise<unknown> };
+    const original = spied.runTransaction.bind(table);
     let crossed: Promise<void> | undefined;
-    vi.spyOn(table, 'batchSet').mockImplementation(async (...args) => {
+    vi.spyOn(spied, 'runTransaction').mockImplementation(async (...args) => {
       if (!crossed) {
         crossed = table.clearCachedHideCounts();
         await crossed;

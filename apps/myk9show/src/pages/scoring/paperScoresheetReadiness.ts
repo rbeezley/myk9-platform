@@ -1,6 +1,12 @@
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
+import {
+  isClassEnrichmentReady,
+  RULES_PENDING_MESSAGE,
+} from '@/services/replication/classEnrichmentSettle';
+import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
+import { classScoringRules } from './classScoringRules';
 import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 import {
   ShowEntriesNotSyncedError,
@@ -79,4 +85,13 @@ export async function hasClassesReplicaSynced(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * MYK9-3000: the class's scoring rules, or an error the page shows while they are still being
+ * looked up. A class saved before its lookups finished has no trusted time limit.
+ */
+export function readyClassScoringRules(cls: ReplicatedClass): ReturnType<typeof classScoringRules> {
+  if (!isClassEnrichmentReady(cls)) throw new Error(RULES_PENDING_MESSAGE);
+  return classScoringRules(cls);
 }

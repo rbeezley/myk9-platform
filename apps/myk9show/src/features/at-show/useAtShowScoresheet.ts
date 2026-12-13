@@ -21,6 +21,10 @@ import { replicatedClassesTable } from '@/services/replication/ReplicatedClasses
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { logger } from '@/services/LoggingService';
+import {
+  isClassEnrichmentReady,
+  RULES_PENDING_MESSAGE,
+} from '@/services/replication/classEnrichmentSettle';
 import { syncAtShowData } from './atShowDataAdapter';
 import { checkForStaleClass } from './staleClass/checkStaleClass';
 import { transitionToCompleted } from '@/utils/checkInTransitions';
@@ -153,13 +157,13 @@ export function useAtShowScoresheet({
     // The show sync could not finish (saturated server, venue Wi-Fi): say so and
     // try again on our own, backing off, rather than strand the judge on a
     // terminal error. The Retry button still works at any time.
-    function showNotLoadedYet() {
+    function showNotLoadedYet(message: string = NOT_LOADED_YET_MESSAGE) {
       notLoadedStreak.current += 1;
       const delayMs = Math.min(
         NOT_LOADED_RETRY_BASE_MS * 2 ** (notLoadedStreak.current - 1),
         NOT_LOADED_RETRY_MAX_MS
       );
-      setError(NOT_LOADED_YET_MESSAGE);
+      setError(message);
       setIsLoading(false);
       retryTimer = setTimeout(() => setLoadAttempt(attempt => attempt + 1), delayMs);
     }
@@ -216,6 +220,23 @@ export function useAtShowScoresheet({
             replicatedEntriesTable.getEntriesByClass(classId),
           ]);
           if (cancelled) return;
+        }
+        // MYK9-3000: a class saved before its lookups finished has no trusted time limit or
+        // rules. Ask once for its settle, then wait and retry on our own; never score on it.
+        if (cls && !isClassEnrichmentReady(cls)) {
+          if (cls.trialId) {
+            try {
+              await replicatedClassesTable.sync(cls.trialId);
+            } catch {
+              // The wait below retries.
+            }
+            if (cancelled) return;
+            cls = (await replicatedClassesTable.getClassById(classId)) ?? cls;
+          }
+          if (!isClassEnrichmentReady(cls)) {
+            showNotLoadedYet(RULES_PENDING_MESSAGE);
+            return;
+          }
         }
         if (!cls) {
           if (syncIncomplete) {

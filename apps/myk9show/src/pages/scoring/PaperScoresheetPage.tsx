@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { classScoringRules } from './classScoringRules';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,6 +12,7 @@ import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTa
 import { loadEntriesWithDogs } from './paperScoresheetData';
 import {
   hasClassesReplicaSynced,
+  readyClassScoringRules,
   requireClassEntriesWhole,
   whenClassShowSyncSettles,
 } from './paperScoresheetReadiness';
@@ -169,7 +169,7 @@ export function PaperScoresheetPage() {
           const { organization, sportType } = mapSportType(derivedSport);
           setSportKey(toRegistryKey(organization, sportType));
         }
-        const rules = classScoringRules(cls);
+        const rules = readyClassScoringRules(cls);
         setMaxTimeSeconds(rules.areaCount > 1 ? undefined : rules.maxTimeSeconds);
       } catch (err) {
         if (cancelled()) return;

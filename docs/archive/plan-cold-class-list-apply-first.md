@@ -1,6 +1,6 @@
 # Plan: draw the cold class list before enrichment finishes
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-3000 (split from MYK9-2907; trials prefetch shipped in PR 5182). Design-first: no code until the owner approves the decisions below.
 

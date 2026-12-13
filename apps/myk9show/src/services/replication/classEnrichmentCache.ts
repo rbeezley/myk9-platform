@@ -49,6 +49,11 @@ export interface ClassEnrichment {
   hideCounts: Map<string, number>;
   timeLimitRules: Map<string, TimeLimitRule>;
   judges: Map<string, JudgeNameParts | null>;
+  /**
+   * MYK9-3000: set when any lookup failed or answered only in part, so the maps may be missing
+   * a class's rule, visibility or judge. A pending class is settled only from a complete answer.
+   */
+  incomplete?: true;
 }
 
 interface CachedClass {
@@ -358,6 +363,7 @@ export async function resolveClassEnrichment(
     // A failed read leaves each resolver to read `trials` itself, uncached, as before.
     if (!trials) {
       const outcome = await runResolvers(rows, undefined, deps);
+      if (!outcome.clean) outcome.enrichment.incomplete = true;
       if (outcome.hideCountsFailed) throw new HideCountLookupFailedError(outcome.enrichment);
       return outcome.enrichment;
     }
@@ -394,6 +400,7 @@ export async function resolveClassEnrichment(
     deps
   );
   if (outcome.clean) remember(missed, outcome, userId, startedGeneration);
+  else result.incomplete = true;
   const fresh = outcome.enrichment;
   fresh.visibility.forEach((value, id) => result.visibility.set(id, value));
   fresh.hideCounts.forEach((value, id) => result.hideCounts.set(id, value));

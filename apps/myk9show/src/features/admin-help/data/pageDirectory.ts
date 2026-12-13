@@ -574,6 +574,17 @@ export const pageDirectory: readonly PageEntry[] = [
     linksTo: ['/clubs/:id'],
   },
   {
+    path: '/club-admin/members/:clubId',
+    title: 'Club Request Review',
+    description:
+      "Where the email about a membership or secretary request sends a club reviewer. It signs the reviewer in if needed, then opens that club's Members tab, where the request is waiting. Opening it approves nothing.",
+    roles: [UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN],
+    classification: 'critical-path',
+    category: 'Clubs',
+    status: 'working',
+    linksTo: ['/clubs/:id'],
+  },
+  {
     path: '/club-admin/payments',
     title: 'Club Payments',
     description:

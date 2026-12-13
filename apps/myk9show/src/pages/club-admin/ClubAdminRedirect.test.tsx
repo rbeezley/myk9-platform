@@ -24,6 +24,7 @@ function renderAt(route: string) {
   return render(
     <Routes>
       <Route path="/club-admin/members" element={<ClubAdminRedirect />} />
+      <Route path="/club-admin/members/:clubId" element={<ClubAdminRedirect />} />
       <Route path="/club-admin/payments" element={<ClubAdminRedirect />} />
       <Route path="/club-admin/payments/:clubId" element={<ClubAdminRedirect />} />
       <Route path="/clubs/:id" element={<Where />} />
@@ -40,6 +41,11 @@ describe('ClubAdminRedirect (MYK9-1293)', () => {
   it('sends /club-admin/members to the Members tab of the club page', async () => {
     renderAt('/club-admin/members');
     expect(await screen.findByTestId('where')).toHaveTextContent('/clubs/club-1?tab=members');
+  });
+
+  it('sends a request email link for a named club to THAT club, not the selected one', async () => {
+    renderAt('/club-admin/members/club-2');
+    expect(await screen.findByTestId('where')).toHaveTextContent('/clubs/club-2?tab=members');
   });
 
   it('keeps Stripe Connect return params when sending payments to the Payments tab', async () => {

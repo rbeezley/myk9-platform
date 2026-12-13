@@ -78,6 +78,7 @@ export const PAGE_GUIDE_SECTIONS: Readonly<Record<string, GuideSection | null>> 
   '/support': exhibitor('still-need-help'),
 
   '/club-admin/members': clubAdmin('section-7--club-members'),
+  '/club-admin/members/:clubId': clubAdmin('section-7--club-members'),
   '/club-admin/payments': clubAdmin('section-5--payout-timing-and-history'),
   '/club-admin/payments/:clubId': CLUB_PAYOUTS,
 

@@ -90,7 +90,8 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
       aria-label="Filter shows by month"
       data-testid="month-scrubber"
       className={cn(
-        'relative flex gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1',
+        // scroll-pl keeps a month that scrollIntoView brings in from landing under the pinned All tile.
+        'relative flex scroll-pl-24 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1',
         className
       )}
     >

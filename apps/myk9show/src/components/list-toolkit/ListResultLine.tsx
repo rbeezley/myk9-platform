@@ -85,9 +85,10 @@ export function ListResultLine({
   // announced, so the first search would say nothing.
   // `Children.toArray` drops false and null, so a slot that rendered nothing counts as empty.
   const hasChildren = Children.toArray(children).length > 0;
-  const quiet = quietWhenUnfiltered && !filtered && !hasChildren;
   const canSelectAll =
     selectAll !== undefined && selectAll.selectedCount > 0 && selectAll.selectedCount < shown;
+  // A visible "Select all" button keeps the line on screen (a manager with a selection needs it).
+  const quiet = quietWhenUnfiltered && !filtered && !hasChildren && !canSelectAll;
 
   return (
     <div

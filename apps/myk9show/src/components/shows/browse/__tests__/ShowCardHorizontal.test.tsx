@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -47,6 +47,16 @@ function createMockShow(overrides: Partial<Show> = {}): Show {
 function renderCard(ui: React.ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
+
+// The fixtures are dated in 2026 and the card drops the year only for the current one, so the
+// clock is fixed inside the period the fixtures describe.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-04-01T12:00:00'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('ShowCardHorizontal', () => {
   // MYK9-519: "Enter a show" from Dog Details lands on /shows?dogId=... The

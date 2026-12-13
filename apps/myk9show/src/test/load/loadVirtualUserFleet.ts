@@ -79,9 +79,7 @@ export class VirtualUserFleet {
           ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
           ...(options.countEveryPass ? { countEveryPass: true } : {}),
           ...(options.idScanEveryPass ? { idScanEveryPass: true } : {}),
-          ...(isSubscribedReader(assignment.sequence, options.subscribedPercent ?? 0)
-            ? { subscribedCadence: true }
-            : {}),
+          ...(this.isSubscribed(assignments, assignment) ? { subscribedCadence: true } : {}),
           ...(options.onApiError ? { onApiError: options.onApiError } : {}),
         },
         options.classColumnSelect
@@ -93,14 +91,27 @@ export class VirtualUserFleet {
   /** The mix this fleet runs, for the evidence. */
   get cadenceMix(): VirtualUserCadenceMix {
     const percent = this.options.subscribedPercent ?? 0;
-    const subscribedReaders = this.entries.filter(entry =>
-      isSubscribedReader(entry.assignment.sequence, percent)
+    const assignments = this.entries.map(entry => entry.assignment);
+    const subscribedReaders = assignments.filter(assignment =>
+      this.isSubscribed(assignments, assignment)
     ).length;
     return {
       configuredSubscribedPercent: percent,
       subscribedReaders,
       sixtySecondReaders: this.entries.length - subscribedReaders,
     };
+  }
+
+  /** By position within this shard's readers, so every shard holds the configured share. */
+  private isSubscribed(
+    assignments: readonly LoadSessionAssignment[],
+    assignment: LoadSessionAssignment
+  ): boolean {
+    return isSubscribedReader(
+      assignments.indexOf(assignment),
+      this.options.subscribedPercent ?? 0,
+      assignments[0]?.sequence ?? 0
+    );
   }
 
   get size(): number {

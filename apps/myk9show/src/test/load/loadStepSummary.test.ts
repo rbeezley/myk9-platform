@@ -58,7 +58,7 @@ describe('step summary', () => {
     expect(renderLoadStepSummary(withMix)).toContain(
       '| API reader cadence mix | 80% connected (3 to 5 min): 198 readers connected / 50 readers at 60 s |'
     );
-    expect(renderLoadStepSummary(evidence({}))).toContain('not recorded (all readers at 60 s)');
+    expect(renderLoadStepSummary(evidence({}))).toContain('unknown (not recorded');
   });
 
   it('lists failures on a fail and omits the no-verdict banner', () => {

@@ -379,6 +379,11 @@ function mergeCadenceMix(
     observation.virtualUserCadenceMix ? [observation.virtualUserCadenceMix] : []
   );
   if (mixes.length === 0) return undefined;
+  if (mixes.length !== observations.length) {
+    throw new Error(
+      `${observations.length - mixes.length} of ${observations.length} load shards did not record a reader cadence mix; the aggregate cannot name one.`
+    );
+  }
   const percents = new Set(mixes.map(mix => mix.configuredSubscribedPercent));
   if (percents.size > 1) {
     throw new Error(

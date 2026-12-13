@@ -47,16 +47,20 @@ export function subscribedPercentFromEnv(env: NodeJS.ProcessEnv): number {
 }
 
 /**
- * Whether the reader with this global assignment sequence is on the connected
- * cadence. Evenly spread over the sequence (not random, not by role or shard), so
- * every shard splits the same way and the same run configuration always assigns
- * the same readers.
+ * Whether the reader at this position is on the connected cadence. Evenly spread
+ * over the positions (not random), so the same configuration always assigns the
+ * same readers. Callers pass the reader's index WITHIN its shard, never the global
+ * sequence: shards take `sequence % shardCount`, so a global spread at 50% would put
+ * every connected reader on the odd shards and every 60 s reader on the even ones,
+ * loading half the runners and distorting generator health. `offset` (the shard's
+ * first sequence) staggers where each shard's rounding falls.
  */
-export function isSubscribedReader(sequence: number, percent: number): boolean {
-  return Math.floor(((sequence + 1) * percent) / 100) > Math.floor((sequence * percent) / 100);
+export function isSubscribedReader(index: number, percent: number, offset = 0): boolean {
+  const position = index + offset;
+  return Math.floor(((position + 1) * percent) / 100) > Math.floor((position * percent) / 100);
 }
 
 export function describeCadenceMix(mix: VirtualUserCadenceMix | undefined): string {
-  if (!mix) return 'not recorded (all readers at 60 s)';
+  if (!mix) return 'unknown (not recorded; older runs may have used any cadence)';
   return `${mix.configuredSubscribedPercent}% connected (3 to 5 min): ${mix.subscribedReaders} readers connected / ${mix.sixtySecondReaders} readers at 60 s`;
 }

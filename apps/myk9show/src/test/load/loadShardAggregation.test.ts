@@ -455,6 +455,23 @@ describe('distributed load aggregation', () => {
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('80% connected (3 to 5 min)');
   });
 
+  it('refuses an aggregate where some shards did not record a cadence mix (MYK9-3027)', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      if (index > 0) {
+        artifact.observation.virtualUserCadenceMix = {
+          configuredSubscribedPercent: 80,
+          subscribedReaders: 1,
+          sixtySecondReaders: 1,
+        };
+      }
+      return artifact;
+    });
+    expect(() => aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined)).toThrow(
+      /did not record a reader cadence mix/
+    );
+  });
+
   it('refuses shards that ran different reader cadence mixes (MYK9-3027)', () => {
     const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
       const artifact = shardArtifact(index);

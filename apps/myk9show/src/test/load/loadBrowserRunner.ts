@@ -359,7 +359,13 @@ export async function runBrowserLoad(
       ringsideSessions: sessionLifecycle.preparedRingsideSessions,
       sessionLifecycle,
       generator,
-      ...(virtualUsers ? { virtualUserCadenceMix: virtualUsers.cadenceMix } : {}),
+      // A shard with no readers still records the configured share, so an
+      // aggregate can tell "no readers here" from "cadence not recorded".
+      virtualUserCadenceMix: virtualUsers?.cadenceMix ?? {
+        configuredSubscribedPercent: subscribedPercentFromEnv(process.env),
+        subscribedReaders: 0,
+        sixtySecondReaders: 0,
+      },
       elapsedMs,
       maxReplicationQueueDepth: maxQueueDepth,
       finalReplicationQueueDepth: finalQueueDepth,

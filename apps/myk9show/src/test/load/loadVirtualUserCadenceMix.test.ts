@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSessionAssignments } from './loadAssignments';
 import { planGeneration } from './loadGenerationPlan';
 import { G9_NORMAL_SCENARIO } from './loadScenario';
-import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
+import { DISTRIBUTED_G9_SHARD_COUNT, selectShardAssignments } from './loadShard';
 import {
   DEFAULT_SUBSCRIBED_PERCENT,
   describeCadenceMix,
@@ -69,6 +69,7 @@ describe('fleet cadence mix', () => {
       anonKey: 'anon',
       accessTokenFor: () => 'token',
       classColumnSelect: 'id,updated_at',
+      onSample: () => {},
       subscribedPercent,
     });
   };
@@ -78,6 +79,40 @@ describe('fleet cadence mix', () => {
     expect(mix.configuredSubscribedPercent).toBe(80);
     expect(mix.subscribedReaders + mix.sixtySecondReaders).toBe(fleet(80).size);
     expect(Math.abs(mix.subscribedReaders - fleet(80).size * 0.8)).toBeLessThan(1);
+  });
+
+  it('holds the configured share on every shard of the 16-shard topology', () => {
+    // Shards take sequence % 16, so a spread keyed on the global sequence would put
+    // every connected reader on the odd shards at 50%.
+    const plan = planGeneration(buildSessionAssignments(G9_NORMAL_SCENARIO), {
+      browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT,
+    });
+    for (const percent of [50, 80]) {
+      let subscribed = 0;
+      let total = 0;
+      for (let index = 0; index < DISTRIBUTED_G9_SHARD_COUNT; index += 1) {
+        const shardReaders = selectShardAssignments(plan.virtualUser, {
+          index,
+          count: DISTRIBUTED_G9_SHARD_COUNT,
+        });
+        const mix = new VirtualUserFleet(shardReaders, {
+          supabaseUrl: 'https://fixture.supabase.co',
+          anonKey: 'anon',
+          accessTokenFor: () => 'token',
+          classColumnSelect: 'id,updated_at',
+          onSample: () => {},
+          subscribedPercent: percent,
+        }).cadenceMix;
+        expect(
+          Math.abs(mix.subscribedReaders - (shardReaders.length * percent) / 100)
+        ).toBeLessThan(1);
+        subscribed += mix.subscribedReaders;
+        total += shardReaders.length;
+      }
+      expect(Math.abs(subscribed - (total * percent) / 100)).toBeLessThan(
+        DISTRIBUTED_G9_SHARD_COUNT / 2
+      );
+    }
   });
 
   it('keeps the all-60 s worst case available', () => {

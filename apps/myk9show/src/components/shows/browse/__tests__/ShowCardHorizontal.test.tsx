@@ -237,36 +237,16 @@ describe('ShowCardHorizontalSkeleton', () => {
   });
 });
 
-// MYK9-2986: similar names are told apart by city and state, and long text
-// wraps instead of being cut off on a phone.
-describe('ShowCardHorizontal place and wrapping', () => {
-  const place = () => screen.getByTestId('show-place').textContent;
-
-  it.each([
-    ['100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS 66601', 'Topeka, KS'],
-    ['Heartland Fairgrounds\n100 Dog Show Rd, Wichita, ks', 'Wichita, KS'],
-    ['Denver, CO', 'Denver, CO'],
-    ['100 Dog Show Rd', '100 Dog Show Rd'],
-    ['100 Dog Show Rd, Heartland Fairgrounds', '100 Dog Show Rd, Heartland Fairgrounds'],
-  ])('shows %j as %j', (location, expected) => {
+// MYK9-2986: long names, clubs and addresses wrap on a phone instead of being
+// cut off, so the city at the end of the address stays visible.
+describe('ShowCardHorizontal wrapping', () => {
+  it('shows the whole location, including the city and state, as typed', () => {
+    const location = '100 Dog Show Rd, Heartland Fairgrounds, Topeka, KS 66601';
     renderCard(<ShowCardHorizontal show={createMockShow({ location })} />);
-    expect(place()).toBe(expected);
+    expect(screen.getByTestId('show-place').textContent).toBe(location);
   });
 
-  it('follows the edited location, not stale city and state columns', () => {
-    renderCard(
-      <ShowCardHorizontal
-        show={createMockShow({
-          location: '200 Oak Ave, Wichita, KS',
-          city: 'Topeka',
-          state: 'KS',
-        })}
-      />
-    );
-    expect(place()).toBe('Wichita, KS');
-  });
-
-  it('lets the show name, club and place wrap instead of truncating', () => {
+  it('lets the show name, club and location wrap instead of truncating', () => {
     renderCard(<ShowCardHorizontal show={createMockShow()} />);
     expect(screen.getByRole('heading', { level: 3 })).not.toHaveClass('truncate');
     expect(screen.getByText('Rocky Mountain Agility Club')).not.toHaveClass('truncate');

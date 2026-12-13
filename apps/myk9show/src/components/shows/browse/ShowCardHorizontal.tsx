@@ -11,7 +11,6 @@ import { getEntryStatus } from '@/utils/entryStatusUtils';
 import { getTypeBadge } from '@/utils/browseShowsUtils';
 import { getShowCardStatus } from '@/utils/showCardUtils';
 import { formatShowDateRange } from '@/lib/format/dates';
-import { getShowPlaceLabel } from './showPlaceLabel';
 import { formatMiles } from '@/features/location/distance';
 import type { Show } from '@/types/show-types';
 
@@ -38,7 +37,6 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
   const entryDogLink = useEntryDogLink();
   const entryStatus = getEntryStatus(show, userHasEntries);
   const showCardStatus = getShowCardStatus(show, entryStatus.status);
-  const placeLabel = getShowPlaceLabel(show);
 
   return (
     <div
@@ -96,11 +94,11 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {placeLabel && (
+            {show.location && (
               <div className="flex items-start gap-1.5 min-w-0">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                 <span className="min-w-0 break-words" data-testid="show-place">
-                  {placeLabel}
+                  {show.location}
                 </span>
                 {distanceMiles !== null && (
                   <span

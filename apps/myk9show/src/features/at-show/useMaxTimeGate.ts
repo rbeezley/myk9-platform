@@ -18,6 +18,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { isRuleCurrent } from '@/services/replication/resolveClassTimeLimitRules';
+import { isClassEnrichmentReady } from '@/services/replication/classEnrichmentSettle';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import type { UserRole as ShowRole } from '@/types/auth-types';
@@ -100,6 +101,8 @@ export function useMaxTimeGate({
     // The class read (local, milliseconds) has not answered: hold the tap rather
     // than skip the check.
     if (classes === null) return true;
+    // MYK9-3000: a class still being enriched has no known rule yet; hold the tap until it settles.
+    if (classes.some(cls => !isClassEnrichmentReady(cls))) return true;
     if (!needsMaxTime) return false;
     openRequired();
     return true;

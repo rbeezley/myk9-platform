@@ -7,7 +7,7 @@
  */
 
 import { resolveLiveScoringBreed } from './liveScoringBreed';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { hydrateClassScope } from '@/services/replication/hydrateClassScope';
 import { Loader2, AlertCircle, ArrowLeft, WifiOff } from 'lucide-react';
@@ -89,6 +89,7 @@ export function ScoresheetPage() {
   // paper score is keyed for a dog awaiting its registration number.
   const [awaitingRegistrationNumber, setAwaitingRegistrationNumber] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  const pendingRetries = useRef(0);
   const [error, setError] = useState<string | null>(null);
   // Leaving without a saved score puts the dog back (MYK9-1762).
   const ringMove = useScoresheetRingMove(entryId);
@@ -132,6 +133,13 @@ export function ScoresheetPage() {
         // MYK9-3000: never score on a class whose rules are still being looked up.
         if (!isClassEnrichmentReady(cls)) {
           setError(RULES_PENDING_MESSAGE);
+          // Ask once for the settle, then look again on our own; bounded, never a loop.
+          if (pendingRetries.current < 5) {
+            pendingRetries.current += 1;
+            void (cls.trialId ? replicatedClassesTable.sync(cls.trialId) : Promise.resolve())
+              .catch(() => undefined)
+              .then(() => setTimeout(() => setReloadCount(count => count + 1), 1500));
+          }
           return;
         }
 

@@ -156,6 +156,7 @@ export function PaperScoresheetPage() {
             return allowed;
           },
         });
+        const rules = readyClassScoringRules(cls);
         const scoringEntries = await loadEntriesWithDogs(classId);
         if (cancelled()) return;
         setError(null);
@@ -169,7 +170,6 @@ export function PaperScoresheetPage() {
           const { organization, sportType } = mapSportType(derivedSport);
           setSportKey(toRegistryKey(organization, sportType));
         }
-        const rules = readyClassScoringRules(cls);
         setMaxTimeSeconds(rules.areaCount > 1 ? undefined : rules.maxTimeSeconds);
       } catch (err) {
         if (cancelled()) return;

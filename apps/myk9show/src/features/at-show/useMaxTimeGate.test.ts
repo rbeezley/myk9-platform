@@ -99,6 +99,28 @@ describe('useMaxTimeGate (MYK9-1099)', () => {
     expect(setMaxTimeDialogOpen).toHaveBeenCalledWith(true);
   });
 
+  it('holds a dog tap while the class is still being enriched, then asks once it settles (MYK9-3000)', async () => {
+    seed('c1', { timeLimitRule: undefined, enrichmentPending: true });
+    const { result } = setup();
+    await settle();
+
+    let held = false;
+    act(() => {
+      held = result.current.gateEntryClick();
+    });
+    expect(held).toBe(true);
+
+    act(() => {
+      replica.rows.set('c1', {
+        ...replica.rows.get('c1'),
+        enrichmentPending: undefined,
+        timeLimitRule: judgeSet,
+      });
+      replica.listeners.forEach(listener => listener());
+    });
+    await waitFor(() => expect(result.current.needsMaxTime).toBe(true));
+  });
+
   it('never writes or asks for a rulebook time: class creation sets it', async () => {
     seed('c1', { element: 'Container', level: 'Novice', timeLimitRule: fixed });
     const { result, setMaxTimeDialogOpen } = setup();

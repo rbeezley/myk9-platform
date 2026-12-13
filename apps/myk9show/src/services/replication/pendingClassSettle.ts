@@ -135,14 +135,13 @@ export async function settlePendingClassRows(deps: SettleDeps): Promise<void> {
  */
 export async function splitColdClassRows(
   rows: ClassRow[],
-  getAll: () => Promise<ReplicatedClass[]>,
-  tableName: string
+  table: { getAll: () => Promise<ReplicatedClass[]>; getTableName: () => string }
 ): Promise<{ cold: ClassRow[]; ready: ClassRow[] }> {
   let saved: Map<string, ReplicatedClass>;
   try {
-    saved = new Map((await getAll()).map(cls => [String(cls.id), cls]));
+    saved = new Map((await table.getAll()).map(cls => [String(cls.id), cls]));
   } catch (error) {
-    logger.warn(`[${tableName}] Saved class read skipped`, 'replication', {
+    logger.warn(`[${table.getTableName()}] Saved class read skipped`, 'replication', {
       message: error instanceof Error ? error.message : String(error),
     });
     return { cold: [], ready: rows };

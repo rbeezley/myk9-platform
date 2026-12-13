@@ -70,8 +70,15 @@ describe('rowWithSettledEnrichment', () => {
     expect(rowWithSettledEnrichment(pendingRow({ timeLimitSeconds: 120 }), enriched())).toBeNull();
   });
 
-  it('writes nothing for a row holding an unsent edit', () => {
-    expect(rowWithSettledEnrichment(pendingRow({}, { isDirty: true }), enriched())).toBeNull();
+  it('settles a row holding an unsent edit without touching the edit', () => {
+    const next = rowWithSettledEnrichment(
+      pendingRow({ hideCount: 5 }, { isDirty: true }),
+      enriched()
+    );
+
+    expect(next?.isDirty).toBe(true);
+    expect(next?.data.enrichmentPending).toBeUndefined();
+    expect(next?.data.hideCount).toBe(5);
   });
 });
 

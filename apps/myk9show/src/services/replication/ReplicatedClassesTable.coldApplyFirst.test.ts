@@ -64,6 +64,7 @@ describe('cold class list applies first (MYK9-3000)', () => {
   let changedClasses: unknown[];
   let hideCountCalls: Array<(value: { data: unknown; error: unknown }) => void>;
   let lookupMode: 'hold' | 'down' | 'ok';
+  let judgesDown = false;
 
   const saved = () => table.get(ID);
   const nextHideCountCall = async () => {
@@ -78,6 +79,7 @@ describe('cold class list applies first (MYK9-3000)', () => {
     hideCountCalls = [];
     changedClasses = [SERVER_CLASS];
     lookupMode = 'hold';
+    judgesDown = false;
     await databaseManager.reset();
     const db = await databaseManager.getDatabase('test');
     await db.clear(REPLICATION_STORES.PENDING_MUTATIONS);
@@ -87,6 +89,9 @@ describe('cold class list applies first (MYK9-3000)', () => {
       return builder([]);
     });
     mockRpc.mockImplementation((name: string) => {
+      if (name === 'get_shows_judges' && judgesDown) {
+        return Promise.resolve({ data: null, error: { message: 'judges down' } });
+      }
       if (name !== 'get_shows_class_hide_counts') return Promise.resolve({ data: [], error: null });
       if (lookupMode === 'down') {
         return Promise.resolve({ data: null, error: { message: 'rpc down' } });
@@ -162,6 +167,34 @@ describe('cold class list applies first (MYK9-3000)', () => {
     expect(row?.level).toBe('Advanced');
     expect(row?.hideCount).toBeUndefined();
     expect(row?.enrichmentPending).toBe(true);
+  });
+
+  it('keeps a class pending when only the judge lookup failed', async () => {
+    lookupMode = 'ok';
+    judgesDown = true;
+    await table.sync(TRIAL);
+    expect((await saved())?.enrichmentPending).toBe(true);
+
+    judgesDown = false;
+    changedClasses = [];
+    await table.sync(TRIAL);
+    expect((await saved())?.enrichmentPending).toBeUndefined();
+  });
+
+  it('never lets a late raw pending row undo a settled class', async () => {
+    lookupMode = 'ok';
+    await table.sync(TRIAL);
+    const settled = (await saved())!;
+    const resolve = (
+      table as unknown as {
+        resolveConflict: (a: typeof settled, b: typeof settled) => typeof settled;
+      }
+    ).resolveConflict.bind(table);
+
+    const merged = resolve(settled, { ...settled, enrichmentPending: true, hideCount: undefined });
+
+    expect(merged.enrichmentPending).toBeUndefined();
+    expect(merged.hideCount).toBe(7);
   });
 
   it('enriches a class this device already holds before writing it, as before', async () => {

@@ -47,7 +47,7 @@ function settledFields(
     judgeFirstName: fresh.judgeFirstName,
     judgeLastName: fresh.judgeLastName,
     judgeResolved: fresh.judgeResolved,
-    hideCount: fresh.hideCount ?? saved.hideCount,
+    hideCount: saved.hideCount ?? fresh.hideCount,
     selfCheckinEnabled: enriched._selfCheckinEnabled,
     visibilityPreset: enriched._visibilityPreset,
     timeLimitRule: enriched._timeLimitRule,
@@ -65,7 +65,9 @@ export function rowWithSettledEnrichment(
   row: ReplicatedRow<ReplicatedClass> | undefined,
   enriched: EnrichedClassRow
 ): ReplicatedRow<ReplicatedClass> | null {
-  if (!row || row.data.enrichmentPending !== true || row.isDirty) return null;
+  // An unsent edit does not block it: every field written here is local-only and kept off the
+  // diff (base moves with it), so a pending edit still uploads exactly as before.
+  if (!row || row.data.enrichmentPending !== true) return null;
   const fresh = rowToClass(enriched);
   if (LOOKUP_INPUTS.some(key => row.data[key] !== fresh[key])) return null;
   const patch = settledFields(fresh, enriched, row.data);
@@ -73,4 +75,29 @@ export function rowWithSettledEnrichment(
   // The base snapshot feeds the dirty-row merge; keep the settle off the diff so it is no edit.
   if (row.baseData) next.baseData = withoutPending(row.baseData, patch);
   return next;
+}
+
+/**
+ * A raw pending row from a sync that decided "new" before another sync settled this class must
+ * not undo the settle: the remote row with every enrichment value the device already has. Null
+ * when the remote row is not such a row.
+ */
+export function keepSettledEnrichment(
+  local: ReplicatedClass,
+  remote: ReplicatedClass
+): ReplicatedClass | null {
+  if (remote.enrichmentPending !== true || local.enrichmentPending === true) return null;
+  return {
+    ...remote,
+    enrichmentPending: undefined,
+    judgeName: local.judgeName,
+    judgeId: local.judgeId,
+    judgeFirstName: local.judgeFirstName,
+    judgeLastName: local.judgeLastName,
+    judgeResolved: local.judgeResolved,
+    hideCount: local.hideCount,
+    selfCheckinEnabled: local.selfCheckinEnabled,
+    visibilityPreset: local.visibilityPreset,
+    timeLimitRule: local.timeLimitRule,
+  };
 }

@@ -82,7 +82,11 @@ export async function resolveJudgeNamesForClassRows(
     const showId = row.trial_id ? showIdByTrialId.get(row.trial_id) : undefined;
     if (!showId) continue;
     const parts = partsByShowId.get(showId);
-    if (!parts) continue;
+    if (!parts) {
+      // MYK9-3000: the show's batch failed (unknown, not "no judge"); a pending class must not settle on it.
+      onPartialFailure?.();
+      continue;
+    }
     byClassId.set(row.id, parts.get(row.id) ?? null);
   }
 

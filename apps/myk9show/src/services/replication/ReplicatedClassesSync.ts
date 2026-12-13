@@ -36,6 +36,7 @@ import {
 } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
+import { keepSettledEnrichment } from './classEnrichmentSettle';
 import {
   rawPendingClassRow,
   settlePendingClassRows,
@@ -322,11 +323,6 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
   /** Settle attempts that ended incomplete, by class id; reset when the class settles. */
   private readonly settleAttempts = new Map<string, number>();
 
-  /** MYK9-3000: see `splitColdClassRows`. */
-  private splitColdClassRows(rows: ClassRow[]) {
-    return splitColdClassRows(rows, () => this.getAll(), this.getTableName());
-  }
-
   /** MYK9-3000: settle every class this device holds raw, in scope. Never throws. */
   private settlePendingClasses(
     scopeId: string,
@@ -412,7 +408,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         const all = [...rows, ...(await this.fetchOwedClassRows(rows, scope, past?.trialIds))];
         // MYK9-3000: classes new to this device are saved raw now and settled after the engine
         // writes them, so the list draws after this one round trip.
-        const { cold, ready } = await this.splitColdClassRows(all);
+        const { cold, ready } = await splitColdClassRows(all, this);
         for (const row of cold) deferred.set(String(row.id), row);
         return [...(await this.enrichClassRows(ready, answered)), ...cold.map(rawPendingClassRow)];
       },
@@ -466,6 +462,8 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
     // enrichment-only (not on the raw row), so any sync path that didn't enrich
     // carries them as undefined — preserve the prior values rather than wiping
     // an already-enriched class.
+    const settled = keepSettledEnrichment(local, remote);
+    if (settled) return settled;
     const merged: ReplicatedClass = {
       ...remote,
       selfCheckinEnabled: remote.selfCheckinEnabled ?? local.selfCheckinEnabled,

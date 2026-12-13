@@ -368,10 +368,20 @@ describe('ClubPaymentsCard', () => {
 
     expect(
       screen.getByText(
-        'Entry fees are sent to your club’s bank account within five business days of each show.'
+        'Entry fees are sent to your club’s bank account within five business days of each show. Your club’s first payout is released after a short review.'
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/automatic/i)).not.toBeInTheDocument();
+  });
+
+  // MYK9-1959: the club is told before its show that its first payout waits for a review.
+  it('a club setting up its bank account is told its first payout is reviewed', () => {
+    mockAccountState(null);
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    expect(
+      screen.getByText(/Your club’s first payout is released after a short review\./)
+    ).toBeInTheDocument();
   });
 
   it('an account under review never says "automatically" either', () => {

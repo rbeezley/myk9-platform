@@ -24,8 +24,9 @@ It takes about 10 minutes if you have the four things in the checklist below in 
 1. Exhibitors enter your show online and pay by card.
 2. myK9Show holds the entry fees safely until your show is over.
 3. Within five business days of your show's last day, your club's entry fees are sent to your
-   club's bank account. During the launch period myK9Show checks each payout before it is sent.
-   You do not have to do anything to make that happen.
+   club's bank account. During the launch period myK9Show checks each payout before it is sent,
+   and your club's first payout is always released after a short review. You do not have to do
+   anything to make that happen.
 
 **Your club keeps the full entry fee.** Exhibitors pay a separate service fee on top of the entry
 fee when they check out. That service fee covers card processing and myK9Show's costs. Nothing is
@@ -233,9 +234,10 @@ You are not yet an admin of your club in myK9Show. Email us at the address below
 
 **When.** Within five business days (Monday to Friday) of your show's last day. The Payments tab
 says so for each show: for a show ending December 9 it reads "Paid by December 16." During the
-launch period myK9Show checks each payout before it is sent, and the show reads "Being checked by
-myK9Show." until then. Once it is sent, the show reads "Sent" with the day, and your bank usually
-shows the deposit the next business day. If the five business days pass without a payout, the show
+launch period myK9Show checks each payout before it is sent, and your club's first payout is
+always released after a short review, even after the launch period. While a payout is being
+checked, the show reads "Being checked by myK9Show." Once it is sent, the show reads "Sent" with
+the day, and your bank usually shows the deposit the next business day. If the five business days pass without a payout, the show
 says it is taking longer than usual, and we email your club.
 
 **How much.**

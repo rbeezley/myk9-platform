@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Landmark, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { useClubStripeAccount, startConnectOnboarding } from './useClubStripeAccount';
-import type { PayoutsAccountState } from './payoutBadge';
+import { FIRST_PAYOUT_NOTE, type PayoutsAccountState } from './payoutBadge';
 import { NEUTRAL_STATUS_CHIP } from '@/components/ui/statusChip';
 import { useConnectReturn, useClearConnectParam } from './useConnectReturn';
 import { ClubFinancialReconciliationCard } from '@/features/financial/components/ClubFinancialReconciliationCard';
@@ -151,8 +151,8 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
           </div>
           <CardDescription>
             {enabled
-              ? 'Entry fees are sent to your club’s bank account within five business days of each show.'
-              : 'Connect your club’s bank account so entry fees can be sent to it within five business days of each show.'}
+              ? `Entry fees are sent to your club’s bank account within five business days of each show. ${FIRST_PAYOUT_NOTE}`
+              : `Connect your club’s bank account so entry fees can be sent to it within five business days of each show. ${FIRST_PAYOUT_NOTE}`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

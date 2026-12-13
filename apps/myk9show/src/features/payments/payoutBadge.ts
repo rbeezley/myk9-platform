@@ -4,6 +4,14 @@ import { NEUTRAL_STATUS_CHIP, WAITING_STATUS_CHIP } from '@/components/ui/status
 /** MYK9-2172: what a club sees while the payout brake keeps its payout waiting. */
 export const PAYOUT_WAITING_FOR_RELEASE_LABEL = 'Payout scheduled, waiting for release';
 
+/**
+ * MYK9-1959: told to every club before its show. A club's first live payout
+ * waits for a site admin's release whatever the payout brake says
+ * (claim_show_payout_for_send); while it waits the show reads "Being checked
+ * by myK9Show", never failed.
+ */
+export const FIRST_PAYOUT_NOTE = 'Your club’s first payout is released after a short review.';
+
 export interface PayoutBadge {
   label: string;
   /** shadcn Badge variant — 'destructive' is the only one a treasurer must act on. */

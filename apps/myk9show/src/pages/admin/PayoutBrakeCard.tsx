@@ -98,7 +98,7 @@ export function PayoutBrakeCard({ payouts }: { payouts: LedgerPayout[] | undefin
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">
                   {payouts
-                    ? 'Turning it off lets the nightly run send new payouts without approval. Payouts already waiting or held still need Approve. You will be asked for your password.'
+                    ? 'Turning it off lets the nightly run send new payouts without approval, except a club’s first live payout, which always waits for you. Payouts already waiting or held still need Approve. You will be asked for your password.'
                     : 'It can be turned off once the tally above can be read.'}
                 </p>
                 <Button
@@ -133,6 +133,9 @@ export function PayoutBrakeCard({ payouts }: { payouts: LedgerPayout[] | undefin
           <>
             <span className="block">
               New payouts will go to clubs on the nightly run without your approval.
+            </span>
+            <span className="mt-2 block">
+              A club’s first live payout still waits for you, whatever the brake says.
             </span>
             <span className="mt-2 block">Payouts already waiting or held still need Approve.</span>
           </>

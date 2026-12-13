@@ -302,6 +302,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2170_payout_brake_test.sql"
   "$TEST_DIR/myk9_2195_payout_paid_destination_test.sql"
   "$TEST_DIR/myk9_2182_payout_approval_reminders_test.sql"
+  "$TEST_DIR/myk9_1959_first_payout_hold_test.sql"
   "$TEST_DIR/myk9_2402_operator_page_channel_test.sql"
   "$TEST_DIR/myk9_2402_operator_page_lease_test.sql"
   "$TEST_DIR/myk9_2402_report_show_day_problem_test.sql"

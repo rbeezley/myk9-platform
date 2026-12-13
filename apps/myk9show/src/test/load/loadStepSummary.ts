@@ -1,4 +1,5 @@
 import type { LoadRunEvidence } from './loadEvidence';
+import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { summarizeResourceSeries } from './loadPlatformResources';
 import { MIN_PLATFORM_COVERAGE_PERCENT, verdictLabel, coveragePercent } from './loadVerdict';
@@ -41,6 +42,7 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     '| --- | --- |',
     `| Resource sampling coverage | ${percent(platform?.resourceCoveragePercent ?? coveragePercent(platform?.resourceSampling))} |`,
     `| Connection sampling coverage | ${percent(platform?.connectionCoveragePercent ?? coveragePercent(platform?.connectionSampling))} |`,
+    `| API reader cadence mix | ${describeCadenceMix(observation.virtualUserCadenceMix)} |`,
     `| Requests / failed | ${observation.requestCount} / ${observation.failedRequestCount} |`,
     `| Error rate | ${observation.errorRate} |`,
     `| Throughput | ${observation.throughputRps} req/s |`,

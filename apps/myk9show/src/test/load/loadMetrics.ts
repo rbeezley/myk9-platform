@@ -1,4 +1,5 @@
 import type { CDPSession, Page } from '@playwright/test';
+import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { LoadObservation, PlatformObservation, WorkflowFailureDetail } from './loadEvaluation';
 import type { GeneratorShardObservation } from './loadGeneratorSampler';
 import type { LoadWorkloadKind } from './loadScenario';
@@ -232,6 +233,7 @@ export class LoadMetrics {
     ringsideSessions: number;
     sessionLifecycle: LoadSessionLifecycleObservation;
     generator: GeneratorShardObservation;
+    virtualUserCadenceMix?: VirtualUserCadenceMix;
     elapsedMs: number;
     maxReplicationQueueDepth: number;
     finalReplicationQueueDepth: number;
@@ -269,6 +271,9 @@ export class LoadMetrics {
       requestCount: this.requestCount,
       virtualUserRequestCount: this.virtualUserRequestCount,
       virtualUserSkippedPasses: this.virtualUserSkippedPasses,
+      ...(input.virtualUserCadenceMix
+        ? { virtualUserCadenceMix: input.virtualUserCadenceMix }
+        : {}),
       browserRequestCount: this.requestCount - this.virtualUserRequestCount,
       failedRequestCount: this.failedRequestCount,
       apiErrorCounts: this.apiErrors.entries(),

@@ -6,6 +6,7 @@
  * mounted would otherwise read "nothing unsent" before its first read finished.
  */
 import { readDeviceUnsentWork, type UnsentWork } from '@/services/replication/unsentWork';
+import { countKeptDeskPayments } from '@/features/payments/deskPayments/deskPaymentStore';
 import {
   getSignOutGuardMode,
   type SignOutUnsent,
@@ -18,7 +19,12 @@ export async function readSignOutUnsent(
 ): Promise<SignOutUnsent | null> {
   try {
     const work = await read();
-    return { scores: work.unsentScoreCount, otherChanges: work.otherChangeCount };
+    // MYK9-2479: a cash or check payment kept on this device is unsent money; it stays here
+    // after sign-out and sends when its account signs back in.
+    return {
+      scores: work.unsentScoreCount,
+      otherChanges: work.otherChangeCount + countKeptDeskPayments(),
+    };
   } catch {
     return null;
   }

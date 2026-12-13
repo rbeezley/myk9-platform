@@ -1,0 +1,95 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, userEvent, waitFor } from '@/test/utils/testUtils';
+import { AuthContext } from '@/context/authContextObject';
+import type { AuthContextType } from '@/context/authContextTypes';
+import {
+  keepDeskPayment,
+  listDeskPayments,
+  markDeskPaymentRefused,
+} from '@/features/payments/deskPayments/deskPaymentStore';
+import { DeskPaymentLines } from '../DeskPaymentLines';
+
+const mocks = vi.hoisted(() => ({ record: vi.fn() }));
+vi.mock('@/services/database/show-payments', () => ({ recordEnrollmentPayment: mocks.record }));
+
+const PAYMENT = {
+  clientPaymentId: 'pay-1',
+  ownerId: 'user-a',
+  enrollmentId: 'enr-1',
+  showId: 'show-1',
+  method: 'cash' as const,
+  amount: 25,
+  receivedOn: '2026-12-12',
+  reference: null,
+};
+
+function renderLines(userId = 'user-a') {
+  const auth = { user: { id: userId } } as unknown as AuthContextType;
+  return render(
+    <AuthContext.Provider value={auth}>
+      <DeskPaymentLines enrollmentId="enr-1" />
+    </AuthContext.Provider>
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  mocks.record.mockReset();
+});
+afterEach(() => {
+  localStorage.clear();
+});
+
+describe('DeskPaymentLines (MYK9-2479)', () => {
+  it('shows nothing when the device holds no payment for the form', () => {
+    renderLines();
+    expect(screen.queryByTestId('desk-payment-lines')).not.toBeInTheDocument();
+  });
+
+  it('says a waiting payment is not in the balance and sends on its own', () => {
+    keepDeskPayment(PAYMENT);
+    renderLines();
+    expect(screen.getByTestId('desk-payment-waiting')).toHaveTextContent(
+      'Cash $25.00 received Dec 12 is saved on this device and not in the balance yet'
+    );
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('Send now sends it under its own id, and the line goes once recorded', async () => {
+    keepDeskPayment(PAYMENT);
+    mocks.record.mockResolvedValue({ id: 'enr-1', payment_status: 'pending', paid_amount: '25' });
+    renderLines();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }));
+
+    expect(mocks.record).toHaveBeenCalledWith(
+      'enr-1',
+      expect.objectContaining({ clientPaymentId: 'pay-1', amount: 25 })
+    );
+    await waitFor(() => expect(screen.queryByTestId('desk-payment-lines')).not.toBeInTheDocument());
+  });
+
+  it('offers Remove only for a refused payment, and asks first', async () => {
+    keepDeskPayment(PAYMENT);
+    markDeskPaymentRefused('pay-1', 'myK9Show said: no.');
+    renderLines();
+
+    expect(screen.getByTestId('desk-payment-refused')).toHaveTextContent(
+      'not recorded. myK9Show said: no. It will not send.'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(listDeskPayments()).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove' }));
+    expect(listDeskPayments()).toHaveLength(0);
+  });
+
+  it("names no detail of another account's payment, only that it waits", () => {
+    keepDeskPayment({ ...PAYMENT, ownerId: 'user-b' });
+    renderLines('user-a');
+    expect(screen.getByTestId('desk-payment-other-account')).toHaveTextContent(
+      'saved on this device under another account'
+    );
+    expect(screen.queryByText(/\$25\.00/)).not.toBeInTheDocument();
+  });
+});

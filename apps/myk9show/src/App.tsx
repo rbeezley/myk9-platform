@@ -1,4 +1,5 @@
 import React from 'react';
+import { DeskPaymentSender } from '@/features/payments/deskPayments/DeskPaymentSender';
 import { Outlet } from 'react-router-dom';
 import { AppErrorFallback as ErrorFallback } from './components/common/AppErrorFallback';
 
@@ -205,6 +206,7 @@ function App() {
           <NotificationMonitorInitializer />
           <AccountNotificationsInitializer />
           <ThemeSyncInitializer />
+          <DeskPaymentSender />
           <AudioSettingsProvider>
             <UnsavedChangesRouteGuardProvider>
               <ExhibitorOnboardingChecker>

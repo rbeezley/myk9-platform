@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { currentCalendarDate } from '@/features/_shared/isDayOfShowEntry';
@@ -28,7 +28,30 @@ import {
   hasEntryLevelRefund,
   mapPaymentStatus,
 } from '@/utils/entryManagementUtils';
+import { useSignedInUserId } from '@/features/payments/deskPayments/useDeskPayments';
+import {
+  forgetDeskPayment,
+  keepDeskPayment,
+} from '@/features/payments/deskPayments/deskPaymentStore';
+import {
+  onDeskPaymentRecorded,
+  withDeskSendTimeout,
+} from '@/features/payments/deskPayments/sendDeskPayment';
+import {
+  DESK_PAYMENT_KEPT,
+  DESK_PAYMENT_NOT_KEPT,
+  LEDGER_UNCONFIRMED_NO_ACCOUNT,
+} from '@/features/payments/deskPayments/deskPaymentCopy';
+import {
+  isChangedRetryRefusal,
+  ledgerFailure,
+  NOT_AUTHORIZED_CODE,
+  RPC_REFUSAL_CODE,
+  type LedgerWriteOutcome,
+} from '@/features/payments/ledgerFailure';
 import { mapEnrollmentStatusToEntryPaymentStatus } from './useEntryManagementActions';
+
+export type { LedgerWriteOutcome } from '@/features/payments/ledgerFailure';
 
 function toNumberOrNull(value: number | string | null): number | null {
   if (value == null) return null;
@@ -78,87 +101,6 @@ export function applyRecordedEnrollmentPayment(
   };
 }
 
-/** Postgres code of the RPCs' own validation refusals (every RAISE they can reach). */
-const RPC_REFUSAL_CODE = '22023';
-/** Postgres insufficient_privilege: raised before either RPC writes anything. */
-const NOT_AUTHORIZED_CODE = '42501';
-
-const LEDGER_NOT_AUTHORIZED = 'You do not have permission to record payments for this entry.';
-// Anything else, including a lost connection after the server saved it. A retry
-// of the same payment from its dialog carries the same id and is recorded once
-// (MYK9-1936); a refund carries no id, so the secretary still checks first.
-const LEDGER_UNCONFIRMED =
-  "We could not confirm this was saved. Check the entry's payments: if it is not there, try again.";
-
-/**
- * The 22023 refusals the SQL writes for the person at the desk (a date or an
- * amount they typed), matched on the exact RAISE text in
- * `record_enrollment_payment`. The same code also carries technical refusals
- * (unsupported kind, enrollment not found, client_payment_id misuse, a method
- * the form never offers); those are not listed, so they never reach the screen.
- */
-const FRIENDLY_REFUSALS: readonly RegExp[] = [
-  /^received date .+ is after today \(.+\) on the show's calendar$/,
-  /^a payment amount must be greater than zero$/,
-  /^invalid payment amount \S+$/,
-  /^invalid refund amount \S*$/,
-  /^refund \S+ exceeds the \S+ still held \(\S+ paid, \S+ already refunded\)$/,
-];
-
-/**
- * MYK9-1936: a retry carried the payment's id with a changed received date or check
- * number, and the first save had landed. Nothing new is written, but the payment IS on
- * the form (as first typed), so this is not "not recorded".
- */
-const CHANGED_RETRY_REFUSAL =
-  /^client_payment_id \S+ was already saved with a different received date or reference$/;
-const LEDGER_CHANGED_RETRY =
-  "This payment may already be saved with the earlier date or check number. Check the entry's payments before saving again.";
-
-// Every 22023 is raised before either RPC writes a row, so "not recorded" is
-// true here; the cause is on our side, not something the secretary typed.
-const LEDGER_REFUSED_TECHNICAL =
-  'Payment not recorded. Something went wrong with this request. Restart the app and try again.';
-
-/**
- * MYK9-2156: how a ledger write ended. `failed` is a refusal raised before the
- * RPC writes anything, so nothing was recorded; `unconfirmed` is anything else
- * (a lost connection, a timeout), where the server may have saved it and a
- * retry could record the payment twice.
- */
-export type LedgerWriteOutcome = 'saved' | 'failed' | 'unconfirmed';
-
-/**
- * MYK9-1824: what the secretary reads when a payment write fails. The RPCs'
- * refusals written for a person keep their reason (MYK9-677, MYK9-773: "says
- * why"); nothing else is shown raw, and the logger keeps the raw error.
- */
-function ledgerFailure(err: unknown): {
-  outcome: Exclude<LedgerWriteOutcome, 'saved'>;
-  message: string;
-} {
-  const code =
-    typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined;
-  if (
-    code === RPC_REFUSAL_CODE &&
-    err instanceof Error &&
-    CHANGED_RETRY_REFUSAL.test(err.message)
-  ) {
-    // The dialog then asks to check the form's payments, never "Not saved".
-    return { outcome: 'unconfirmed', message: LEDGER_CHANGED_RETRY };
-  }
-  if (code === RPC_REFUSAL_CODE && err instanceof Error) {
-    return {
-      outcome: 'failed',
-      message: FRIENDLY_REFUSALS.some(pattern => pattern.test(err.message))
-        ? `Payment not recorded: ${err.message}`
-        : LEDGER_REFUSED_TECHNICAL,
-    };
-  }
-  if (code === NOT_AUTHORIZED_CODE) return { outcome: 'failed', message: LEDGER_NOT_AUTHORIZED };
-  return { outcome: 'unconfirmed', message: LEDGER_UNCONFIRMED };
-}
-
 /**
  * MYK9-2736: a one-class refund's failure, worded by the server's refusal (its hint, 42501, or a
  * server without the function). Each of those is raised before anything is written; anything
@@ -174,6 +116,9 @@ function classRefundFailure(err: unknown): ReturnType<typeof ledgerFailure> {
     isRefundDecisionRpcMissing(err);
   return { outcome: refused ? 'failed' : 'unconfirmed', message: deskRefundErrorMessage(err) };
 }
+
+/** A cash or check payment whose amount she typed (Partial Payment). */
+type TypedPaymentAction = Extract<EnrollmentLedgerAction, { kind: 'payment' }> & { amount: number };
 
 export interface EnrollmentLedgerControls {
   /** Records one cash/check payment, refund or "Payment Due" reset (MYK9-2156: says how it ended). */
@@ -210,12 +155,45 @@ export interface EnrollmentLedgerWithClassRefund extends EnrollmentLedgerControl
 export function useEnrollmentLedgerActions({
   setEntries,
   showTimeZone,
+  showId,
 }: {
   setEntries: React.Dispatch<React.SetStateAction<EntryManagementEntry[]>>;
   showTimeZone: string;
+  /** The show the page is on: stamped on a payment kept on this device (MYK9-2479). */
+  showId?: string | null | undefined;
 }): EnrollmentLedgerWithClassRefund {
   const queryClient = useQueryClient();
   const todayInShowZone = currentCalendarDate(new Date(), showTimeZone);
+
+  const userId = useSignedInUserId();
+
+  const applyRecorded = useCallback(
+    (enrollmentId: string, recorded: RecordedEnrollmentPayment, classEntryId?: string) => {
+      setEntries(prev =>
+        withClassRefundAttribution(
+          prev.map(entry =>
+            entry.registrationId === enrollmentId
+              ? applyRecordedEnrollmentPayment(entry, recorded)
+              : entry
+          ),
+          // MYK9-2806: the class this write refunded is named by its ledger row; the marks
+          // already on the page stay, and any class "Payment Due" reopened loses its mark.
+          classRefundedIdsOf(prev, classEntryId)
+        )
+      );
+      void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+    },
+    [queryClient, setEntries]
+  );
+
+  // MYK9-2479: a payment kept on this device and sent later lands on the open page too.
+  useEffect(
+    () =>
+      onDeskPaymentRecorded(event => {
+        if (event.recorded) applyRecorded(event.enrollmentId, event.recorded);
+      }),
+    [applyRecorded]
+  );
 
   const apply = useCallback(
     async (
@@ -225,20 +203,7 @@ export function useEnrollmentLedgerActions({
       classEntryId?: string
     ): Promise<LedgerWriteOutcome> => {
       try {
-        const recorded = await write();
-        setEntries(prev =>
-          withClassRefundAttribution(
-            prev.map(entry =>
-              entry.registrationId === enrollmentId
-                ? applyRecordedEnrollmentPayment(entry, recorded)
-                : entry
-            ),
-            // MYK9-2806: the class this write refunded is named by its ledger row; the marks
-            // already on the page stay, and any class "Payment Due" reopened loses its mark.
-            classRefundedIdsOf(prev, classEntryId)
-          )
-        );
-        void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+        applyRecorded(enrollmentId, await write(), classEntryId);
         return 'saved';
       } catch (err) {
         const failure = describeFailure(err);
@@ -247,13 +212,66 @@ export function useEnrollmentLedgerActions({
         return failure.outcome;
       }
     },
-    [queryClient, setEntries]
+    [applyRecorded]
+  );
+
+  /**
+   * MYK9-2479 (owner decision 2026-12-13): a cash or check payment with its amount typed is
+   * sent at once, and kept on this device under its own id when the server cannot be reached
+   * (offline, or no answer in 10 seconds). It then sends on its own, as this account, through
+   * this same write. A refusal is never kept: nothing was recorded, and the dialog says why.
+   */
+  const recordTypedPayment = useCallback(
+    async (enrollmentId: string, action: TypedPaymentAction): Promise<LedgerWriteOutcome> => {
+      const keep = (): LedgerWriteOutcome => {
+        if (!userId) {
+          toast.error(LEDGER_UNCONFIRMED_NO_ACCOUNT);
+          return 'unconfirmed';
+        }
+        try {
+          keepDeskPayment({
+            clientPaymentId: action.clientPaymentId,
+            ownerId: userId,
+            enrollmentId,
+            showId: showId ?? null,
+            method: action.method,
+            amount: action.amount,
+            receivedOn: action.receivedOn,
+            reference: action.reference?.trim() || null,
+          });
+        } catch {
+          toast.error(DESK_PAYMENT_NOT_KEPT);
+          return 'unconfirmed';
+        }
+        toast.info(DESK_PAYMENT_KEPT);
+        return 'kept';
+      };
+      if (navigator.onLine === false) return keep();
+      try {
+        const recorded = await withDeskSendTimeout(recordEnrollmentPayment(enrollmentId, action));
+        // The same id may also be kept from an earlier try in another tab: it is recorded now.
+        forgetDeskPayment(action.clientPaymentId);
+        applyRecorded(enrollmentId, recorded);
+        return 'saved';
+      } catch (err) {
+        const failure = ledgerFailure(err);
+        logger.error('Error recording enrollment payment:', 'secretary', {}, err as Error);
+        if (failure.outcome === 'failed' || isChangedRetryRefusal(err)) {
+          toast.error(failure.message);
+          return failure.outcome;
+        }
+        return keep();
+      }
+    },
+    [applyRecorded, showId, userId]
   );
 
   const record = useCallback(
     (enrollmentId: string, action: EnrollmentLedgerAction) =>
-      apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action)),
-    [apply]
+      action.kind === 'payment' && action.amount !== null
+        ? recordTypedPayment(enrollmentId, { ...action, amount: action.amount })
+        : apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action)),
+    [apply, recordTypedPayment]
   );
 
   const markPaidOnline = useCallback(

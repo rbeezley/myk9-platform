@@ -32,7 +32,8 @@ export function useLedgerDialogSave() {
       } finally {
         inFlight.current = false;
       }
-      if (outcome === 'saved') {
+      // MYK9-2479: a payment kept on this device is safe; it sends on its own under its id.
+      if (outcome === 'saved' || outcome === 'kept') {
         setStatus('idle');
         onSaved();
       } else {

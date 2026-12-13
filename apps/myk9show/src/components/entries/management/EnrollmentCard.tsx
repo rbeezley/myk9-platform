@@ -31,6 +31,7 @@ import {
 } from './enrollmentPayment';
 import { EnrollmentFullPaymentDialog } from './EnrollmentFullPaymentDialog';
 import { EnrollmentPartialPaymentDialog } from './EnrollmentPartialPaymentDialog';
+import { DeskPaymentLines } from './DeskPaymentLines';
 import { EnrollmentRefundDialog } from './EnrollmentRefundDialog';
 import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
@@ -357,6 +358,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
           </div>
         </div>
         <EntryFormClassRefunds entries={group.entries} />
+        <DeskPaymentLines enrollmentId={enrollmentId} />
       </div>
 
       <EnrollmentCommunicationSection

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { countUnsentForForm } from '@/features/payments/deskPayments/deskPaymentStore';
+import { FORM_CHANGE_WAITS_FOR_DEVICE } from '@/features/payments/deskPayments/deskPaymentCopy';
 import { useShowStore } from '@/store/showStore';
 import { useCanRecordDeskPayment } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
@@ -70,12 +73,28 @@ export function useEnrollmentDialogControls(
   // MYK9-1841: "Paid in Full: Online" and "Payment Due" change what the whole
   // form owes, so both ask once first, like every other item in the menu. Both
   // menus (the Payment section's and the checklist's) call these openers.
-  const askMarkPaidOnline = () => setLedgerConfirm({ open: true, kind: 'paid-online' });
-  const askMarkPaymentDue = () => setLedgerConfirm({ open: true, kind: 'payment-due' });
+  //
+  // MYK9-2479: every change that sets what the whole form owes (these two and Paid in Full by
+  // cash or check, which pays the server's due) waits while this device still holds a payment
+  // for the form, any account's: the server's balance does not include it yet, so the change
+  // would be made against a stale figure and the payment would land on top of it.
+  const holdForDevicePayments = () => {
+    if (!enrollmentId || countUnsentForForm(enrollmentId) === 0) return false;
+    toast.error(FORM_CHANGE_WAITS_FOR_DEVICE);
+    return true;
+  };
+  const askMarkPaidOnline = () => {
+    if (holdForDevicePayments()) return;
+    setLedgerConfirm({ open: true, kind: 'paid-online' });
+  };
+  const askMarkPaymentDue = () => {
+    if (holdForDevicePayments()) return;
+    setLedgerConfirm({ open: true, kind: 'payment-due' });
+  };
   const closeLedgerConfirm = () => setLedgerConfirm(current => ({ ...current, open: false }));
 
   const confirmLedgerChange = () => {
-    if (enrollmentId) {
+    if (enrollmentId && !holdForDevicePayments()) {
       if (ledgerConfirm.kind === 'paid-online') {
         // Online money is not the desk's (no ledger row), but the server runs the
         // same entries cascade as a desk payment (MYK9-773).
@@ -90,6 +109,7 @@ export function useEnrollmentDialogControls(
   // MYK9-677: cash and check money goes through the payments ledger, one row
   // per payment with the day it was received.
   const openFullPayment = (method: FullPaymentDialog['method']) => {
+    if (holdForDevicePayments()) return;
     fullSave.reset();
     fullAttempt.clear();
     setFullDialog({ open: true, method, checkNumber: '', receivedOn: today });
@@ -110,7 +130,7 @@ export function useEnrollmentDialogControls(
   // MYK9-2156: each dialog closes only once its write succeeds; a failed write
   // keeps it open with what was typed (useLedgerDialogSave).
   const confirmFullPayment = () => {
-    if (!enrollmentId || !fullDialog.receivedOn) return;
+    if (!enrollmentId || !fullDialog.receivedOn || holdForDevicePayments()) return;
     const action = fullAttempt.withId(enrollmentId, {
       kind: 'payment',
       method: fullDialog.method,
@@ -134,7 +154,9 @@ export function useEnrollmentDialogControls(
       partialDialog.checkNumber,
       partialDialog.receivedOn
     );
-    if (!result || !enrollmentId) return;
+    // MYK9-2479: a payment kept on this device meets the server's date check only when it
+    // sends, so a future date is refused here, before anything is saved.
+    if (!result || !enrollmentId || result.receivedOn > today) return;
     const action = partialAttempt.withId(enrollmentId, result);
     void partialSave.save(
       () => paymentLedger.record(enrollmentId, action),

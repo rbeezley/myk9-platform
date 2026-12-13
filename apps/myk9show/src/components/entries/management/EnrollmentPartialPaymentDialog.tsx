@@ -134,6 +134,13 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
             </p>
           );
         })()}
+        {state.receivedOn > todayInShowZone && (
+          // MYK9-2479: checked here too, because a payment kept on this device is only checked
+          // by the server when it sends.
+          <p role="alert" className="text-xs text-destructive" data-testid="received-on-future">
+            The received date cannot be after today.
+          </p>
+        )}
         <LedgerNotSavedNote status={saveStatus} />
       </div>
       <DialogFooter>
@@ -146,6 +153,7 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
             !state.amountPaid ||
             !(parseFloat(state.amountPaid) > 0) ||
             !state.receivedOn ||
+            state.receivedOn > todayInShowZone ||
             saveStatus === 'saving'
           }
         >

@@ -167,7 +167,8 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
         .first()
         .boundingBox())!.y;
       expect(searchTop - tabsBottom).toBeGreaterThanOrEqual(0);
-      expect(searchTop - tabsBottom).toBeLessThanOrEqual(40);
+      // Dogs adds its title row with Add Dog above the search (MYK9-2991).
+      expect(searchTop - tabsBottom).toBeLessThanOrEqual(noun === 'Dog' ? 100 : 40);
       // No visible h1 on the empty list page (the one h1 is screen-reader only). Dogs has no such
       // page: it opens a dog.
       if (noun !== 'Dog') {

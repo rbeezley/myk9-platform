@@ -13,12 +13,19 @@ import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TabsContent } from '@/components/ui/tabs';
 import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
 import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
-import { ShowResultsTab } from '@/components/results/ShowResultsTab';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
+import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
 import type { EntryStatus, EntryStatusInfo } from '@/utils/entryStatusUtils';
 import type { Show } from '@/types/show-types';
 import { showHeroParent } from './showHeroParent';
 import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
 import type { HeroViewer } from '@/components/common/heroParentLink';
+
+// Lazy so the charts library (recharts, via the stats sub-tabs) stays out of the show page's
+// static import graph; the page mounts sooner on a slow connection (MYK9-2999).
+const ShowResultsTab = lazyWithRetry(() =>
+  import('@/components/results/ShowResultsTab').then(m => ({ default: m.ShowResultsTab }))
+);
 
 const ENTRY_STATUS_HERO_VARIANT: Record<
   EntryStatus,
@@ -200,7 +207,9 @@ export function ShowExhibitorView({
           )}
 
           <TabsContent value="results">
-            <ShowResultsTab showId={show.id} />
+            <SuspenseWrapper>
+              <ShowResultsTab showId={show.id} />
+            </SuspenseWrapper>
           </TabsContent>
         </PrimaryTabs>
       )}

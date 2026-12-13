@@ -38,10 +38,18 @@ import { useVisibleResultFields, deriveClassState } from '@/hooks/useVisibleResu
 import { queryKeys } from '@/lib/queryClient';
 import { useShowStats } from '@/hooks/queries/useShowStats';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
-import { ShowStatsSubTab } from '@/components/analytics/ShowStatsSubTab';
-import { JudgeStatsSubTab } from '@/components/analytics/JudgeStatsSubTab';
+import { lazyWithRetry } from '@/utils/lazyWithRetry';
+import { SuspenseWrapper } from '@/routes/utils/SuspenseWrapper';
 import { isScored, type StatsEntry } from '@/components/analytics/analytics-utils';
 import { isShowStatsAvailable } from './showResultsViews';
+
+// Lazy: the stats sub-tabs pull in the charts library, which a visitor on the podium view never needs.
+const ShowStatsSubTab = lazyWithRetry(() =>
+  import('@/components/analytics/ShowStatsSubTab').then(m => ({ default: m.ShowStatsSubTab }))
+);
+const JudgeStatsSubTab = lazyWithRetry(() =>
+  import('@/components/analytics/JudgeStatsSubTab').then(m => ({ default: m.JudgeStatsSubTab }))
+);
 
 interface VisibilityGatedPodiumCardProps {
   cls: ClassResult;
@@ -305,13 +313,17 @@ export function ShowResultsTab({ showId }: ShowResultsTabProps) {
 
       {hasScoredEntries && (
         <PrimaryTabsContent value="show-stats">
-          <ShowStatsSubTab showId={showId} />
+          <SuspenseWrapper>
+            <ShowStatsSubTab showId={showId} />
+          </SuspenseWrapper>
         </PrimaryTabsContent>
       )}
 
       {hasJudges && (
         <PrimaryTabsContent value="judge-stats">
-          <JudgeStatsSubTab showId={showId} />
+          <SuspenseWrapper>
+            <JudgeStatsSubTab showId={showId} />
+          </SuspenseWrapper>
         </PrimaryTabsContent>
       )}
     </PrimaryTabs>

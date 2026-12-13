@@ -83,37 +83,36 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
             <EntryStatusBadge show={show} userHasEntries={userHasEntries} size="sm" />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {show.clubName && <span className="min-w-0 break-words">{show.clubName}</span>}
-            {show.clubName && show.startDate && <span className="text-muted-foreground/30">|</span>}
-            {show.startDate && (
-              <span className="flex-shrink-0">
-                {formatShowDateRange(show.startDate, show.endDate)}
-              </span>
-            )}
-          </div>
+          {/* Club and dates flow as one line of text so a wrap never strands the separator. */}
+          {(show.clubName || show.startDate) && (
+            <p className="text-sm text-muted-foreground break-words" data-testid="show-club-date">
+              {show.clubName && <span>{show.clubName}</span>}
+              {show.clubName && show.startDate && (
+                <span className="mx-2 text-muted-foreground/30">|</span>
+              )}
+              {show.startDate && <span>{formatShowDateRange(show.startDate, show.endDate)}</span>}
+            </p>
+          )}
 
-          <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {show.location && (
-              <div className="flex items-start gap-1.5 min-w-0">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-                <span className="min-w-0 break-words" data-testid="show-place">
-                  {show.location}
-                </span>
-                {distanceMiles !== null && (
-                  <span
-                    className="flex-shrink-0 font-medium text-foreground"
-                    data-testid="show-distance"
-                  >
-                    · {formatMiles(distanceMiles)}
-                  </span>
-                )}
-              </div>
-            )}
-            {show.preEntryFee && (
-              <span className="flex-shrink-0">{formatFee(show.preEntryFee)}</span>
-            )}
-          </div>
+          {/* Location, distance and fee also flow inline, so nothing is squeezed into a column. */}
+          {(show.location || show.preEntryFee) && (
+            <p className="text-sm text-muted-foreground break-words">
+              {show.location && (
+                <>
+                  <MapPin className="mr-1.5 -mt-0.5 inline h-3.5 w-3.5" />
+                  <span data-testid="show-place">{show.location}</span>
+                  {distanceMiles !== null && (
+                    <span className="font-medium text-foreground" data-testid="show-distance">
+                      {' '}
+                      · {formatMiles(distanceMiles)}
+                    </span>
+                  )}
+                </>
+              )}
+              {show.location && show.preEntryFee && <span className="mx-2">&middot;</span>}
+              {show.preEntryFee && formatFee(show.preEntryFee)}
+            </p>
+          )}
 
           {/* Tags: org badge + trial type badges */}
           <div className="flex items-center gap-1.5 flex-wrap">

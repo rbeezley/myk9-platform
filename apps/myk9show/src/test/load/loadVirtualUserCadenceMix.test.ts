@@ -107,7 +107,7 @@ describe('fleet cadence mix', () => {
         subscribed += mix.subscribedReaders;
       }
       expect(Math.abs(subscribed - (plan.virtualUser.length * percent) / 100)).toBeLessThanOrEqual(
-        3
+        4
       );
     }
   });

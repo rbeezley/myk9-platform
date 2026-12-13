@@ -55,8 +55,8 @@ export function subscribedPercentFromEnv(env: NodeJS.ProcessEnv): number {
  * fleet (rounding each shard the same way drifts by up to one reader per shard:
  * 98% of 248 readers became 248). The shard's own rounding is dithered by its
  * index: `(index + 0.5) / shardCount` is evenly spaced over [0, 1), so the
- * per-shard rounding errors cancel and the fleet total lands within a reader or
- * two of the exact share, at every percentage.
+ * per-shard rounding errors cancel and the fleet total lands within a few readers
+ * (under 4 of 248) of the exact share, at every percentage.
  */
 export function subscribedReaderQuota(
   readers: number,

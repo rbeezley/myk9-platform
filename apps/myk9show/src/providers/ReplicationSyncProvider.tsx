@@ -35,6 +35,7 @@ import {
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
 import { toast } from 'sonner';
+import { createConcurrencyLimiter } from './createConcurrencyLimiter';
 import { showConflictNotice } from './conflictNotice';
 import { showFailedWriteNotice } from './failedWriteNotice';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
@@ -130,6 +131,9 @@ export const REPLICATED_TABLES = [
   { name: 'waitlist_entries', table: replicatedWaitlistEntriesTable },
   { name: 'paperwork_prints', table: replicatedPaperworkPrintsTable },
 ] as const;
+
+/** MYK9-3015: table downloads one device runs in parallel during a pass. */
+export const MAX_PARALLEL_TABLE_DOWNLOADS = 4;
 
 const REPLICATED_TABLE_NAMES = REPLICATED_TABLES.map(({ name }) => name);
 const REPLICATED_TABLE_NAME_SET: ReadonlySet<string> = new Set(REPLICATED_TABLE_NAMES);
@@ -241,6 +245,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const pendingUploadTargets = useRef(new Map<string, UploadSyncTarget>());
   const scopedSyncInFlight = useRef(false);
   const pendingFullSync = useRef(false);
+  // MYK9-3015: one limiter per provider (one per device) shared by passes and single-table syncs.
+  const tableDownloadLimiter = useMemo(
+    () => createConcurrencyLimiter(MAX_PARALLEL_TABLE_DOWNLOADS),
+    []
+  );
   const syncInFlightRef = useRef(false);
   const passControllerRef = useRef<AbortController | null>(null);
   const failedDownloadTablesRef = useRef<Set<string>>(new Set());
@@ -325,7 +334,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       }));
 
       try {
-        const result = await tableConfig.table.sync(syncScopeId);
+        const result = await tableDownloadLimiter.run(() => tableConfig.table.sync(syncScopeId));
 
         if (result.success) {
           logger.info('Table synced', 'replication', {
@@ -470,33 +479,40 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           tablesStatus: { ...prev.tablesStatus, ...createTablesStatus(selectedNames, 'syncing') },
         }));
 
+        // MYK9-3015: at most MAX_PARALLEL_TABLE_DOWNLOADS reads per device at once (full and
+        // scoped passes alike), started in table order so shows, trials, classes and entries land
+        // first. A table that has not started when the pass aborts never starts.
         const syncResults = await Promise.all(
-          selectedTables.map(async ({ name, table, scope }) => {
-            try {
-              // Bounded by the pass signal whatever a table does after its download.
-              const result = await abortableWait(table.sync(scope, { signal }), signal);
-              // MYK9-2906: a full pass publishes each table the moment its own download lands,
-              // so a cold device's screens stop waiting on the slowest unrelated table.
-              if (!targets && result.success && !signal.aborted) publishTableSynced(name);
-              return {
-                name,
-                ok: result.success,
-                error: result.error,
-                recoveredFromEmptyReplica: result.recoveredFromEmptyReplica ?? false,
-                shortReplica: isShortOnlyFailure(result),
-              };
-            } catch (err) {
+          selectedTables.map(({ name, table, scope }) =>
+            tableDownloadLimiter.run(async () => {
               if (signal.aborted)
                 return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
-              logger.error('Table sync threw', 'replication', { name }, err as Error);
-              return {
-                name,
-                ok: false,
-                error: err instanceof Error ? err.message : String(err),
-                recoveredFromEmptyReplica: false,
-              };
-            }
-          })
+              try {
+                // Bounded by the pass signal whatever a table does after its download.
+                const result = await abortableWait(table.sync(scope, { signal }), signal);
+                // MYK9-2906: a full pass publishes each table the moment its own download lands,
+                // so a cold device's screens stop waiting on the slowest unrelated table.
+                if (!targets && result.success && !signal.aborted) publishTableSynced(name);
+                return {
+                  name,
+                  ok: result.success,
+                  error: result.error,
+                  recoveredFromEmptyReplica: result.recoveredFromEmptyReplica ?? false,
+                  shortReplica: isShortOnlyFailure(result),
+                };
+              } catch (err) {
+                if (signal.aborted)
+                  return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
+                logger.error('Table sync threw', 'replication', { name }, err as Error);
+                return {
+                  name,
+                  ok: false,
+                  error: err instanceof Error ? err.message : String(err),
+                  recoveredFromEmptyReplica: false,
+                };
+              }
+            })
+          )
         );
 
         if (signal.aborted) {

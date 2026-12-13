@@ -40,12 +40,29 @@ function tileAriaLabel(tile: MonthTile): string {
  * the open entries are before clicking. Past months sit dimmed to the left, so
  * the strip also replaces the old Past Shows tab (MYK9-427).
  */
+function currentMonthKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export function MonthScrubber({ shows, value, onChange, className }: MonthScrubberProps) {
   const tiles = useMemo(() => buildMonthTiles(shows, new Date(), value), [shows, value]);
   const selectedRef = useRef<HTMLButtonElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const currentRef = useRef<HTMLButtonElement>(null);
+  const currentKey = useMemo(() => currentMonthKey(), []);
 
-  // Land with the selected tile in view (past months sit to its left).
+  // Land with the selected tile in view (past months sit to its left). With All upcoming selected
+  // that tile is pinned at the left edge, so the strip opens on the current month beside it
+  // instead of on the oldest past month (MYK9-2989).
   useEffect(() => {
+    const strip = stripRef.current;
+    const current = currentRef.current;
+    if (value === ALL_MONTHS_KEY && strip && current) {
+      const pinned = selectedRef.current;
+      strip.scrollLeft = Math.max(0, current.offsetLeft - (pinned ? pinned.offsetWidth + 8 : 0));
+      return;
+    }
     // Guarded: jsdom has no scrollIntoView.
     selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [value]);
@@ -68,11 +85,12 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
 
   return (
     <div
+      ref={stripRef}
       role="radiogroup"
       aria-label="Filter shows by month"
       data-testid="month-scrubber"
       className={cn(
-        'flex gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1',
+        'relative flex gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1',
         className
       )}
     >
@@ -81,7 +99,10 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
         return (
           <button
             key={tile.key}
-            ref={selected ? selectedRef : undefined}
+            ref={el => {
+              if (selected) selectedRef.current = el;
+              if (tile.key === currentKey) currentRef.current = el;
+            }}
             type="button"
             role="radio"
             aria-checked={selected}
@@ -91,7 +112,11 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
             onClick={() => onChange(tile.key)}
             onKeyDown={event => handleKeyDown(event, index)}
             className={cn(
-              'flex min-h-[64px] min-w-[76px] flex-none flex-col items-center justify-center gap-1 rounded-xl border bg-card px-3 py-2 text-foreground shadow-card transition-[transform,box-shadow] duration-150',
+              // Phone: one 44 px line (label and count side by side); sm and up keeps the tall tile.
+              'flex min-h-11 flex-none flex-row items-center justify-center gap-1.5 rounded-xl border bg-card px-3 py-1 text-foreground shadow-card transition-[transform,box-shadow] duration-150',
+              'sm:min-h-[64px] sm:min-w-[76px] sm:flex-col sm:gap-1 sm:py-2',
+              // All upcoming stays on screen while earlier and later months scroll under it.
+              tile.key === ALL_MONTHS_KEY && 'sticky left-0 z-10',
               'hover:-translate-y-px hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               selected ? 'border-primary ring-1 ring-primary' : 'border-border',
               // Past months read as past by a dashed border and muted count, never
@@ -115,16 +140,16 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
             </span>
             <span
               className={cn(
-                'text-lg font-extrabold leading-none',
+                'text-base font-extrabold leading-none sm:text-lg',
                 tile.isPast && !selected && 'text-muted-foreground'
               )}
             >
               {tile.count}
             </span>
             {tile.key === ALL_MONTHS_KEY ? (
-              <span className="text-xs font-semibold text-primary">upcoming</span>
+              <span className="hidden text-xs font-semibold text-primary sm:inline">upcoming</span>
             ) : (
-              <span className="flex h-1.5 gap-[3px]" aria-hidden="true">
+              <span className="hidden h-1.5 gap-[3px] sm:flex" aria-hidden="true">
                 {tile.dots.map((dot, i) => (
                   <i key={i} className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASS[dot])} />
                 ))}

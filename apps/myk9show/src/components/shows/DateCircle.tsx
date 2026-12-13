@@ -8,6 +8,8 @@ interface DateCircleProps {
   endDate?: string;
   status: ShowCardStatus;
   size?: 'sm' | 'md';
+  /** Add a two-digit year to the month when the show is not in the current year. */
+  showOtherYear?: boolean;
 }
 
 function computeDays(startDate: string, endDate?: string): number | null {
@@ -41,14 +43,18 @@ export const DateCircle: React.FC<DateCircleProps> = ({
   endDate,
   status,
   size = 'sm',
+  showOtherYear = false,
 }) => {
   const styles = STATUS_STYLES[status];
   const days = computeDays(startDate, endDate);
-  const month = formatMonth(startDate);
+  const startYear = toLocalDate(startDate).getFullYear();
+  const otherYear = showOtherYear && startYear !== new Date().getFullYear();
+  const month = formatMonth(startDate) + (otherYear ? ` \u2019${String(startYear).slice(2)}` : '');
   const day = formatDay(startDate);
   const monthLong = formatMonthLong(startDate);
 
-  const ariaLabel = days ? `${monthLong} ${day}, ${days} day show` : `${monthLong} ${day}`;
+  const dayLabel = otherYear ? `${monthLong} ${day}, ${startYear}` : `${monthLong} ${day}`;
+  const ariaLabel = days ? `${dayLabel}, ${days} day show` : dayLabel;
 
   const sizeClasses = size === 'md' ? 'w-[60px] h-[60px]' : 'w-14 h-14';
   const monthSize = size === 'md' ? 'text-[11px]' : 'text-[10px]';

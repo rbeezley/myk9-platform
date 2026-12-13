@@ -4,7 +4,7 @@
  * while a selection exists, so a bulk action can reach past the current page.
  */
 
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface ListResultLineProps {
@@ -83,7 +83,9 @@ export function ListResultLine({
 
   // Quiet keeps the live region in the DOM, empty: a region created already filled is often not
   // announced, so the first search would say nothing.
-  const quiet = quietWhenUnfiltered && !filtered && !children;
+  // `Children.toArray` drops false and null, so a slot that rendered nothing counts as empty.
+  const hasChildren = Children.toArray(children).length > 0;
+  const quiet = quietWhenUnfiltered && !filtered && !hasChildren;
   const canSelectAll =
     selectAll !== undefined && selectAll.selectedCount > 0 && selectAll.selectedCount < shown;
 
@@ -110,7 +112,7 @@ export function ListResultLine({
           Select all {plural(shown, noun)}
         </button>
       )}
-      {children && (
+      {hasChildren && (
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
       )}
     </div>

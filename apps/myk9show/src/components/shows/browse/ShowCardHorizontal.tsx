@@ -23,6 +23,14 @@ export interface ShowCardHorizontalProps {
   distanceMiles?: number | null;
 }
 
+/** "Tulsa, OK" from the show's own city and state; the full location text when either is missing. */
+export function showPlace(show: Pick<Show, 'city' | 'state' | 'location'>): string | undefined {
+  const city = show.city?.trim();
+  const state = show.state?.trim();
+  if (city && state) return `${city}, ${state}`;
+  return show.location || undefined;
+}
+
 /**
  * Horizontal show card for BrowseShowsPage.
  * Clickable — navigates to show details.
@@ -37,6 +45,7 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
   const entryDogLink = useEntryDogLink();
   const entryStatus = getEntryStatus(show, userHasEntries);
   const showCardStatus = getShowCardStatus(show, entryStatus.status);
+  const place = showPlace(show);
 
   return (
     <div
@@ -54,7 +63,7 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
         className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         aria-label={`View ${show.name}`}
       />
-      <div className="flex flex-row items-center gap-3 p-4">
+      <div className="flex flex-row items-start gap-3 p-4">
         {/* Left: checkbox + DateCircle */}
         <div className="flex items-center gap-3 flex-shrink-0">
           {onToggleSelect && (
@@ -71,18 +80,16 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
               />
             </div>
           )}
-          <DateCircle startDate={show.startDate} endDate={show.endDate} status={showCardStatus} />
+          <DateCircle
+            startDate={show.startDate}
+            endDate={show.endDate}
+            status={showCardStatus}
+            showOtherYear
+          />
         </div>
 
-        {/* Center: title + meta + tags */}
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex items-start gap-2 flex-wrap">
-            <h3 className="text-base font-semibold leading-tight group-hover:text-primary transition-colors break-words min-w-0">
-              {show.name}
-            </h3>
-            <EntryStatusBadge show={show} userHasEntries={userHasEntries} size="sm" />
-          </div>
-
+        {/* Center: club, name, place, then registry, fee and entry status */}
+        <div className="flex-1 min-w-0 space-y-1">
           {/* Club and dates flow as one line of text so a wrap never strands the separator. */}
           {(show.clubName || show.startDate) && (
             <p className="text-sm text-muted-foreground break-words" data-testid="show-club-date">
@@ -94,41 +101,43 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
             </p>
           )}
 
-          {/* Location, distance and fee also flow inline, so nothing is squeezed into a column. */}
-          {(show.location || show.preEntryFee) && (
-            <p className="text-sm text-muted-foreground break-words">
-              {show.location && (
-                <>
-                  <MapPin className="mr-1.5 -mt-0.5 inline h-3.5 w-3.5" />
-                  <span data-testid="show-place">{show.location}</span>
-                  {distanceMiles !== null && (
-                    <span className="font-medium text-foreground" data-testid="show-distance">
-                      {' '}
-                      · {formatMiles(distanceMiles)}
-                    </span>
-                  )}
-                </>
+          <h3 className="text-lg font-semibold leading-tight group-hover:text-primary transition-colors break-words min-w-0">
+            {show.name}
+          </h3>
+
+          {/* City and state from the show's own fields; the full address lives on the detail page. */}
+          {place && (
+            <p className="text-sm text-foreground/80 break-words">
+              <MapPin className="mr-1.5 -mt-0.5 inline h-3.5 w-3.5" aria-hidden="true" />
+              <span data-testid="show-place">{place}</span>
+              {distanceMiles !== null && (
+                <span className="font-medium text-foreground" data-testid="show-distance">
+                  {' '}
+                  · {formatMiles(distanceMiles)}
+                </span>
               )}
-              {show.location && show.preEntryFee && <span className="mx-2">&middot;</span>}
-              {show.preEntryFee && formatFee(show.preEntryFee)}
             </p>
           )}
 
-          {/* Tags: org badge + trial type badges */}
-          <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Registry, fee and entry status share the last row. */}
+          <div className="flex items-center gap-x-2 gap-y-1 flex-wrap pt-0.5">
             {getTypeBadge(show.organization)}
             {show.events
               .filter(e => e !== show.organization)
               .map(event => (
                 <React.Fragment key={event}>{getTypeBadge(event)}</React.Fragment>
               ))}
+            {show.preEntryFee && (
+              <span className="text-sm text-muted-foreground">{formatFee(show.preEntryFee)}</span>
+            )}
+            <EntryStatusBadge show={show} userHasEntries={userHasEntries} size="sm" />
           </div>
         </div>
 
         {/* Trailing arrow — terracotta for actionable shows, muted for closed */}
         <ChevronRight
           className={cn(
-            'h-5 w-5 flex-shrink-0 transition-colors opacity-50 group-hover:opacity-100',
+            'mt-1 h-5 w-5 flex-shrink-0 transition-colors opacity-50 group-hover:opacity-100',
             entryStatus.canEnter ? 'text-primary' : 'text-muted-foreground'
           )}
           aria-hidden="true"

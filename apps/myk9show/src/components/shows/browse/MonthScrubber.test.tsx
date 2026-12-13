@@ -97,4 +97,22 @@ describe('MonthScrubber', () => {
     expect(selected.querySelector('span')).toHaveClass('text-xs');
     expect(screen.getByText('upcoming')).toHaveClass('text-xs');
   });
+
+  // MYK9-2989: All upcoming is pinned at the left, so the strip opens on the current month
+  // beside it, not on the oldest past month.
+  it('opens on the current month next to the pinned All upcoming tile', () => {
+    const offsetLeft = vi
+      .spyOn(HTMLElement.prototype, 'offsetLeft', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('aria-label')?.startsWith('September 2026') ? 400 : 0;
+      });
+    const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
+
+    render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
+
+    expect(screen.getByTestId('month-scrubber').scrollLeft).toBe(400 - 80 - 8);
+    expect(screen.getByRole('radio', { name: /All upcoming/ })).toHaveClass('sticky', 'left-0');
+    offsetLeft.mockRestore();
+    offsetWidth.mockRestore();
+  });
 });

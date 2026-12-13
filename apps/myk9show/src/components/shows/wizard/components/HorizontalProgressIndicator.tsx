@@ -65,7 +65,15 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
     const current = steps.find(step => step.id === currentStep);
     const columns = { gridTemplateColumns: `repeat(${Math.max(steps.length, 1)}, minmax(0, 1fr))` };
     return (
-      <nav className={cn('w-full', className)} role="navigation" aria-label="Wizard progress">
+      // data-sticky-pin is on the nav, not the step list: a collapsing sticky header (the
+      // registration wizard shell) keeps from this element down in view, so the "Step N of T"
+      // line and the trailing draft status stay pinned with the segments (MYK9-2990).
+      <nav
+        data-sticky-pin=""
+        className={cn('w-full', className)}
+        role="navigation"
+        aria-label="Wizard progress"
+      >
         <div className="flex items-baseline gap-2 text-sm">
           <span className="font-semibold text-foreground">
             Step {Math.min(currentStep + 1, steps.length)} of {steps.length}
@@ -89,13 +97,12 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
           aria-valuenow={completedCount}
           aria-valuetext={`${completedCount} of ${steps.length} steps complete`}
         />
-        {/* data-sticky-pin keeps parity with the rail's marker. Each step is one 44px
+        {/* Each step is one 44px
             touch target (slim bar, and from 640px up its name) so the visible label is
             clickable too. On a phone the pull-up margins let the targets overlap the
             text line above and the strip's padding below, keeping the strip about 60px. */}
         <ol
           data-testid="wizard-step-list"
-          data-sticky-pin=""
           className="-mb-2.5 -mt-3 grid gap-1 sm:mb-0 sm:mt-1"
           style={columns}
         >

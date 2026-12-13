@@ -64,6 +64,33 @@ test.describe('registration dog step shows the first dog above the footer', () =
       );
       expect(overflow).toBe(0);
 
+      // Scrolled, the pinned header keeps the whole "Step N of T" line, the draft status and the
+      // step buttons on screen, with the buttons inside the header (the collapse starts at the
+      // stepper, so nothing is clipped at the top or protrudes below).
+      const shell = page.getByTestId('registration-wizard-shell');
+      await shell.evaluate(el => el.scrollTo({ top: 600 }));
+      await expect.poll(() => shell.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+      const shellTop = await shell.evaluate(el => el.getBoundingClientRect().top);
+      const stepLine = await page.getByText('Step 1 of 4', { exact: true }).boundingBox();
+      const draft = await page.getByTestId('draft-indicator').boundingBox();
+      const headerBox = await page.getByTestId('registration-wizard-header').boundingBox();
+      const lastStep = await page.getByTestId('wizard-step-segment-0').boundingBox();
+      expect(stepLine).not.toBeNull();
+      expect(draft).not.toBeNull();
+      expect(headerBox).not.toBeNull();
+      expect(lastStep).not.toBeNull();
+      expect(stepLine!.y, 'Step N of T line is not clipped at the top').toBeGreaterThanOrEqual(
+        shellTop - 0.5
+      );
+      expect(draft!.y, 'draft status is not clipped at the top').toBeGreaterThanOrEqual(
+        shellTop - 0.5
+      );
+      expect(
+        lastStep!.y + lastStep!.height,
+        'step segment stays inside the pinned header'
+      ).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
+      await shell.evaluate(el => el.scrollTo({ top: 0 }));
+
       await testInfo.attach(`dog-step-${viewport.id}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

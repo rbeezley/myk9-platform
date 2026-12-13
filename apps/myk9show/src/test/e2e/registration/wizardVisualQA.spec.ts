@@ -673,7 +673,7 @@ test('the phone entries bar totals the cart without covering the class list', as
       .getByTestId('registration-wizard-shell')
       .evaluate(el => el.getBoundingClientRect().top);
     const phoneStepListTop = await page
-      .getByTestId('wizard-step-list')
+      .locator('[data-sticky-pin]')
       .evaluate(el => el.getBoundingClientRect().top);
     expect(
       Math.abs(phoneStepListTop - phoneShellTop),
@@ -758,7 +758,7 @@ test('phone sticky chrome takes at most a third of the viewport once scrolled', 
   ).toBeLessThanOrEqual(1 / 3);
 
   // The stepper stays reachable: its step list is what the header keeps.
-  const stepList = await page.getByTestId('wizard-step-list').boundingBox();
+  const stepList = await page.locator('[data-sticky-pin]').boundingBox();
   const portTop = await shell.evaluate(el => el.getBoundingClientRect().top);
   expect(stepList).not.toBeNull();
   expect(Math.abs(stepList!.y - portTop)).toBeLessThanOrEqual(1);

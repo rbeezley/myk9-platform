@@ -252,7 +252,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         rootRef={scrollTopRef}
         {...(entriesPanel ? { aside: entriesPanel } : {})}
         header={
-          <div className="container mx-auto max-w-7xl px-4 pb-1 pt-1 sm:px-6 sm:pb-3 sm:pt-3">
+          <div className="container mx-auto max-w-7xl px-4 pb-3 pt-1 sm:px-6 sm:pt-3">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               {/* size="touch", not "default": default is h-10 (measured 181x40
                   in Chrome), under the 44px floor. The sibling exit on the

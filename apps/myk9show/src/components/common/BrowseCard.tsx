@@ -126,6 +126,7 @@ export function BrowseCardAvatar({
 
   return (
     <div
+      aria-hidden={alt === '' ? true : undefined}
       className={`flex ${box} shrink-0 items-center justify-center bg-primary/10 ${initial} font-semibold text-primary ring-2 ring-border ${rounded}`}
     >
       {fallback}

@@ -3,7 +3,7 @@ import { CompactRecordList } from '@/components/layout/CompactRecordList';
 import type { Dog } from '@/types/dog-types';
 import { getDogDisplayName } from '@/types/dog-types';
 import { BrowseCardAvatar } from '@/components/common/BrowseCard';
-import { DogStatusBadge } from '@/components/dogs/common/DogStatusBadge';
+import { DogStatusBadge, hasStatusBadge } from '@/components/dogs/common/DogStatusBadge';
 import { getDogIdentityLine } from './dogCardFacts';
 
 interface DogsCompactListProps {
@@ -44,7 +44,9 @@ export const DogsCompactList: React.FC<DogsCompactListProps> = ({
           size="sm"
         />
       ),
-      titleAdornment: <DogStatusBadge status={dog.status} />,
+      titleAdornment: hasStatusBadge(dog.status) ? (
+        <DogStatusBadge status={dog.status} />
+      ) : undefined,
     })}
   />
 );

@@ -2,7 +2,7 @@ import React from 'react';
 import { getDogDisplayName, type Dog } from '@/types/dog-types';
 import { BrowseCard, BrowseCardAvatar } from '@/components/common/BrowseCard';
 import { getDogIdentityLine } from './dogCardFacts';
-import { DogStatusBadge } from '@/components/dogs/common/DogStatusBadge';
+import { DogStatusBadge, hasStatusBadge } from '@/components/dogs/common/DogStatusBadge';
 import { DogRegistryList } from '@/components/dogs/common/DogRegistryList';
 import { buildDogCardRegistryModel } from '@/components/dogs/common/dogRegistryModel';
 
@@ -43,8 +43,8 @@ export const DogsGridView: React.FC<DogsGridViewProps> = ({ dogs, showOwner = tr
               />
             }
             chevron
-            badges={<DogStatusBadge status={dog.status} />}
-            footer={<DogRegistryList registry={registry} />}
+            badges={hasStatusBadge(dog.status) ? <DogStatusBadge status={dog.status} /> : undefined}
+            footer={registry.rows.length > 0 ? <DogRegistryList registry={registry} /> : undefined}
           >
             {identityLine && <p className="m-0 text-sm text-muted-foreground">{identityLine}</p>}
           </BrowseCard>

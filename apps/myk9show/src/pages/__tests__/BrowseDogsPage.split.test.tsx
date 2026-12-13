@@ -83,13 +83,23 @@ vi.mock('@/components/layout/MasterDetailLayout', async importOriginal => {
 });
 
 import BrowseDogsPage from '../BrowseDogsPage';
+import { CloseDetailLink } from '@/components/layout/CloseDetailLink';
 
 function Probe() {
   return <p data-testid="loc">{useLocation().pathname}</p>;
 }
 
 function renderSplit(path = '/dogs/d1') {
-  const page = <BrowseDogsPage detail={<p>the open dog</p>} />;
+  const page = (
+    <BrowseDogsPage
+      detail={
+        <>
+          <p>the open dog</p>
+          <CloseDetailLink to="/dogs" label="Close dog" />
+        </>
+      }
+    />
+  );
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -135,6 +145,12 @@ describe('BrowseDogsPage beside an open dog', () => {
   it('opens the first dog when none is asked for, so the right pane is never a blank prompt', async () => {
     renderSplit('/dogs');
     expect(await screen.findByTestId('loc')).toHaveTextContent('/dogs/d1');
+  });
+
+  it('stays closed after the viewer closes the open dog', async () => {
+    renderSplit('/dogs/d2');
+    await userEvent.click(screen.getByRole('link', { name: 'Close dog' }));
+    expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
   });
 
   it('leaves the list alone while the Add Dog panel is open, and keeps a requested dog', () => {

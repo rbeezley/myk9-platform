@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LIST_NAVIGATION_STATE } from '@/components/layout/listNavigation';
 
 /**
@@ -21,8 +21,10 @@ export function useOpenFirstDog({
   filterQuery: string;
 }) {
   const navigate = useNavigate();
+  // The detail pane's Close button lands on the bare list route; that is the viewer's choice.
+  const closed = (useLocation().state as { closedDetail?: boolean } | null)?.closedDetail === true;
   useEffect(() => {
-    if (!enabled || selectedId || !firstDogId) return;
+    if (!enabled || closed || selectedId || !firstDogId) return;
     navigate(`/dogs/${firstDogId}${filterQuery}`, { replace: true, state: LIST_NAVIGATION_STATE });
-  }, [enabled, selectedId, firstDogId, filterQuery, navigate]);
+  }, [enabled, closed, selectedId, firstDogId, filterQuery, navigate]);
 }

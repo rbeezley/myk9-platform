@@ -1,4 +1,5 @@
 import type { ReaderContext } from './loadVirtualUserContext';
+import type { EnrichmentKeyRow } from './loadVirtualUserEnrichmentCache';
 
 /**
  * The reads `ReplicatedClassesTable.enrichClassRows` makes for every classes delta
@@ -12,10 +13,7 @@ import type { ReaderContext } from './loadVirtualUserContext';
  * Every stage is best-effort in the application, so none of them fails the pass.
  */
 
-export interface EnrichableClassRow {
-  readonly id: string | number;
-  readonly trial_id?: string | null;
-}
+export type EnrichableClassRow = EnrichmentKeyRow;
 
 interface TrialRow {
   readonly id: string;
@@ -76,7 +74,7 @@ async function resolveVisibility(
   ctx: ReaderContext,
   rows: readonly EnrichableClassRow[],
   preloaded: PreloadedTrials
-): Promise<void> {
+): Promise<boolean> {
   const scoped = [
     ...new Map(rows.filter(row => row.trial_id).map(row => [String(row.id), row])).values(),
   ];
@@ -87,7 +85,7 @@ async function resolveVisibility(
       ? preloaded.filter(trial => trialIds.includes(trial.id))
       : await readTrials(ctx, 'id, show_id', trialIds);
     // A failed read throws in the application and ends the stage.
-    if (!trials) return;
+    if (!trials) return false;
     const showIds = unique(trials.map(trial => trial.show_id));
     const reads = await Promise.all([
       readByIds(ctx, 'show_visibility_settings', 'show_id', showIds),
@@ -99,23 +97,25 @@ async function resolveVisibility(
         batch.map(row => String(row.id))
       ),
     ]);
-    if (reads.includes(false)) return;
+    if (reads.includes(false)) return false;
   }
+  return true;
 }
 
 async function resolveHideCounts(
   ctx: ReaderContext,
   rows: readonly EnrichableClassRow[],
   preloaded: PreloadedTrials
-): Promise<void> {
+): Promise<boolean> {
   const trialIds = unique(rows.map(row => row.trial_id));
-  if (trialIds.length === 0) return;
+  if (trialIds.length === 0) return true;
   const trials = preloaded ?? (await readTrials(ctx, 'id, show_id, registry_id', trialIds));
-  if (!trials) return;
+  if (!trials) return false;
 
+  const outcomes: boolean[] = [];
   const registryIds = unique(trials.map(trial => trial.registry_id));
   if (registryIds.length > 0) {
-    await ctx.request('classes (enrichment)', () =>
+    const rules = await ctx.request('classes (enrichment)', () =>
       ctx.client
         .from('sport_class_rules')
         .select(HIDE_RULE_COLUMNS)
@@ -124,16 +124,18 @@ async function resolveHideCounts(
         .not('hide_count_fixed', 'is', null)
         .abortSignal(ctx.signal)
     );
+    outcomes.push(rules.ok);
   }
 
   // MYK9-1450: one batched call per CLASS_ENRICHMENT_SHOW_BATCH shows, as the application sends.
-  await Promise.all(
+  const batches = await Promise.all(
     showIdBatches(sortedShowIds(trials)).map(batch =>
       ctx.request('classes (enrichment)', () =>
         ctx.client.rpc('get_shows_class_hide_counts', { p_show_ids: batch }).abortSignal(ctx.signal)
       )
     )
   );
+  return [...outcomes, ...batches.map(batch => batch.ok)].every(Boolean);
 }
 
 /** The distinct show ids, sorted, as the application sends them. */
@@ -153,60 +155,90 @@ async function resolveTimeLimitRules(
   ctx: ReaderContext,
   rows: readonly EnrichableClassRow[],
   preloaded: PreloadedTrials
-): Promise<void> {
+): Promise<boolean> {
   const withTrial = rows.filter(row => row.trial_id);
   const trialIds = unique(withTrial.map(row => row.trial_id));
-  if (trialIds.length === 0) return;
+  if (trialIds.length === 0) return true;
   const trials = preloaded ?? (await readTrials(ctx, 'id, registry_id', trialIds));
-  if (!trials) return;
+  if (!trials) return false;
   const byId = new Map(trials.map(trial => [trial.id, trial]));
   const registries = [...new Set(withTrial.map(row => registryOf(byId.get(String(row.trial_id)))))];
-  await ctx.request('classes (enrichment)', () =>
+  const out = await ctx.request('classes (enrichment)', () =>
     ctx.client
       .from('sport_class_rules')
       .select(TIME_LIMIT_RULE_COLUMNS)
       .in('sport_templates.organization', registries)
       .abortSignal(ctx.signal)
   );
+  return out.ok;
 }
 
 async function resolveJudgeNames(
   ctx: ReaderContext,
   rows: readonly EnrichableClassRow[],
   preloaded: PreloadedTrials
-): Promise<void> {
+): Promise<boolean> {
   const trialIds = unique(rows.map(row => row.trial_id));
-  if (trialIds.length === 0) return;
+  if (trialIds.length === 0) return true;
   const trials = preloaded ?? (await readTrials(ctx, 'id, show_id', trialIds));
-  if (!trials) return;
+  if (!trials) return false;
   // MYK9-1450: one get_shows_judges call per batch of shows, as fetchShowsJudgeNameParts sends.
-  await Promise.all(
+  const batches = await Promise.all(
     showIdBatches(sortedShowIds(trials)).map(batch =>
       ctx.request('classes (enrichment)', () =>
         ctx.client.rpc('get_shows_judges', { p_show_ids: batch }).abortSignal(ctx.signal)
       )
     )
   );
+  return batches.every(batch => batch.ok);
 }
 
-/**
- * One `trials` read, then the four stages together, as `enrichClassRows` runs
- * them since MYK9-1345. A failed shared read hands the stages `undefined`, so
- * each reads `trials` itself, exactly as the application falls back.
- */
-export async function enrichClassRows(
+/** The four stages together; true only when every lookup answered (the app's `clean`). */
+async function runStages(
   ctx: ReaderContext,
-  rows: readonly EnrichableClassRow[]
-): Promise<void> {
-  const trialIds = unique(rows.map(row => row.trial_id));
-  const preloaded: PreloadedTrials =
-    trialIds.length === 0
-      ? []
-      : ((await readTrials(ctx, 'id, show_id, registry_id', trialIds)) ?? undefined);
-  await Promise.all([
+  rows: readonly EnrichableClassRow[],
+  preloaded: PreloadedTrials
+): Promise<boolean> {
+  const answers = await Promise.all([
     resolveVisibility(ctx, rows, preloaded),
     resolveHideCounts(ctx, rows, preloaded),
     resolveTimeLimitRules(ctx, rows, preloaded),
     resolveJudgeNames(ctx, rows, preloaded),
   ]);
+  return answers.every(Boolean);
+}
+
+/**
+ * `resolveClassEnrichment`: a delta whose classes are all held, fresh and unchanged makes no
+ * request (MYK9-1360, MYK9-3028). Otherwise one `trials` read when a trial's show is unknown,
+ * then the four stages together for the classes that missed, as `enrichClassRows` runs them
+ * since MYK9-1345. A failed shared read hands the stages `undefined`, so each reads `trials`
+ * itself, exactly as the application falls back, and nothing is remembered.
+ */
+export async function enrichClassRows(
+  ctx: ReaderContext,
+  rows: readonly EnrichableClassRow[]
+): Promise<void> {
+  const cache = ctx.enrichmentCache;
+  const startedGeneration = cache.startedGeneration;
+  const trialIds = unique(rows.map(row => row.trial_id));
+  let trials: readonly TrialRow[] | null = null;
+  if (cache.hasUnknownTrial(trialIds)) {
+    trials = await readTrials(ctx, 'id, show_id, registry_id', trialIds);
+    if (!trials) {
+      await runStages(ctx, rows, undefined);
+      return;
+    }
+    cache.learnTrials(trials);
+  }
+  const missed = cache.misses(rows);
+  if (missed.length === 0) return;
+  const missedTrialIds = unique(missed.map(row => row.trial_id));
+  const preloaded: PreloadedTrials =
+    trials && missed.length === rows.length
+      ? trials
+      : missedTrialIds.length === 0
+        ? []
+        : ((await readTrials(ctx, 'id, show_id, registry_id', missedTrialIds)) ?? undefined);
+  if (await runStages(ctx, missed, preloaded)) cache.remember(missed, startedGeneration);
 }

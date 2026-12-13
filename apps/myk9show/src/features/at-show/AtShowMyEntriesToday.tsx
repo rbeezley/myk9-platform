@@ -19,6 +19,7 @@ import { notifications } from '@/lib/notifications';
 import { replicatedEntriesTable } from '@/services/replication';
 import { useCheckInMutation } from '@/hooks/mutations/useCheckInMutation';
 import { useMyEntryQueuePlacesWithFreshness } from '@/hooks/queries/useMyEntryQueuePlaces';
+import { useRingAlertsEnabled } from '@/hooks/queries/useRingAlertsEnabled';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isAwaitingPlaceInLine, type AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
 import { MyEntryRow } from './MyEntryRow';
@@ -151,6 +152,8 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   // holds only its own entries, so counting dogs ahead locally would call a
   // dog with 30 ahead "next". No confirmed places, no notice.
   const leadDogs = useNotificationStore(s => s.preferences.leadDogs);
+  // MYK9-3025: the alert line promises an alert only when the account's ring alerts are on.
+  const ringAlertsEnabled = useRingAlertsEnabled();
   const conflicts = useMemo(
     () =>
       detectPlaceRingConflicts(
@@ -289,6 +292,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
                 detail={detail}
                 place={places.get(detail.entryId)}
                 placeUpdatedAt={placesUpdatedAt}
+                alertLeadDogs={ringAlertsEnabled === true ? leadDogs : null}
                 conflictLabel={conflicts.get(detail.entryId)}
                 onOpenClass={handleOpenClass}
                 onCheckIn={handleCheckIn}

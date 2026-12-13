@@ -16,7 +16,6 @@ import {
 } from './myAtShowEntryDetails.helpers';
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
 import { Link } from 'react-router-dom';
-import { useNotificationStore } from '@/store/notificationStore';
 import {
   formatAlertLead,
   formatDogsAhead,
@@ -40,6 +39,7 @@ export function MyEntryRow({
   detail,
   place,
   placeUpdatedAt,
+  alertLeadDogs,
   conflictLabel,
   onOpenClass,
   onCheckIn,
@@ -53,6 +53,8 @@ export function MyEntryRow({
   place: QueuePlace | undefined;
   /** When that place was counted (null = unconfirmed, so no number is shown). */
   placeUpdatedAt: number | null;
+  /** The account's alert lead (dogs), or null when alerts are off or unknown: no alert line. */
+  alertLeadDogs?: number | null | undefined;
   /** Ring-conflict label for this entry (`useMyRingConflicts`), when it has one. */
   conflictLabel: string | undefined;
   onOpenClass: (classId: string) => void;
@@ -63,9 +65,6 @@ export function MyEntryRow({
   // A place with no confirmed timestamp is a number with no freshness: show none.
   const queueLine = deriveAtShowQueueLine(detail, placeUpdatedAt === null ? undefined : place);
   const paperNote = queueLine?.kind === 'pending' ? null : runQueueStateNote(queueLine);
-  // MYK9-3025: the alert setting the account already has, shown where the number is.
-  const alertsOn = useNotificationStore(s => s.preferences.enabled);
-  const leadDogs = useNotificationStore(s => s.preferences.leadDogs);
 
   return (
     <li
@@ -127,9 +126,9 @@ export function MyEntryRow({
             {paperNote && (
               <div className="text-sm font-normal text-muted-foreground">{paperNote}</div>
             )}
-            {queueLine.kind === 'waiting' && alertsOn && (
+            {queueLine.kind === 'waiting' && alertLeadDogs != null && (
               <div className="text-sm font-normal text-muted-foreground">
-                {formatAlertLead(leadDogs)} ·{' '}
+                {formatAlertLead(alertLeadDogs)} ·{' '}
                 <Link className="underline" to="/account?section=notifications">
                   Change
                 </Link>

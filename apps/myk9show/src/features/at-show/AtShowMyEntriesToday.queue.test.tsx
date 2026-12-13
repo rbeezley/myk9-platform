@@ -11,6 +11,11 @@ const mockPlaces = vi.hoisted(() => ({ current: new Map<string, QueuePlace>() })
 const live = (place: number): QueuePlace => ({ place, claimState: 'live' });
 const mockUpdatedAt = vi.hoisted(() => ({ current: 1_761_325_500_000 as number | null }));
 const mockPlaceRequests = vi.hoisted(() => vi.fn());
+const mockRingAlerts = vi.hoisted(() => ({ current: true as boolean | null }));
+
+vi.mock('@/hooks/queries/useRingAlertsEnabled', () => ({
+  useRingAlertsEnabled: () => mockRingAlerts.current,
+}));
 
 // The ringside menu has its own tests; these render the screen on its own.
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
@@ -35,7 +40,8 @@ vi.mock('@/services/replication', () => ({
 }));
 
 afterEach(() => {
-  useNotificationStore.getState().updatePreferences({ enabled: true, leadDogs: 3 });
+  useNotificationStore.getState().updatePreferences({ leadDogs: 3 });
+  mockRingAlerts.current = true;
 });
 
 function entry(overrides: Partial<AtShowEntryDetail>): AtShowEntryDetail {
@@ -97,7 +103,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
 
   it('shows the account alert setting under the number, linked to where it is changed', () => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
-    useNotificationStore.getState().updatePreferences({ enabled: true, leadDogs: 4 });
+    useNotificationStore.getState().updatePreferences({ leadDogs: 4 });
     renderRow(entry({}));
 
     expect(screen.getByText(/Alert when you are in the next 4/)).toBeInTheDocument();
@@ -107,15 +113,16 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     );
   });
 
-  it('leaves the alert line off when alerts are off', () => {
+  it.each([
+    ['the account has turned ring alerts off', false],
+    ['the account setting cannot be read', null],
+  ])('makes no alert promise when %s', (_label, state) => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
-    useNotificationStore.getState().updatePreferences({ enabled: false });
-    try {
-      renderRow(entry({}));
-      expect(screen.queryByText(/Alert when/)).not.toBeInTheDocument();
-    } finally {
-      useNotificationStore.getState().updatePreferences({ enabled: true });
-    }
+    mockRingAlerts.current = state;
+    renderRow(entry({}));
+
+    expect(screen.getByText('2 dogs ahead')).toBeInTheDocument();
+    expect(screen.queryByText(/Alert when/)).not.toBeInTheDocument();
   });
 
   it('shows a paper class as its position in the running order, with the paper note', () => {

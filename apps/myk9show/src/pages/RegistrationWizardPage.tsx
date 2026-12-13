@@ -21,6 +21,7 @@ import { useShowStore } from '@/store/showStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { RegistrationErrorBoundary } from '@/components/common/ErrorBoundary';
 import { DraftManager } from '@/components/shows/RegistrationWorkflow/DraftManager';
+import { DraftIndicator } from '@/components/shows/RegistrationWorkflow/DraftIndicator';
 import { RegistrationProvider } from '@/context/RegistrationContext';
 import HorizontalProgressIndicator from '@/components/shows/wizard/components/HorizontalProgressIndicator';
 import WizardNavigation from '@/components/shows/wizard/components/WizardNavigation';
@@ -251,7 +252,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         rootRef={scrollTopRef}
         {...(entriesPanel ? { aside: entriesPanel } : {})}
         header={
-          <div className="container mx-auto max-w-7xl px-4 pb-1 pt-3 sm:px-6 sm:pb-3">
+          <div className="container mx-auto max-w-7xl px-4 pb-1 pt-1 sm:px-6 sm:pb-3 sm:pt-3">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               {/* size="touch", not "default": default is h-10 (measured 181x40
                   in Chrome), under the 44px floor. The sibling exit on the
@@ -288,21 +289,33 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               </a>
             </div>
 
-            {/* Title + horizontal step indicator */}
-            <div className="mt-3">
-              <h1 className="text-base font-semibold text-foreground">{sidebarTitle}</h1>
+            {/* One task title line (title, then the show on the same line) and one compact
+                stepper (MYK9-2990): the old title block, "Step N of T" line, progress bar and
+                numbered rail took ~370px of a phone before any dog showed. */}
+            <div className="mt-1 sm:mt-3">
+              <h1 className="flex min-w-0 items-baseline gap-2 text-base font-semibold text-foreground">
+                <span className="shrink-0">{sidebarTitle}</span>
+                {currentShow && (
+                  <span className="min-w-0 truncate text-sm font-normal text-muted-foreground">
+                    {currentShow.name}
+                  </span>
+                )}
+              </h1>
               {workflowSubtitle && (
                 <p className="text-sm text-muted-foreground">{workflowSubtitle}</p>
               )}
-              {currentShow && (
-                <p className="text-xs text-muted-foreground truncate">{currentShow.name}</p>
-              )}
-              <div className="mt-3">
+              <div className="mt-2">
                 <HorizontalProgressIndicator
+                  variant="compact"
                   steps={steps}
                   currentStep={currentStep}
                   completedSteps={completedSteps}
                   onStepClick={handleStepClick}
+                  trailing={
+                    entryCloseAvailability.canEnter && !isLastStep ? (
+                      <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />
+                    ) : undefined
+                  }
                 />
               </div>
             </div>
@@ -328,12 +341,10 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
       >
         {entryCloseAvailability.canEnter && (
           <>
-            <div className="mb-6">
-              <h2
-                ref={stepHeadingRef}
-                tabIndex={-1}
-                className="text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
+            <div>
+              {/* The step's name is already on the stepper line, so this heading is for assistive
+                  tech and focus only (MYK9-2990): showing it again cost a row on a phone. */}
+              <h2 ref={stepHeadingRef} tabIndex={-1} className="sr-only">
                 {steps[currentStep]?.label}
                 <span className="sr-only">{` — step ${currentStep + 1} of ${steps.length}`}</span>
               </h2>
@@ -342,7 +353,6 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                   loadDraft={draftLoad}
                   deleteDraft={draftDelete}
                   availableDrafts={availableDrafts}
-                  hasUnsavedChanges={!!hasUnsavedChanges}
                   onDraftLoaded={handleDraftLoaded}
                   showResume={
                     currentWorkflowMode === 'exhibitor' &&
@@ -358,8 +368,6 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 />
               )}
             </div>
-
-            <div className="mb-6 border-t border-border" />
           </>
         )}
 

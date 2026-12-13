@@ -58,14 +58,12 @@ async function assertWizardShell(page: Page, consoleErrors: string[]) {
   expect(cardBox).not.toBeNull();
   expect(cardBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
 
-  const firstCircle = await page.getByTestId('wizard-step-circle-0').boundingBox();
-  const secondCircle = await page.getByTestId('wizard-step-circle-1').boundingBox();
-  const connector = await page.getByTestId('wizard-step-connector-0').boundingBox();
-  expect(firstCircle).not.toBeNull();
-  expect(secondCircle).not.toBeNull();
-  expect(connector).not.toBeNull();
-  expect(connector!.x).toBeGreaterThanOrEqual(firstCircle!.x + firstCircle!.width - 1);
-  expect(connector!.x + connector!.width).toBeLessThanOrEqual(secondCircle!.x + 1);
+  // The compact stepper (MYK9-2990): one segment per step, left to right, none overlapping.
+  const firstSegment = await page.getByTestId('wizard-step-segment-0').boundingBox();
+  const secondSegment = await page.getByTestId('wizard-step-segment-1').boundingBox();
+  expect(firstSegment).not.toBeNull();
+  expect(secondSegment).not.toBeNull();
+  expect(secondSegment!.x).toBeGreaterThanOrEqual(firstSegment!.x + firstSegment!.width - 1);
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth
@@ -75,7 +73,7 @@ async function assertWizardShell(page: Page, consoleErrors: string[]) {
 }
 
 async function selectFirstDog(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
     timeout: 15000,
   });
   const namedDogOptions = page.locator('[role="checkbox"][aria-label^="Select "]');
@@ -144,7 +142,7 @@ async function releaseWalkClass(page: Page) {
     await expect(dialog).toBeHidden();
   }
   const classes = page.getByRole('heading', { name: 'Select Classes', exact: true });
-  const dogs = page.getByRole('heading', { name: 'Select Dogs to Enter' });
+  const dogs = page.getByRole('heading', { name: 'Choose dogs to enter' });
   const dogOptions = page.locator('[role="checkbox"][aria-label^="Select "]');
   for (let hop = 0; hop < 3 && !(await classes.isVisible()); hop += 1) {
     if (await dogs.isVisible()) {
@@ -244,7 +242,7 @@ test('registration wizard covers dog, class, and payment states', async ({ page 
   await expect(page.getByRole('heading', { name: 'Payment Information' })).toBeVisible();
 
   await backToStep(page, 'Select Classes');
-  await backToStep(page, 'Select Dogs to Enter');
+  await backToStep(page, 'Choose dogs to enter');
   await expect(page.locator('[role="checkbox"][aria-checked="true"]').first()).toBeVisible();
 
   await page.screenshot({
@@ -392,7 +390,9 @@ async function measureCaptions(page: Page, label: string, scope: string) {
 // (LESSONS `measurement-harness`).
 // ---------------------------------------------------------------------------
 
-const STEP_TITLE_WIDTHS = [390, 768, 1024, 1100, 1280, 1440];
+// From 640px: below it the compact stepper (MYK9-2990) shows segments and "Step N of T · name"
+// only, so there is no per-step title box to measure; the accessible names still carry them.
+const STEP_TITLE_WIDTHS = [768, 1024, 1100, 1280, 1440];
 
 interface TitleMeasurement {
   text: string;
@@ -465,7 +465,6 @@ const MEASURE_STEP_TITLES = () => {
   ) as HTMLElement[];
   for (const button of buttons) {
     const titleEl = Array.from(button.querySelectorAll('*')).find(el => {
-      if (el.closest('[data-testid^="wizard-step-circle-"]')) return false;
       const kids = Array.from(el.childNodes);
       return kids.length === 1 && kids[0].nodeType === 3 && (kids[0].textContent || '').trim();
     });
@@ -711,7 +710,7 @@ test('phone sticky chrome takes at most a third of the viewport once scrolled', 
 }) => {
   await page.setViewportSize({ width: 393, height: 727 });
   await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
-  await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
     timeout: 20000,
   });
   await expect(page.locator('[role="checkbox"][aria-label^="Select "]').first()).toBeVisible({
@@ -867,7 +866,7 @@ test.describe('dog picker checkbox geometry', () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
-      await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+      await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
         timeout: 30000,
       });
 

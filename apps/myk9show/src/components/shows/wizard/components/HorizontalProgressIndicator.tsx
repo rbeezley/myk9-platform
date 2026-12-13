@@ -19,6 +19,11 @@ interface HorizontalProgressIndicatorProps {
    * (MYK9-2972, the Show Desk checklist pattern), for the Add Show wizard.
    */
   variant?: 'rail' | 'compact';
+  /**
+   * Compact only: status shown at the right end of the "Step N of T" line (the registration
+   * wizard's draft-saved note), so it stays in the pinned header while the step scrolls.
+   */
+  trailing?: React.ReactNode;
 }
 
 /**
@@ -43,6 +48,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
   onStepClick,
   className,
   variant = 'rail',
+  trailing,
 }) => {
   const isStepCompleted = (stepId: number) => completedSteps.includes(stepId);
   const isStepCurrent = (stepId: number) => currentStep === stepId;
@@ -70,6 +76,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
           >
             {current?.label}
           </span>
+          {trailing && <span className="ml-auto shrink-0">{trailing}</span>}
         </div>
         {/* A sibling of the step list, not its parent: a progressbar's children are
             presentational to assistive tech, which would hide the step buttons. */}

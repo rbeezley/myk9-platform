@@ -97,7 +97,7 @@ test.describe('Registration Wizard — Browse + RBAC guard', () => {
     // The "Step 1 of 4" text appears in two places (vertical sidebar + main content
     // header); .first() matches either reliably.
     await expect(page.getByText(/Step 1 of 4/).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible();
 
     // advancedSearch flag → "Search all dogs..." placeholder is present.
     // (Bulk Select / Create New buttons render conditionally on visibleDogs.length;

@@ -142,7 +142,7 @@ test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk 
 
     await test.step('2. in the entry wizard, "No registration number yet" adds a dog and selects it', async () => {
       await page.goto(`/secretary/register/${SHOW_ID}`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+      await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
         timeout: 30_000,
       });
       await page.getByRole('button', { name: /Create New/ }).click();

@@ -231,7 +231,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
             onClick={() => setIsAddDogPanelOpen(true)}
           >
             <Plus className="mr-2 h-4 w-4" />
-            Add a new dog
+            Add a dog
           </Button>
         </div>
       );
@@ -239,32 +239,32 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
 
     return (
       <div className="space-y-4">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-semibold">Select Dogs to Enter</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Choose which dogs you want to enter in this show. You can select multiple dogs.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="touch"
-            onClick={() => setIsAddDogPanelOpen(true)}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Add a new dog
-          </Button>
-        </div>
+        <h3 className="text-lg font-semibold">Choose dogs to enter</h3>
 
-        <div className="space-y-2">
-          <SearchBar
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search dogs by call name"
-            aria-label="Search dogs by call name"
-          />
-          <p role="status" className="text-sm text-muted-foreground">
+        {/* Search and Add a dog share one row (MYK9-2990): stacked they pushed the first dog
+            under the fixed summary bar on a phone. */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <SearchBar
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search dogs"
+              aria-label="Search dogs by call name"
+              size="sm"
+              className="min-w-0 flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="touch"
+              className="shrink-0"
+              onClick={() => setIsAddDogPanelOpen(true)}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add a dog
+            </Button>
+          </div>
+          <p role="status" className="text-xs text-muted-foreground">
             {visibleDogs.length === 0
               ? 'No dogs match your search. Try another call name or clear the search.'
               : `${visibleDogs.length} of ${eligibleDogs.length} dogs shown`}
@@ -272,7 +272,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
         </div>
 
         <ScrollArea className="h-auto pr-0 md:h-[400px] md:pr-4">
-          <div className="space-y-3">
+          <div className="space-y-2">
             {visibleDogs.map(dog => {
               const forShow = resolveRegistrationForShow(dog, showRegistryId);
               const { eligible, issues, warnings } = getDogEligibilityStatus(dog, forShow);
@@ -287,7 +287,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
                 <Card
                   key={dog.id}
                   className={cn(
-                    'myk9-dog-card cursor-pointer',
+                    'myk9-dog-card myk9-dog-card--compact cursor-pointer',
                     isSelected && 'selected',
                     !eligible && 'opacity-60'
                   )}

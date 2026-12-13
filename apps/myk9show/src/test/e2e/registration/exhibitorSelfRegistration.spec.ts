@@ -213,7 +213,7 @@ async function selectFirstAvailableClass(page: Page) {
 }
 
 async function selectFirstAvailableDog(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
     timeout: 15000,
   });
 

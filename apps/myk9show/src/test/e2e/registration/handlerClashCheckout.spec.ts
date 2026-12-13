@@ -110,7 +110,7 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
     await routeStripeReturnThroughAllowedOrigin(exhibitor, 'stripe-checkout');
 
     await test.step('the exhibitor picks both dogs and the same class for each', async () => {
-      await expect(exhibitor.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
+      await expect(exhibitor.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
         timeout: 20_000,
       });
       await exhibitor.getByRole('checkbox', { name: /^Select Willow$/ }).click();

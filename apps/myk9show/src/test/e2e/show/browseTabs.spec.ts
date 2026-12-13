@@ -236,6 +236,7 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
       if (path === '/dogs') {
         // The phone's Dogs list carries a visible title beside Add Dog (MYK9-2991).
         await expect(page.locator('h1')).toBeVisible();
+        await expect(page.locator('h1')).not.toHaveClass(/sr-only/);
       } else {
         await expect(page.locator('h1')).toHaveClass('sr-only');
       }

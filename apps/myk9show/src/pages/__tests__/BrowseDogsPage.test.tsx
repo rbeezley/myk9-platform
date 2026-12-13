@@ -643,7 +643,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
       renderPage();
 
       expect(screen.getByRole('link', { name: /max/i })).toBeInTheDocument();
-      expect(screen.queryByText('Jane Doe')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
     });
 
     // The complement: holding an elevated role alongside a lower-ranked one

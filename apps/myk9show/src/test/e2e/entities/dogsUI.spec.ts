@@ -357,6 +357,7 @@ test.describe('Dogs UI — Exhibitor own-dog CRUD', () => {
     await expect(page.getByText(`${EXHIBITOR_DOG_NAME} saved`, { exact: true })).toHaveCount(1);
 
     await navigateToExhibitorDog(page);
+    const deletedPath = new URL(page.url()).pathname;
     // Delete dog is the Edit panel's footer button, never a menu item (CRUD standard Phase 3).
     await chooseAction(page, 'Edit dog');
     await page.getByRole('button', { name: 'Delete dog', exact: true }).click();
@@ -373,8 +374,10 @@ test.describe('Dogs UI — Exhibitor own-dog CRUD', () => {
     await confirm.click();
     await deleteResponsePromise;
 
-    // The list opens its first dog once the deleted one is gone, so wait on the dialog, not a URL.
+    // The list opens its first dog once the deleted one is gone, so the URL is the list or
+    // another dog's page, never the deleted dog's.
     await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: 10000 });
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 10000 }).not.toBe(deletedPath);
     await page.getByPlaceholder('Search dogs').fill(EXHIBITOR_DOG_NAME);
     await expect(page.getByRole('link', { name: new RegExp(EXHIBITOR_DOG_NAME) })).toHaveCount(0);
   });
@@ -539,6 +542,7 @@ test.describe('Dogs UI — Delete (secretary)', () => {
 
   test('Confirm delete navigates to /dogs and dog no longer appears', async ({ page }) => {
     await navigateToDogB(page);
+    const deletedPath = new URL(page.url()).pathname;
     await chooseAction(page, 'Edit dog');
     await page.getByRole('button', { name: 'Delete dog', exact: true }).click();
 
@@ -559,6 +563,7 @@ test.describe('Dogs UI — Delete (secretary)', () => {
     await deleteResponsePromise;
 
     await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: 10000 });
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 10000 }).not.toBe(deletedPath);
 
     // Dog B should no longer appear in the list
     await expect(async () => {

@@ -186,7 +186,9 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
             onUseExistingDog={() => runSelfNavigation(() => onUseExistingDog(registrationMatch))}
             onNotMyDog={() => {
               onIdentityEdited();
-              document.getElementById('registrationNumber')?.focus();
+              onActiveTabChange('registration');
+              // The Registration step is kept mounted but hidden on other tabs; focus once shown.
+              requestAnimationFrame(() => document.getElementById('registrationNumber')?.focus());
             }}
           />
         )}
@@ -226,6 +228,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               onAddRegistration={openAddRegistration}
               onFindDog={onFindDog}
               onIdentityEdited={onIdentityEdited}
+              matchShown={registrationMatch !== null}
               onIdentityDraftChange={onIdentityDraftChange}
               draftBlocked={draftBlocked}
               onSaveRegistration={handleSaveRegistration}

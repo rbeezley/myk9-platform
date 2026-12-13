@@ -138,11 +138,19 @@ describe(
       const { user } = renderPanel();
       await typeIdentity(user);
       await user.click(footerNext());
+      expect(await screen.findByRole('button', { name: 'Find dog' })).toHaveAttribute(
+        'data-variant',
+        'outline'
+      );
 
       await user.click(await screen.findByRole('button', { name: /Not my dog/ }));
 
       expect(screen.queryByRole('button', { name: /Use existing dog/ })).toBeNull();
-      expect(screen.getByLabelText(/Registration Number/i)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Find dog' })).toHaveAttribute(
+        'data-variant',
+        'default'
+      );
+      await waitFor(() => expect(screen.getByLabelText(/Registration Number/i)).toHaveFocus());
     });
 
     it('Next with a number a visible dog holds offers that dog instead of a duplicate', async () => {

@@ -73,13 +73,19 @@ export const TabNavigation: React.FC<TabNavigationProps> = ({
     >
       <TabsTrigger
         value="registration"
-        className={cn(trigger, showRegistrationError && 'text-destructive')}
+        className={cn(
+          trigger,
+          showRegistrationError && 'text-destructive aria-selected:text-destructive'
+        )}
       >
         <span>Registration</span>
         {showRegistrationCheck && <CheckCircle className={check} aria-hidden />}
         {showRegistrationCheck && <span className="sr-only">complete</span>}
       </TabsTrigger>
-      <TabsTrigger value="basic" className={cn(trigger, basicHasError && 'text-destructive')}>
+      <TabsTrigger
+        value="basic"
+        className={cn(trigger, basicHasError && 'text-destructive aria-selected:text-destructive')}
+      >
         {basicHasError && <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />}
         <span>Essential</span>
         {basicHasError && <span className="sr-only">needs attention</span>}

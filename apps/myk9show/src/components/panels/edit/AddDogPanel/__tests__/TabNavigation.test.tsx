@@ -139,7 +139,7 @@ describe('TabNavigation open tab and error cues (MYK9-2993)', () => {
   it('turns Essential red with "needs attention" text only for a real error', () => {
     renderTabs({ ...base, basicHasError: true });
     const essential = screen.getByRole('tab', { name: /Essential/ });
-    expect(essential).toHaveClass('text-destructive');
+    expect(essential).toHaveClass('text-destructive', 'aria-selected:text-destructive');
     expect(essential).toHaveTextContent('needs attention');
   });
 });

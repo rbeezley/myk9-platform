@@ -27,6 +27,8 @@ export const REGISTRATION_TAKEN_MESSAGE =
 type Phase = 'identity' | 'checking' | 'taken' | 'details';
 
 interface RegistrationIdentityStepProps {
+  /** The host is showing a found dog's card; it holds the one filled button until dismissed. */
+  matchShown?: boolean | undefined;
   /** Looks the identity up. A dog the user can see is offered by the host, not here. */
   onFindDog: (identity: DogRegistrationIdentity) => Promise<RegistrationLookupResult>;
   /** Called when the identity is edited, so the host can drop a stale "found" card. */
@@ -63,6 +65,7 @@ interface RegistrationIdentityStepProps {
  * else's dog) reveals only that it is taken. No name, owner or other detail.
  */
 export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> = ({
+  matchShown = false,
   onFindDog,
   onIdentityEdited,
   onDraftChange,
@@ -96,7 +99,7 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   useEffect(() => () => onDraftChange(false), [onDraftChange]);
 
   // Filled only once there is a number to look up; before that no button here is the next action.
-  const findVariant = data.registrationNumber.trim() ? 'default' : 'outline';
+  const findVariant = data.registrationNumber.trim() && !matchShown ? 'default' : 'outline';
 
   const identityEdited = () => {
     requestRef.current += 1;

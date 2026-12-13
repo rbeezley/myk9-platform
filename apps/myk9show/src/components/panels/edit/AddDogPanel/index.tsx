@@ -10,7 +10,8 @@ import { friendlySaveMessage } from '@/utils/friendlySaveError';
 import { PanelSaveHandledError } from '../panelSaveErrors';
 import type { AddDogPanelProps, AddDogSubMode, DogFormData } from './types';
 import { createInitialFormData } from './types';
-import { addDogSchema, addDogSchemaRequiringRegistration, isTabValid } from './validation';
+import { addDogSchema, addDogSchemaRequiringRegistration } from './validation';
+import { issuesOnTab } from '../useEditPanelSteps';
 import { isAdminRole } from '../DogEditPanel.helpers';
 import { locateInvalidField, DOG_STEP_TABS, ADD_REGISTRATION_ATTR } from './validationTab';
 import { EDIT_REGISTRATION_ATTR } from '@/components/dogs/registrationAttrs';
@@ -154,6 +155,8 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   );
 
   // Handle save: map DogFormData -> DogInput and persist
+  const dogSchema = isAdminRole(userRole) ? addDogSchema : addDogSchemaRequiringRegistration;
+
   const handleSave = async (formData: DogFormData, { runSelfNavigation }: EditPanelSaveContext) => {
     setLocalSaveError(null);
     setDuplicateCandidate(null);
@@ -356,7 +359,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
       onClose={onClose}
       title="Add Dog"
       initialData={initialFormData}
-      schema={isAdminRole(userRole) ? addDogSchema : addDogSchemaRequiringRegistration}
+      schema={dogSchema}
       onSave={handleSave}
       forceHasChanges
       hasUntrackedInput={identityDraft}
@@ -379,7 +382,8 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         nextIsPrimary: (tab, data) => {
           const form = data as DogFormData;
           if (tab === 'registration') return !registrationMatch && form.registrations.length > 0;
-          return isTabValid(tab, form);
+          // The same gate Next uses, so a refusal the schema will make never leaves it filled.
+          return issuesOnTab(dogSchema, form, tab, locateInvalidField).length === 0;
         },
       }}
     >

@@ -31,7 +31,9 @@ begin;
 create table public.app_presence (
   user_id uuid primary key references auth.users (id) on delete cascade,
   last_seen_at timestamptz not null default now(),
-  show_id uuid references public.shows (id) on delete set null
+  -- Deliberately no foreign key to shows: hard_delete_show() refuses when a new edge to shows appears,
+  -- and telemetry should never block deleting a show. The heartbeat only stores ids of shows that exist.
+  show_id uuid
 );
 
 comment on table public.app_presence is
@@ -49,7 +51,7 @@ comment on table public.presence_samples is
 
 create table public.presence_show_samples (
   sampled_at timestamptz not null,
-  show_id uuid not null references public.shows (id) on delete cascade,
+  show_id uuid not null, -- no foreign key, see app_presence; rows for deleted shows are ignored by the summary and pruned after 90 days
   active_users integer not null check (active_users > 0),
   primary key (show_id, sampled_at)
 );

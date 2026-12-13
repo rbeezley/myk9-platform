@@ -385,6 +385,15 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   );
 
   const exhibitorId = exhibitorProfile?.id;
+  // The cart requires classes to exist in Supabase (FK on entry_cart_items.class_id), but
+  // wizard-created classes may only be in the replication layer. Local selection state is
+  // sufficient — the cart is only needed for exhibitor self-service persistence.
+  //
+  // MYK9-2998: the staff entry wizard never uses a personal cart. Role flags alone missed a
+  // club admin who also has an exhibitor profile, so another exhibitor's dog went into THEIR
+  // cart. `workflowMode` is derived from the same role flags plus club admin.
+  const isStaffWorkflow = (workflowMode ?? 'exhibitor') !== 'exhibitor';
+  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow;
   const [cartOpenAttempt, setCartOpenAttempt] = useState(0);
   // What the opener said, which is the ONLY thing this step renders its cart
   // state from — the alert AND the chips. `null` means "not asked yet / in
@@ -401,7 +410,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     //
     // No `.catch`: `ensureCart` resolves `{ kind: 'failed' }` instead of
     // rejecting, pinned by `cartStore.ensureCart.test.ts`.
-    if (!exhibitorId || !showId) return;
+    if (!exhibitorId || !showId || !useCartFlow) return;
     const key = `${showId}:${exhibitorId}`;
     let cancelled = false;
     if (openedKeyRef.current === key) {
@@ -421,7 +430,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [showId, exhibitorId, ensureCart, cartOpenAttempt]);
+  }, [showId, exhibitorId, useCartFlow, ensureCart, cartOpenAttempt]);
 
   const availabilityUnreadable = isAvailabilityUnreadable({
     isLoading: availabilityLoading,
@@ -431,11 +440,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     () => buildAvailabilityMap(availabilityClasses),
     [availabilityClasses]
   );
-
-  // The cart requires classes to exist in Supabase (FK on entry_cart_items.class_id), but
-  // wizard-created classes may only be in the replication layer. Local selection state is
-  // sufficient — the cart is only needed for exhibitor self-service persistence.
-  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin;
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
   // tell the wizard to point at it; staff get no dead-end footer.

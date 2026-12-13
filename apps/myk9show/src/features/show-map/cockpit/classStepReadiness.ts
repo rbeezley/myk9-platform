@@ -13,6 +13,8 @@ export type ClassReadinessFacts = Pick<
   | 'entryCount'
   | 'scoredCount'
   | 'runListCount'
+  | 'entries'
+  | 'entriesHidden'
   | 'entriesHeld'
   | 'entriesFiltered'
   | 'actualStart'
@@ -25,13 +27,23 @@ export type ClassReadinessFacts = Pick<
 /**
  * Positive evidence that the class has not begun: the lifecycle says not started, the counts were
  * read and nothing is scored, and no start, finish, wrap-up, release or sign-off is recorded. An
- * unread lifecycle or count is never "not begun".
+ * unread lifecycle or count is never "not begun". A class stored with no status is Scheduled
+ * everywhere in the app (the replica and Show Desk both default it), so it reads not-started here
+ * too; one rule, one place.
  */
 export function hasClassNotBegun(facts: ClassReadinessFacts): boolean {
   return (
     facts.lifecycle === 'not-started' &&
     typeof facts.entryCount === 'number' &&
     facts.entryCount > 0 &&
+    // Pending, held and pulled dogs sit on the run list but not in the expected count, so the two
+    // must agree: otherwise a dog is waiting on acceptance or off the paper.
+    facts.runListCount === facts.entryCount &&
+    // The rows must be read in full, and none in the ring: a dog being timed starts before the
+    // class is marked started.
+    facts.entries !== undefined &&
+    !facts.entriesHidden &&
+    !facts.entries.some(entry => entry.state === 'in-ring') &&
     facts.scoredCount === 0 &&
     !facts.actualStart &&
     !facts.actualFinish &&
@@ -52,12 +64,7 @@ export function isClassReadyForShowDay(
   const paperwork = steps.find(step => step.id === PRINT_BUNDLE_ID);
   // A dog held for a registration number is off the printed run list, so the paper is not the
   // whole class until it is released.
-  return (
-    paperwork?.state === 'done' &&
-    hasClassNotBegun(facts) &&
-    !isClassConfirmedEmpty(facts) &&
-    !facts.entriesHeld
-  );
+  return paperwork?.state === 'done' && hasClassNotBegun(facts) && !facts.entriesHeld;
 }
 
 export const NO_ENTRIES_DETAIL = 'No entries in this class yet';

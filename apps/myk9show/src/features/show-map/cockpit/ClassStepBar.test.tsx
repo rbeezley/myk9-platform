@@ -583,6 +583,7 @@ describe('class step bar readiness and blocked fix (MYK9-2982)', () => {
     lifecycle: 'not-started',
     entryCount: 4,
     runListCount: 4,
+    entries: [],
     scoredCount: 0,
     registryId: 'AKC',
   });

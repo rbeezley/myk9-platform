@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PRINT_BUNDLE_ID, type ClassStep } from '../classStepBarModel';
+import type { SecretaryCockpitClassEntry } from '../cockpitClassEntries';
 import { classMilestone } from '../classStepGuidance';
 import {
   hasClassNotBegun,
@@ -14,6 +15,7 @@ const NOT_BEGUN: ClassReadinessFacts = {
   entryCount: 6,
   scoredCount: 0,
   runListCount: 6,
+  entries: [],
 };
 
 const bundle = (state: ClassStep['state'], extra: Partial<ClassStep> = {}): ClassStep => ({
@@ -30,6 +32,11 @@ describe('hasClassNotBegun (MYK9-2982)', () => {
 
   it.each<[string, Partial<ClassReadinessFacts>]>([
     ['no entry is expected (all pending)', { entryCount: 0, runListCount: 3 }],
+    ['a dog pending acceptance (run list ahead of expected)', { runListCount: 7 }],
+    ['an unknown run list', { runListCount: null }],
+    ['entries not read', { entries: undefined }],
+    ['entries cut off by the preview cap', { entriesHidden: 3 }],
+    ['a dog in the ring', { entries: [{ state: 'in-ring' } as SecretaryCockpitClassEntry] }],
     ['the lifecycle is unknown', { lifecycle: null }],
     ['the lifecycle is missing', { lifecycle: undefined }],
     ['the class is in progress', { lifecycle: 'in-progress' }],

@@ -99,12 +99,17 @@ export async function listShowPayments(showId: string): Promise<ShowPaymentLedge
   }
 }
 
-/** Throws the server's message (authorization, validation) on failure. */
+/**
+ * Throws the server's message (authorization, validation) on failure. `client` (MYK9-2479):
+ * a client bound to one session's token, so the write goes out as exactly that account.
+ */
 export async function recordEnrollmentPayment(
   enrollmentId: string,
-  action: EnrollmentLedgerAction
+  action: EnrollmentLedgerAction,
+  client?: Pick<typeof supabase, 'rpc'>
 ): Promise<RecordedEnrollmentPayment> {
-  const { data, error } = await db.rpc(
+  const rpcClient = client ? (client as unknown as typeof db) : db;
+  const { data, error } = await rpcClient.rpc(
     'record_enrollment_payment',
     ledgerActionRpcArgs(enrollmentId, action)
   );

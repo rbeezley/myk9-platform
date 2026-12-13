@@ -16,7 +16,13 @@ vi.mock('@/services/database/show-payments', () => ({
   recordEnrollmentPayment: mocks.record,
   markEnrollmentPaidOnline: mocks.markOnline,
 }));
-vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
+vi.mock('sonner', () => ({ toast: { error: mocks.toastError, info: vi.fn() } }));
+// MYK9-2479: a typed cash or check payment is sent through a client bound to the live session.
+const BOUND = { bound: 'user-a' };
+vi.mock('@/features/payments/deskPayments/liveSessionUser', () => ({
+  readBoundSession: async () => ({ userId: 'user-a', client: BOUND }),
+  readStoredSessionUserId: () => 'user-a',
+}));
 
 function entry(overrides: Partial<EntryManagementEntry> = {}): EntryManagementEntry {
   return {
@@ -173,7 +179,7 @@ describe('useEnrollmentLedgerActions', () => {
 
     expect(outcome).toBe('saved');
     expect(mocks.record).toHaveBeenCalledTimes(1);
-    expect(mocks.record).toHaveBeenCalledWith('enr-1', action);
+    expect(mocks.record).toHaveBeenCalledWith('enr-1', action, BOUND);
     expect(entries[0]!.enrollmentPaymentStatus).toBe(PaymentStatus.PAID_BY_CASH);
     expect(entries[1]!.enrollmentPaymentStatus).toBe(PaymentStatus.PENDING);
   });

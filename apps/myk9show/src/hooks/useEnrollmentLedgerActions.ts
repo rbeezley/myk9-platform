@@ -28,7 +28,11 @@ import {
   hasEntryLevelRefund,
   mapPaymentStatus,
 } from '@/utils/entryManagementUtils';
-import { useSignedInUserId } from '@/features/payments/deskPayments/useDeskPayments';
+import {
+  readBoundSession,
+  readStoredSessionUserId,
+  type BoundSession,
+} from '@/features/payments/deskPayments/liveSessionUser';
 import {
   forgetDeskPayment,
   keepDeskPayment,
@@ -167,8 +171,6 @@ export function useEnrollmentLedgerActions({
   const queryClient = useQueryClient();
   const todayInShowZone = currentCalendarDate(new Date(), showTimeZone);
 
-  const userId = useSignedInUserId();
-
   const applyRecorded = useCallback(
     (enrollmentId: string, recorded: RecordedEnrollmentPayment, classEntryId?: string) => {
       setEntries(prev =>
@@ -225,8 +227,8 @@ export function useEnrollmentLedgerActions({
    */
   const recordTypedPayment = useCallback(
     async (enrollmentId: string, action: TypedPaymentAction): Promise<LedgerWriteOutcome> => {
-      const keep = (attempted: boolean): LedgerWriteOutcome => {
-        if (!userId) {
+      const keep = (attempted: boolean, ownerId: string | null): LedgerWriteOutcome => {
+        if (!ownerId) {
           toast.error(
             attempted ? DESK_PAYMENT_UNCONFIRMED_NOT_KEPT : LEDGER_UNCONFIRMED_NO_ACCOUNT
           );
@@ -235,7 +237,7 @@ export function useEnrollmentLedgerActions({
         try {
           keepDeskPayment({
             clientPaymentId: action.clientPaymentId,
-            ownerId: userId,
+            ownerId,
             enrollmentId,
             showId: showId ?? null,
             method: action.method,
@@ -252,9 +254,22 @@ export function useEnrollmentLedgerActions({
         toast.info(attempted ? DESK_PAYMENT_KEPT_UNCONFIRMED : DESK_PAYMENT_KEPT);
         return 'kept';
       };
-      if (navigator.onLine === false) return keep(false);
+      // Nothing is sent: stamped with the account stored on this device, the one a later
+      // send must be made as.
+      if (navigator.onLine === false) return keep(false, readStoredSessionUserId());
+      // The session this payment is sent as, with a client bound to its token: the account
+      // stamped on a kept copy is exactly the account that sent it (Codex round 3 on #5207).
+      let bound: BoundSession | null = null;
       try {
-        const recorded = await withDeskSendTimeout(recordEnrollmentPayment(enrollmentId, action));
+        bound = await withDeskSendTimeout(readBoundSession());
+      } catch {
+        bound = null;
+      }
+      if (!bound) return keep(false, readStoredSessionUserId());
+      try {
+        const recorded = await withDeskSendTimeout(
+          recordEnrollmentPayment(enrollmentId, action, bound.client)
+        );
         // The same id may also be kept from an earlier try in another tab: it is recorded now.
         forgetDeskPayment(action.clientPaymentId);
         applyRecorded(enrollmentId, recorded);
@@ -266,10 +281,10 @@ export function useEnrollmentLedgerActions({
           toast.error(failure.message);
           return failure.outcome;
         }
-        return keep(true);
+        return keep(true, bound.userId);
       }
     },
-    [applyRecorded, showId, userId]
+    [applyRecorded, showId]
   );
 
   const record = useCallback(

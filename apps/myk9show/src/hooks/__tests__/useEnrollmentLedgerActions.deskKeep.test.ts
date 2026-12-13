@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
   record: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  account: 'user-a' as string | null,
+}));
+
+const BOUND = { bound: 'user-a' };
+vi.mock('@/features/payments/deskPayments/liveSessionUser', () => ({
+  readBoundSession: async () => (mocks.account ? { userId: mocks.account, client: BOUND } : null),
+  readStoredSessionUserId: () => mocks.account,
 }));
 
 vi.mock('@/services/database/show-payments', () => ({
@@ -40,6 +47,7 @@ const ANSWER = {
 };
 
 function setup(userId: string | null = 'user-a') {
+  mocks.account = userId;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const auth = { user: userId ? { id: userId } : null } as unknown as AuthContextType;
   const wrapper = ({ children }: { children: React.ReactNode }) =>
@@ -110,7 +118,8 @@ describe('a typed cash or check payment with no connection (MYK9-2479)', () => {
     });
 
     expect(outcome).toBe('kept');
-    expect(mocks.record).toHaveBeenCalledWith('enr-1', PAYMENT);
+    // Sent through the client bound to the session it is stamped with.
+    expect(mocks.record).toHaveBeenCalledWith('enr-1', PAYMENT, BOUND);
     // A send began, so it may be recorded: the line must not say it is not.
     expect(listDeskPayments()).toEqual([
       expect.objectContaining({ clientPaymentId: 'pay-1', attempted: true }),

@@ -12,7 +12,8 @@ import { DeskPaymentLines } from '../DeskPaymentLines';
 
 const mocks = vi.hoisted(() => ({ record: vi.fn(), liveUser: 'user-a' as string | null }));
 vi.mock('@/features/payments/deskPayments/liveSessionUser', () => ({
-  readLiveSessionUserId: async () => mocks.liveUser,
+  readBoundSession: async () =>
+    mocks.liveUser ? { userId: mocks.liveUser, client: { bound: mocks.liveUser } } : null,
 }));
 vi.mock('@/services/database/show-payments', () => ({ recordEnrollmentPayment: mocks.record }));
 
@@ -100,7 +101,8 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
 
     expect(mocks.record).toHaveBeenCalledWith(
       'enr-1',
-      expect.objectContaining({ clientPaymentId: 'pay-1', amount: 25 })
+      expect.objectContaining({ clientPaymentId: 'pay-1', amount: 25 }),
+      { bound: 'user-a' }
     );
     await waitFor(() => expect(screen.queryByTestId('desk-payment-lines')).not.toBeInTheDocument());
   });

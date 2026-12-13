@@ -22,11 +22,12 @@ import {
 import { recordEnrollmentPayment } from '@/services/database/show-payments';
 import {
   forgetDeskPayment,
+  listDeskPayments,
   markDeskPaymentAccountRefused,
   markDeskPaymentRefused,
   type DeskPaymentRecord,
 } from './deskPaymentStore';
-import { readLiveSessionUserId } from './liveSessionUser';
+import { readBoundSession, type BoundSession } from './liveSessionUser';
 
 /** How long one send waits for an answer before the payment counts as unsent (plan § 2). */
 export const DESK_SEND_TIMEOUT_MS = 10_000;
@@ -130,8 +131,8 @@ type Write = typeof recordEnrollmentPayment;
 export interface DeskSendOptions {
   write?: Write;
   timeoutMs?: number;
-  /** The account the request will be sent as, read at the moment of sending. */
-  liveUserId?: () => Promise<string | null>;
+  /** The session the request is sent as, read at the moment of sending, with its own client. */
+  session?: () => Promise<BoundSession | null>;
 }
 
 /** Sends one kept payment once, only as the account that saved it. Never throws. */
@@ -142,24 +143,30 @@ export async function sendDeskPayment(
   const {
     write = recordEnrollmentPayment,
     timeoutMs = DESK_SEND_TIMEOUT_MS,
-    liveUserId = readLiveSessionUserId,
+    session = readBoundSession,
   } = options;
   if (record.refusal !== null) return 'refused';
   if (inFlight.has(record.clientPaymentId)) return 'busy';
   inFlight.add(record.clientPaymentId);
   try {
-    // The common send boundary: the automatic and the Send now paths both pass here.
-    const sendingAs = await withDeskSendTimeout(liveUserId(), timeoutMs);
-    if (sendingAs !== record.ownerId) return 'not-owner';
+    // The common send boundary: the automatic and the Send now paths both pass here. The
+    // write goes through a client bound to the session just checked, so it is sent as the
+    // account that saved the payment, whatever another tab does meanwhile.
+    const sendingAs = await withDeskSendTimeout(session(), timeoutMs);
+    if (!sendingAs || sendingAs.userId !== record.ownerId) return 'not-owner';
     const recorded = await withDeskSendTimeout(
-      write(record.enrollmentId, {
-        kind: 'payment',
-        method: record.method,
-        amount: record.amount,
-        receivedOn: record.receivedOn,
-        reference: record.reference,
-        clientPaymentId: record.clientPaymentId,
-      }),
+      write(
+        record.enrollmentId,
+        {
+          kind: 'payment',
+          method: record.method,
+          amount: record.amount,
+          receivedOn: record.receivedOn,
+          reference: record.reference,
+          clientPaymentId: record.clientPaymentId,
+        },
+        sendingAs.client
+      ),
       timeoutMs
     );
     forgetDeskPayment(record.clientPaymentId);
@@ -199,8 +206,11 @@ export async function sendOwnDeskPayments(
 ): Promise<void> {
   // Every payment gets its own try on every run, whatever happened to the one before it, so
   // no payment that keeps failing can hold up another (Codex rounds 1 and 2 on #5207).
-  for (const record of list) {
-    if (record.ownerId !== signedInUserId() || record.refusal !== null) continue;
+  for (const { clientPaymentId } of list) {
+    // Read again just before each send: an earlier send can take seconds, and meanwhile Send
+    // now or another tab may have settled, refused or removed this one.
+    const record = listDeskPayments().find(r => r.clientPaymentId === clientPaymentId);
+    if (!record || record.ownerId !== signedInUserId() || record.refusal !== null) continue;
     await sendDeskPayment(record, options);
   }
 }

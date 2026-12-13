@@ -79,7 +79,7 @@ const DeskPaymentLine: React.FC<{ record: DeskPaymentRecord }> = ({ record }) =>
             no line says it is not recorded (Codex rounds 1 and 2 on #5207). */}
         {`${label} is saved on this device and may not be in the balance yet. It sends on its own with the same payment id, so it can never be counted twice. Do not record it again.`}
         {record.accountRefused &&
-          ' The last try was refused for the account signed in. Sign in with an account that can record payments for this show.'}
+          ' The last try was refused for this account. Sign in again with this same account; if it can no longer record payments for this show, ask the club to restore its access. Only this account can send it.'}
       </span>
       <Button
         size="sm"

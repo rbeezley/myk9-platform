@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { ClassChecklistState, ClassChecklistSummary } from './classChecklist';
 import type { ClassStep } from './classStepBarModel';
+import type { ClassReadinessFacts } from './classStepReadiness';
 import { ClassStepSegments } from './ClassStepSegments';
 import { buildStepSegmentGroups, stepPhaseLabel } from './classStepSegmentModel';
 import {
@@ -104,6 +105,7 @@ export function ClassStepBar({
   editorTriggerRef,
   toggleRef,
   quietNext = false,
+  readiness,
   compact = false,
   aside,
   expanded: expandedProp,
@@ -129,6 +131,8 @@ export function ClassStepBar({
    * for it, because the class's one button sits in the bar below its scores.
    */
   quietNext?: boolean;
+  /** The class's own facts, so "You're ready for show day." can show (MYK9-2982); absent, it never does. */
+  readiness?: ClassReadinessFacts | undefined;
   /**
    * One line above the entries where height is short (MYK9-2968): a tinted row with the segments
    * small inside it; the step words and the full bar come with Show steps. Without it the bar has
@@ -213,7 +217,7 @@ export function ClassStepBar({
       />
     </Button>
   );
-  const milestone = classMilestone(steps);
+  const milestone = classMilestone(steps, readiness);
   const milestoneLine = milestone && (
     <p
       role="status"

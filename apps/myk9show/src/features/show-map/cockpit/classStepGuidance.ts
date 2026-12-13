@@ -1,4 +1,5 @@
 import { PRINT_BUNDLE_ID, type ClassStep } from './classStepBarModel';
+import { isClassReadyForShowDay, type ClassReadinessFacts } from './classStepReadiness';
 
 /**
  * What each class checklist step does, whether it can be skipped, and how far it reaches
@@ -61,18 +62,23 @@ export function classStepTag(guidance: ClassStepGuidance): string {
   return `${need} · ${guidance.scope}`;
 }
 
-export type ClassMilestone = 'finished';
+export type ClassMilestone = 'finished' | 'ready';
 
 /**
- * The line that says the secretary can stop: every required step done. Read from the steps'
- * own states only; "ready for show day" was left out because it needs a guess about whether the
- * class has begun (MYK9-2964, owner decision after two Codex rounds).
+ * The line that says the secretary can stop. `finished`: every required step done, read from the
+ * steps' own states. `ready`: the paperwork is printed and the class has not begun, which needs
+ * the class's own facts (`isClassReadyForShowDay`); without them the line never shows.
  */
-export function classMilestone(steps: readonly ClassStep[]): ClassMilestone | null {
+export function classMilestone(
+  steps: readonly ClassStep[],
+  facts?: ClassReadinessFacts
+): ClassMilestone | null {
   const required = steps.filter(step => GUIDANCE[step.id]?.requiredFor);
-  return required.length > 0 && required.every(step => step.state === 'done') ? 'finished' : null;
+  if (required.length > 0 && required.every(step => step.state === 'done')) return 'finished';
+  return facts && isClassReadyForShowDay(steps, facts) ? 'ready' : null;
 }
 
 export const CLASS_MILESTONE_TEXT: Record<ClassMilestone, string> = {
   finished: 'This class is finished.',
+  ready: "You're ready for show day.",
 };

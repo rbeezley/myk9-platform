@@ -12,6 +12,8 @@ export interface ClassStep {
   accessibleName?: string;
   /** Set only on the merged card: pressing it opens the "Other paperwork" print records. */
   opensRecords?: boolean;
+  /** Set only on a blocked step: where its cause is fixed (MYK9-2982). */
+  fix?: { href: string; label: string };
 }
 
 export const PRINT_BUNDLE_ID = 'print-paperwork';

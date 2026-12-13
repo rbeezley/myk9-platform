@@ -161,8 +161,23 @@ describe('failure notices tell the truth in both brake modes', () => {
   it('brake off keeps the automatic-retry wording', () => {
     expect(payoutRetryNote('balance_delay', false)).toContain('retries automatically');
     expect(payoutRetryNote('transfer_failed', false)).toContain('will retry tomorrow');
-    expect(payoutRetryNote('stale_processing', false)).toContain('No action needed');
+    expect(payoutRetryNote('stale_processing', false)).toContain(
+      'reconciles instead of paying twice'
+    );
   });
+
+  // MYK9-1959: with the brake off a first live payout's retry waits for approval,
+  // so no brake-off alert may promise an unconditional automatic send.
+  it.each(['balance_delay', 'transfer_failed', 'stale_processing'] as const)(
+    '%s: brake off says a first live payout waits for approval',
+    kind => {
+      const note = payoutRetryNote(kind, false);
+      expect(note).toContain('first live payout');
+      expect(note).toContain('waits for a site admin’s approval');
+      expect(note).not.toContain('no action needed');
+      expect(note).not.toContain('No action needed');
+    }
+  );
 
   it.each(['balance_delay', 'transfer_failed', 'stale_processing'] as const)(
     '%s: brake on promises no automatic send, and no copy uses an em dash',

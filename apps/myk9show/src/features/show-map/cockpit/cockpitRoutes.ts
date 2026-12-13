@@ -151,6 +151,12 @@ export function getCockpitJudgeDayCatalogHref(input: {
   );
 }
 
+/** Entry Forms with one class selected (`class`, the param the tab switch carries, MYK9-1996). */
+export function getCockpitEntryFormsHref(input: { showId: string; classId: string }): string {
+  const params = new URLSearchParams({ class: input.classId });
+  return `/shows/${encodeURIComponent(input.showId)}/entries?${params.toString()}`;
+}
+
 /** The id of the Results tab's "Finish the show" list, so a link can land on it. */
 export const FINISH_LIST_ANCHOR = 'finish-the-show';
 

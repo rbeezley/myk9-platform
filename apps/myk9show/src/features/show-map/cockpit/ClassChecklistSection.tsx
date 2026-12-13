@@ -3,17 +3,22 @@ import { ChevronDown, Printer } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
-import { getCockpitPaperScoringHref, getShowHomeHref } from './cockpitRoutes';
+import {
+  getCockpitEntryFormsHref,
+  getCockpitPaperScoringHref,
+  getShowHomeHref,
+} from './cockpitRoutes';
 import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
-import { resolveClassStepAction } from './classStepActions';
+import { resolveClassStepAction, type ClassStepAction } from './classStepActions';
 import {
   BUNDLED_DOCUMENTS,
   buildClassSteps,
   PRINT_BUNDLE_ID,
   type ClassStep,
 } from './classStepBarModel';
+import { NO_ENTRIES_DETAIL, noEntriesFix } from './classStepReadiness';
 import { ClassPrintPanel } from './ClassPrintPanel';
 import { CockpitPaperworkRow } from './CockpitPaperworkRow';
 import { buildClassChecklist, summarizeClassChecklist } from './classChecklist';
@@ -190,10 +195,27 @@ export function ClassChecklistSection({
     />
   );
 
-  const steps = buildClassSteps(items, paperwork);
-  const actionFor = (step: ClassStep) =>
+  // MYK9-2982: a class confirmed to have no entries has nothing to print; say so and, for someone
+  // who can manage the show, link the step to Entry Forms on this class.
+  const steps = buildClassSteps(items, paperwork).map<ClassStep>(step =>
+    noEntriesFix(step, sourceClass)
+      ? {
+          ...step,
+          detail: NO_ENTRIES_DETAIL,
+          ...(canManageShow && {
+            fix: {
+              href: getCockpitEntryFormsHref({ showId, classId: sourceClass.id }),
+              label: 'Open Entry Forms',
+            },
+          }),
+        }
+      : step
+  );
+  const actionFor = (step: ClassStep): ClassStepAction | null =>
     step.id === PRINT_BUNDLE_ID
-      ? null
+      ? step.fix
+        ? { kind: 'link', ...step.fix }
+        : null
       : resolveClassStepAction(
           items.find(item => item.id === step.id)!,
           {
@@ -223,6 +245,7 @@ export function ClassChecklistSection({
             editorTriggerRef={startStepRef}
             toggleRef={stepsToggleRef}
             quietNext={finished}
+            readiness={sourceClass}
             compact={compact}
             aside={aside}
             expanded={stepsOpen}

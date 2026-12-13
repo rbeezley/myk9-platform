@@ -574,3 +574,66 @@ describe('class step bar (MYK9-1783)', () => {
     expect(await screen.findByText('Print Armband labels')).toBeInTheDocument();
   });
 });
+
+describe('class step bar readiness and blocked fix (MYK9-2982)', () => {
+  const notBegun = fromPartial<SecretaryCockpitClass>({
+    id: 'c1',
+    trialId: 't1',
+    name: 'Novice Container',
+    lifecycle: 'not-started',
+    entryCount: 4,
+    runListCount: 4,
+    scoredCount: 0,
+    registryId: 'AKC',
+  });
+  const printed = [
+    { ...sheet('check-in-sheet', 'Check-in sheet', '/print/check-in-sheet'), state: 'current' },
+    { ...sheet('scoresheet', 'Score sheets', '/print/scoresheet'), state: 'current' },
+    sheet('results-sheet', 'Results', '/print/results-sheet'),
+    sheet('result-labels', 'Result labels', '/print/result-labels'),
+  ] as SecretaryCockpitPaperwork[];
+
+  it('says the class is ready once the paperwork is printed and it has not begun', () => {
+    renderBar({ source: notBegun, paperwork: printed, collapsed: true });
+    expect(screen.getByTestId('class-milestone')).toHaveTextContent("You're ready for show day.");
+  });
+
+  it.each([
+    ['paperwork still to print', notBegun, undefined],
+    ['a scored dog', { ...notBegun, scoredCount: 1 }, printed],
+    ['a recorded start', { ...notBegun, actualStart: '2026-07-20T14:00:00Z' }, printed],
+    ['an unread lifecycle', { ...notBegun, lifecycle: null }, printed],
+    ['unread counts', { ...notBegun, entryCount: null, scoredCount: null }, printed],
+  ] as const)('does not say ready with %s', (_name, source, paperwork) => {
+    renderBar({
+      source: source as SecretaryCockpitClass,
+      ...(paperwork && { paperwork: [...paperwork] }),
+      collapsed: true,
+    });
+    expect(screen.queryByTestId('class-milestone')).toBeNull();
+  });
+
+  const empty = { ...notBegun, entryCount: 0, runListCount: 0 } as SecretaryCockpitClass;
+
+  it('links a class with no entries to Entry Forms on that class', () => {
+    renderBar({ source: empty, paperwork: [] });
+    const link = screen.getByRole('link', { name: /Print paperwork.*Open Entry Forms/ });
+    expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=c1');
+    expect(screen.getAllByText('No entries in this class yet').length).toBeGreaterThan(0);
+  });
+
+  it('names no link for someone who cannot manage the show', () => {
+    renderBar({ source: empty, paperwork: [], canManageShow: false });
+    expect(screen.queryByRole('link', { name: /Open Entry Forms/ })).toBeNull();
+    expect(screen.getAllByText('No entries in this class yet').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['pending entries on the run list', { ...notBegun, entryCount: 0, runListCount: 2 }],
+    ['unknown counts', { ...notBegun, entryCount: null, scoredCount: null, runListCount: null }],
+  ])('never says there are no entries for %s', (_name, source) => {
+    renderBar({ source: source as SecretaryCockpitClass, paperwork: [] });
+    expect(screen.queryByText('No entries in this class yet')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open Entry Forms/ })).toBeNull();
+  });
+});

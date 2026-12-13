@@ -466,7 +466,7 @@ export function MessageShowComposer({
           type="button"
           onClick={handleSend}
           disabled={isSendingMessage || !canSend}
-          className="h-auto min-h-10 max-w-full whitespace-normal py-2 text-left"
+          className="h-auto min-h-11 max-w-full whitespace-normal py-2 text-left"
           aria-describedby={canSend ? undefined : 'message-show-send-hint'}
         >
           <Send className="mr-2 h-4 w-4" aria-hidden="true" />

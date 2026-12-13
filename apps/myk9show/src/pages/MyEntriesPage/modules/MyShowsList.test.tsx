@@ -179,7 +179,7 @@ describe('MyShowsList — check-in controls', () => {
     renderList({ onOpenCheckIn });
 
     await user.click(
-      screen.getByRole('button', { name: /^Change .*'s check-in for Interior Advanced$/ })
+      screen.getByRole('button', { name: /^Change check-in for .*, Interior Advanced$/ })
     );
 
     expect(onOpenCheckIn).toHaveBeenCalledTimes(1);

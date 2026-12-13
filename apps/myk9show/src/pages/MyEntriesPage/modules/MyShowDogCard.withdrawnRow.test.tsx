@@ -169,9 +169,13 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     const dayOf = rowFor('Buried Novice');
     expect(dayOf).toHaveTextContent('pulled');
     expect(dayOf).not.toHaveTextContent('withdrawn');
-    expect(within(dayOf).getByRole('button', { name: /Change Maple/ })).toBeInTheDocument();
     expect(
-      within(rowFor('Container Novice')).queryByRole('button', { name: /Change Maple/ })
+      within(dayOf).getByRole('button', { name: /Change check-in for Maple/ })
+    ).toBeInTheDocument();
+    expect(
+      within(rowFor('Container Novice')).queryByRole('button', {
+        name: /Change check-in for Maple/,
+      })
     ).toBeNull();
   });
 

@@ -76,7 +76,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
         <button
           type="button"
           onClick={() => onOpenCheckIn(dogOrder, cls)}
-          aria-label={`Change ${dogName}'s check-in for ${cls.name}`}
+          aria-label={`Change check-in for ${dogName}, ${cls.name}`}
           className={LINK_CLASS}
         >
           Change check-in

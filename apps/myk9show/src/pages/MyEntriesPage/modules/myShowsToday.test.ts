@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import type { EntryClass } from './my-entries-types';
+import { EntryStatus } from '@/types/show-registration-types';
 import { groupEntriesByShow } from './groupEntriesByShow';
 import { buildShowTodayCardItems } from './myShowsToday';
 
@@ -71,5 +72,28 @@ describe('buildShowTodayCardItems (MYK9-2988)', () => {
       ['Hazel', 'Interior 2', false],
       ['Bear', null, true],
     ]);
+  });
+
+  it('leaves out a pending entry and a class pulled at the gate, so a later valid class leads', () => {
+    const [show] = build([
+      dogRow('hazel', 'Hazel', [
+        cls('h1', 'Container 1', '9:15 AM', { entryStatus: EntryStatus.PENDING }),
+        cls('h2', 'Interior 2', '11:00 AM', { checkInStatus: 'pulled' }),
+        cls('h3', 'Exterior 3', '1:30 PM'),
+      ]),
+      dogRow('bear', 'Bear', [cls('b1', 'Interior 1', '10:40 AM', { checkInStatus: 'pulled' })]),
+    ]);
+    expect(show?.dogs.map(d => [d.dogName, d.nextClassName, d.allDone])).toEqual([
+      ['Hazel', 'Exterior 3', false],
+    ]);
+  });
+
+  it("reckons today in the trial's zone: a device already past that day's date still sees the card", () => {
+    // 04:30 UTC on 25 Oct is 23:30 on 24 Oct in Chicago: still the trial day there.
+    const lateInChicago = new Date('2026-10-25T04:30:00Z');
+    const groups = groupEntriesByShow(
+      toOrders([dogRow('hazel', 'Hazel', [cls('h1', 'Container 1', '9:15 AM')])])
+    );
+    expect(buildShowTodayCardItems(groups, lateInChicago)).toHaveLength(1);
   });
 });

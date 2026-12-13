@@ -12,13 +12,10 @@
 
 import { parseStoredClockTime } from '@myk9/core/clock-time';
 import type { ShowTodayCardItem, ShowTodayDogLine } from '@/features/show-today/ShowTodayCard';
-import { buildDayCheckInContext, trialDayState } from './dayCheckIn';
-import { classRowDisplay } from './classRowStatusText';
+import { isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
-import { splitShowsIntoSections } from './myShowSections';
-
-/** Rows whose class is already settled for this dog: scored, absent, or not run. */
-const DONE_KINDS: ReadonlySet<string> = new Set(['result', 'absent', 'not-run']);
+import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
+import { isExhibitorInEntry } from './statusFilterPredicate';
 
 function minutes(time: string | undefined): number | null {
   return time ? parseStoredClockTime(time) : null;
@@ -33,23 +30,29 @@ function compareTimes(a: number | null, b: number | null): number {
 
 export function buildShowTodayCardItems(
   groups: readonly MyShowGroup[],
-  now: Date,
-  selfCheckinByClassId?: Record<string, boolean>
+  now: Date
 ): ShowTodayCardItem[] {
   const items: ShowTodayCardItem[] = [];
-  for (const group of splitShowsIntoSections(groups, now).today) {
+  for (const group of groups) {
+    // Not past, then the per-class trial-zone day decides. No device-calendar start-date filter:
+    // an exhibitor west of the venue just after venue midnight must still see the first day.
+    if (isShowPastInTrialZones(group, now)) continue;
     if (!group.showId || group.isShowUnreadable || group.isShowCancelled) continue;
-    const ctx = buildDayCheckInContext(group, now, selfCheckinByClassId);
     const dogs: Array<ShowTodayDogLine & { sort: number | null }> = [];
     for (const dog of group.dogs) {
+      // Classes the show still expects this dog in today: a confirmed entry (not pending, not
+      // withdrawn or moved), not pulled at the gate. A dog with none is not shown at all.
       const todays: MyShowClass[] = dog.classes.filter(
         cls =>
           cls.status === 'entered' &&
+          cls.entryStatus !== undefined &&
+          isExhibitorInEntry({ entryStatus: cls.entryStatus }) &&
+          isExpectedClass(cls) &&
           trialDayState(cls.trialDate, cls.trialTimezone, now) === 'today'
       );
       if (todays.length === 0) continue;
       const upcoming = todays
-        .filter(cls => !DONE_KINDS.has(classRowDisplay(cls, ctx).kind))
+        .filter(isOutstandingClass)
         .sort((a, b) => compareTimes(minutes(a.startTime), minutes(b.startTime)));
       const next = upcoming[0];
       dogs.push({

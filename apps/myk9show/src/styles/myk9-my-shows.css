@@ -190,7 +190,7 @@
    wide row so the day and time of stacked rows line up. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  grid-template-columns: 11rem minmax(min(12rem, 35%), 1fr) minmax(0, max-content);
   grid-template-areas:
     'when name status'
     '. tools tools';

@@ -323,7 +323,14 @@ const BrowsePeoplePage: React.FC<BrowsePeoplePageProps> = ({ detail = null }) =>
                   selectAction={selectAction}
                   resultLineExtra={
                     splitCapable ? undefined : (
-                      <ListViewToggle active={viewMode} onChange={setViewMode} />
+                      <ListViewToggle
+                        active={viewMode}
+                        onChange={mode => {
+                          // The table unmounts on Cards and its ticks go with it; the bar must too.
+                          clearSelection();
+                          setViewMode(mode);
+                        }}
+                      />
                     )
                   }
                 />

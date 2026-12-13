@@ -538,7 +538,28 @@ describe('class step bar (MYK9-1783)', () => {
       renderBar({ paperwork: [] });
       expect(screen.queryByRole('button', { name: /^Print paperwork/ })).toBeNull();
       expect(
-        screen.getByRole('group', { name: 'Print paperwork, not done, Nothing to print yet' })
+        screen.getByRole('group', { name: /^Print paperwork, not done, Nothing to print yet/ })
+      ).toBeInTheDocument();
+    });
+
+    it('describes an openable step to screen readers with its guidance (MYK9-2964)', () => {
+      renderBar();
+      const step = screen.getByRole('link', { name: /^Scoring complete/ });
+      expect(step).toHaveAccessibleDescription(
+        /Every dog scored.*Required for results · This class/
+      );
+    });
+
+    it('says what each open step does and whether it is required (MYK9-2964)', () => {
+      renderBar();
+      const region = screen.getByRole('region', { name: 'Class checklist' });
+      expect(
+        within(region).getByText('Every dog scored, on a phone, tablet or paper.')
+      ).toBeInTheDocument();
+      expect(within(region).getAllByText('Optional · This class')).toHaveLength(2);
+      expect(within(region).getByText('Required for results · This class')).toBeInTheDocument();
+      expect(
+        within(region).getByText("Required for closing out · Whole judge's day")
       ).toBeInTheDocument();
     });
   });

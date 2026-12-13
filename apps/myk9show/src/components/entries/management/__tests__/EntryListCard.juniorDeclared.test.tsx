@@ -61,7 +61,7 @@ describe('EntryListCard junior fee marker', () => {
     const badges = screen.getAllByText('Junior fee (declared)');
     expect(badges).toHaveLength(1);
     // It sits in the same row as the dog it describes.
-    const row = badges[0].closest('[class*="mb-2"]')?.parentElement;
+    const row = badges[0].closest('[class*="flex-wrap"]')?.parentElement;
     expect(row).toHaveTextContent('Rocket');
     expect(row).not.toHaveTextContent('Juno');
   });

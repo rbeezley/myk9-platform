@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { differenceInDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { showDateRangeStatus, toLocalDate } from '@/utils/date-format';
 import type { Show } from '@/types/show-types';
 import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
@@ -11,6 +11,10 @@ export interface AttentionItem {
   showId: string;
   showName?: string;
   kind: 'urgent' | 'info';
+  /** Visual weight (MYK9-2971): a show running now, a close date within a week, or routine prep. Defaults from `kind`. */
+  tier?: 'today' | 'soon' | 'later';
+  /** Short verb for the row's action; omitted rows read as plain links. */
+  actionLabel?: string;
   text: string;
   /** Route to navigate to when clicked */
   href: string;
@@ -66,6 +70,8 @@ function buildAttentionItems(
         showId: show.id,
         showName: show.name,
         kind: 'info',
+        tier: 'later',
+        actionLabel: 'Finish setup',
         text: 'Draft — complete setup before publishing',
         href: setupHref,
       });
@@ -77,6 +83,8 @@ function buildAttentionItems(
         showId: show.id,
         showName: show.name,
         kind: 'urgent',
+        tier: 'today',
+        actionLabel: 'Open Show Desk',
         text: 'Happening today — check-in is open',
         href: showDeskHref,
       });
@@ -84,12 +92,14 @@ function buildAttentionItems(
     }
 
     if (phase === 'upcoming' && show.entryCloseDate) {
-      const daysToClose = differenceInDays(toLocalDate(show.entryCloseDate), now);
+      const daysToClose = differenceInCalendarDays(toLocalDate(show.entryCloseDate), now);
       if (daysToClose >= 0 && daysToClose <= 14) {
         items.push({
           showId: show.id,
           showName: show.name,
           kind: daysToClose <= 7 ? 'urgent' : 'info',
+          tier: daysToClose <= 7 ? 'soon' : 'later',
+          actionLabel: 'Review dates',
           text: `Entries close in ${daysToClose} day${daysToClose === 1 ? '' : 's'}`,
           // MYK9-2837: straight to the closing date, where the date checks and change email apply.
           href: getShowEntryDatesHref(show.id),

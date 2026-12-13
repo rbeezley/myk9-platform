@@ -25,6 +25,7 @@ import {
   MAX_DATA_RESULTS,
   rankLauncherRows,
 } from '@/features/command-menu/launcherModel';
+import { useRosterWanted } from './useRosterWanted';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
 import {
@@ -139,7 +140,9 @@ export interface LauncherRows {
  */
 export function useLauncherRows(
   search: string,
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean) => void,
+  /** Whether the launcher is showing; the dog roster read waits for the first open. */
+  open = true
 ): LauncherRows {
   const navigate = useNavigate();
   const { userWithRoles, hasPermission } = useAuthContext();
@@ -260,7 +263,8 @@ export function useLauncherRows(
     [choose, context, navigate]
   );
 
-  const records = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange);
+  const rosterWanted = useRosterWanted(open);
+  const records = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange, rosterWanted);
   const { rows: entryRows, status: entriesStatus } = useLauncherEntryRows(
     postShowId,
     search,

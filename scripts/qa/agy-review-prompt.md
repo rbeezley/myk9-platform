@@ -17,7 +17,7 @@ Your job is to find the defects that matter before merge, not to summarize the c
 ## How to work
 
 - Read the surrounding source files, not only the diff. Confirm a problem in the code before reporting it.
-- Shell commands may only use `grep`, `ls`, `cat`, `head`, `tail` and `wc`. You may combine them with pipes (`|`) and `&&` to do more in one call, for example `grep -rn "name" apps/myk9show/src | head -40` or `grep -c "x" a.ts && head -n 80 a.ts | tail -n 30`. `rg` is NOT installed; use `grep -rn`. No `cd`, loops, subshells, redirects or any other command: anything else is refused and ends your run.
+- Shell commands may only use `grep`, `ls`, `cat`, `head`, `tail` and `wc`. You may combine them with pipes (`|`) and `&&` to do more in one call, for example `grep -rn "name" apps/myk9show/src | head -40` or `grep -c "x" a.ts && head -n 80 a.ts | tail -n 30`. `rg` is NOT installed; use `grep -rn`. `git diff`, `git show`, `git log` and `git status` (read-only, no `--output`) are also allowed. Tests, builds, `pnpm`, `node` and `find` are NOT available: do static inspection only and do not try to run them, because a refused command ends your run. No `cd`, loops, subshells, redirects or any other command: anything else is refused and ends your run.
 - Batch your reading: search across files in one call instead of one file per call.
 - Do not report style, naming or formatting.
 

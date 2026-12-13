@@ -62,7 +62,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   }
 
   const close = () => onOpenChange(false);
-  const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange);
+  const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange, open);
   // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
   const entriesNote =
     entriesStatus === 'incomplete'

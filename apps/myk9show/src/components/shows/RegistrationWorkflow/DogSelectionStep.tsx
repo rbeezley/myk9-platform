@@ -146,6 +146,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
       open={isAddDogPanelOpen}
       onClose={() => setIsAddDogPanelOpen(false)}
       onDogCreated={handleDogCreated}
+      defaultRegistryId={showRegistryId}
       userRole={getPrimaryRole(getUserRoles())}
       currentUserPersonId={currentUserPersonId || undefined}
     />

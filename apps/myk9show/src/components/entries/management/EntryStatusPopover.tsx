@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { StatusBadge, StatusIcon, getStatusDescriptor } from '@/components/status';
+import { StatusIcon, getStatusDescriptor } from '@/components/status';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
@@ -91,7 +91,11 @@ export function EntryStatusPopover({
             )}
             aria-label={`${visibleStatusLabel}, change entry status for ${entry.dogName} in ${entryClassName}${trialLabel ? `, ${trialLabel}` : ''}`}
           >
-            <StatusBadge family="entry" status={entry.entryStatus} variant="outline" />
+            {/* MYK9-2970: plain icon and text, not a pill. */}
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+              <StatusIcon family="entry" status={entry.entryStatus} size="sm" decorative />
+              <span>{visibleStatusLabel}</span>
+            </span>
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
             ) : (

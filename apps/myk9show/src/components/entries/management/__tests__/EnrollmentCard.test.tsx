@@ -94,7 +94,7 @@ const defaultProps = {
 describe('EnrollmentCard', () => {
   it('renders handler name', () => {
     render(<EnrollmentCard {...defaultProps} />);
-    expect(screen.getByText('Jane Smith')).toBeTruthy();
+    expect(screen.getAllByText('Handler: Jane Smith').length).toBeGreaterThan(0);
   });
 
   // MYK9-495 round 2: an order with three paid entries and one pending rendered
@@ -148,9 +148,10 @@ describe('EnrollmentCard', () => {
     expect(screen.getByText('($90.00 paid · $30.00 due)')).toBeInTheDocument();
   });
 
-  it('renders confirmation number', () => {
+  it('leaves the confirmation number to the form header', () => {
     render(<EnrollmentCard {...defaultProps} />);
-    expect(screen.getByText('Confirmation number MK9-000123')).toBeTruthy();
+    // The form header names the confirmation number once; the card does not repeat it.
+    expect(screen.queryByText('Confirmation number MK9-000123')).not.toBeInTheDocument();
     expect(screen.queryByText(/Entry #/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Registration #/)).not.toBeInTheDocument();
   });

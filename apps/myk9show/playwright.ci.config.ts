@@ -100,6 +100,9 @@ const REGRESSION_SPECS = [
   // 1440x900 and the first one starts in the window's upper half. Read-only; needs the seeded
   // Heartland show, so it skips unless the isolated target is set.
   '**/secretary/showDeskEntriesAboveFold.spec.ts',
+  // MYK9-2970: the open entry form's one filled next step and first entry are above the fold at
+  // 1280x800, 1440x900 and 375px. Read-only; needs the seeded Heartland show.
+  '**/secretary/entryFormActionsAboveFold.spec.ts',
   // MYK9-2829: the class card's check-in choices and Undo. Stateful (restores itself); isolated only.
   '**/secretary/classCheckInChoice.spec.ts',
   '**/authentication-validation.spec.ts',

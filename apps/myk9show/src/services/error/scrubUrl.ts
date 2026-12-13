@@ -21,6 +21,7 @@ const MAX_DEPTH = 6;
 /** localStorage keys whose records were written before scrubbing existed. */
 export const ERROR_BOUNDARY_LOGS_KEY = 'errorBoundaryLogs';
 export const LOCAL_LOG_STORAGE_KEY = 'myk9show_logs';
+export const AUDIT_ENTRIES_KEY = 'auditEntries';
 
 function scrubPath(pathname: string): string {
   return pathname
@@ -102,11 +103,45 @@ function scrubContainer<T extends object>(
   return out as T;
 }
 
+/** Audit metadata keeps the route only: the page URL scrubbed, the referrer dropped (MYK9-2967). */
+export function scrubAuditMetadata(metadata: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...metadata };
+  delete rest.referrer;
+  delete rest.referer;
+  return typeof rest.url === 'string' ? { ...rest, url: scrubUrl(rest.url) } : rest;
+}
+
+/**
+ * Cleans audit entries saved before MYK9-2967: scrubs metadata.url, drops metadata.referrer,
+ * keeps every entry and every other field. Rewrites only on change.
+ */
+export function scrubStoredAuditEntries(storage: Pick<Storage, 'getItem' | 'setItem'>): void {
+  try {
+    const stored = storage.getItem(AUDIT_ENTRIES_KEY);
+    if (!stored) return;
+    const entries: unknown = JSON.parse(stored);
+    if (!Array.isArray(entries)) return;
+    const cleaned = entries.map((entry: unknown) => {
+      const meta = (entry as { metadata?: unknown } | null)?.metadata;
+      if (!meta || typeof meta !== 'object') return entry;
+      return {
+        ...(entry as object),
+        metadata: scrubAuditMetadata(meta as Record<string, unknown>),
+      };
+    });
+    const scrubbed = JSON.stringify(cleaned);
+    if (scrubbed !== stored) storage.setItem(AUDIT_ENTRIES_KEY, scrubbed);
+  } catch {
+    // Unreadable or unavailable storage: nothing to scrub.
+  }
+}
+
 /**
  * One-time cleanup of reports saved before scrubbing existed. Entries stay (offline
  * diagnostics are kept); only URLs inside them are cleaned. Rewrites only on change.
  */
 export function scrubStoredErrorReports(storage: Pick<Storage, 'getItem' | 'setItem'>): void {
+  scrubStoredAuditEntries(storage);
   for (const key of [ERROR_BOUNDARY_LOGS_KEY, LOCAL_LOG_STORAGE_KEY]) {
     try {
       const stored = storage.getItem(key);

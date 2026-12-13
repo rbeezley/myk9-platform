@@ -78,15 +78,20 @@ vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
   },
 }));
 
+const mockUseDogsQuery = vi.hoisted(() => vi.fn());
+
 vi.mock('@/hooks/queries/useDogsDatabase', () => ({
-  useDogsQuery: () => ({
-    data: mockDogsQueryData(),
-    isLoading: false,
-    error: null,
-    isStale: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
+  useDogsQuery: (options?: { enabled?: boolean }) => {
+    mockUseDogsQuery(options);
+    return {
+      data: mockDogsQueryData(),
+      isLoading: false,
+      error: null,
+      isStale: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    };
+  },
   useCreateDogMutation: () => ({
     mutateAsync: mockCreateMutateAsync,
     isPending: false,
@@ -896,5 +901,22 @@ describe('useDogStoreCompat.updateDog — one normalized value reaches both dest
 
     expect(db?.sex).toBeNull();
     expect(local?.sex).toBeUndefined();
+  });
+});
+
+describe('useDogStoreCompat roster gating (MYK9-2975)', () => {
+  beforeEach(() => {
+    mockUseDogsQuery.mockClear();
+  });
+
+  it('reads the dog roster by default', () => {
+    renderHook(() => useDogStoreCompat(), { wrapper: makeWrapper() });
+    expect(mockUseDogsQuery).toHaveBeenCalledWith({ enabled: true });
+  });
+
+  it('holds the roster read when disabled', () => {
+    renderHook(() => useDogStoreCompat({ enabled: false }), { wrapper: makeWrapper() });
+    expect(mockUseDogsQuery).toHaveBeenCalledWith({ enabled: false });
+    expect(mockUseDogsQuery).not.toHaveBeenCalledWith({ enabled: true });
   });
 });

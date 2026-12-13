@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, Receipt } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/utils/format';
 import { EntryListCard } from './EntryListCard';
@@ -36,7 +35,6 @@ import { EnrollmentRefundDialog } from './EnrollmentRefundDialog';
 import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
-import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import { EnrollmentCommunicationSection } from './EnrollmentCommunicationSection';
 import { groupEntriesByEmailRecipient, latestDecisionEmailedAt } from '@/features/lifecycle-emails';
 import { joinNames } from '@/features/lifecycle-emails/multiEntryDecision';
@@ -106,7 +104,6 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   const emailRecipients = groupEntriesByEmailRecipient(group.entries);
   const reachable = emailRecipients.filter(recipient => recipient.email);
   const reachableNames = reachable.flatMap(recipient => (recipient.name ? [recipient.name] : []));
-  const exhibitorLabel = group.exhibitorName ?? group.entries[0]?.ownerName ?? 'Unknown exhibitor';
   const dogGroups = useMemo(() => groupEnrollmentEntriesByDog(group.entries), [group.entries]);
   // Partial payment is a fact about the MONEY, not about the headline label: a
   // group can read "Paid by check" while only part of the total has arrived, and
@@ -155,229 +152,212 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   };
 
   return (
-    <Card className="border border-border/60">
-      <CardContent className="p-0">
-        <section aria-labelledby="focused-registration-entries">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div>
-              <h3 id="focused-registration-entries" className="font-semibold">
-                Entries
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {exhibitorLabel}
-                {group.confirmationNumber && (
-                  <> · {formatConfirmationNumberLabel(group.confirmationNumber)}</>
+    <div>
+      <section aria-labelledby="focused-registration-entries">
+        <div className="flex items-center justify-between gap-3">
+          <h3
+            id="focused-registration-entries"
+            className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground"
+          >
+            Entries
+          </h3>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              {group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'}
+            </span>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-11 w-11"
+              onClick={() => setExpanded(value => !value)}
+              aria-label={expanded ? 'Collapse' : 'Expand'}
+            >
+              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+
+        {expanded &&
+          dogGroups.map(dogGroup => {
+            const dogHasSearchMatch = dogGroup.entries.some(entry =>
+              matchingEntryIds?.has(entry.id)
+            );
+            return (
+              <section
+                key={dogGroup.dogKey}
+                className={cn(
+                  'border-t border-border/60 py-2 first:border-t-0',
+                  dogHasSearchMatch && 'rounded-lg bg-primary/5 ring-1 ring-primary/30'
                 )}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-11 w-11"
-                onClick={() => setExpanded(value => !value)}
-                aria-label={expanded ? 'Collapse' : 'Expand'}
               >
-                {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </Button>
-            </div>
-          </div>
-
-          {expanded && (
-            <div className="space-y-3 border-t border-border/50 px-4 py-3">
-              {dogGroups.map(dogGroup => {
-                const dogHasSearchMatch = dogGroup.entries.some(entry =>
-                  matchingEntryIds?.has(entry.id)
-                );
-                return (
-                  <section
-                    key={dogGroup.dogKey}
-                    className={cn(
-                      'border-t border-border/50 pt-3 first:border-t-0 first:pt-0',
-                      dogHasSearchMatch && 'rounded-lg bg-primary/5 ring-1 ring-primary/30'
-                    )}
-                  >
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <h4 className="text-sm font-semibold">{dogGroup.dogName}</h4>
-                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                        {dogHasSearchMatch && <span className="text-primary">{matchLabel}</span>}
-                        <span>
-                          {dogGroup.entries.length}{' '}
-                          {dogGroup.entries.length === 1 ? 'entry' : 'entries'}
-                        </span>
-                        <DogBulkStatusMenu
-                          dogName={dogGroup.dogName}
-                          entries={dogGroup.entries}
-                          onStatusChange={onStatusChange}
-                        />
-                      </span>
-                    </div>
-                    <EntryListCard
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="font-semibold">{dogGroup.dogName}</h4>
+                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                    {dogHasSearchMatch && <span className="text-primary">{matchLabel}</span>}
+                    <span>
+                      {dogGroup.entries.length}{' '}
+                      {dogGroup.entries.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                    <DogBulkStatusMenu
+                      dogName={dogGroup.dogName}
                       entries={dogGroup.entries}
-                      matchingEntryIds={matchingEntryIds}
-                      matchLabel={matchLabel}
                       onStatusChange={onStatusChange}
-                      onEntryRefunded={onEntryRefunded}
-                      onEntryRestored={onEntryRestored}
-                      onCheckInStatusChange={onCheckInStatusChange}
-                      onOpenArmbandDialog={onOpenArmbandDialog}
-                      hideAssignArmband={hideAssignArmband}
-                      onOpenEditEntry={onOpenEditEntry}
-                      onCompEntry={onCompEntry}
-                      onUncompEntry={onUncompEntry}
-                      onEntryRemoved={onEntryRemoved}
-                      showCheckInStatus={showCheckInStatus}
-                      hidePaymentBadge={true}
-                      hideHeader={true}
-                      emailStatusMap={emailStatusMap}
-                      juniorDeclaredEntryIds={juniorDeclaredEntryIds}
-                      onResendEmail={onResendEmail}
-                      isResendDisabled={isResendDisabled}
-                      lifecycleDecisionEmailStatusMap={lifecycleDecisionEmailStatusMap}
-                      onReviewLifecycleEmail={onReviewLifecycleEmail}
-                      onPrepareCorrectionEmail={onPrepareCorrectionEmail}
                     />
-                  </section>
-                );
-              })}
-            </div>
+                  </span>
+                </div>
+                <EntryListCard
+                  entries={dogGroup.entries}
+                  matchingEntryIds={matchingEntryIds}
+                  matchLabel={matchLabel}
+                  onStatusChange={onStatusChange}
+                  onEntryRefunded={onEntryRefunded}
+                  onEntryRestored={onEntryRestored}
+                  onCheckInStatusChange={onCheckInStatusChange}
+                  onOpenArmbandDialog={onOpenArmbandDialog}
+                  hideAssignArmband={hideAssignArmband}
+                  onOpenEditEntry={onOpenEditEntry}
+                  onCompEntry={onCompEntry}
+                  onUncompEntry={onUncompEntry}
+                  onEntryRemoved={onEntryRemoved}
+                  showCheckInStatus={showCheckInStatus}
+                  hidePaymentBadge={true}
+                  hideHeader={true}
+                  emailStatusMap={emailStatusMap}
+                  juniorDeclaredEntryIds={juniorDeclaredEntryIds}
+                  onResendEmail={onResendEmail}
+                  isResendDisabled={isResendDisabled}
+                  lifecycleDecisionEmailStatusMap={lifecycleDecisionEmailStatusMap}
+                  onReviewLifecycleEmail={onReviewLifecycleEmail}
+                  onPrepareCorrectionEmail={onPrepareCorrectionEmail}
+                />
+              </section>
+            );
+          })}
+      </section>
+
+      <div className="mt-3 border-t border-border/60 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Payment
+          </h3>
+          {group.paymentReference && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {group.paymentReference.slice(0, 16)}&hellip;
+            </span>
           )}
-        </section>
-      </CardContent>
-
-      <CardHeader className="border-t border-border/60 px-4 py-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <Receipt className="h-4 w-4 text-muted-foreground shrink-0" />
-            <div>
-              <h3 className="font-semibold">Payment</h3>
-              <span className="text-sm text-muted-foreground">{exhibitorLabel}</span>
-              {group.confirmationNumber && (
-                <span className="text-xs text-muted-foreground ml-2">
-                  {formatConfirmationNumberLabel(group.confirmationNumber)}
-                </span>
-              )}
-              {group.paymentReference && (
-                <span className="text-xs text-muted-foreground ml-2 font-mono">
-                  {group.paymentReference.slice(0, 16)}&hellip;
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              {/* Payment is recorded on the entry form, so the controls exist only where
+        </div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {/* Payment is recorded on the entry form, so the controls exist only where
                   there is one. Online-checkout groups have no form until their card
                   payment lands (the checkout sync gives them one), and "Refunded…" would
                   read like a real card refund; their status follows Stripe via the
                   per-entry Withdrawn → refund flow. A desk entry gets its form from the
                   server when it syncs (MYK9-1930); until then it says so. */}
-              {!group.enrollmentId || !canRecordPayment ? (
-                <>
-                  {getPaymentStatusBadge(group.paymentStatus)}
-                  {awaitingFormOnDevice && (
-                    <span className="text-xs text-muted-foreground">
-                      {SAVED_ON_DEVICE_PAYMENT_NOTE}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-11 gap-2 px-3"
-                      aria-label="Change payment"
-                    >
-                      {getPaymentStatusBadge(group.paymentStatus)}
-                      <span className="text-xs font-medium">Change</span>
-                      <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {/* Grouped into three concerns so this 7-action money menu
+            {!group.enrollmentId || !canRecordPayment ? (
+              <>
+                {getPaymentStatusBadge(group.paymentStatus)}
+                {awaitingFormOnDevice && (
+                  <span className="text-xs text-muted-foreground">
+                    {SAVED_ON_DEVICE_PAYMENT_NOTE}
+                  </span>
+                )}
+              </>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 gap-2 px-3"
+                    aria-label="Change payment"
+                  >
+                    {getPaymentStatusBadge(group.paymentStatus)}
+                    <span className="text-xs font-medium">Change</span>
+                    <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {/* Grouped into three concerns so this 7-action money menu
                         reads as sections, not one flat list: Mark paid (record a
                         full payment), Adjust (partial / refunds), Reset (back to
                         unpaid). Handlers and dialogs are unchanged. */}
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                        Mark paid
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => openFullPayment('cash')}>
-                        Paid in Full: Cash…
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openFullPayment('check')}>
-                        Paid in Full: Check…
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={askMarkPaidOnline}>
-                        Paid in Full: Online…
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                        Adjust
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem onClick={openPartialPayment}>
-                        Partial Payment…
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openRefundDialog(false)}>
-                        Refunded…
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openRefundDialog(true)}>
-                        Partial Refund…
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                        Reset
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem onClick={askMarkPaymentDue}>Payment Due…</DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                      Mark paid
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => openFullPayment('cash')}>
+                      Paid in Full: Cash…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openFullPayment('check')}>
+                      Paid in Full: Check…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={askMarkPaidOnline}>
+                      Paid in Full: Online…
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                      Adjust
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={openPartialPayment}>
+                      Partial Payment…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openRefundDialog(false)}>
+                      Refunded…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openRefundDialog(true)}>
+                      Partial Refund…
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                      Reset
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem onClick={askMarkPaymentDue}>Payment Due…</DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
-              {/* MYK9-1968: no figure while the payment record is not loaded. */}
-              {amountUnknown ? (
-                <span className="text-sm font-medium text-warning">{AMOUNT_NOT_AVAILABLE}</span>
-              ) : (
-                <span className="text-sm font-medium">${totalDollars.toFixed(2)}</span>
-              )}
+            {/* MYK9-1968: no figure while the payment record is not loaded. */}
+            {amountUnknown ? (
+              <span className="text-sm font-medium text-warning">{AMOUNT_NOT_AVAILABLE}</span>
+            ) : (
+              <span className="text-sm font-medium">${totalDollars.toFixed(2)}</span>
+            )}
 
-              {isPartiallyPaid && (
-                <span className="text-xs text-muted-foreground">
-                  (${paidDollars.toFixed(2)} paid · ${remainingDollars.toFixed(2)} due)
+            {isPartiallyPaid && (
+              <span className="text-xs text-muted-foreground">
+                (${paidDollars.toFixed(2)} paid · ${remainingDollars.toFixed(2)} due)
+              </span>
+            )}
+            {!amountUnknown &&
+              paidDollars > 0 &&
+              !isPartiallyPaid &&
+              group.paymentStatus === PaymentStatus.PENDING && (
+                <span className="text-xs text-warning font-medium">
+                  ${paidDollars.toFixed(2)} on account
                 </span>
               )}
-              {!amountUnknown &&
-                paidDollars > 0 &&
-                !isPartiallyPaid &&
-                group.paymentStatus === PaymentStatus.PENDING && (
-                  <span className="text-xs text-warning font-medium">
-                    ${paidDollars.toFixed(2)} on account
+
+            {group.refundAmount != null && (
+              <span className="text-xs text-info font-medium">
+                ${group.refundAmount.toFixed(2)} refunded
+                {group.refundedAt && (
+                  <span className="text-muted-foreground font-normal ml-1">
+                    ({formatRelativeTime(new Date(group.refundedAt))})
                   </span>
                 )}
-
-              {group.refundAmount != null && (
-                <span className="text-xs text-info font-medium">
-                  ${group.refundAmount.toFixed(2)} refunded
-                  {group.refundedAt && (
-                    <span className="text-muted-foreground font-normal ml-1">
-                      ({formatRelativeTime(new Date(group.refundedAt))})
-                    </span>
-                  )}
-                </span>
-              )}
-            </div>
+              </span>
+            )}
           </div>
         </div>
         <EntryFormClassRefunds entries={group.entries} />
-      </CardHeader>
+      </div>
 
       <EnrollmentCommunicationSection
         lastDecisionEmailedAt={latestDecisionEmailedAt(
@@ -465,7 +445,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
           email.setOpen(false);
         }}
       />
-    </Card>
+    </div>
   );
 };
 

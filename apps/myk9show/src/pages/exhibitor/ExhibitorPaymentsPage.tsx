@@ -78,9 +78,10 @@ function PaymentRow({ row }: { row: PaymentDisplayRow }) {
       >
         {showName}
       </TableCell>
-      <TableCell className="max-w-[16rem] truncate" title={row.description}>
-        {row.description}
-      </TableCell>
+      {/* Wraps, never truncates: a refund's description is the only place
+          that names the dog and class it was for, and a title tooltip never
+          fires on touch. */}
+      <TableCell className="whitespace-normal break-words">{row.description}</TableCell>
       <TableCell className="text-right tabular-nums whitespace-nowrap">
         {formatPaymentCents(row.amountCents, row.currency)}
       </TableCell>
@@ -136,11 +137,7 @@ function PaymentCard({ row }: { row: PaymentDisplayRow }) {
         </dl>
       </div>
       <div className="mt-0.5 flex items-start justify-between gap-3 text-sm text-muted-foreground">
-        <p className="line-clamp-2 min-w-0">
-          <span className="whitespace-nowrap tabular-nums">{dateLabel}</span>
-          {' \u00b7 '}
-          {row.description}
-        </p>
+        <p className="whitespace-nowrap tabular-nums">{dateLabel}</p>
         <dl className="shrink-0">
           <dt className="sr-only">Status</dt>
           <dd aria-label={`Status: ${paymentStatusLabel(row.status)}`}>
@@ -148,6 +145,9 @@ function PaymentCard({ row }: { row: PaymentDisplayRow }) {
           </dd>
         </dl>
       </div>
+      {/* Full width and unclamped: a refund row's description names the dog
+          and class, and two refunds for the same show differ only here. */}
+      <p className="mt-0.5 break-words text-sm text-muted-foreground">{row.description}</p>
       <dl>
         <dt className="sr-only">Receipt</dt>
         <dd>
@@ -158,10 +158,11 @@ function PaymentCard({ row }: { row: PaymentDisplayRow }) {
   );
 }
 
-/** Below this measured container width the desktop table's Description and
- * Date columns no longer fit alongside Amount/Status/Receipt, so those three
- * facts are reshaped into stacked cards instead. */
-const MOBILE_BREAKPOINT = 640;
+/** Below this measured container width the desktop table's Description
+ * column no longer has room beside Date/Show/Amount/Status/Receipt (at 640px
+ * it was left about 3px), so the rows are reshaped into stacked phone rows
+ * instead. At 800px the fixed columns leave Description about 150px. */
+const MOBILE_BREAKPOINT = 800;
 
 /**
  * Payment history, container-width aware. Desktop keeps the existing table;

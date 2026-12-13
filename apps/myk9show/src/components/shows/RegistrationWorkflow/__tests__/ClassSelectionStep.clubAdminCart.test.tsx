@@ -240,6 +240,13 @@ describe('ClassSelectionStep — club admin with an exhibitor profile (MYK9-2998
     await userEvent.click(chip);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    expect(onSelectionChange).toHaveBeenCalledWith([
+      expect.objectContaining({
+        dogId: DOG_ID,
+        trialId: TRIAL_ID,
+        selectedClasses: [expect.objectContaining({ classId: CLASS_ID })],
+      }),
+    ]);
     expect(mockAddItem).not.toHaveBeenCalled();
   });
 

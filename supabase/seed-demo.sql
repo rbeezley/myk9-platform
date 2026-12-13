@@ -1365,7 +1365,7 @@ VALUES
    30.00, 'upcoming', 120, 1, 1, false, 'single', true, 1, 1),
   ('dec1a55e-0000-0000-0000-000000000032', 'dededede-0000-0000-0000-000000000021',
    'Interior Advanced', 'Advanced', 'Interior', NULL,
-   30.00, 'upcoming', 180, 2, 2, false, 'single', true, 2, 1),
+   30.00, 'upcoming', 180, 2, 1, false, 'single', true, 2, 1),
   ('dec1a55e-0000-0000-0000-000000000033', 'dededede-0000-0000-0000-000000000021',
    'Exterior Excellent', 'Excellent', 'Exterior', NULL,
    30.00, 'upcoming', 180, 2, 1, false, 'single', false, 3, 1),

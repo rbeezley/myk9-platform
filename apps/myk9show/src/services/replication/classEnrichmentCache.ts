@@ -85,11 +85,26 @@ const EMPTY_TRIAL_SKIP_MS = CLASS_ENRICHMENT_TTL_MS;
 const emptyTrialUntil = new Map<string, number>();
 const prefetched = new Map<string, { at: number; promise: Promise<ClassTrialRow[] | undefined> }>();
 
+/** Assignment id to the `updated_at` this device last invalidated for (MYK9-3035). */
+const seenAssignments = new Map<string, string>();
+
 const entryKey = (userId: string, showId: string): string => `${userId}:${showId}`;
 const nowMs = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+/**
+ * The judge assignments embedded in the class row. A removed assignment is hard-deleted and never
+ * appears in the assignments delta, so the class row that reaches the device is the only sign of
+ * it (MYK9-3035): a class whose judge changed or went away is a miss.
+ */
+function assignmentIdentity(row: ClassRow): string[] {
+  const embedded = (row as { judge_assignments?: unknown }).judge_assignments;
+  if (!Array.isArray(embedded)) return [];
+  return embedded.map(a => `${a?.id ?? ''}:${a?.person_id ?? ''}:${a?.status ?? ''}`).sort();
+}
+
 /** The class-row columns the cached values derive from (rule lookup keys and time limits). */
 const signatureOf = (row: ClassRow): string =>
   JSON.stringify([
+    assignmentIdentity(row),
     row.trial_id,
     row.element,
     row.level,
@@ -105,6 +120,7 @@ export function invalidateClassEnrichment(showId?: string): void {
   if (showId === undefined) {
     entries.clear();
     showByTrial.clear();
+    seenAssignments.clear();
     return;
   }
   for (const [key, entry] of entries) {
@@ -183,12 +199,27 @@ async function trialsFor(
 
 /**
  * A remote change to judge assignments reached this device: drop those shows (all of them when
- * a row names no show), so the next classes delta asks for the new judge names.
+ * a row names no show), so the next classes delta asks for the new judge names. The safety
+ * overlap re-returns the newest assignment on every pass, so a row this device already
+ * invalidated for at the same `updated_at` is skipped (MYK9-3035); without that every show
+ * with a judge was re-enriched on every poll. A judge removed from a class never appears in
+ * the delta; the embedded assignment identity in the class signature catches that.
  */
-export function invalidateClassEnrichmentForShows(
-  showIds: ReadonlyArray<string | null | undefined>
+export function invalidateClassEnrichmentForAssignments(
+  rows: ReadonlyArray<{
+    id?: string | null;
+    updated_at?: string | null;
+    showId?: string | null | undefined;
+  }>
 ): void {
-  if (showIds.length === 0) return;
+  const changed = rows.filter(row => {
+    if (!row.id || !row.updated_at) return true;
+    if (seenAssignments.get(row.id) === row.updated_at) return false;
+    seenAssignments.set(row.id, row.updated_at);
+    return true;
+  });
+  if (changed.length === 0) return;
+  const showIds = changed.map(row => row.showId);
   if (showIds.some(showId => !showId)) invalidateClassEnrichment();
   else new Set(showIds).forEach(showId => invalidateClassEnrichment(showId as string));
 }

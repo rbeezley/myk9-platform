@@ -24,6 +24,11 @@ interface PageHeaderProps {
    * here at all: one page, one `h1`.
    */
   omitTitle?: boolean;
+  /**
+   * Hide the breadcrumb trail below `sm`, where it repeats the page title and costs a 44 px row
+   * before the content (MYK9-2989). The title stays.
+   */
+  hideBreadcrumbOnPhone?: boolean;
 }
 
 export function PageHeader({
@@ -33,6 +38,7 @@ export function PageHeader({
   className,
   showTitle = false,
   omitTitle = false,
+  hideBreadcrumbOnPhone = false,
 }: PageHeaderProps) {
   // Ancestors folded into "…" below `sm`: everything before the immediate parent.
   const foldCount = Math.max(0, breadcrumbs.length - 2);
@@ -47,7 +53,10 @@ export function PageHeader({
             full text in `title`, and below `sm` all but the parent fold into "…". */}
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 max-w-full items-center gap-1.5 text-sm text-muted-foreground"
+          className={cn(
+            'flex min-w-0 max-w-full items-center gap-1.5 text-sm text-muted-foreground',
+            hideBreadcrumbOnPhone && 'hidden sm:flex'
+          )}
         >
           {/* -my-2 keeps the breadcrumb row its original height while giving the
               only tap target in it a 44px box instead of the old 24px. */}

@@ -40,9 +40,11 @@ import {
   GuestExportButton,
   ListFilterBar,
   ListResultLine,
+  ListViewMenu,
   ListViewTabs,
   ListViewToggle,
 } from '@/components/list-toolkit';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useViewPreference } from '@/hooks/useViewPreference';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { dropExportColumns, exportRowsCsv } from '@/utils/downloadCsv';
@@ -76,6 +78,8 @@ import { buildShowBrowseFilterFields } from './showBrowseFilterFields';
 import { activeManagingViewId, buildManagingViews, managingViewFilters } from './showManagingViews';
 
 const SHOW_NOUN = ['show', 'shows'] as const;
+// Below Tailwind's `sm`: the compact controls (MYK9-2989).
+const PHONE_QUERY = '(max-width: 639px)';
 
 const BrowseShowsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -95,6 +99,7 @@ const BrowseShowsPage: React.FC = () => {
   // Where the visitor is, for the Near field, the miles label and the Distance
   // chip. Resolved from a device choice, the profile, or the connection; never
   // a permission prompt on load (MYK9-427 PR 2).
+  const isPhone = useMediaQuery(PHONE_QUERY);
   const viewer = useViewerLocation(authUser?.databaseUserId);
   const origin = viewer.location;
 
@@ -187,6 +192,9 @@ const BrowseShowsPage: React.FC = () => {
   );
 
   const enhancedShows = allEnhancedShows;
+  // Phone: the guest export link only joins the result line in the table view or while filtering,
+  // so the unfiltered line can stay quiet (MYK9-2989).
+  const showResultExtras = !isPhone || hasActiveFilters || viewMode === 'table';
   // Nothing upcoming but past shows exist: the empty state names and links them (MYK9-1283).
   const [now] = useState(() => new Date());
   const pastShows = useMemo(
@@ -495,6 +503,7 @@ const BrowseShowsPage: React.FC = () => {
             title="Find Shows"
             actions={actionButtons}
             showTitle
+            hideBreadcrumbOnPhone={selectedTab === 'all'}
           />
 
           <div className="flex flex-col gap-3">
@@ -506,7 +515,7 @@ const BrowseShowsPage: React.FC = () => {
                 onSelect={id => setFilters(prev => ({ ...prev, status: managingViewFilters(id) }))}
               />
             )}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <ListFilterBar
                 searchValue={filters.search}
                 onSearchChange={value => setFilters(prev => ({ ...prev, search: value }))}
@@ -515,15 +524,27 @@ const BrowseShowsPage: React.FC = () => {
                 // MYK9-1490: the four option fields sit behind one Filter button here only.
                 layout="panel"
                 onClearAll={clearAllFilters}
+                // Phone: Search and Filter share a row instead of stacking (MYK9-2989).
+                compact={isPhone}
                 className="flex-1"
               />
-              <ShowLocationField
-                location={viewer.location}
-                isResolvingLocation={viewer.isResolving}
-                onChooseTyped={viewer.chooseTyped}
-                onUseDeviceLocation={viewer.useDeviceLocation}
-                onChooseAnywhere={viewer.chooseAnywhere}
-              />
+              <div className="flex items-center gap-2 sm:contents">
+                <ShowLocationField
+                  location={viewer.location}
+                  isResolvingLocation={viewer.isResolving}
+                  onChooseTyped={viewer.chooseTyped}
+                  onUseDeviceLocation={viewer.useDeviceLocation}
+                  onChooseAnywhere={viewer.chooseAnywhere}
+                  className={isPhone ? 'min-w-0 flex-1' : ''}
+                />
+                {isPhone && (
+                  <ListViewMenu
+                    modes={VIEW_MODES}
+                    active={viewMode}
+                    onChange={handleViewModeChange}
+                  />
+                )}
+              </div>
             </div>
             <ListResultLine
               shown={allEnhancedShows.length}
@@ -532,6 +553,9 @@ const BrowseShowsPage: React.FC = () => {
               filtered={hasActiveFilters}
               onShowAll={clearAllFilters}
               showAllInEmptyState={enhancedShows.length === 0 && viewMode !== 'map'}
+              // Phone: the count is read aloud but not drawn until a search or filter narrows the
+              // list, which saves a row above the first card (MYK9-2989).
+              quietWhenUnfiltered={isPhone}
               {...(isManagingTab
                 ? {
                     selectAll: {
@@ -541,12 +565,19 @@ const BrowseShowsPage: React.FC = () => {
                   }
                 : {})}
             >
-              <GuestExportButton enabled={enhancedShows.length > 0} onExport={exportShowsAsGuest} />
-              <ListViewToggle
-                modes={VIEW_MODES}
-                active={viewMode}
-                onChange={handleViewModeChange}
-              />
+              {showResultExtras && (
+                <GuestExportButton
+                  enabled={enhancedShows.length > 0}
+                  onExport={exportShowsAsGuest}
+                />
+              )}
+              {!isPhone && (
+                <ListViewToggle
+                  modes={VIEW_MODES}
+                  active={viewMode}
+                  onChange={handleViewModeChange}
+                />
+              )}
             </ListResultLine>
           </div>
 

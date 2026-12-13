@@ -91,3 +91,25 @@ describe('ListEmptyState', () => {
     expect(screen.getAllByRole('button', { name: 'Show all clubs' })).toHaveLength(1);
   });
 });
+
+describe('ListResultLine quiet mode', () => {
+  const base = {
+    shown: 5,
+    total: 5,
+    noun: ['show', 'shows'] as const,
+    filtered: false,
+    onShowAll: vi.fn(),
+    quietWhenUnfiltered: true,
+  };
+
+  it('hides the sentence while nothing is filtered or selected', () => {
+    render(<ListResultLine {...base} />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('keeps Select all on screen once a manager has selected a show', () => {
+    render(<ListResultLine {...base} selectAll={{ selectedCount: 1, onSelectAll: vi.fn() }} />);
+    expect(screen.getByRole('button', { name: /select all 5 shows/i })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Showing all 5 shows.');
+  });
+});

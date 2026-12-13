@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -47,6 +47,16 @@ function createMockShow(overrides: Partial<Show> = {}): Show {
 function renderCard(ui: React.ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
 }
+
+// The fixtures are dated in 2026 and the card drops the year only for the current one, so the
+// clock is fixed inside the period the fixtures describe.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-04-01T12:00:00'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('ShowCardHorizontal', () => {
   // MYK9-519: "Enter a show" from Dog Details lands on /shows?dogId=... The
@@ -265,6 +275,53 @@ describe('ShowCardHorizontal wrapping', () => {
     expect(line?.tagName).toBe('P');
     expect(line).toHaveClass('break-words');
     expect(line).toContainElement(screen.getByTestId('show-distance'));
-    expect(line?.textContent).toContain('$30');
+    // The fee moved to the last row beside the registry and status (MYK9-2989).
+    expect(line?.textContent).not.toContain('$30');
+  });
+});
+
+// MYK9-2989: city and state lead the place line; the full address stays on the detail page.
+describe('ShowCardHorizontal place and hierarchy', () => {
+  it('shows city and state from the show fields, not the full address', () => {
+    renderCard(
+      <ShowCardHorizontal
+        show={createMockShow({
+          location: 'Expo Square, 4145 E 21st St, Tulsa, OK 74114',
+          city: 'Tulsa',
+          state: 'OK',
+        })}
+      />
+    );
+    expect(screen.getByTestId('show-place').textContent).toBe('Tulsa, OK');
+  });
+
+  it('falls back to the location text when the city or state is missing', () => {
+    renderCard(
+      <ShowCardHorizontal
+        show={createMockShow({ location: 'Heartland Fairgrounds', city: 'Topeka', state: '' })}
+      />
+    );
+    expect(screen.getByTestId('show-place').textContent).toBe('Heartland Fairgrounds');
+  });
+
+  it('puts the fee in the last row with the registry and the entry status', () => {
+    renderCard(
+      <ShowCardHorizontal
+        show={createMockShow({ entryOpenDate: '2026-01-01', entryCloseDate: '2027-12-31' })}
+      />
+    );
+    const row = screen.getByText('$30.00').parentElement;
+    expect(row).toContainElement(screen.getByText('AGILITY'));
+    expect(row).toContainElement(screen.getByText('Accepting Entries'));
+  });
+
+  it('draws the show name at 18 px semibold', () => {
+    renderCard(<ShowCardHorizontal show={createMockShow()} />);
+    expect(screen.getByRole('heading', { level: 3 })).toHaveClass('text-lg', 'font-semibold');
+  });
+
+  it('adds the year to the date block for a show in another year', () => {
+    renderCard(<ShowCardHorizontal show={createMockShow({ startDate: '2031-04-15' })} />);
+    expect(screen.getByText('APR \u201931')).toBeInTheDocument();
   });
 });

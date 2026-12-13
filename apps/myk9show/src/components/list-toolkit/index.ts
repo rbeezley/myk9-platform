@@ -6,6 +6,7 @@ export { ListSearchField } from './ListSearchField';
 export { ListResultLine, LIST_LINK_BUTTON } from './ListResultLine';
 export { GuestExportButton } from './GuestExportButton';
 export { ListViewToggle } from './ListViewToggle';
+export { ListViewMenu } from './ListViewMenu';
 export { ListToolbarLayout } from './ListToolbarLayout';
 export { ListEmptyState } from './ListEmptyState';
 export { FloatingBulkBar, BulkBarButton } from './FloatingBulkBar';

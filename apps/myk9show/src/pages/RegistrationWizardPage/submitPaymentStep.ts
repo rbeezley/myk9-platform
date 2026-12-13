@@ -213,6 +213,17 @@ function handledClasses(
  * MYK9-2685: an exhibitor's "Join waitlist" goes through the cart checkout, whatever the picker
  * held: it files each line through `add_to_waitlist` and asks for no payment method.
  */
+/**
+ * MYK9-3010: the cart is the signed-in exhibitor's own. A staff desk entry is filed for someone
+ * else, so submitting it must leave whatever staff hold in their personal cart untouched.
+ */
+async function clearOwnCartAfterSubmit(
+  ctx: Pick<SubmitPaymentStepContext, 'currentWorkflowMode' | 'cart'>
+): Promise<void> {
+  if (ctx.currentWorkflowMode !== 'exhibitor') return;
+  await ctx.cart.clearCart();
+}
+
 function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
   return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
 }
@@ -350,7 +361,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         handledClasses(selectionsOfSelectedDogs(ctx), offlineResult.entryOutcomes)
       );
       ctx.setRegistrationNumber(buildOfflineLateEntryRegistrationNumber(offlineResult.entryIds));
-      await ctx.cart.clearCart();
+      await clearOwnCartAfterSubmit(ctx);
       // MYK9-1930: upload the entry and pull this show's entries back in the same pass. The
       // server gives the entry its form on that upload, and the untargeted pass never downloads
       // a show's entries, so without this the device keeps the formless copy.
@@ -423,7 +434,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         { duration: Infinity, action: { label: 'Dismiss', onClick: () => {} } }
       );
     }
-    await ctx.cart.clearCart();
+    await clearOwnCartAfterSubmit(ctx);
     ctx.triggerSync();
     // MYK9-2931: the receipt's card panel takes the card for exactly these entries, at once.
     ctx.setStaffCardRequest?.(

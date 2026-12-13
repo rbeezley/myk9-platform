@@ -154,7 +154,8 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   });
   const { removeLine, removingLineKey } = useRemoveEntryLine(
     classSelections,
-    handleClassSelectionChange
+    handleClassSelectionChange,
+    currentWorkflowMode === 'exhibitor'
   );
   // ONE WizardNavigation, repositioned — not a desktop copy and a phone copy.
   // Below `lg` it belongs to the entries bar (design.md decision 4); from `lg`

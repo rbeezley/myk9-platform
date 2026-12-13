@@ -42,7 +42,10 @@ const { trialClassesMock, queryClassesMock, resetClassMocks } = vi.hoisted(() =>
   };
 });
 
-beforeEach(resetClassMocks);
+beforeEach(() => {
+  resetClassMocks();
+  removeItemMock.mockClear();
+});
 
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({ dogs: [{ id: 'dog-1', name: 'Rex', callName: 'Rex' }] }),
@@ -127,6 +130,20 @@ describe('useRemoveEntryLine', () => {
     expect(removeItemMock).toHaveBeenCalledWith('item-1');
     expect(onClassSelectionChange).toHaveBeenCalledWith([]);
     await waitFor(() => expect(result.current.removingLineKey).toBeNull());
+  });
+
+  it('never removes a line from the personal cart in a staff workflow (MYK9-3010)', async () => {
+    const onClassSelectionChange = vi.fn();
+    const { result } = renderHook(() =>
+      useRemoveEntryLine(classSelections, onClassSelectionChange, false)
+    );
+
+    await act(async () => {
+      await result.current.removeLine('dog-1', 'class-1');
+    });
+
+    expect(removeItemMock).not.toHaveBeenCalled();
+    expect(onClassSelectionChange).toHaveBeenCalledWith([]);
   });
 
   it('leaves the selection alone when the cart removal fails', async () => {

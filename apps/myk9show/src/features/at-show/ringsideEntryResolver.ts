@@ -63,6 +63,16 @@ export interface RingsideShowRef {
   showId: string;
   showName: string | null;
   phase: 'live' | 'upcoming';
+  /**
+   * Where and when, filled by `useRingsideEntryShows` from the show store's
+   * separate venue/city/state/date fields (MYK9-2994). Absent for a show the
+   * store does not hold; the home then renders the name alone.
+   */
+  venueName?: string | null;
+  city?: string | null;
+  state?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface ResolveRingsideEntryResult {

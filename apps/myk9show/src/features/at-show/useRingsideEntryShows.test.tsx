@@ -68,7 +68,7 @@ describe('useRingsideEntryShows', () => {
 
     const { result } = renderHook(() => useRingsideEntryShows());
 
-    expect(result.current.liveShows).toEqual([
+    expect(result.current.liveShows).toMatchObject([
       { showId: 'weekend-trial', showName: 'Weekend Trial', phase: 'live' },
     ]);
     expect(result.current.upcomingShows).toHaveLength(0);
@@ -101,7 +101,7 @@ describe('useRingsideEntryShows', () => {
     const { result } = renderHook(() => useRingsideEntryShows());
 
     expect(result.current.liveShows).toHaveLength(0);
-    expect(result.current.upcomingShows).toEqual([
+    expect(result.current.upcomingShows).toMatchObject([
       { showId: 'entered-1', showName: 'Autumn Classic', phase: 'upcoming' },
     ]);
   });

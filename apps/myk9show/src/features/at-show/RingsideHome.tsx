@@ -13,6 +13,7 @@
 import { ArrowLeft, ChevronRight, KeyRound, Radio } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { RingsideShowRef } from './ringsideEntryResolver';
+import { ringsideShowDetailLine } from './ringsideShowDetails';
 
 interface RingsideHomeProps {
   liveShows: RingsideShowRef[];
@@ -26,17 +27,46 @@ function showLabel(show: RingsideShowRef): string {
   return show.showName ?? 'Your assigned show';
 }
 
-function ShowCard({ show, sublabel }: { show: RingsideShowRef; sublabel: string }) {
+// INTENT: the live show is the one thing an exhibitor scans for. It reuses the My Shows
+// "Show day is here" treatment (success tint + border) and says LIVE in words, so
+// color is never the only cue. Upcoming rows stay neutral. Names wrap to two lines
+// and the place line sits under them so two live shows are never mistaken for each other.
+function ShowCard({ show }: { show: RingsideShowRef }) {
+  const isLive = show.phase === 'live';
+  const detail = ringsideShowDetailLine(show);
   return (
     <Link
       to={`/at-show/${show.showId}`}
-      className="flex items-center justify-between gap-3 rounded-lg border border-input bg-background p-4 text-left transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+      className={
+        isLive
+          ? 'flex min-h-14 items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 p-4 text-left transition-colors hover:border-success focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+          : 'flex min-h-14 items-center justify-between gap-3 rounded-lg border border-input bg-background p-4 text-left transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+      }
     >
       <span className="min-w-0">
-        <span className="block truncate font-medium text-foreground">{showLabel(show)}</span>
-        <span className="block text-sm text-muted-foreground">{sublabel}</span>
+        {isLive && (
+          <span className="mb-0.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-success">
+            <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
+            Live
+          </span>
+        )}
+        <span
+          className={`line-clamp-2 break-words ${
+            isLive ? 'font-semibold text-success' : 'font-medium text-foreground'
+          }`}
+        >
+          {showLabel(show)}
+        </span>
+        {detail && (
+          <span className={`block text-sm ${isLive ? 'text-foreground' : 'text-muted-foreground'}`}>
+            {detail}
+          </span>
+        )}
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+      <ChevronRight
+        className={`h-5 w-5 shrink-0 ${isLive ? 'text-success' : 'text-muted-foreground'}`}
+        aria-hidden
+      />
     </Link>
   );
 }
@@ -53,9 +83,7 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
           </span>
           <h1 className="text-2xl font-bold text-foreground">Ringside</h1>
           <p className="mt-1 text-muted-foreground">
-            {hasShows
-              ? 'Pick a show to step into the ring.'
-              : "You're signed in — nothing is running yet."}
+            {hasShows ? 'Select your show' : "You're signed in — nothing is running yet."}
           </p>
         </div>
 
@@ -69,7 +97,7 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
             </h2>
             <div className="space-y-2">
               {liveShows.map(show => (
-                <ShowCard key={show.showId} show={show} sublabel="Happening today" />
+                <ShowCard key={show.showId} show={show} />
               ))}
             </div>
           </section>
@@ -85,7 +113,7 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
             </h2>
             <div className="space-y-2">
               {upcomingShows.map(show => (
-                <ShowCard key={show.showId} show={show} sublabel="Upcoming show" />
+                <ShowCard key={show.showId} show={show} />
               ))}
             </div>
           </section>
@@ -102,17 +130,17 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
             their account: a volunteer stewarding a show they aren't entered in,
             or staff on a borrowed device (QR / secretary-issued passcode).
             Reuses the shared SmartSignInPage flow in the parent. */}
+        {/* Secondary on purpose: staff still find it, exhibitors' eyes go to the shows. */}
         <button
           type="button"
           onClick={onEnterPasscode}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-input bg-background p-3 text-foreground transition-colors hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <KeyRound className="h-4 w-4" aria-hidden />
-          At a show? Enter a passcode
+          Enter a show passcode
         </button>
-        <p className="mt-2 text-center text-sm text-muted-foreground">
-          For working a show that isn&apos;t on your account — stewarding, judging, or helping at
-          the gate.
+        <p className="mt-1 text-center text-sm text-muted-foreground">
+          For staff working another show.
         </p>
 
         <div className="mt-6 text-center">

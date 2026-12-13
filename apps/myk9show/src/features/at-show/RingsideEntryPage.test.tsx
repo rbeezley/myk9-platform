@@ -115,7 +115,9 @@ describe('RingsideEntryPage', () => {
     renderPage();
 
     expect(screen.getByText('IN THE RING: show-9')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /enter a passcode/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /enter a show passcode/i })
+    ).not.toBeInTheDocument();
   });
 
   it('keeps an exhibitor on the pre-show landing with the passcode option', () => {
@@ -130,7 +132,7 @@ describe('RingsideEntryPage', () => {
 
     expect(screen.getByText('Heartland')).toBeInTheDocument();
     expect(screen.queryByText('IN THE RING: show-9')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /enter a passcode/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
   });
 
   it('renders the chooser (not a jump) when several shows are live', () => {
@@ -160,12 +162,50 @@ describe('RingsideEntryPage', () => {
 
   it('explains who the passcode is for on the empty home', () => {
     renderPage();
-    expect(screen.getByText(/isn't on your account/i)).toBeInTheDocument();
+    expect(screen.getByText('For staff working another show.')).toBeInTheDocument();
+  });
+
+  it('marks live rows with LIVE text and leaves upcoming rows neutral, with place and dates', () => {
+    mockShows.mockReturnValue({
+      liveShows: [
+        {
+          showId: 'a',
+          showName: 'Spring Scent Work Trial',
+          phase: 'live',
+          venueName: 'Expo Square',
+          city: 'Tulsa',
+          state: 'OK',
+        },
+      ],
+      upcomingShows: [
+        {
+          showId: 'b',
+          showName: 'Summer Classic',
+          phase: 'upcoming',
+          city: 'Topeka',
+          state: 'KS',
+          startDate: '2027-06-14',
+          endDate: '2027-06-15',
+        },
+      ],
+      isLoading: false,
+    });
+    renderPage();
+    expect(screen.getByText('Select your show')).toBeInTheDocument();
+    const live = screen.getByRole('link', { name: /Spring Scent Work Trial/ });
+    expect(live).toHaveTextContent('Live');
+    expect(live).toHaveTextContent('Tulsa, OK · Expo Square');
+    expect(live).toHaveClass('bg-success/10');
+    const upcoming = screen.getByRole('link', { name: /Summer Classic/ });
+    expect(upcoming).toHaveTextContent('June 14–15 · Topeka, KS');
+    expect(upcoming).not.toHaveTextContent('Live');
+    expect(upcoming).not.toHaveClass('bg-success/10');
+    expect(screen.queryByText('Happening today')).not.toBeInTheDocument();
   });
 
   it('reveals the passcode flow from the home', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: /enter a passcode/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enter a show passcode/i }));
     expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
   });
 });

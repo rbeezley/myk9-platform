@@ -76,9 +76,21 @@ export function useRingsideEntryShows(): RingsideEntryShows {
     // Best-effort name enrichment for nameless (judge-only) refs from any show
     // already in the store. Truly-unknown names stay null; the home renders a
     // generic label for those (a rare, low-stakes case — see resolver docstring).
-    const nameById = new Map(shows.map(s => [s.id, s.name]));
-    const enrich = (ref: RingsideShowRef): RingsideShowRef =>
-      ref.showName ? ref : { ...ref, showName: nameById.get(ref.showId) ?? null };
+    // The same store lookup supplies each show's venue, city, state and dates
+    // for the detail line (MYK9-2994); a show the store lacks keeps just its name.
+    const showById = new Map(shows.map(s => [s.id, s]));
+    const enrich = (ref: RingsideShowRef): RingsideShowRef => {
+      const known = showById.get(ref.showId);
+      return {
+        ...ref,
+        showName: ref.showName ?? known?.name ?? null,
+        venueName: known?.venueName ?? null,
+        city: known?.city ?? null,
+        state: known?.state ?? null,
+        startDate: known?.startDate ?? null,
+        endDate: known?.endDate ?? null,
+      };
+    };
 
     return {
       liveShows: resolved.liveShows.map(enrich),

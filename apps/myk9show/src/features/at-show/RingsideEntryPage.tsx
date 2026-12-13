@@ -8,7 +8,7 @@
  *    `/at-show/:showId`.
  *  - Signed in, anything else to choose (several live, or live plus upcoming,
  *    or nothing) → RingsideHome (chooser, today's show first / empty state).
- *  - "Enter a passcode" from the home → SmartSignInPage, for at-venue staff whose
+ *  - "Enter a show passcode" from the home → SmartSignInPage, for at-venue staff whose
  *    show isn't tied to their account.
  *
  * Chromeless/full-screen like the rest of the ringside surface.

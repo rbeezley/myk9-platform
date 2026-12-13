@@ -35,7 +35,7 @@ test.describe('Club-admin membership + staffing journey', () => {
     // One list (MYK9-2364): the manager has no sub-tab strip of its own.
     const clubPageTabs = page
       .getByRole('tablist')
-      .filter({ has: page.getByRole('tab', { name: /Upcoming Shows/ }) });
+      .filter({ has: page.getByRole('tab', { name: /^Shows/ }) });
     await expect(clubPageTabs.getByRole('tab', { name: /^Members/ })).toBeVisible();
     await expect(page.getByRole('tablist', { name: 'Member management' })).toHaveCount(0);
 

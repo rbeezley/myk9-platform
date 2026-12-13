@@ -1,6 +1,5 @@
 import React from 'react';
 import { Calendar, MapPin, Eye, CheckCircle, MoreVertical } from 'lucide-react';
-import { accentBorderStyle } from '@/lib/branding';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -41,7 +40,6 @@ export const PastShowsTab: React.FC<PastShowsTabProps> = ({ shows, onViewShowDet
           <div
             key={show.id}
             className="relative bg-card border border-border rounded-2xl p-5 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 cursor-pointer"
-            style={accentBorderStyle(show.accentColor)}
           >
             <button
               type="button"

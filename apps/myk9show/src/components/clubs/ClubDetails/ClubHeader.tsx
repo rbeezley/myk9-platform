@@ -1,11 +1,11 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Shield, ShieldAlert } from 'lucide-react';
+import { MapPin, Pencil, Shield, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CoverImageUpload } from '@/components/ui/cover-image-upload';
-import { DetailHero, type HeroBadge } from '@/components/common/DetailHero';
+import type { HeroBadge } from '@/components/common/DetailHero';
+import { badgeStyles } from '@/components/common/heroBadgeStyles';
+import { cn } from '@/lib/utils';
 import { Club } from '@/types/club-types';
-import { generatePalette } from '@/lib/branding';
 import { getClubInitials } from './utils';
 import { CLUB_UNAUTHORIZED_MESSAGE } from '@/features/payments/onlineEntryGate';
 import { useClubOfficials } from './useClubOfficials';
@@ -16,10 +16,7 @@ import { formatClubRegistryNumbers } from '@/utils/clubRegistryNumbers';
 interface ClubHeaderProps {
   club: Club;
   onEditPhoto: () => void;
-  // Cover image upload props (optional — wired in Task 12)
-  onCoverUpload?: (file: File) => void;
-  onCoverRemove?: () => void;
-  isUploadingCover?: boolean;
+  /** Who may change the logo (the logo is the only branding left, MYK9-3003). */
   canEditBranding?: boolean;
   // MYK9-572: who may authorize (site admin) and the club's state, for the
   // waiting-for-approval badge and notice. isClubAuthorized is undefined while loading.
@@ -31,17 +28,10 @@ interface ClubHeaderProps {
 export const ClubHeader: React.FC<ClubHeaderProps> = ({
   club,
   onEditPhoto,
-  onCoverUpload,
-  onCoverRemove,
-  isUploadingCover = false,
   canEditBranding = false,
   canAuthorizeClub = false,
   isClubAuthorized,
 }) => {
-  const palette = useMemo(
-    () => (club.accentColor ? generatePalette(club.accentColor) : null),
-    [club.accentColor]
-  );
   const {
     data: officials,
     isError: officialsError,
@@ -50,82 +40,36 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
   const { data: registryNumbers } = useClubRegistryNumbers(club.id);
   const registryNumbersLabel = formatClubRegistryNumbers(registryNumbers);
 
-  // Gradient fallback when no cover image — uses org-inspired dark gradient
-  const gradientFallback = palette
-    ? `linear-gradient(135deg, ${palette.primaryDark} 0%, ${palette.primary} 60%, ${palette.primaryLight} 100%)`
-    : 'linear-gradient(135deg, #1e293b 0%, #334155 60%, #475569 100%)';
-
-  // Provide safe no-op handlers so CoverImageUpload never receives undefined
-  const handleUpload = onCoverUpload ?? (() => {});
-  const handleRemove = onCoverRemove ?? (() => {});
-
-  // The options menu and the accent bar sit over the cover banner, inside the
-  // hero card (DetailHero's `banner` slot).
-  const banner = (
-    <div className="relative">
-      {/* Every action on this club lives in the header Actions menu (CRUD standard decision 6). */}
-
-      {/* Accent color bar at very top */}
-      {palette && (
-        <div
-          data-testid="accent-bar"
-          className="absolute left-0 right-0 top-0 z-10 h-[3px]"
-          style={{ backgroundColor: palette.primary }}
-        />
-      )}
-
-      {/* Cover image / gradient banner (~140px) */}
-      <CoverImageUpload
-        editable={canEditBranding}
-        hasCover={Boolean(club.coverImage)}
-        isUploading={isUploadingCover}
-        onUpload={handleUpload}
-        onRemove={handleRemove}
-      >
-        <div className="relative h-[140px] overflow-hidden">
-          {club.coverImage ? (
-            <img
-              src={club.coverImage}
-              alt={`${club.name} cover`}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              data-testid="gradient-placeholder"
-              className="h-full w-full"
-              style={{ background: gradientFallback }}
-            />
-          )}
-          {/* Dark gradient overlay for readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
-        </div>
-      </CoverImageUpload>
-    </div>
-  );
-
-  const logo = club.logo ? (
-    <img
-      src={club.logo}
-      alt={club.name}
-      className={`w-16 h-16 rounded-xl object-cover shadow-sm transition-opacity ${
-        canEditBranding ? 'cursor-pointer hover:opacity-80' : ''
-      }`}
-      onClick={canEditBranding ? onEditPhoto : undefined}
-      title={canEditBranding ? 'Click to edit club logo' : undefined}
-    />
+  // Standard theme colors always: a saved accent color or cover image is stored but not drawn
+  // here (MYK9-3003). The whole logo is the edit target for someone who may change it.
+  const logoFace = club.logo ? (
+    <img src={club.logo} alt={club.name} className="h-14 w-14 rounded-xl object-cover" />
   ) : (
-    <div
-      className={`w-16 h-16 rounded-xl shadow-sm flex items-center justify-center transition-opacity ${
-        canEditBranding ? 'cursor-pointer hover:opacity-80' : ''
-      }`}
-      style={{ backgroundColor: palette?.primaryDark ?? '#1e293b' }}
-      onClick={canEditBranding ? onEditPhoto : undefined}
-      title={canEditBranding ? 'Click to add club logo' : undefined}
+    <span
+      className="flex h-14 w-14 items-center justify-center rounded-xl border border-border bg-muted text-lg font-bold text-muted-foreground"
+      aria-hidden={canEditBranding ? undefined : true}
     >
-      <span className="text-lg font-bold" style={{ color: palette?.onPrimary ?? '#94a3b8' }}>
-        {getClubInitials(club.name)}
+      {getClubInitials(club.name)}
+    </span>
+  );
+  const logo = canEditBranding ? (
+    <button
+      type="button"
+      onClick={onEditPhoto}
+      aria-label={club.logo ? 'Change club logo' : 'Add club logo'}
+      title={club.logo ? 'Change club logo' : 'Add club logo'}
+      className="relative flex-shrink-0 rounded-xl hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      {logoFace}
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground"
+      >
+        <Pencil className="h-3 w-3" />
       </span>
-    </div>
+    </button>
+  ) : (
+    <div className="flex-shrink-0">{logoFace}</div>
   );
 
   const location = [club.address?.city, club.address?.state].filter(Boolean).join(', ');
@@ -201,17 +145,47 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
   );
 
   return (
-    <>
-      <DetailHero
-        banner={banner}
-        cover={logo}
-        coverClassName="w-16"
-        name={club.name}
-        headingLevel={1}
-        badges={badges}
-        metadata={facts}
-        details={details}
-      />
-    </>
+    <header className="space-y-3">
+      <div className="flex items-start gap-3.5">
+        {logo}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h1
+              tabIndex={-1}
+              className="break-words rounded-sm text-xl font-bold leading-tight tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-2xl"
+            >
+              {club.name}
+            </h1>
+            {badges.map(badge => (
+              <span
+                key={badge.label}
+                data-testid={badge.testId}
+                title={badge.title}
+                className={cn(
+                  // On a phone the notice under the facts says the same in full; the pill would
+                  // only push the first action down (MYK9-3003).
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium max-sm:hidden',
+                  badgeStyles[badge.variant]
+                )}
+              >
+                {badge.icon}
+                {badge.label}
+              </span>
+            ))}
+          </div>
+          {facts.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+              {facts.map(fact => (
+                <span key={fact.label} className="flex items-center gap-1.5 text-sm">
+                  {fact.icon}
+                  {fact.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {details}
+    </header>
   );
 };

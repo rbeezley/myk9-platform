@@ -8,9 +8,7 @@ import { UserRole } from '@/types/auth-types';
 import { Club } from '@/types/club-types';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
-import { getErrorMessage } from '@myk9/core';
 import { friendlySaveError } from '@/utils/friendlySaveError';
-import { uploadClubCover, deleteImage } from '@/services/imageUploadService';
 import { getActiveClubMembers, getClubMembers } from '@/services/database/club-memberships/members';
 import { canCreateShowForClub, computeClubPermissions, hasClubAdminScope } from './clubPermissions';
 import { hasClubAdminGrant, hasClubStaffGrant } from '@/utils/roleScopes';
@@ -18,8 +16,8 @@ import { isAccountSession } from '@/hooks/guestServerRead';
 import { usePageEditAction } from '@/features/actions/pageEditTarget';
 import { canOpenCreateShowWizard } from '@/routes/createShowWizardAccess';
 import { useClubAuthorizationControl } from './useClubAuthorizationControl';
-import { clubShowsStat, useClubShows } from './useClubShows';
-import type { ClubTab, StatCard } from './types';
+import { useClubShows } from './useClubShows';
+import type { ClubTab } from './types';
 import { buildClubPageActions } from './clubPageActions';
 
 /** Maximum photo file size in bytes (5 MB) */
@@ -43,13 +41,15 @@ function processPhotoFile(file: File, onResult: (dataUrl: string) => void): void
   reader.readAsDataURL(file);
 }
 
-const CLUB_TAB_IDS = ['upcoming', 'past', 'about', 'members', 'payments', 'branding'] as const;
+// Old links: ?tab=upcoming and ?tab=branding fall back to Shows (the default); ?tab=past opens
+// Shows on its Past list (ClubShowsPanel). Nothing stored changes (MYK9-3003).
+const CLUB_TAB_IDS = ['shows', 'about', 'members', 'payments'] as const;
 
 export function useClubDetailsState(selectedClub: Club | null) {
   const navigate = useNavigate();
   const { updateClub, selectClub, selectedClubId, selectedClubUserId } = useClubStore();
   // Tab state — URL-synced
-  const [activeTab, setActiveTabRaw] = useUrlTab(CLUB_TAB_IDS, 'upcoming');
+  const [activeTab, setActiveTabRaw] = useUrlTab(CLUB_TAB_IDS, 'shows');
   const setActiveTab = setActiveTabRaw as (tab: ClubTab) => void;
 
   // Edit panel state
@@ -62,9 +62,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
 
   // Add member dialog state
   const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
-
-  // Cover image upload state
-  const [isUploadingCover, setIsUploadingCover] = useState(false);
 
   // Auth context for RBAC
   const { userWithRoles, user, rbacLoading } = useAuthContext();
@@ -128,17 +125,15 @@ export function useClubDetailsState(selectedClub: Club | null) {
     selectClub,
   ]);
 
-  const tabHidden =
-    (!canEditBranding && activeTab === 'branding') ||
-    (!canManageClubAdmin && activeTab === 'payments');
-  const visibleActiveTab = tabHidden ? 'upcoming' : activeTab;
+  const tabHidden = !canManageClubAdmin && activeTab === 'payments';
+  const visibleActiveTab = tabHidden ? 'shows' : activeTab;
 
   // Rewrite the URL only once roles are known: on a cold load (a Stripe return lands on
   // ?tab=payments) the gate is false until RBAC resolves, and clearing the tab then would
-  // strand an authorized admin on Upcoming (MYK9-1293).
+  // strand an authorized admin on Shows (MYK9-1293).
   useEffect(() => {
     if (tabHidden && !rbacLoading) {
-      setActiveTab('upcoming');
+      setActiveTab('shows');
     }
   }, [tabHidden, rbacLoading, setActiveTab]);
 
@@ -170,31 +165,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
   // A count is shown only once the roster HAS been read: `data ?? []` is also what "still
   // loading" and "failed" look like, and neither of those is zero members.
   const memberCountReady = canReadRoster && membersQuery.isSuccess;
-
-  // Stats computation
-  const stats: StatCard[] = useMemo(() => {
-    if (!selectedClub) return [];
-
-    const memberCount = activeMembers.length;
-    // MYK9-2467: only this club's admin (or a site admin) can read the whole roster; anyone
-    // else reads at most their own row, so a count from it would say 0 or 1 for any club.
-    if (!memberCountReady) return [clubShowsStat(clubShows)];
-
-    return [
-      clubShowsStat(clubShows),
-      {
-        title: 'Active Members',
-        value: memberCount.toString(),
-        detail1:
-          memberCount > 0
-            ? `${memberCount} member${memberCount !== 1 ? 's' : ''}`
-            : 'No members yet',
-        detail2: memberCount > 0 ? 'In club roster' : 'Invite members to join',
-        type: 'members' as const,
-        tab: 'members' as const,
-      },
-    ];
-  }, [selectedClub, clubShows, activeMembers.length, memberCountReady]);
 
   // --- Handlers ---
 
@@ -369,70 +339,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     setShowAddMemberDialog(true);
   }, []);
 
-  // Cover image handlers
-  const handleCoverUpload = useCallback(
-    async (file: File) => {
-      if (!selectedClub) return;
-      setIsUploadingCover(true);
-      try {
-        const result = await uploadClubCover(selectedClub.id, file);
-        if (result.success && result.url) {
-          await updateClub({ ...selectedClub, coverImage: result.url });
-          notifications.success('Cover image updated');
-        } else {
-          notifications.error('Failed to upload cover image', {
-            description: result.error ?? 'Unknown error',
-          });
-        }
-      } catch (error) {
-        logger.error('Cover upload failed', 'clubs', { clubId: selectedClub.id }, error as Error);
-        notifications.error('Failed to upload cover image', {
-          description: getErrorMessage(error),
-        });
-      } finally {
-        setIsUploadingCover(false);
-      }
-    },
-    [selectedClub, updateClub]
-  );
-
-  const handleCoverRemove = useCallback(async () => {
-    if (!selectedClub) return;
-    try {
-      if (selectedClub.coverImage) {
-        await deleteImage(selectedClub.coverImage);
-      }
-      await updateClub({ ...selectedClub, coverImage: '' });
-      notifications.success('Cover image removed');
-    } catch (error) {
-      logger.error('Cover remove failed', 'clubs', { clubId: selectedClub.id }, error as Error);
-      notifications.error('Failed to remove cover image', {
-        description: getErrorMessage(error),
-      });
-    }
-  }, [selectedClub, updateClub]);
-
-  const handleSaveAccentColor = useCallback(
-    async (accentColor: string | null) => {
-      if (!selectedClub) return;
-      try {
-        await updateClub({ ...selectedClub, accentColor: accentColor ?? '' });
-        notifications.success('Brand color updated');
-      } catch (error) {
-        logger.error(
-          'Accent color save failed',
-          'clubs',
-          { clubId: selectedClub.id },
-          error as Error
-        );
-        notifications.error('Failed to update brand color', {
-          description: getErrorMessage(error),
-        });
-      }
-    },
-    [selectedClub, updateClub]
-  );
-
   return {
     // Tab
     activeTab: visibleActiveTab,
@@ -442,8 +348,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     pastShows: clubShows.past,
     showsStatus: clubShows.status,
     retryShows: clubShows.retry,
-    // Stats
-    stats,
     // Members — sourced from club_members, with inactive records retained for
     // cache consistency but only active records exposed to the profile roster.
     clubMembers,
@@ -497,12 +401,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     showAddMemberDialog,
     setShowAddMemberDialog,
     handleAddMember,
-    // Cover image
-    isUploadingCover,
-    handleCoverUpload,
-    handleCoverRemove,
-    // Branding
-    handleSaveAccentColor,
     // Navigation
     handleViewShowDetails,
   };

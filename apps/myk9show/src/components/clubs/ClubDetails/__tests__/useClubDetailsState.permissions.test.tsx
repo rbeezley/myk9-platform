@@ -295,8 +295,9 @@ describe('useClubDetailsState canAddShow (MYK9-890)', () => {
 // (`club_members_select`). Anyone else gets at most their own row, so the club page showed an
 // outsider "Active Members 0 · No members yet · Invite members to join" for a club with members.
 describe('useClubDetailsState member count (MYK9-2467)', () => {
-  const memberStat = <T extends { type: string }>(stats: T[]) =>
-    stats.find(stat => stat.type === 'members');
+  // The Members tab shows a count only once the roster has been read.
+  const memberCount = (state: { memberCountReady: boolean; activeMembers: unknown[] }) =>
+    state.memberCountReady ? state.activeMembers.length : undefined;
 
   beforeEach(() => {
     mockAuth.user = { id: 'auth-user-1' };
@@ -313,14 +314,13 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
     );
   };
 
-  it("shows the Active Members stat to this club's admin once the roster has been read", async () => {
+  it("shows the member count to this club's admin once the roster has been read", async () => {
     asClubAdmin();
     roster.read.mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
 
     const { result } = renderState();
 
-    await waitFor(() => expect(memberStat(result.current.stats)?.value).toBe('2'));
-    expect(memberStat(result.current.stats)?.title).toBe('Active Members');
+    await waitFor(() => expect(memberCount(result.current)).toBe(2));
     expect(result.current.memberCountReady).toBe(true);
   });
 
@@ -329,7 +329,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    await waitFor(() => expect(memberStat(result.current.stats)).toBeDefined());
+    await waitFor(() => expect(result.current.memberCountReady).toBe(true));
   });
 
   // Codex review of #4470: `data ?? []` turned "not read yet" and "could not be read" into a
@@ -340,7 +340,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
     expect(result.current.memberCountReady).toBe(false);
   });
 
@@ -351,7 +351,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
     const { result } = renderState();
 
     await waitFor(() => expect(result.current.isMembersError).toBe(true));
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
     expect(result.current.memberCountReady).toBe(false);
   });
 
@@ -360,7 +360,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    await waitFor(() => expect(memberStat(result.current.stats)?.value).toBe('0'));
+    await waitFor(() => expect(memberCount(result.current)).toBe(0));
   });
 
   it('hides it from a signed-in viewer who is not an admin of this club', () => {
@@ -372,8 +372,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    expect(memberStat(result.current.stats)).toBeUndefined();
-    expect(result.current.stats).toHaveLength(1);
+    expect(memberCount(result.current)).toBeUndefined();
   });
 
   it("hides it from another club's admin", () => {
@@ -384,7 +383,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
   });
 
   // Codex review of #4470: `anon` has no SELECT on `club_members`, so the read failed and a
@@ -394,7 +393,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
 
     const { result } = renderState();
 
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
     await act(async () => {
       await Promise.resolve();
     });
@@ -425,7 +424,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
     const { result } = renderState();
 
     expect(result.current.canReadRoster).toBe(true);
-    await waitFor(() => expect(memberStat(result.current.stats)?.value).toBe('3'));
+    await waitFor(() => expect(memberCount(result.current)).toBe(3));
   });
 
   it('does not let a show-pinned admin of another club read this roster', () => {
@@ -446,7 +445,7 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
     const { result } = renderState();
 
     expect(result.current.canReadRoster).toBe(false);
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
   });
 
   // A ringside passcode session is an anonymous auth user WITH an id, so `Boolean(user.id)`
@@ -464,6 +463,6 @@ describe('useClubDetailsState member count (MYK9-2467)', () => {
     expect(result.current.canReadRoster).toBe(false);
     expect(result.current.isMembersError).toBe(false);
     expect(result.current.isMembersLoading).toBe(false);
-    expect(memberStat(result.current.stats)).toBeUndefined();
+    expect(memberCount(result.current)).toBeUndefined();
   });
 });

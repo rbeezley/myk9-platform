@@ -168,17 +168,18 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
     expect(getPublicClubShows).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
     expect(replica.reads).toBe(0);
     // Counts agree with the list: one upcoming show, not three.
-    expect(screen.getByText('Upcoming: 1 \u00B7 Completed: 0')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upcoming (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Past (0)' })).toBeInTheDocument();
   });
 
-  it('a failed server read says so instead of "No Upcoming Shows"', async () => {
+  it('a failed server read says so instead of "No shows yet"', async () => {
     getPublicClubShows.mockRejectedValue(new Error('network'));
 
     renderPage();
 
     expect(await screen.findByText("We couldn't load this club's shows")).toBeInTheDocument();
-    expect(screen.queryByText('No Upcoming Shows')).not.toBeInTheDocument();
-    expect(screen.getByText('Shows unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/No upcoming shows/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Upcoming \(/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
     expect(screen.queryByText('Secret Draft Trial')).not.toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
@@ -207,8 +208,8 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
     renderPage();
 
     expect(await screen.findByText("Loading this club's shows…")).toBeInTheDocument();
-    expect(screen.queryByText('No Upcoming Shows')).not.toBeInTheDocument();
-    expect(screen.getByText('Loading shows…')).toBeInTheDocument();
+    expect(screen.queryByText(/No upcoming shows/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Upcoming \(/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
   });
@@ -225,7 +226,8 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
 
     expect(await screen.findByText("You're offline")).toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
-    expect(screen.queryByText('No Upcoming Shows')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No upcoming shows/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
   });
 });
 

@@ -6,10 +6,6 @@ import { AboutTab } from '../AboutTab';
 import { ClubHeader } from '../ClubHeader';
 import { getClubRegistryNumbers } from '@/services/database/clubs';
 
-vi.mock('@/components/ui/cover-image-upload', () => ({
-  CoverImageUpload: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
 // MYK9-860: the officials line reads through useClubOfficials ->
 // getClubOfficials. Mocked (default empty) so the "populated" test proves the
 // line renders when the real hook resolves, not just when handed props. The
@@ -102,10 +98,37 @@ describe('club hero (MYK9-930)', () => {
     expect(screen.queryByText('Not set')).not.toBeInTheDocument();
   });
 
-  it('keeps the cover banner and accent bar inside the hero card', () => {
-    render(<ClubHeader club={{ ...heroClub, accentColor: '#336699' }} onEditPhoto={noop} />);
-    expect(screen.getByTestId('gradient-placeholder')).toBeInTheDocument();
-    expect(screen.getByTestId('accent-bar')).toBeInTheDocument();
+  // MYK9-3003: no colored area above the name, whatever branding is stored.
+  it('draws no cover banner or accent bar, even for a club with saved branding', () => {
+    render(
+      <ClubHeader
+        club={{ ...heroClub, accentColor: '#336699', coverImage: 'https://x.test/cover.jpg' }}
+        onEditPhoto={noop}
+        canEditBranding
+      />
+    );
+    expect(screen.queryByTestId('gradient-placeholder')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('accent-bar')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('Heartland Club cover')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cover/i })).not.toBeInTheDocument();
+  });
+
+  it('makes the whole logo the edit button for someone who may edit it, initials when none', async () => {
+    const onEditPhoto = vi.fn();
+    const { user } = render(
+      <ClubHeader club={heroClub} onEditPhoto={onEditPhoto} canEditBranding />
+    );
+    expect(screen.getByText('HC')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add club logo' }));
+    expect(onEditPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the logo with no edit button for a viewer who may not edit it', () => {
+    render(
+      <ClubHeader club={{ ...heroClub, logo: 'https://x.test/logo.png' }} onEditPhoto={noop} />
+    );
+    expect(screen.getByAltText('Heartland Club')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /logo/i })).not.toBeInTheDocument();
   });
 
   it('renders no visible action buttons: contact links are on About, actions in the header menu', () => {

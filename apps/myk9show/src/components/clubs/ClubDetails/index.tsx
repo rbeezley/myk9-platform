@@ -1,26 +1,22 @@
-import React, { Suspense, useCallback, useMemo, useRef } from 'react';
-import { Calendar, History, Info, Users, Palette, CreditCard } from 'lucide-react';
+import React, { Suspense, useMemo } from 'react';
+import { Calendar, Info, Users, CreditCard } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CloseDetailLink } from '@/components/layout/CloseDetailLink';
 import { useEmbeddedDetail } from '@/components/layout/embeddedDetail';
 import { clubsFilterQuery } from '@/components/clubs/browse/clubsFilterQuery';
 import { logger } from '@/services/LoggingService';
 import type { ClubDetailsProps, ClubTab } from './types';
 import { ClubHeader } from './ClubHeader';
-import { ClubStatistics } from './ClubStatistics';
-import { UpcomingShowsTab } from './UpcomingShowsTab';
-import { PastShowsTab } from './PastShowsTab';
 import { AboutTab } from './AboutTab';
 import { MembersTab } from './MembersTab';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { AdminTabFallback } from './AdminTabFallback';
-import { BrandingTab } from './BrandingTab';
 import { ClubDialogs } from './ClubDialogs';
-import { ClubShowsUnsettled } from './ClubShowsUnsettled';
+import { ClubShowsPanel } from './ClubShowsPanel';
 import { useClubDetailsState } from './useClubDetailsState';
 import { RevokeClubAuthorizationDialog } from './RevokeClubAuthorizationDialog';
 
@@ -46,34 +42,13 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
   const embedded = useEmbeddedDetail();
   const [searchParams] = useSearchParams();
   const closeTo = `/clubs${clubsFilterQuery(searchParams.get('search') ?? '')}`;
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const handleStatCardClick = useCallback(
-    (tab: ClubTab) => {
-      state.setActiveTab(tab);
-      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    },
-    [state]
-  );
 
   // Build tab definitions — must be before early returns (rules of hooks)
   const { upcomingShows, pastShows, showsStatus } = state;
-  // An unsettled guest read has no counts to show (MYK9-768).
-  const showsReady = showsStatus === 'ready';
   const tabDefs: PrimaryTabDef[] = useMemo(() => {
+    // Shows first, then the club's own work. Counts ride the tabs, not cards above them.
     const tabs: PrimaryTabDef[] = [
-      {
-        id: 'upcoming',
-        label: 'Upcoming Shows',
-        icon: Calendar,
-        ...(showsReady ? { count: upcomingShows.length } : {}),
-      },
-      {
-        id: 'past',
-        label: 'Past Shows',
-        icon: History,
-        ...(showsReady ? { count: pastShows.length } : {}),
-      },
-      { id: 'about', label: 'About', icon: Info },
+      { id: 'shows', label: 'Shows', icon: Calendar },
       {
         id: 'members',
         label: 'Members',
@@ -85,19 +60,9 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
     if (state.canManageClubAdmin) {
       tabs.push({ id: 'payments', label: 'Payments', icon: CreditCard });
     }
-    if (state.canEditBranding) {
-      tabs.push({ id: 'branding', label: 'Branding', icon: Palette });
-    }
+    tabs.push({ id: 'about', label: 'About', icon: Info });
     return tabs;
-  }, [
-    showsReady,
-    upcomingShows.length,
-    pastShows.length,
-    state.activeMembers.length,
-    state.memberCountReady,
-    state.canEditBranding,
-    state.canManageClubAdmin,
-  ]);
+  }, [state.activeMembers.length, state.memberCountReady, state.canManageClubAdmin]);
 
   if (!selectedClub) {
     return <div className="flex items-center justify-center text-gray-500">No club selected.</div>;
@@ -125,9 +90,6 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
         <ClubHeader
           club={selectedClub}
           onEditPhoto={state.handleEditPhoto}
-          onCoverUpload={state.handleCoverUpload}
-          onCoverRemove={state.handleCoverRemove}
-          isUploadingCover={state.isUploadingCover}
           canEditBranding={state.canEditBranding}
           canAuthorizeClub={state.canAuthorizeClub}
           isClubAuthorized={state.isClubAuthorized}
@@ -145,45 +107,33 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
           </div>
         )}
 
-        {/* Statistics Cards */}
-        <ClubStatistics stats={state.stats} onTabChange={handleStatCardClick} />
-
         {/* Tabs Section */}
-        <div ref={tabsRef}>
+        <div>
           <PrimaryTabs
+            fit
+            ariaLabel="Club sections"
             tabs={tabDefs}
             value={state.activeTab}
             onValueChange={value => state.setActiveTab(value as ClubTab)}
           >
-            <TabsContent value="upcoming" className="pt-6">
-              {/* Add Show for this club is in the header Actions menu (CRUD standard
-                  decision 6); an empty list still invites the first show below. */}
-              {showsStatus === 'ready' ? (
-                <UpcomingShowsTab
-                  shows={upcomingShows}
-                  onViewShowDetails={state.handleViewShowDetails}
-                  onRegisterForShow={state.handleRegisterForShow}
-                  onAddShow={state.canAddShow ? state.handleAddShow : undefined}
-                  hasPastShows={pastShows.length > 0}
-                />
-              ) : (
-                <ClubShowsUnsettled status={showsStatus} onRetry={state.retryShows} />
-              )}
+            <TabsContent value="shows" className="pt-4">
+              {/* Add show also lives in the header Actions menu (CRUD standard decision 6). */}
+              <ClubShowsPanel
+                upcomingShows={upcomingShows}
+                pastShows={pastShows}
+                status={showsStatus}
+                onRetry={state.retryShows}
+                onViewShowDetails={state.handleViewShowDetails}
+                onRegisterForShow={state.handleRegisterForShow}
+                onAddShow={state.canAddShow ? state.handleAddShow : undefined}
+              />
             </TabsContent>
 
-            <TabsContent value="past" className="pt-6">
-              {showsStatus === 'ready' ? (
-                <PastShowsTab shows={pastShows} onViewShowDetails={state.handleViewShowDetails} />
-              ) : (
-                <ClubShowsUnsettled status={showsStatus} onRetry={state.retryShows} />
-              )}
-            </TabsContent>
-
-            <TabsContent value="about" className="pt-6">
+            <TabsContent value="about" className="pt-4">
               <AboutTab club={selectedClub} />
             </TabsContent>
 
-            <TabsContent value="members" className="pt-6">
+            <TabsContent value="members" className="pt-4">
               {/* MYK9-1293: the admin of THIS club manages the roster here; everyone else
                   keeps the read-only list. */}
               {state.canManageClubAdmin ? (
@@ -206,27 +156,25 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
             </TabsContent>
 
             {state.canManageClubAdmin && (
-              <TabsContent value="payments" className="pt-6">
+              <TabsContent value="payments" className="pt-4">
                 <Suspense fallback={<AdminTabFallback label="Loading club payments" />}>
                   <ClubPaymentsTab clubId={selectedClub.id} />
                 </Suspense>
               </TabsContent>
             )}
-
-            {state.canEditBranding && (
-              <TabsContent value="branding" className="pt-6">
-                <BrandingTab
-                  club={selectedClub}
-                  onSaveAccentColor={state.handleSaveAccentColor}
-                  onEditPhoto={state.handleEditPhoto}
-                  onCoverUpload={state.handleCoverUpload}
-                  onCoverRemove={state.handleCoverRemove}
-                  isUploadingCover={state.isUploadingCover}
-                />
-              </TabsContent>
-            )}
           </PrimaryTabs>
         </div>
+
+        {/* The directory stays one click away without competing with the club's own work. */}
+        <p className="text-sm text-muted-foreground">
+          Looking for other clubs?{' '}
+          <Link
+            to="/clubs"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+          >
+            Browse the club directory
+          </Link>
+        </p>
       </PageShell>
 
       {/* All Dialogs and Panels: OUTSIDE PageShell. SlideOverPanel is not portaled, so inside

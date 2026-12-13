@@ -7,44 +7,23 @@ import { render } from '@testing-library/react';
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
-import { ClubStatistics } from '../ClubStatistics';
 import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
 
 const tabs: PrimaryTabDef[] = [
-  { id: 'upcoming', label: 'Upcoming Shows' },
-  { id: 'past', label: 'Past Shows' },
-  { id: 'about', label: 'About' },
+  { id: 'shows', label: 'Shows' },
   { id: 'members', label: 'Members' },
-  { id: 'branding', label: 'Branding' },
+  { id: 'about', label: 'About' },
 ];
 
 function ClubProfileInteractionHarness() {
-  const [activeTab, setActiveTab] = useUrlTab(
-    ['upcoming', 'past', 'about', 'members', 'branding'],
-    'upcoming'
-  );
+  const [activeTab, setActiveTab] = useUrlTab(['shows', 'members', 'about'], 'shows');
 
   return (
     <>
-      <ClubStatistics
-        stats={[
-          {
-            title: 'Active Members',
-            value: '3',
-            detail1: '3 members',
-            detail2: 'In club roster',
-            type: 'members',
-            tab: 'members',
-          },
-        ]}
-        onTabChange={setActiveTab}
-      />
       <PrimaryTabs tabs={tabs} value={activeTab} onValueChange={setActiveTab}>
-        <TabsContent value="upcoming">Upcoming panel</TabsContent>
-        <TabsContent value="past">Past panel</TabsContent>
-        <TabsContent value="about">About panel</TabsContent>
+        <TabsContent value="shows">Shows panel</TabsContent>
         <TabsContent value="members">Members panel</TabsContent>
-        <TabsContent value="branding">Branding panel</TabsContent>
+        <TabsContent value="about">About panel</TabsContent>
       </PrimaryTabs>
       <LocationProbe />
     </>
@@ -72,21 +51,18 @@ describe('club profile interactions', () => {
     expect(screen.getByTestId('search-params')).toHaveTextContent('tab=about');
   });
 
-  it('activates a statistic-card shortcut with keyboard input', async () => {
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <ClubProfileInteractionHarness />
-      </MemoryRouter>
-    );
+  // MYK9-3003: old links keep working. Unknown ids (upcoming, branding) fall to Shows.
+  it.each(['upcoming', 'branding', 'nonsense'])(
+    'falls back to Shows for an old ?tab=%s link',
+    tab => {
+      render(
+        <MemoryRouter initialEntries={[`/clubs/c1?tab=${tab}`]}>
+          <ClubProfileInteractionHarness />
+        </MemoryRouter>
+      );
 
-    const card = screen.getByRole('button', { name: /active members/i });
-    await user.tab();
-    expect(card).toHaveFocus();
-    await user.keyboard('{Enter}');
-
-    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Members panel')).toBeVisible();
-    expect(screen.getByTestId('search-params')).toHaveTextContent('tab=members');
-  });
+      expect(screen.getByRole('tab', { name: 'Shows' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText('Shows panel')).toBeVisible();
+    }
+  );
 });

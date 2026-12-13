@@ -14,7 +14,7 @@ import {
 import { showDateRangeStatus } from '@/utils/date-format';
 import type { Club } from '@/types/club-types';
 import type { Show } from '@/types/show-types';
-import type { ClubShow, StatCard } from './types';
+import type { ClubShow } from './types';
 
 export type ClubShowsStatus = 'loading' | 'ready' | 'error' | 'offline';
 
@@ -41,7 +41,6 @@ function splitByDate(list: readonly ClubShowListItem[], now: Date) {
       date: show.startDate,
       location: show.location,
       description: show.events?.join(', ') || '',
-      accentColor: show.accentColor || null,
     };
     if (showDateRangeStatus(show.startDate, show.endDate, now) === 'past') past.push(clubShow);
     else upcoming.push(clubShow);
@@ -98,27 +97,4 @@ export function useClubShows(selectedClub: Club | null): ClubShows {
   else if (isGuest && clubId && guestRead.kind !== 'ready') status = guestRead.kind;
 
   return { upcoming, past, status, retry };
-}
-
-const UNSETTLED_SHOWS_DETAIL: Record<Exclude<ClubShowsStatus, 'ready'>, string> = {
-  loading: 'Loading shows…',
-  error: 'Shows unavailable',
-  offline: 'Offline',
-};
-
-/** The Total Shows card. An unsettled list shows no count, never a false 0. */
-export function clubShowsStat({ upcoming, past, status }: ClubShows): StatCard {
-  const base = { title: 'Total Shows', type: 'shows' as const, tab: 'upcoming' as const };
-  if (status !== 'ready') {
-    return { ...base, value: '—', detail1: UNSETTLED_SHOWS_DETAIL[status], detail2: '' };
-  }
-  const total = upcoming.length + past.length;
-  return {
-    ...base,
-    value: total.toString(),
-    // A zero here is navigation only: the one "add your first show" action lives in the
-    // Upcoming Shows empty state and the header Actions menu (MYK9-3005).
-    detail1: total > 0 ? `Upcoming: ${upcoming.length}` : 'No shows yet',
-    detail2: total > 0 ? `Completed: ${past.length}` : '',
-  };
 }

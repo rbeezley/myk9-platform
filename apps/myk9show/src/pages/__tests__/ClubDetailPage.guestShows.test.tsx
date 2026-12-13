@@ -179,7 +179,7 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
     expect(await screen.findByText("We couldn't load this club's shows")).toBeInTheDocument();
     expect(screen.queryByText('No Upcoming Shows')).not.toBeInTheDocument();
     expect(screen.getByText('Shows unavailable')).toBeInTheDocument();
-    expect(screen.queryByText(/No shows scheduled/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
     expect(screen.queryByText('Secret Draft Trial')).not.toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
   });
@@ -209,7 +209,7 @@ describe('ClubDetailPage show list for a signed-out guest (MYK9-768)', () => {
     expect(await screen.findByText("Loading this club's shows…")).toBeInTheDocument();
     expect(screen.queryByText('No Upcoming Shows')).not.toBeInTheDocument();
     expect(screen.getByText('Loading shows…')).toBeInTheDocument();
-    expect(screen.queryByText(/No shows scheduled/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No shows yet/)).not.toBeInTheDocument();
     expect(screen.queryByText('Spring Scent Trial')).not.toBeInTheDocument();
   });
 

@@ -194,7 +194,7 @@ describe('AtShowMyEntriesToday — ring conflict in words (MYK9-1046)', () => {
       error: null,
     });
     renderList(running);
-    expect(await screen.findByText('30th up')).toBeInTheDocument();
+    expect(await screen.findByText('29 dogs ahead')).toBeInTheDocument();
     expect(screen.queryByTestId('at-show-my-entry-conflict')).not.toBeInTheDocument();
   });
 
@@ -214,7 +214,7 @@ describe('AtShowMyEntriesToday — saved information (MYK9-1046)', () => {
       error: null,
     });
     renderList();
-    expect(await screen.findByText('4th up')).toBeInTheDocument();
+    expect(await screen.findByText('3 dogs ahead')).toBeInTheDocument();
     expect(screen.getByText(/^updated \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });

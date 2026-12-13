@@ -1,9 +1,10 @@
 import '@/test/utils/pageRenderWait';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { AtShowMyEntriesToday } from './AtShowMyEntriesToday';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
+import { useNotificationStore } from '@/store/notificationStore';
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
 
 const mockPlaces = vi.hoisted(() => ({ current: new Map<string, QueuePlace>() }));
@@ -32,6 +33,10 @@ vi.mock('@/lib/notifications', () => ({
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { sync: vi.fn() },
 }));
+
+afterEach(() => {
+  useNotificationStore.getState().updatePreferences({ enabled: true, leadDogs: 3 });
+});
 
 function entry(overrides: Partial<AtShowEntryDetail>): AtShowEntryDetail {
   return {
@@ -84,10 +89,33 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
     renderRow(entry({}));
 
-    expect(screen.getByText('3rd up')).toBeInTheDocument();
+    expect(screen.getByText('2 dogs ahead')).toBeInTheDocument();
     expect(screen.getByText('updated 12:05 PM')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /view class/i })).toBeInTheDocument();
     expect(mockPlaceRequests).toHaveBeenLastCalledWith(['entry-1']);
+  });
+
+  it('shows the account alert setting under the number, linked to where it is changed', () => {
+    mockPlaces.current = new Map([['entry-1', live(3)]]);
+    useNotificationStore.getState().updatePreferences({ enabled: true, leadDogs: 4 });
+    renderRow(entry({}));
+
+    expect(screen.getByText(/Alert when you are in the next 4/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      '/account?section=notifications'
+    );
+  });
+
+  it('leaves the alert line off when alerts are off', () => {
+    mockPlaces.current = new Map([['entry-1', live(3)]]);
+    useNotificationStore.getState().updatePreferences({ enabled: false });
+    try {
+      renderRow(entry({}));
+      expect(screen.queryByText(/Alert when/)).not.toBeInTheDocument();
+    } finally {
+      useNotificationStore.getState().updatePreferences({ enabled: true });
+    }
   });
 
   it('shows a paper class as its position in the running order, with the paper note', () => {
@@ -117,7 +145,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     renderRow(entry({}));
 
     expect(screen.getByText('Order may be out of date')).toBeInTheDocument();
-    expect(screen.queryByText('3rd up')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 dogs ahead')).not.toBeInTheDocument();
   });
 
   it('says Waiting, not a place, when an order is posted but the count is unavailable', () => {
@@ -144,7 +172,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
 
   it.each([
     [1, 'Next up'],
-    [12, '12th up'],
+    [12, '11 dogs ahead'],
   ])('labels place %i with when it was counted, on the trial clock', (place, text) => {
     mockPlaces.current = new Map([['entry-1', live(place)]]);
     renderRow(entry({}));
@@ -159,7 +187,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     try {
       renderRow(entry({}));
 
-      expect(screen.queryByText('3rd up')).not.toBeInTheDocument();
+      expect(screen.queryByText('2 dogs ahead')).not.toBeInTheDocument();
       expect(screen.queryByText(/updated/)).not.toBeInTheDocument();
       expect(screen.getByText('Waiting')).toBeInTheDocument();
     } finally {

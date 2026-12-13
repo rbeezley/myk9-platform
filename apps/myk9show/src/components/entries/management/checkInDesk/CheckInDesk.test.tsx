@@ -519,7 +519,9 @@ describe('CheckInDesk — runs already underway (MYK9-1690)', () => {
       const region = screen.getByRole('region', { name: 'Alice Martin' });
       expect(region).toHaveTextContent(label);
       expect(region).not.toHaveTextContent('Not checked in');
-      expect(screen.queryByRole('button', { name: /^Check in Poppy/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /^Check in \d+ runs? today, Poppy/ })
+      ).not.toBeInTheDocument();
       // Staff may move a dog at the gate (MYK9-1749); a run in the ring is the judge's.
       expect(screen.queryAllByRole('button', { name: /^Change status/ })).toHaveLength(
         changeable ? 1 : 0

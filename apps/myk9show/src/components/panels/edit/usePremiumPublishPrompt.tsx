@@ -51,7 +51,7 @@ export function usePremiumPublishPrompt() {
             rest of the show without them.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="sm:flex-col-reverse sm:space-x-0">
+        <AlertDialogFooter className="sm:flex-col-reverse sm:gap-2 sm:space-x-0">
           {/* A visible way back that saves nothing: Base UI's AlertDialog ignores outside taps,
               so without it only a keyboard's Escape could keep editing. */}
           <AlertDialogCancel className="w-full" onClick={() => answer('cancel')}>

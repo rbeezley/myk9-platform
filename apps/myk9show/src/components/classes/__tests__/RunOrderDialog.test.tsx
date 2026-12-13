@@ -25,6 +25,17 @@ describe('RunOrderDialog', () => {
     expect(screen.getByText('Manual Drag and Drop')).toBeInTheDocument();
   });
 
+  it('the button says how many entries it applies to, or that it reorders by hand (MYK9-2963)', async () => {
+    const three = Array.from({ length: 3 }, (_, i) => ({ id: `e${i}`, armband: String(i + 1) }));
+    const { user, unmount } = render(<RunOrderDialog {...defaultProps} entries={three} />);
+    expect(screen.getByRole('button', { name: 'Apply to 3 entries' })).toBeInTheDocument();
+    await user.click(screen.getByText('Manual Drag and Drop'));
+    expect(screen.getByRole('button', { name: 'Reorder by hand' })).toBeInTheDocument();
+    unmount();
+    render(<RunOrderDialog {...defaultProps} entries={three.slice(0, 1)} />);
+    expect(screen.getByRole('button', { name: 'Apply to 1 entry' })).toBeInTheDocument();
+  });
+
   it('Apply button is disabled when nothing is selected', () => {
     render(<RunOrderDialog {...defaultProps} />);
     expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeDisabled();

@@ -144,6 +144,17 @@ permissions, ownership, payouts, payment accounts, production data, or other con
 without explicit approval. Use read-only verification or mark the path blocked when approval is
 absent.
 
+## First-time questions
+
+At every screen and action in the **Walk**, ask the five questions a first-time user silently asks
+(owner, 2026-12-11). When the screen does not let a first-time user tell the answer, that is a finding, tagged with the question it fails (a plain "no" is not a finding by itself: a private draft save rightly does not affect everyone, and step 1 of a wizard is rightly not finished):
+
+1. **Next:** What do I do next?
+2. **Meaning:** What does this mean?
+3. **Scope:** Will this affect everyone?
+4. **Result:** Did that work?
+5. **Finished:** Am I finished?
+
 ## Recent changes
 
 Inspect relevant PRs merged during the requested window and re-walk affected behavior. Record each
@@ -155,6 +166,8 @@ browser verification.
 Report only browser-reproduced product behavior as confirmed. Treat locator mistakes as walk errors,
 intentional behavior documented by `docs/INTENT.md` or `// INTENT:` as non-findings, and environment
 failures separately. One issue across viewports is one lifecycle finding with a viewport matrix.
+
+Tag every finding with exactly one of the five first-time questions it fails (Next, Meaning, Scope, Result, Finished); when two fail, tag the first the user hits. Include a count of findings per tag, so later runs can show which question trips people most. A finding that fails none (for example a console error with no visible effect) is tagged `none`.
 
 Return an executive role-confidence assessment; scope, viewports, role validity, records/actions;
 finding counts and transitions; ordered findings; consolidation observations; recent-PR results;

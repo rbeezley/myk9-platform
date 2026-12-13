@@ -21,6 +21,8 @@ import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBloc
 import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { EntryFormHeaderMenu } from './EntryFormHeaderMenu';
 import { buildFormChecklist, entryDogKey, type BirthDateDoor } from './formChecklist';
+import { toast } from 'sonner';
+import { formCheckedInLine } from './checkInDesk/checkInResultLines';
 import { EntryFormCheckInProvider, useEntryFormCheckIn } from './useEntryFormCheckIn';
 import { useEnrollmentDialogControls } from './useEnrollmentDialogControls';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
@@ -186,7 +188,13 @@ export function EntryFocusedRegistration({
             onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
             registrationNumberDoor={registrationNumberDoor}
             birthDateDoor={birthDateDoor}
-            onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
+            onCheckInAll={entryIds =>
+              void checkIn.checkIn(registration.exhibitorName, entryIds).then(applied => {
+                if (applied.length > 0 && applied.length === entryIds.length) {
+                  toast.success(formCheckedInLine(registration.exhibitorName, applied.length));
+                }
+              })
+            }
             checkInBusy={checkIn.busyIds.size > 0}
             checkInUnknown={checkIn.scheduleFailed}
             payment={controls}

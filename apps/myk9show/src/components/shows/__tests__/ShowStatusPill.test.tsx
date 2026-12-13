@@ -104,13 +104,13 @@ describe('ShowStatusPill', () => {
       render(<ShowStatusPill showId="show-1" status="cancelled" />);
       expect(screen.getByText('Cancelled')).toBeInTheDocument();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
-      expect(screen.queryByText('Publish Show')).not.toBeInTheDocument();
+      expect(screen.queryByText('Publish show to exhibitors')).not.toBeInTheDocument();
     });
 
-    it('shows "Publish Show" option when status is draft', async () => {
+    it('shows "Publish show to exhibitors" option when status is draft', async () => {
       render(<ShowStatusPill showId="show-1" status="draft" />);
       fireEvent.click(screen.getByRole('button', { name: /draft/i }));
-      expect(await screen.findByText('Publish Show')).toBeInTheDocument();
+      expect(await screen.findByText('Publish show to exhibitors')).toBeInTheDocument();
     });
 
     it('shows "Move to Draft" option when status is published', async () => {
@@ -151,10 +151,10 @@ describe('ShowStatusPill', () => {
       expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'published' } });
     });
 
-    it('calls updateShow with published when "Publish Show" is clicked', async () => {
+    it('calls updateShow with published when "Publish show to exhibitors" is clicked', async () => {
       render(<ShowStatusPill showId="show-1" status="draft" clubId="club-1" />);
       fireEvent.click(screen.getByRole('button', { name: /draft/i }));
-      fireEvent.click(await screen.findByText('Publish Show'));
+      fireEvent.click(await screen.findByText('Publish show to exhibitors'));
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'show-1',
@@ -244,7 +244,7 @@ describe('ShowStatusPill', () => {
       mutateAsync.mockRejectedValueOnce(new Error('Network error'));
       render(<ShowStatusPill showId="show-1" status="draft" clubId="club-1" />);
       fireEvent.click(screen.getByRole('button', { name: /draft/i }));
-      fireEvent.click(await screen.findByText('Publish Show'));
+      fireEvent.click(await screen.findByText('Publish show to exhibitors'));
       await waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
           "We couldn't change this show's status. Try again."

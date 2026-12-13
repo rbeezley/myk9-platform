@@ -17,7 +17,7 @@ export function CockpitResultsHandoff({ showId }: { showId: string }) {
       </p>
       <Button asChild size="sm" className="min-h-11 gap-2">
         <Link to={getCockpitFinishListHref({ showId })}>
-          Finish
+          Review remaining tasks
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </Button>

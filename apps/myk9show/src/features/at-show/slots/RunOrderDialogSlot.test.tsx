@@ -31,7 +31,7 @@ describe('RunOrderDialogSlot (ringside run-order dialog)', () => {
   it('offers descending and random on a single-section class', async () => {
     const { user, onApplyOrder } = setup(single);
     await user.click(screen.getByText('Armband High to Low'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(onApplyOrder).toHaveBeenCalledWith('armband-desc', 'all', undefined);
     expect(screen.queryByText('Combined (ignore sections)')).not.toBeInTheDocument();
   });
@@ -39,7 +39,7 @@ describe('RunOrderDialogSlot (ringside run-order dialog)', () => {
   it('offers Combined and A/B ordering on a combined class', async () => {
     const { user, onApplyOrder } = setup(combined);
     await user.click(screen.getAllByText('Armband High to Low')[1]);
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(onApplyOrder).toHaveBeenCalledWith('a-then-b-desc', 'all', undefined);
   });
 
@@ -47,7 +47,7 @@ describe('RunOrderDialogSlot (ringside run-order dialog)', () => {
     const { user, onApplyOrder } = setup(combined);
     await user.click(screen.getByRole('button', { name: 'Section B' }));
     await user.click(screen.getByText('Random Shuffle'));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
     await user.click(screen.getByText(/Renumber all/i));
     expect(onApplyOrder).toHaveBeenCalledWith('random', 'B', 'renumber');
   });
@@ -55,7 +55,7 @@ describe('RunOrderDialogSlot (ringside run-order dialog)', () => {
   it('routes Manual Drag and Drop to drag mode without applying a preset', async () => {
     const { user, onApplyOrder, onOpenDragMode } = setup(single);
     await user.click(screen.getByText('Manual Drag and Drop'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(onOpenDragMode).toHaveBeenCalledTimes(1);
     expect(onApplyOrder).not.toHaveBeenCalled();
   });
@@ -64,9 +64,9 @@ describe('RunOrderDialogSlot (ringside run-order dialog)', () => {
     const { user, onApplyOrder, onClose } = setup(single);
     onApplyOrder.mockRejectedValueOnce(new Error('boom'));
     await user.click(screen.getByText('Random Shuffle'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(onClose).not.toHaveBeenCalled();
     // Retry is possible: the selection survives and Apply is enabled again.
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeEnabled();
   });
 });

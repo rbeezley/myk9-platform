@@ -136,7 +136,7 @@ describe('RunOrderDialog — section-aware UI', () => {
       // Groups render in order Combined, A then B, B then A: index 1 = a-then-b-asc.
       await user.click(screen.getAllByText('Armband Low to High')[1]);
 
-      const applyBtn = screen.getByRole('button', { name: 'Apply' });
+      const applyBtn = screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ });
       expect(applyBtn).toBeEnabled();
       await user.click(applyBtn);
 
@@ -156,7 +156,7 @@ describe('RunOrderDialog — section-aware UI', () => {
       const onApply = vi.fn().mockResolvedValue(undefined);
       const { user } = renderDialog(multiSectionEntries, onApply);
       await user.click(screen.getAllByText(label)[index]);
-      await user.click(screen.getByRole('button', { name: 'Apply' }));
+      await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
       expect(onApply).toHaveBeenCalledWith(preset, 'all');
     });
 
@@ -181,14 +181,14 @@ describe('RunOrderDialog — section-aware UI', () => {
       const { user } = renderDialog(multiSectionEntries);
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next: choose numbering' })).toBeInTheDocument();
     });
 
     it('shows the renumber step after clicking Next in scoped mode', async () => {
       const { user } = renderDialog(multiSectionEntries);
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
 
       expect(screen.getByText(/Preserve Section B/i)).toBeInTheDocument();
       expect(screen.getByText(/Renumber all/i)).toBeInTheDocument();
@@ -200,7 +200,7 @@ describe('RunOrderDialog — section-aware UI', () => {
 
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
       await user.click(screen.getByText(/Preserve Section B/i));
 
       expect(onApply).toHaveBeenCalledWith('armband-asc', 'A', 'preserve');
@@ -212,7 +212,7 @@ describe('RunOrderDialog — section-aware UI', () => {
 
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
       await user.click(screen.getByText(/Renumber all/i));
 
       expect(onApply).toHaveBeenCalledWith('armband-asc', 'A', 'renumber');
@@ -222,7 +222,7 @@ describe('RunOrderDialog — section-aware UI', () => {
       const { user } = renderDialog(multiSectionEntries);
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
       expect(screen.getByText(/Renumber all/i)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Section B' }));
@@ -235,7 +235,7 @@ describe('RunOrderDialog — section-aware UI', () => {
       const { user } = renderDialog(multiSectionEntries);
       await user.click(screen.getByRole('button', { name: 'Section A' }));
       await user.click(screen.getByText('Armband Low to High'));
-      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await user.click(screen.getByRole('button', { name: 'Next: choose numbering' }));
 
       // Now on renumber step
       expect(screen.getByText(/Preserve Section B/i)).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('RunOrderDialog — section-aware UI', () => {
   describe('entry count', () => {
     it('shows total count for all-scope', () => {
       renderDialog(multiSectionEntries);
-      expect(screen.getByText(/4.*entries/)).toBeInTheDocument();
+      expect(screen.getByText(/Choose how to order the 4 entries/)).toBeInTheDocument();
     });
 
     it('shows section-specific count when scoped', async () => {

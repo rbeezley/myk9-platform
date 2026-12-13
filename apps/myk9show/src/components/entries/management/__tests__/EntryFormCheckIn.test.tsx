@@ -143,7 +143,9 @@ describe('check-in on the entry form (MYK9-1691)', () => {
     const checklist = screen.getByRole('region', { name: 'To finish this form' });
     expect(within(checklist).getByText('2 runs to check in')).toBeInTheDocument();
 
-    await user.click(within(checklist).getByRole('button', { name: 'Check in all' }));
+    await user.click(
+      within(checklist).getByRole('button', { name: /^Check in all \d+ runs? today$/ })
+    );
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(2));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
@@ -194,7 +196,9 @@ describe('check-in on the entry form (MYK9-1691)', () => {
     vi.setSystemTime(NOT_SHOW_DAY);
     const { user } = renderForm(twoEntries());
     expect(screen.queryByText(/to check in/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check in all' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Check in all \d+ runs? today$/ })
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Actions for Poppy' }));
     await screen.findByRole('menuitem', { name: /Change handler|Remove entry/ });

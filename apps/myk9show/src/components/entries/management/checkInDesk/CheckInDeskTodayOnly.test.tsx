@@ -118,9 +118,9 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText('Today')).toBeInTheDocument();
     const button = within(card).getByRole('button', {
-      name: "Check in today, Poppy, today's classes only",
+      name: 'Check in 1 run today, Poppy',
     });
-    expect(button).toHaveTextContent('Check in today');
+    expect(button).toHaveTextContent('Check in 1 run today');
 
     await user.click(button);
 

@@ -230,6 +230,8 @@ export interface BulkStatusChangeOptions {
    * that still have that status (as decided, armband included). Never called after Undo.
    */
   onStood?: (entries: EntryManagementEntry[]) => void;
+  /** The toast line after a full success, given how many entries changed ("3 entries accepted. 2 forms still need review."). */
+  successMessage?: (changed: number) => string;
 }
 
 export type BulkStatusChangeHandler = (

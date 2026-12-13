@@ -106,7 +106,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(screen.getByRole('button', { name: 'Publish premium changes' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(

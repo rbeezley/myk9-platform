@@ -260,14 +260,16 @@ describe('CheckInDesk', () => {
   it('checks a dog in with one tap through the replicated path', async () => {
     const { user } = renderDesk([entry()]);
 
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() =>
       expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in')
     );
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(1);
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Check in Poppy' })).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })
+      ).not.toBeInTheDocument()
     );
     expect(screen.getByRole('article', { name: 'Poppy' })).toHaveTextContent('Checked in');
   });
@@ -276,7 +278,7 @@ describe('CheckInDesk', () => {
     const { user } = renderDesk([entry(), poppyInterior()]);
 
     expect(screen.getAllByRole('article', { name: 'Poppy' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(2));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
@@ -326,7 +328,7 @@ describe('CheckInDesk', () => {
     ).toBeInTheDocument();
 
     h.updateReplicatedCheckInStatus.mockClear();
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(1));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
   });
@@ -346,7 +348,9 @@ describe('CheckInDesk', () => {
     await waitFor(() =>
       expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'no-status')
     );
-    expect(await screen.findByRole('button', { name: 'Check in Poppy' })).toBeEnabled();
+    expect(
+      await screen.findByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })
+    ).toBeEnabled();
   });
 
   it('checks in all eligible entries for one person and skips the ineligible', async () => {
@@ -379,10 +383,10 @@ describe('CheckInDesk', () => {
     h.updateReplicatedCheckInStatus.mockRejectedValue(new Error('boom'));
     const { user } = renderDesk([entry()]);
 
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     expect(await screen.findByText("Couldn't check in Poppy. Try again.")).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Check in Poppy' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })).toBeEnabled();
   });
 
   it('opens on the not-checked-in filter from the URL and writes it back', async () => {
@@ -405,7 +409,7 @@ describe('CheckInDesk', () => {
 
   it('lets refreshed data win over the local check-in once the entry is pulled', async () => {
     const { user, rerender } = renderDesk([entry()]);
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalled());
     const pulled = entry({ classes: [{ ...entry().classes[0]!, checkInStatus: 'pulled' }] });
     rerender(
@@ -436,12 +440,14 @@ describe('CheckInDesk', () => {
         currentDate={NOW}
       />
     );
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() => expect(onRefreshEntries).toHaveBeenCalledTimes(1));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
     // The write is stored, so the control is usable again while the read is still pending.
-    expect(await screen.findByRole('button', { name: 'Check in Poppy' })).toBeEnabled();
+    expect(
+      await screen.findByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })
+    ).toBeEnabled();
   });
 
   it.each([
@@ -452,13 +458,15 @@ describe('CheckInDesk', () => {
     const refresh = vi.fn(reRead);
     const { user } = render(<StoredRowsDesk initial={[entry()]} reRead={refresh} />);
 
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() =>
       expect(screen.getByRole('region', { name: 'Alice Martin' })).toHaveTextContent('Checked')
     );
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: 'Check in Poppy' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ })
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the newer stored status across two writes while the first re-read is unsettled', async () => {
@@ -466,7 +474,7 @@ describe('CheckInDesk', () => {
     const { user } = render(
       <StoredRowsDesk initial={[entry()]} reRead={() => new Promise<void>(() => {})} />
     );
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
     await user.click(await screen.findByRole('button', { name: /^Change status for Poppy/ }));
     const picker = await screen.findByRole('dialog');
     await user.click(within(picker).getByRole('button', { name: /^Conflict/ }));
@@ -527,7 +535,7 @@ describe('CheckInDesk — runs already underway (MYK9-1690)', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Check in Poppy' }));
+    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(1));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-3', 'checked-in');

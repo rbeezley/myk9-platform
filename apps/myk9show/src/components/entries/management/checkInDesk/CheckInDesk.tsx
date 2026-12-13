@@ -18,6 +18,7 @@ import {
 import { CheckInDeskDogCard } from './CheckInDeskDogCard';
 import { deskOwedForms, deskOwedHref, deskOwedLines } from './deskAmountOwed';
 import { classIdsOnDay, firstClassLine } from './firstClassForExhibitor';
+import { checkedInAllLine, checkedInDogLine } from './checkInResultLines';
 import { useCheckInDeskActions } from './useCheckInDeskActions';
 import { useMinuteClock } from './useMinuteClock';
 import { useDeskPull } from './useDeskPull';
@@ -72,6 +73,14 @@ export function CheckInDesk({
   const people = useMemo(
     () => buildCheckInDeskPeople(entries, classes, now),
     [classes, now, entries]
+  );
+  // Every dog still waiting today, across all exhibitors, for the "what is left" line (MYK9-2963).
+  const dogsWaitingToday = useMemo(
+    () =>
+      people.flatMap(person =>
+        groupCheckInDeskDogs(person).filter(dog => dog.pendingEntryIds.length > 0)
+      ).length,
+    [people]
   );
   const owedForms = useMemo(() => deskOwedForms(entries), [entries]);
   const dayClassIds = useMemo(() => classIdsOnDay(classes, now), [classes, now]);
@@ -153,9 +162,14 @@ export function CheckInDesk({
         }}
       />
 
-      <span role="status" aria-live="polite" className="sr-only">
+      <p
+        role="status"
+        aria-live="polite"
+        className={notice ? 'text-sm font-medium text-success' : 'sr-only'}
+        data-testid="check-in-result"
+      >
         {notice ?? ''}
-      </span>
+      </p>
 
       {people.length === 0 ? (
         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
@@ -206,13 +220,19 @@ export function CheckInDesk({
                           ? `Check in all ${waitingDogs.length} dogs today, today's classes only`
                           : undefined
                       }
-                      onClick={() =>
+                      onClick={() => {
+                        const ids = waitingDogs.flatMap(dog => dog.pendingEntryIds);
                         void setStatus(
                           person.name,
-                          waitingDogs.flatMap(dog => dog.pendingEntryIds),
-                          'checked-in'
-                        )
-                      }
+                          ids,
+                          'checked-in',
+                          checkedInAllLine(
+                            waitingDogs.length,
+                            ids.length,
+                            dogsWaitingToday - waitingDogs.length
+                          )
+                        );
+                      }}
                     >
                       <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                       Check in all {waitingDogs.length} dogs{anyOtherDay ? ' today' : ''}
@@ -229,7 +249,16 @@ export function CheckInDesk({
                     busyIds={busyIds}
                     error={dog.rows.some(row => errorIds.has(row.entryId)) ? error : null}
                     onCheckIn={target =>
-                      void setStatus(target.dogName, target.pendingEntryIds, 'checked-in')
+                      void setStatus(
+                        target.dogName,
+                        target.pendingEntryIds,
+                        'checked-in',
+                        checkedInDogLine(
+                          target.dogName,
+                          target.pendingEntryIds.length,
+                          dogsWaitingToday - 1
+                        )
+                      )
                     }
                     onSetStatus={(row, status) =>
                       changeDeskRowStatus(row, status, { setStatus }, pull)

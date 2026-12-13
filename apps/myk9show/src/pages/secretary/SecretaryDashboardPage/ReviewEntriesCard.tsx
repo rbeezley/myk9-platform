@@ -1,7 +1,9 @@
 import { InlineChoiceCard, type InlineChoice } from '@/components/common/InlineChoiceCard';
 import type { ShowRegistrationGroup } from '@/components/entries/management/showRegistrationProjection';
+import { countLabel } from '@/utils/pluralize';
 import {
   canDeclineOnCard,
+  pendingEntryIds,
   reviewDetail,
   reviewHeading,
   type ReviewCardModel,
@@ -34,16 +36,18 @@ export function ReviewEntriesCard({
   const group = model.next;
   if (!group) return null;
   const blocked = offline || busy;
+  // The buttons say how many entries the tap decides: the form's pending entries (MYK9-2963).
+  const entries = countLabel(pendingEntryIds(group).length, 'entry', 'entries');
   const choices: InlineChoice[] = [
     {
       id: 'accept',
-      label: 'Accept',
+      label: `Accept ${entries}`,
       disabled: blocked,
       onSelect: () => onChoose('accept', group),
     },
     {
       id: 'waitlist',
-      label: 'Waitlist',
+      label: `Waitlist ${entries}`,
       disabled: blocked,
       onSelect: () => onChoose('waitlist', group),
     },
@@ -51,7 +55,7 @@ export function ReviewEntriesCard({
       ? [
           {
             id: 'decline',
-            label: 'Decline',
+            label: `Decline ${entries}`,
             disabled: blocked,
             onSelect: () => onChoose('decline', group),
           },

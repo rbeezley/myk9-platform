@@ -77,6 +77,12 @@ export interface BulkDispatchRunOptions<T> {
    * the failure would vanish silently.
    */
   onClaimedFailures?: (items: T[]) => void;
+  /**
+   * Replaces the generic "Updated all N items" title of the FULL-success toast with a line that
+   * says what changed and what is left (MYK9-2963). Not used when some items were declined or
+   * failed: those toasts keep their counts.
+   */
+  successMessage?: (outcome: BulkDispatchOutcome<T>) => string;
 }
 
 export interface UseBulkDispatchResult<T> {
@@ -118,7 +124,8 @@ export function useBulkDispatch<T>({
       runApplicableWhen?: (item: T) => boolean,
       claimFailure?: (item: T, error: unknown) => boolean,
       onClaimedFailures?: (items: T[]) => void,
-      onStood?: (outcome: BulkDispatchOutcome<T>) => void
+      onStood?: (outcome: BulkDispatchOutcome<T>) => void,
+      successMessage?: (outcome: BulkDispatchOutcome<T>) => string
     ) => {
       // A claimed failure is one the caller reports itself (e.g. in a dialog).
       // Claiming removes it from the DETAIL LINES and the retry set so the two
@@ -143,14 +150,18 @@ export function useBulkDispatch<T>({
       const summary = summarizeBulkOutcome(total, outcome, getLabel);
       if (summary.fullSuccess) {
         onFullSuccess?.();
+        const title =
+          successMessage && (outcome.declined ?? []).length === 0 && outcome.succeeded.length > 0
+            ? successMessage(outcome)
+            : summary.title;
         const onUndo = buildUndo?.(outcome);
         const stood = onStood && outcome.succeeded.length > 0 ? () => onStood(outcome) : undefined;
         if (!onUndo) {
-          toast.success(summary.title, undefined);
+          toast.success(title, undefined);
           stood?.();
           return;
         }
-        showUndoToast({ message: summary.title, onUndo, onStood: stood });
+        showUndoToast({ message: title, onUndo, onStood: stood });
         return;
       }
       // Partial failure: the toast offers "Try failed again", not Undo, so what succeeded stands.
@@ -205,7 +216,8 @@ export function useBulkDispatch<T>({
                       onFullSuccess,
                       claimFailure,
                       onClaimedFailures,
-                      onStood
+                      onStood,
+                      successMessage
                     );
                   },
                 },
@@ -228,7 +240,8 @@ export function useBulkDispatch<T>({
       onFullSuccess?: () => void,
       claimFailure?: (item: T, error: unknown) => boolean,
       onClaimedFailures?: (items: T[]) => void,
-      onStood?: (outcome: BulkDispatchOutcome<T>) => void
+      onStood?: (outcome: BulkDispatchOutcome<T>) => void,
+      successMessage?: (outcome: BulkDispatchOutcome<T>) => string
     ): Promise<void> => {
       if (inFlightRef.current) return;
       inFlightRef.current = true;
@@ -267,7 +280,8 @@ export function useBulkDispatch<T>({
             runApplicableWhen,
             claimFailure,
             onClaimedFailures,
-            onStood
+            onStood,
+            successMessage
           );
         }
       } catch (error) {
@@ -305,7 +319,8 @@ export function useBulkDispatch<T>({
           options?.applicableWhen,
           options?.claimFailure,
           options?.onClaimedFailures,
-          options?.onStood
+          options?.onStood,
+          options?.successMessage
         );
         return outcome;
       } finally {

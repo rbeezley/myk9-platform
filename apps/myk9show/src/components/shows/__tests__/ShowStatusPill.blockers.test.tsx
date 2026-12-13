@@ -120,7 +120,9 @@ describe('ShowStatusPill and the publish blockers list (MYK9-2198)', () => {
     render(<ShowStatusPill showId="show-1" status="draft" clubId="club-1" />);
     await userEvent.setup().click(screen.getByRole('button', { name: /draft/i }));
 
-    expect(await screen.findByRole('menuitem', { name: 'Publish Show' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('menuitem', { name: 'Publish show to exhibitors' })
+    ).toBeInTheDocument();
     expect(screen.getByText(/Could not check what blocks publishing/)).toBeInTheDocument();
   });
 

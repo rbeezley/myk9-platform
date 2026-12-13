@@ -58,7 +58,9 @@ export function usePremiumPublishPrompt() {
           <AlertDialogCancel onClick={() => answer('discard')}>
             Discard premium changes
           </AlertDialogCancel>
-          <AlertDialogAction onClick={() => answer('publish')}>Publish</AlertDialogAction>
+          <AlertDialogAction onClick={() => answer('publish')}>
+            Publish premium changes
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

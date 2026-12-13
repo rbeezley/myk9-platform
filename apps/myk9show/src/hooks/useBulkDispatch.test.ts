@@ -65,6 +65,35 @@ describe('useBulkDispatch', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("uses the caller's successMessage for a full success (MYK9-2963)", async () => {
+    const { result } = renderHook(() => useBulkDispatch<Item>({ getLabel: i => i.id }));
+
+    await act(async () => {
+      await result.current.run([item('a'), item('b')], async () => undefined, {
+        successMessage: outcome => `${outcome.succeeded.length} done. 1 left.`,
+      });
+    });
+
+    expect(toast.success).toHaveBeenCalledWith('2 done. 1 left.', undefined);
+  });
+
+  it('keeps the counted failure toast even when a successMessage is given', async () => {
+    const { result } = renderHook(() => useBulkDispatch<Item>({ getLabel: i => i.id }));
+
+    await act(async () => {
+      await result.current.run(
+        [item('a'), item('b')],
+        async i => {
+          if (i.id === 'b') throw new Error('boom');
+        },
+        { successMessage: () => 'never shown' }
+      );
+    });
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toMatch(/1 of 2 succeeded/);
+  });
+
   it('shows a partial-failure toast with a retry action on partial failure', async () => {
     const { result } = renderHook(() => useBulkDispatch<Item>({ getLabel: i => i.id }));
 

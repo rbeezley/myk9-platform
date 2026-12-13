@@ -1,3 +1,4 @@
+import { countLabel } from '@/utils/pluralize';
 import { EntryStatus } from '@/types/show-registration-types';
 import {
   formMoneyUnknown,
@@ -78,4 +79,20 @@ export function reviewDetail(group: ShowRegistrationGroup, model: ReviewCardMode
       : 'not paid yet';
   const place = model.answerable > 1 ? `1 of ${model.answerable} waiting · ` : '';
   return `${place}${classes} · ${money}`;
+}
+
+const RESULT_VERB = { accept: 'accepted', waitlist: 'waitlisted', decline: 'declined' } as const;
+
+/**
+ * The toast after a card decision (MYK9-2963): what changed, then what is left.
+ * "3 entries accepted. 2 forms still need review." / "1 entry waitlisted. You're caught up."
+ */
+export function reviewResultLine(
+  choice: keyof typeof RESULT_VERB,
+  changed: number,
+  stillWaiting: number
+): string {
+  const done = `${countLabel(changed, 'entry', 'entries')} ${RESULT_VERB[choice]}.`;
+  if (stillWaiting === 0) return `${done} No entries to review. You're caught up.`;
+  return `${done} ${countLabel(stillWaiting, 'form')} still ${stillWaiting === 1 ? 'needs' : 'need'} review.`;
 }

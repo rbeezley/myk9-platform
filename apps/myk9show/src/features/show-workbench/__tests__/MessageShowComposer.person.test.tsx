@@ -68,7 +68,7 @@ describe('MessageShowComposer scoped to one exhibitor', () => {
     );
 
     await user.type(screen.getByLabelText('Message'), 'Bring your vet papers');
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockSendTargetedMessage).toHaveBeenCalledWith(

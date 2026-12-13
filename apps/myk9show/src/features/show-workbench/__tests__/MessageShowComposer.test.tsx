@@ -71,7 +71,7 @@ describe('MessageShowComposer', () => {
 
     expect(screen.getByLabelText('Title')).toHaveValue('');
     expect(screen.getByLabelText('Message')).toHaveValue('');
-    const send = screen.getByRole('button', { name: 'Send message' });
+    const send = screen.getByRole('button', { name: /^Send (to|and email)/ });
     expect(send).toBeDisabled();
     expect(send).toHaveAccessibleDescription('Add a title and message to send.');
     await user.click(send);
@@ -83,7 +83,7 @@ describe('MessageShowComposer', () => {
     const { user } = render(<MessageShowComposer showId="show-1" classes={classes} />);
 
     const message = screen.getByLabelText('Message');
-    const send = screen.getByRole('button', { name: 'Send message' });
+    const send = screen.getByRole('button', { name: /^Send (to|and email)/ });
     expect(message.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.type(screen.getByLabelText('Title'), 'Hi');
@@ -102,16 +102,16 @@ describe('MessageShowComposer', () => {
     await user.click(await screen.findByRole('option', { name: /Interior Advanced/ }));
 
     expect(screen.getByLabelText('Message')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Send message' })).toHaveAccessibleDescription(
-      'Write a message to send.'
-    );
+    expect(
+      screen.getByRole('button', { name: /^Send (to|and email)/ })
+    ).toHaveAccessibleDescription('Write a message to send.');
   });
 
   it('sends everyone-in-show messages through announcements, not targeted messaging', async () => {
     const { user } = render(<MessageShowComposer showId="show-1" classes={classes} />);
 
     await user.click(screen.getByRole('button', { name: 'Results posted' }));
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockPostAnnouncement).toHaveBeenCalledWith(
@@ -144,7 +144,7 @@ describe('MessageShowComposer', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Lunch ready' }));
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -162,7 +162,7 @@ describe('MessageShowComposer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Lunch ready' }));
     await user.click(screen.getByRole('checkbox', { name: 'Send push alert' }));
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockPostAnnouncement).toHaveBeenCalledWith(
@@ -179,7 +179,7 @@ describe('MessageShowComposer', () => {
     await user.click(screen.getByRole('combobox', { name: 'Recipient' }));
     await user.click(await screen.findByRole('option', { name: 'A class' }));
     await user.click(screen.getByRole('button', { name: 'Report to gate' }));
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -198,7 +198,7 @@ describe('MessageShowComposer', () => {
     await user.click(await screen.findByRole('option', { name: 'Everyone checked in' }));
     await user.clear(screen.getByLabelText('Message'));
     await user.type(screen.getByLabelText('Message'), 'Please return your armbands.');
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -226,7 +226,7 @@ describe('MessageShowComposer', () => {
     await user.click(await screen.findByRole('option', { name: 'Everyone checked in' }));
     await user.type(screen.getByLabelText('Message'), 'Quiet note');
     await user.click(screen.getByRole('checkbox', { name: 'Send push alert' }));
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -245,7 +245,7 @@ describe('MessageShowComposer', () => {
     await user.type(screen.getByLabelText('Title'), 'Hold lunch');
     await user.clear(screen.getByLabelText('Message'));
     await user.type(screen.getByLabelText('Message'), 'Lunch will move to noon.');
-    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
     await waitFor(() => {
       expect(mockPostAnnouncement).toHaveBeenCalled();
@@ -318,7 +318,7 @@ describe('MessageShowComposer', () => {
 
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Message'), 'Venue changed');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       await waitFor(() => {
         expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -340,7 +340,7 @@ describe('MessageShowComposer', () => {
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Title'), 'Venue changed');
       await user.type(screen.getByLabelText('Message'), 'We moved to Hall B');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       await waitFor(() => {
         expect(mockSendTargetedMessage).toHaveBeenCalledWith(
@@ -366,7 +366,7 @@ describe('MessageShowComposer', () => {
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Title'), 'Venue changed');
       await user.type(screen.getByLabelText('Message'), 'We moved to Hall B');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       expect(await screen.findByText(/Posted in the app. The email did not go out./)).toBeVisible();
       expect(screen.getByLabelText('Message')).toHaveValue('We moved to Hall B');
@@ -377,7 +377,7 @@ describe('MessageShowComposer', () => {
       expect(screen.queryByRole('button', { name: /again/i })).not.toBeInTheDocument();
       expect(mockSendTargetedMessage).toHaveBeenCalledTimes(1);
       expect(mockPostAnnouncement).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /^Send (to|and email)/ })).toBeEnabled();
     });
 
     it('keeps the text and counts failed emails on a targeted send, and Reset clears the result', async () => {
@@ -393,7 +393,7 @@ describe('MessageShowComposer', () => {
 
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Message'), 'Gate moved');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       expect(
         await screen.findByText(/Posted in the app. Emailed 2 people. 2 emails did not go out./)
@@ -426,7 +426,7 @@ describe('MessageShowComposer', () => {
 
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Message'), 'Gate moved');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       expect(await screen.findByText(/No one was reached\./)).toBeVisible();
       expect(screen.getByLabelText('Message')).toHaveValue('Gate moved');
@@ -447,7 +447,7 @@ describe('MessageShowComposer', () => {
 
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
       await user.type(screen.getByLabelText('Message'), 'Gate moved');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       await waitFor(() => expect(screen.getByLabelText('Message')).toHaveValue(''));
       expect(screen.queryByText(/did not go out/)).not.toBeInTheDocument();
@@ -458,7 +458,7 @@ describe('MessageShowComposer', () => {
 
       await user.type(screen.getByLabelText('Title'), 'Hi');
       await user.type(screen.getByLabelText('Message'), 'x');
-      await user.click(screen.getByRole('button', { name: 'Send message' }));
+      await user.click(screen.getByRole('button', { name: /^Send (to|and email)/ }));
 
       await waitFor(() => expect(mockPostAnnouncement).toHaveBeenCalled());
       expect(mockSendTargetedMessage).not.toHaveBeenCalled();

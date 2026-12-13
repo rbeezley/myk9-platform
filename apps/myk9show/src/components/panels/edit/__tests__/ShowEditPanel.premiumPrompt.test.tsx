@@ -95,7 +95,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(screen.getByRole('button', { name: 'Publish premium changes' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(

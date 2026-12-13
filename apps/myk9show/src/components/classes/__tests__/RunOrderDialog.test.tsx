@@ -27,33 +27,33 @@ describe('RunOrderDialog', () => {
 
   it('Apply button is disabled when nothing is selected', () => {
     render(<RunOrderDialog {...defaultProps} />);
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeDisabled();
   });
 
   it('Apply button is enabled after selecting a preset', async () => {
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Armband Low to High'));
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeEnabled();
   });
 
   it('calls onApply with armband-asc when that preset is selected', async () => {
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Armband Low to High'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(defaultProps.onApply).toHaveBeenCalledWith('armband-asc', 'all');
   });
 
   it('calls onApply with manual when Manual Drag and Drop is selected', async () => {
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Manual Drag and Drop'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     expect(defaultProps.onApply).toHaveBeenCalledWith('manual', 'all');
   });
 
   it('calls onOpenChange(false) after successful apply', async () => {
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Random Shuffle'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     await waitFor(() => expect(defaultProps.onOpenChange).toHaveBeenCalledWith(false));
   });
 
@@ -67,26 +67,30 @@ describe('RunOrderDialog', () => {
     );
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Armband Low to High'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Applying...' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     resolveApply();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeEnabled()
+    );
   });
 
   it('stays open and re-enables Apply when onApply throws', async () => {
     defaultProps.onApply.mockRejectedValue(new Error('network error'));
     const { user } = render(<RunOrderDialog {...defaultProps} />);
     await user.click(screen.getByText('Armband Low to High'));
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^(Apply to|Reorder by hand)/ })).toBeEnabled()
+    );
     expect(defaultProps.onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
   it('displays the entry count in the description', () => {
     const entries = Array.from({ length: 12 }, (_, i) => ({ id: `e${i}`, armband: String(i + 1) }));
     render(<RunOrderDialog {...defaultProps} entries={entries} />);
-    expect(screen.getByText(/12/)).toBeInTheDocument();
+    expect(screen.getByText(/Choose how to order the 12/)).toBeInTheDocument();
   });
 
   it('does not render when open is false', () => {

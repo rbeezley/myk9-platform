@@ -723,7 +723,11 @@
         "why": "unreachable"
       },
       {
-        "text": "Publish Show",
+        "text": "Publish show to exhibitors",
+        "why": "unreachable"
+      },
+      {
+        "text": "Show published. Exhibitors can now see it",
         "why": "unreachable"
       },
       {

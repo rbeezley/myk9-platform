@@ -244,6 +244,7 @@ const launchCriticalSqlTests = [
   'myk9_1701_claim_push_subscription_test.sql',
   'withdraw_own_entry_test.sql',
   'myk9_2932_query_speed_snapshots_test.sql',
+  'myk9_3023_peak_simultaneous_users_test.sql',
   'myk9_2953_calendar_feed_token_authorization_test.sql',
   'myk9_2953_admin_only_rpc_authorization_test.sql',
   'myk9_2953_remaining_function_role_matrix_test.sql',

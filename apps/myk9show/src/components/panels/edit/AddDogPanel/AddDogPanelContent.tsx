@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import type { DogFormData, TabValue } from './types';
 import { createInitialFormData } from './types';
 import { isTabValid } from './validation';
+import { locateInvalidField } from './validationTab';
 import { useAddDogForm } from './useAddDogForm';
 import { TabNavigation } from './TabNavigation';
 import { BasicInfoTab } from './BasicInfoTab';
@@ -158,6 +159,11 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   // Tab validity for navigation indicators. The Optional tab has no required
   // fields, so it carries no completion indicator (4.E).
   const isBasicValid = isTabValid('basic', formData);
+  // Red only for a real, visible error: the form shows errors once a field is touched or a Next
+  // or Save was refused (MYK9-2993).
+  const basicHasError = Object.keys(form.errors).some(
+    field => locateInvalidField(field)?.tab === 'basic'
+  );
   const hasRegistrations = formData.registrations.length > 0;
   const isRegistrationValid = isTabValid('registration', formData);
 
@@ -178,6 +184,12 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
             dog={registrationMatch}
             reason="already saved with this registration number"
             onUseExistingDog={() => runSelfNavigation(() => onUseExistingDog(registrationMatch))}
+            onNotMyDog={() => {
+              onIdentityEdited();
+              onActiveTabChange('registration');
+              // The Registration step is kept mounted but hidden on other tabs; focus once shown.
+              requestAnimationFrame(() => document.getElementById('registrationNumber')?.focus());
+            }}
           />
         )}
 
@@ -201,6 +213,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
         >
           <TabNavigation
             isBasicValid={isBasicValid}
+            basicHasError={basicHasError}
             hasRegistrations={hasRegistrations}
             isRegistrationValid={isRegistrationValid}
             compact={inline}
@@ -215,6 +228,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               onAddRegistration={openAddRegistration}
               onFindDog={onFindDog}
               onIdentityEdited={onIdentityEdited}
+              matchShown={registrationMatch !== null}
               onIdentityDraftChange={onIdentityDraftChange}
               draftBlocked={draftBlocked}
               onSaveRegistration={handleSaveRegistration}

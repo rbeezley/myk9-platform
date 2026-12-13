@@ -22,6 +22,7 @@ interface RegistrationTabProps {
    */
   onFindDog: (identity: DogRegistrationIdentity) => Promise<RegistrationLookupResult>;
   onIdentityEdited: () => void;
+  matchShown?: boolean | undefined;
   onIdentityDraftChange: (draft: boolean) => void;
   draftBlocked: boolean;
   onSaveRegistration: (registration: Registration) => void;
@@ -45,6 +46,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
   onAddRegistration,
   onFindDog,
   onIdentityEdited,
+  matchShown,
   onIdentityDraftChange,
   draftBlocked,
   onSaveRegistration,
@@ -78,6 +80,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
           <RegistrationIdentityStep
             onFindDog={onFindDog}
             onIdentityEdited={onIdentityEdited}
+            matchShown={matchShown}
             onDraftChange={onIdentityDraftChange}
             draftBlocked={draftBlocked}
             onSaveRegistration={onSaveRegistration}

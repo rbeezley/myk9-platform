@@ -23,7 +23,8 @@ interface EditPanelFooterProps {
   saving: boolean;
   onSave: () => void;
   /** Create-mode tab walk: when set, "Next: <tab>" replaces Save (decision 13). */
-  nextTab?: { label: string } | undefined;
+  /** `primary: false` draws Next as a secondary button; it stays pressable (MYK9-2993). */
+  nextTab?: { label: string; primary?: boolean } | undefined;
   onNext: () => void;
   /** Why Next refused to move on, or null. */
   stepBlockedMessage: string | null;
@@ -132,8 +133,8 @@ export function EditPanelFooter({
           {nextTab ? (
             <Button
               type="button"
-              variant="default"
-              data-variant="default"
+              variant={nextTab.primary === false ? 'outline' : 'default'}
+              data-variant={nextTab.primary === false ? 'outline' : 'default'}
               onClick={onNext}
               disabled={controlsBlocked}
               className={ACTION_BUTTON_CLASS}

@@ -413,7 +413,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
       }
       saving={isLoading}
       onSave={handleSave}
-      nextTab={stepsState.nextTab}
+      nextTab={stepsState.footerNext}
       onNext={stepsState.goNext}
       stepBlockedMessage={stepsState.blockedMessage}
       saveBlockedReason={saveBlockedReason}

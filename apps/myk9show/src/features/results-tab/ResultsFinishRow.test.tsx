@@ -481,6 +481,18 @@ describe('ResultsFinishRow', () => {
       trial: { trial_type: null, trial_date: trialDate, trial_number: trialNumber },
     });
 
+  it('off-desk flags with no link are still the next action, not Close the show (MYK9-2961)', () => {
+    flags.current = readFlags([orphan('entry-e22222')]);
+    const list = renderList([row('a', 'done')], [trialFor('AKC')]);
+    const open = list
+      .getAllByRole('listitem')
+      .filter(li => li.getAttribute('data-state') === 'open');
+
+    expect(open[0]).toHaveTextContent(/pull/i);
+    expect(open[0]?.querySelector('span.font-medium')).not.toBeNull();
+    expect(list.getByText('Close the show').closest('span.font-medium')).toBeNull();
+  });
+
   it('lists a flag whose class is not on this device under the neutral group', () => {
     flags.current = readFlags([flagged('e1', 'dog-1'), orphan('entry-e22222')]);
     const list = renderList(SHOW_ROWS, [trialFor('AKC')]);

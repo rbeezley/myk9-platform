@@ -104,9 +104,9 @@ export function ResultsFinishRow({
     ]
   );
   const firstJudgeStep = items.find(candidate => candidate.isJudgeSignOff);
-  // MYK9-2961: one row is the next thing to do. Its arrow is the one terracotta action; the other
+  // MYK9-2961: one row is the next thing to do, even when its action is inline (off-desk pull flags have no link). Its arrow, when it has one, is the one terracotta action; the other
   // open rows keep a grey arrow, so the eye lands on a single place (the Show Desk pattern).
-  const nextItem = items.find(candidate => candidate.state === 'open' && candidate.href !== null);
+  const nextItem = items.find(candidate => candidate.state === 'open');
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   useEffect(() => {

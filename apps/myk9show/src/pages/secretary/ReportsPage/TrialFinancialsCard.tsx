@@ -1,6 +1,7 @@
+import { ChevronDown } from 'lucide-react';
+
 import { FinancialSummary } from '@/components/secretary/FinancialSummary';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatTrialOptionLabel } from './trialOptionLabel';
 
 interface TrialFinancialsCardProps {
@@ -28,13 +29,19 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
   const picked = trials.find(t => t.id === trialId);
 
   return (
-    <Card className="mb-6" data-testid="trial-financials-card">
-      <CardHeader>
-        <CardTitle className="text-base">
-          {picked ? `Trial financials: ${formatTrialOptionLabel(picked)}` : 'Trial financials'}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <details
+      className="group mb-6 rounded-lg border"
+      data-testid="trial-financials-card"
+      open={Boolean(picked)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-base font-semibold [&::-webkit-details-marker]:hidden">
+        {picked ? `Trial financials: ${formatTrialOptionLabel(picked)}` : 'Trial financials'}
+        <ChevronDown
+          className="ml-auto h-4 w-4 text-muted-foreground group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="space-y-4 border-t p-3">
         {!picked && (
           <p className="text-sm text-muted-foreground">
             Pick a trial to see its entries and fees. For the whole show, use the Financial Report.
@@ -47,7 +54,7 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
               key={trial.id}
               type="button"
               size="sm"
-              variant={trial.id === picked?.id ? 'default' : 'outline'}
+              variant={trial.id === picked?.id ? 'secondary' : 'outline'}
               aria-pressed={trial.id === picked?.id}
               className="min-h-11"
               onClick={() => onPickTrial(trial.id)}
@@ -58,7 +65,7 @@ export function TrialFinancialsCard({ trialId, trials, onPickTrial }: TrialFinan
         </div>
         {picked && <p className="text-sm text-muted-foreground">{TRIAL_MONEY_NOTE}</p>}
         {picked && <FinancialSummary trialId={picked.id} />}
-      </CardContent>
-    </Card>
+      </div>
+    </details>
   );
 }

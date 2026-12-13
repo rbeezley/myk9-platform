@@ -312,9 +312,12 @@ describe('ReportsPage', () => {
     expect(screen.getByText('Reports')).toBeInTheDocument();
   });
 
-  it('explains the printed mark once under the title', () => {
+  it('keeps the intro to one line (MYK9-2973); Mark printed is offered on the print notice', () => {
     render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
-    expect(screen.getByText(/choose Mark printed on the notice that follows/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Pick a report, narrow it to a trial or class, then print or download.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/choose Mark printed/)).not.toBeInTheDocument();
   });
 
   it('renders while report classes and entries are still loading', () => {

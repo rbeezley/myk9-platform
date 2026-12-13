@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Download, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { ChevronDown, Download, Printer } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { getReportsForRegistries } from '@/lib/reports/reportRegistry';
@@ -27,14 +29,11 @@ import { getScopedRegistryIds, type TrialReportOption } from './reportScopedRegi
  * hand-written order array, so a phase cannot be rendered-but-unordered or
  * ordered-but-unlisted.
  */
-export const PHASE_COPY: Record<ReportPhase, { label: string; hint: string }> = {
-  before: {
-    label: 'Before the show',
-    hint: 'From when entries close to the morning of the show.',
-  },
-  during: { label: 'During the show', hint: 'While classes are in the ring.' },
-  after: { label: 'After the show', hint: 'Once a class is scored, and when you close the show.' },
-  anytime: { label: 'Anytime', hint: 'Useful at any point.' },
+export const PHASE_COPY: Record<ReportPhase, { label: string }> = {
+  before: { label: 'Before the show' },
+  during: { label: 'During the show' },
+  after: { label: 'After the show' },
+  anytime: { label: 'Anytime' },
 };
 
 /**
@@ -48,10 +47,16 @@ export function resolvePhaseOrder(showPhase: ShowTimePhase): ReportPhase[] {
   return [...ordered, ...known.filter(phase => !ordered.includes(phase))];
 }
 
-const CHIP_TONE: Record<ReportPrintChip['tone'], string> = {
-  done: 'border-success/30 bg-success/10 text-success',
-  warning: 'border-warning/30 bg-warning/10 text-warning',
-  neutral: 'border-border bg-muted/40 text-muted-foreground',
+/** Statuses are plain text with a small dot, never a pill: green done, amber warning, grey otherwise. */
+const CHIP_DOT: Record<ReportPrintChip['tone'], string> = {
+  done: 'bg-success',
+  warning: 'bg-warning',
+  neutral: 'bg-muted-foreground/50',
+};
+const CHIP_TEXT: Record<ReportPrintChip['tone'], string> = {
+  done: 'text-success',
+  warning: 'text-warning',
+  neutral: 'text-muted-foreground',
 };
 
 interface ReportPhaseSectionsProps {
@@ -90,65 +95,66 @@ function ReportCard({
       data-testid="report-card"
       data-report-id={report.id}
       className={cn(
-        'flex flex-col gap-2 rounded-lg border p-3',
-        selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'bg-card'
+        'flex items-center gap-2 border-b px-3 last:border-b-0',
+        selected && 'bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]'
       )}
     >
-      <button
-        type="button"
-        aria-pressed={selected}
-        disabled={!report.enabled}
-        onClick={() => onSelect(report.id)}
-        className="min-h-[44px] min-w-0 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-      >
-        <span className="block font-medium">
-          {report.name}
-          {!report.enabled ? ' (Coming Soon)' : ''}
-        </span>
-        <span className="block text-xs font-medium text-muted-foreground">
-          {describeReportScope(report)}
-        </span>
-        <span className="mt-1 block text-sm text-muted-foreground">{REPORT_WHY[report.id]}</span>
-      </button>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          aria-pressed={selected}
+          disabled={!report.enabled}
+          onClick={() => onSelect(report.id)}
+          className="min-h-11 w-full min-w-0 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        >
+          <span className="block font-medium">
+            {report.name}
+            {!report.enabled ? ' (Coming Soon)' : ''}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {describeReportScope(report)}
+            <span className="hidden lg:inline"> · {REPORT_WHY[report.id]}</span>
+          </span>
+        </button>
+        {showId && REPORTS_ALSO_ON_SHOW_DESK.has(report.id) && (
+          <Link
+            to={getShowHomeHref({ showId, state: { selectedDays: [], statuses: [] } })}
+            className="inline-flex min-h-11 items-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            Also on Show Desk, per class
+          </Link>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs sm:flex-row sm:items-center sm:gap-3 sm:text-sm">
         {chip && (
           <span
             data-testid="report-card-status"
-            className={cn(
-              'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',
-              CHIP_TONE[chip.tone]
-            )}
+            className={cn('inline-flex items-center gap-1.5 font-medium', CHIP_TEXT[chip.tone])}
           >
+            <span className={cn('h-2 w-2 rounded-full', CHIP_DOT[chip.tone])} aria-hidden="true" />
             {chip.label}
           </span>
         )}
         {/* A label, not a second button: Print and Download live in the controls bar below and
-            act on whichever card is selected. A card button named "Print" that only selected
-            the card would be a promise the click does not keep. */}
+            act on whichever row is selected. A row button named "Print" that only selected
+            the row would be a promise the click does not keep. */}
         <span
           data-testid="report-card-action"
-          className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground"
+          className="inline-flex items-center gap-1.5 text-muted-foreground"
         >
           <ActionIcon className="h-4 w-4" aria-hidden="true" />
           {action}
         </span>
       </div>
-      {showId && REPORTS_ALSO_ON_SHOW_DESK.has(report.id) && (
-        <Link
-          to={getShowHomeHref({ showId, state: { selectedDays: [], statuses: [] } })}
-          className="inline-flex min-h-[44px] items-center text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
-        >
-          Also on Show Desk, per class
-        </Link>
-      )}
     </li>
   );
 }
 
 /**
- * The report catalog as visible sections, one per show phase, current phase first.
- * Replaces the grouped report dropdown: the same registry-scoped list and the same
- * phase membership, shown rather than hidden behind a menu.
+ * The report catalog as one surface of lines, one section per show phase, current phase
+ * first. On a laptop every phase is open side by side; on a phone only the current phase
+ * (the first one when the show's timing is unknown) is open and the rest fold to one
+ * line. Folding is CSS only below `lg`, so every report stays in the document.
  */
 export function ReportPhaseSections({
   reportType,
@@ -165,47 +171,84 @@ export function ReportPhaseSections({
   const phases = resolvePhaseOrder(showPhase).filter(phase =>
     visibleReports.some(report => report.phase === phase)
   );
+  // On a laptop every phase is open and the headings are plain. On a phone the current phase
+  // (or the one holding a deep-linked report) starts open; a header opens or closes any phase.
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const selectedPhase = visibleReports.find(report => report.id === reportType)?.phase;
+  const currentPhase = phases.find(phase => phase === showPhase) ?? phases[0];
+  const [overrides, setOverrides] = useState<ReadonlyMap<ReportPhase, boolean>>(() => new Map());
+  const isOpen = (phase: ReportPhase) =>
+    isDesktop || (overrides.get(phase) ?? (phase === currentPhase || phase === selectedPhase));
+  const toggle = (phase: ReportPhase) =>
+    setOverrides(prev => new Map(prev).set(phase, !isOpen(phase)));
 
   return (
-    <div className="mb-6 grid gap-6 lg:grid-cols-3" data-testid="report-phase-sections">
+    <div
+      className="mb-6 grid overflow-hidden rounded-lg border lg:grid-cols-3"
+      data-testid="report-phase-sections"
+    >
       {phases.map(phase => {
         const headingId = `report-phase-${phase}`;
         const isNow = phase === showPhase;
+        const reports = visibleReports.filter(report => report.phase === phase);
+        const open = isOpen(phase);
         return (
           <section
             key={phase}
             aria-labelledby={headingId}
-            className={cn(phase === 'anytime' && 'lg:col-span-3')}
+            className={cn(
+              'border-b last:border-b-0 lg:border-b-0 lg:border-l lg:first:border-l-0',
+              phase === 'anytime' && 'lg:col-span-3 lg:border-t lg:border-l-0'
+            )}
           >
-            <div className="mb-2 flex items-center gap-2">
+            <div className="relative flex min-h-11 items-center gap-2 border-b px-3">
               <h2 id={headingId} className="text-base font-semibold">
-                {PHASE_COPY[phase].label}
+                {isDesktop ? (
+                  PHASE_COPY[phase].label
+                ) : (
+                  // The button's ::after stretches over the whole header row, so the row is the
+                  // toggle while the h2 text stays only the phase label.
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`${headingId}-list`}
+                    onClick={() => toggle(phase)}
+                    className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                  >
+                    {PHASE_COPY[phase].label}
+                  </button>
+                )}
               </h2>
-              {isNow && (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                  Now
-                </span>
+              {isNow && <span className="text-xs font-semibold text-primary">Now</span>}
+              {!isDesktop && (
+                <>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {open ? '' : `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`}
+                  </span>
+                  <ChevronDown
+                    className={cn('h-4 w-4 text-muted-foreground', open && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </>
               )}
             </div>
-            <p className="mb-3 text-sm text-muted-foreground">{PHASE_COPY[phase].hint}</p>
             <ul
+              id={`${headingId}-list`}
               className={cn(
-                'flex flex-col gap-3',
-                phase === 'anytime' && 'lg:grid lg:grid-cols-3 lg:gap-3'
+                !open && 'hidden',
+                phase === 'anytime' && 'lg:grid lg:grid-cols-3 lg:[&>li]:border-b-0'
               )}
             >
-              {visibleReports
-                .filter(report => report.phase === phase)
-                .map(report => (
-                  <ReportCard
-                    key={report.id}
-                    report={report}
-                    selected={report.id === reportType}
-                    chip={printChips?.[report.id]}
-                    showId={showId}
-                    onSelect={onReportTypeChange}
-                  />
-                ))}
+              {reports.map(report => (
+                <ReportCard
+                  key={report.id}
+                  report={report}
+                  selected={report.id === reportType}
+                  chip={printChips?.[report.id]}
+                  showId={showId}
+                  onSelect={onReportTypeChange}
+                />
+              ))}
             </ul>
           </section>
         );

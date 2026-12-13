@@ -14,6 +14,7 @@ import {
   writeUatFinding,
 } from '../shared/artifacts';
 import { launcherOption, launcherPageOption } from '../../helpers/actionsMenu';
+import { expandReportPhases } from '../../helpers/reportPhases';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -186,6 +187,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
       await expect(page.getByRole('region', { name: label })).toBeVisible();
     }
 
+    await expandReportPhases(page);
     for (const name of ['Financial Report', 'Show Entry Counts', 'Trial Entry Counts']) {
       await expect(page.getByTestId('report-card').filter({ hasText: name }).first()).toBeVisible();
     }

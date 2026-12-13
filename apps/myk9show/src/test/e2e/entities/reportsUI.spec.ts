@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
+import { expandReportPhases } from '../helpers/reportPhases';
 
 /**
  * UI-driven e2e for the Reports page — secretary role.
@@ -52,6 +53,7 @@ test.describe('Reports UI — secretary', () => {
     }
 
     // Financial Report and the four statistics reports are reachable.
+    await expandReportPhases(page);
     for (const name of [
       'Financial Report',
       'Show Entry Counts',
@@ -67,6 +69,7 @@ test.describe('Reports UI — secretary', () => {
     page,
   }) => {
     await page.goto(REPORTS_PATH);
+    await expandReportPhases(page);
     const card = getReportCard(page, 'Financial Report');
     await card.getByRole('button').first().click();
 

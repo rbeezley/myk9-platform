@@ -96,7 +96,14 @@ function reviewPlace(record: AccessRequestRecord, siteUrl: string) {
   if (!byClub(record)) {
     return { where: 'Admin &rarr; Role Requests', url: `${siteUrl}/admin/role-requests` };
   }
-  return { where: 'your club&rsquo;s Members page', url: `${siteUrl}/club-admin/members` };
+  // MYK9-3006: name the club so a reviewer with several clubs lands on this one's Members tab,
+  // where the pending-requests card sits above the list. The link only opens a page; the
+  // reviewer's own club-admin grant still decides what it shows, and nothing is approved on open.
+  // Without a club id (should not happen for a club-scoped request) keep the generic page.
+  const url = record.clubId
+    ? `${siteUrl}/clubs/${encodeURIComponent(record.clubId)}?tab=members`
+    : `${siteUrl}/club-admin/members`;
+  return { where: 'your club&rsquo;s Members page', url };
 }
 
 /** Notice to a reviewer (site admin or club admin) that a request is waiting. */

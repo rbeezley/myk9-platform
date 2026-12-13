@@ -31,7 +31,12 @@ import {
   resolveTimeLimitRulesForClassRows,
   type TimeLimitRule,
 } from './resolveClassTimeLimitRules';
-import { readClassTrials, distinctTrialIds, type ClassTrialRow } from './resolveClassTrials';
+import {
+  readClassTrials,
+  readTrialsByIds,
+  distinctTrialIds,
+  type ClassTrialRow,
+} from './resolveClassTrials';
 
 type ClassRow = Database['public']['Tables']['classes']['Row'];
 
@@ -68,6 +73,15 @@ const showByTrial = new Map<string, string | null>();
 /** Bumped by every invalidation, so a read that started before it never writes back. */
 let generation = 0;
 
+/**
+ * MYK9-2907: a cold, trial-scoped class sync learns its trial id before it fetches any class, so
+ * its `trials` read starts beside the class fetch instead of after it. One entry per account and
+ * trial; it expires quickly and every invalidation drops it, so it only ever answers the sync
+ * that started it (or one a moment later).
+ */
+const PREFETCH_TTL_MS = 30 * 1000;
+const prefetched = new Map<string, { at: number; promise: Promise<ClassTrialRow[] | undefined> }>();
+
 const entryKey = (userId: string, showId: string): string => `${userId}:${showId}`;
 const nowMs = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 /** The class-row columns the cached values derive from (rule lookup keys and time limits). */
@@ -87,12 +101,65 @@ export function invalidateClassEnrichment(showId?: string): void {
   generation += 1;
   if (showId === undefined) {
     entries.clear();
+    prefetched.clear();
     showByTrial.clear();
     return;
   }
   for (const [key, entry] of entries) {
     if (entry.showId === showId) entries.delete(key);
   }
+}
+
+/**
+ * Start the `trials` read for a trial-scoped class sync before its class rows arrive. A no-op
+ * when the show of this trial is already known (a warm device needs no read) or a recent read is
+ * in flight, so a trial with no classes, which never moves the watermark, adds no request on
+ * later polls. An aborted or failed read is simply not used: enrichment reads for itself.
+ */
+export function prefetchClassTrials(trialId: string, signal?: AbortSignal): void {
+  if (!trialId || showByTrial.has(trialId) || signal?.aborted) return;
+  const userId = readPersistedAuthUserId() ?? 'anon';
+  const key = entryKey(userId, trialId);
+  const at = nowMs();
+  const existing = prefetched.get(key);
+  if (existing && at - existing.at < PREFETCH_TTL_MS) return;
+  const startedGeneration = generation;
+  const promise = readTrialsByIds([trialId], signal);
+  prefetched.set(key, { at, promise });
+  // Remember the trial's show once it answers, so a trial with no classes is not asked again.
+  void promise.then(trials => {
+    if (trials && generation === startedGeneration) {
+      for (const trial of trials) showByTrial.set(trial.id, trial.show_id);
+    }
+  });
+}
+
+/** The prefetched `trials` rows for these class rows, or undefined when any is missing or failed. */
+async function takePrefetchedTrials(
+  rows: ReadonlyArray<{ trial_id?: string | null }>,
+  userId: string
+): Promise<ClassTrialRow[] | undefined> {
+  const ids = distinctTrialIds(rows);
+  if (ids.length === 0) return [];
+  const at = nowMs();
+  const reads: Promise<ClassTrialRow[] | undefined>[] = [];
+  for (const id of ids) {
+    const entry = prefetched.get(entryKey(userId, id));
+    if (!entry || at - entry.at >= PREFETCH_TTL_MS) return undefined;
+    reads.push(entry.promise);
+  }
+  const results = await Promise.all(reads);
+  if (results.some(result => !result)) return undefined;
+  const found = results.flat() as ClassTrialRow[];
+  return ids.every(id => found.some(trial => trial.id === id)) ? found : undefined;
+}
+
+/** The trials for these rows: the prefetched read when it covers them, otherwise a fresh one. */
+async function trialsFor(
+  rows: ReadonlyArray<{ trial_id?: string | null }>,
+  userId: string
+): Promise<ClassTrialRow[] | undefined> {
+  return (await takePrefetchedTrials(rows, userId)) ?? readClassTrials(rows);
 }
 
 /**
@@ -268,7 +335,7 @@ export async function resolveClassEnrichment(
   const startedGeneration = generation;
   let trials: ClassTrialRow[] | undefined;
   if (distinctTrialIds(rows).some(id => !showByTrial.has(id))) {
-    trials = await readClassTrials(rows);
+    trials = await trialsFor(rows, userId);
     // A failed read leaves each resolver to read `trials` itself, uncached, as before.
     if (!trials) {
       const outcome = await runResolvers(rows, undefined, deps);
@@ -304,7 +371,7 @@ export async function resolveClassEnrichment(
 
   const outcome = await runResolvers(
     missed,
-    trials && missed.length === rows.length ? trials : await readClassTrials(missed),
+    trials && missed.length === rows.length ? trials : await trialsFor(missed, userId),
     deps
   );
   if (outcome.clean) remember(missed, outcome, userId, startedGeneration);

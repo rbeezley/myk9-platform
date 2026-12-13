@@ -22,6 +22,7 @@ import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId
 import {
   HideCountLookupFailedError,
   invalidateClassEnrichment,
+  prefetchClassTrials,
   resolveClassEnrichment,
 } from './classEnrichmentCache';
 import type { ClassEnrichment } from './classEnrichmentCache';
@@ -349,6 +350,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       fetchRemoteRows: async ({ scope, since, forceFullSync, signal }) => {
         // A full sync re-derives everything; never answer it from the enrichment cache.
         if (forceFullSync) invalidateClassEnrichment();
+        // MYK9-2907: a trial-scoped pass names its trial now, so its `trials` read overlaps the
+        // class fetch instead of following it.
+        if (scope.value) prefetchClassTrials(scope.value, signal);
         const rows = (await fetchKeysetPages({
           base: () => supabase.from('classes').select(classReplicationSelect()),
           since,

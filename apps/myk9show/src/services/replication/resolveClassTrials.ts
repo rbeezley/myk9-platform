@@ -29,13 +29,19 @@ export function distinctTrialIds(rows: ReadonlyArray<{ trial_id?: string | null 
 export async function readClassTrials(
   rows: ReadonlyArray<{ trial_id?: string | null }>
 ): Promise<ClassTrialRow[] | undefined> {
-  const trialIds = distinctTrialIds(rows);
+  return readTrialsByIds(distinctTrialIds(rows));
+}
+
+/** The `trials` read behind `readClassTrials`, by id; `signal` releases it when a sync is cancelled. */
+export async function readTrialsByIds(
+  trialIds: string[],
+  signal?: AbortSignal
+): Promise<ClassTrialRow[] | undefined> {
   if (trialIds.length === 0) return [];
   try {
-    const { data, error } = await supabase
-      .from('trials')
-      .select(CLASS_TRIAL_COLUMNS)
-      .in('id', trialIds);
+    let query = supabase.from('trials').select(CLASS_TRIAL_COLUMNS).in('id', trialIds);
+    if (signal) query = query.abortSignal(signal);
+    const { data, error } = await query;
     return error ? undefined : ((data ?? []) as ClassTrialRow[]);
   } catch {
     return undefined;

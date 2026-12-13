@@ -11,8 +11,12 @@ Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936). This replaces the queue desig
 - **One write.** Every desk payment is sent through `record_enrollment_payment`, the same online call the dialog has always made, with the client payment id the dialog already gives it (MYK9-1936). The server records one id once and answers a repeated id with the form as it left it. No background mutation queue, no second send path, no migration.
 - **Kept on the device.** A Partial Payment (an amount she typed) that cannot reach the server is kept in this browser's localStorage under its id: at once when the browser is offline, or after a transport error, a server error or 10 seconds without an answer. The dialog closes and says so. A refusal (22023, 42501) is never kept: nothing was recorded, and the dialog keeps saying why, as today. "Paid in Full" by cash or check (no typed amount) is never kept.
 - **Sent as the same account.** `DeskPaymentSender` (app-wide) sends the signed-in account's kept payments when that account is known, when the browser comes back online, and every 30 seconds while any wait. The signed-in account is read again before each send, so an account switch never sends the earlier account's money. Another account's payments wait until it signs in here.
+- **Storage.** One localStorage key per payment, written once; a refusal or a refused account is a separate key. Two tabs never overwrite each other's payments, and a late note never brings back a settled one.
+- **Live account.** Every send, automatic or Send now, first reads the account the auth client will send as. If it is not the account that saved the payment, nothing is sent.
+- **Unconfirmed vs offline.** A payment kept after a send with no answer says myK9Show did not confirm it, that it is sent again with the same id, and not to record it again. Only one kept while offline says it is not in the balance. If the device cannot keep it, the dialog stays open with the same id.
+- **Other tabs.** A recorded answer is passed to other tabs (BroadcastChannel), so their open forms show the new balance.
 - **Never inside the balance.** The form's total, paid and due stay the server's figures. Under them, one line per kept payment says it is not in the balance yet and sends on its own, with **Send now**. Another account's payments show as a count only.
-- **Refused.** A send the server refuses (22023) is marked with its reason and never sent again; only then is **Remove** offered, after a second confirmation. A 42501 stays to send, because a lapsed session can also raise it.
+- **Refused.** A send the server refuses (22023) is marked with its reason and never sent again; only then is **Remove** offered, after a second confirmation. A 42501 is noted on the line and tried again, because a lapsed session can also raise it; the account's other payments still send.
 - **Form-wide changes wait.** Paid in Full (cash, check, online) and Payment Due do not open while this device holds an unsent payment for the form, any account's: the server's balance does not include it yet. Partial Payment stays open.
 - **Dates.** A received date after today is refused in the dialog, because a kept payment meets the server's check only when it sends.
 - **Sign-out.** The warning counts kept payments. They stay on the device after sign-out.
@@ -21,7 +25,7 @@ Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936). This replaces the queue desig
 
 ## 2. Not included
 
-The close-out group, Financial Report line and Show Desk pill (MYK9-2480), and a payment on a late entry not yet synced (MYK9-2481).
+The close-out group, Financial Report line and Show Desk pill (MYK9-2480), which also lists every payment on the device, so one whose form was deleted stays reachable, and a payment on a late entry not yet synced (MYK9-2481).
 
 ## 3. Testing
 

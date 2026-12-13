@@ -7,6 +7,7 @@ import { forgetDeskPayment } from '@/features/payments/deskPayments/deskPaymentS
 import { sendDeskPayment } from '@/features/payments/deskPayments/sendDeskPayment';
 import { useFormDeskPayments } from '@/features/payments/deskPayments/useDeskPayments';
 import {
+  NOT_SIGNED_IN_AS_OWNER,
   OTHER_ACCOUNT_WAITING,
   STILL_UNREACHABLE,
 } from '@/features/payments/deskPayments/deskPaymentCopy';
@@ -22,6 +23,7 @@ const DeskPaymentLine: React.FC<{ record: DeskPaymentRecord }> = ({ record }) =>
     setSending(false);
     if (outcome === 'recorded') toast.success(`${label} is recorded.`);
     else if (outcome === 'unreachable') toast.info(STILL_UNREACHABLE);
+    else if (outcome === 'not-owner') toast.error(NOT_SIGNED_IN_AS_OWNER);
   };
 
   if (record.refusal !== null) {
@@ -69,8 +71,11 @@ const DeskPaymentLine: React.FC<{ record: DeskPaymentRecord }> = ({ record }) =>
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid="desk-payment-waiting">
       <span className="text-xs text-warning">
-        {label} is saved on this device and not in the balance yet. It sends on its own when the
-        connection is back.
+        {record.attempted
+          ? `${label} is saved on this device. myK9Show did not confirm it, so the balance may not show it yet. It is sent again on its own with the same payment id, so it can never be counted twice. Do not record it again.`
+          : `${label} is saved on this device and not in the balance yet. It sends on its own when the connection is back.`}
+        {record.accountRefused &&
+          ' The last try was refused for the account signed in. Sign in with an account that can record payments for this show.'}
       </span>
       <Button
         size="sm"

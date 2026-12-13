@@ -39,7 +39,9 @@ import {
 } from '@/features/payments/deskPayments/sendDeskPayment';
 import {
   DESK_PAYMENT_KEPT,
+  DESK_PAYMENT_KEPT_UNCONFIRMED,
   DESK_PAYMENT_NOT_KEPT,
+  DESK_PAYMENT_UNCONFIRMED_NOT_KEPT,
   LEDGER_UNCONFIRMED_NO_ACCOUNT,
 } from '@/features/payments/deskPayments/deskPaymentCopy';
 import {
@@ -223,10 +225,12 @@ export function useEnrollmentLedgerActions({
    */
   const recordTypedPayment = useCallback(
     async (enrollmentId: string, action: TypedPaymentAction): Promise<LedgerWriteOutcome> => {
-      const keep = (): LedgerWriteOutcome => {
+      const keep = (attempted: boolean): LedgerWriteOutcome => {
         if (!userId) {
-          toast.error(LEDGER_UNCONFIRMED_NO_ACCOUNT);
-          return 'unconfirmed';
+          toast.error(
+            attempted ? DESK_PAYMENT_UNCONFIRMED_NOT_KEPT : LEDGER_UNCONFIRMED_NO_ACCOUNT
+          );
+          return attempted ? 'unconfirmed' : 'failed';
         }
         try {
           keepDeskPayment({
@@ -238,15 +242,17 @@ export function useEnrollmentLedgerActions({
             amount: action.amount,
             receivedOn: action.receivedOn,
             reference: action.reference?.trim() || null,
+            attempted,
           });
         } catch {
-          toast.error(DESK_PAYMENT_NOT_KEPT);
-          return 'unconfirmed';
+          // The dialog stays open with this payment's id, so a retry cannot record it twice.
+          toast.error(attempted ? DESK_PAYMENT_UNCONFIRMED_NOT_KEPT : DESK_PAYMENT_NOT_KEPT);
+          return attempted ? 'unconfirmed' : 'failed';
         }
-        toast.info(DESK_PAYMENT_KEPT);
+        toast.info(attempted ? DESK_PAYMENT_KEPT_UNCONFIRMED : DESK_PAYMENT_KEPT);
         return 'kept';
       };
-      if (navigator.onLine === false) return keep();
+      if (navigator.onLine === false) return keep(false);
       try {
         const recorded = await withDeskSendTimeout(recordEnrollmentPayment(enrollmentId, action));
         // The same id may also be kept from an earlier try in another tab: it is recorded now.
@@ -260,7 +266,7 @@ export function useEnrollmentLedgerActions({
           toast.error(failure.message);
           return failure.outcome;
         }
-        return keep();
+        return keep(true);
       }
     },
     [applyRecorded, showId, userId]

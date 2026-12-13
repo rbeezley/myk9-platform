@@ -93,6 +93,7 @@ describe('a typed cash or check payment with no connection (MYK9-2479)', () => {
         enrollmentId: 'enr-1',
         showId: 'show-1',
         amount: 25,
+        attempted: false,
         refusal: null,
       }),
     ]);
@@ -110,7 +111,10 @@ describe('a typed cash or check payment with no connection (MYK9-2479)', () => {
 
     expect(outcome).toBe('kept');
     expect(mocks.record).toHaveBeenCalledWith('enr-1', PAYMENT);
-    expect(listDeskPayments().map(r => r.clientPaymentId)).toEqual(['pay-1']);
+    // A send began, so it may be recorded: the line must not say it is not.
+    expect(listDeskPayments()).toEqual([
+      expect.objectContaining({ clientPaymentId: 'pay-1', attempted: true }),
+    ]);
   });
 
   it('a request that hangs is kept after the wait', async () => {
@@ -172,7 +176,7 @@ describe('a typed cash or check payment with no connection (MYK9-2479)', () => {
       outcome = await result.current.record('enr-1', PAYMENT);
     });
 
-    expect(outcome).toBe('unconfirmed');
+    expect(outcome).toBe('failed');
     expect(listDeskPayments()).toHaveLength(0);
     expect(mocks.toastError).toHaveBeenCalled();
   });

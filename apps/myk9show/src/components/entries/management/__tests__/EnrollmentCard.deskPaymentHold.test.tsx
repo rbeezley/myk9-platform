@@ -102,6 +102,7 @@ function keepOne(ownerId = 'someone-else') {
     amount: 20,
     receivedOn: '2026-09-17',
     reference: null,
+    attempted: false,
   });
 }
 

@@ -6,7 +6,10 @@ import type { AuthContextType } from '@/context/authContextTypes';
 import { keepDeskPayment, listDeskPayments } from '../deskPaymentStore';
 import { DeskPaymentSender } from '../DeskPaymentSender';
 
-const mocks = vi.hoisted(() => ({ record: vi.fn() }));
+const mocks = vi.hoisted(() => ({ record: vi.fn(), liveUser: 'user-a' as string | null }));
+vi.mock('@/features/payments/deskPayments/liveSessionUser', () => ({
+  readLiveSessionUserId: async () => mocks.liveUser,
+}));
 vi.mock('@/services/database/show-payments', () => ({ recordEnrollmentPayment: mocks.record }));
 
 const ANSWER = { id: 'enr-1', payment_status: 'pending', paid_amount: '25' };
@@ -21,6 +24,7 @@ function keep(clientPaymentId: string, ownerId: string) {
     amount: 25,
     receivedOn: '2026-12-12',
     reference: null,
+    attempted: false,
   });
 }
 

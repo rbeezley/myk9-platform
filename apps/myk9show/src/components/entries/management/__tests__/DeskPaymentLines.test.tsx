@@ -10,7 +10,10 @@ import {
 } from '@/features/payments/deskPayments/deskPaymentStore';
 import { DeskPaymentLines } from '../DeskPaymentLines';
 
-const mocks = vi.hoisted(() => ({ record: vi.fn() }));
+const mocks = vi.hoisted(() => ({ record: vi.fn(), liveUser: 'user-a' as string | null }));
+vi.mock('@/features/payments/deskPayments/liveSessionUser', () => ({
+  readLiveSessionUserId: async () => mocks.liveUser,
+}));
 vi.mock('@/services/database/show-payments', () => ({ recordEnrollmentPayment: mocks.record }));
 
 const PAYMENT = {
@@ -22,6 +25,7 @@ const PAYMENT = {
   amount: 25,
   receivedOn: '2026-12-12',
   reference: null,
+  attempted: false,
 };
 
 function renderLines(userId = 'user-a') {
@@ -36,6 +40,7 @@ function renderLines(userId = 'user-a') {
 beforeEach(() => {
   localStorage.clear();
   mocks.record.mockReset();
+  mocks.liveUser = 'user-a';
 });
 afterEach(() => {
   localStorage.clear();
@@ -54,6 +59,26 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
       'Cash $25.00 received Dec 12 is saved on this device and not in the balance yet'
     );
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('a payment whose send got no answer is never called not recorded', () => {
+    keepDeskPayment({ ...PAYMENT, attempted: true });
+    renderLines();
+    const line = screen.getByTestId('desk-payment-waiting');
+    expect(line).toHaveTextContent('myK9Show did not confirm it');
+    expect(line).toHaveTextContent('Do not record it again');
+    expect(line).not.toHaveTextContent('not in the balance yet');
+  });
+
+  it('Send now sends nothing when another account is signed in on this browser', async () => {
+    keepDeskPayment(PAYMENT);
+    mocks.liveUser = 'user-b';
+    renderLines();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }));
+
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(listDeskPayments()).toHaveLength(1);
   });
 
   it('Send now sends it under its own id, and the line goes once recorded', async () => {

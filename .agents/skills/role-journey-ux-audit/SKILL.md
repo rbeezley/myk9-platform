@@ -147,7 +147,7 @@ absent.
 ## First-time questions
 
 At every screen and action in the **Walk**, ask the five questions a first-time user silently asks
-(owner, 2026-12-11). A "no" answer is a finding, tagged with the question it fails:
+(owner, 2026-12-11). When the screen does not let a first-time user tell the answer, that is a finding, tagged with the question it fails (a plain "no" is not a finding by itself: a private draft save rightly does not affect everyone, and step 1 of a wizard is rightly not finished):
 
 1. **Next:** What do I do next?
 2. **Meaning:** What does this mean?

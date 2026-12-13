@@ -3,7 +3,7 @@ import { countLabel } from '@/utils/pluralize';
 /** What is left after a check-in, in the secretary's words (MYK9-2963). */
 function checkInLeft(dogsStillWaiting: number): string {
   return dogsStillWaiting === 0
-    ? 'Everyone listed is checked in.'
+    ? 'No other dogs are ready to check in.'
     : `${countLabel(dogsStillWaiting, 'dog')} still waiting.`;
 }
 
@@ -37,5 +37,5 @@ export function checkInAllRunsLabel(runs: number): string {
 
 /** After the entry form's "Check in all": what changed, and that nothing is left on this form. */
 export function formCheckedInLine(exhibitorName: string, runs: number): string {
-  return `${countLabel(runs, 'run')} checked in for ${exhibitorName}. Nothing left to check in.`;
+  return `${countLabel(runs, 'run')} checked in for ${exhibitorName}. No other runs are ready to check in.`;
 }

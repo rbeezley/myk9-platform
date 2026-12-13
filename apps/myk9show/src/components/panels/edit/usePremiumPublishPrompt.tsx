@@ -51,14 +51,16 @@ export function usePremiumPublishPrompt() {
             rest of the show without them.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter className="flex-wrap">
           {/* A visible way back that saves nothing: Base UI's AlertDialog ignores outside taps,
               so without it only a keyboard's Escape could keep editing. */}
-          <AlertDialogCancel onClick={() => answer('cancel')}>Keep editing</AlertDialogCancel>
-          <AlertDialogCancel onClick={() => answer('discard')}>
+          <AlertDialogCancel className="h-auto whitespace-normal" onClick={() => answer('cancel')}>
+            Keep editing
+          </AlertDialogCancel>
+          <AlertDialogCancel className="h-auto whitespace-normal" onClick={() => answer('discard')}>
             Discard premium changes
           </AlertDialogCancel>
-          <AlertDialogAction onClick={() => answer('publish')}>
+          <AlertDialogAction className="h-auto whitespace-normal" onClick={() => answer('publish')}>
             Publish premium changes
           </AlertDialogAction>
         </AlertDialogFooter>

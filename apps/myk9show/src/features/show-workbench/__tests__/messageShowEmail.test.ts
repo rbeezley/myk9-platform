@@ -39,10 +39,10 @@ describe('buildSendButtonLabel (MYK9-2963)', () => {
 
   it('names how many people the email reaches once known, at 1 and many', () => {
     expect(buildSendButtonLabel({ audience: 'x', emailPreview: preview(42) })).toBe(
-      'Send and email 42 people'
+      'Send to x, email 42 people'
     );
     expect(buildSendButtonLabel({ audience: 'x', emailPreview: preview(1) })).toBe(
-      'Send and email 1 person'
+      'Send to x, email 1 person'
     );
   });
 

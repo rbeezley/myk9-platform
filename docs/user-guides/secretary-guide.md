@@ -333,7 +333,7 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Message**. Only **Everyone in show** also has a **Title**.
 4. **Send push alert** starts on, for time-sensitive news. Turn it off to send quietly.
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
-6. Choose the send button. It names who the tap reaches, for example _Send to everyone in the show_, or _Send and email 42 people_ once the email count shows.
+6. Choose the send button. It names who the tap reaches, for example _Send to everyone in the show_, or _Send to everyone in the show, email 42 people_ once the email count shows.
 
 If an email fails, a note says so, links to **See Email delivery history**, and keeps your text.
 

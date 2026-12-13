@@ -28,13 +28,13 @@ describe('check-in wording (MYK9-2963)', () => {
       'Rex checked in for 1 run today. 1 dog still waiting.'
     );
     expect(checkedInDogLine('Rex', 1, 0)).toBe(
-      'Rex checked in for 1 run today. Everyone listed is checked in.'
+      'Rex checked in for 1 run today. No other dogs are ready to check in.'
     );
     expect(checkedInAllLine(4, 9, 0)).toBe(
-      '4 dogs checked in for 9 runs today. Everyone listed is checked in.'
+      '4 dogs checked in for 9 runs today. No other dogs are ready to check in.'
     );
     expect(formCheckedInLine('Ann Lee', 2)).toBe(
-      '2 runs checked in for Ann Lee. Nothing left to check in.'
+      '2 runs checked in for Ann Lee. No other runs are ready to check in.'
     );
   });
 });

@@ -192,8 +192,27 @@ describe('runtime platform evidence', () => {
     expect(
       psql.mock.calls.filter(([, args]) => args.at(-1)?.includes('pg_stat_statements')).length
     ).toBe(2);
-    expect(request).toHaveBeenCalled();
+    // Initial counters, then a second read after the delayed baseline, so the first
+    // utilization interval does not span the retry pause.
+    expect(request).toHaveBeenCalledTimes(2);
     await sampler.stop();
+  });
+
+  it.each([
+    ["password='my secret' sslmode=require", 'secret'],
+    ['password="two words\\" quoted" host=db', 'quoted'],
+  ])('redacts a whole quoted libpq password: %s', async (line, leaked) => {
+    vi.useFakeTimers();
+    mockImmediateSamples();
+    psql.mockRejectedValue(Object.assign(new Error('x'), { code: 2, stderr: `psql: ${line}` }));
+    const outcome = startLoadPlatformSampler(testEnv, 60).then(
+      () => new Error('sampler unexpectedly started'),
+      (error: Error) => error
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    const error = await outcome;
+    expect(error.message).toContain('password=<redacted>');
+    expect(error.message).not.toContain(leaked);
   });
 
   it('names the psql exit status and a redacted stderr line, never the raw error', async () => {
@@ -206,7 +225,10 @@ describe('runtime platform evidence', () => {
           'psql: error: connection to server at "db" failed: password=hunter2 postgresql://postgres:hunter2@db/postgres\nsecond line',
       })
     );
-    const outcome = startLoadPlatformSampler(testEnv, 60).catch((error: Error) => error);
+    const outcome = startLoadPlatformSampler(testEnv, 60).then(
+      () => new Error('sampler unexpectedly started'),
+      (error: Error) => error
+    );
     await vi.advanceTimersByTimeAsync(60_000);
     const error = await outcome;
     expect(error.message).toContain('Platform database telemetry query failed.');

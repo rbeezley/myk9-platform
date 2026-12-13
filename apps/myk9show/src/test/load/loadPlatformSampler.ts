@@ -94,8 +94,11 @@ export async function startLoadPlatformSampler(
   // With a barrier the scheduled-write window opens AT it, not at the (earlier)
   // baseline, so a cron run in the idle lead is not attributed to the load.
   const scheduledWindowStart = new Date(options.loadStartAtMs ?? Date.now()).toISOString();
-  const [baseline, initialResources, initialScheduledWrites] = await Promise.all([
-    readStatementBaselineWithRetry(command),
+  let baselineRetried = false;
+  const [baseline, firstResources, initialScheduledWrites] = await Promise.all([
+    readStatementBaselineWithRetry(command, () => {
+      baselineRetried = true;
+    }),
     // Retried like every other sample. Unprotected, a startup timeout rejects
     // the whole sampler and produces no artifact at all — losing everything in
     // precisely the transient case the retry exists to survive.
@@ -106,6 +109,12 @@ export async function startLoadPlatformSampler(
           .catch(() => ({ snapshot: new Map(), succeeded: false }))
       : Promise.resolve(undefined),
   ]);
+  // The counters above were read before the retry pauses, but the interval clock
+  // starts below. Reading again after a delayed baseline keeps the first
+  // utilization sample from spanning pre-load activity over a too-short interval.
+  const initialResources = baselineRetried
+    ? await readResourceCountersWithRetry(env)
+    : firstResources;
   let peakConnections = 0;
   let connectionAttempts = 0;
   let connectionSuccesses = 0;
@@ -628,7 +637,7 @@ function describePsqlFailure(error: unknown): string {
       : '';
   const excerpt = stderrLine
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
-    .replace(/password\s*=\s*\S+/gi, 'password=<redacted>')
+    .replace(/password\s*=\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\S+)/gi, 'password=<redacted>')
     .trim()
     .slice(0, PSQL_STDERR_EXCERPT_CHARS);
   return excerpt ? `psql ${status}: ${excerpt}` : `psql ${status}.`;
@@ -643,13 +652,15 @@ const BASELINE_BACKOFF_MS = 5_000;
  * artifact. A late baseline is better than none: retry with a growing pause.
  */
 async function readStatementBaselineWithRetry(
-  command: DatabaseCommand
+  command: DatabaseCommand,
+  onRetry: () => void = () => {}
 ): Promise<Map<string, StatementSnapshot>> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await readStatementSnapshot(command);
     } catch (error) {
       if (attempt >= BASELINE_ATTEMPTS) throw error;
+      onRetry();
       const message = error instanceof Error ? error.message : 'unknown failure';
       console.warn(
         `[platform-sampler] baseline statement snapshot attempt ${attempt} failed (${message}); retrying in ${attempt * BASELINE_BACKOFF_MS} ms`

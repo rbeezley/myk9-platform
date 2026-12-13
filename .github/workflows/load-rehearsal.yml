@@ -29,6 +29,16 @@ on:
           - 'Small'
           - 'Medium'
           - 'Large'
+      subscribed_percent:
+        description: 'Share of API readers on the connected 3 to 5 min cadence, the rest poll every 60 s. 0 is the all-60 s worst case. Named in the evidence; never compare runs across different shares'
+        required: true
+        default: '80'
+        type: choice
+        options:
+          - '0'
+          - '50'
+          - '80'
+          - '100'
       sessions:
         description: 'Total sessions across the 16 shards; the 358 role mix scales proportionally'
         required: true
@@ -455,6 +465,7 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:5173
           LOAD_TEST_SHARD_COUNT: '16'
           LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
+          LOAD_TEST_SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
           LOAD_TEST_SHARD_INDEX: ${{ matrix.shard }}
           LOAD_TEST_SHARD_FAILURE_FILE: shard-${{ matrix.shard }}-failure.json
           LOAD_TEST_RUN_ID: ${{ needs.prepare.outputs.run-id }}

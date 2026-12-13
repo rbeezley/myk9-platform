@@ -11,6 +11,7 @@ import {
 } from './loadSessionLifecycle';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 import type { PersistenceFailure } from './loadPersistence';
+import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
@@ -113,6 +114,11 @@ export interface LoadObservation {
    * unthrottled load.
    */
   virtualUserSkippedPasses?: number;
+  /**
+   * The cadence mix of the API readers (MYK9-3027): runs on different mixes are
+   * not comparable, so the evidence names it.
+   */
+  virtualUserCadenceMix?: VirtualUserCadenceMix;
   /** Of `requestCount`, how many came from a real browser context. */
   browserRequestCount?: number;
   failedRequestCount: number;

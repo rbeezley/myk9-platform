@@ -48,6 +48,19 @@ describe('step summary', () => {
     expect(summary).toContain('100 sessions (6 ringside), reduced size');
   });
 
+  it('names the reader cadence mix so runs are never compared across mixes (MYK9-3027)', () => {
+    const withMix = evidence({});
+    withMix.observation.virtualUserCadenceMix = {
+      configuredSubscribedPercent: 80,
+      subscribedReaders: 198,
+      sixtySecondReaders: 50,
+    };
+    expect(renderLoadStepSummary(withMix)).toContain(
+      '| API reader cadence mix | 80% connected (3 to 5 min): 198 readers connected / 50 readers at 60 s |'
+    );
+    expect(renderLoadStepSummary(evidence({}))).toContain('unknown (not recorded');
+  });
+
   it('lists failures on a fail and omits the no-verdict banner', () => {
     const summary = renderLoadStepSummary(
       evidence({

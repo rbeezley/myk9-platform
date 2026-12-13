@@ -5,6 +5,12 @@ import {
   type VirtualUserRequestSample,
   type VirtualUserSyncResult,
 } from './loadVirtualUser';
+import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
+import {
+  isSubscribedReader,
+  subscribedReaderQuota,
+  type VirtualUserCadenceMix,
+} from './loadVirtualUserCadenceMix';
 
 /**
  * Constructs and drives the API-level readers for a shard.
@@ -28,8 +34,8 @@ export interface VirtualUserFleetOptions {
   /** Count every pass (the app's `replicationCountCadence` flag off), for the A/B arm. */
   readonly countEveryPass?: boolean;
   readonly idScanEveryPass?: boolean;
-  /** Poll on the subscribed cadence (MYK9-1305 A/B arm). */
-  readonly subscribedCadence?: boolean;
+  /** Share of readers (0 to 100) on the subscribed 3 to 5 min cadence (MYK9-1305, MYK9-3027). */
+  readonly subscribedPercent?: number;
   readonly onSample: (sample: VirtualUserRequestSample) => void;
   /** Every non-2xx response a reader's fetch saw, including retried ones. */
   readonly onApiError?: (observation: ApiErrorObservation) => void;
@@ -78,13 +84,42 @@ export class VirtualUserFleet {
           ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
           ...(options.countEveryPass ? { countEveryPass: true } : {}),
           ...(options.idScanEveryPass ? { idScanEveryPass: true } : {}),
-          ...(options.subscribedCadence ? { subscribedCadence: true } : {}),
+          ...(this.isSubscribed(assignments, assignment) ? { subscribedCadence: true } : {}),
           ...(options.onApiError ? { onApiError: options.onApiError } : {}),
         },
         options.classColumnSelect
       );
       this.entries.push({ assignment, user });
     }
+  }
+
+  /** The mix this fleet runs, for the evidence. */
+  get cadenceMix(): VirtualUserCadenceMix {
+    const percent = this.options.subscribedPercent ?? 0;
+    const assignments = this.entries.map(entry => entry.assignment);
+    const subscribedReaders = assignments.filter(assignment =>
+      this.isSubscribed(assignments, assignment)
+    ).length;
+    return {
+      configuredSubscribedPercent: percent,
+      subscribedReaders,
+      sixtySecondReaders: this.entries.length - subscribedReaders,
+    };
+  }
+
+  /** By position within this shard's readers, so every shard holds the configured share. */
+  private isSubscribed(
+    assignments: readonly LoadSessionAssignment[],
+    assignment: LoadSessionAssignment
+  ): boolean {
+    const shardIndex = (assignments[0]?.sequence ?? 0) % DISTRIBUTED_G9_SHARD_COUNT;
+    const quota = subscribedReaderQuota(
+      assignments.length,
+      this.options.subscribedPercent ?? 0,
+      shardIndex,
+      DISTRIBUTED_G9_SHARD_COUNT
+    );
+    return isSubscribedReader(assignments.indexOf(assignment), assignments.length, quota);
   }
 
   get size(): number {

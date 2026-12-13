@@ -39,6 +39,7 @@ import { LoadSessionLifecycle } from './loadSessionLifecycle';
 import { runSetupWithBoundedRetry, startupSlotDelayMs } from './loadStartupStagger';
 import { scheduledStartDelayMs, selectShardAssignments, type LoadShard } from './loadShard';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
+import { subscribedPercentFromEnv } from './loadVirtualUserCadenceMix';
 import type { ResolvedLoadTarget } from './loadTarget';
 
 const ENTRY_RESULT_REPLICA_VERSION_KEY = 'myk9:entry-result-replica-version';
@@ -224,7 +225,7 @@ export async function runBrowserLoad(
         classColumnSelect: LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT,
         countEveryPass: process.env.LOAD_TEST_COUNT_EVERY_PASS === 'true',
         idScanEveryPass: process.env.LOAD_TEST_ID_SCAN_EVERY_PASS === 'true',
-        subscribedCadence: process.env.LOAD_TEST_SUBSCRIBED_CADENCE === 'true',
+        subscribedPercent: subscribedPercentFromEnv(process.env),
         onSample: sample => metrics.recordVirtualUserRequest(sample),
         onApiError: observation => metrics.recordApiError(observation),
         onSkippedPass: () => metrics.recordVirtualUserSkippedPass(),
@@ -358,6 +359,13 @@ export async function runBrowserLoad(
       ringsideSessions: sessionLifecycle.preparedRingsideSessions,
       sessionLifecycle,
       generator,
+      // A shard with no readers still records the configured share, so an
+      // aggregate can tell "no readers here" from "cadence not recorded".
+      virtualUserCadenceMix: virtualUsers?.cadenceMix ?? {
+        configuredSubscribedPercent: subscribedPercentFromEnv(process.env),
+        subscribedReaders: 0,
+        sixtySecondReaders: 0,
+      },
       elapsedMs,
       maxReplicationQueueDepth: maxQueueDepth,
       finalReplicationQueueDepth: finalQueueDepth,

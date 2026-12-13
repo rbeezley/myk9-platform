@@ -430,6 +430,63 @@ describe('distributed load aggregation', () => {
     );
   });
 
+  it('sums reader cadence mixes across shards and names them in the evidence (MYK9-3027)', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      artifact.observation.virtualUserCadenceMix = {
+        configuredSubscribedPercent: 80,
+        subscribedReaders: 12,
+        sixtySecondReaders: 3,
+      };
+      return artifact;
+    });
+    const { observation } = aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined);
+    expect(observation.virtualUserCadenceMix).toEqual({
+      configuredSubscribedPercent: 80,
+      subscribedReaders: 12 * DISTRIBUTED_G9_SHARD_COUNT,
+      sixtySecondReaders: 3 * DISTRIBUTED_G9_SHARD_COUNT,
+    });
+    const evidence = buildLoadEvidence({
+      target,
+      scenario: G9_NORMAL_SCENARIO,
+      observation,
+      evaluation: evaluateLoadResult(G9_NORMAL_SCENARIO, observation),
+    });
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain('80% connected (3 to 5 min)');
+  });
+
+  it('refuses an aggregate where some shards did not record a cadence mix (MYK9-3027)', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      if (index > 0) {
+        artifact.observation.virtualUserCadenceMix = {
+          configuredSubscribedPercent: 80,
+          subscribedReaders: 1,
+          sixtySecondReaders: 1,
+        };
+      }
+      return artifact;
+    });
+    expect(() => aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined)).toThrow(
+      /did not record a reader cadence mix/
+    );
+  });
+
+  it('refuses shards that ran different reader cadence mixes (MYK9-3027)', () => {
+    const artifacts = Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => {
+      const artifact = shardArtifact(index);
+      artifact.observation.virtualUserCadenceMix = {
+        configuredSubscribedPercent: index === 0 ? 0 : 80,
+        subscribedReaders: 1,
+        sixtySecondReaders: 1,
+      };
+      return artifact;
+    });
+    expect(() => aggregateLoadShardArtifacts(artifacts, G9_NORMAL_SCENARIO, undefined)).toThrow(
+      /different reader cadence mixes/
+    );
+  });
+
   it('reads a shard that predates the skipped-poll count as zero skipped', () => {
     const { observation } = aggregateLoadShardArtifacts(
       Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => shardArtifact(index)),

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { LoadEvaluation, LoadObservation } from './loadEvaluation';
+import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import {
   scenarioRingsideSessionCount,
   scenarioSessionCount,
@@ -165,6 +166,7 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression
+- Virtual-reader cadence mix (never compare runs across different mixes): ${describeCadenceMix(evidence.observation.virtualUserCadenceMix)}
 - Virtual-reader polls skipped (previous pass still running): ${evidence.observation.virtualUserSkippedPasses ?? 0}
 - Error rate / throughput / availability: ${evidence.observation.errorRate} / ${evidence.observation.throughputRps} rps / ${evidence.observation.availabilityPercent}%
 - SQLSTATE 40001: ${evidence.observation.serializationFailures} / ${evidence.observation.scoringWriteAttempts} (${evidence.evaluation.derived.serializationFailureRate})

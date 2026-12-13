@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { BrowserLoadResult } from './loadBrowserRunner';
 import type { LoadEvidenceTarget } from './loadEvidence';
 import type { LoadObservation, WorkflowFailureDetail } from './loadEvaluation';
+import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import { mergeApiErrorCounts } from './loadErrorCodes';
 import { percentile, type LoadMetricSamples } from './loadMetrics';
 import type { LoadScenario } from './loadScenario';
@@ -156,6 +157,7 @@ export function aggregateLoadShardArtifacts(
     observations,
     observation => observation.virtualUserSkippedPasses ?? 0
   );
+  const virtualUserCadenceMix = mergeCadenceMix(observations);
   const browserRequestCount = sum(
     observations,
     observation =>
@@ -237,6 +239,7 @@ export function aggregateLoadShardArtifacts(
       requestCount,
       virtualUserRequestCount,
       virtualUserSkippedPasses,
+      ...(virtualUserCadenceMix ? { virtualUserCadenceMix } : {}),
       browserRequestCount,
       failedRequestCount,
       apiErrorCounts: mergeApiErrorCounts(
@@ -362,6 +365,36 @@ function validateArtifacts(artifacts: readonly LoadShardArtifact[], scenario: Lo
   ) {
     throw new Error('Load shard assignments were missing, duplicated, or out of range.');
   }
+}
+
+/**
+ * Sums the readers per cadence across shards. Shards that disagree on the
+ * configured share were not started from one configuration, so their combined
+ * load is neither mix: refuse rather than label it as one.
+ */
+function mergeCadenceMix(
+  observations: readonly LoadObservation[]
+): VirtualUserCadenceMix | undefined {
+  const mixes = observations.flatMap(observation =>
+    observation.virtualUserCadenceMix ? [observation.virtualUserCadenceMix] : []
+  );
+  if (mixes.length === 0) return undefined;
+  if (mixes.length !== observations.length) {
+    throw new Error(
+      `${observations.length - mixes.length} of ${observations.length} load shards did not record a reader cadence mix; the aggregate cannot name one.`
+    );
+  }
+  const percents = new Set(mixes.map(mix => mix.configuredSubscribedPercent));
+  if (percents.size > 1) {
+    throw new Error(
+      `Load shards ran different reader cadence mixes (${[...percents].join('%, ')}%); they cannot be aggregated.`
+    );
+  }
+  return {
+    configuredSubscribedPercent: mixes[0].configuredSubscribedPercent,
+    subscribedReaders: sum(mixes, mix => mix.subscribedReaders),
+    sixtySecondReaders: sum(mixes, mix => mix.sixtySecondReaders),
+  };
 }
 
 function sum<T>(values: readonly T[], select: (value: T) => number): number {

@@ -14,6 +14,8 @@ import { useBrowseDogsData } from '@/hooks/useBrowseDogsData';
 import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { DogsCompactList, DogsGridView, DogsTableView } from '@/components/dogs/browse';
 import { DogsBulkActionsBar } from '@/components/dogs/browse/DogsBulkActionsBar';
+import { DogsListHeading } from '@/components/dogs/browse/DogsListHeading';
+import { useOpenFirstDog } from '@/components/dogs/browse/useOpenFirstDog';
 import {
   activeDogViewId,
   buildDogViews,
@@ -210,6 +212,23 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
   const searchPlaceholder = 'Search dogs';
   const pageTitle = ownDogsOnly ? 'My Dogs' : 'Dogs';
 
+  const filterQuery = filtersQueryString(filters, DEFAULT_DOG_FILTERS);
+  // An empty roster's own empty state carries Add Dog, so the heading adds it only over a list.
+  const listHeading = (asH1: boolean) => (
+    <DogsListHeading
+      title={pageTitle}
+      asH1={asH1}
+      onAddDog={canCreateDogs && dogs.length > 0 ? openCreateDogPanel : undefined}
+    />
+  );
+  useOpenFirstDog({
+    enabled: splitOpen,
+    hold: showCreateDogPanel,
+    selectedId,
+    firstDogId: filteredDogs[0]?.id,
+    filterQuery,
+  });
+
   const openCreateDogPanel = useCallback(() => {
     const params = new URLSearchParams(searchParams);
     params.set('add', 'true');
@@ -317,7 +336,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
           dogs={filteredDogs}
           selectedId={selectedId}
           showOwner={!ownDogsOnly}
-          filterQuery={filtersQueryString(filters, DEFAULT_DOG_FILTERS)}
+          filterQuery={filterQuery}
         />
       );
     }
@@ -381,7 +400,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
         <>
           {/* The title and trail live in the detail column. Only with no detail beside it (an
               empty roster, select mode, a phone) does the list carry the page's one h1. */}
-          {!splitOpen && <h1 className="sr-only">{pageTitle}</h1>}
+          {!splitOpen && listHeading(true)}
 
           {hasError && !emptyListStatus && (
             <div
@@ -403,44 +422,47 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
             detail={splitOpen ? detail : null}
             listHeader={
               emptyListStatus ? undefined : (
-                <ListToolbarLayout
-                  compact={splitOpen}
-                  selectAction={selectAction}
-                  viewTabs={
-                    <ListViewTabs
-                      label="Dog views"
-                      views={dogViews}
-                      activeId={activeViewId}
-                      compact={splitOpen}
-                      onSelect={handleSelectView}
-                    />
-                  }
-                  filterBar={
-                    <ListFilterBar
-                      searchValue={filters.search}
-                      onSearchChange={handleSearchChange}
-                      searchPlaceholder={searchPlaceholder}
-                      fields={[]}
-                      compact={splitOpen}
-                      {...(splitOpen ? { className: 'min-w-0 flex-1' } : {})}
-                    />
-                  }
-                  resultLine={
-                    <ListResultLine
-                      shown={filteredDogs.length}
-                      total={dogs.length}
-                      noun={DOG_NOUN}
-                      filtered={hasActiveFilters}
-                      onShowAll={handleClearAllFilters}
-                      showAllInEmptyState={identityResolved && filteredDogs.length === 0}
-                      quietWhenUnfiltered={splitOpen}
-                    >
-                      {!isExhibitorOnly && !splitCapable && (
-                        <ListViewToggle active={viewMode} onChange={setViewMode} />
-                      )}
-                    </ListResultLine>
-                  }
-                />
+                <div className="space-y-3">
+                  {splitOpen && listHeading(false)}
+                  <ListToolbarLayout
+                    compact={splitOpen}
+                    selectAction={selectAction}
+                    viewTabs={
+                      <ListViewTabs
+                        label="Dog views"
+                        views={dogViews}
+                        activeId={activeViewId}
+                        compact={splitOpen}
+                        onSelect={handleSelectView}
+                      />
+                    }
+                    filterBar={
+                      <ListFilterBar
+                        searchValue={filters.search}
+                        onSearchChange={handleSearchChange}
+                        searchPlaceholder={searchPlaceholder}
+                        fields={[]}
+                        compact={splitOpen}
+                        {...(splitOpen ? { className: 'min-w-0 flex-1' } : {})}
+                      />
+                    }
+                    resultLine={
+                      <ListResultLine
+                        shown={filteredDogs.length}
+                        total={dogs.length}
+                        noun={DOG_NOUN}
+                        filtered={hasActiveFilters}
+                        onShowAll={handleClearAllFilters}
+                        showAllInEmptyState={identityResolved && filteredDogs.length === 0}
+                        quietWhenUnfiltered={splitOpen}
+                      >
+                        {!isExhibitorOnly && !splitCapable && (
+                          <ListViewToggle active={viewMode} onChange={setViewMode} />
+                        )}
+                      </ListResultLine>
+                    }
+                  />
+                </div>
               )
             }
             list={emptyListStatus ?? renderContent()}

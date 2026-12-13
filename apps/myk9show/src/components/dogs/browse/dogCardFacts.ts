@@ -1,4 +1,4 @@
-import { formatDogAge, getDogBreedLabel } from '@/types/dog-types';
+import { BREED_NOT_SET, formatDogAge, getDogBreedLabel } from '@/types/dog-types';
 
 /**
  * Which facts a dog card spends its two lines of text on.
@@ -63,4 +63,35 @@ export function getDogCardFacts(
     facts.push({ kind: 'owner', text: OWNER_UNAVAILABLE_OFFLINE_LABEL });
 
   return facts;
+}
+
+export interface DogIdentityLineOptions extends DogCardFactOptions {
+  /** Replaces the breed text (the card says "Breed varies by registry"). */
+  breedText?: string | undefined;
+  /** The compact list leaves the age off. */
+  includeAge?: boolean;
+}
+
+/**
+ * The one muted line under a dog's name: breed, sex, age, owner, as plain text. Sex is a fact, not
+ * a status, so it gets no colored badge. A dog with no breed on record shows no breed at all, never
+ * the "Breed not set" label: from a list there is nothing to do about it, and the dog's own page
+ * carries the prompt.
+ */
+export function getDogIdentityLine(
+  dog: DogCardFactSource & { sex?: string | null | undefined },
+  { breedText, includeAge = true, ...options }: DogIdentityLineOptions
+): string {
+  const parts: string[] = [];
+  for (const fact of getDogCardFacts(dog, options)) {
+    if (fact.kind === 'age' && !includeAge) continue;
+    if (fact.kind === 'breed') {
+      const text = breedText ?? fact.text;
+      if (text !== BREED_NOT_SET) parts.push(text);
+      if (dog.sex) parts.push(dog.sex.charAt(0).toUpperCase() + dog.sex.slice(1));
+      continue;
+    }
+    parts.push(fact.text);
+  }
+  return parts.join(' · ');
 }

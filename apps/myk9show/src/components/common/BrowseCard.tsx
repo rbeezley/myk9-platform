@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Eye } from 'lucide-react';
+import { ChevronRight, Eye } from 'lucide-react';
 
 interface BrowseCardProps {
   href: string;
@@ -15,10 +15,23 @@ interface BrowseCardProps {
   badges?: React.ReactNode;
   avatar: React.ReactNode;
   name: string;
+  /** A right-hand chevron that says the card opens a record. Decorative: the name is the link. */
+  chevron?: boolean;
+  /** Full card width under the picture and facts, for content that needs the room (a table). */
+  footer?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export function BrowseCard({ href, actionLabel, badges, avatar, name, children }: BrowseCardProps) {
+export function BrowseCard({
+  href,
+  actionLabel,
+  badges,
+  avatar,
+  name,
+  chevron = false,
+  footer,
+  children,
+}: BrowseCardProps) {
   const navigate = useNavigate();
 
   return (
@@ -65,7 +78,14 @@ export function BrowseCard({ href, actionLabel, badges, avatar, name, children }
             </Button>
           </div>
         )}
+        {chevron && (
+          <ChevronRight
+            className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+            aria-hidden="true"
+          />
+        )}
       </div>
+      {footer && <div className="px-4 pb-3">{footer}</div>}
     </div>
   );
 }
@@ -75,24 +95,39 @@ interface BrowseCardAvatarProps {
   fallback: string;
   alt: string;
   shape?: 'circle' | 'square';
+  /** 40, 48 (default) or 56 px. */
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export function BrowseCardAvatar({ src, fallback, alt, shape = 'circle' }: BrowseCardAvatarProps) {
+const AVATAR_SIZE = { sm: 'h-10 w-10', md: 'h-12 w-12', lg: 'h-14 w-14' } as const;
+
+export function BrowseCardAvatar({
+  src,
+  fallback,
+  alt,
+  shape = 'circle',
+  size = 'md',
+}: BrowseCardAvatarProps) {
   const rounded = shape === 'circle' ? 'rounded-full' : 'rounded-lg';
+  const box = AVATAR_SIZE[size];
+  const initial = size === 'lg' ? 'text-lg' : 'text-sm';
 
   if (src) {
     return (
       <img
         src={src}
         alt={alt}
-        className={`h-12 w-12 shrink-0 object-cover ring-2 ring-border ${rounded}`}
+        loading="lazy"
+        decoding="async"
+        className={`${box} shrink-0 object-cover ring-2 ring-border ${rounded}`}
       />
     );
   }
 
   return (
     <div
-      className={`flex h-12 w-12 shrink-0 items-center justify-center bg-primary/10 text-sm font-semibold text-primary ring-2 ring-border ${rounded}`}
+      aria-hidden={alt === '' ? true : undefined}
+      className={`flex ${box} shrink-0 items-center justify-center bg-primary/10 ${initial} font-semibold text-primary ring-2 ring-border ${rounded}`}
     >
       {fallback}
     </div>

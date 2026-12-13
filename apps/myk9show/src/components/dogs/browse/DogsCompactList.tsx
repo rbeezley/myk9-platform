@@ -1,7 +1,10 @@
 import React from 'react';
 import { CompactRecordList } from '@/components/layout/CompactRecordList';
 import type { Dog } from '@/types/dog-types';
-import { getDogCardFacts } from './dogCardFacts';
+import { getDogDisplayName } from '@/types/dog-types';
+import { BrowseCardAvatar } from '@/components/common/BrowseCard';
+import { DogStatusBadge, hasStatusBadge } from '@/components/dogs/common/DogStatusBadge';
+import { getDogIdentityLine } from './dogCardFacts';
 
 interface DogsCompactListProps {
   dogs: Dog[];
@@ -29,12 +32,21 @@ export const DogsCompactList: React.FC<DogsCompactListProps> = ({
     getId={dog => dog.id}
     getHref={dog => `/dogs/${dog.id}${filterQuery}`}
     getName={displayName}
+    identityRows
     renderRow={dog => ({
       title: displayName(dog),
-      subtitle: getDogCardFacts(dog, { showOwner })
-        .filter(fact => fact.kind !== 'age')
-        .map(fact => fact.text)
-        .join(' · '),
+      subtitle: getDogIdentityLine(dog, { showOwner, includeAge: false }),
+      leading: (
+        <BrowseCardAvatar
+          src={dog.imageUrl}
+          fallback={(getDogDisplayName(dog) || '?').charAt(0).toUpperCase()}
+          alt=""
+          size="sm"
+        />
+      ),
+      titleAdornment: hasStatusBadge(dog.status) ? (
+        <DogStatusBadge status={dog.status} />
+      ) : undefined,
     })}
   />
 );

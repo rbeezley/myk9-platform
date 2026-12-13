@@ -176,9 +176,9 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
   it('keeps the title and trail out of the list column (they live in the detail column)', () => {
     renderPage();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
-    // No detail beside the list here, so the list carries the page's one h1, screen-reader only.
-    expect(screen.getByRole('heading', { level: 1, name: 'Dogs' })).toHaveClass('sr-only');
-    expect(screen.queryByRole('button', { name: 'Add Dog' })).not.toBeInTheDocument();
+    // No detail beside the list here, so the list carries the page's one visible h1, with Add Dog.
+    expect(screen.getByRole('heading', { level: 1, name: 'Dogs' })).not.toHaveClass('sr-only');
+    expect(screen.getByRole('button', { name: 'Add Dog' })).toBeInTheDocument();
   });
 
   it('renders ErrorState when hook returns error', () => {
@@ -615,8 +615,8 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
       renderPage();
 
       expect(screen.getByRole('link', { name: /max/i })).toBeInTheDocument();
-      expect(screen.queryByText('Jane Doe')).not.toBeInTheDocument();
-      expect(screen.getByText('Golden Retriever')).toBeInTheDocument();
+      expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Golden Retriever/)).toBeInTheDocument();
     });
 
     it('keeps the owner on the card for a secretary, who sees every dog', () => {
@@ -624,7 +624,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
 
       renderPage();
 
-      expect(screen.getByText('Jane Doe')).toBeInTheDocument();
+      expect(screen.getByText(/Jane Doe/)).toBeInTheDocument();
     });
 
     // `USER_ROLE_HIERARCHY` ranks JUDGE, CLUB_ADMIN, CHAIRMAN and STEWARD ABOVE
@@ -643,7 +643,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
       renderPage();
 
       expect(screen.getByRole('link', { name: /max/i })).toBeInTheDocument();
-      expect(screen.queryByText('Jane Doe')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
     });
 
     // The complement: holding an elevated role alongside a lower-ranked one
@@ -654,7 +654,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
 
       renderPage();
 
-      expect(screen.getByText('Jane Doe')).toBeInTheDocument();
+      expect(screen.getByText(/Jane Doe/)).toBeInTheDocument();
     });
 
     // NOTHING here sets `view-pref-dogs`. That matters: every other test in
@@ -702,7 +702,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
 
       renderPage();
 
-      expect(screen.getByText('Jane Doe')).toBeInTheDocument();
+      expect(screen.getByText(/Jane Doe/)).toBeInTheDocument();
     });
   });
 

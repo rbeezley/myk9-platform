@@ -38,6 +38,26 @@ describe('DogsCompactList', () => {
     expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
   });
 
+  it('shows sex as plain text, a badge only for a retired dog, and no "not set" breed', () => {
+    const list: Dog[] = [
+      { ...dogs[0]!, status: 'active' },
+      {
+        id: 'd3',
+        name: 'Rex',
+        breed: 'Beagle',
+        sex: 'male',
+        ownerId: 'o1',
+        ownerName: 'Jane Doe',
+        status: 'retired',
+      },
+    ];
+    render(<DogsCompactList dogs={list} selectedId={undefined} showOwner={false} />);
+    expect(screen.queryByText('Active')).not.toBeInTheDocument();
+    expect(screen.getByText('Retired')).toBeInTheDocument();
+    expect(screen.getAllByText('Male')).toHaveLength(2);
+    expect(screen.queryByText(/not set/i)).not.toBeInTheDocument();
+  });
+
   it('marks the open dog and announces it', () => {
     render(<DogsCompactList dogs={dogs} selectedId="d2" />);
     expect(screen.getByRole('link', { name: /Maple/ })).toHaveAttribute('aria-current', 'page');

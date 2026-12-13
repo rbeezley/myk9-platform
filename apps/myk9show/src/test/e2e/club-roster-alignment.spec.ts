@@ -14,6 +14,23 @@ function installRuntimeGuards(page: Page): string[] {
   return errors;
 }
 
+async function readRosterNames(page: Page): Promise<string[]> {
+  await expect(page.locator('tbody tr').first()).toBeVisible({ timeout: 30_000 });
+  return (
+    await page.locator('tbody tr').evaluateAll(rows =>
+      rows
+        .filter(row => row.querySelector('td:nth-child(4)')?.textContent?.trim() === 'Active')
+        .map(row =>
+          row
+            .querySelector('td:first-child')
+            ?.textContent?.replace(/Show secretary/g, '')
+            .trim()
+        )
+        .filter((name): name is string => Boolean(name))
+    )
+  ).sort();
+}
+
 async function readProfileRoster(page: Page): Promise<{ count: number; names: string[] }> {
   await page.goto(`/clubs/${SEEDED_CLUB_ID}?tab=members`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: SEEDED_CLUB_NAME, level: 1 })).toBeVisible({
@@ -22,9 +39,12 @@ async function readProfileRoster(page: Page): Promise<{ count: number; names: st
   await expect(page.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true');
 
   // MYK9-3003: the count rides the Members tab; the statistic cards are gone.
-  const cardText = await page.getByRole('tab', { name: /^Members/ }).innerText();
+  const membersTab = page.getByRole('tab', { name: /^Members/ });
+  // The count appears once the roster has been read, a moment after the tab itself.
+  await expect(membersTab).toHaveText(/\d/, { timeout: 30_000 });
+  const cardText = await membersTab.innerText();
   const count = Number(cardText.match(/\b\d+\b/)?.[0]);
-  const names = (await page.locator('h4').allTextContents()).map(name => name.trim()).sort();
+  const names = await readRosterNames(page);
 
   expect(Number.isNaN(count), `profile count was not numeric: ${cardText}`).toBe(false);
   return { count, names };

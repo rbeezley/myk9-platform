@@ -68,7 +68,8 @@ test.describe('offline cold boot: dogs', () => {
       timeout: 45_000,
     });
     await expect(page.getByText('No dogs yet')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add Dog' })).toHaveCount(0);
+    // No false empty state: its "add your first dog" prompt is absent beside a populated list.
+    await expect(page.getByText(/Add your first dog/)).toHaveCount(0);
     // The URL's dog opened, not the "My Dogs" placeholder.
     await expect(page.getByRole('region', { name: 'Dog details' })).not.toContainText('My Dogs');
 

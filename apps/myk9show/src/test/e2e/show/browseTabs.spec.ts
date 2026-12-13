@@ -58,7 +58,8 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     await expectNoSidewaysScroll(page);
 
     await tab(page, 'Dogs').click();
-    await expect(page).toHaveURL(/\/dogs$/);
+    // Wide, the Dogs list opens its first dog, so the URL may carry a dog id.
+    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
     await expectSelected(page, 'Dogs');
 
     // Arrow keys move along the tabs; the URL follows and focus stays on the tab.
@@ -69,7 +70,7 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     await expect(tab(page, 'People')).toBeFocused();
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/dogs$/);
+    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
     await expectSelected(page, 'Dogs');
 
     // Clubs is a list with a detail pane: a club opens beside the list.
@@ -137,16 +138,25 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     ['/people', 'Person'],
     ['/clubs', 'Club'],
   ] as const) {
-    test(`at 1440 ${path} has no page-level Add ${noun} button; it is in the Actions menu (read-only)`, async ({
+    test(`at 1440 ${path}: list and detail chrome, and Add ${noun} in the Actions menu (read-only)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await signInAsSecretary(page, path);
       await expect(page.getByRole('region', { name: /list$/ })).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole('button', { name: `Add ${noun}`, exact: true })).toHaveCount(0);
+      // Dogs opens with its own Add Dog beside the title (MYK9-2991); People and Clubs keep the
+      // action in the menu only.
+      await expect(page.getByRole('button', { name: `Add ${noun}`, exact: true })).toHaveCount(
+        noun === 'Dog' ? 1 : 0
+      );
       const details = page.getByRole('region', { name: `${noun} details` });
       await expect(details.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
-      await expect(page.locator('h1')).toHaveClass('sr-only');
+      if (noun === 'Dog') {
+        // A populated Dogs list opens its first dog, so the detail pane shows that dog's page.
+        await expect(page).toHaveURL(/\/dogs\/[\w-]+/);
+      } else {
+        await expect(page.locator('h1')).toHaveClass('sr-only');
+      }
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       // The list starts directly under the Browse tabs: search top within 40px of the tablist bottom.
       const tabsBottom =
@@ -158,17 +168,20 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
         .boundingBox())!.y;
       expect(searchTop - tabsBottom).toBeGreaterThanOrEqual(0);
       expect(searchTop - tabsBottom).toBeLessThanOrEqual(40);
-      // No visible h1 on the empty list page (the one h1 is screen-reader only).
-      expect(
-        await page
-          .locator('h1')
-          .evaluateAll(
-            nodes =>
-              nodes.filter(
-                n => n.getBoundingClientRect().width > 1 && getComputedStyle(n).clip === 'auto'
-              ).length
-          )
-      ).toBe(0);
+      // No visible h1 on the empty list page (the one h1 is screen-reader only). Dogs has no such
+      // page: it opens a dog.
+      if (noun !== 'Dog') {
+        expect(
+          await page
+            .locator('h1')
+            .evaluateAll(
+              nodes =>
+                nodes.filter(
+                  n => n.getBoundingClientRect().width > 1 && getComputedStyle(n).clip === 'auto'
+                ).length
+            )
+        ).toBe(0);
+      }
       // Positive control for the negative menu pin below: Select is a list tool, on the search row.
       if (noun !== 'Club') {
         const select = page
@@ -203,7 +216,7 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
   }
 
   for (const path of ['/dogs', '/people', '/clubs'] as const) {
-    test(`at 375 ${path}: the list has no trail and one sr-only h1; an open record has one trail and one h1 (read-only)`, async ({
+    test(`at 375 ${path}: the list has no trail and one h1 (sr-only, visible on Dogs); an open record has one trail and one h1 (read-only)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 375, height: 812 });
@@ -219,7 +232,12 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
       await expect(firstRow).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(0);
       await expect(page.locator('h1')).toHaveCount(1);
-      await expect(page.locator('h1')).toHaveClass('sr-only');
+      if (path === '/dogs') {
+        // The phone's Dogs list carries a visible title beside Add Dog (MYK9-2991).
+        await expect(page.locator('h1')).toBeVisible();
+      } else {
+        await expect(page.locator('h1')).toHaveClass('sr-only');
+      }
       await firstRow.click();
       await expect(page).toHaveURL(new RegExp(`${path}/[\\w-]+`));
       await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveCount(1, {

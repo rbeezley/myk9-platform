@@ -66,7 +66,7 @@ test.describe('Phase 2: Database Record Validation', () => {
     await page.screenshot({ path: 'test-results/dogs-page-authenticated.png' });
 
     // Basic success criteria: authenticated navigation works
-    await expect(page).toHaveURL('/dogs');
+    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
   });
 
   test('should create database records when user interacts with shows page', async ({ page }) => {

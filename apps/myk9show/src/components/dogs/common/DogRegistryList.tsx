@@ -33,13 +33,13 @@ const CopyNumberButton: React.FC<{ org: string; number: string }> = ({ org, numb
 
   const Icon = copied ? Check : Copy;
   return (
-    // `relative z-10` keeps the button above the card's stretched link. The 44px target is
-    // pulled back into the row with negative margins so a registry row stays compact.
+    // `relative z-10` keeps the button above the card's stretched link. Each row is itself 44px
+    // tall (below), so neighbouring targets never overlap.
     <button
       type="button"
       onClick={copy}
       aria-label={`Copy ${org} registration number`}
-      className="relative z-10 -my-2.5 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative z-10 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon className={`h-4 w-4 ${copied ? 'text-success' : ''}`} aria-hidden="true" />
       <span role="status" className="sr-only">
@@ -57,7 +57,7 @@ export const DogRegistryList: React.FC<DogRegistryListProps> = ({ registry }) =>
       {registry.rows.map((row, i) => (
         <div
           key={`${row.org}-${row.number ?? i}`}
-          className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-2 py-1.5"
+          className="grid grid-cols-[4rem_minmax(0,1fr)] min-h-11 items-center gap-x-2"
         >
           <dt className="text-sm font-semibold uppercase text-muted-foreground">{row.org}</dt>
           <dd className="m-0 flex min-w-0 items-center justify-end gap-1">

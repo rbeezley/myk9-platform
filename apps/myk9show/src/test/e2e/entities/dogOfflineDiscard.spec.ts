@@ -3,6 +3,7 @@ import { signInAsExhibitor } from '../helpers/testUsers';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { chooseAction } from '../helpers/actionsMenu';
 import { exhibitorNav } from '../helpers/exhibitorNav';
+import { expectDogsTitle } from '../helpers/dogsListTitle';
 
 /**
  * Suite category: feature-audit.
@@ -66,9 +67,7 @@ test.describe('Dog offline Discard (MYK9-1124)', () => {
     });
 
     await signInAsExhibitor(page, '/dogs');
-    await expect(page.getByRole('heading', { name: 'My Dogs', level: 1 })).toBeVisible({
-      timeout: 30_000,
-    });
+    await expectDogsTitle(page, 'My Dogs', { timeout: 30_000 });
 
     const firstDogLink = page.locator('a[href^="/dogs/"]').first();
     await expect(firstDogLink).toBeVisible({ timeout: 30_000 });
@@ -142,7 +141,7 @@ async function goToList(page: Page) {
   // My Dogs is its own nav item for an exhibitor (MYK9-1287), in the rail or the phone drawer;
   // a client-side hop.
   await (await exhibitorNav(page)).getByRole('link', { name: 'My Dogs', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'My Dogs', level: 1 })).toBeVisible();
+  await expectDogsTitle(page, 'My Dogs');
 }
 
 async function goToMyEntries(page: Page) {

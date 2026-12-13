@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signInAsSecretary, signInAsExhibitor } from '../helpers/testUsers';
 import { chooseAction, openActionsMenu as openHeaderActionsMenu } from '../helpers/actionsMenu';
 import { addFirstRegistration, isDogCreateResponse } from '../helpers/addDogRegistration';
+import { expectDogsTitle } from '../helpers/dogsListTitle';
 
 /**
  * UI-driven e2e tests for the Dogs section — secretary role.
@@ -58,12 +59,12 @@ async function clickVisibleOption(page: Page, trigger: Locator, optionText: RegE
 
 async function gotoDogsBrowse(page: Page) {
   await page.goto('/dogs', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: 'Dogs', level: 1 })).toBeVisible();
+  await expectDogsTitle(page, 'Dogs');
 }
 
 async function gotoMyDogsBrowse(page: Page) {
   await page.goto('/dogs', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: 'My Dogs', level: 1 })).toBeVisible();
+  await expectDogsTitle(page, 'My Dogs');
 }
 
 /**
@@ -176,8 +177,8 @@ test.describe('Dogs UI — Browse (secretary)', () => {
   test('browse page loads with dog cards and filter toolbar', async ({ page }) => {
     await gotoDogsBrowse(page);
 
-    // Add Dog lives in the header Actions menu, not on the page (MYK9-1267).
-    await expect(page.getByRole('button', { name: 'Add Dog', exact: true })).toHaveCount(0);
+    // Add Dog sits beside the list title (MYK9-2991) and stays in the header Actions menu.
+    await expect(page.getByRole('button', { name: 'Add Dog', exact: true })).toBeVisible();
     await expect(
       (await openHeaderActionsMenu(page)).getByRole('option', { name: /^Add dog/ })
     ).toBeVisible();
@@ -372,7 +373,8 @@ test.describe('Dogs UI — Exhibitor own-dog CRUD', () => {
     await confirm.click();
     await deleteResponsePromise;
 
-    await page.waitForURL(/\/dogs(\?|$|#)/, { timeout: 10000 });
+    // The list opens its first dog once the deleted one is gone, so wait on the dialog, not a URL.
+    await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: 10000 });
     await page.getByPlaceholder('Search dogs').fill(EXHIBITOR_DOG_NAME);
     await expect(page.getByRole('link', { name: new RegExp(EXHIBITOR_DOG_NAME) })).toHaveCount(0);
   });
@@ -556,7 +558,7 @@ test.describe('Dogs UI — Delete (secretary)', () => {
     await confirm.click();
     await deleteResponsePromise;
 
-    await page.waitForURL(/\/dogs(\?|$|#)/, { timeout: 10000 });
+    await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: 10000 });
 
     // Dog B should no longer appear in the list
     await expect(async () => {

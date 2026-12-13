@@ -117,6 +117,8 @@ export function BrowseCardAvatar({
       <img
         src={src}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         className={`${box} shrink-0 object-cover ring-2 ring-border ${rounded}`}
       />
     );

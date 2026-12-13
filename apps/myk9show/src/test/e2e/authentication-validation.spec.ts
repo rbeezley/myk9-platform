@@ -93,7 +93,7 @@ test.describe('Phase 2: Authentication Validation', () => {
 
     // Navigate to a common page accessible to judges
     await page.goto('/dogs');
-    await expect(page).toHaveURL('/dogs');
+    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
 
     // Verify judge can access basic functionality
     await expect(page.locator('h1, h2, [role="heading"]').first()).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('Phase 2: Authentication Validation', () => {
 
     // Navigate to dogs page (exhibitors manage their dogs)
     await page.goto('/dogs');
-    await expect(page).toHaveURL('/dogs');
+    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
 
     // Verify exhibitor can access dog management
     await expect(page.locator('h1, h2, [role="heading"]').first()).toBeVisible();

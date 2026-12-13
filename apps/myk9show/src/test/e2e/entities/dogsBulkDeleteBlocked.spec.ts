@@ -19,6 +19,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsAdmin } from '../helpers/testUsers';
+import { expectDogsTitle } from '../helpers/dogsListTitle';
 
 /** Dogs verified to carry paid entries, so the delete is always refused. */
 const BLOCKED_DOGS = ['Ranger', 'Scout'] as const;
@@ -30,7 +31,7 @@ const BLOCKED_DOGS_SEARCH = 'Shepherd';
 
 async function gotoDogsTable(page: Page) {
   await page.goto('/dogs', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { name: 'Dogs', level: 1 })).toBeVisible();
+  await expectDogsTitle(page, 'Dogs');
   await page.getByRole('button', { name: 'Select dogs', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: /Name/i })).toBeVisible();
 }

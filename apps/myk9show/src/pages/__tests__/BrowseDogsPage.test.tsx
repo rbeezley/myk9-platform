@@ -643,7 +643,7 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
       renderPage();
 
       expect(screen.getByRole('link', { name: /max/i })).toBeInTheDocument();
-      expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Jane Doe')).not.toBeInTheDocument();
     });
 
     // The complement: holding an elevated role alongside a lower-ranked one
@@ -675,14 +675,14 @@ describe('BrowseDogsPage (shared primitives migration)', () => {
 
         expect(screen.getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
         expect(screen.queryByRole('columnheader', { name: 'Owner' })).not.toBeInTheDocument();
-        expect(screen.queryByText(/Jane Doe/)).not.toBeInTheDocument();
+        expect(screen.queryByText('Jane Doe')).not.toBeInTheDocument();
       });
 
       it('keeps the Owner column for a secretary on the default view', () => {
         renderPage();
 
         expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument();
-        expect(screen.getByText(/Jane Doe/)).toBeInTheDocument();
+        expect(screen.getByText('Jane Doe')).toBeInTheDocument();
       });
 
       it('keeps the Owner column for a site admin on the default view', () => {

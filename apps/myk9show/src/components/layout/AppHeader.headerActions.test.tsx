@@ -310,6 +310,22 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
   });
 
+  it('gives tablet widths a short hint and keeps the key hint for lg and up (MYK9-2995)', () => {
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const trigger = screen.getByTestId('header-actions-trigger');
+    // Both hints are in the DOM; CSS shows one per width, so the bar keeps its room beside the
+    // bell, guide link and Help on a 768px tablet.
+    expect(within(trigger).getByText('Search or pick a task')).toHaveClass(
+      'md:inline',
+      'lg:hidden'
+    );
+    expect(within(trigger).getByText('search dogs, people, or pick a task')).toHaveClass(
+      'lg:inline'
+    );
+    expect(within(trigger).getByText(/^(Ctrl K|⌘K)$/)).toHaveClass('hidden', 'lg:inline-flex');
+  });
+
   it("opens it from the trigger on the page's actions, with the cursor in the search field", async () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });

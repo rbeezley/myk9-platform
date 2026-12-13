@@ -17,8 +17,7 @@
 --   * public.sample_app_presence(): run by pg_cron every 5 minutes; also drops presence rows older than a day.
 --   * public.get_presence_summary(p_days): site admins only. Returns "active now", the daily peak
 --     (America/Chicago days) and, per show, the peak online at once next to the number of different people
---     entered (distinct handlers, not dog entries; only submitted, paid, confirmed or in-progress entries count,
---     not drafts, declined, moved, withdrawn, scratched, absent or waitlisted ones, by status or by result), for the 12 shows with the most
+--     entered (distinct handlers, not dog entries; a live entry that is not a draft, declined, moved, withdrawn, scratched, waitlisted or an expired promotion counts; absent and pulled dogs still do), for the 12 shows with the most
 --     recent activity (deleted shows left out), so the
 --     page does no arithmetic over raw samples.
 --
@@ -197,11 +196,12 @@ begin
                   where e.show_id = sh.id
                     and e.deleted_at is null
                     and e.handler_id is not null
-                    and e.entry_status in ('submitted', 'paid', 'confirmed', 'checked-in', 'at-gate',
-                                           'in-ring', 'competing', 'completed', 'move-up-requested')
-                    -- A result can end an entry without changing its status (ringside marks a dog absent
-                    -- through result_status only).
-                    and lower(btrim(coalesce(e.result_status, ''))) not in ('absent', 'excused', 'withdrawn', 'scratched')) as entered_people
+                    -- Deliberately simple (owner decision 2026-12-13): a live entry that is not a draft, declined,
+                    -- moved, withdrawn, scratched, waitlisted or an expired promotion. Dogs marked absent or pulled
+                    -- at the gate still count, so the figure can run a little high; it is for capacity planning.
+                    and coalesce(e.entry_status, '') not in ('', 'no-status', 'draft', 'not_accepted', 'moved',
+                                                             'withdrawn', 'scratched', 'waitlisted',
+                                                             'promotion-expired')) as entered_people
           from public.shows sh
           cross join lateral (
             select s2.active_users as peak_users, s2.sampled_at as peak_at,

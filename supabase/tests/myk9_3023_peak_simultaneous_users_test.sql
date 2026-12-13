@@ -57,7 +57,7 @@ begin
          (dogs[4], klass, live_show, trial, h3, 'not_accepted', '3023-4', false, false, null),
          (dogs[5], klass, live_show, trial, h4, 'confirmed', '3023-5', false, false, now()),
          (dogs[6], klass, live_show, trial, h5, 'confirmed', '3023-6', false, false, null);
-  -- h5's only entry is confirmed but the dog was marked absent through the result.
+  -- h5's only entry is confirmed but the dog was marked absent through the result: by owner decision it still counts.
   update public.entries set result_status = 'absent' where dog_id = dogs[6];
 
   -- Heartbeat: anon does nothing; a user writes only their own row; repeats stay one row.
@@ -161,10 +161,10 @@ begin
       where x ->> 'show_id' = live_show::text) is distinct from 9 then
     raise exception 'FAIL: live show peak should be its highest sample (9)';
   end if;
-  -- Entered people: h1 (two confirmed entries, one person), h2 draft, h3 not_accepted, h4 soft-deleted.
+  -- Entered people: h1 (two entries, one person) and h5 (absent result still counts); h2 draft, h3 not_accepted, h4 soft-deleted do not.
   if (select (x ->> 'entered_people')::integer from jsonb_array_elements(summary -> 'shows') x
-      where x ->> 'show_id' = live_show::text) is distinct from 1 then
-    raise exception 'FAIL: entered_people must count distinct handlers with eligible entries only (expected 1)';
+      where x ->> 'show_id' = live_show::text) is distinct from 2 then
+    raise exception 'FAIL: entered_people must count distinct handlers with eligible entries only (expected 2)';
   end if;
   raise notice 'PASS: admin summary: daily peaks, show ranking, deleted show hidden, entered people';
 

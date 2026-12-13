@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Mail } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 import { extractPersonName } from '@/components/users/UserDetails/userDetailsTypes';
 import { BrowseCard, BrowseCardAvatar, BrowseCardDetail } from '@/components/common/BrowseCard';
 import type { User } from '@/types/user-types';
@@ -23,6 +23,8 @@ export const PeopleGridView: React.FC<PeopleGridViewProps> = ({ people }) => {
           person.profileImage ||
           (personRecord.profile_image_url as string) ||
           (personRecord.profile_image as string);
+
+        const location = [person.city, person.state].filter(Boolean).join(', ');
 
         return (
           <BrowseCard
@@ -60,6 +62,11 @@ export const PeopleGridView: React.FC<PeopleGridViewProps> = ({ people }) => {
             {person.email && (
               <BrowseCardDetail icon={<Mail className="h-3.5 w-3.5 shrink-0" />}>
                 {person.email}
+              </BrowseCardDetail>
+            )}
+            {location && (
+              <BrowseCardDetail icon={<MapPin className="h-3.5 w-3.5 shrink-0" />}>
+                {location}
               </BrowseCardDetail>
             )}
           </BrowseCard>

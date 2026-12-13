@@ -149,13 +149,13 @@ describe('BrowsePeoplePage', () => {
     expect(screen.queryByTestId('people-grid')).not.toBeInTheDocument();
   });
 
-  it('uses card presentation for table preference on mobile viewports', () => {
+  it('honors the table preference on mobile viewports too', () => {
     mockViewport(true);
 
     render(<BrowsePeoplePage />, { initialRoute: '/people' });
 
-    expect(screen.getByTestId('people-grid')).toBeInTheDocument();
-    expect(screen.queryByTestId('people-table')).not.toBeInTheDocument();
+    expect(screen.getByTestId('people-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('people-grid')).not.toBeInTheDocument();
   });
 
   it('honors a stored cards preference', () => {

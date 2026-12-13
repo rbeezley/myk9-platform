@@ -12,6 +12,7 @@ import { NetworkStatusProvider } from './components/common/NetworkStatusProvider
 
 // Context
 import { AuthProvider } from './context/AuthContext';
+import { useAppHeartbeat } from './features/admin-system-health/useAppHeartbeat';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
   shouldLoadPeopleDirectory,
@@ -165,6 +166,11 @@ function AccountNotificationsInitializer() {
   return null;
 }
 
+function AppHeartbeatInitializer() {
+  useAppHeartbeat();
+  return null;
+}
+
 function ThemeSyncInitializer() {
   useThemeSyncOnReconnect();
   return null;
@@ -205,6 +211,7 @@ function App() {
           <NotificationMonitorInitializer />
           <AccountNotificationsInitializer />
           <ThemeSyncInitializer />
+          <AppHeartbeatInitializer />
           <AudioSettingsProvider>
             <UnsavedChangesRouteGuardProvider>
               <ExhibitorOnboardingChecker>

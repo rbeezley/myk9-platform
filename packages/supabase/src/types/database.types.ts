@@ -15580,6 +15580,10 @@ export type Database = {
           last_sign_in_at: string
         }[]
       }
+      get_presence_summary: {
+        Args: { p_days?: number }
+        Returns: Json
+      }
       get_secretary_live_entry_count: {
         Args: { p_show_id: string }
         Returns: number
@@ -16330,6 +16334,7 @@ export type Database = {
           reason: string
         }[]
       }
+      record_app_heartbeat: { Args: { p_show_id?: string }; Returns: undefined }
       record_cart_line_outcome: {
         Args: {
           p_cart_item_id: string
@@ -16947,6 +16952,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      sample_app_presence: { Args: Record<PropertyKey, never>; Returns: number }
       seed_demo_assert_date_coherence: {
         Args: Record<PropertyKey, never>
         Returns: undefined

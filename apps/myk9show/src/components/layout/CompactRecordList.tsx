@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LIST_NAVIGATION_STATE } from './listNavigation';
 
@@ -15,7 +16,19 @@ interface CompactRecordListProps<T> {
   /** Spoken in the "Showing details for …" announcement when a record opens. */
   getName: (item: T) => string;
   /** Two short lines: what it is, then a muted detail (an empty one renders an em dash). */
-  renderRow: (item: T) => { title: string; subtitle: string };
+  renderRow: (item: T) => {
+    title: string;
+    subtitle: string;
+    /** An avatar or icon before the text (only with `identityRows`). */
+    leading?: React.ReactNode;
+    /** A small status beside the title (only with `identityRows`). */
+    titleAdornment?: React.ReactNode;
+  };
+  /**
+   * Taller rows with the record's picture before the name, a chevron, and an accent bar on the
+   * open row. Off by default, so lists that have no picture keep their one-line look.
+   */
+  identityRows?: boolean;
 }
 
 /**
@@ -33,6 +46,7 @@ export function CompactRecordList<T>({
   getHref,
   getName,
   renderRow,
+  identityRows = false,
 }: CompactRecordListProps<T>) {
   const navigate = useNavigate();
 
@@ -66,7 +80,7 @@ export function CompactRecordList<T>({
       >
         {items.map(item => {
           const id = getId(item);
-          const { title, subtitle } = renderRow(item);
+          const { title, subtitle, leading, titleAdornment } = renderRow(item);
           return (
             <li key={id}>
               <Link
@@ -75,11 +89,39 @@ export function CompactRecordList<T>({
                 aria-current={id === selectedId ? 'page' : undefined}
                 className={cn(
                   'flex min-h-14 flex-col justify-center px-3 py-2 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none',
-                  id === selectedId && 'bg-primary/10 hover:bg-primary/10'
+                  identityRows &&
+                    'relative min-h-[3.75rem] flex-row items-center gap-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  id === selectedId && 'bg-primary/10 hover:bg-primary/10',
+                  identityRows &&
+                    id === selectedId &&
+                    'before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary'
                 )}
               >
-                <span className="truncate text-sm font-medium">{title}</span>
-                <span className="truncate text-xs text-muted-foreground">{subtitle || '—'}</span>
+                {identityRows ? (
+                  <>
+                    {leading}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-base font-semibold">{title}</span>
+                        {titleAdornment}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {subtitle || '—'}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <span className="truncate text-sm font-medium">{title}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {subtitle || '—'}
+                    </span>
+                  </>
+                )}
               </Link>
             </li>
           );

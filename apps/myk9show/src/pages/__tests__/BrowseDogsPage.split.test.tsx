@@ -132,12 +132,30 @@ describe('BrowseDogsPage beside an open dog', () => {
     expect(screen.getByRole('link', { name: /Max/ })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('opens the first dog when none is asked for, so the right pane is never a blank prompt', async () => {
+    renderSplit('/dogs');
+    expect(await screen.findByTestId('loc')).toHaveTextContent('/dogs/d1');
+  });
+
+  it('leaves the list alone while the Add Dog panel is open, and keeps a requested dog', () => {
+    const { unmount } = renderSplit('/dogs?add=true');
+    expect(screen.getByTestId('loc')).toHaveTextContent(/^\/dogs$/);
+    unmount();
+    renderSplit('/dogs/d2');
+    expect(screen.getByTestId('loc')).toHaveTextContent('/dogs/d2');
+  });
+
+  it('titles the list and puts Add Dog beside the title', () => {
+    renderSplit();
+    expect(screen.getByText('Dogs')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Dog' })).toBeInTheDocument();
+  });
+
   it('puts Select on the search row, labelled "Select", and reads "Done" while selecting', async () => {
     renderSplit();
     const select = screen.getByRole('button', { name: 'Select dogs' });
     expect(select).toHaveTextContent(/^Select$/);
     expect(select.parentElement).toContainElement(screen.getByPlaceholderText(/^Search dogs/));
-    expect(screen.queryByRole('button', { name: 'Add Dog' })).not.toBeInTheDocument();
 
     await userEvent.click(select);
     const done = screen.getByRole('button', { name: 'Done' });

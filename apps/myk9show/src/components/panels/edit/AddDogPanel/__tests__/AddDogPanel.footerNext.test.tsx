@@ -121,6 +121,30 @@ describe(
       }
     );
 
+    it('fills one button per stage: none untouched, Find dog once a number is typed (MYK9-2993)', async () => {
+      const { user } = renderPanel();
+      const findDog = () => screen.getByRole('button', { name: 'Find dog' });
+      expect(findDog()).toHaveAttribute('data-variant', 'outline');
+      expect(footerNext()).toHaveAttribute('data-variant', 'outline');
+
+      await typeIdentity(user);
+
+      expect(findDog()).toHaveAttribute('data-variant', 'default');
+      expect(footerNext()).toHaveAttribute('data-variant', 'outline');
+    });
+
+    it('"Not my dog" drops the match card and returns to the number (MYK9-2993)', async () => {
+      store.dogs = [dogOnDevice()];
+      const { user } = renderPanel();
+      await typeIdentity(user);
+      await user.click(footerNext());
+
+      await user.click(await screen.findByRole('button', { name: /Not my dog/ }));
+
+      expect(screen.queryByRole('button', { name: /Use existing dog/ })).toBeNull();
+      expect(screen.getByLabelText(/Registration Number/i)).toHaveFocus();
+    });
+
     it('Next with a number a visible dog holds offers that dog instead of a duplicate', async () => {
       store.dogs = [dogOnDevice()];
       const { user } = renderPanel();

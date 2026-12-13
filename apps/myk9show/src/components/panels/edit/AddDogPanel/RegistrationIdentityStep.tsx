@@ -95,6 +95,9 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange(false), [onDraftChange]);
 
+  // Filled only once there is a number to look up; before that no button here is the next action.
+  const findVariant = data.registrationNumber.trim() ? 'default' : 'outline';
+
   const identityEdited = () => {
     requestRef.current += 1;
     setPhase('identity');
@@ -204,6 +207,8 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
         ) : (
           <Button
             type="button"
+            variant={findVariant}
+            data-variant={findVariant}
             onClick={findDog}
             disabled={phase === 'checking'}
             aria-busy={phase === 'checking'}

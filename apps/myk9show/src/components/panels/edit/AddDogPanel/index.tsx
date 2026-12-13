@@ -10,7 +10,7 @@ import { friendlySaveMessage } from '@/utils/friendlySaveError';
 import { PanelSaveHandledError } from '../panelSaveErrors';
 import type { AddDogPanelProps, AddDogSubMode, DogFormData } from './types';
 import { createInitialFormData } from './types';
-import { addDogSchema, addDogSchemaRequiringRegistration } from './validation';
+import { addDogSchema, addDogSchemaRequiringRegistration, isTabValid } from './validation';
 import { isAdminRole } from '../DogEditPanel.helpers';
 import { locateInvalidField, DOG_STEP_TABS, ADD_REGISTRATION_ATTR } from './validationTab';
 import { EDIT_REGISTRATION_ATTR } from '@/components/dogs/registrationAttrs';
@@ -374,6 +374,13 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         onTabChange: tab => setActiveTab(tab as TabValue),
         locate: locateInvalidField,
         interceptNext: tab => tab === 'registration' && !!registrationAdvanceRef.current?.(),
+        // One filled button per stage (MYK9-2993): until a registration is saved the step's own
+        // Find dog / Save and continue button is the next action, and Essential waits on its fields.
+        nextIsPrimary: (tab, data) => {
+          const form = data as DogFormData;
+          if (tab === 'registration') return !registrationMatch && form.registrations.length > 0;
+          return isTabValid(tab, form);
+        },
       }}
     >
       <AddDogPanelContent

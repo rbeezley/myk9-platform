@@ -146,5 +146,13 @@ export function useEditPanelSteps({
     [steps, index, mayReach]
   );
 
-  return { nextTab, blockedMessage, goNext, requestTab: steps ? requestTab : undefined };
+  const primary = steps?.nextIsPrimary?.(steps.activeTab, data) ?? true;
+  const footerNext = nextTab && { label: nextTab.label, primary };
+  return {
+    nextTab,
+    footerNext,
+    blockedMessage,
+    goNext,
+    requestTab: steps ? requestTab : undefined,
+  };
 }

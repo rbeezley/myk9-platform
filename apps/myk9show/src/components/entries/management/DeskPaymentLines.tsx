@@ -19,8 +19,12 @@ const DeskPaymentLine: React.FC<{ record: DeskPaymentRecord }> = ({ record }) =>
 
   const sendNow = async () => {
     setSending(true);
-    const outcome = await sendDeskPayment(record);
-    setSending(false);
+    let outcome: Awaited<ReturnType<typeof sendDeskPayment>> = 'unreachable';
+    try {
+      outcome = await sendDeskPayment(record);
+    } finally {
+      setSending(false);
+    }
     if (outcome === 'recorded') toast.success(`${label} is recorded.`);
     else if (outcome === 'unreachable') toast.info(STILL_UNREACHABLE);
     else if (outcome === 'not-owner') toast.error(NOT_SIGNED_IN_AS_OWNER);
@@ -71,9 +75,9 @@ const DeskPaymentLine: React.FC<{ record: DeskPaymentRecord }> = ({ record }) =>
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid="desk-payment-waiting">
       <span className="text-xs text-warning">
-        {record.attempted
-          ? `${label} is saved on this device. myK9Show did not confirm it, so the balance may not show it yet. It is sent again on its own with the same payment id, so it can never be counted twice. Do not record it again.`
-          : `${label} is saved on this device and not in the balance yet. It sends on its own when the connection is back.`}
+        {/* One wording for every kept payment: once any send has begun it may have landed, so
+            no line says it is not recorded (Codex rounds 1 and 2 on #5207). */}
+        {`${label} is saved on this device and may not be in the balance yet. It sends on its own with the same payment id, so it can never be counted twice. Do not record it again.`}
         {record.accountRefused &&
           ' The last try was refused for the account signed in. Sign in with an account that can record payments for this show.'}
       </span>

@@ -52,22 +52,32 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
     expect(screen.queryByTestId('desk-payment-lines')).not.toBeInTheDocument();
   });
 
-  it('says a waiting payment is not in the balance and sends on its own', () => {
+  it('says a waiting payment may not be in the balance and sends on its own', () => {
     keepDeskPayment(PAYMENT);
     renderLines();
     expect(screen.getByTestId('desk-payment-waiting')).toHaveTextContent(
-      'Cash $25.00 received Dec 12 is saved on this device and not in the balance yet'
+      'Cash $25.00 received Dec 12 is saved on this device and may not be in the balance yet'
     );
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
   });
 
-  it('a payment whose send got no answer is never called not recorded', () => {
-    keepDeskPayment({ ...PAYMENT, attempted: true });
+  it.each([false, true])('never says a kept payment is not recorded (attempted: %s)', attempted => {
+    keepDeskPayment({ ...PAYMENT, attempted });
     renderLines();
     const line = screen.getByTestId('desk-payment-waiting');
-    expect(line).toHaveTextContent('myK9Show did not confirm it');
+    expect(line).toHaveTextContent('may not be in the balance yet');
     expect(line).toHaveTextContent('Do not record it again');
-    expect(line).not.toHaveTextContent('not in the balance yet');
+    expect(line).not.toHaveTextContent(/is not in the balance|not recorded/);
+  });
+
+  it('Send now comes back from Sending even if the send fails', async () => {
+    keepDeskPayment(PAYMENT);
+    mocks.record.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLines();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send now' }));
+
+    expect(await screen.findByRole('button', { name: 'Send now' })).toBeEnabled();
   });
 
   it('Send now sends nothing when another account is signed in on this browser', async () => {

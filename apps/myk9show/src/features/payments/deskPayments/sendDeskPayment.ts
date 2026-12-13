@@ -64,7 +64,13 @@ const CHANNEL_NAME = 'myk9-desk-payments';
 let channel: BroadcastChannel | null | undefined;
 
 function emitLocal(event: DeskPaymentRecordedEvent) {
-  for (const listener of [...recordedListeners]) listener(event);
+  for (const listener of [...recordedListeners]) {
+    try {
+      listener(event);
+    } catch {
+      // One page failing to refresh never turns a recorded payment into a failure.
+    }
+  }
 }
 
 /** The cross-tab channel, opened once; null where the browser has none. */
@@ -191,11 +197,10 @@ export async function sendOwnDeskPayments(
   list: readonly DeskPaymentRecord[],
   options?: DeskSendOptions
 ): Promise<void> {
+  // Every payment gets its own try on every run, whatever happened to the one before it, so
+  // no payment that keeps failing can hold up another (Codex rounds 1 and 2 on #5207).
   for (const record of list) {
     if (record.ownerId !== signedInUserId() || record.refusal !== null) continue;
-    const outcome = await sendDeskPayment(record, options);
-    // No connection: the rest would wait the same way. The next trigger tries again. A
-    // refused account (42501) is about this payment's show, so the others still send.
-    if (outcome === 'unreachable') return;
+    await sendDeskPayment(record, options);
   }
 }

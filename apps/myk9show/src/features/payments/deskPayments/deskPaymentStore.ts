@@ -38,8 +38,9 @@ export interface DeskPaymentFields {
   receivedOn: string;
   reference: string | null;
   /**
-   * True when a send began before it was kept (no answer, a server error): it may already be
-   * recorded. False when the browser was offline, so it never left this device.
+   * True when a send began before it was kept (no answer, a server error); false when the
+   * browser was offline. Only the toast at the save reads it: a kept payment's line says the
+   * same either way, because any later send can also land without an answer.
    */
   attempted: boolean;
 }
@@ -150,17 +151,24 @@ export function keepDeskPayment(fields: DeskPaymentFields): void {
   notify();
 }
 
-/** Drops a payment and what was said about it: it was answered for, or its owner removed it. */
+/**
+ * Drops a payment and what was said about it: it was answered for, or its owner removed it.
+ * Never throws: a storage error here must not turn a recorded payment into a failure. A record
+ * the device would not drop is sent again later under its id and answered, not recorded twice.
+ */
 export function forgetDeskPayment(clientPaymentId: string): void {
   try {
     localStorage.removeItem(RECORD_PREFIX + clientPaymentId);
     localStorage.removeItem(REFUSAL_PREFIX + clientPaymentId);
     localStorage.removeItem(DENIED_PREFIX + clientPaymentId);
+  } catch {
+    // Left for the next send, which settles it.
   } finally {
     notify();
   }
 }
 
+/** Never throws: a note the device cannot store (storage full) is left out, never fatal. */
 function setNote(prefix: string, clientPaymentId: string, value: string | null) {
   try {
     if (value === null) localStorage.removeItem(prefix + clientPaymentId);
@@ -168,6 +176,8 @@ function setNote(prefix: string, clientPaymentId: string, value: string | null) 
     else if (localStorage.getItem(RECORD_PREFIX + clientPaymentId) !== null) {
       localStorage.setItem(prefix + clientPaymentId, value);
     }
+  } catch {
+    // A refusal not stored is met again on the next send; a refused account the same.
   } finally {
     notify();
   }

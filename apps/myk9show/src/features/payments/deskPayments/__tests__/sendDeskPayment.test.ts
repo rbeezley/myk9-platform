@@ -249,14 +249,41 @@ describe('sendOwnDeskPayments', () => {
     expect(listDeskPayments().map(r => r.clientPaymentId)).toEqual(['one']);
   });
 
-  it('stops at the first payment with no answer', async () => {
-    const write = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+  it('a payment that keeps failing never holds up the ones after it', async () => {
+    const write = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error('boom'), { code: 'XX000' }))
+      .mockResolvedValueOnce(ANSWER);
     keep({ clientPaymentId: 'one' });
     keep({ clientPaymentId: 'two' });
 
     await sendOwnDeskPayments(() => 'user-a', listDeskPayments(), { write, liveUserId });
 
-    expect(write).toHaveBeenCalledTimes(1);
-    expect(listDeskPayments()).toHaveLength(2);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(listDeskPayments().map(r => r.clientPaymentId)).toEqual(['one']);
+  });
+
+  it('never throws when the device cannot store a refusal (storage full)', async () => {
+    const write = vi
+      .fn()
+      .mockRejectedValue(pgError('22023', 'a payment amount must be greater than zero'));
+    const record = keep();
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    await expect(sendDeskPayment(record, { write, liveUserId })).resolves.toBe('refused');
+    setItem.mockRestore();
+  });
+
+  it('a recorded payment stays recorded when the device cannot drop it', async () => {
+    const write = vi.fn().mockResolvedValue(ANSWER);
+    const record = keep();
+    const removeItem = vi.spyOn(localStorage, 'removeItem').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+
+    await expect(sendDeskPayment(record, { write, liveUserId })).resolves.toBe('recorded');
+    removeItem.mockRestore();
   });
 });

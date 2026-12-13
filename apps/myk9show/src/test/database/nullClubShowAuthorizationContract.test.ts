@@ -85,6 +85,8 @@ const REVIEWED_CLUB_HELPER_CALL_SITES: readonly string[] = [
   'waitlist_visible_class_ids -> is_club_admin',
   'waitlist_visible_class_ids -> is_trial_secretary',
   'get_show_judges -> is_club_admin',
+  // MYK9-3030: the set-based get_shows_judges restates get_show_judges' gate over shows.club_id.
+  'get_shows_judges -> is_club_admin',
   // MYK9-2045: reads s.club_id from shows (NOT NULL since MYK9-1008), as get_show_judges does.
   'get_show_club_officers -> is_club_admin',
   // MYK9-2064: reads s.club_id from shows (NOT NULL since MYK9-1008), as get_show_club_officers does.

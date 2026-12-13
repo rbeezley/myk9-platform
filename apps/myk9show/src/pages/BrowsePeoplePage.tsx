@@ -326,6 +326,7 @@ const BrowsePeoplePage: React.FC<BrowsePeoplePageProps> = ({ detail = null }) =>
                       <ListViewToggle
                         active={viewMode}
                         onChange={mode => {
+                          if (mode === viewMode) return;
                           // The table unmounts on Cards and its ticks go with it; the bar must too.
                           clearSelection();
                           setViewMode(mode);

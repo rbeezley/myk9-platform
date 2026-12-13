@@ -13,12 +13,15 @@ describe('PeopleGridView location', () => {
   });
 
   it('shows a lone city or state without a stray comma', () => {
-    render(<PeopleGridView people={[person({ city: 'Topeka' })]} />);
+    const { unmount } = render(<PeopleGridView people={[person({ city: 'Topeka' })]} />);
     expect(screen.getByText('Topeka')).toBeInTheDocument();
+    unmount();
+    render(<PeopleGridView people={[person({ state: 'KS' })]} />);
+    expect(screen.getByText('KS')).toBeInTheDocument();
   });
 
   it('shows no location row when neither is known', () => {
-    render(<PeopleGridView people={[person({})]} />);
-    expect(screen.queryByText(/,/)).not.toBeInTheDocument();
+    const { container } = render(<PeopleGridView people={[person({})]} />);
+    expect(container.querySelector('.lucide-map-pin')).toBeNull();
   });
 });

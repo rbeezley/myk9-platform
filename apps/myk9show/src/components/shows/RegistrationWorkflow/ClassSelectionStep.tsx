@@ -1,3 +1,4 @@
+import { EntryLevelAdvice, getEntryAdviceKind } from './ClassSelectionStep.entryAdvice';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Info } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -377,6 +378,11 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     [classesByTrialElement]
   );
 
+  const entryAdviceKind = useMemo(
+    () => getEntryAdviceKind(classesByTrialElement.values()),
+    [classesByTrialElement]
+  );
+
   const exhibitorId = exhibitorProfile?.id;
   const [cartOpenAttempt, setCartOpenAttempt] = useState(0);
   // What the opener said, which is the ONLY thing this step renders its cart
@@ -539,15 +545,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
       {/* Advice for an exhibitor choosing their own classes, not for a secretary
           keying in a form that already names them (MYK9-2020). */}
-      {isOwnAddress && (
-        <Alert>
-          <Info className="h-4 w-4" />
-          <AlertDescription>
-            New to this sport? Start with Novice or the entry-level class named by the show. Move to
-            higher levels only after earning the required qualifications.
-          </AlertDescription>
-        </Alert>
-      )}
+      {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
 
       {availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
         <WaitlistFreeNote />

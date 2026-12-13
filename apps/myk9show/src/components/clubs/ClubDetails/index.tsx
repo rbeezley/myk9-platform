@@ -164,6 +164,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                   onViewShowDetails={state.handleViewShowDetails}
                   onRegisterForShow={state.handleRegisterForShow}
                   onAddShow={state.canAddShow ? state.handleAddShow : undefined}
+                  hasPastShows={pastShows.length > 0}
                 />
               ) : (
                 <ClubShowsUnsettled status={showsStatus} onRetry={state.retryShows} />

@@ -225,6 +225,16 @@ describe('submitPaymentStep', () => {
     expect(order).toEqual(['clearCart', 'triggerSync']);
   });
 
+  it('leaves the staff member’s own cart alone after an online desk entry (MYK9-3010)', async () => {
+    const { ctx, order } = makeContextAndOrder({ currentWorkflowMode: 'secretary_new' });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitShowRegistrationMock).toHaveBeenCalledTimes(1);
+    expect(ctx.cart.clearCart).not.toHaveBeenCalled();
+    expect(order).toEqual(['triggerSync']);
+  });
+
   it('refreshes the exhibitor account-today cache after their own online filing, not staff filing or failure', async () => {
     const own = makeContextAndOrder();
     await submitPaymentStep(own.ctx);
@@ -532,7 +542,8 @@ describe('submitPaymentStep', () => {
 
     expect(submitOfflineLateEntryMock).toHaveBeenCalledTimes(1);
     expect(submitShowRegistrationMock).not.toHaveBeenCalled();
-    expect(ctx.cart.clearCart).toHaveBeenCalledTimes(1);
+    // MYK9-3010: a staff desk entry never touches the staff member's own cart.
+    expect(ctx.cart.clearCart).not.toHaveBeenCalled();
   });
 
   it('routes staff late-entry non-card payment through offline replicated entry submission', async () => {
@@ -567,7 +578,8 @@ describe('submitPaymentStep', () => {
     expect(ctx.setEntryOutcomes).toHaveBeenCalledWith([
       expect.objectContaining({ capacityOverride: true, outcome: 'created' }),
     ]);
-    expect(order).toEqual(['clearCart', 'triggerSync']);
+    expect(ctx.cart.clearCart).not.toHaveBeenCalled();
+    expect(order).toEqual(['triggerSync']);
     // MYK9-1930: the same pass uploads the entry and pulls the show's entries back, so the
     // entry form the server gave it reaches this device.
     expect(ctx.triggerSync).toHaveBeenCalledWith([{ name: 'entries', scopeId: 'show-1' }]);

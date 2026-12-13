@@ -95,7 +95,9 @@ interface RemoveEntryLine {
  */
 export function useRemoveEntryLine(
   classSelections: ClassSelectionData[],
-  onClassSelectionChange?: ((selections: ClassSelectionData[]) => void | Promise<void>) | undefined
+  onClassSelectionChange?: ((selections: ClassSelectionData[]) => void | Promise<void>) | undefined,
+  // MYK9-3010: false in staff desk workflows, where the loaded cart is the staff member's own.
+  ownsCart = true
 ): RemoveEntryLine {
   const cartItems = useCartItems();
   const removeItem = useCartStore(state => state.removeItem);
@@ -106,7 +108,9 @@ export function useRemoveEntryLine(
       if (!onClassSelectionChange) return;
       setRemovingLineKey(`${dogId}:${classId}`);
       try {
-        const cartItem = cartItems.find(item => item.dog_id === dogId && item.class_id === classId);
+        const cartItem = !ownsCart
+          ? undefined
+          : cartItems.find(item => item.dog_id === dogId && item.class_id === classId);
         if (cartItem) {
           const success = await removeItem(cartItem.id);
           if (!success) {
@@ -119,7 +123,7 @@ export function useRemoveEntryLine(
         setRemovingLineKey(null);
       }
     },
-    [cartItems, classSelections, onClassSelectionChange, removeItem]
+    [cartItems, classSelections, onClassSelectionChange, ownsCart, removeItem]
   );
 
   return { removeLine, removingLineKey };

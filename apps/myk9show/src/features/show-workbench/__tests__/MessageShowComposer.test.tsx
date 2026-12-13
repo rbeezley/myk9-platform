@@ -296,7 +296,14 @@ describe('MessageShowComposer', () => {
       const { user } = render(<MessageShowComposer showId="show-1" classes={classes} allowEmail />);
 
       expect(screen.queryByText(/Will also email/)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Send to everyone in the show' })
+      ).toBeInTheDocument();
       await user.click(screen.getByRole('checkbox', { name: 'Also send by email' }));
+      // The audience stays in the label; the count is only the email half (MYK9-2963).
+      expect(
+        screen.getByRole('button', { name: 'Send to everyone in the show, email 5 people' })
+      ).toBeInTheDocument();
 
       expect(
         screen.getByText(

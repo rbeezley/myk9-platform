@@ -260,7 +260,11 @@ describe('CheckInDesk', () => {
   it('checks a dog in with one tap through the replicated path', async () => {
     const { user } = renderDesk([entry()]);
 
-    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
+    await user.click(screen.getByRole('button', { name: 'Check in 1 run today, Poppy' }));
+    // The result line says who, how many runs, and that nothing else is ready (MYK9-2963).
+    expect(await screen.findByTestId('check-in-result')).toHaveTextContent(
+      'Poppy checked in for 1 run today. No other dogs are ready to check in.'
+    );
 
     await waitFor(() =>
       expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in')
@@ -278,7 +282,7 @@ describe('CheckInDesk', () => {
     const { user } = renderDesk([entry(), poppyInterior()]);
 
     expect(screen.getAllByRole('article', { name: 'Poppy' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
+    await user.click(screen.getByRole('button', { name: 'Check in 2 runs today, Poppy' }));
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(2));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');

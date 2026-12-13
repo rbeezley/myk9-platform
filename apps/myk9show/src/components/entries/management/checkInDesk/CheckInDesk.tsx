@@ -165,7 +165,7 @@ export function CheckInDesk({
       <p
         role="status"
         aria-live="polite"
-        className={notice ? 'text-sm font-medium text-success' : 'sr-only'}
+        className={notice ? 'text-sm font-medium' : 'sr-only'}
         data-testid="check-in-result"
       >
         {notice ?? ''}

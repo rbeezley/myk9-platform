@@ -27,10 +27,3 @@ export function formatDogsAhead(place: number): string {
   const ahead = place - 1;
   return ahead === 1 ? '1 dog ahead' : `${ahead} dogs ahead`;
 }
-
-/** The alert line under it: the account's lead setting (`notifyYourTurnLeadDogs`), 1 to 5. */
-export function formatAlertLead(leadDogs: number): string {
-  return leadDogs <= 1
-    ? 'Alert when you are next up'
-    : `Alert when you are in the next ${leadDogs}`;
-}

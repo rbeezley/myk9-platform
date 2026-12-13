@@ -43,7 +43,7 @@ test('canonical queue positions and state-only controls agree across roles (MYK9
       fields: { ...waiting, run_order: null },
       exhibitor: /not posted|position pending/i,
     },
-    { name: 'gapped', fields: { ...waiting, run_order: 101 }, exhibitor: /2nd up/ },
+    { name: 'gapped', fields: { ...waiting, run_order: 101 }, exhibitor: /1 dog ahead/ },
     {
       name: 'in-ring',
       fields: { ...waiting, run_order: 101, check_in_status: 'in-ring', is_in_ring: true },

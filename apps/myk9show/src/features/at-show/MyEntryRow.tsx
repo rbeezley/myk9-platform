@@ -17,7 +17,6 @@ import {
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
 import { Link } from 'react-router-dom';
 import {
-  formatAlertLead,
   formatDogsAhead,
   formatPlaceUpdatedAt,
   formatRingConflictNotice,
@@ -39,7 +38,6 @@ export function MyEntryRow({
   detail,
   place,
   placeUpdatedAt,
-  alertLeadDogs,
   conflictLabel,
   onOpenClass,
   onCheckIn,
@@ -53,8 +51,6 @@ export function MyEntryRow({
   place: QueuePlace | undefined;
   /** When that place was counted (null = unconfirmed, so no number is shown). */
   placeUpdatedAt: number | null;
-  /** The account's alert lead (dogs), or null when alerts are off or unknown: no alert line. */
-  alertLeadDogs?: number | null | undefined;
   /** Ring-conflict label for this entry (`useMyRingConflicts`), when it has one. */
   conflictLabel: string | undefined;
   onOpenClass: (classId: string) => void;
@@ -126,11 +122,12 @@ export function MyEntryRow({
             {paperNote && (
               <div className="text-sm font-normal text-muted-foreground">{paperNote}</div>
             )}
-            {queueLine.kind === 'waiting' && alertLeadDogs != null && (
-              <div className="text-sm font-normal text-muted-foreground">
-                {formatAlertLead(alertLeadDogs)} ·{' '}
+            {queueLine.kind === 'waiting' && (
+              // MYK9-3025: a link only. Whether and when an alert is sent depends on the
+              // account's switch, threshold and delivery channels, which this row does not read.
+              <div className="text-sm font-normal">
                 <Link className="underline" to="/account?section=notifications">
-                  Change
+                  Alert settings
                 </Link>
               </div>
             )}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatAlertLead,
   formatDogsAhead,
   formatPlaceUpdatedAt,
   formatRingConflictNotice,
@@ -28,12 +27,5 @@ describe('myEntriesTodayCopy', () => {
     [12, '11 dogs ahead'],
   ])('words place %i as dogs ahead', (place, text) => {
     expect(formatDogsAhead(place)).toBe(text);
-  });
-
-  it.each([
-    [1, 'Alert when you are next up'],
-    [3, 'Alert when you are in the next 3'],
-  ])('words the alert lead %i from the account setting', (lead, text) => {
-    expect(formatAlertLead(lead)).toBe(text);
   });
 });

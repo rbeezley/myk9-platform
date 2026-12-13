@@ -1,21 +1,15 @@
 import '@/test/utils/pageRenderWait';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { AtShowMyEntriesToday } from './AtShowMyEntriesToday';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
-import { useNotificationStore } from '@/store/notificationStore';
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
 
 const mockPlaces = vi.hoisted(() => ({ current: new Map<string, QueuePlace>() }));
 const live = (place: number): QueuePlace => ({ place, claimState: 'live' });
 const mockUpdatedAt = vi.hoisted(() => ({ current: 1_761_325_500_000 as number | null }));
 const mockPlaceRequests = vi.hoisted(() => vi.fn());
-const mockRingAlerts = vi.hoisted(() => ({ current: true as boolean | null }));
-
-vi.mock('@/hooks/queries/useRingAlertsEnabled', () => ({
-  useRingAlertsEnabled: () => mockRingAlerts.current,
-}));
 
 // The ringside menu has its own tests; these render the screen on its own.
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
@@ -38,11 +32,6 @@ vi.mock('@/lib/notifications', () => ({
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { sync: vi.fn() },
 }));
-
-afterEach(() => {
-  useNotificationStore.getState().updatePreferences({ leadDogs: 3 });
-  mockRingAlerts.current = true;
-});
 
 function entry(overrides: Partial<AtShowEntryDetail>): AtShowEntryDetail {
   return {
@@ -101,28 +90,22 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     expect(mockPlaceRequests).toHaveBeenLastCalledWith(['entry-1']);
   });
 
-  it('shows the account alert setting under the number, linked to where it is changed', () => {
+  it('links to the alert settings under the number, with no promise about alerts', () => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
-    useNotificationStore.getState().updatePreferences({ leadDogs: 4 });
     renderRow(entry({}));
 
-    expect(screen.getByText(/Alert when you are in the next 4/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Alert settings' })).toHaveAttribute(
       'href',
       '/account?section=notifications'
     );
+    expect(screen.queryByText(/Alert when|you will be alerted/i)).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['the account has turned ring alerts off', false],
-    ['the account setting cannot be read', null],
-  ])('makes no alert promise when %s', (_label, state) => {
-    mockPlaces.current = new Map([['entry-1', live(3)]]);
-    mockRingAlerts.current = state;
+  it('shows no alert link for a paper class position', () => {
+    mockPlaces.current = new Map([['entry-1', { place: 7, claimState: 'paper' }]]);
     renderRow(entry({}));
 
-    expect(screen.getByText('2 dogs ahead')).toBeInTheDocument();
-    expect(screen.queryByText(/Alert when/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Alert settings' })).not.toBeInTheDocument();
   });
 
   it('shows a paper class as its position in the running order, with the paper note', () => {

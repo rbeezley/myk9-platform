@@ -298,6 +298,7 @@ export async function runBrowserLoad(
         }
       })
     );
+    await failurePages.flush();
     const rejectedSessions = sessionResults.filter(
       (result): result is PromiseRejectedResult => result.status === 'rejected'
     );

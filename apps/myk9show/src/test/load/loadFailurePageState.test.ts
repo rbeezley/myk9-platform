@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -44,6 +44,7 @@ describe('failure page state', () => {
     handlers[0]({ type: () => 'error', text: () => 'Failed to load resource: 504' });
     handlers[0]({ type: () => 'log', text: () => 'ignored' });
     await collector.capture(page, 'run-order-read', '/at-show/s/class/c');
+    await collector.flush();
     const written = JSON.parse(await readFile(join(directory, 'shard-3-page-states.json'), 'utf8'));
     expect(written).toEqual([
       {
@@ -70,6 +71,7 @@ describe('failure page state', () => {
       text: () => 'GET /rest?apikey=sekret failed, token=hunter2',
     });
     await collector.capture(page, 'w', '/s/class?access_token=xyz');
+    await collector.flush();
     const raw = await readFile(join(directory, 'shard-2-page-states.json'), 'utf8');
     expect(raw).not.toMatch(/abc\.def|sekret|hunter2|xyz/);
     expect(raw).toContain('[REDACTED]');
@@ -84,8 +86,18 @@ describe('failure page state', () => {
         collector.capture(page, 'w', `/r${index}`)
       )
     );
+    await collector.flush();
     const written = JSON.parse(await readFile(join(directory, 'shard-4-page-states.json'), 'utf8'));
     expect(written).toHaveLength(MAX_PAGE_STATES_PER_SHARD);
+  });
+
+  it('does not throw or write anything when nothing failed or the directory is unwritable', async () => {
+    const blocker = join(await mkdtemp(join(tmpdir(), 'page-state-')), 'file');
+    await writeFile(blocker, 'x');
+    const collector = new FailurePageStateCollector(5, join(blocker, 'sub'));
+    await expect(collector.flush()).resolves.toBeUndefined();
+    await collector.capture(fakePage(snapshot).page, 'w', '/r');
+    await expect(collector.flush()).resolves.toBeUndefined();
   });
 
   it('never throws when the snapshot fails, and stops after the per-shard cap', async () => {
@@ -97,6 +109,7 @@ describe('failure page state', () => {
     for (let index = 0; index < MAX_PAGE_STATES_PER_SHARD + 3; index += 1) {
       await collector.capture(ok.page, 'w', `/r${index}`);
     }
+    await collector.flush();
     const written = JSON.parse(await readFile(join(directory, 'shard-1-page-states.json'), 'utf8'));
     expect(written).toHaveLength(MAX_PAGE_STATES_PER_SHARD);
   });

@@ -41,9 +41,6 @@ export function redactPageText(text: string): string {
 
 export class FailurePageStateCollector {
   private readonly states: FailurePageState[] = [];
-  /** Slots taken, counted before the slow page read so concurrent failures cannot all pass the cap. */
-  private reserved = 0;
-  private writeChain: Promise<void> = Promise.resolve();
   private readonly consoleErrors = new WeakMap<Page, string[]>();
 
   constructor(
@@ -64,8 +61,7 @@ export class FailurePageStateCollector {
 
   /** Best effort: a snapshot that cannot be taken must never change the run's outcome. */
   async capture(page: Page, workload: string, route: string): Promise<void> {
-    if (this.reserved >= MAX_PAGE_STATES_PER_SHARD) return;
-    this.reserved += 1;
+    if (this.states.length >= MAX_PAGE_STATES_PER_SHARD) return;
     try {
       const snapshot = await Promise.race([
         page.evaluate(() => ({
@@ -82,6 +78,9 @@ export class FailurePageStateCollector {
           setTimeout(() => reject(new Error('snapshot timeout')), SNAPSHOT_TIMEOUT_MS)
         ),
       ]);
+      // Checked again here: the cap is enforced in this synchronous step, after the
+      // slow page read, so concurrent failures cannot overshoot it.
+      if (this.states.length >= MAX_PAGE_STATES_PER_SHARD) return;
       this.states.push({
         workload,
         route: redactPageText(route),
@@ -93,22 +92,22 @@ export class FailurePageStateCollector {
         online: snapshot.online,
         consoleErrors: [...(this.consoleErrors.get(page) ?? [])],
       });
-      await this.write();
     } catch {
-      // Evidence only. A snapshot that could not be taken frees its slot.
-      this.reserved -= 1;
+      // Evidence only.
     }
   }
 
-  /** One write at a time, each carrying every state taken so far. */
-  private write(): Promise<void> {
-    this.writeChain = this.writeChain.then(async () => {
+  /** Written once, when the sessions have settled, so there is nothing to coordinate. */
+  async flush(): Promise<void> {
+    if (this.states.length === 0) return;
+    try {
       await mkdir(this.directory, { recursive: true });
       await writeFile(
         resolve(this.directory, `shard-${this.shardIndex}-page-states.json`),
         `${JSON.stringify(this.states, null, 2)}\n`
       );
-    });
-    return this.writeChain;
+    } catch {
+      // Evidence only.
+    }
   }
 }

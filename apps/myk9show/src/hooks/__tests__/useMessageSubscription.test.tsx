@@ -5,6 +5,7 @@ import { useMessageSubscription } from '../useMessageSubscription';
 const subscribeMock = vi.fn();
 const unsubscribeMock = vi.fn();
 const setCurrentUserIdMock = vi.fn();
+const setStaffShowIdsMock = vi.fn();
 
 vi.mock('@/store/messageStore', () => ({
   useMessageStore: Object.assign(
@@ -13,6 +14,7 @@ vi.mock('@/store/messageStore', () => ({
         subscribe: subscribeMock,
         unsubscribe: unsubscribeMock,
         setCurrentUserId: setCurrentUserIdMock,
+        setStaffShowIds: setStaffShowIdsMock,
       }),
     { getState: () => ({ error: null }) }
   ),
@@ -56,6 +58,7 @@ beforeEach(() => {
   subscribeMock.mockReset();
   unsubscribeMock.mockReset();
   setCurrentUserIdMock.mockReset();
+  setStaffShowIdsMock.mockReset();
   authState = {
     user: { id: 'auth-user-1' },
     userWithRoles: { id: 'person-1', roles: ['exhibitor'], scopes: [] },
@@ -250,5 +253,33 @@ describe('useMessageSubscription', () => {
 
     renderHook(() => useMessageSubscription());
     expect(subscribeMock).toHaveBeenCalledWith(['show-1', 'show-2', 'show-3']);
+  });
+
+  it('hands staff the shows they may read as live staff topics', () => {
+    authState = {
+      user: { id: 'auth-user-1' },
+      userWithRoles: {
+        id: 'person-1',
+        roles: ['secretary'],
+        scopes: [{ scopeType: 'club', scopeId: 'club-1', roleId: 'secretary' }],
+      },
+      isSecretary: true,
+      isAdmin: false,
+      hasRole: (role: string) => role === 'secretary',
+    };
+    shows = [
+      { id: 'managed-1', clubId: 'club-1' },
+      { id: 'rival-1', clubId: 'club-9' },
+    ];
+
+    renderHook(() => useMessageSubscription());
+
+    expect(setStaffShowIdsMock).toHaveBeenLastCalledWith(['managed-1']);
+  });
+
+  it('gives an exhibitor no staff topics', () => {
+    renderHook(() => useMessageSubscription());
+
+    expect(setStaffShowIdsMock).toHaveBeenLastCalledWith([]);
   });
 });

@@ -26,7 +26,6 @@ export interface DbPerson {
 }
 
 import type { MessageThread, Message } from '@/features/messages/types';
-import type { RealtimeChannel } from '@supabase/supabase-js';
 
 export interface MessageState {
   threads: MessageThread[];
@@ -36,10 +35,14 @@ export interface MessageState {
   error: string | null;
   currentShowIds: string[];
   currentUserId: string | null;
-  channels: RealtimeChannel[];
+  /** Unsubscribe functions for the user signal topic and the staff topics. */
+  channels: Array<() => void>;
+  /** Shows whose threads this user may read as staff; each gets a `message-staff` topic. */
+  staffShowIds: string[];
   _subscribing: boolean;
   setCurrentUserId: (userId: string) => void;
   subscribe: (showIds: string[]) => Promise<void>;
+  setStaffShowIds: (showIds: string[]) => void;
   unsubscribe: () => void;
   fetchThreads: (showId: string, isCurrent?: () => boolean) => Promise<boolean>;
   fetchMessages: (threadId: string) => Promise<void>;
@@ -59,6 +62,7 @@ export const initialState = {
   error: null as string | null,
   currentShowIds: [] as string[],
   currentUserId: null as string | null,
-  channels: [] as RealtimeChannel[],
+  channels: [] as Array<() => void>,
+  staffShowIds: [] as string[],
   _subscribing: false as boolean,
 };

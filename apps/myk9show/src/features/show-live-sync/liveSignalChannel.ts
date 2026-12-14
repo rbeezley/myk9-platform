@@ -22,6 +22,41 @@ const topics = new Map<string, TopicEntry>();
 export const SHOWS_CHANGES_TOPIC = 'shows:changes';
 export const SHOW_CHANGE_EVENT = 'show_change';
 export const ANNOUNCEMENT_CHANGE_EVENT = 'announcement_change';
+export const MESSAGE_CHANGE_EVENT = 'message_change';
+
+/** The thread participant's own signal topic. */
+export function messageUserTopic(userId: string): string {
+  return `user:${userId}:messages`;
+}
+
+/** Staff of a show; the server only lets those who may read the show's threads join. */
+export function messageStaffTopic(showId: string): string {
+  return `show:${showId}:message-staff`;
+}
+
+export interface MessageSignal {
+  id: string;
+  threadId: string;
+  showId: string;
+  senderId: string;
+  op: 'INSERT' | 'UPDATE';
+}
+
+export function parseMessageSignal(payload: unknown): MessageSignal | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const { id, thread_id, show_id, sender_id, op } = payload as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof thread_id !== 'string' || typeof show_id !== 'string') {
+    return null;
+  }
+  if (op !== 'INSERT' && op !== 'UPDATE') return null;
+  return {
+    id,
+    threadId: thread_id,
+    showId: show_id,
+    senderId: typeof sender_id === 'string' ? sender_id : '',
+    op,
+  };
+}
 
 export function announcementChangesTopic(showId: string): string {
   return `show:${showId}:announcements`;

@@ -51,6 +51,9 @@ function computeUnreadCount(announcements: ShowAnnouncement[]): number {
   return announcements.filter(a => !a.is_read).length;
 }
 
+/** Newest in-flight re-read per show; see refreshShowAnnouncements. */
+const refreshTickets = new Map<string, number>();
+
 export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   announcements: [],
   unreadCount: 0,
@@ -90,12 +93,10 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
       // (MYK9-3021: this moved off the database change feed, so a signal carries no row data).
       const channels: Array<() => void> = [];
       for (const showId of showIds) {
-        let wasLive = false;
         const onStatus = (status: LiveSignalStatus) => {
-          // A reconnect may have missed signals: re-read once the topic is live again.
-          if (status !== 'SUBSCRIBED') return;
-          if (wasLive) void get().refreshShowAnnouncements(showId);
-          wasLive = true;
+          // Every join, first or after a reconnect, may follow missed signals (one can land
+          // between the initial read and the join): read again once the topic is live.
+          if (status === 'SUBSCRIBED') void get().refreshShowAnnouncements(showId);
         };
         channels.push(
           subscribeToLiveSignal(
@@ -119,13 +120,16 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
 
   refreshShowAnnouncements: async showId => {
     if (!get().currentShowIds.includes(showId)) return;
+    // Only the newest read for a show may apply; an older response arriving late is dropped.
+    const ticket = (refreshTickets.get(showId) ?? 0) + 1;
+    refreshTickets.set(showId, ticket);
     try {
       const fresh = await getAnnouncementsByShow(showId);
+      if (refreshTickets.get(showId) !== ticket) return;
       if (!get().currentShowIds.includes(showId)) return;
       const known = new Map(get().announcements.map(a => [a.id, a]));
       const added = fresh.filter(a => !known.has(a.id));
       set(state => {
-        // Keep optimistic rows still in flight (temp ids never reach the server list).
         const others = state.announcements.filter(a => a.show_id !== showId);
         const readLocally = new Set(
           state.announcements.filter(a => a.show_id === showId && a.is_read).map(a => a.id)
@@ -194,7 +198,7 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
         const hasReal = withoutTemp.some(a => a.id === created.id);
         const hadTemp = withoutTemp.length !== state.announcements.length;
         const updated = hasReal
-          ? withoutTemp
+          ? withoutTemp.map(a => (a.id === created.id ? { ...a, is_read: true } : a))
           : hadTemp
             ? state.announcements.map(a => (a.id === tempId ? createdAnnouncement : a))
             : [createdAnnouncement, ...withoutTemp];

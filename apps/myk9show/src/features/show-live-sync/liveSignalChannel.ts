@@ -43,7 +43,12 @@ export function subscribeToLiveSignal(
     // A private Broadcast channel must not join before setAuth supplies the session JWT.
     void supabase.realtime
       .setAuth()
-      .then(() => {
+      .then(async () => {
+        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
+        // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
+        const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
+        if (stale) await supabase.removeChannel(stale);
         if (topics.get(topic) !== created || created.listeners.size === 0) return;
         const channel = supabase.channel(topic, { config: { private: true } });
         created.channel = channel;
@@ -60,6 +65,8 @@ export function subscribeToLiveSignal(
       .catch(() => {
         if (topics.get(topic) !== created) return;
         created.status = 'CHANNEL_ERROR';
+        // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
+        topics.delete(topic);
         for (const current of created.statusListeners) current('CHANNEL_ERROR');
       });
   }

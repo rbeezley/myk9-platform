@@ -139,17 +139,37 @@ describe('announcementStore', () => {
       expect(useAnnouncementStore.getState().unreadCount).toBe(0);
     });
 
-    it('re-reads after a reconnect but not on the first join', async () => {
+    it('re-reads on every join, so a signal missed before the join is caught up', async () => {
       vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
       await useAnnouncementStore.getState().subscribe(['show-1']);
       vi.mocked(getAnnouncementsByShow).mockClear();
 
       live.subs[0]?.onStatus?.('SUBSCRIBED');
-      expect(getAnnouncementsByShow).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledTimes(1));
 
       live.subs[0]?.onStatus?.('CLOSED');
+      expect(getAnnouncementsByShow).toHaveBeenCalledTimes(1);
       live.subs[0]?.onStatus?.('SUBSCRIBED');
-      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledWith('show-1'));
+      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledTimes(2));
+    });
+
+    it('applies only the newest re-read when responses arrive out of order', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([makeAnnouncement({ id: 'a' })]);
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+
+      let releaseOld: (rows: ShowAnnouncement[]) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShow)
+        .mockImplementationOnce(() => new Promise(resolve => (releaseOld = resolve)))
+        .mockResolvedValueOnce([makeAnnouncement({ id: 'a' }), makeAnnouncement({ id: 'b' })]);
+      live.subs[0]?.listener({ id: 'a', op: 'UPDATE' });
+      live.subs[0]?.listener({ id: 'b', op: 'INSERT' });
+      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(2));
+
+      releaseOld([makeAnnouncement({ id: 'a' })]);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(useAnnouncementStore.getState().announcements).toHaveLength(2);
     });
 
     it('ignores a signal for a show it is no longer subscribed to', async () => {

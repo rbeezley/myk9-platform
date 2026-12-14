@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
   return {
     channel,
     setAuth: vi.fn(),
+    getChannels: vi.fn(),
     create: vi.fn(),
     remove: vi.fn(),
   };
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     realtime: { setAuth: mocks.setAuth },
+    getChannels: mocks.getChannels,
     channel: mocks.create,
     removeChannel: mocks.remove,
   },
@@ -33,6 +35,8 @@ describe('liveSignalChannel', () => {
     mocks.channel.on.mockReturnValue(mocks.channel);
     mocks.setAuth.mockResolvedValue(undefined);
     mocks.create.mockReturnValue(mocks.channel);
+    mocks.getChannels.mockReturnValue([]);
+    mocks.remove.mockResolvedValue('ok');
   });
 
   it('joins one private channel per topic after auth, shared by every listener', async () => {
@@ -86,6 +90,29 @@ describe('liveSignalChannel', () => {
 
     expect(status).toHaveBeenCalledWith('CHANNEL_ERROR');
     stop();
+  });
+
+  it('removes a stale same-topic channel before joining', async () => {
+    const stale = { topic: 'realtime:t:stale' };
+    mocks.getChannels.mockReturnValue([stale]);
+    const stop = subscribeToLiveSignal('t:stale', 'e', vi.fn());
+    await flush();
+
+    expect(mocks.remove).toHaveBeenCalledWith(stale);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('lets the next subscriber retry after an auth failure', async () => {
+    mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+    const first = subscribeToLiveSignal('t:retry', 'e', vi.fn());
+    await flush();
+    const second = subscribeToLiveSignal('t:retry', 'e', vi.fn());
+    await flush();
+
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    first();
+    second();
   });
 
   it('builds the per-show announcement topic', () => {

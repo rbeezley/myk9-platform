@@ -4,6 +4,11 @@
 -- * `shows:changes`           event `show_change`          payload { id, op }
 -- * `show:<id>:announcements` event `announcement_change`  payload { id, op }
 --
+-- Known, accepted (same posture as show:<id>:changes): a signal reveals only that a row id
+-- changed and when. A draft show's id and edit timing reach any subscriber to shows:changes,
+-- and any signed-in account hears announcement activity for a show id it knows. No content
+-- leaves: the receiver's re-read is RLS-gated.
+--
 -- Tables stay in the supabase_realtime publication until `realtime.subscription` shows no
 -- subscriber (older cached clients); a later migration drops them.
 

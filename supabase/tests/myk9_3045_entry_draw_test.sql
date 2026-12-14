@@ -6,6 +6,7 @@
 --                                                    ANOTHER exhibitor (a co-owner), whose row is untouched
 --   C3 cancelled, C4 completed (dog 404)          -> both void
 --   C5 belongs to ANOTHER show's trial (dog 404)  -> void
+--   C10 in SETUP (not started)                    -> drawn in
 --   C6 in a CANCELLED trial, C7 in a COMPLETED trial, C8 already in_progress, C9 with a scored dog (dog 404) -> void
 -- plus a draw show whose entries are still open (S2), a first-received show (S3) and a cancelled draw show (S4).
 --
@@ -13,10 +14,10 @@
 -- D2  a draw show whose entries are still open refuses (55000)
 -- D3  a first-received show refuses (55000)
 -- D3b a cancelled show refuses (55000)
--- D4  the secretary's draw files 11 requests: 2 drawn in, 1 waitlisted, 8 void
+-- D4  the secretary's draw files 12 requests: 3 drawn in, 1 waitlisted, 8 void
 -- D5  the seed is generated on the server (72 characters); the stored order is exactly
 --     sha256(seed || ':' || id) ascending
--- D6  every request has a distinct draw position 1..11
+-- D6  every request has a distinct draw position 1..12
 -- D7  C1 holds exactly one pending-payment entry (its limit)
 -- D8  the C1 loser waits at position 1 on the wait list
 -- D9  C2: one pending-payment entry (dog 401); the co-owner's wait-list row is untouched and the 403 request is void
@@ -152,7 +153,8 @@ VALUES
   (pg_temp.id('306'), pg_temp.id('203'), 'Cancelled Trial Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true),
   (pg_temp.id('307'), pg_temp.id('204'), 'Completed Trial Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true),
   (pg_temp.id('308'), pg_temp.id('201'), 'Started Class', 'Interior', 'Advanced', 'in_progress', 'manual', 30, 3, true),
-  (pg_temp.id('309'), pg_temp.id('201'), 'Running Class', 'Interior', 'Excellent', 'upcoming', 'manual', 30, 3, true);
+  (pg_temp.id('309'), pg_temp.id('201'), 'Running Class', 'Interior', 'Excellent', 'upcoming', 'manual', 30, 3, true),
+  (pg_temp.id('310'), pg_temp.id('201'), 'Setup Class', 'Interior', 'Master', 'setup', 'manual', 30, 3, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-3045 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
@@ -175,7 +177,8 @@ VALUES
   (pg_temp.id('508'), pg_temp.id('101'), pg_temp.id('306'), pg_temp.profile(), pg_temp.id('404')),
   (pg_temp.id('509'), pg_temp.id('101'), pg_temp.id('307'), pg_temp.profile(), pg_temp.id('404')),
   (pg_temp.id('510'), pg_temp.id('101'), pg_temp.id('308'), pg_temp.profile(), pg_temp.id('404')),
-  (pg_temp.id('511'), pg_temp.id('101'), pg_temp.id('309'), pg_temp.profile(), pg_temp.id('404'));
+  (pg_temp.id('511'), pg_temp.id('101'), pg_temp.id('309'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('512'), pg_temp.id('101'), pg_temp.id('310'), pg_temp.profile(), pg_temp.id('402'));
 
 -- A dog already scored in C9 means the class has started even though classes.status still says upcoming.
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, is_scored)
@@ -221,7 +224,7 @@ SELECT set_config('myk9.draw_result',
 SELECT pg_temp.expect_eq(
   (SELECT (r->>'requests') || '/' || (r->>'drawn_in') || '/' || (r->>'waitlisted') || '/' || (r->>'void')
      FROM (SELECT current_setting('myk9.draw_result')::jsonb AS r) x),
-  '11/2/1/8', 'D4 11 requests: 2 drawn in, 1 waitlisted, 8 void');
+  '12/3/1/8', 'D4 12 requests: 3 drawn in, 1 waitlisted, 8 void');
 
 RESET ROLE;
 
@@ -239,7 +242,7 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(r.draw_position::text, ',' ORDER BY r.draw_position)
      FROM public.entry_draw_requests r WHERE r.show_id = pg_temp.id('101')),
-  '1,2,3,4,5,6,7,8,9,10,11', 'D6 positions 1..11, each used once');
+  '1,2,3,4,5,6,7,8,9,10,11,12', 'D6 positions 1..12, each used once');
 
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries e
@@ -262,6 +265,10 @@ SELECT pg_temp.expect_eq(
   (SELECT r.status FROM public.entry_draw_requests r WHERE r.id = pg_temp.id('504'))
   || '/' || (SELECT w.status || '/' || (w.exhibitor_id = pg_temp.profile2())::text FROM public.waitlist_entries w WHERE w.id = pg_temp.id('601')),
   'void/waiting/true', 'D9b the co-owner conflict is void and the other exhibitor''s row is untouched');
+
+SELECT pg_temp.expect_eq(
+  (SELECT r.status FROM public.entry_draw_requests r WHERE r.id = pg_temp.id('512')),
+  'drawn_in', 'D9d a class in setup has not started and is drawn in');
 
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(r.status, ',' ORDER BY r.id) FROM public.entry_draw_requests r

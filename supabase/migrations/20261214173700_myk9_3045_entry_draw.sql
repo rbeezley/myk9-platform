@@ -139,7 +139,7 @@ ON CONFLICT (table_name, column_name) DO NOTHING;
 
 -- The ONE rule for "this class can still take a drawn-in entry", kept in one place so the draw never grows a second,
 -- slightly different eligibility test. Mirrors add_to_waitlist's refusals (MYK9-2692): the class and its trial are live,
--- belong to this show, have not been cancelled, started or finished, and no dog in the class is in the ring or scored
+-- belong to this show, have not been cancelled, started or finished (a class in setup has not started), and no dog in the class is in the ring or scored
 -- (classes.status lags, so a dog in the ring or a score means the class has started).
 CREATE OR REPLACE FUNCTION private.entry_draw_class_enterable(p_class_id uuid, p_show_id uuid)
 RETURNS boolean
@@ -157,7 +157,7 @@ AS $$
       AND t.deleted_at IS NULL
       AND t.status = 'upcoming'
       AND c.deleted_at IS NULL
-      AND c.status = 'upcoming'
+      AND c.status IN ('upcoming', 'setup')
   )
   AND NOT EXISTS (
     SELECT 1

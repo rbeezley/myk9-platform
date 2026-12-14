@@ -30,24 +30,23 @@ On a quiet pass almost all of them return nothing, yet each is a separate HTTP r
 
 Because the function runs as the caller, every `EXISTS` passes through the table's own RLS policy, the same policy the delta read uses. The answer is "does a row you can already read have `updated_at` after T?". The caller could get that by running the delta read themselves. **The function adds no new information: no ids, no counts, nothing about rows they cannot see.** It also restates no access rules, so nothing can drift when a policy changes, and it does not depend on the RLS helper work (MYK9-3032).
 
-### Measured: RLS is the cost, so check "anything at all?" first (2026-12-14)
+### Measured on production (2026-12-14)
 
-Production, warm, 20-run loop inside a rolled-back transaction, as a real exhibitor and a real secretary, with no row changed in the window:
+Warm loops inside a rolled-back transaction, as a real exhibitor and a real secretary, with no row changed in the window:
 
-| Check                                                        | Exhibitor | Secretary |
-| ------------------------------------------------------------ | --------- | --------- |
-| Invoker probe, 10 `EXISTS` under RLS, one statement          | 18.3 ms   | 18.2 ms   |
-| Today's 10 delta reads (statement cost only, no HTTP)        | 16.9 ms   | 18.6 ms   |
-| Same 10 `EXISTS` without RLS (table-wide "anything at all?") | 0.87 ms   | 0.87 ms   |
+| Check                                                                       | Exhibitor | Secretary |
+| --------------------------------------------------------------------------- | --------- | --------- |
+| Today's 10 delta reads, statement cost only (each re-planned, no HTTP)      | 16.9 ms   | 18.6 ms   |
+| Invoker probe as a PL/pgSQL function (cached plans, as in production)       | 8.2 ms    | 7.3 ms    |
+| Of that, `trials` + `classes` (their RLS runs before the `updated_at` test) | ~7 ms     | ~7.3 ms   |
+| The other eight tables together                                             | ~2 ms     | ~2 ms     |
+| Same ten checks with no RLS at all (table-wide), for comparison             | 0.87 ms   | 0.87 ms   |
 
-The time is not in reading rows. Several policies (`trials`, `classes`, `dogs`, `waitlist_entries`) build the caller's "which shows / dogs can I see" set once per statement, even when no row passes the `updated_at` filter. A plain invoker probe would therefore save the 9 extra requests but almost none of the database time.
+So the probe roughly halves the database time of a quiet pass and replaces 10 requests with 1. The rest is the `trials` and `classes` policies, which build the caller's visible-show set once per statement before the timestamp filter gets a chance to rule every row out.
 
-**So the function works in two stages:**
+**Considered and dropped: a table-wide pre-check in a hidden definer helper.** It would cut a quiet probe to about 1 ms without telling the caller anything new. But the helper cannot live in `private`: signed-in users have no `USAGE` there, and `schema_security_invariants_test` section E pins that. Any other schema would be a new surface, and it would depend on a dashboard setting (exposed schemas) that a migration cannot pin. Not worth it for about 6 ms.
 
-1. **Stage 1, table-wide:** a private helper `private.replication_tables_changed_since(jsonb)` (`SECURITY DEFINER`, in the `private` schema, which PostgREST does not expose, same pattern as `private.entry_results_caller_access_epoch`) answers per table whether any row at all moved after the watermark. Measured at under 1 ms for all ten tables.
-2. **Stage 2, as the caller:** only for the tables stage 1 says moved, the public invoker function runs the RLS-filtered `EXISTS`. A table nothing moved in answers `false` without touching RLS.
-
-The caller only ever sees the stage 2 answer, so the leak budget is unchanged: "a row you can read moved", never platform-wide activity. On a quiet pass the probe costs about 1 ms instead of 18. On a busy show day the busy tables still pay their RLS cost, but only in the probe, and the quiet tables cost nothing.
+**Follow-up, measured separately:** an `updated_at` index on `trials` and `classes` lets the index condition rule out every row before RLS runs. `trials` is rarely written. On `classes`, the cost to weigh is that every update moves `updated_at`, so updates stop being HOT. That is its own `CONCURRENTLY` migration, only if the post-ship step series says the probe still matters.
 
 ### Why it is safe to skip a read (no missed rows)
 
@@ -92,7 +91,7 @@ Then one step-series run (owner-approved), compared against the 2026-12-14 Micro
 
 ## Open checks before code
 
-- Done 2026-12-14 (table above). No `updated_at` index exists on any of the ten tables; stage 1 is a sequential scan without RLS and stays under 1 ms at today's sizes. An index is added only if a later measurement says so, in its own `CONCURRENTLY` migration.
+- Done 2026-12-14 (table above). No `updated_at` index exists on any of the ten tables; see the follow-up above.
 - Confirm each opted-in adapter's delta is a base-table read under RLS (the superset argument). The map above says yes for all ten.
 
 ## Non-goals

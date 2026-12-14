@@ -59,13 +59,14 @@ So the probe roughly halves the database time of a quiet pass and replaces 10 re
 
 - **Provider** (`ReplicationSyncProvider.triggerSync`, untargeted pass only): after the upload phase, ask each table for its probe watermark, send one probe, and pass each table its answer through `SyncOptions`. Scoped passes (realtime nudges for `entries`/`classes`/`paperwork_prints`) are unchanged.
 - **Engine** (`syncReplicatedTable`): when the answer is "unchanged and settled" and the pass is not a full sync, it uses an empty row list instead of calling `adapter.fetchRemoteRows`. Everything else (count cadence, cleanup, watermark) behaves as for today's empty delta, which is already the normal quiet-pass result.
-- **Adapters opt in** with a `changeProbeKey` and an optional `mustRead()` (classes: owed enrichment rows; armbands: an attended-shows backfill). A table that does not opt in is read as today.
+- **Adapters opt in** with a `changeProbeKey` and an optional `mustRead()` (armbands: an attended-shows backfill). A table that does not opt in is read as today.
+- **Not probed: `classes` and `judge_assignments`** (Codex round 1 on the client PR). Their rows carry values derived from other tables (classes: visibility, hide count, time limit, judge name; judge assignments: the class and trial schedule). A change to a source table does not move their own `updated_at`, so "nothing changed" from the probe does not mean nothing to refresh. They read every pass as today. During a show `classes` changes with every score anyway.
 - **Flag** `features.replicationChangeProbe`, default ON, so a rehearsal can A/B it and a regression is a flag flip.
-- **Harness:** the G9 virtual readers send the same probe, as they mirror the real pass (Phase 1 rule).
+- **Harness:** the G9 virtual readers send the same probe, as they mirror the real pass (Phase 1 rule). Split into its own PR after the client PR (a technical split within scope), and it lands before the next step-series run. Until then the rehearsal measures today's per-table reads.
 
 ### Expected effect (an estimate from the code, not measured)
 
-Quiet pass: 10 delta requests become 1 probe, plus `entries`' own probe and whatever counts are due. While a show is scoring, `entries`, `classes` and `armbands` will usually answer "changed" and still read. The quiet tables (`dogs`, `dog_registrations`, `clubs`, `waitlist_entries`, `paperwork_prints`, `trials`, `shows`) will mostly skip. The step series after this ships measures the real effect.
+Quiet pass: 10 delta requests become 1 probe, plus `entries`' own probe and whatever counts are due. While a show is scoring, `entries`, `classes` and `armbands` will usually answer "changed" and still read. The quiet tables (`dogs`, `dog_registrations`, `clubs`, `waitlist_entries`, `trials`, `shows`) will mostly skip; `classes` and `judge_assignments` always read (see above). The step series after this ships measures the real effect.
 
 ## Alternatives considered
 

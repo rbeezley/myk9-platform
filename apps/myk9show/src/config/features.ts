@@ -130,6 +130,14 @@ export const features = {
   // behaviour.
   replicationEntriesChangedSince: true,
 
+  // One "what changed?" request per sync pass (MYK9-3017, docs/plan-one-request-sync.md). Before
+  // an untargeted pass downloads, one `replication_changes_since` RPC asks, per table, whether a
+  // row the caller can read moved after the table's watermark; a table whose last read has settled
+  // and that nothing moved in skips its delta read. Counts, id scans and full syncs are unchanged.
+  // Any RPC error or unexpected answer reads every table. KILL SWITCH: false = read every table on
+  // every pass, the pre-MYK9-3017 behaviour.
+  replicationChangeProbe: true,
+
   // Role editing (MYK9-2564, docs/plan-site-admin-roles-console.md, owner decision 1:
   // "Read-only for launch"). KILL SWITCH - OFF. The role page shows the permission list
   // read-only: no Save, Reset, Grant All, Revoke All, Clone or Delete, the Overview has no

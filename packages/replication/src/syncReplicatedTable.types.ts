@@ -37,6 +37,12 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
    */
   fetchRowsById?(ids: string[]): Promise<TRemote[]>;
   /**
+   * MYK9-3017: true when this sync must read even though the pass's probe said nothing moved
+   * (work the adapter still owes, such as enrichment retries). Omit it when the delta read is the
+   * adapter's only remote work.
+   */
+  mustReadDespiteChangeProbe?(): boolean | Promise<boolean>;
+  /**
    * Return the server-side row count visible to this sync scope. This count is
    * persisted separately from the local cache count so quota eviction cannot
    * make a partial replica appear complete.

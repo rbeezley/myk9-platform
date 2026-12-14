@@ -267,6 +267,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         forceFullSync,
         ...(options?.signal ? { signal: options.signal } : {}),
+        ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
       }
     );
 

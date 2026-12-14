@@ -63,6 +63,24 @@ describe('entry rush workflow', () => {
     );
   });
 
+  it('uses its own Stripe sandbox secret everywhere and proves the endpoint before it seeds', () => {
+    expect(workflow).not.toContain('secrets.STRIPE_TEST_SECRET_KEY');
+    expect(workflow.match(/secrets\.RUSH_STRIPE_TEST_SECRET_KEY/g)?.length).toBeGreaterThanOrEqual(
+      4
+    );
+    const prepare = job('prepare');
+    expect(prepare.indexOf('entry-rush-endpoint-check.ts')).toBeGreaterThan(-1);
+    expect(prepare.indexOf('entry-rush-endpoint-check.ts')).toBeLessThan(
+      prepare.indexOf('Seed the rush fixture')
+    );
+  });
+
+  it('publishes the evidence even when the step fails', () => {
+    const judge = job('aggregate').slice(job('aggregate').indexOf('Judge the step'));
+    expect(judge.indexOf('set +e')).toBeLessThan(judge.indexOf('entry-rush-aggregate.ts'));
+    expect(judge.indexOf('GITHUB_STEP_SUMMARY')).toBeLessThan(judge.indexOf('exit $status'));
+  });
+
   it('starts from an empty fixture and marks the teardown before it seeds', () => {
     const prepare = job('prepare');
     expect(prepare.indexOf('verify-clean')).toBeLessThan(prepare.indexOf('Mark rush teardown'));

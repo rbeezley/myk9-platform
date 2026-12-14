@@ -473,10 +473,27 @@ ramp plus ten minutes, `LOAD_TEST_PLATFORM_DURATION_MS`), 16 real-browser runner
 aggregate (reconcile, then judge; evidence goes to the job summary and the `rush-evidence`
 artifact), and cleanup, which always runs: `teardown` then `verify-clean`.
 
-Secrets it needs beyond the show-day rehearsal's: `STRIPE_TEST_SECRET_KEY` (sandbox key) and
-`RUSH_EXHIBITOR_PASSWORD` (the shared password of the test exhibitors). Before the first hosted run
-the owner registers, in the Stripe sandbox dashboard, exactly one webhook endpoint:
-`https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook` listening for
-`checkout.session.completed`, and sets the project's `stripe-checkout` function to that sandbox's
-key; the spec refuses to start any browser while the sandbox has any other enabled endpoint. Nothing
-here runs without the owner's go, and only the owner resizes the database.
+Secrets it needs beyond the show-day rehearsal's: `RUSH_STRIPE_TEST_SECRET_KEY` (a sandbox key) and
+`RUSH_EXHIBITOR_PASSWORD` (the shared password of the test exhibitors).
+
+The rush needs an ENABLED webhook endpoint in its Stripe sandbox, which the Nightly paid journeys
+refuse to run beside (`stripeWebhookEndpointGuard.ts`). So the rush gets its own Stripe sandbox and
+its own secret, never the Nightly one, or every Nightly paid run would fail while the endpoint is
+registered. One-time owner setup, none of which this workflow or its author does:
+
+1. In the rush sandbox register exactly one endpoint,
+   `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, for
+   `checkout.session.completed`.
+2. Set the production project's `STRIPE_SECRET_KEY` to that sandbox's key and its
+   `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret (`stripe-webhook` needs both; an old
+   signing secret cannot verify the new endpoint's deliveries, so payments would succeed and never
+   be fulfilled). This points production's Stripe at the rush sandbox until it is set back.
+3. In the Stripe dashboard send a test event to the endpoint: the function must answer a bad
+   signature with 400, never 5xx, which proves the endpoint reaches it. Then run step 50 first:
+   `prepare` refuses to seed unless the sandbox has that one enabled endpoint, the spec refuses to
+   open a browser otherwise, and `reconcile` fails any payment that was never fulfilled.
+
+`scripts/entry-rush-capacity.ts <entry-rush-result.json>...` turns one tier's saved step results
+(the `rush-evidence` artifacts) into the per-tier capacity report; it refuses two results for one
+step or results from two tiers. Nothing here runs without the owner's go, and only the owner
+resizes the database.

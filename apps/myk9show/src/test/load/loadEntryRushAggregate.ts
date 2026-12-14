@@ -6,6 +6,7 @@
  * from the issue. A step that cannot be proven complete fails; it is never skipped.
  */
 import { RUSH_STEPS, type RushStep } from './loadEntryRush';
+import type { PlatformObservation } from './loadEvaluation';
 import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
 import type { RushShardArtifact } from './loadEntryRushRun';
 import {
@@ -133,6 +134,12 @@ export function aggregateRushStep(
  * at the first failure, so a pass above a failure is not evidence of capacity.
  */
 export function highestPassingRushStep(results: readonly RushStepResult[]): RushStep | null {
+  const steps = results.map(result => result.step);
+  if (new Set(steps).size !== steps.length) {
+    throw new Error(
+      'More than one result for the same step: pass only the attempt that counts (a rerun replaces the failed one deliberately, never by input order).'
+    );
+  }
   if (new Set(results.map(result => result.computeTier)).size > 1) {
     throw new Error('Judge one compute tier at a time: the results span more than one tier.');
   }
@@ -175,4 +182,50 @@ export function renderRushEvidence(result: RushStepResult): string {
     lines.push('Database (platform sampler):', ...result.platform.map(line => `- ${line}`), '');
   }
   return lines.join('\n');
+}
+
+/** Capacity for one compute tier from the saved results of every step attempted on it. */
+export function renderRushCapacity(results: readonly RushStepResult[]): string {
+  const best = highestPassingRushStep(results);
+  const tier = results[0]?.computeTier ?? 'unknown';
+  const rows = [...results]
+    .sort((left, right) => left.step - right.step)
+    .map(result => `| ${result.step} | ${result.evaluation.pass ? 'pass' : 'FAIL'} |`);
+  return [
+    `## Entry rush capacity on ${tier}`,
+    '',
+    best === null
+      ? 'No step passed: this size has not shown it can take even the smallest rush.'
+      : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
+    '',
+    '| Step | Result |',
+    '| --- | --- |',
+    ...rows,
+    '',
+  ].join('\n');
+}
+
+const SLOWEST_STATEMENTS = 5;
+
+/** Database lines for the evidence; says plainly when the sampler gave nothing usable. */
+export function rushPlatformLines(
+  platform: PlatformObservation | undefined,
+  unavailableReason = 'the sampler artifact was missing or did not match this run'
+): string[] {
+  if (!platform) return [`Database telemetry unavailable: ${unavailableReason}.`];
+  const peak = (value: number, unit: string): string =>
+    Number.isFinite(value) ? `${value}${unit}` : 'not sampled';
+  const slowest = [...platform.statementDeltas]
+    .sort((left, right) => right.totalExecTimeMs - left.totalExecTimeMs)
+    .slice(0, SLOWEST_STATEMENTS)
+    .map(
+      delta =>
+        `Statement ${delta.queryId}: ${delta.calls} calls, mean ${Math.round(delta.meanExecTimeMs * 10) / 10} ms, total ${Math.round(delta.totalExecTimeMs)} ms`
+    );
+  return [
+    `Peak CPU ${peak(platform.peakCpuPercent, '%')}`,
+    `Peak IO ${peak(platform.peakIoPercent, '%')}`,
+    `Peak connections ${peak(platform.peakConnections, '')}`,
+    ...(slowest.length > 0 ? slowest : ['No statement deltas were captured.']),
+  ];
 }

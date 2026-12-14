@@ -4,7 +4,9 @@ import {
   aggregateRushStep,
   assertRushShardSet,
   highestPassingRushStep,
+  renderRushCapacity,
   renderRushEvidence,
+  rushPlatformLines,
   type RushStepResult,
 } from './loadEntryRushAggregate';
 import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
@@ -171,5 +173,50 @@ describe('highest passing step', () => {
     expect(highestPassingRushStep([result(50, false), result(100, true)])).toBeNull();
     expect(highestPassingRushStep([result(50, true), result(200, true)])).toBe(50);
     expect(highestPassingRushStep([])).toBeNull();
+  });
+});
+
+describe('entry rush capacity and telemetry reports', () => {
+  const passed = (step: RushStepResult['step'], pass = true): RushStepResult => ({
+    ...aggregateRushStep(twoShards(), report(twoShards(), pass ? [] : ['x']), 'Micro'),
+    step,
+  });
+
+  it('refuses two results for one step instead of letting input order decide', () => {
+    expect(() => highestPassingRushStep([passed(50, false), passed(50, true)])).toThrow(
+      /same step/
+    );
+    expect(() => highestPassingRushStep([passed(50, true), passed(50, false)])).toThrow(
+      /same step/
+    );
+  });
+
+  it('reports the highest step and each result for one tier', () => {
+    const text = renderRushCapacity([passed(100), passed(50), passed(200, false)]);
+    expect(text).toContain('capacity on Micro');
+    expect(text).toContain('passed with every lower step also passing: 100 exhibitors');
+    expect(text).toContain('| 200 | FAIL |');
+  });
+
+  it('says plainly when no step passed', () => {
+    expect(renderRushCapacity([passed(50, false)])).toContain('No step passed');
+  });
+
+  it('renders the slowest statements and marks missing measurements', () => {
+    const lines = rushPlatformLines({
+      peakCpuPercent: 91,
+      peakIoPercent: Number.NaN,
+      peakConnections: 40,
+      statementDeltas: [
+        { queryId: 'a', calls: 1, rows: 1, totalExecTimeMs: 10, meanExecTimeMs: 10 },
+        { queryId: 'b', calls: 2, rows: 2, totalExecTimeMs: 900, meanExecTimeMs: 450 },
+      ],
+    } as never);
+    expect(lines[0]).toBe('Peak CPU 91%');
+    expect(lines[1]).toBe('Peak IO not sampled');
+    expect(lines[3]).toContain('Statement b');
+    expect(rushPlatformLines(undefined)).toEqual([
+      'Database telemetry unavailable: the sampler artifact was missing or did not match this run.',
+    ]);
   });
 });

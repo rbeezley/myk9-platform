@@ -188,15 +188,21 @@ export function renderRushEvidence(result: RushStepResult): string {
 export function renderRushCapacity(results: readonly RushStepResult[]): string {
   const best = highestPassingRushStep(results);
   const tier = results[0]?.computeTier ?? 'unknown';
+  // A step above the first gap says nothing about capacity: name the gap instead of "none passed".
+  const given = new Set(results.map(result => result.step));
+  const top = Math.max(0, ...results.map(result => result.step));
+  const missing = RUSH_STEPS.filter(step => step < top && !given.has(step));
   const rows = [...results]
     .sort((left, right) => left.step - right.step)
     .map(result => `| ${result.step} | ${result.evaluation.pass ? 'pass' : 'FAIL'} |`);
   return [
     `## Entry rush capacity on ${tier}`,
     '',
-    best === null
-      ? 'No step passed: this size has not shown it can take even the smallest rush.'
-      : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
+    missing.length > 0
+      ? `Insufficient evidence: no result for step ${missing.join(', ')}, so capacity cannot be stated until every lower step has been run.`
+      : best === null
+        ? 'No step passed: this size has not shown it can take even the smallest rush.'
+        : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
     '',
     '| Step | Result |',
     '| --- | --- |',

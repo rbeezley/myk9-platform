@@ -490,10 +490,13 @@ workflow or its author does:
    (`stripe-webhook` needs it and `STRIPE_SECRET_KEY`; an old signing secret cannot verify the new
    endpoint's deliveries, so payments would succeed and never be fulfilled). Its `STRIPE_SECRET_KEY`
    must be this sandbox's key.
-3. In the Stripe dashboard send a test event to the endpoint: the function must answer a bad
-   signature with 400, never 5xx, which proves the endpoint reaches it. Then run step 50 first:
-   `prepare` refuses to seed unless the sandbox has that one enabled endpoint, the spec refuses to
-   open a browser otherwise, and `reconcile` fails any payment that was never fulfilled.
+3. In the Stripe dashboard send a test event of a type the app ignores (for example
+   `customer.created`) to the endpoint. The delivery must show HTTP 200 with `{"received":true}`:
+   that is a signed event the function verified with the signing secret. A 400 "signature
+   verification failed" means the secret is wrong, and payments would succeed and never be
+   fulfilled; do not dispatch until it reads 200. Then run step 50 first: `prepare` refuses to seed
+   unless the sandbox has that one enabled endpoint, the spec refuses to open a browser otherwise,
+   and `reconcile` fails any payment that was never fulfilled.
 4. After the run, remove the endpoint so Nightly's paid journeys run again.
 
 `scripts/entry-rush-capacity.ts <entry-rush-result.json>...` turns one tier's saved step results

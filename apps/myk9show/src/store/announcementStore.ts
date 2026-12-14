@@ -1,9 +1,12 @@
 import { create } from 'zustand';
-import { supabase } from '@/services/database/supabaseClient';
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import {
+  ANNOUNCEMENT_CHANGE_EVENT,
+  announcementChangesTopic,
+  subscribeToLiveSignal,
+  type LiveSignalStatus,
+} from '@/features/show-live-sync/liveSignalChannel';
 import type {
   ShowAnnouncement,
-  DbShowAnnouncement,
   CreateAnnouncementInput,
   UpdateAnnouncementInput,
   AnnouncementAuthorRole,
@@ -25,10 +28,13 @@ interface AnnouncementState {
   isLoading: boolean;
   error: string | null;
   currentShowIds: string[];
-  channels: RealtimeChannel[];
+  /** Unsubscribe functions for the per-show announcement signal topics. */
+  channels: Array<() => void>;
 
   subscribe: (showIds: string[]) => Promise<void>;
   unsubscribe: () => void;
+  /** Re-reads one show's announcements after a live signal, toasting new high/urgent ones. */
+  refreshShowAnnouncements: (showId: string) => Promise<void>;
   createAnnouncement: (
     input: CreateAnnouncementInput,
     authorId: string,
@@ -80,99 +86,25 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
 
       set({ announcements: all, unreadCount: computeUnreadCount(all), isLoading: false });
 
-      // Set up realtime channels
-      const channels: RealtimeChannel[] = [];
+      // One signal per announcement change; each re-reads that show through the normal path
+      // (MYK9-3021: this moved off the database change feed, so a signal carries no row data).
+      const channels: Array<() => void> = [];
       for (const showId of showIds) {
-        // Defensive: realtime-js `channel(topic)` returns an existing channel
-        // when one with this topic is already registered (RealtimeClient
-        // 2.106.2). A rapid re-subscribe — React StrictMode double-mount or a
-        // fast route change before the prior fetch resolves — can leave a joined
-        // `announcements-<id>` channel, and adding `.on('postgres_changes')` to
-        // an already-subscribed channel throws "cannot add postgres_changes
-        // callbacks" (QA-CONSOLE-ERROR-017). Remove any stale channel for this
-        // topic so we always build a fresh subscription.
-        const realtimeTopic = `realtime:announcements-${showId}`;
-        const staleChannel = supabase.getChannels().find(c => c.topic === realtimeTopic);
-        if (staleChannel) {
-          await supabase.removeChannel(staleChannel);
-        }
-
-        // Stays on postgres_changes (MYK9-1363): the filter is per show and INSERT only, and the
-        // show broadcast channel (`show:{id}:changes`, features/show-live-sync/showChangeSignal.ts)
-        // carries no announcement payload, so it cannot replace this subscription.
-        const channel = supabase
-          .channel(`announcements-${showId}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'INSERT',
-              schema: 'public',
-              table: 'show_announcements',
-              filter: `show_id=eq.${showId}`,
-            },
-            payload => {
-              const newAnn: ShowAnnouncement = {
-                ...(payload.new as DbShowAnnouncement),
-                is_read: false,
-              };
-              set(state => {
-                // Dedup: skip if already present (optimistic create or duplicate event)
-                if (state.announcements.some(a => a.id === newAnn.id)) return state;
-                const updated = [newAnn, ...state.announcements];
-                return { announcements: updated, unreadCount: computeUnreadCount(updated) };
-              });
-
-              // Trigger toast for high/urgent announcements (per spec: realtime flow step 4)
-              if (newAnn.priority === 'high' || newAnn.priority === 'urgent') {
-                useToastStore.getState().addToast({
-                  id: `ann-${newAnn.id}`,
-                  type: 'announcement',
-                  title: newAnn.title,
-                  body: newAnn.content,
-                  priority: newAnn.priority,
-                  timestamp: Date.now(),
-                });
-              }
-            }
+        let wasLive = false;
+        const onStatus = (status: LiveSignalStatus) => {
+          // A reconnect may have missed signals: re-read once the topic is live again.
+          if (status !== 'SUBSCRIBED') return;
+          if (wasLive) void get().refreshShowAnnouncements(showId);
+          wasLive = true;
+        };
+        channels.push(
+          subscribeToLiveSignal(
+            announcementChangesTopic(showId),
+            ANNOUNCEMENT_CHANGE_EVENT,
+            () => void get().refreshShowAnnouncements(showId),
+            onStatus
           )
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'show_announcements',
-              filter: `show_id=eq.${showId}`,
-            },
-            payload => {
-              set(state => {
-                const updated = state.announcements.map(a =>
-                  a.id === (payload.new as DbShowAnnouncement).id
-                    ? { ...a, ...(payload.new as DbShowAnnouncement) }
-                    : a
-                );
-                return { announcements: updated, unreadCount: computeUnreadCount(updated) };
-              });
-            }
-          )
-          .on(
-            'postgres_changes',
-            {
-              event: 'DELETE',
-              schema: 'public',
-              table: 'show_announcements',
-              filter: `show_id=eq.${showId}`,
-            },
-            payload => {
-              const deletedId = (payload.old as { id: string }).id;
-              set(state => {
-                const updated = state.announcements.filter(a => a.id !== deletedId);
-                return { announcements: updated, unreadCount: computeUnreadCount(updated) };
-              });
-            }
-          );
-
-        await channel.subscribe();
-        channels.push(channel);
+        );
       }
 
       set({ channels });
@@ -185,11 +117,46 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
     }
   },
 
+  refreshShowAnnouncements: async showId => {
+    if (!get().currentShowIds.includes(showId)) return;
+    try {
+      const fresh = await getAnnouncementsByShow(showId);
+      if (!get().currentShowIds.includes(showId)) return;
+      const known = new Map(get().announcements.map(a => [a.id, a]));
+      const added = fresh.filter(a => !known.has(a.id));
+      set(state => {
+        // Keep optimistic rows still in flight (temp ids never reach the server list).
+        const others = state.announcements.filter(a => a.show_id !== showId);
+        const readLocally = new Set(
+          state.announcements.filter(a => a.show_id === showId && a.is_read).map(a => a.id)
+        );
+        const merged = [
+          ...others,
+          ...fresh.map(a => (readLocally.has(a.id) ? { ...a, is_read: true } : a)),
+        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        return { announcements: merged, unreadCount: computeUnreadCount(merged) };
+      });
+      for (const ann of added) {
+        // Trigger toast for high/urgent announcements (per spec: realtime flow step 4)
+        if (!ann.is_read && (ann.priority === 'high' || ann.priority === 'urgent')) {
+          useToastStore.getState().addToast({
+            id: `ann-${ann.id}`,
+            type: 'announcement',
+            title: ann.title,
+            body: ann.content,
+            priority: ann.priority,
+            timestamp: Date.now(),
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to refresh announcements:', 'announcements', { data: err });
+    }
+  },
+
   unsubscribe: () => {
     const { channels } = get();
-    for (const ch of channels) {
-      supabase.removeChannel(ch);
-    }
+    for (const stop of channels) stop();
     set({ channels: [], currentShowIds: [] });
   },
 
@@ -221,9 +188,18 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
       const created = await createAnnouncementQuery(input, authorId, authorRole, authorName);
       const createdAnnouncement = { ...created, is_read: true };
       // Replace optimistic with real data (realtime may also fire — dedup by replacing temp)
-      set(state => ({
-        announcements: state.announcements.map(a => (a.id === tempId ? createdAnnouncement : a)),
-      }));
+      set(state => {
+        // A live re-read can land first: it drops the temp row or already holds the real one.
+        const withoutTemp = state.announcements.filter(a => a.id !== tempId);
+        const hasReal = withoutTemp.some(a => a.id === created.id);
+        const hadTemp = withoutTemp.length !== state.announcements.length;
+        const updated = hasReal
+          ? withoutTemp
+          : hadTemp
+            ? state.announcements.map(a => (a.id === tempId ? createdAnnouncement : a))
+            : [createdAnnouncement, ...withoutTemp];
+        return { announcements: updated, unreadCount: computeUnreadCount(updated) };
+      });
       return createdAnnouncement;
     } catch (err) {
       // Rollback optimistic

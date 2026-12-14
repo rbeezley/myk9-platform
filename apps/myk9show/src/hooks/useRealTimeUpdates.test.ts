@@ -1,21 +1,30 @@
 import { act, renderHook } from '@/test/utils/testUtils';
-import { supabase } from '@/lib/supabase';
 import { useShowStore } from '@/store/showStore';
 import type { Show } from '@/types/show-types';
 import { readClubsByIdOrThrow, readJudgeAssignmentsOrNull } from '@/store/showStoreReads';
 import { replicatedShowsTable, type ReplicatedShow } from '@/services/replication';
 import { rowToShow } from '@/services/replication/showRowMapping';
+import {
+  SHOWS_CHANGES_TOPIC,
+  SHOW_CHANGE_EVENT,
+  subscribeToLiveSignal,
+} from '@/features/show-live-sync/liveSignalChannel';
 import { useRealTimeUpdates } from './useRealTimeUpdates';
 
 type ShowsPayload = { eventType: string; new?: Record<string, unknown>; old?: Partial<Show> };
 
-const channel = {
-  on: vi.fn().mockReturnThis(),
-  subscribe: vi.fn().mockReturnThis(),
-};
-
-vi.mock('@/lib/supabase', () => ({
-  supabase: { channel: vi.fn(), removeChannel: vi.fn() },
+// The live-signal channel is mocked: a test drives the captured listener the way a broadcast
+// `show_change` message would, and checks the topic it joined and that it unsubscribed.
+const liveSignal = vi.hoisted(() => ({
+  listeners: [] as Array<(payload: unknown) => void>,
+  unsubscribe: vi.fn(),
+}));
+vi.mock('@/features/show-live-sync/liveSignalChannel', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/show-live-sync/liveSignalChannel')>()),
+  subscribeToLiveSignal: vi.fn((_topic: string, _event: string, listener: (p: unknown) => void) => {
+    liveSignal.listeners.push(listener);
+    return liveSignal.unsubscribe;
+  }),
 }));
 vi.mock('@/store/showStoreReads', async importOriginal => ({
   ...(await importOriginal<typeof import('@/store/showStoreReads')>()),
@@ -65,10 +74,14 @@ function deferredPull(fixedRow?: Record<string, unknown>) {
   return () => release();
 }
 
+/** Feeds the registered listener the broadcast signal `{ id, op }` for a change payload. */
 function showsHandler(): (payload: ShowsPayload) => void {
-  const call = channel.on.mock.calls.find(([, filter]) => filter.table === 'shows');
-  if (!call) throw new Error('shows postgres_changes handler was not registered');
-  return call[2];
+  const listener = liveSignal.listeners.at(-1);
+  if (!listener) throw new Error('show_change listener was not registered');
+  return payload => {
+    const id = (payload.new?.id as string | undefined) ?? payload.old?.id;
+    listener(id ? { id, op: payload.eventType } : { op: payload.eventType });
+  };
 }
 
 const ids = () => useShowStore.getState().shows.map(s => s.id);
@@ -78,7 +91,7 @@ describe('useRealTimeUpdates', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(supabase.channel).mockReturnValue(channel as never);
+    liveSignal.listeners.length = 0;
     vi.mocked(readClubsByIdOrThrow).mockResolvedValue(new Map());
     vi.mocked(readJudgeAssignmentsOrNull).mockResolvedValue(null);
     serverRows = new Map([
@@ -104,28 +117,24 @@ describe('useRealTimeUpdates', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the public show listener without subscribing Browse Shows to entries', () => {
+  it('listens on the shows signal topic without subscribing Browse Shows to entries', () => {
     const { unmount } = renderHook(() => useRealTimeUpdates());
 
-    expect(supabase.channel).toHaveBeenCalledTimes(1);
-    expect(supabase.channel).toHaveBeenCalledWith('realtime-shows');
-    expect(channel.on).toHaveBeenCalledWith(
-      'postgres_changes',
-      expect.objectContaining({ table: 'shows' }),
+    expect(subscribeToLiveSignal).toHaveBeenCalledTimes(1);
+    expect(subscribeToLiveSignal).toHaveBeenCalledWith(
+      SHOWS_CHANGES_TOPIC,
+      SHOW_CHANGE_EVENT,
       expect.any(Function)
     );
-    expect(channel.on).not.toHaveBeenCalledWith(
-      'postgres_changes',
-      expect.objectContaining({ table: 'entries' }),
-      expect.any(Function)
-    );
+    expect(SHOWS_CHANGES_TOPIC).toBe('shows:changes');
 
     unmount();
+    expect(liveSignal.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('subscribes exactly once across store updates that change shows', async () => {
     const { rerender, unmount } = renderHook(() => useRealTimeUpdates());
-    expect(channel.subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribeToLiveSignal).toHaveBeenCalledTimes(1);
 
     serverRows.set('show-1', makeRow('show-1', 'Alpha renamed'));
     await act(async () => {
@@ -137,12 +146,11 @@ describe('useRealTimeUpdates', () => {
     rerender();
 
     expect(ids()).toEqual(['show-3']);
-    expect(channel.subscribe).toHaveBeenCalledTimes(1);
-    expect(supabase.channel).toHaveBeenCalledTimes(1);
-    expect(supabase.removeChannel).not.toHaveBeenCalled();
+    expect(subscribeToLiveSignal).toHaveBeenCalledTimes(1);
+    expect(liveSignal.unsubscribe).not.toHaveBeenCalled();
 
     unmount();
-    expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+    expect(liveSignal.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('re-reads only the changed show on UPDATE, without reloading the list', async () => {
@@ -383,7 +391,8 @@ describe('useRealTimeUpdates', () => {
     unmount();
   });
 
-  it('removes a show whose UPDATE soft-deletes it, without a re-read', async () => {
+  it('removes a show whose UPDATE soft-deletes it, once the re-read no longer returns it', async () => {
+    serverRows.delete('show-1');
     const { unmount } = renderHook(() => useRealTimeUpdates());
 
     await act(async () => {
@@ -394,13 +403,14 @@ describe('useRealTimeUpdates', () => {
     });
 
     expect(ids()).toEqual(['show-2']);
-    expect(pullShowById()).not.toHaveBeenCalled();
+    expect(pullShowById()).toHaveBeenCalledWith('show-1');
     expect(deleteRowsIfClean()).toHaveBeenCalledWith(['show-1']);
 
     unmount();
   });
 
   it('never adds a soft-deleted show that arrives as an INSERT', async () => {
+    serverRows.delete('show-3');
     const { unmount } = renderHook(() => useRealTimeUpdates());
 
     await act(async () => {

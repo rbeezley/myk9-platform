@@ -12,23 +12,31 @@ vi.mock('@/services/database/announcements', () => ({
   markAllAnnouncementsRead: vi.fn(),
 }));
 
-// Mock supabase for realtime
-const mockSubscribe = vi.fn().mockResolvedValue(undefined);
-const mockChannel = vi.fn().mockReturnValue({
-  on: vi.fn().mockReturnThis(),
-  subscribe: mockSubscribe,
-});
-const mockRemoveChannel = vi.fn();
-// Mirrors realtime-js: channel(topic) reuses an existing channel by topic, so
-// subscribe() now clears any stale same-topic channel first (QA-CONSOLE-ERROR-017).
-const mockGetChannels = vi.fn<() => unknown[]>(() => []);
-
-vi.mock('@/services/database/supabaseClient', () => ({
-  supabase: {
-    channel: (...args: unknown[]) => mockChannel(...args),
-    removeChannel: (...args: unknown[]) => mockRemoveChannel(...args),
-    getChannels: () => mockGetChannels(),
-  },
+// The live-signal channel is mocked: tests drive the captured listeners like broadcast messages.
+const live = vi.hoisted(() => ({
+  subs: [] as Array<{
+    topic: string;
+    event: string;
+    listener: (payload: unknown) => void;
+    onStatus?: (status: string) => void;
+    stop: ReturnType<typeof vi.fn>;
+  }>,
+  addToast: vi.fn(),
+}));
+vi.mock('@/features/show-live-sync/liveSignalChannel', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/show-live-sync/liveSignalChannel')>()),
+  subscribeToLiveSignal: vi.fn(
+    (
+      topic: string,
+      event: string,
+      listener: (payload: unknown) => void,
+      onStatus?: (status: string) => void
+    ) => {
+      const stop = vi.fn();
+      live.subs.push({ topic, event, listener, onStatus, stop });
+      return stop;
+    }
+  ),
 }));
 
 vi.mock('@/services/LoggingService', () => ({
@@ -37,7 +45,7 @@ vi.mock('@/services/LoggingService', () => ({
 
 vi.mock('@/store/toastStore', () => ({
   useToastStore: {
-    getState: () => ({ addToast: vi.fn() }),
+    getState: () => ({ addToast: live.addToast }),
   },
 }));
 
@@ -66,6 +74,7 @@ function makeAnnouncement(overrides: Partial<ShowAnnouncement> = {}): ShowAnnoun
 describe('announcementStore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    live.subs.length = 0;
     // Reset store state
     useAnnouncementStore.setState({
       announcements: [],
@@ -78,7 +87,7 @@ describe('announcementStore', () => {
   });
 
   describe('subscribe', () => {
-    it('fetches announcements and sets up realtime channels', async () => {
+    it('fetches announcements and listens on each show announcement topic', async () => {
       const ann = makeAnnouncement();
       vi.mocked(getAnnouncementsByShow).mockResolvedValue([ann]);
 
@@ -88,21 +97,70 @@ describe('announcementStore', () => {
       expect(state.announcements).toHaveLength(1);
       expect(state.unreadCount).toBe(1);
       expect(state.currentShowIds).toEqual(['show-1']);
-      expect(mockChannel).toHaveBeenCalledWith('announcements-show-1');
+      expect(live.subs.map(sub => [sub.topic, sub.event])).toEqual([
+        ['show:show-1:announcements', 'announcement_change'],
+      ]);
     });
 
-    it('removes a stale same-topic channel before re-subscribing (QA-CONSOLE-ERROR-017)', async () => {
-      // realtime-js channel(topic) reuses a registered channel by topic; a leftover
-      // joined channel makes the next `.on('postgres_changes')` throw. subscribe()
-      // must clear it first so it always builds a fresh subscription.
-      const staleChannel = { topic: 'realtime:announcements-show-1' };
-      mockGetChannels.mockReturnValueOnce([staleChannel]);
-      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
-
+    it('re-reads the show and toasts a new urgent announcement on a signal', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([makeAnnouncement()]);
       await useAnnouncementStore.getState().subscribe(['show-1']);
 
-      expect(mockRemoveChannel).toHaveBeenCalledWith(staleChannel);
-      expect(mockChannel).toHaveBeenCalledWith('announcements-show-1');
+      const urgent = makeAnnouncement({ id: 'ann-2', priority: 'urgent', title: 'Ring change' });
+      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([urgent, makeAnnouncement()]);
+      live.subs[0]?.listener({ id: 'ann-2', op: 'INSERT' });
+      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(2));
+
+      expect(getAnnouncementsByShow).toHaveBeenLastCalledWith('show-1');
+      expect(useAnnouncementStore.getState().unreadCount).toBe(2);
+      expect(live.addToast).toHaveBeenCalledTimes(1);
+      expect(live.addToast).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ann-ann-2', title: 'Ring change' })
+      );
+    });
+
+    it('drops a deleted announcement and keeps local read state on a signal', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([
+        makeAnnouncement({ id: 'a', is_read: true }),
+        makeAnnouncement({ id: 'b' }),
+      ]);
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+
+      // The server has not recorded the read yet; the device already knows it.
+      vi.mocked(getAnnouncementsByShow).mockResolvedValueOnce([
+        makeAnnouncement({ id: 'a', is_read: false }),
+      ]);
+      live.subs[0]?.listener({ id: 'b', op: 'DELETE' });
+      await vi.waitFor(() => expect(useAnnouncementStore.getState().announcements).toHaveLength(1));
+
+      const [only] = useAnnouncementStore.getState().announcements;
+      expect(only?.id).toBe('a');
+      expect(only?.is_read).toBe(true);
+      expect(useAnnouncementStore.getState().unreadCount).toBe(0);
+    });
+
+    it('re-reads after a reconnect but not on the first join', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+      vi.mocked(getAnnouncementsByShow).mockClear();
+
+      live.subs[0]?.onStatus?.('SUBSCRIBED');
+      expect(getAnnouncementsByShow).not.toHaveBeenCalled();
+
+      live.subs[0]?.onStatus?.('CLOSED');
+      live.subs[0]?.onStatus?.('SUBSCRIBED');
+      await vi.waitFor(() => expect(getAnnouncementsByShow).toHaveBeenCalledWith('show-1'));
+    });
+
+    it('ignores a signal for a show it is no longer subscribed to', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
+      await useAnnouncementStore.getState().subscribe(['show-1']);
+      useAnnouncementStore.getState().unsubscribe();
+      vi.mocked(getAnnouncementsByShow).mockClear();
+
+      live.subs[0]?.listener({ id: 'ann-1', op: 'UPDATE' });
+
+      expect(getAnnouncementsByShow).not.toHaveBeenCalled();
     });
 
     it('skips if already subscribed to same shows', async () => {
@@ -232,16 +290,13 @@ describe('announcementStore', () => {
   });
 
   describe('unsubscribe', () => {
-    it('removes all channels and clears show IDs', () => {
-      const fakeChannel = { topic: 'test' };
-      useAnnouncementStore.setState({
-        channels: [fakeChannel as never],
-        currentShowIds: ['show-1'],
-      });
+    it('stops every signal subscription and clears show IDs', async () => {
+      vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
+      await useAnnouncementStore.getState().subscribe(['show-1']);
 
       useAnnouncementStore.getState().unsubscribe();
 
-      expect(mockRemoveChannel).toHaveBeenCalledWith(fakeChannel);
+      expect(live.subs[0]?.stop).toHaveBeenCalledTimes(1);
       expect(useAnnouncementStore.getState().currentShowIds).toEqual([]);
       expect(useAnnouncementStore.getState().channels).toEqual([]);
     });

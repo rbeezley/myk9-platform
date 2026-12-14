@@ -2,13 +2,24 @@
 
 > **Status:** Active
 
-> **Depends on:** [`docs/plan-entry-payment-request.md`](plan-entry-payment-request.md). This plan reuses that plan's pay-to-claim primitive (payment links for unpaid entries, webhook reconciliation, waitlist cascade, offline-for-mail-in promotion, transparency surfaces). Do NOT start draw implementation until the pay-to-claim spine exists.
+> **Depends on:** [`docs/plan-entry-payment-request.md`](plan-entry-payment-request.md). This plan reuses that plan's pay-to-claim primitive (payment links for unpaid entries, webhook reconciliation, waitlist cascade, offline-for-mail-in promotion, transparency surfaces). **Unblocked 2026-12-14:** the spine is built (waitlist offers with payment links, no-payment waitlist entries, claimed spots get an entry form; MYK9-2685, 2681, 2939). Linear: MYK9-3045.
+
+> **Owner decisions (Richard, 2026-12-14):** (1) the secretary clicks "Run the draw" after checking mailed entries are keyed; no automatic draw at close. (2) v1 stores the seed and the full drawn order; commit-reveal hash is a later PR. (3) Per-show pick-one: a show is first-received OR random draw. (4) Launch target is AKC Scent Work (premium template "Entry Method: Random Draw": window of at least 7 days, draw within 48 hours of close, a second draw orders the waitlist). (5) No emojis in UI.
+
+> **Split (v1):** PR 1 migration + audit table + `run_entry_draw` RPC with behavioral SQL tests (money/entry acceptance: Codex review; no db push without Richard). PR 2 draw-mode intake (no charge, exhibitor sees "entered in the draw") and the show setting. PR 3 secretary "Run the draw" action and exhibitor outcome. Commit-reveal is PR 4, after launch.
 
 > **For agentic workers:** Implement this plan task by task with the `ship-it` skill. Checkbox (`- [ ]`) steps. Touches payment/Stripe + a fairness-critical randomization path — run `/codex:review` alongside `/review`, and treat the draw's auditability as load-bearing.
 
 **Goal:** Offer clubs a **random-draw (lottery) entry mode** as an alternative to first-come-first-served for over-subscribed shows. Every entry received by the closing date — online _and_ secretary-keyed mail-in — has equal odds; a seeded, auditable draw fills capacity and orders the waitlist. This neutralizes both the online-opening-rush and the mail-delay disadvantage in one mechanism.
 
 **Why this is fair (and why it exists):** "Fastest internet wins" and "fastest mail wins" are the two loudest entry complaints. A draw removes both. It is arguably _more_ fair to the retired/mail-in population than the FCFS + mail-in-reservation model, because a mailed entry that arrives by closing has identical odds to an online one — no reservation needed.
+
+## Design lock (2026-12-14, MYK9-3045 PR 1)
+
+- **Requests live in their own table** (`entry_draw_requests`: class, exhibitor, dog, handler, typed handler name, channel online or mail_in), not in `waitlist_entries`. The live waitlist and its automatic offers (MYK9-1003) stay untouched, so a request can never be offered a spot before the draw.
+- **The draw is one random permutation of every request in the show, then sequential promotion.** `run_entry_draw(show)` shuffles with a stored seed, inserts each request as a `waitlist_entries` row in that order, then calls the existing `promote_waitlist_entry_internal` in order until the class or judge-day is full (it raises `Class is full` / `Judge-day capacity is full`; the draw catches and skips). The existing function therefore enforces capacity, so the draw adds no capacity rule of its own. Winners become `pending-payment` entries with the normal payment-link offer; everyone else stays `waiting` in drawn order, which is the waitlist the AKC template asks for. One permutation for the whole show keeps classes that share a judge-day cap fair to each other.
+- **Audit:** `draw_runs` stores show, seed, run_by, run_at and the full ordered request ids; one run per show unless a logged override.
+- Open for PR 2: the intake RPC that writes a request (window, online-entries and cancelled-class checks restated from `add_to_waitlist`), and the no-charge cart path.
 
 ## Architecture — reuse, do not rebuild
 

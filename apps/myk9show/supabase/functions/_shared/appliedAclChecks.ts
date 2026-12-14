@@ -55,6 +55,9 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   entries: 'INSERT,UPDATE,DELETE',
   // MYK9-1601: officials only (RLS); no DELETE, notes soft-delete.
   entry_form_notes: 'SELECT,INSERT,UPDATE',
+  // MYK9-3045: show managers read through RLS; only run_entry_draw and the server write.
+  draw_runs: 'SELECT',
+  entry_draw_requests: 'SELECT',
   entry_cart_items: 'SELECT,INSERT,UPDATE,DELETE',
   entry_carts: 'SELECT,INSERT,UPDATE,DELETE',
   entry_payment_links: 'SELECT',

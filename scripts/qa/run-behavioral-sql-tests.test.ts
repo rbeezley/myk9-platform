@@ -37,6 +37,7 @@ const subscriptionEntitlementFixture = readFileSync(
 // file added to neither list, so the directory-coverage test below does.
 const launchCriticalSqlTests = [
   'myk9_939_nullable_entry_ownership_test.sql',
+  'myk9_3045_entry_draw_test.sql',
   'admin_soft_deleted_show_visibility_test.sql',
   'anonymous_session_read_scope_test.sql',
   'askq_quota_reservation_test.sql',

@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { supabase } from '@/lib/supabase';
+import {
+  SHOWS_CHANGES_TOPIC,
+  SHOW_CHANGE_EVENT,
+  parseIdSignal,
+  subscribeToLiveSignal,
+} from '@/features/show-live-sync/liveSignalChannel';
 import { useShowStore } from '@/store/showStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
   syncShowRelationships,
   RelationshipPerformanceMonitor,
 } from '@/utils/show-management-tracking';
-import type { StoreShow as Show } from '@/types/show-types';
 import type { Database } from '@/types/supabase';
 import { replicatedShowsTable } from '@/services/replication';
 import { reportWarning } from '@/utils/standardizedErrorHandler';
@@ -124,23 +128,15 @@ export const useRealTimeUpdates = () => {
   );
 
   useEffect(() => {
-    // Browse Shows stays calm (docs/INTENT.md): one event updates one show, never the whole list.
-    const showsChannel = supabase
-      .channel('realtime-shows')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'shows' }, payload => {
-        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-          void handleShowUpdate(payload.eventType, payload.new as ShowRow);
-        } else if (payload.eventType === 'DELETE') {
-          // Without REPLICA IDENTITY FULL a DELETE payload carries only the primary key.
-          const deletedId = (payload.old as Partial<Show>).id;
-          if (deletedId) handleShowDelete(deletedId);
-        }
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(showsChannel);
-    };
+    // Browse Shows stays calm (docs/INTENT.md): one signal updates one show, never the whole list.
+    // The signal is only `{ id, op }`; the show is re-read whole (MYK9-3021 moved this off the
+    // database change feed to the `shows:changes` Broadcast topic).
+    return subscribeToLiveSignal(SHOWS_CHANGES_TOPIC, SHOW_CHANGE_EVENT, payload => {
+      const signal = parseIdSignal(payload);
+      if (!signal) return;
+      if (signal.op === 'DELETE') handleShowDelete(signal.id);
+      else void handleShowUpdate(signal.op, { id: signal.id, deleted_at: null });
+    });
   }, [handleShowUpdate, handleShowDelete]);
 
   useEffect(
@@ -162,22 +158,10 @@ export const useShowRealTimeUpdates = (showId: string) => {
 
   useEffect(() => {
     if (!showId) return undefined;
-
-    const channel = supabase
-      .channel(`realtime-show-${showId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'shows', filter: `id=eq.${showId}` },
-        payload => {
-          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            void handleShowUpdate(payload.eventType, payload.new as ShowRow);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    return subscribeToLiveSignal(SHOWS_CHANGES_TOPIC, SHOW_CHANGE_EVENT, payload => {
+      const signal = parseIdSignal(payload);
+      if (!signal || signal.id !== showId || signal.op === 'DELETE') return;
+      void handleShowUpdate(signal.op, { id: signal.id, deleted_at: null });
+    });
   }, [showId, handleShowUpdate]);
 };

@@ -408,8 +408,10 @@ describe('message live signals', () => {
 
   it('still reads signalled ids directly when a recovery pass runs in the same window', async () => {
     const sub = await joined();
+    await settle();
     db.messages = [message('late')];
     db.requestedIds = [];
+    db.showReads = 0;
 
     sub.onStatus?.('CLOSED');
     sub.listener(signal('late'));
@@ -417,7 +419,37 @@ describe('message live signals', () => {
     await settle();
 
     expect(db.requestedIds).toEqual([['late']]);
-    expect(db.showReads).toBeGreaterThan(0);
+    expect(db.showReads).toBe(1);
+  });
+
+  it('keeps the load error when the direct id read fails during a recovery pass', async () => {
+    const sub = await joined();
+    await settle();
+    useMessageStore.setState({ error: 'Failed to load message threads' });
+    db.failIdReads = true;
+
+    sub.onStatus?.('CLOSED');
+    sub.listener(signal('late'));
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
+  it('reads the message of an unseen thread by id after loading the show', async () => {
+    const sub = await joined();
+    await settle();
+    db.threads = [thread, { ...thread, id: 'thread-new' }];
+    db.messages = [message('first', { thread_id: 'thread-new' })];
+    db.requestedIds = [];
+
+    sub.listener(signal('first', 'INSERT', { thread_id: 'thread-new' }));
+    await settle();
+
+    expect(db.requestedIds).toEqual([['first']]);
+    expect(useMessageStore.getState().messagesByThread['thread-new']?.map(m => m.id)).toContain(
+      'first'
+    );
   });
 
   it('keeps a live-read error recorded during the initial load', async () => {

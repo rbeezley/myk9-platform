@@ -90,11 +90,10 @@ export function createMessageSubscriptions(
 
   /** Reads exactly the changed rows by id and merges them by id, so an optimistic send survives. */
   const refreshMessages = async (
-    changed: ReadonlyMap<string, string>,
+    ids: readonly string[],
     isCurrent: () => boolean
-  ) => {
+  ): Promise<boolean> => {
     const before = knownMessageIds();
-    const ids = [...changed.keys()];
     try {
       const rows: DbMessage[] = [];
       for (let start = 0; start < ids.length; start += ID_CHUNK) {
@@ -107,7 +106,7 @@ export function createMessageSubscriptions(
         if (error) throw error;
         rows.push(...(data ?? []));
       }
-      if (!isCurrent()) return;
+      if (!isCurrent()) return true;
       const touched = new Set(rows.map(row => row.thread_id));
       set(state => {
         const messagesByThread = { ...state.messagesByThread };
@@ -132,33 +131,27 @@ export function createMessageSubscriptions(
       });
       get().recalculateUnread();
       notifyNew(before, touched);
+      return true;
     } catch (err) {
       logger.error('Failed to refresh changed messages:', 'messages', { data: err });
-      // One retry path: a failed live read is a load error, so the hook's online/replica retry
-      // re-subscribes and re-reads everything (merge by id), instead of tracking lost ids here.
-      if (isCurrent()) set({ error: LOAD_ERROR });
+      return false;
     }
   };
 
-  /** `full` = every subscribed show was re-read, so a success also clears an earlier live-read error. */
-  const hydrateShows = async (
-    showIds: readonly string[],
-    isCurrent: () => boolean,
-    full = false
-  ) => {
+  const hydrateShows = async (showIds: readonly string[], isCurrent: () => boolean) => {
     const before = knownMessageIds();
     const results = await Promise.all(showIds.map(id => get().fetchThreads(id, isCurrent)));
-    if (isCurrent()) {
-      notifyNew(before);
-      if (!results.every(Boolean)) set({ error: LOAD_ERROR });
-      else if (full && get().error === LOAD_ERROR) {
-        set({ error: downTopics.size > 0 ? LIVE_UPDATES_ERROR : null });
-      }
-    }
-    return results;
+    if (isCurrent()) notifyNew(before);
+    return results.every(Boolean);
   };
 
-  /** Signals collected during one delay window become one read (or one hydrate per show). */
+  /**
+   * One flush is one operation: the signalled ids are always read directly (the show reads are
+   * capped by the API row limit), and a recovery or unseen-thread pass hydrates the shows first.
+   * The error is settled once, from the combined result: any failed read is a load error, which
+   * the hook's online/replica retry answers by re-reading everything (merge by id); only a fully
+   * successful recovery clears an earlier one, and never an error recorded after it began.
+   */
   const flush = (isCurrent: () => boolean) => {
     flushTimer = undefined;
     const changed = dirty;
@@ -166,19 +159,24 @@ export function createMessageSubscriptions(
     const recover = recoverPending;
     recoverPending = false;
     if (!isCurrent()) return;
-    // A full recovery re-reads every thread, but its read is capped by the API row limit, so the
-    // ids that were signalled are still read directly and merged on top of it.
-    if (recover) void hydrateShows(get().currentShowIds, isCurrent, true);
     const knownThreads = new Set(get().threads.map(t => t.id));
-    const known = new Map<string, string>();
     const unknownShows = new Set<string>();
-    for (const [messageId, { threadId, showId }] of changed) {
-      if (knownThreads.has(threadId)) known.set(messageId, threadId);
-      else unknownShows.add(showId);
+    for (const { threadId, showId } of changed.values()) {
+      if (!knownThreads.has(threadId)) unknownShows.add(showId);
     }
-    if (known.size > 0) void refreshMessages(known, isCurrent);
-    // The first message of a thread this device has not seen: load that show's threads once.
-    if (unknownShows.size > 0 && !recover) void hydrateShows([...unknownShows], isCurrent);
+    const showIds = recover ? get().currentShowIds : [...unknownShows];
+    if (showIds.length === 0 && changed.size === 0) return;
+    const errorAtStart = get().error;
+    void (async () => {
+      const hydrated = showIds.length === 0 ? true : await hydrateShows(showIds, isCurrent);
+      const read =
+        changed.size === 0 ? true : await refreshMessages([...changed.keys()], isCurrent);
+      if (!isCurrent()) return;
+      if (!hydrated || !read) set({ error: LOAD_ERROR });
+      else if (recover && get().error === LOAD_ERROR && errorAtStart === LOAD_ERROR) {
+        set({ error: downTopics.size > 0 ? LIVE_UPDATES_ERROR : null });
+      }
+    })();
   };
 
   const schedule = (isCurrent: () => boolean) => {

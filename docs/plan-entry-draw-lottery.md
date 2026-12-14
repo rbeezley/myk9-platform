@@ -2,7 +2,11 @@
 
 > **Status:** Active
 
-> **Depends on:** [`docs/plan-entry-payment-request.md`](plan-entry-payment-request.md). This plan reuses that plan's pay-to-claim primitive (payment links for unpaid entries, webhook reconciliation, waitlist cascade, offline-for-mail-in promotion, transparency surfaces). Do NOT start draw implementation until the pay-to-claim spine exists.
+> **Depends on:** [`docs/plan-entry-payment-request.md`](plan-entry-payment-request.md). This plan reuses that plan's pay-to-claim primitive (payment links for unpaid entries, webhook reconciliation, waitlist cascade, offline-for-mail-in promotion, transparency surfaces). **Unblocked 2026-12-14:** the spine is built (waitlist offers with payment links, no-payment waitlist entries, claimed spots get an entry form; MYK9-2685, 2681, 2939). Linear: MYK9-3045.
+
+> **Owner decisions (Richard, 2026-12-14):** (1) the secretary clicks "Run the draw" after checking mailed entries are keyed; no automatic draw at close. (2) v1 stores the seed and the full drawn order; commit-reveal hash is a later PR. (3) Per-show pick-one: a show is first-received OR random draw. (4) Launch target is AKC Scent Work (premium template "Entry Method: Random Draw": window of at least 7 days, draw within 48 hours of close, a second draw orders the waitlist). (5) No emojis in UI.
+
+> **Split (v1):** PR 1 migration + audit table + `run_entry_draw` RPC with behavioral SQL tests (money/entry acceptance: Codex review; no db push without Richard). PR 2 draw-mode intake (no charge, exhibitor sees "entered in the draw") and the show setting. PR 3 secretary "Run the draw" action and exhibitor outcome. Commit-reveal is PR 4, after launch.
 
 > **For agentic workers:** Implement this plan task by task with the `ship-it` skill. Checkbox (`- [ ]`) steps. Touches payment/Stripe + a fairness-critical randomization path — run `/codex:review` alongside `/review`, and treat the draw's auditability as load-bearing.
 

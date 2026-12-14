@@ -16,7 +16,7 @@ const WIDTHS = [
   { width: 430, height: 932 },
 ] as const;
 const TIME = '0:03.28';
-const MIN_TAP = 44;
+const MIN_TAP = 43.5; // 44 px rounds to 43.99997 in layout
 
 async function openScoresheet(page: Page) {
   const card = judgeRow(page, 'Willow');
@@ -38,17 +38,23 @@ async function textFits(input: Locator) {
   return input.evaluate(el => {
     const field = el as HTMLInputElement;
     const style = getComputedStyle(field);
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (!ctx) throw new Error('No canvas context');
-    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const textWidth = ctx.measureText(field.value).width;
+    // Measure the real text in a span with the field's own font, not a canvas guess.
+    const probe = document.createElement('span');
+    probe.textContent = field.value;
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font};letter-spacing:${style.letterSpacing}`;
+    document.body.appendChild(probe);
+    const textWidth = probe.getBoundingClientRect().width;
+    probe.remove();
     const content =
       field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     return {
       value: field.value,
       textWidth,
       content,
-      scrollable: field.scrollWidth - field.clientWidth,
+      clientWidth: field.clientWidth,
+      paddingLeft: parseFloat(style.paddingLeft),
+      paddingRight: parseFloat(style.paddingRight),
+      font: style.font,
     };
   });
 }
@@ -82,7 +88,7 @@ for (const viewport of WIDTHS) {
       fits.push(fit);
       expect(
         fit.textWidth,
-        `Area ${i + 1} time is clipped at ${viewport.width}px`
+        `Area ${i + 1} time is clipped at ${viewport.width}px: ${JSON.stringify(fit)}`
       ).toBeLessThanOrEqual(fit.content);
       expect((await box(input)).height).toBeGreaterThanOrEqual(MIN_TAP);
 
@@ -135,9 +141,10 @@ for (const viewport of WIDTHS) {
     await input.fill(TIME);
     await expect(input).toHaveValue(TIME);
     const fit = await textFits(input);
-    expect(fit.textWidth, `The time is clipped at ${viewport.width}px`).toBeLessThanOrEqual(
-      fit.content
-    );
+    expect(
+      fit.textWidth,
+      `The time is clipped at ${viewport.width}px: ${JSON.stringify(fit)}`
+    ).toBeLessThanOrEqual(fit.content);
     expect((await box(input)).height).toBeGreaterThanOrEqual(MIN_TAP);
     await screenshot(page, info, `one-area-${viewport.width}`);
     await evidence(info, `one-area-${viewport.width}`, { viewport, fit });

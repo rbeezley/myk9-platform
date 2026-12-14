@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetRemoteCountCadenceForTests } from '@myk9/replication';
 import { ReplicatedArmbandsTable, type ReplicatedArmband } from '../ReplicatedArmbandsTable';
 import { spyOnWriteAndQueue } from '@/test/utils/spyOnWriteAndQueue';
 import { ARMBAND_IN_USE_CODE, ArmbandInUseError } from '../armbandInUse';
@@ -24,12 +25,15 @@ describe('ReplicatedArmbandsTable', () => {
   beforeEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
+    resetRemoteCountCadenceForTests();
     table = new ReplicatedArmbandsTable();
   });
 
   afterEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     vi.unstubAllGlobals();
+    const { supabase } = await import('@/services/database/supabaseClient');
+    vi.mocked(supabase.from).mockReset();
     await databaseManager.reset();
   });
 
@@ -49,10 +53,15 @@ describe('ReplicatedArmbandsTable', () => {
     vi.mocked(supabase.from).mockReturnValue(query as never);
     expect((await table.sync('show-1')).success).toBe(true);
     eq.mockClear();
+    query.gt.mockClear();
+    query.range.mockClear();
     expect((await table.sync('show-1')).success).toBe(true);
-    // The second pass is not a forced full sync, and the watermark is still zero: the
-    // data read must stay assigned-only.
+    // The second pass counts nothing (cadence) and is a delta, not a forced full sync, yet the
+    // watermark is still zero: its one data read stays assigned-only and unbounded in time.
+    expect(query.range).toHaveBeenCalledTimes(1);
+    expect(eq).toHaveBeenCalledTimes(1);
     expect(eq).toHaveBeenCalledWith('is_available', false);
+    expect(query.gt).not.toHaveBeenCalled();
   });
 
   it.each([2, undefined])(

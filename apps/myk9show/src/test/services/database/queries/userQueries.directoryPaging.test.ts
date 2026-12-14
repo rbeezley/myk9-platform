@@ -36,8 +36,8 @@ describe('getAllUsers paging (MYK9-2253)', () => {
     expect(result.error).toBeNull();
     expect(result.short).toBeNull();
     expect(result.data).toHaveLength(1200);
-    // Three full-or-partial pages and the empty page that ends the read.
-    expect(server.rowRequests.current).toBe(4);
+    // Two full pages, then a partial one shorter than the limit they showed (MYK9-3019).
+    expect(server.rowRequests.current).toBe(3);
     // A person late in the alphabet is there, sorted last.
     expect(result.data.at(-1)).toMatchObject({ last_name: 'Last1199' });
     expect(captureMessage).not.toHaveBeenCalled();

@@ -174,4 +174,13 @@ describe('entry-rush ledger comparison', () => {
       `exhibitor 3: dog ${DOG} in class ${OPEN} is entered with nothing paid.`,
     ]);
   });
+
+  it('finds a settled payment that no ledger claims', () => {
+    const db = parseRushLedger(
+      `D|${DOG}|${OPEN}|entered\nS|cs_test_a1|true\nL|cs_test_a1|${DOG}|${OPEN}\nS|cs_test_extra|true`
+    );
+    expect(compareRushLedger([paid([[DOG, OPEN]])], db)).toEqual([
+      "fulfilment cs_test_extra is in no runner's ledger.",
+    ]);
+  });
 });

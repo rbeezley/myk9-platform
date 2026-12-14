@@ -9,6 +9,7 @@ import {
   parseRushSessionIds,
   rushPaidTeardownScript,
   rushSessionAction,
+  rushTeardownPreflightScript,
   rushTriggerProblems,
 } from './loadEntryRushTeardown';
 
@@ -69,6 +70,19 @@ describe('paid rush teardown script', () => {
       expect(RUSH_PAID_TEARDOWN_GUARD).toContain(refusal);
     }
     expect(RUSH_PAID_TEARDOWN_GUARD).toContain(`LIKE 'cs\\_test\\_%'`);
+  });
+
+  it('treats an unproven (false or NULL) ownership predicate as a refusal', () => {
+    expect(RUSH_PAID_TEARDOWN_GUARD).not.toMatch(/NOT IN/);
+    expect(RUSH_PAID_TEARDOWN_GUARD.match(/IS NOT TRUE/g)?.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('can run the guard alone, read-only, before any Stripe call', () => {
+    const preflight = rushTeardownPreflightScript();
+    expect(preflight.startsWith('BEGIN READ ONLY;')).toBe(true);
+    expect(preflight).toContain(RUSH_PAID_TEARDOWN_GUARD);
+    expect(preflight.trim().endsWith('ROLLBACK;')).toBe(true);
+    expect(preflight).not.toMatch(/DELETE|DISABLE TRIGGER/);
   });
 
   it('never refunds or moves money', () => {

@@ -301,7 +301,8 @@ function checkPaidLines(
  * Doubled: a line with more than one disposition (entered AND waiting, two entries...).
  * Unsettled: a session the browser saw paid with no completed fulfilment.
  * Mismatched: a paid session whose lines are not this exhibitor's picks, a session two exhibitors
- * both claim, or a waitlist-only flow with a line anywhere but the waitlist.
+ * both claim, a waitlist-only flow with a line anywhere but the waitlist, or a fulfilment that no
+ * ledger claims (so every runner's ledger must be passed in).
  * A failed flow claims nothing, but a disposition for one of its lines is still checked for
  * doubles (the flow may have failed after the server committed).
  */
@@ -341,6 +342,13 @@ export function compareRushLedger(
           `${label}: dog ${line.dogId} in class ${line.classId} is ${found[0]} with nothing paid.`
         );
       }
+    }
+  }
+  // The other direction: a settled payment no runner claimed (a ledger left out, or a checkout
+  // the browser never saw come back) is a finding, not a silent pass.
+  for (const sessionId of database.fulfilments.keys()) {
+    if (!claimedBy.has(sessionId)) {
+      violations.push(`fulfilment ${sessionId} is in no runner's ledger.`);
     }
   }
   return violations;

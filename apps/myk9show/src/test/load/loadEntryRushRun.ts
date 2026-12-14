@@ -73,6 +73,13 @@ export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): Rush
   if (!key || !key.startsWith('sk_test_')) {
     throw new Error('STRIPE_TEST_SECRET_KEY must be a Stripe sandbox (sk_test_) key.');
   }
+  // The runner signs each checkout.session.completed itself; without the secret every payment
+  // would be taken on Stripe and then never fulfilled.
+  if (!env.MYK9_E2E_STRIPE_WEBHOOK_SECRET?.trim()) {
+    throw new Error(
+      'MYK9_E2E_STRIPE_WEBHOOK_SECRET is required: the runner delivers the webhooks.'
+    );
+  }
   const password = env.RUSH_EXHIBITOR_PASSWORD;
   if (!password) throw new Error('RUSH_EXHIBITOR_PASSWORD is required.');
   const contextLimit = integer(env, 'RUSH_CONTEXT_LIMIT', RUSH_MAX_CONTEXTS_PER_RUNNER);

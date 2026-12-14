@@ -52,6 +52,7 @@ import {
   parseRushSessionIds,
   rushPaidTeardownScript,
   rushSessionAction,
+  rushTeardownPreflightScript,
   rushTriggerProblems,
   type RushSessionReadout,
 } from '../src/test/load/loadEntryRushTeardown';
@@ -366,9 +367,13 @@ async function teardown(): Promise<void> {
   const { connection } = guardTarget();
   const client = adminClient();
   await preflightAdmin(client);
-  await expireOpenSessions(connection);
   const dir = mkdtempSync(join(tmpdir(), 'rush-teardown-'));
   try {
+    // Ownership first, changing nothing: a refusal here comes before any Stripe call.
+    const preflightPath = join(dir, 'preflight.sql');
+    writeFileSync(preflightPath, rushTeardownPreflightScript(), { mode: 0o600 });
+    await runPsql(connection, ['-f', preflightPath]);
+    await expireOpenSessions(connection);
     const scriptPath = join(dir, 'teardown.sql');
     writeFileSync(scriptPath, rushPaidTeardownScript(), { mode: 0o600 });
     await runPsql(connection, ['--single-transaction', '-f', scriptPath]);

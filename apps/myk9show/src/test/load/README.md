@@ -389,7 +389,8 @@ runner, so the 300 and 400 steps arrive over 5 and 6 minutes and the artifact re
 planned and actual start (the achieved arrival rate). Every failed stage counts once as a failed
 read or write, and each class pick is a counted write. Stripe's own page time (from the navigation
 commit) is recorded but excluded from the submit and checkout targets.
-`STRIPE_TEST_SECRET_KEY` must be an `sk_test_` key. The runner delivers the event Stripe recorded
+`STRIPE_TEST_SECRET_KEY` must be an `sk_test_` key, and `MYK9_E2E_STRIPE_WEBHOOK_SECRET` is required
+up front. The runner delivers the event Stripe recorded
 to the local webhook, as the Nightly suite does, and the spec first proves the sandbox has no
 shared webhook endpoint; Stripe-managed delivery (`RUSH_WEBHOOK_DELIVERY`) is refused until hosted
 runs arrive. The app must not be served on `http://localhost:5173`, the origin Stripe's return stub
@@ -403,10 +404,13 @@ exactly at a target fails.
 overfilled classes, waitlist order, unsettled payments, orders with no fulfilment, orders whose
 charge is not the served lines plus the service fee plus the queued refund, refunds short of the
 unserved lines, paid entries with no charge) and compares every runner's ledger with it: each line
-ended in exactly one place, and each paid checkout paid for exactly that exhibitor's lines. That is
+ended in exactly one place, each paid checkout paid for exactly that exhibitor's lines, and
+every fulfilment is claimed by some runner (so pass every runner's ledger). That is
 what finds a LOST entry. Any finding fails the step.
 
-`entry-rush-fixture.ts teardown` removes a paid rehearsal (owner decision 2026-12-14): it expires
+`entry-rush-fixture.ts teardown` removes a paid rehearsal (owner decision 2026-12-14): it first
+runs the ownership guard below read-only, so a show someone else used is refused before any Stripe
+call; it then expires
 any still-open rush Checkout Session (no money moves) and refuses on a paid session with no
 fulfilment yet, then, in one transaction, refuses unless every payment record is Stripe test mode,
 is provably a rush exhibitor's (fulfilment, order and refund request alike), has no refund attempt

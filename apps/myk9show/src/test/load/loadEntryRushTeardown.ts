@@ -33,6 +33,11 @@ const RUSH_EXHIBITOR_PROFILES = `(SELECT ep.id FROM public.exhibitor_profiles ep
    JOIN public.people p ON p.id = ep.person_id WHERE lower(p.email) ~ '${RUSH_EMAIL_REGEX}')`;
 const RUSH_DOGS = `(SELECT d.id FROM public.dogs d WHERE ${RUSH_DOG_RANGE})`;
 const TEST_SESSION = `LIKE 'cs\\_test\\_%'`;
+/**
+ * Ownership is refused unless PROVEN: a predicate that is false or NULL (a missing cart, a null
+ * session) both count as "not a rush exhibitor's", never as a pass.
+ */
+const unproven = (owned: string) => `(${owned}) IS NOT TRUE`;
 
 /** The two triggers lifted, and only these. Verified back on after commit. */
 export const RUSH_IMMUTABILITY_TRIGGERS = [
@@ -56,21 +61,21 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.cart_fulfillments f
               WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid
-                AND (f.stripe_checkout_session_id NOT ${TEST_SESSION}
-                     OR f.exhibitor_id NOT IN ${RUSH_EXHIBITOR_PROFILES})) THEN
+                AND ${unproven(`f.stripe_checkout_session_id ${TEST_SESSION}
+                     AND f.exhibitor_id IN ${RUSH_EXHIBITOR_PROFILES}`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: a fulfilment is not test mode or not a rush exhibitor''s';
   END IF;
   IF EXISTS (SELECT 1 FROM public.entry_carts c
               WHERE c.show_id = '${RUSH_SHOW_ID}'::uuid
-                AND c.exhibitor_id NOT IN ${RUSH_EXHIBITOR_PROFILES}) THEN
+                AND ${unproven(`c.exhibitor_id IN ${RUSH_EXHIBITOR_PROFILES}`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: a cart on the rush show is not a rush exhibitor''s';
   END IF;
   IF EXISTS (SELECT 1 FROM public.entries e
-              WHERE e.show_id = '${RUSH_SHOW_ID}'::uuid AND e.dog_id NOT IN ${RUSH_DOGS}) THEN
+              WHERE e.show_id = '${RUSH_SHOW_ID}'::uuid AND ${unproven(`e.dog_id IN ${RUSH_DOGS}`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: an entry on the rush show is not a rush dog''s';
   END IF;
   IF EXISTS (SELECT 1 FROM public.waitlist_entries w JOIN public.classes c ON c.id = w.class_id
-              WHERE c.trial_id = '${RUSH_TRIAL_ID}'::uuid AND w.dog_id NOT IN ${RUSH_DOGS}) THEN
+              WHERE c.trial_id = '${RUSH_TRIAL_ID}'::uuid AND ${unproven(`w.dog_id IN ${RUSH_DOGS}`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: a waiting dog on the rush show is not a rush dog';
   END IF;
   IF EXISTS (SELECT 1 FROM public.show_payments p WHERE p.show_id = '${RUSH_SHOW_ID}'::uuid) THEN
@@ -78,17 +83,15 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.stripe_orders o
               WHERE o.id IN ${RUSH_ORDERS}
-                AND (o.stripe_checkout_session_id IS NULL
-                     OR o.stripe_checkout_session_id NOT ${TEST_SESSION}
-                     OR o.stripe_checkout_session_id NOT IN ${RUSH_FULFILMENTS})) THEN
+                AND ${unproven(`o.stripe_checkout_session_id ${TEST_SESSION}
+                     AND o.stripe_checkout_session_id IN ${RUSH_FULFILMENTS}`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: an order is not from a rush exhibitor''s test-mode checkout';
   END IF;
   IF EXISTS (SELECT 1 FROM public.refund_requests r
               WHERE r.id IN ${RUSH_REFUND_REQUESTS}
-                AND (r.stripe_checkout_session_id IS NULL
-                     OR r.stripe_checkout_session_id NOT ${TEST_SESSION}
-                     OR NOT (r.stripe_checkout_session_id IN ${RUSH_FULFILMENTS}
-                             OR r.cart_id IN ${RUSH_CARTS}))) THEN
+                AND ${unproven(`r.stripe_checkout_session_id ${TEST_SESSION}
+                     AND (r.stripe_checkout_session_id IN ${RUSH_FULFILMENTS}
+                          OR r.cart_id IN ${RUSH_CARTS})`)}) THEN
     RAISE EXCEPTION 'rush teardown refused: a refund request is not from a rush exhibitor''s test-mode checkout';
   END IF;
   IF EXISTS (SELECT 1 FROM public.refund_request_attempts a WHERE a.request_id IN ${RUSH_REFUND_REQUESTS}) THEN
@@ -126,6 +129,14 @@ export const RUSH_CART_AND_WAITLIST_DELETES: readonly string[] = [
   `DELETE FROM public.waitlist_entries w USING public.classes c
      WHERE c.id = w.class_id AND c.trial_id = '${RUSH_TRIAL_ID}'::uuid;`,
 ];
+
+/**
+ * The guard alone, in a transaction that changes nothing: run before teardown touches Stripe, so
+ * a show someone else used is refused before any of their checkouts could be expired.
+ */
+export function rushTeardownPreflightScript(): string {
+  return ['BEGIN READ ONLY;', RUSH_PAID_TEARDOWN_GUARD, 'ROLLBACK;'].join('\n');
+}
 
 /** The whole teardown as one script for `psql -v ON_ERROR_STOP=1 --single-transaction`. */
 export function rushPaidTeardownScript(): string {

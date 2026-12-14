@@ -10,6 +10,7 @@ const BASE = {
   RUSH_STEP: '50',
   RUSH_EXHIBITOR_PASSWORD: 'pw',
   STRIPE_TEST_SECRET_KEY: 'sk_test_x',
+  MYK9_E2E_STRIPE_WEBHOOK_SECRET: 'whsec_x',
 };
 
 describe('entry-rush run config', () => {
@@ -44,6 +45,9 @@ describe('entry-rush run config', () => {
         /until hosted runs/
       );
     }
+    expect(() => rushRunFromEnv({ ...BASE, MYK9_E2E_STRIPE_WEBHOOK_SECRET: ' ' }, NOW)).toThrow(
+      /MYK9_E2E_STRIPE_WEBHOOK_SECRET/
+    );
     expect(() => rushRunFromEnv({ ...BASE, RUSH_EXHIBITOR_PASSWORD: '' }, NOW)).toThrow(
       /RUSH_EXHIBITOR_PASSWORD/
     );

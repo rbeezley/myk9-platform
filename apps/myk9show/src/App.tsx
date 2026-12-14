@@ -1,3 +1,7 @@
+import {
+  useRefreshOnAttendedShowLoaded,
+  useSyncAccountRegistration,
+} from '@/hooks/useSyncAccountRegistration';
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { AppErrorFallback as ErrorFallback } from './components/common/AppErrorFallback';
@@ -166,6 +170,12 @@ function AccountNotificationsInitializer() {
   return null;
 }
 
+function SyncAccountInitializer() {
+  useSyncAccountRegistration();
+  useRefreshOnAttendedShowLoaded();
+  return null;
+}
+
 function AppHeartbeatInitializer() {
   useAppHeartbeat();
   return null;
@@ -211,6 +221,7 @@ function App() {
           <NotificationMonitorInitializer />
           <AccountNotificationsInitializer />
           <ThemeSyncInitializer />
+          <SyncAccountInitializer />
           <AppHeartbeatInitializer />
           <AudioSettingsProvider>
             <UnsavedChangesRouteGuardProvider>

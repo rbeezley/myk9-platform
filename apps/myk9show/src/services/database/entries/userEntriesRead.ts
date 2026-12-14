@@ -10,7 +10,14 @@
  * @module services/database/entries/userEntriesRead
  */
 
+import {
+  getSyncAccountId,
+  isExhibitorOnlyAccount,
+  rememberOpenedShows,
+} from '@/services/replication/attendedShowsFilter';
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
+import { ATTENDED_SHOW_LOADED_EVENT } from '@/services/replication/pastShowLoader';
+import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmbandsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -286,6 +293,8 @@ export interface UserEntriesResult {
  */
 export const getUserEntries = async (userId: string): Promise<UserEntriesResult> => {
   const startTime = Date.now();
+  // `userId` is the person id; attendance is kept per signed-in auth account, read before the await.
+  const attendanceAccountId = getSyncAccountId();
 
   try {
     // postgrestGetUserEntries scopes to own entries in SQL (is_own_entry =
@@ -318,6 +327,23 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     }
 
     logQuery('entries', 'select_user_entries', Date.now() - startTime);
+    // MYK9-3018: the account's own entries name the shows an exhibitor device keeps armbands for.
+    // A newly named show backfills its armbands now, not at the next background pass.
+    if (
+      rememberOpenedShows(
+        result.data.map(row => String(row.show_id ?? '')),
+        attendanceAccountId
+      ) &&
+      isExhibitorOnlyAccount()
+    ) {
+      void replicatedArmbandsTable
+        .sync()
+        .then(synced => {
+          if (synced.success && typeof window !== 'undefined')
+            window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+        })
+        .catch(() => undefined);
+    }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {
         logger.warn('My Entries receipt-reference refresh failed', 'database', {

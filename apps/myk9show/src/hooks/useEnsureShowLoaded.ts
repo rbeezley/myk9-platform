@@ -23,12 +23,19 @@ const PENDING_RETRY_MS = [2000, 6000, ...Array.from({ length: 40 }, () => 15000)
  */
 export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadState | 'loading' {
   const queryClient = useQueryClient();
-  const { user } = useAuthContext();
+  const { user, getUserRoles } = useAuthContext();
+  // The account registers once its roles resolve; opening a show before then must run again.
+  const roleKey = [...getUserRoles()].sort().join(',');
   const isAccount = isAccountSession(user);
   const [state, setState] = useState<{ showId: string; value: PastShowLoadState } | null>(null);
 
   useEffect(() => {
-    if (!showId || !isAccount || !features.replicationSkipPastShows) return undefined;
+    if (
+      !showId ||
+      !isAccount ||
+      !(features.replicationSkipPastShows || features.replicationAttendedShowsOnly)
+    )
+      return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pendingRetries = 0;
@@ -82,9 +89,14 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
       window.removeEventListener('online', run);
       window.removeEventListener(PAST_SHOW_RETRY_EVENT, run);
     };
-  }, [showId, isAccount, queryClient]);
+  }, [showId, isAccount, roleKey, queryClient]);
 
   // Nothing loads for a guest or a missing id, so there is nothing to wait for.
-  if (!showId || !isAccount || !features.replicationSkipPastShows) return 'ready';
+  if (
+    !showId ||
+    !isAccount ||
+    !(features.replicationSkipPastShows || features.replicationAttendedShowsOnly)
+  )
+    return 'ready';
   return state && state.showId === showId ? state.value : 'loading';
 }

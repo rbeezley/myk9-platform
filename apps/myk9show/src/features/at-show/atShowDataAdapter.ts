@@ -1,3 +1,4 @@
+import { rememberOpenedShow } from '@/services/replication/attendedShowsFilter';
 import { isUnresolvedTie } from '@myk9/core';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 /**
@@ -179,6 +180,7 @@ export async function syncAtShowChangeSignals(
     trialIds.add(trialId);
   }
 
+  if (includesEntries) rememberOpenedShow(showId);
   await Promise.all([
     ...(includesEntries
       ? [replicatedEntriesTable.sync(showId), replicatedArmbandsTable.sync()]

@@ -10,10 +10,13 @@ const mocks = vi.hoisted(() => ({
   ensure: vi.fn(),
 }));
 vi.mock('@/config/features', () => ({ features: mocks.flag }));
-vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: mocks.user }) }));
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({ user: mocks.user, getUserRoles: () => [] }),
+}));
 vi.mock('@/services/replication/pastShowLoader', () => ({
   ensureShowLoaded: mocks.ensure,
   PAST_SHOW_RETRY_EVENT: 'myk9:past-show-retry',
+  ATTENDED_SHOW_LOADED_EVENT: 'myk9:attended-show-loaded',
 }));
 
 import { useEnsureShowLoaded } from './useEnsureShowLoaded';

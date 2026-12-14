@@ -112,12 +112,12 @@ export function MyEntryRow({
         {queueLine && (
           <div className="mt-3" data-testid="at-show-my-entry-place">
             {queueLine.kind === 'waiting' ? (
-              <div className="flex items-baseline justify-between gap-2 rounded-lg bg-muted px-3.5 py-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg bg-muted px-3.5 py-2.5">
                 <span className="whitespace-nowrap text-2xl font-extrabold leading-tight tabular-nums">
                   {formatDogsAhead(queueLine.place)}
                 </span>
                 {placeUpdatedAt !== null && (
-                  <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                  <span className="text-xs font-normal text-muted-foreground">
                     {formatPlaceUpdatedAt(placeUpdatedAt, detail.trialTimezone)}
                   </span>
                 )}

@@ -127,6 +127,13 @@ test.describe('Club-admin responsive Members', () => {
 
       // MYK9-3011: each row's action button is on screen beside its name with no table scrolling.
       const actions = table.getByRole('button', { name: 'Actions for Jordan Ellis' });
+      // Bring the row on screen vertically only, then prove it is on screen horizontally too.
+      await actions.evaluate(el => {
+        const row = el.closest('tr')!;
+        const top = row.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2;
+        window.scrollTo({ top: Math.max(0, top), left: 0 });
+      });
+      expect(await table.evaluate(el => el.parentElement!.scrollLeft)).toBe(0);
       await expect(actions).toBeInViewport({ ratio: 1 });
       if (viewport.width < 768) await expect(actions).toContainText('Actions');
       await actions.click();

@@ -61,6 +61,11 @@ vi.mock('@/services/LoggingService', () => ({
     debug: vi.fn(),
   },
 }));
+// The page saves entered shows for offline use in the background; that download is the at-show
+// adapter's, tested there. Left real, it can settle after this file's DOM is torn down.
+vi.mock('@/features/account-entry-read/saveEnteredShowsOffline', () => ({
+  saveEnteredShowsOffline: vi.fn(),
+}));
 vi.mock('@/services/database/entries', () => ({
   getUserEntries: vi.fn().mockResolvedValue({ data: [], error: null, source: 'confirmed' }),
 }));

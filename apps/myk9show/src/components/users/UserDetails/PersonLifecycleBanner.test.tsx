@@ -107,4 +107,11 @@ describe('PersonLifecycleBanner', () => {
     );
     expect(screen.queryByRole('button', { name: /undo merge/i })).not.toBeInTheDocument();
   });
+
+  it('shows nothing while the merge lookup runs, so a merged record never flashes removed', () => {
+    const { container } = render(
+      <PersonLifecycleBanner deletedAt="2026-12-14T00:00:00Z" mergeChecking />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });

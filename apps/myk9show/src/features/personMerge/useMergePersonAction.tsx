@@ -35,7 +35,8 @@ export function useMergePersonAction({
   const [undoChoice, setUndoChoice] = useState<boolean | null>(null);
   const location = useLocation();
   const offered = isSiteAdmin && !isRemoved;
-  const liveMerge = useLiveMergeOf(personId, isSiteAdmin && isRemoved).data ?? null;
+  const mergeQuery = useLiveMergeOf(personId, isSiteAdmin && isRemoved);
+  const liveMerge = mergeQuery.data ?? null;
   const askedToUndo = (location.state as { undoMerge?: boolean } | null)?.undoMerge === true;
   const undoOpen = undoChoice ?? (askedToUndo && liveMerge !== null);
 
@@ -79,6 +80,8 @@ export function useMergePersonAction({
     /** The person banner's props: names the kept person and offers Undo merge (MYK9-3050). */
     banner: {
       mergedInto: liveMerge,
+      // Until the lookup answers, the banner stays blank rather than flash "removed".
+      mergeChecking: isSiteAdmin && isRemoved && mergeQuery.isPending,
       onUndoMerge: liveMerge ? () => setUndoChoice(true) : undefined,
     },
   };

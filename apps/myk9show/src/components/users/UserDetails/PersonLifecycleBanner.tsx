@@ -21,6 +21,8 @@ export interface PersonLifecycleBannerProps {
   mergedInto?: { keptPersonId: string; keptName: string; mergedAt: string } | null | undefined;
   /** Omitted unless the viewer may undo the merge (site admins). */
   onUndoMerge?: (() => void) | undefined;
+  /** True while the merge lookup runs, so a merged record never flashes "removed". */
+  mergeChecking?: boolean | undefined;
   /** Omitted when the viewer may not restore — the banner still explains. */
   onRestore?: (() => void) | undefined;
   isRestoring?: boolean;
@@ -43,11 +45,13 @@ export const PersonLifecycleBanner: React.FC<PersonLifecycleBannerProps> = ({
   status,
   mergedInto,
   onUndoMerge,
+  mergeChecking = false,
   onRestore,
   isRestoring = false,
 }) => {
   // A merged-away record is soft-deleted too, but "removed" is the wrong word: nothing was
   // thrown away, the kept record holds everything, and Undo merge is the way back (MYK9-3050).
+  if (deletedAt && mergeChecking) return null;
   if (deletedAt && mergedInto) {
     return (
       <Alert role="status">

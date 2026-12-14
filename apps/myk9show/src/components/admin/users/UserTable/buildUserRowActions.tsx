@@ -13,6 +13,7 @@
 import { Eye, Edit, Trash2, Shield, RotateCcw, UserX, UserCheck } from 'lucide-react';
 import type { RowAction } from '@/components/ui/RowActionMenu';
 import { User } from '@/types/user-types';
+import type { AdminUser } from '@/hooks/queries/useUsersQuery';
 
 export interface UserRowActionHandlers {
   onView: (user: User) => void;
@@ -25,7 +26,10 @@ export interface UserRowActionHandlers {
   statusActionDescription?: string | undefined;
 }
 
-export function buildUserRowActions(user: User, handlers: UserRowActionHandlers): RowAction[] {
+export function buildUserRowActions(
+  user: User & Pick<AdminUser, 'mergedInto'>,
+  handlers: UserRowActionHandlers
+): RowAction[] {
   const {
     onView,
     onEdit,
@@ -47,6 +51,10 @@ export function buildUserRowActions(user: User, handlers: UserRowActionHandlers)
     onSelect: () => onView(user),
     className: 'myk9-table-dropdown-item',
   };
+
+  // A merged-away row is undone from its page: Restore is blocked by the database and the
+  // permanent delete by the merge log (MYK9-3050).
+  if (isRemoved && user.mergedInto) return [view];
 
   if (isRemoved) {
     // The profile link is back: /people/:id now falls through to the

@@ -12,6 +12,7 @@ import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { AdminUser } from '@/hooks/queries/useUsersQuery';
 import { UserTable } from './index';
+import { buildUserRowActions } from './buildUserRowActions';
 
 const makeUser = (overrides: Partial<AdminUser>): AdminUser =>
   ({
@@ -124,5 +125,13 @@ describe('UserTable removed rows', () => {
     const chip = rowFor('Old Record').querySelector('[title="Merged into Grace Hopper"]');
     expect(chip).toHaveTextContent('Merged');
     expect(rowFor('Ada Lovelace')).toHaveTextContent('Removed');
+    expect(
+      buildUserRowActions(merged, {
+        onView: vi.fn(),
+        onEdit: vi.fn(),
+        onDelete: vi.fn(),
+        onRestore: vi.fn(),
+      }).map(a => a.id)
+    ).toEqual(['view']);
   });
 });

@@ -57,16 +57,16 @@ type Narrow = (query: any) => any;
 
 const COUNT = { count: 'exact', head: true } as const;
 
-/** `select('id', head)` against `table`; true when it returned a count. A failed count never fails a sync. */
+/** `select('id', head)` against `table`; the server's count, or null when it failed. A failed count never fails a sync. */
 async function takeCount(
   ctx: ReaderContext,
   table: string,
   narrow: Narrow = q => q
-): Promise<boolean> {
+): Promise<number | null> {
   const out = await ctx.request(`${table} (count)`, () =>
     narrow(ctx.client.from(table).select('id', COUNT)).abortSignal(ctx.signal)
   );
-  return out.ok && out.count !== null;
+  return out.ok ? out.count : null;
 }
 
 /**
@@ -80,9 +80,9 @@ async function countedDelta<T>(
   readDeltaRows: () => Promise<T[] | null>
 ): Promise<T[] | null> {
   const gate = ctx.countGate(table);
-  const counted = gate.count ? await takeCount(ctx, table, narrow) : false;
+  const remoteCount = gate.count ? await takeCount(ctx, table, narrow) : null;
   const rows = await readDeltaRows();
-  if (rows) gate.record(counted, rows.length);
+  if (rows) gate.record(remoteCount !== null, rows.length, remoteCount ?? undefined);
   return rows;
 }
 

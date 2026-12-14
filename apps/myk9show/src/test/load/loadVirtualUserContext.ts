@@ -56,7 +56,7 @@ export interface ReaderContext {
   isKnownEmpty(table: string): boolean;
   countGate(table: string): {
     readonly count: boolean;
-    record(counted: boolean, fetchedRows: number): void;
+    record(counted: boolean, fetchedRows: number, remoteCount?: number): void;
   };
   /**
    * The app's id-scan cadence for `table` (`services/replication/idScanCadence.ts`,

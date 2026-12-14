@@ -213,8 +213,8 @@ export class LoadVirtualUser {
         });
         return {
           count: decision.count,
-          record: (counted, fetchedRows) => {
-            if (counted && fetchedRows === 0 && (this.rowsSeen.get(table) ?? 0) === 0) {
+          record: (counted, fetchedRows, remoteCount) => {
+            if (remoteCount === 0 && fetchedRows === 0 && (this.rowsSeen.get(table) ?? 0) === 0) {
               this.knownEmpty.add(table);
             }
             recordRemoteCountPass(

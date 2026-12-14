@@ -232,6 +232,10 @@ describe('a scope the server reported empty is not forced every pass (MYK9-3037)
   let table: TestTable;
   const realNow = Date.now.bind(Date);
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(async () => {
     resetRemoteCountCadenceForTests();
     const { databaseManager } = await import('./core/DatabaseManager');

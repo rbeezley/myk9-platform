@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetRemoteCountCadenceForTests } from '@myk9/replication';
 import { ReplicatedArmbandsTable, type ReplicatedArmband } from '../ReplicatedArmbandsTable';
 import { spyOnWriteAndQueue } from '@/test/utils/spyOnWriteAndQueue';
 import { ARMBAND_IN_USE_CODE, ArmbandInUseError } from '../armbandInUse';
@@ -24,13 +25,43 @@ describe('ReplicatedArmbandsTable', () => {
   beforeEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
+    resetRemoteCountCadenceForTests();
     table = new ReplicatedArmbandsTable();
   });
 
   afterEach(async () => {
     const { databaseManager } = await import('@myk9/replication');
     vi.unstubAllGlobals();
+    const { supabase } = await import('@/services/database/supabaseClient');
+    vi.mocked(supabase.from).mockReset();
     await databaseManager.reset();
+  });
+
+  it('a replica the server reported empty never reads released armbands (MYK9-3037)', async () => {
+    const { supabase } = await import('@/services/database/supabaseClient');
+    const eq = vi.fn().mockReturnThis();
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq,
+      gt: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve({ count: 0, data: [], error: null }).then(resolve),
+    };
+    vi.mocked(supabase.from).mockReturnValue(query as never);
+    expect((await table.sync('show-1')).success).toBe(true);
+    eq.mockClear();
+    query.gt.mockClear();
+    query.range.mockClear();
+    expect((await table.sync('show-1')).success).toBe(true);
+    // The second pass counts nothing (cadence) and is a delta, not a forced full sync, yet the
+    // watermark is still zero: its one data read stays assigned-only and unbounded in time.
+    expect(query.range).toHaveBeenCalledTimes(1);
+    expect(eq).toHaveBeenCalledTimes(1);
+    expect(eq).toHaveBeenCalledWith('is_available', false);
+    expect(query.gt).not.toHaveBeenCalled();
   });
 
   it.each([2, undefined])(

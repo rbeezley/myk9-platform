@@ -4,14 +4,20 @@
  *   pnpm exec tsx scripts/entry-rush-fixture.ts seed 400
  *   pnpm exec tsx scripts/entry-rush-fixture.ts cleanup
  *   pnpm exec tsx scripts/entry-rush-fixture.ts verify-clean
+ *   pnpm exec tsx scripts/entry-rush-fixture.ts reconcile <ledger.json>...
+ *   pnpm exec tsx scripts/entry-rush-fixture.ts teardown
  *
  * Isolated local stack only in this PR (hosted runs arrive with the load workflow):
  *   LOAD_TEST_PROJECT_REF=local   LOAD_TEST_SUPABASE_URL=http://127.0.0.1:<port>
  *   SUPABASE_DB_URL (loopback, passwordless), SUPABASE_DB_PASSWORD, SUPABASE_SERVICE_ROLE_KEY
  *   RUSH_EXHIBITOR_PASSWORD   (one shared test password; never printed)
- * Stripe is never touched: no Stripe key is read here.
+ * Stripe: only `teardown` reads a key (STRIPE_TEST_SECRET_KEY, sk_test_ only, never printed), and
+ * only to read the rush show's Checkout Sessions and expire any still open. Nothing is refunded.
  */
 import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -30,6 +36,25 @@ import {
   rushLeftovers,
   type RushExhibitorPlan,
 } from '../src/test/load/loadEntryRush';
+import {
+  RUSH_LEDGER_SQL,
+  RUSH_RECONCILE_SQL,
+  compareRushLedger,
+  parseRushLedger,
+  parseRushReconcile,
+  rushReconcileViolations,
+  type RushLedgerEntry,
+} from '../src/test/load/loadEntryRushReconcile';
+import {
+  RUSH_SESSION_IDS_SQL,
+  RUSH_TRIGGER_STATE_SQL,
+  assertStripeTestKey,
+  parseRushSessionIds,
+  rushPaidTeardownScript,
+  rushSessionAction,
+  rushTriggerProblems,
+  type RushSessionReadout,
+} from '../src/test/load/loadEntryRushTeardown';
 
 const execFileAsync = promisify(execFile);
 const CONCURRENCY = 8;
@@ -229,7 +254,7 @@ async function cleanup(): Promise<void> {
     throw new Error(
       `Refusing to clean up: the rush show has payment history (${paymentHistory.join(', ')}). ` +
         'Payment records are immutable and refunds are never automatic; tear down a paid rehearsal ' +
-        'only through the paid-rehearsal teardown that ships with the checkout driver.'
+        'with `teardown`, which removes test-mode records only.'
     );
   }
   // Statement by statement so one slow delete cannot hold a transaction open
@@ -250,6 +275,116 @@ async function verifyClean(): Promise<void> {
   console.log('Entry-rush fixture is clean: every count is 0.');
 }
 
+/** Ledger files written by the rush driver, one array of entries per runner. */
+function readLedgers(paths: readonly string[]): RushLedgerEntry[] {
+  if (paths.length === 0) throw new Error('reconcile needs at least one ledger file.');
+  return paths.flatMap(path => {
+    const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (!Array.isArray(parsed))
+      throw new Error(`${path} is not a rush ledger (expected an array).`);
+    return parsed as RushLedgerEntry[];
+  });
+}
+
+async function reconcile(ledgerPaths: readonly string[]): Promise<void> {
+  const { connection } = guardTarget();
+  const ledger = readLedgers(ledgerPaths);
+  const invariants = rushReconcileViolations(
+    parseRushReconcile(await runPsql(connection, ['-At', '-F', '|', '-c', RUSH_RECONCILE_SQL]))
+  );
+  const lost = compareRushLedger(
+    ledger,
+    parseRushLedger(await runPsql(connection, ['-At', '-c', RUSH_LEDGER_SQL]))
+  );
+  const violations = [...invariants, ...lost];
+  if (violations.length > 0) {
+    throw new Error(`Entry-rush reconciliation failed:\n${violations.join('\n')}`);
+  }
+  console.log(`Entry-rush reconciliation passed for ${ledger.length} exhibitors.`);
+}
+
+const STRIPE_API = 'https://api.stripe.com/v1';
+
+async function stripeSession(
+  key: string,
+  id: string,
+  expire: boolean
+): Promise<RushSessionReadout> {
+  const response = await fetch(
+    `${STRIPE_API}/checkout/sessions/${encodeURIComponent(id)}${expire ? '/expire' : ''}`,
+    {
+      method: expire ? 'POST' : 'GET',
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const body = (await response.json()) as {
+    id?: string;
+    status?: string;
+    livemode?: boolean;
+    error?: { message?: string };
+  };
+  if (!response.ok || !body.id || typeof body.livemode !== 'boolean') {
+    // Stripe masks keys in its own messages; only the status and message are reported.
+    throw new Error(
+      `Stripe ${expire ? 'expire' : 'read'} of ${id}: ${response.status} ${body.error?.message ?? ''}`
+    );
+  }
+  if (!['open', 'complete', 'expired'].includes(body.status ?? '')) {
+    throw new Error(`Stripe reports ${id} in an unknown state "${body.status}".`);
+  }
+  return {
+    id: body.id,
+    status: body.status as RushSessionReadout['status'],
+    livemode: body.livemode,
+  };
+}
+
+/** Expire every still-open rush Checkout Session, so no late payment lands on a deleted cart. */
+async function expireOpenSessions(connection: RushPsqlConnection): Promise<void> {
+  const ids = parseRushSessionIds(await runPsql(connection, ['-At', '-c', RUSH_SESSION_IDS_SQL]));
+  if (ids.length === 0) return;
+  const key = assertStripeTestKey(process.env.STRIPE_TEST_SECRET_KEY);
+  let expired = 0;
+  for (const id of ids) {
+    const session = await stripeSession(key, id, false);
+    if (rushSessionAction(session) === 'expire') {
+      const after = await stripeSession(key, id, true);
+      if (after.status === 'open') throw new Error(`Stripe left ${id} open after expiring it.`);
+      expired += 1;
+    }
+  }
+  console.log(`Checked ${ids.length} rush checkout sessions; expired ${expired} still open.`);
+}
+
+/**
+ * Paid-rehearsal teardown (owner decision 2026-12-14): expire open sessions, then one transaction
+ * that guards, lifts the two immutability triggers, deletes the rush show's test-mode payment
+ * history, restores the triggers and runs the ordinary cleanup; then auth accounts, then proof.
+ */
+async function teardown(): Promise<void> {
+  const { connection } = guardTarget();
+  const client = adminClient();
+  await preflightAdmin(client);
+  await expireOpenSessions(connection);
+  const dir = mkdtempSync(join(tmpdir(), 'rush-teardown-'));
+  try {
+    const scriptPath = join(dir, 'teardown.sql');
+    writeFileSync(scriptPath, rushPaidTeardownScript(), { mode: 0o600 });
+    await runPsql(connection, ['--single-transaction', '-f', scriptPath]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const triggerProblems = rushTriggerProblems(
+    await runPsql(connection, ['-At', '-c', RUSH_TRIGGER_STATE_SQL])
+  );
+  if (triggerProblems.length > 0) {
+    throw new Error(`Money-history triggers are not back on: ${triggerProblems.join('; ')}`);
+  }
+  await removeAuthUsers(client);
+  await verifyClean();
+}
+
 async function main(): Promise<void> {
   const [command, countArg] = process.argv.slice(2);
   if (command === 'seed') {
@@ -259,8 +394,14 @@ async function main(): Promise<void> {
     await cleanup();
   } else if (command === 'verify-clean') {
     await verifyClean();
+  } else if (command === 'reconcile') {
+    await reconcile(process.argv.slice(3));
+  } else if (command === 'teardown') {
+    await teardown();
   } else {
-    throw new Error('Usage: entry-rush-fixture.ts seed [count] | cleanup | verify-clean');
+    throw new Error(
+      'Usage: entry-rush-fixture.ts seed [count] | cleanup | verify-clean | reconcile <ledger.json>... | teardown'
+    );
   }
 }
 

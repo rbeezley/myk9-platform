@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { RUSH_SHOW_ID, RUSH_TRIAL_ID } from './loadEntryRush';
+import {
+  RUSH_LEDGER_SQL,
+  RUSH_RECONCILE_LABELS,
+  RUSH_RECONCILE_SQL,
+  compareRushLedger,
+  parseRushLedger,
+  parseRushReconcile,
+  rushLineKey,
+  rushReconcileViolations,
+  type RushLedgerEntry,
+} from './loadEntryRushReconcile';
+
+const zeros = RUSH_RECONCILE_LABELS.map(() => '0').join('|');
+
+describe('entry-rush reconciliation invariants', () => {
+  it('reads one count per invariant and reports nothing when all are zero', () => {
+    expect(rushReconcileViolations(parseRushReconcile(zeros))).toEqual([]);
+  });
+
+  it('names each non-zero invariant', () => {
+    const fields = RUSH_RECONCILE_LABELS.map(label =>
+      label === 'overfilled_classes' || label === 'unserved_without_refund' ? '2' : '0'
+    );
+    const violations = rushReconcileViolations(parseRushReconcile(fields.join('|')));
+    expect(violations).toEqual([
+      '2 × a limited class holds more entries than its limit (overfilled_classes).',
+      '2 × a charged line got no entry and no refund was queued (unserved_without_refund).',
+    ]);
+  });
+
+  it('refuses a short, empty or non-numeric row instead of reading it as clean', () => {
+    expect(() => parseRushReconcile('0|0')).toThrow(/expected 13/);
+    expect(() => parseRushReconcile(zeros.replace(/^0/, ''))).toThrow(/unreadable/);
+    expect(() => parseRushReconcile(zeros.replace(/^0/, 'x'))).toThrow(/unreadable/);
+  });
+
+  it('has one column per label and scopes every query to the rush show or trial', () => {
+    const top = RUSH_RECONCILE_SQL.split('\n').filter(line => /^ {2}\(SELECT/.test(line));
+    expect(top).toHaveLength(RUSH_RECONCILE_LABELS.length);
+    for (const sql of [RUSH_RECONCILE_SQL, RUSH_LEDGER_SQL]) {
+      const fromClauses = sql.match(/FROM public\.\w+ \w+/g) ?? [];
+      expect(fromClauses.length).toBeGreaterThan(0);
+      expect(sql).toContain(RUSH_SHOW_ID);
+    }
+    expect(RUSH_RECONCILE_SQL).toContain(RUSH_TRIAL_ID);
+    expect(RUSH_RECONCILE_SQL).not.toMatch(/\b(DELETE|UPDATE|INSERT)\b/);
+    expect(RUSH_LEDGER_SQL).not.toMatch(/\b(DELETE|UPDATE|INSERT)\b/);
+  });
+
+  it('counts capacity with the same statuses class_entry_availability counts', () => {
+    expect(RUSH_RECONCILE_SQL).toContain(
+      `'submitted', 'paid', 'confirmed', 'checked-in', 'competing', 'in-ring', 'pending-payment', 'move-up-requested', 'waitlisted'`
+    );
+  });
+});
+
+const DOG = 'a1090000-0000-0000-0034-000000000011';
+const LIMITED = 'a1090000-0000-0000-0033-000000000001';
+const OPEN = 'a1090000-0000-0000-0033-000000000003';
+
+function paid(lines: [string, string][], sessionId = 'cs_test_a1'): RushLedgerEntry {
+  return {
+    exhibitorNumber: 1,
+    lines: lines.map(([dogId, classId]) => ({ dogId, classId })),
+    outcome: { kind: 'paid', sessionId },
+  };
+}
+
+describe('entry-rush ledger comparison', () => {
+  it('parses dispositions and fulfilments', () => {
+    const ledger = parseRushLedger(
+      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${LIMITED}|waiting\nS|cs_test_a1|true\n`
+    );
+    expect(ledger.dispositions.get(rushLineKey(DOG, OPEN))).toEqual(['entered']);
+    expect(ledger.fulfilments.get('cs_test_a1')).toBe(true);
+  });
+
+  it('refuses an unreadable ledger line', () => {
+    expect(() => parseRushLedger(`D|${DOG}|${OPEN}|lost`)).toThrow(/unknown disposition/);
+    expect(() => parseRushLedger('X|1')).toThrow(/unreadable/);
+  });
+
+  it('passes when every claimed line ended in exactly one place and the payment settled', () => {
+    const db = parseRushLedger(
+      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${LIMITED}|waiting\nS|cs_test_a1|true`
+    );
+    expect(
+      compareRushLedger(
+        [
+          paid([
+            [DOG, OPEN],
+            [DOG, LIMITED],
+          ]),
+        ],
+        db
+      )
+    ).toEqual([]);
+  });
+
+  it('finds a lost line, a doubled line and an unsettled payment', () => {
+    const db = parseRushLedger(
+      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${OPEN}|waiting\nS|cs_test_a1|false`
+    );
+    const violations = compareRushLedger(
+      [
+        paid([
+          [DOG, OPEN],
+          [DOG, LIMITED],
+        ]),
+      ],
+      db
+    );
+    expect(violations).toEqual([
+      'exhibitor 1: paid checkout cs_test_a1 never completed.',
+      `exhibitor 1: dog ${DOG} in class ${OPEN} is entered and waiting.`,
+      `exhibitor 1: dog ${DOG} in class ${LIMITED} was lost.`,
+    ]);
+  });
+
+  it('finds a paid checkout the database never fulfilled', () => {
+    const db = parseRushLedger(`D|${DOG}|${OPEN}|entered`);
+    expect(compareRushLedger([paid([[DOG, OPEN]], 'cs_test_zz')], db)).toEqual([
+      'exhibitor 1: paid checkout cs_test_zz has no fulfilment.',
+    ]);
+  });
+
+  it('does not call a failed flow lost, but still catches its doubles', () => {
+    const failed: RushLedgerEntry = {
+      exhibitorNumber: 2,
+      lines: [
+        { dogId: DOG, classId: OPEN },
+        { dogId: DOG, classId: LIMITED },
+      ],
+      outcome: { kind: 'failed', stage: 'submit' },
+    };
+    const db = parseRushLedger(`D|${DOG}|${OPEN}|entered\nD|${DOG}|${OPEN}|entered`);
+    expect(compareRushLedger([failed], db)).toEqual([
+      `exhibitor 2: dog ${DOG} in class ${OPEN} is entered and entered.`,
+    ]);
+  });
+
+  it('accepts a charged line that was refused at fulfilment with a refund queued', () => {
+    const db = parseRushLedger(`D|${DOG}|${LIMITED}|refund_queued\nS|cs_test_a1|true`);
+    expect(compareRushLedger([paid([[DOG, LIMITED]])], db)).toEqual([]);
+  });
+});

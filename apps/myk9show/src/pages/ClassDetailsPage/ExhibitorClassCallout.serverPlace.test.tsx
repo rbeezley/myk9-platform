@@ -19,6 +19,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 let online = true;
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online }));
+vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
 vi.mock('./useMyEntriesInClass', () => ({ useMyEntriesInClass: vi.fn() }));
 
 import { useMyEntriesInClass } from './useMyEntriesInClass';

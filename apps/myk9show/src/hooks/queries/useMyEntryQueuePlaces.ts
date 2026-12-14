@@ -5,6 +5,7 @@ import { cacheStrategies } from '@/lib/queryClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { parseClaimState, type ClaimState } from '@myk9/ringside/run-queue';
+import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
 import { useEntriesReplicaInvalidation } from './useEntriesReplicaInvalidation';
 
 /**
@@ -119,20 +120,35 @@ export function settledQueuePlacesWithFreshness(
   return { places: settled ? places : NO_PLACES, updatedAt: settled ? query.dataUpdatedAt : null };
 }
 
-/** Poll cadence for the RPC; replica changes refresh it sooner. */
+/** Poll cadence for the RPC when the show's live channel is not connected; replica changes refresh it sooner. */
 export const QUEUE_PLACES_REFETCH_MS = 60_000;
 /** Folds the replica's leading + trailing notices (and a sync burst) into one RPC. */
 export const QUEUE_PLACES_REPLICA_COALESCE_MS = 1_000;
+/**
+ * While the show's live channel is connected the poll slows to this (MYK9-3020).
+ * Signals cannot stand in for it: another exhibitor's progress, a class switching
+ * to paper and the server's time-based live-to-stale change all move a place
+ * without changing this device's rows. It stays well inside the 10 min stale limit.
+ */
+export const QUEUE_PLACES_LIVE_REFETCH_MS = 120_000;
 /** Query key prefix shared by every queue-places query (see the key in the hook). */
 const QUEUE_PLACES_KEY = 'my-entry-queue-places';
 
+const NO_SHOW_IDS: readonly string[] = [];
+
 export function useMyEntryQueuePlacesWithFreshness(
-  entryIds: readonly string[]
+  entryIds: readonly string[],
+  showId?: string
 ): QueuePlacesWithFreshness {
   const { user } = useAuthContext();
   const isOnline = useIsOnline();
   const ids = useMemo(() => [...new Set(entryIds)].sort(), [entryIds]);
   const key = ids.join(',');
+  // MYK9-3020: while the show's live channel is SUBSCRIBED the poll slows to
+  // 2 min (the replica-change refresh below still fires at once). Any other
+  // state, or no show given, keeps the 60 s fallback.
+  const showIds = useMemo(() => (showId ? [showId] : NO_SHOW_IDS), [showId]);
+  const channelLive = useShowChannelsLive(showIds);
 
   const query = useQuery({
     queryKey: [QUEUE_PLACES_KEY, user?.id ?? 'anonymous', key] as const,
@@ -141,9 +157,10 @@ export function useMyEntryQueuePlacesWithFreshness(
     ...cacheStrategies.realtime,
     // Server-only on purpose (MYK9-1368): the RPC is authoritative for OTHER
     // exhibitors' positions, which the replica cannot count. The ring moves on
-    // its own, so re-count each minute while the page is visible, and at once
-    // (below) when a score or check-in reaches this device.
-    refetchInterval: QUEUE_PLACES_REFETCH_MS,
+    // its own, so re-count each minute while the page is visible and the live
+    // channel is down, and at once (below) when a score or check-in reaches
+    // this device. `dataUpdatedAt` stays the time of the last real answer.
+    refetchInterval: channelLive ? QUEUE_PLACES_LIVE_REFETCH_MS : QUEUE_PLACES_REFETCH_MS,
   });
 
   useEntriesReplicaInvalidation(
@@ -154,6 +171,6 @@ export function useMyEntryQueuePlacesWithFreshness(
   return settledQueuePlacesWithFreshness(query, isOnline);
 }
 
-export function useMyEntryQueuePlaces(entryIds: readonly string[]): QueuePlaces {
-  return useMyEntryQueuePlacesWithFreshness(entryIds).places;
+export function useMyEntryQueuePlaces(entryIds: readonly string[], showId?: string): QueuePlaces {
+  return useMyEntryQueuePlacesWithFreshness(entryIds, showId).places;
 }

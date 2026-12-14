@@ -119,7 +119,10 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
     () => displayEntries.filter(isAwaitingPlaceInLine).map(detail => detail.entryId),
     [displayEntries]
   );
-  const { places, updatedAt: placesUpdatedAt } = useMyEntryQueuePlacesWithFreshness(awaitingIds);
+  const { places, updatedAt: placesUpdatedAt } = useMyEntryQueuePlacesWithFreshness(
+    awaitingIds,
+    showId
+  );
   const isOnline = useIsOnline();
 
   // One time-ordered list across every dog; the filter narrows it. Counts come

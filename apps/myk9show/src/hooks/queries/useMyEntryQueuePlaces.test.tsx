@@ -7,6 +7,7 @@ import {
   readOwnClaimStates,
   settledQueuePlaces,
   settledQueuePlacesWithFreshness,
+  QUEUE_PLACES_LIVE_REFETCH_MS,
   QUEUE_PLACES_REFETCH_MS,
   QUEUE_PLACES_REPLICA_COALESCE_MS,
   useMyEntryQueuePlaces,
@@ -30,6 +31,8 @@ vi.mock('@/services/replication', () => ({
     },
   },
 }));
+const channel = vi.hoisted(() => ({ live: false }));
+vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => channel.live }));
 let online = true;
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online }));
 
@@ -213,7 +216,7 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
     );
     return renderHook(
       () => {
-        return useMyEntryQueuePlaces(['e1']);
+        return useMyEntryQueuePlaces(['e1'], 'show-1');
       },
       { wrapper }
     );
@@ -227,10 +230,46 @@ describe('useMyEntryQueuePlaces refresh cadence', () => {
       error: null,
     });
     online = true;
+    channel.live = false;
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // MYK9-3020: while the show's live channel is connected the 60 s timer slows to a backstop.
+  it('makes no 60 s call while the live channel is connected, only the 2 min re-count', async () => {
+    channel.live = true;
+    mount();
+    await settle();
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_LIVE_REFETCH_MS - 1_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes the 60 second re-count when the channel drops', async () => {
+    channel.live = true;
+    const view = mount();
+    await settle();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS * 1.5);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    channel.live = false;
+    view.rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(QUEUE_PLACES_REFETCH_MS + 100);
+    });
+    expect(rpc.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('re-counts every 60 seconds, not every 30', async () => {

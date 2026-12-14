@@ -15,6 +15,7 @@
  *
  * Read-only. Every query is scoped to the rush show (loadEntryRush.ts ids).
  */
+import { createHash } from 'node:crypto';
 import { RUSH_SHOW_ID, RUSH_TRIAL_ID } from './loadEntryRush';
 
 /** The statuses `class_entry_availability` counts against capacity (migration 20261207053300). */
@@ -267,6 +268,33 @@ export interface RushLedgerEntry {
     | { readonly kind: 'paid'; readonly sessionId: string }
     | { readonly kind: 'waitlist_only' }
     | { readonly kind: 'failed'; readonly stage: string };
+}
+
+/**
+ * What `reconcile` writes for the aggregate: the violations, plus the identity of the ledgers they
+ * were checked against, so a step cannot pass on another step's (or another run's) clean report.
+ */
+export interface RushReconcileReport {
+  readonly ledgerFingerprint: string;
+  readonly exhibitors: number;
+  readonly violations: readonly string[];
+}
+
+/** SHA-256 over the ledgers in exhibitor order with a fixed key order; equal ledgers, equal hash. */
+export function rushLedgerFingerprint(ledger: readonly RushLedgerEntry[]): string {
+  const canonical = [...ledger]
+    .sort((left, right) => left.exhibitorNumber - right.exhibitorNumber)
+    .map(entry => [
+      entry.exhibitorNumber,
+      entry.lines.map(line => [line.dogId, line.classId]),
+      entry.outcome.kind,
+      entry.outcome.kind === 'paid'
+        ? entry.outcome.sessionId
+        : entry.outcome.kind === 'failed'
+          ? entry.outcome.stage
+          : null,
+    ]);
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 /** A paid checkout must have paid for exactly this exhibitor's lines (not another's). */

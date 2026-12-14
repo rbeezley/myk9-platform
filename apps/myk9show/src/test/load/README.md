@@ -395,10 +395,12 @@ three; about 10% are marked to retry mid-flow.
 scoped to the rush ids or the exact generated address set (001 to 400), and `verify-clean` runs a
 count query that must read all zeros. Payment history (orders, fulfilments, show payments, refund
 requests) is immutable and refunds are never automatic, so cleanup refuses to run while any exists;
-a paid rehearsal is torn down with `teardown` (below). This PR runs against an isolated local stack only: the script refuses any project ref other than
-`local` and any non-loopback database or auth URL, and drives psql from explicit connection parts.
-It validates its inputs and proves the service-role key before it commits anything. Hosted
-connection handling arrives with the workflow in PR 3 (docs/plan-entry-rush-load-test.md).
+a paid rehearsal is torn down with `teardown` (below). The script targets either `local` (loopback database and auth URL) or an approved hosted project
+(PR 3a): the ref must be on `LOAD_TEST_APPROVED_PROJECT_REFS`, not on
+`LOAD_TEST_DENIED_PROJECT_REFS`, with `LOAD_TEST_CLOUD_APPROVED=true`, and `SUPABASE_DB_URL` must
+equal exactly the pinned pooler URL for that ref. psql is driven from explicit connection parts
+(`verify-full` against the pinned CA for hosted). It proves the service-role key before it commits
+anything.
 
 ### Exhibitor driver, reconciliation and paid teardown (PR 2)
 
@@ -415,9 +417,13 @@ commit) is recorded but excluded from the submit and checkout targets.
 `STRIPE_TEST_SECRET_KEY` must be an `sk_test_` key, and `MYK9_E2E_STRIPE_WEBHOOK_SECRET` is required
 up front. The runner delivers the event Stripe recorded
 to the local webhook, as the Nightly suite does, and the spec first proves the sandbox has no
-shared webhook endpoint; Stripe-managed delivery (`RUSH_WEBHOOK_DELIVERY`) is refused until hosted
-runs arrive. The app must not be served on `http://localhost:5173`, the origin Stripe's return stub
-answers. Until PR 3 the spec refuses any target but an isolated local stack.
+shared webhook endpoint. A hosted target (staging or e2e mode) uses Stripe-managed delivery
+instead (`RUSH_WEBHOOK_DELIVERY=stripe`, the only value a hosted run accepts): the runner delivers
+nothing, and before any card is typed the spec proves the sandbox has exactly one enabled webhook
+endpoint, the hosted project's own `stripe-webhook`, and that the Checkout Session belongs to the
+runner's test sandbox. Registering that endpoint is an operator action in the Stripe dashboard. The
+app must not be served on `http://localhost:5173`, the origin Stripe's return stub answers. A
+hosted run never starts without the owner's go.
 
 Targets are the issue's (owner decision 2026-12-14): page p95 under 2 s, submit under 4 s,
 checkout under 8 s, errors under 1% for reads and 0.5% for writes (`evaluateRushStep`); a value
@@ -441,3 +447,16 @@ and has finished fulfilment, and unless every cart, entry and waiting dog of the
 exhibitor's and there are no desk (cash/check) payments; lifts only the two cart-fulfilment immutability triggers; deletes the rush
 show's payment history; restores the triggers; and runs the ordinary cleanup. It then proves both
 triggers are enabled and every count is zero. Nothing is refunded.
+
+### Judging a step (PR 3b)
+
+Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write a report: its violations plus a
+fingerprint of the ledgers it checked (the exit status is unchanged). The aggregate refuses a report
+whose fingerprint is not these shards' ledgers, shards that do not share one start time and ramp,
+and results that span more than one compute tier. `pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json>
+<compute-tier> [platform.txt]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
+anything but one complete run of one step (every shard exactly once, the planned exhibitors adding
+up to the step), judges it with `evaluateRushStep`, writes `entry-rush-result.json` and
+`entry-rush-evidence.md`, and exits 1 on a failed step. `highestPassingRushStep` reports the highest
+step that passed with every lower step also passing: a pass above a failure is not capacity
+evidence. The GitHub workflow that dispatches the runners is PR 3c.

@@ -36,7 +36,7 @@ import {
   HideCountLookupFailedError,
   affectsClassEnrichment,
   invalidateClassEnrichment,
-  invalidateClassEnrichmentForShows,
+  invalidateClassEnrichmentForAssignments,
   resolveClassEnrichment,
   type ClassEnrichmentDeps,
 } from './classEnrichmentCache';
@@ -257,27 +257,65 @@ describe('class enrichment cache (MYK9-1360)', () => {
     });
   });
 
-  describe('invalidateClassEnrichmentForShows', () => {
+  describe('invalidateClassEnrichmentForAssignments (MYK9-3035)', () => {
     const rows = [row('c1', 'trial-1'), row('c2', 'trial-2')];
+    const a1 = { id: 'a1', updated_at: '2026-10-01T11:00:00Z', showId: 'show-2' };
 
     it('drops the named shows only', async () => {
       await resolve(rows);
-      invalidateClassEnrichmentForShows(['show-2', 'show-2']);
+      invalidateClassEnrichmentForAssignments([a1, { ...a1, id: 'a2' }]);
       await resolve(rows);
 
       expect(calledFor(resolvers.judges, 1)).toEqual(['c2']);
     });
 
-    it('drops every show when a row names none, and nothing when there are no rows', async () => {
+    it('ignores an assignment the overlap repeats unchanged, and acts when it changes', async () => {
+      invalidateClassEnrichmentForAssignments([a1]);
       await resolve(rows);
-      invalidateClassEnrichmentForShows([]);
+      invalidateClassEnrichmentForAssignments([a1]);
       await resolve(rows);
       expect(resolvers.judges).toHaveBeenCalledTimes(1);
 
-      invalidateClassEnrichmentForShows(['show-1', null]);
+      invalidateClassEnrichmentForAssignments([{ ...a1, updated_at: '2026-10-01T12:00:00Z' }]);
+      await resolve(rows);
+      expect(calledFor(resolvers.judges, 1)).toEqual(['c2']);
+    });
+
+    it('keeps deduplicating a repeated assignment whose show is unknown', async () => {
+      const unknown = { ...a1, showId: null };
+      await resolve(rows);
+      invalidateClassEnrichmentForAssignments([unknown]);
+      await resolve(rows);
+      expect(resolvers.judges).toHaveBeenCalledTimes(2);
+
+      invalidateClassEnrichmentForAssignments([unknown]);
+      await resolve(rows);
+      expect(resolvers.judges).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops every show when a row names none, and nothing when there are no rows', async () => {
+      await resolve(rows);
+      invalidateClassEnrichmentForAssignments([]);
+      await resolve(rows);
+      expect(resolvers.judges).toHaveBeenCalledTimes(1);
+
+      invalidateClassEnrichmentForAssignments([{ ...a1, showId: null }]);
       await resolve(rows);
       expect(calledFor(resolvers.judges, 1)).toEqual(['c1', 'c2']);
     });
+  });
+
+  it('treats a class whose embedded judge assignment was removed as a miss (MYK9-3035)', async () => {
+    const withJudge: Row & { judge_assignments: unknown[] } = {
+      ...row('c1', 'trial-1'),
+      judge_assignments: [{ id: 'a1', person_id: 'p1', status: 'confirmed' }],
+    };
+    await resolve([withJudge] as Row[]);
+    await resolve([withJudge] as Row[]);
+    expect(resolvers.judges).toHaveBeenCalledTimes(1);
+
+    await resolve([{ ...withJudge, judge_assignments: [] }] as unknown as Row[]);
+    expect(calledFor(resolvers.judges, 1)).toEqual(['c1']);
   });
 
   describe('a failed lookup is never cached', () => {

@@ -212,7 +212,13 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
     edit: (options: MutableOptions) => void,
     { measured = 1, assignments = false } = {}
   ) {
-    const base = { classOnEveryRead: true, assignmentOnEveryRead: assignments };
+    const base: MutableOptions = {
+      classOnEveryRead: true,
+      assignmentOnEveryRead: assignments,
+      classJudgeAssignments: assignments
+        ? [{ id: 'assignment-1', person_id: 'judge-1', status: 'confirmed' }]
+        : [],
+    };
     const options: MutableOptions = { ...base };
     const appServer = createFakePostgrest(options);
     wire.fetch = appServer.fetch;
@@ -269,11 +275,36 @@ describe('virtual reader skips class follow-ups the application skips (MYK9-3028
     expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));
   });
 
-  // The application drops a show's cache for every assignment its delta returns, and the overlap
-  // returns the newest on every pass, so a show with an assignment is re-asked every pass. The
-  // reader must pay the same until the application stops (MYK9-3028 follow-up).
-  it('asks again every pass for a show with a judge assignment, as the application does', async () => {
+  // The overlap re-returns the newest assignment on every pass; the application invalidates only
+  // for one new or changed (MYK9-3035), and the reader mirrors it.
+  it('makes no follow-up read when the overlap repeats an unchanged judge assignment', async () => {
     const { app, reader } = await secondPass(() => undefined, { assignments: true });
+
+    expect(app.filter(isFollowUp)).toEqual([]);
+    expect(reader.filter(isFollowUp)).toEqual([]);
+  });
+
+  it('asks again for a show whose judge assignment changed, as the application does', async () => {
+    const { app, reader } = await secondPass(
+      options => {
+        options.assignmentUpdatedAt = '2026-10-01T13:00:00.000Z';
+      },
+      // Classes and assignments sync at once, so the class lookup may still hit the cache the
+      // assignment delta is dropping; the next pass asks.
+      { assignments: true, measured: 2 }
+    );
+
+    expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
+    expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));
+  });
+
+  it('asks again for a class whose judge was removed, which no assignments delta shows', async () => {
+    const { app, reader } = await secondPass(
+      options => {
+        options.classJudgeAssignments = [];
+      },
+      { assignments: true }
+    );
 
     expect(app.filter(isFollowUp).length).toBeGreaterThan(0);
     expect(reader.filter(isFollowUp)).toEqual(app.filter(isFollowUp));

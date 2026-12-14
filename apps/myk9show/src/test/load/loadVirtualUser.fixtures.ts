@@ -41,6 +41,8 @@ export interface FakePostgrestOptions {
   readonly assignmentOnEveryRead?: boolean;
   /** Change an assignment's `updated_at` between passes to edit it. */
   assignmentUpdatedAt?: string;
+  /** The assignments embedded in the fixture class; remove one between passes to clear a judge. */
+  classJudgeAssignments?: Array<{ id: string; person_id: string; status: string }>;
   /** The fixture class's element; change it between passes to edit the class. */
   classElement?: string;
   /** Fail this table's GETs (the delta) with a 500 while its HEAD count still answers. */
@@ -128,7 +130,7 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
           status: 'open',
           allow_waitlist: false,
           updated_at: '2026-10-01T12:00:00.000Z',
-          judge_assignments: [],
+          judge_assignments: options.classJudgeAssignments ?? [],
         },
       ]);
     }

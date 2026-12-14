@@ -1,4 +1,5 @@
 import { act, renderHook } from '@/test/utils/testUtils';
+import { supabase } from '@/lib/supabase';
 import { useShowStore } from '@/store/showStore';
 import type { Show } from '@/types/show-types';
 import { readClubsByIdOrThrow, readJudgeAssignmentsOrNull } from '@/store/showStoreReads';
@@ -12,6 +13,9 @@ import {
 import { useRealTimeUpdates } from './useRealTimeUpdates';
 
 type ShowsPayload = { eventType: string; new?: Record<string, unknown>; old?: Partial<Show> };
+
+// The hook must not open any database change-feed channel of its own: nothing may reach the client.
+vi.mock('@/lib/supabase', () => ({ supabase: { channel: vi.fn(), removeChannel: vi.fn() } }));
 
 // The live-signal channel is mocked: a test drives the captured listener the way a broadcast
 // `show_change` message would, and checks the topic it joined and that it unsubscribed.
@@ -127,6 +131,8 @@ describe('useRealTimeUpdates', () => {
       expect.any(Function)
     );
     expect(SHOWS_CHANGES_TOPIC).toBe('shows:changes');
+    // No postgres_changes channel of any table, entries included, is opened directly.
+    expect(supabase.channel).not.toHaveBeenCalled();
 
     unmount();
     expect(liveSignal.unsubscribe).toHaveBeenCalledTimes(1);

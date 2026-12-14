@@ -54,6 +54,9 @@ function computeUnreadCount(announcements: ShowAnnouncement[]): number {
 /** Newest in-flight re-read per show; see refreshShowAnnouncements. */
 const refreshTickets = new Map<string, number>();
 
+/** Bumped by every subscribe/unsubscribe; a superseded subscribe attempt registers nothing. */
+let subscribeGeneration = 0;
+
 export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   announcements: [],
   unreadCount: 0,
@@ -72,6 +75,7 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
 
     // Clean up existing channels
     current.unsubscribe();
+    const generation = subscribeGeneration;
 
     if (showIds.length === 0) {
       set({ currentShowIds: [], announcements: [], unreadCount: 0 });
@@ -83,6 +87,8 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
     try {
       // Fetch announcements for all shows
       const results = await Promise.all(showIds.map(getAnnouncementsByShow));
+      // A newer subscribe or an unsubscribe ran while this read was in flight: it owns the store.
+      if (generation !== subscribeGeneration) return;
       const all = results
         .flat()
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -159,6 +165,7 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   },
 
   unsubscribe: () => {
+    subscribeGeneration += 1;
     const { channels } = get();
     for (const stop of channels) stop();
     set({ channels: [], currentShowIds: [] });
@@ -197,11 +204,16 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
         const withoutTemp = state.announcements.filter(a => a.id !== tempId);
         const hasReal = withoutTemp.some(a => a.id === created.id);
         const hadTemp = withoutTemp.length !== state.announcements.length;
+        // The temp row is gone when a re-read or a show switch dropped it; only restore the real
+        // row while its show is still the subscribed one.
+        const stillSubscribed = state.currentShowIds.includes(created.show_id);
         const updated = hasReal
           ? withoutTemp.map(a => (a.id === created.id ? { ...a, is_read: true } : a))
           : hadTemp
             ? state.announcements.map(a => (a.id === tempId ? createdAnnouncement : a))
-            : [createdAnnouncement, ...withoutTemp];
+            : stillSubscribed
+              ? [createdAnnouncement, ...withoutTemp]
+              : withoutTemp;
         return { announcements: updated, unreadCount: computeUnreadCount(updated) };
       });
       return createdAnnouncement;

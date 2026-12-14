@@ -172,6 +172,21 @@ describe('announcementStore', () => {
       expect(useAnnouncementStore.getState().announcements).toHaveLength(2);
     });
 
+    it('registers nothing for a subscribe that was superseded while its read was in flight', async () => {
+      let releaseFirst: (rows: ShowAnnouncement[]) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShow)
+        .mockImplementationOnce(() => new Promise(resolve => (releaseFirst = resolve)))
+        .mockResolvedValueOnce([makeAnnouncement({ id: 'b', show_id: 'show-2' })]);
+
+      const first = useAnnouncementStore.getState().subscribe(['show-1']);
+      await useAnnouncementStore.getState().subscribe(['show-2']);
+      releaseFirst([makeAnnouncement()]);
+      await first;
+
+      expect(live.subs.map(sub => sub.topic)).toEqual(['show:show-2:announcements']);
+      expect(useAnnouncementStore.getState().announcements.map(a => a.id)).toEqual(['b']);
+    });
+
     it('ignores a signal for a show it is no longer subscribed to', async () => {
       vi.mocked(getAnnouncementsByShow).mockResolvedValue([makeAnnouncement()]);
       await useAnnouncementStore.getState().subscribe(['show-1']);
@@ -229,6 +244,27 @@ describe('announcementStore', () => {
       const state = useAnnouncementStore.getState();
       expect(state.announcements).toHaveLength(1);
       expect(state.announcements[0].id).toBe('server-id');
+    });
+
+    it('does not put a finished announcement into another show after a switch', async () => {
+      let finish: (row: ShowAnnouncement) => void = () => undefined;
+      vi.mocked(createQuery).mockImplementation(() => new Promise(resolve => (finish = resolve)));
+      useAnnouncementStore.setState({ currentShowIds: ['show-1'] });
+
+      const pending = useAnnouncementStore
+        .getState()
+        .createAnnouncement(
+          { show_id: 'show-1', title: 'New', content: 'Body', priority: 'normal' },
+          'user-1',
+          'secretary',
+          'Jane'
+        );
+      // The subscription moved to another show and cleared the temp row before the insert returned.
+      useAnnouncementStore.setState({ currentShowIds: ['show-2'], announcements: [] });
+      finish(makeAnnouncement({ id: 'server-id', show_id: 'show-1' }));
+      await pending;
+
+      expect(useAnnouncementStore.getState().announcements).toEqual([]);
     });
 
     it('rolls back on failure', async () => {

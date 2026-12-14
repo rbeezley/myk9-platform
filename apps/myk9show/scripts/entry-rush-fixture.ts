@@ -5,10 +5,9 @@
  *   pnpm exec tsx scripts/entry-rush-fixture.ts cleanup
  *   pnpm exec tsx scripts/entry-rush-fixture.ts verify-clean
  *
- * Needs an approved window, like every load script:
- *   LOAD_TEST_CLOUD_APPROVED=true
- *   LOAD_TEST_APPROVED_PROJECT_REFS=<ref>   LOAD_TEST_PROJECT_REF=<ref>
- *   SUPABASE_DB_URL (passwordless), SUPABASE_DB_PASSWORD, SUPABASE_SERVICE_ROLE_KEY
+ * Isolated local stack only in this PR (hosted runs arrive with the load workflow):
+ *   LOAD_TEST_PROJECT_REF=local   LOAD_TEST_SUPABASE_URL=http://127.0.0.1:<port>
+ *   SUPABASE_DB_URL (loopback, passwordless), SUPABASE_DB_PASSWORD, SUPABASE_SERVICE_ROLE_KEY
  *   RUSH_EXHIBITOR_PASSWORD   (one shared test password; never printed)
  * Stripe is never touched: no Stripe key is read here.
  */
@@ -42,16 +41,7 @@ function requireEnv(name: string): string {
 }
 
 function guardTarget(): { ref: string; connection: RushPsqlConnection } {
-  if (process.env.LOAD_TEST_CLOUD_APPROVED !== 'true') {
-    throw new Error('Refusing to run: LOAD_TEST_CLOUD_APPROVED=true is not set.');
-  }
   const ref = requireEnv('LOAD_TEST_PROJECT_REF');
-  const approved = requireEnv('LOAD_TEST_APPROVED_PROJECT_REFS')
-    .split(',')
-    .map(value => value.trim());
-  if (!approved.includes(ref)) {
-    throw new Error(`Refusing to run: project ${ref} is not in LOAD_TEST_APPROVED_PROJECT_REFS.`);
-  }
   const connection = assertRushTargetAgrees({
     projectRef: ref,
     dbUrl: requireEnv('SUPABASE_DB_URL'),
@@ -79,22 +69,15 @@ async function preflightAdmin(client: SupabaseClient): Promise<void> {
   }
 }
 
-/** Hosted project by ref; a loopback LOAD_TEST_SUPABASE_URL is allowed for an isolated local stack only. */
-function supabaseUrl(ref: string): string {
-  const override = process.env.LOAD_TEST_SUPABASE_URL;
-  if (!override) return `https://${ref}.supabase.co`;
-  const host = new URL(override).hostname;
-  if (host !== '127.0.0.1' && host !== 'localhost') {
-    throw new Error('LOAD_TEST_SUPABASE_URL may only point at a loopback address.');
-  }
-  return override;
-}
-
-function adminClient(ref: string): SupabaseClient {
-  return createClient(supabaseUrl(ref), requireEnv('SUPABASE_SERVICE_ROLE_KEY'), {
-    auth: { persistSession: false, autoRefreshToken: false },
-    db: { retry: false },
-  });
+function adminClient(): SupabaseClient {
+  return createClient(
+    requireEnv('LOAD_TEST_SUPABASE_URL'),
+    requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
+    {
+      auth: { persistSession: false, autoRefreshToken: false },
+      db: { retry: false },
+    }
+  );
 }
 
 async function inBatches<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
@@ -200,12 +183,12 @@ async function readCounts(connection: RushPsqlConnection) {
 }
 
 async function seed(count: number): Promise<void> {
-  const { ref, connection } = guardTarget();
+  const { connection } = guardTarget();
   const password = requireEnv('RUSH_EXHIBITOR_PASSWORD');
   // Everything that can fail on input or configuration fails BEFORE the seed SQL
   // commits, so a corrected rerun does not trip the SQL's already-applied preflight.
   const plan = planRushFixture(count);
-  const client = adminClient(ref);
+  const client = adminClient();
   await preflightAdmin(client);
   await runPsql(connection, [
     '-f',
@@ -234,8 +217,8 @@ async function removeAuthUsers(client: SupabaseClient): Promise<void> {
 }
 
 async function cleanup(): Promise<void> {
-  const { ref, connection } = guardTarget();
-  const client = adminClient(ref);
+  const { connection } = guardTarget();
+  const client = adminClient();
   // Prove the service-role key works before any row is deleted, so a stale key cannot
   // leave the database cleaned and the auth accounts orphaned.
   await preflightAdmin(client);

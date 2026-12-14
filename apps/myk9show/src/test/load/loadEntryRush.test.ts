@@ -87,63 +87,41 @@ describe('entry rush account matching', () => {
   });
 });
 
-describe('entry rush target binding', () => {
-  const hosted =
-    'postgresql://postgres.abcdefghijklmnop@aws-0-us.pooler.supabase.com:5432/postgres';
+describe('entry rush target (isolated local stack only)', () => {
   const local = 'postgresql://postgres@127.0.0.1:54322/postgres';
+  const auth = 'http://127.0.0.1:54321';
 
-  it('accepts a hosted ref whose database names that project', () => {
+  it('returns explicit connection parts for a loopback stack', () => {
+    expect(
+      assertRushTargetAgrees({ projectRef: 'local', dbUrl: local, supabaseUrlOverride: auth })
+    ).toEqual({ host: '127.0.0.1', port: '54322', user: 'postgres', database: 'postgres' });
+  });
+
+  it('refuses any hosted project ref', () => {
     expect(() =>
       assertRushTargetAgrees({
         projectRef: 'abcdefghijklmnop',
-        dbUrl: hosted,
-        supabaseUrlOverride: undefined,
+        dbUrl: local,
+        supabaseUrlOverride: auth,
       })
-    ).not.toThrow();
+    ).toThrow(/local stack only/);
+  });
+
+  it('refuses a non-loopback database or auth URL', () => {
     expect(() =>
       assertRushTargetAgrees({
-        projectRef: 'abcdefghijklmnop',
+        projectRef: 'local',
         dbUrl: 'postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres',
-        supabaseUrlOverride: undefined,
-      })
-    ).not.toThrow();
-  });
-
-  it('rejects a stale local database for a hosted ref, and the reverse', () => {
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'abcdefghijklmnop',
-        dbUrl: local,
-        supabaseUrlOverride: undefined,
+        supabaseUrlOverride: auth,
       })
     ).toThrow(/loopback/);
     expect(() =>
       assertRushTargetAgrees({
         projectRef: 'local',
-        dbUrl: hosted,
-        supabaseUrlOverride: 'http://127.0.0.1:54321',
+        dbUrl: 'postgresql://postgres@127.0.0.1:5432,evil.example.com:5432/postgres',
+        supabaseUrlOverride: auth,
       })
-    ).toThrow(/loopback/);
-  });
-
-  it('rejects a hosted database for a different project', () => {
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'zzzzzzzzzzzzzzzz',
-        dbUrl: hosted,
-        supabaseUrlOverride: undefined,
-      })
-    ).toThrow(/does not name/);
-  });
-
-  it('allows the auth override only for local runs and only on loopback', () => {
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'local',
-        dbUrl: local,
-        supabaseUrlOverride: 'http://127.0.0.1:54321',
-      })
-    ).not.toThrow();
+    ).toThrow();
     expect(() =>
       assertRushTargetAgrees({ projectRef: 'local', dbUrl: local, supabaseUrlOverride: undefined })
     ).toThrow(/LOAD_TEST_SUPABASE_URL/);
@@ -151,62 +129,18 @@ describe('entry rush target binding', () => {
       assertRushTargetAgrees({
         projectRef: 'local',
         dbUrl: local,
-        supabaseUrlOverride: 'https://x.supabase.co',
+        supabaseUrlOverride: 'https://abcdefghijklmnop.supabase.co',
       })
     ).toThrow(/loopback/);
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'abcdefghijklmnop',
-        dbUrl: hosted,
-        supabaseUrlOverride: 'http://127.0.0.1:54321',
-      })
-    ).toThrow(/only allowed for a local/);
-  });
-});
-
-describe('entry rush psql destination', () => {
-  const base = { projectRef: 'abcdefghijklmnop', supabaseUrlOverride: undefined };
-
-  it('returns explicit connection parts for an exact direct host', () => {
-    expect(
-      assertRushTargetAgrees({
-        ...base,
-        dbUrl: 'postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres',
-      })
-    ).toEqual({
-      host: 'db.abcdefghijklmnop.supabase.co',
-      port: '5432',
-      user: 'postgres',
-      database: 'postgres',
-    });
-  });
-
-  it('requires the pooler user to be exactly postgres.<ref>', () => {
-    const pooler = (user: string) =>
-      `postgresql://${user}@aws-0-us.pooler.supabase.com:6543/postgres`;
-    expect(() =>
-      assertRushTargetAgrees({ ...base, dbUrl: pooler('postgres.abcdefghijklmnop') })
-    ).not.toThrow();
-    expect(() => assertRushTargetAgrees({ ...base, dbUrl: pooler('postgres.other') })).toThrow(
-      /does not name/
-    );
-  });
-
-  it('rejects hosts that merely contain the ref', () => {
-    expect(() =>
-      assertRushTargetAgrees({
-        ...base,
-        dbUrl: 'postgresql://postgres@abcdefghijklmnop.evil.example.com/postgres',
-      })
-    ).toThrow(/does not name/);
   });
 
   it('rejects routing overrides in the query string or fragment', () => {
     for (const suffix of ['?host=other.example.com', '?hostaddr=10.0.0.1', '?user=x', '#x']) {
       expect(() =>
         assertRushTargetAgrees({
-          ...base,
-          dbUrl: `postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres${suffix}`,
+          projectRef: 'local',
+          dbUrl: local + suffix,
+          supabaseUrlOverride: auth,
         })
       ).toThrow(/query parameters/);
     }

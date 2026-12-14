@@ -311,18 +311,22 @@ export interface RushPsqlConnection {
 }
 
 /**
- * Validates the database destination against the approved target and returns the
- * ONLY connection parts the script may use. psql is then driven by explicit
- * PGHOST/PGPORT/PGUSER/PGDATABASE and never receives the URL, so a query-string
- * override (host, hostaddr, user, service, options) cannot reroute it.
+ * PR 1 runs against an isolated local stack only. Hosted access (connection string
+ * handling, TLS, approval) arrives with the workflow in PR 3, where the database URL
+ * is already managed, rather than being re-derived here (MYK9-3024, owner decision
+ * after three review rounds on a hosted-URL guard).
  *
- *  - `local`: loopback host, and the auth override URL must be loopback too.
- *  - hosted ref: no auth override; host must be exactly `db.<ref>.supabase.co`, or a
- *    `*.pooler.supabase.com` host with user exactly `postgres.<ref>`.
- *  - either way the URL may carry no query string or fragment.
+ * Returns the ONLY connection parts the script may use. psql is driven by explicit
+ * PGHOST/PGPORT/PGUSER/PGDATABASE and never receives the URL, so a query-string
+ * override cannot reroute it, and every part must be loopback.
  */
 export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnection {
   const { projectRef, dbUrl, supabaseUrlOverride } = config;
+  if (projectRef !== 'local') {
+    throw new Error(
+      'The entry-rush fixture runs against an isolated local stack only (LOAD_TEST_PROJECT_REF=local); hosted runs arrive with the load workflow.'
+    );
+  }
   const db = parseUrl(dbUrl, 'SUPABASE_DB_URL');
   if (db.protocol !== 'postgresql:' && db.protocol !== 'postgres:') {
     throw new Error('SUPABASE_DB_URL must be a postgresql:// URL.');
@@ -330,37 +334,19 @@ export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnec
   if (db.search !== '' || db.hash !== '') {
     throw new Error('SUPABASE_DB_URL may not carry query parameters or a fragment.');
   }
-  const host = db.hostname.toLowerCase();
-  const user = decodeURIComponent(db.username);
-  if (projectRef === 'local') {
-    if (
-      !supabaseUrlOverride ||
-      !isLoopback(parseUrl(supabaseUrlOverride, 'LOAD_TEST_SUPABASE_URL').hostname)
-    ) {
-      throw new Error('Local rush fixture runs need LOAD_TEST_SUPABASE_URL on a loopback address.');
-    }
-    if (!isLoopback(host)) {
-      throw new Error('Local rush fixture runs need SUPABASE_DB_URL on a loopback address.');
-    }
-  } else {
-    if (supabaseUrlOverride) {
-      throw new Error('LOAD_TEST_SUPABASE_URL is only allowed for a local rush fixture run.');
-    }
-    if (isLoopback(host)) {
-      throw new Error(
-        `SUPABASE_DB_URL is a loopback address but the approved target is ${projectRef}.`
-      );
-    }
-    const direct = host === `db.${projectRef}.supabase.co`;
-    const pooler = host.endsWith('.pooler.supabase.com') && user === `postgres.${projectRef}`;
-    if (!direct && !pooler) {
-      throw new Error(`SUPABASE_DB_URL does not name the approved project ${projectRef}.`);
-    }
+  if (!isLoopback(db.hostname.toLowerCase())) {
+    throw new Error('SUPABASE_DB_URL must be on a loopback address for the entry-rush fixture.');
+  }
+  if (
+    !supabaseUrlOverride ||
+    !isLoopback(parseUrl(supabaseUrlOverride, 'LOAD_TEST_SUPABASE_URL').hostname.toLowerCase())
+  ) {
+    throw new Error('LOAD_TEST_SUPABASE_URL must be set to a loopback address.');
   }
   return {
-    host,
+    host: db.hostname.toLowerCase(),
     port: db.port || '5432',
-    user,
+    user: decodeURIComponent(db.username),
     database: decodeURIComponent(db.pathname.replace(/^\//, '')) || 'postgres',
   };
 }

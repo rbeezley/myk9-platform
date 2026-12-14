@@ -373,6 +373,8 @@ scoped to the rush ids or the exact generated address set (001 to 400), and `ver
 count query that must read all zeros. Payment history (orders, fulfilments, show payments, refund
 requests) is immutable and refunds are never automatic, so cleanup refuses to run while any exists;
 tearing down a paid rehearsal ships with the checkout driver (PR 2), the first PR that can produce
-one. The script checks that `SUPABASE_DB_URL` and the auth URL name the same approved target before
-any operation, and validates its inputs before it commits the seed. The exhibitor driver and workflow
-arrive in the next PRs (docs/plan-entry-rush-load-test.md).
+one. This PR runs against an isolated local stack only: the script refuses any project ref other than
+`local` and any non-loopback database or auth URL, and drives psql from explicit connection parts.
+It validates its inputs and proves the service-role key before it commits anything. Hosted
+connection handling arrives with the workflow in PR 3. The exhibitor driver and workflow arrive in
+the next PRs (docs/plan-entry-rush-load-test.md).

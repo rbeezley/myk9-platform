@@ -224,6 +224,12 @@ SELECT pg_temp.expect_eq(
            <> ((current_setting('myk9.req1')::jsonb) ->> 'id'))::text),
   'true', 'I8d a fresh request is allowed after a withdraw');
 
+-- I6c the secretary's own ONLINE request follows the window like anyone's
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.request_entry_draw(%L, %L, %L)',
+         pg_temp.id('304'), current_setting('myk9.pa')::uuid, pg_temp.id('402')),
+  '42501', 'I6c a manager''s online request after close is refused');
+
 -- I6b the secretary keys a mail-in row on the closed show
 SELECT pg_temp.act_as(pg_temp.id('014'));
 SELECT pg_temp.expect_eq(
@@ -244,6 +250,19 @@ UPDATE public.shows SET entry_method = 'random_draw' WHERE id = pg_temp.id('104'
 SELECT pg_temp.expect_eq(
   (SELECT entry_method FROM public.shows WHERE id = pg_temp.id('104')),
   'random_draw', 'I9b the method can change on an untouched show');
+
+-- I9d entries that still occupy entries_dog_class_unique_idx block a request; withdrawn ones do not
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('703'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'promotion-expired'),
+       (pg_temp.id('704'), pg_temp.id('405'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'not_accepted');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.request_entry_draw(%L, %L, %L, NULL, NULL, ''mail_in'')',
+         pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('402')),
+  '23505', 'I9d a promotion-expired entry still blocks a draw request');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.request_entry_draw(%L, %L, %L, NULL, NULL, ''mail_in'')',
+         pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('405')),
+  '23505', 'I9e a not_accepted entry still blocks a draw request');
 
 -- I10
 SET LOCAL ROLE authenticated;

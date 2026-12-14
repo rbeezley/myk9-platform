@@ -184,7 +184,9 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF NOT v_is_manager THEN
+  -- Only a mailed entry keyed by the secretary skips the window; a secretary's own online
+  -- request follows the same rules as every exhibitor.
+  IF p_joined_via <> 'mail_in' THEN
     SELECT w.opens_at, w.closes_at INTO v_opens, v_closes
     FROM private.show_entry_window(v_show_id, v_open, v_open_time, v_close, v_close_time) w;
 
@@ -207,7 +209,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.entries e
     WHERE e.class_id = p_class_id AND e.dog_id = p_dog_id AND e.deleted_at IS NULL
-      AND e.entry_status NOT IN ('promotion-expired', 'not_accepted')
+      AND e.entry_status <> ALL (ARRAY['withdrawn', 'scratched'])  -- entries_dog_class_unique_idx's predicate
   ) THEN
     RAISE EXCEPTION 'This dog already has an entry in this class' USING ERRCODE = '23505';
   END IF;

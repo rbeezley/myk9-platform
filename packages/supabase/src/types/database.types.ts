@@ -2375,6 +2375,46 @@ export type Database = {
           },
         ]
       }
+      draw_runs: {
+        Row: {
+          id: string
+          ordered_request_ids: Json
+          request_count: number
+          drawn_in_count: number
+          run_at: string
+          run_by: string | null
+          seed: string
+          show_id: string
+          void_count: number
+          waitlisted_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          ordered_request_ids: Json
+          request_count: number
+          drawn_in_count: number
+          run_at?: string
+          run_by?: string | null
+          seed: string
+          show_id: string
+          void_count: number
+          waitlisted_count: number
+        }
+        Update: {
+          id?: string
+          ordered_request_ids?: Json
+          request_count?: number
+          drawn_in_count?: number
+          run_at?: string
+          run_by?: string | null
+          seed?: string
+          show_id?: string
+          void_count?: number
+          waitlisted_count?: number
+        }
+        Relationships: []
+      }
       email_log: {
         Row: {
           created_at: string
@@ -3448,6 +3488,77 @@ export type Database = {
             referencedRelation: "view_stats_summary"
             referencedColumns: ["show_id"]
           },
+        ]
+      }
+      entry_draw_requests: {
+        Row: {
+          id: string
+          class_id: string
+          created_at: string
+          dog_id: string
+          draw_position: number | null
+          draw_run_id: string | null
+          exhibitor_id: string
+          handler_id: string | null
+          handler_name: string | null
+          joined_via: string
+          show_id: string
+          status: string
+          waitlist_entry_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          class_id: string
+          created_at?: string
+          dog_id: string
+          draw_position?: number | null
+          draw_run_id?: string | null
+          exhibitor_id: string
+          handler_id?: string | null
+          handler_name?: string | null
+          joined_via?: string
+          show_id: string
+          status?: string
+          waitlist_entry_id?: string | null
+        }
+        Update: {
+          id?: string
+          class_id?: string
+          created_at?: string
+          dog_id?: string
+          draw_position?: number | null
+          draw_run_id?: string | null
+          exhibitor_id?: string
+          handler_id?: string | null
+          handler_name?: string | null
+          joined_via?: string
+          show_id?: string
+          status?: string
+          waitlist_entry_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entry_draw_requests_dog_id_fkey"
+            columns: ["dog_id"]
+            isOneToOne: false
+            referencedRelation: "dogs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_draw_requests_exhibitor_id_fkey"
+            columns: ["exhibitor_id"]
+            isOneToOne: false
+            referencedRelation: "exhibitor_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_draw_requests_handler_id_fkey"
+            columns: ["handler_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          }
         ]
       }
       entry_form_notes: {
@@ -16984,6 +17095,10 @@ export type Database = {
           p_fields: Json
         }
         Returns: number
+      }
+      run_entry_draw: {
+        Args: { p_show_id: string }
+        Returns: Json
       }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>

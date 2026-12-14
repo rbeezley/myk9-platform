@@ -25,6 +25,7 @@ import { formatTrialLabel } from './trialLabel';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
 import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
+import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { AccessRestrictedState } from './EmptyStates';
 import { JudgeCapacityOverview } from '@/components/waitlist/JudgeCapacityOverview';
 import { Button } from '@/components/ui/button';
@@ -122,6 +123,8 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
   return (
     <div className="space-y-6">
+      {waitListSettings?.entryMethod === 'random_draw' && <RunDrawPanel showId={showId} />}
+
       {/* MYK9-999: judge-day capacity, offer window and mail-in hold live here, scoped to the show
           the tab is showing. The card also holds the show's automatic-offer switch (MYK9-1003). */}
       <details className="rounded-lg border bg-card" data-testid="waitlist-settings-disclosure">

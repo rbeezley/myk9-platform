@@ -13,6 +13,7 @@ export type PersistedWizardDraft = Pick<
   | 'judgeDetails'
   | 'editBaselineJudgeIds'
   | 'editBaselineEntryWindow'
+  | 'seededTrialIds'
 >;
 
 export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
@@ -28,6 +29,7 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     // add judges, never remove them.
     editBaselineJudgeIds: state.editBaselineJudgeIds,
     editBaselineEntryWindow: state.editBaselineEntryWindow,
+    seededTrialIds: state.seededTrialIds,
   };
 }
 

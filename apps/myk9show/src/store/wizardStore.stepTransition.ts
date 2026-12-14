@@ -1,4 +1,5 @@
 import { realignTrialsToShowDates } from '@/utils/wizardTrialDates';
+import { seededTrialsPatch } from './wizardStore.seedTrials';
 import type { WizardState } from './wizardStore';
 
 /**
@@ -29,9 +30,14 @@ const TRIAL_STEP = 1;
  * a chosen date. Leaving the trial step clears the moved-dates notice.
  */
 export function stepTransitionPatch(state: WizardState, step: number): Partial<WizardState> {
-  const aligned = state.currentStep === 0 && step > 0 ? alignedTrialsPatch(state) : undefined;
+  const offBasics = state.currentStep === 0 && step > 0;
+  // A seed (Trial 1 per show day, MYK9-3046) replaces only trials she never
+  // touched, so it moves nothing of hers and does not redirect to the Trials step.
+  const seeded = offBasics ? seededTrialsPatch(state) : undefined;
+  const aligned = offBasics && !seeded ? alignedTrialsPatch(state) : undefined;
   const leavingTrials = state.currentStep === TRIAL_STEP && step !== TRIAL_STEP;
   return {
+    ...seeded,
     ...aligned,
     ...(!aligned && leavingTrials ? { trialsMovedCount: 0 } : {}),
     // Moved dates land on the Trials step so the notice is seen, not skipped.

@@ -107,6 +107,15 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
     // The header also has a Back (close) button; the step navigation's is the last in the DOM.
     const navBack = () => screen.getAllByRole('button', { name: /^back$/i }).at(-1)!;
     const getRegion = () => screen.getByTestId('wizard-failed-next-status');
+    // The wizard adds Trial 1 per show day (MYK9-3046); these tests need a trial step without any.
+    async function removeEveryTrial() {
+      await act(async () => {
+        for (const trial of useWizardStore.getState().trials) {
+          useWizardStore.getState().removeTrial(trial.id);
+        }
+      });
+    }
+
     const validStepOne = {
       name: 'Spring Trial',
       organization: 'AKC',
@@ -169,6 +178,7 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
       await user.click(screen.getByRole('button', { name: /next/i }));
       await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(1));
       expect(region).toHaveTextContent('');
+      await removeEveryTrial();
 
       // Step 2 has no trials: a failed Next there announces its banner issue.
       await user.click(screen.getByRole('button', { name: /next/i }));
@@ -258,6 +268,7 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
       });
       await user.click(screen.getByRole('button', { name: /next/i }));
       await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(1));
+      await removeEveryTrial();
       await user.click(screen.getByRole('button', { name: /next/i }));
       await waitFor(() => expect(region).toHaveTextContent('Please add at least one trial'));
       expect(screen.getByRole('alert')).toBeInTheDocument();

@@ -94,6 +94,8 @@ export const CLONE_TRIAL_FIELD_RULES: Record<TrialKey, FieldRule> = {
   trialDate: { kind: 'cleared', label: 'Trial dates' },
   startTimeDraft: { kind: 'cleared', label: 'Trial dates' },
   eventNumber: { kind: 'cleared', label: 'Event numbers' },
+  // A cloned trial is never marked as wizard-added (MYK9-3046): it is hers to keep.
+  autoAdded: { kind: 'handled' },
 };
 
 /** Whether a copied value is worth listing: blank, zero and false carry nothing to mention. */

@@ -5,6 +5,7 @@ import { resolveBrowserTrialTimezone } from '@/features/registries';
 import type { EntryWindowFields } from '@/features/_shared/entryWindowPick';
 import { defaultTrialType } from './wizardStore.trialType';
 import { stepTransitionPatch } from './wizardStore.stepTransition';
+import { newWizardTrialId } from './wizardStore.seedTrials';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
 import { createWizardPersistStorage } from './wizardStorage';
 import {
@@ -48,6 +49,8 @@ export interface WizardState {
    * edits a trial (MYK9-884).
    */
   trialsMovedCount: number;
+  /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
+  seededTrialIds?: string[] | null | undefined;
   /** The new-show draft set aside while Add trials / Add classes is open (wizardStore.draft). */
   parkedCreateDraft: PersistedWizardDraft | null;
   /** `suggestedShowName` of the parked draft, kept off disk like the flag itself. */
@@ -108,6 +111,8 @@ export interface WizardState {
     startTimeDraft?: string | undefined;
     eventNumber: string;
     trialType?: string | undefined; // e.g. 'Scent Work', 'Agility', 'Obedience'
+    /** Added by the wizard for a show day and not edited since (MYK9-3046); any edit clears it. */
+    autoAdded?: true | undefined;
     classes: Array<{
       templateId: string;
       customizations: Record<string, unknown>;
@@ -146,7 +151,6 @@ interface WizardActions {
   addTrial: (trial: Omit<WizardState['trials'][0], 'id'>) => void;
   updateTrial: (id: string, data: Partial<WizardState['trials'][0]>) => void;
   removeTrial: (id: string) => void;
-  reorderTrials: (startIndex: number, endIndex: number) => void;
 
   // Judge management
   addJudgeToShow: (judgeId: string, details: WizardState['judgeDetails'][string]) => void;
@@ -194,6 +198,7 @@ const initialState: WizardState = {
   editBaselineJudgeIds: null,
   editBaselineEntryWindow: null,
   trialsMovedCount: 0,
+  seededTrialIds: null,
   parkedCreateDraft: null,
   parkedSuggestedShowName: null,
   draftReadFailed: false,
@@ -284,7 +289,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
             ...state.trials,
             {
               ...trial,
-              id: `trial-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              id: newWizardTrialId(),
               trialType: trial.trialType ?? defaultTrialType(state.show.organization),
             },
           ],
@@ -294,7 +299,9 @@ export const useWizardStore = create<WizardState & WizardActions>()(
 
       updateTrial: (id, data) =>
         set(state => ({
-          trials: state.trials.map(trial => (trial.id === id ? { ...trial, ...data } : trial)),
+          trials: state.trials.map(trial =>
+            trial.id === id ? { ...trial, ...data, autoAdded: undefined } : trial
+          ),
           trialsMovedCount: 0,
           isDirty: true,
         })),
@@ -305,14 +312,6 @@ export const useWizardStore = create<WizardState & WizardActions>()(
           trialsMovedCount: 0,
           isDirty: true,
         })),
-
-      reorderTrials: (startIndex, endIndex) =>
-        set(state => {
-          const trials = Array.from(state.trials);
-          const [removed] = trials.splice(startIndex, 1);
-          trials.splice(endIndex, 0, removed);
-          return { trials, isDirty: true };
-        }),
 
       // Judge management
       addJudgeToShow: (judgeId, details) =>
@@ -413,10 +412,11 @@ export const useWizardStore = create<WizardState & WizardActions>()(
             },
             show,
             judgeDetails: snapshot.judgeDetails,
+            seededTrialIds: [], // A clone brings its own trials, even none: never seeded.
             // Same default addTrial applies: a legacy source trial without a type.
             trials: snapshot.trials.map(trial => ({
               ...trial,
-              id: `trial-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              id: newWizardTrialId(),
               trialType: trial.trialType ?? defaultTrialType(show.organization),
             })),
             isDirty: true,

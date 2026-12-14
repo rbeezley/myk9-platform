@@ -46,7 +46,13 @@ describe('wizard required markers', () => {
     const { container } = render(
       <>
         <BasicsSection show={SHOW} onUpdate={vi.fn()} clubField={null} />
-        <DatesEntrySection show={SHOW} dateRangeValid entryDatesValid onUpdate={vi.fn()} />
+        <DatesEntrySection
+          part="show"
+          show={SHOW}
+          dateRangeValid
+          entryDatesValid
+          onUpdate={vi.fn()}
+        />
       </>
     );
     const bare = Array.from(container.querySelectorAll('span')).filter(

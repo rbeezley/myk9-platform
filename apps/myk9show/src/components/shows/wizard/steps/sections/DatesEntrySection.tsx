@@ -9,10 +9,12 @@ interface DatesEntrySectionProps {
   dateRangeValid: boolean;
   entryDatesValid: boolean;
   onUpdate: (patch: Partial<ShowDraft>) => void;
+  /** Basics asks for the show dates; Entries for the entry period (MYK9-3047). */
+  part: 'show' | 'entry';
 }
 
 /* ------------------------------------------------------------------ */
-/*  Dates & Entry — when the show runs and when entries are accepted.  */
+/*  When the show runs (Basics) or when entries are accepted (Entries).*/
 /*  The same ShowDatesFields control Edit Show renders (MYK9-931).     */
 /* ------------------------------------------------------------------ */
 
@@ -21,10 +23,12 @@ export const DatesEntrySection: React.FC<DatesEntrySectionProps> = ({
   dateRangeValid,
   entryDatesValid,
   onUpdate,
+  part,
 }) => (
   <div>
-    <SectionHeading>Dates &amp; Entry</SectionHeading>
+    {part === 'entry' && <SectionHeading>Entry dates and fees</SectionHeading>}
     <ShowDatesFields
+      part={part}
       startDate={show.startDate ? new Date(show.startDate) : undefined}
       endDate={show.endDate ? new Date(show.endDate) : undefined}
       entryOpen={entryPick(show.entryOpenDate, show.entryOpenTime, 'open')}

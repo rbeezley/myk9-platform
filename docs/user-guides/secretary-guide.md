@@ -66,23 +66,25 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 ## 1 · Create a show, its trials, and its classes
 
-> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) The four steps of Add show, then Review & Publish Show.
+> **Watch:** [Set up a show (1 min 18 s)](../videos/secretary-set-up-a-show.mp4) The steps of Add show, then Review & Publish Show.
 
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 
-The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar).
+The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar). It has six steps: **Basics**, **Entries**, **Officials**, **Trials**, **Classes** and **Review**. **Next** moves on only when the step you are on is complete.
 
-![Add Show wizard on Step 1, showing the four steps and the starred required fields](../screenshots/S-02.png)
+![Add Show wizard on its first step, showing the steps and the starred required fields](../screenshots/S-02.png)
 
-1. **Step 1 — Show Details.** **Clone from a previous show** appears at the top when you have an earlier show to copy: pick one to fill the form from it (dates are left blank). Otherwise start with the form: fill in the name, organization (AKC/UKC/ASCA), host club, time zone, location, dates, entry fee, and the entry open/close dates. The time zone is filled in for you, and so is the host club if you have only one. Change them if they are wrong: the time zone decides when entries close. When you finish typing the location, the pin is placed on the map. If it is not, check the street, city and ZIP, then try **Locate address**. If the map still cannot find the venue, click the map to place the pin yourself, or leave it: the address is saved as you typed it. Add your **Chair**. The **Secretary** is filled in as you. Change it if someone else is the secretary.
-2. **⚠️ Also on Step 1: add every judge** in the _Show Judges_ field. It looks optional. It is not — see the warning below.
-3. **Step 2 — Trials.** One row per trial: date, time, and (for AKC) the event number.
-4. **Step 3 — Classes.** Pick a template, then tick the classes each trial offers. Assign a judge per class. If only one of your judges is qualified for this show's classes, that judge is filled in on any class that has no judge yet.
-5. **Step 4 — Review.** Check the summary, then **Add Show**. The summary shows a **Before you can publish** list when something would stop the show from publishing. The show stays private until you publish it (card 2). When it is saved, the **Show Created!** screen shows the same list above its **Review & Publish Show** button.
+1. **Basics.** **Clone from a previous show** appears at the top when you have an earlier show to copy: pick one to fill the form from it (dates are left blank). Otherwise fill in the name, organization (AKC/UKC/ASCA), host club, time zone, location and the show's start and end dates. The time zone is filled in for you, and so is the host club if you have only one. Change them if they are wrong: the time zone decides when entries close. When you finish typing the location, the pin is placed on the map. If it is not, check the street, city and ZIP, then try **Locate address**. If the map still cannot find the venue, click the map to place the pin yourself, or leave it: the address is saved as you typed it.
+2. **Entries.** When entries open and close, the entry fees and how exhibitors can pay. **More options** holds the premium style and the starting armband number.
+3. **Officials.** Add your **Chair**. The **Secretary** is filled in as you. Change it if someone else is the secretary.
+4. **⚠️ Also on Officials: add every judge** in the _Show Judges_ field. It looks optional. It is not — see the warning below.
+5. **Trials.** One row per trial: date, time, and (for AKC) the event number. Trial 1 is already there for each day of the show.
+6. **Classes.** Pick a template, then tick the classes each trial offers. Assign a judge per class. If only one of your judges is qualified for this show's classes, that judge is filled in on any class that has no judge yet.
+7. **Review.** Check the summary, then **Add Show**. The summary shows a **Before you can publish** list when something would stop the show from publishing. The show stays private until you publish it (card 2). When it is saved, the **Show Created!** screen shows the same list above its **Review & Publish Show** button.
 
 > **Host club not listed?** Under **Host Club**, choose **Your club isn't listed? Add your club**. It opens the same form as the home page and brings you back to your draft with the new club chosen.
 
-> **Adding your judges on Step 1 is still the smoothest path**, but no longer a trap: if you reach Step 3 without any, it now offers a way back to add them.
+> **Adding your judges on Officials is still the smoothest path**, but no longer a trap: if you reach **Classes** without any, it offers a way back to add them.
 
 > **Entries closing on the show's first day is allowed** — normal for day-of entry.
 
@@ -90,7 +92,7 @@ The wizard creates all three in one pass. From **Home**, choose **Actions → Ad
 
 Armbands are handed out for you. The first dog whose entry is accepted gets the starting armband number, and each dog after it gets the next number up. If you set nothing, the first armband is 100.
 
-- _While you create the show:_ on Step 1, open **More options** and fill in **Starting Armband Number**.
+- _While you create the show:_ on the **Entries** step, open **More options** and fill in **Starting Armband Number**.
 - _After the show is saved:_ **Edit show → Fees**, under **Armband Settings**, fill in **Starting Armband Number**.
 - It must be a whole number, 1 or higher.
 
@@ -143,7 +145,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
   Ticking a judge, or adding one, shows **Assigned to show**, but the judge is on the show only once you choose **Save Changes**. Closing the panel first asks whether to discard the change.
 
-- **Add classes to a show that already exists:** on **Show Desk**, open the **⋮** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with Show Details and Trials locked, because you are only adding classes.
+- **Add classes to a show that already exists:** on **Show Desk**, open the **⋮** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Actions → Add trial** (**Actions** is in the top bar).
 - **Edit or delete a trial or class:** on **Show Desk**, open the **⋮** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. **Delete trial** is the button at the bottom left of the edit panel. For a class, click it and use **Edit class** or **Delete class** in its panel. Deleting a trial or class also deletes its entries, so read the confirmation before you accept it.
 - **Change a class's judge, or several classes at once:** **Actions → Select classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.

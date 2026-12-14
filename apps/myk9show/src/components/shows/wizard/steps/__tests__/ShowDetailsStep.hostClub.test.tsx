@@ -95,7 +95,7 @@ function Probe() {
 const renderStep = (search: string) =>
   render(
     <>
-      <ShowDetailsStep />
+      <ShowDetailsStep part="basics" />
       <Probe />
     </>,
     { initialRoute: `/secretary/create-show/wizard${search}` }

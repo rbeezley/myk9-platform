@@ -168,3 +168,34 @@ describe('wizard store migration v5: entry window picks (MYK9-2679)', () => {
     expect(show).not.toHaveProperty('entryCloseTime');
   });
 });
+
+describe('wizard store migration to six steps (MYK9-3047)', () => {
+  const migrateSteps = (currentStep: number, completedSteps: number[]) =>
+    migrateWizardState({ currentStep, completedSteps }, 5) as {
+      currentStep: number;
+      completedSteps: number[];
+    };
+
+  it('reopens a four-step draft on the same step', () => {
+    expect(migrateSteps(0, []).currentStep).toBe(0);
+    expect(migrateSteps(1, [0]).currentStep).toBe(3);
+    expect(migrateSteps(2, [0, 1]).currentStep).toBe(4);
+    expect(migrateSteps(3, [0, 1, 2]).currentStep).toBe(5);
+  });
+
+  it('marks Basics, Entries and Officials finished when Show Details was', () => {
+    expect(migrateSteps(2, [0, 1]).completedSteps).toEqual([0, 1, 2, 3]);
+    expect(migrateSteps(3, [0, 1, 2]).completedSteps).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('leaves a state with no step fields alone', () => {
+    expect(migrateWizardState({ trials: [] }, 5)).toEqual({ trials: [] });
+  });
+
+  it('does not remap a draft already on six steps', () => {
+    expect(migrateWizardState({ currentStep: 2, completedSteps: [0, 1] }, 6)).toEqual({
+      currentStep: 2,
+      completedSteps: [0, 1],
+    });
+  });
+});

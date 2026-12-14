@@ -5,9 +5,11 @@ import ShowDetailsStep from '@/components/shows/wizard/steps/ShowDetailsStep';
 import TrialConfigurationStep from '@/components/shows/wizard/steps/TrialConfigurationStep';
 import ClassSelectionStep from '@/components/shows/wizard/steps/ClassSelectionStep';
 import ReviewStep from '@/components/shows/wizard/steps/ReviewStep';
+import type { ShowDetailsPart } from '@/components/shows/wizard/steps/ShowDetailsStep.types';
 import {
   getAllowedWizardSteps,
   isWizardStepAllowed,
+  WIZARD_STEP,
   type EditMode,
 } from './show-creation-wizard-types';
 import { getSubmitLabel } from './wizardLabels';
@@ -66,16 +68,20 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
   const currentStep = isWizardStepAllowed(allowed, requestedStep)
     ? requestedStep
     : (allowed?.[0] ?? requestedStep);
+  const details = (part: ShowDetailsPart) => (
+    <ShowDetailsStep
+      {...stepProps}
+      part={part}
+      mode={editMode?.mode ?? 'create'}
+      persistedOrganization={persistedOrganization}
+    />
+  );
   switch (currentStep) {
-    case 0:
-      return (
-        <ShowDetailsStep
-          {...stepProps}
-          mode={editMode?.mode ?? 'create'}
-          persistedOrganization={persistedOrganization}
-        />
-      );
-    case 1: {
+    case WIZARD_STEP.ENTRIES:
+      return details('entries');
+    case WIZARD_STEP.OFFICIALS:
+      return details('officials');
+    case WIZARD_STEP.TRIALS: {
       return (
         <TrialConfigurationStep
           {...stepProps}
@@ -88,7 +94,7 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
         />
       );
     }
-    case 2:
+    case WIZARD_STEP.CLASSES:
       return (
         <ClassSelectionStep
           {...stepProps}
@@ -109,7 +115,7 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
           feeSetup={!editMode}
         />
       );
-    case 3:
+    case WIZARD_STEP.REVIEW:
       return (
         <ReviewStep
           {...stepProps}
@@ -124,12 +130,6 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
         />
       );
     default:
-      return (
-        <ShowDetailsStep
-          {...stepProps}
-          mode={editMode?.mode ?? 'create'}
-          persistedOrganization={persistedOrganization}
-        />
-      );
+      return details('basics');
   }
 };

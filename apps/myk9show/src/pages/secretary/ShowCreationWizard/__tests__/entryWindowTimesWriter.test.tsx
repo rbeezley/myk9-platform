@@ -19,6 +19,7 @@ function Harness() {
   const show = useWizardStore(state => state.show);
   return (
     <DatesEntrySection
+      part="entry"
       show={show}
       dateRangeValid
       entryDatesValid

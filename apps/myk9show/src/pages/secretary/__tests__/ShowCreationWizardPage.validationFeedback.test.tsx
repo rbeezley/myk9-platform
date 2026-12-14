@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -108,6 +109,16 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
     const navBack = () => screen.getAllByRole('button', { name: /^back$/i }).at(-1)!;
     const getRegion = () => screen.getByTestId('wizard-failed-next-status');
     // The wizard adds Trial 1 per show day (MYK9-3046); these tests need a trial step without any.
+    /** Entries and Officials pass with the valid show: Next twice reaches Trials (MYK9-3047). */
+    async function nextToTrials(user: { click: (element: Element) => Promise<void> }) {
+      await user.click(screen.getByRole('button', { name: /next/i }));
+      await waitFor(() =>
+        expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.OFFICIALS)
+      );
+      await user.click(screen.getByRole('button', { name: /next/i }));
+      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS));
+    }
+
     async function removeEveryTrial() {
       await act(async () => {
         for (const trial of useWizardStore.getState().trials) {
@@ -176,11 +187,12 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
         useWizardStore.getState().updateShowData(validStepOne);
       });
       await user.click(screen.getByRole('button', { name: /next/i }));
-      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(1));
+      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.ENTRIES));
       expect(region).toHaveTextContent('');
+      await nextToTrials(user);
       await removeEveryTrial();
 
-      // Step 2 has no trials: a failed Next there announces its banner issue.
+      // Trials has no trials: a failed Next there announces its banner issue.
       await user.click(screen.getByRole('button', { name: /next/i }));
       await waitFor(() =>
         expect(region).toHaveTextContent('1 item needs attention. Please add at least one trial')
@@ -188,10 +200,12 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
 
       // Back clears it, and returning to the step does not resurrect it.
       await user.click(navBack());
-      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(0));
+      await waitFor(() =>
+        expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.OFFICIALS)
+      );
       expect(region).toHaveTextContent('');
       await user.click(screen.getByRole('button', { name: /next/i }));
-      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(1));
+      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS));
       expect(region).toHaveTextContent('');
       expect(getRegion()).toBe(region);
     });
@@ -267,7 +281,8 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
         useWizardStore.getState().updateShowData(validStepOne);
       });
       await user.click(screen.getByRole('button', { name: /next/i }));
-      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(1));
+      await waitFor(() => expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.ENTRIES));
+      await nextToTrials(user);
       await removeEveryTrial();
       await user.click(screen.getByRole('button', { name: /next/i }));
       await waitFor(() => expect(region).toHaveTextContent('Please add at least one trial'));
@@ -328,6 +343,8 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
   });
 
   it('lists an issue in the banner when its control is hidden behind the create form', async () => {
+    // The chair picker is on the Officials step (MYK9-3047).
+    useWizardStore.setState({ currentStep: WIZARD_STEP.OFFICIALS, completedSteps: [0, 1] });
     const { user } = render(<ShowCreationWizardPage />);
 
     // Open the "Add new Chair" form: the chair picker and its callout are not on screen.

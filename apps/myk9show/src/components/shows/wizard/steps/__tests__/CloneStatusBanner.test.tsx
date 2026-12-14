@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Show } from '@/types/show-types';
 import { useWizardStore } from '@/store/wizardStore';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 
 const mockGetClassesByTrialId = vi.hoisted(() => vi.fn());
 const queryState = vi.hoisted(() => ({
@@ -197,7 +198,7 @@ describe('CloneStatusBanner', () => {
     expect(screen.getByRole('button', { name: /start fresh/i })).toBeVisible();
   });
 
-  it('the judges control focuses the existing judges field', async () => {
+  it('the judges reminder on Basics offers no jump to Officials (MYK9-3047)', async () => {
     mockGetClassesByTrialId.mockResolvedValueOnce({ data: [], error: null });
     queryState.current = {
       data: [
@@ -209,14 +210,15 @@ describe('CloneStatusBanner', () => {
       isLoading: false,
       isError: false,
     };
-    const { user } = await pickSourceShow();
+    await pickSourceShow();
     await waitFor(() => expect(cloneStatus()).toBe('ready'));
-    const target = document.createElement('button');
-    target.id = 'judges-picker-trigger';
-    document.body.appendChild(target);
-    await user.click(screen.getByRole('button', { name: 'Check judges' }));
-    expect(target).toHaveFocus();
-    target.remove();
+
+    // The judges are on Officials; a jump there would skip Basics and Entries unchecked.
+    expect(screen.getByTestId('clone-summary-confirm')).toHaveTextContent(
+      'Confirm they are judging this year.'
+    );
+    expect(screen.queryByRole('button', { name: 'Check judges' })).not.toBeInTheDocument();
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.BASICS);
   });
 
   it('shows no clone summary for a draft that is not a clone', () => {

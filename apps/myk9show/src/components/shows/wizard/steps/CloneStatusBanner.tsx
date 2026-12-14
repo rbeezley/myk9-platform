@@ -27,15 +27,18 @@ const SummaryGroup: React.FC<{
   items: CloneSummaryItem[];
   testId: string;
 }> = ({ title, items, testId }) => {
+  // The banner is on Basics; a field on a later step (the judges are on Officials, MYK9-3047)
+  // gets no button: jumping there would skip the steps in between. The text still says it.
+  const currentStep = useWizardStore(state => state.currentStep);
   if (items.length === 0) return null;
   return (
     <div data-testid={testId} className="space-y-1">
       <h3 className="text-sm font-medium text-foreground">{title}</h3>
       <ul className="space-y-1 text-sm text-muted-foreground">
-        {items.map(({ text, targetId, fieldLabel }) => (
+        {items.map(({ text, targetId, targetStep, fieldLabel }) => (
           <li key={text} className="flex flex-col items-start gap-1">
             {text}
-            {targetId && (
+            {targetId && (targetStep === undefined || targetStep === currentStep) && (
               <Button
                 type="button"
                 variant="outline"

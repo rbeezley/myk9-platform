@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, expect, it } from 'vitest';
 import {
   bannerIssues,
@@ -63,7 +64,7 @@ describe('Trial and class issues', () => {
   });
 
   it('leaves "add at least one trial" to the banner', () => {
-    expect(getValidationIssuesForStep(1, blankShow, [], emptyView)).toEqual([
+    expect(getValidationIssuesForStep(WIZARD_STEP.TRIALS, blankShow, [], emptyView)).toEqual([
       { field: null, message: 'Please add at least one trial' },
     ]);
   });
@@ -71,7 +72,12 @@ describe('Trial and class issues', () => {
   it("puts a trial type, date and AKC event number on that trial's controls", () => {
     const view = { ...emptyView, effectiveNamesByTrialId: new Map([['t1', 'Saturday']]) };
     const errors = fieldErrorsFromIssues(
-      getValidationIssuesForStep(1, { ...blankShow, organization: 'AKC' }, [trial('t1', [])], view)
+      getValidationIssuesForStep(
+        WIZARD_STEP.TRIALS,
+        { ...blankShow, organization: 'AKC' },
+        [trial('t1', [])],
+        view
+      )
     );
 
     expect(Object.keys(errors)).toEqual(
@@ -95,7 +101,7 @@ describe('Trial and class issues', () => {
     };
     const withClass = { ...trial('a', [{ templateId: 't', customizations: {} }]) };
     const issues = getValidationIssuesForStep(
-      2,
+      WIZARD_STEP.CLASSES,
       { ...blankShow, organization: 'AKC' },
       [withClass, trial('b', [])],
       view
@@ -113,11 +119,19 @@ describe('Trial and class issues', () => {
       effectiveNamesByTrialId: new Map([['a', 'Saturday']]),
     };
     const show = { ...blankShow, organization: 'AKC' };
-    expect(getValidationIssuesForStep(2, show, [trial('a', [])], view)).toEqual([
+    expect(getValidationIssuesForStep(WIZARD_STEP.CLASSES, show, [trial('a', [])], view)).toEqual([
       { field: trialClassesFieldId('a'), message: 'Please add at least one class to the trials' },
     ]);
     expect(
-      getValidationIssuesForStep(2, show, [trial('a', [])], view, [], {}, 'class-selection')
+      getValidationIssuesForStep(
+        WIZARD_STEP.CLASSES,
+        show,
+        [trial('a', [])],
+        view,
+        [],
+        {},
+        'class-selection'
+      )
     ).toEqual([{ field: null, message: 'Please add at least one class to the trials' }]);
   });
 });

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ShowCreationWizardPage } from '../page-objects';
 import { signInAsSecretary } from '../uat/shared/auth';
+import { cloneAndOpenEntries, pickEntryPeriodAndOpenOfficials } from '../shared/wizardStep';
 
 /**
  * Smoke tests: Officials & Judges pickers in the Show Creation Wizard.
@@ -18,11 +19,14 @@ test.describe('Show Wizard — Officials & Judges Pickers', () => {
 
     await signInAsSecretary(page);
     await wizardPage.goto();
+    // The pickers are on the Officials step (MYK9-3047): walk there through Basics and Entries.
+    await cloneAndOpenEntries(page);
+    await pickEntryPeriodAndOpenOfficials(page);
   });
 
-  test('Show Details step loads with populated chairman picker', async ({ page }) => {
-    // Verify we're on the Show Details step
-    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
+  test('Officials step loads with populated chairman picker', async ({ page }) => {
+    // Verify we're on the Officials step
+    await expect(page.getByRole('heading', { name: 'Show officials' })).toBeVisible();
 
     // Find the Chair picker trigger and open it
     const chairmanTrigger = page.getByRole('button', { name: /^(?:Select )?Chair\b/i });
@@ -43,7 +47,7 @@ test.describe('Show Wizard — Officials & Judges Pickers', () => {
   });
 
   test('"Add new Chair" form requires name, email, and phone', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Show officials' })).toBeVisible();
 
     // Open the chairman picker and expand its inline "Add new" form.
     await page.getByRole('button', { name: /^(?:Select )?Chair\b/i }).click();
@@ -67,8 +71,8 @@ test.describe('Show Wizard — Officials & Judges Pickers', () => {
   });
 
   test('Secretary field is auto-filled with the logged-in user badge', async ({ page }) => {
-    // Verify we're on the Show Details step
-    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
+    // Verify we're on the Officials step
+    await expect(page.getByRole('heading', { name: 'Show officials' })).toBeVisible();
 
     // The secretary is auto-filled with the logged-in user — the "You" badge should appear
     // next to the secretary picker when the selection matches the current user.
@@ -76,8 +80,8 @@ test.describe('Show Wizard — Officials & Judges Pickers', () => {
   });
 
   test('"Add new judge" footer expands the new-person form', async ({ page }) => {
-    // Verify we're on the Show Details step
-    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
+    // Verify we're on the Officials step
+    await expect(page.getByRole('heading', { name: 'Show officials' })).toBeVisible();
 
     // Open the judges search popover
     const judgesTrigger = page.getByRole('button', { name: /Show Judges/i });

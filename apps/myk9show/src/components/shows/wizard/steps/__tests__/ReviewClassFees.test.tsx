@@ -1,4 +1,5 @@
 /** MYK9-3044: Review lists every class's fee and where it comes from before the show is saved. */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -54,6 +55,6 @@ describe('ReviewClassFees', () => {
       <ReviewClassFees trials={[trial('t1', [cls('Buried')])]} showFee={25} onEdit={onEdit} />
     );
     screen.getByRole('button', { name: /Edit Fees/ }).click();
-    expect(onEdit).toHaveBeenCalledWith(2);
+    expect(onEdit).toHaveBeenCalledWith(WIZARD_STEP.CLASSES);
   });
 });

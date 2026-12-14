@@ -2,7 +2,7 @@ import { trialStartTimeIssues, trialStartTimeMessage } from '@/components/trials
 /**
  * Validation logic for the Show Creation Wizard
  */
-import type { EditMode } from './show-creation-wizard-types';
+import { WIZARD_STEP, type EditMode } from './show-creation-wizard-types';
 import { toLocalDateOnly } from '@/utils/date-format';
 import { entryOrderZone, entryPick, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
@@ -132,7 +132,7 @@ export interface ShowDetailsValidationOptions {
 }
 
 /**
- * Get validation issues for the Show Details step (step 0)
+ * Get validation issues for the show-level steps (Basics, Entries, Officials)
  */
 export function getShowDetailsValidationIssues(
   show: ShowData,
@@ -187,7 +187,7 @@ export function getShowDetailsValidationIssues(
 }
 
 /**
- * Get validation messages for the Show Details step (step 0)
+ * Get validation messages for the show-level steps (Basics, Entries, Officials)
  */
 export function getShowDetailsValidationMessages(
   show: ShowData,
@@ -201,7 +201,7 @@ function toDatePart(value: string | undefined | null): string {
 }
 
 /**
- * Get validation issues for the Trial Configuration step (step 1)
+ * Get validation issues for the Trials step
  */
 export function getTrialValidationIssues(
   trials: Trial[],
@@ -235,7 +235,7 @@ export function getTrialValidationIssues(
 }
 
 /**
- * Get validation messages for the Trial Configuration step (step 1)
+ * Get validation messages for the Trials step
  */
 export function getTrialValidationMessages(
   trials: Trial[],
@@ -246,7 +246,7 @@ export function getTrialValidationMessages(
 }
 
 /**
- * Get validation issues for the Class Selection step (step 2). A trial's missing classes
+ * Get validation issues for the Classes step. A trial's missing classes
  * belong to that trial's tab; "pick something to save" and registry-rule errors belong to
  * no single field.
  */
@@ -298,12 +298,31 @@ export function getClassValidationIssues(
 }
 
 /**
- * Get validation messages for the Class Selection step (step 2)
+ * Get validation messages for the Classes step
  */
 export function getClassValidationMessages(
   ...args: Parameters<typeof getClassValidationIssues>
 ): string[] {
   return getClassValidationIssues(...args).map(issue => issue.message);
+}
+
+/** The step that shows each show-level field (MYK9-3047); anything else is on Basics. */
+const SHOW_FIELD_STEP: Readonly<Record<string, number>> = {
+  [SHOW_FIELD.juniorHandlerFee]: WIZARD_STEP.ENTRIES,
+  [SHOW_FIELD.entryPeriod]: WIZARD_STEP.ENTRIES,
+  [SHOW_FIELD.chair]: WIZARD_STEP.OFFICIALS,
+  [SHOW_FIELD.secretary]: WIZARD_STEP.OFFICIALS,
+};
+
+/** The show-level issues one of Basics, Entries or Officials owns: it gates that step's Next. */
+function showIssuesForStep(
+  step: number,
+  show: ShowData,
+  options: ShowDetailsValidationOptions
+): WizardIssue[] {
+  return getShowDetailsValidationIssues(show, options).filter(
+    issue => (SHOW_FIELD_STEP[issue.field ?? ''] ?? WIZARD_STEP.BASICS) === step
+  );
 }
 
 /**
@@ -319,22 +338,24 @@ export function getValidationIssuesForStep(
   showDetailsOptions: ShowDetailsValidationOptions = {},
   scope: ValidationScope = 'full'
 ): WizardIssue[] {
-  // The single choke point for add-classes: show-creation steps (Basics, Trials) and Review
-  // are out of scope, so only the class step evaluates anything.
-  if (scope === 'class-selection' && step !== 2) return [];
+  // The single choke point for add-classes: the show-level steps, Trials and Review are out
+  // of scope, so only the class step evaluates anything.
+  if (scope === 'class-selection' && step !== WIZARD_STEP.CLASSES) return [];
   switch (step) {
-    case 0:
-      return getShowDetailsValidationIssues(show, showDetailsOptions);
-    case 1:
+    case WIZARD_STEP.BASICS:
+    case WIZARD_STEP.ENTRIES:
+    case WIZARD_STEP.OFFICIALS:
+      return showIssuesForStep(step, show, showDetailsOptions);
+    case WIZARD_STEP.TRIALS:
       return getTrialValidationIssues(trials, trialView, show.organization);
-    case 2:
+    case WIZARD_STEP.CLASSES:
       return [
         ...getClassValidationIssues(trials, trialView, show.organization, persistedClasses, scope),
         // MYK9-3044: the fee grid is on this step in full scope only (not add-classes).
         ...(scope === 'full' ? classFeeIssues(trials, wizardJuniorHandlerFee(show)) : []),
       ];
     default:
-      // Review (step 3) shows its own validation
+      // Review shows its own validation
       return [];
   }
 }

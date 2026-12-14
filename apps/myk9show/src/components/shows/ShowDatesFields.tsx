@@ -32,6 +32,11 @@ interface ShowDatesFieldsProps {
    * every save keeps (MYK9-2679).
    */
   dateOnly?: boolean | undefined;
+  /**
+   * Which half to render: the create wizard asks for the show dates on Basics and the
+   * entry period on Entries (MYK9-3047). Edit Show renders both.
+   */
+  part?: 'all' | 'show' | 'entry' | undefined;
 }
 
 const noop = () => undefined;
@@ -54,6 +59,7 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
   datesError,
   entryError,
   dateOnly = false,
+  part = 'all',
 }) => {
   // The wizard shows a required-field error here through its provider; Edit Show passes
   // `datesError` / `entryError` directly.
@@ -61,7 +67,7 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
   const entryField = useFieldError('show-entry-period', entryError);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {showDatesSlot ? (
+      {part === 'entry' ? null : showDatesSlot ? (
         <div className="space-y-2 md:col-span-2" data-testid="show-dates-readonly">
           {showDatesSlot}
         </div>
@@ -90,29 +96,31 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
         </div>
       )}
 
-      <div className="space-y-2 md:col-span-2" data-testid="show-entry-period-field">
-        {/* MYK9-716: a draft may be saved without an entry window; publishing
+      {part !== 'show' && (
+        <div className="space-y-2 md:col-span-2" data-testid="show-entry-period-field">
+          {/* MYK9-716: a draft may be saved without an entry window; publishing
           requires one, so the field says so instead of carrying an asterisk. */}
-        <Label htmlFor="show-entry-period">Entry Period</Label>
-        <p className="text-sm text-muted-foreground">Needed before the show can be published.</p>
-        <DateRangePicker
-          id="show-entry-period"
-          startDate={entryOpen ? entryPickToDate(entryOpen) : undefined}
-          endDate={entryClose ? entryPickToDate(entryClose) : undefined}
-          startClock={entryOpen?.time}
-          endClock={entryClose?.time}
-          onStartDateChange={(date, pick) => onEntryOpenChange(date && pick ? pick : undefined)}
-          onEndDateChange={(date, pick) => onEntryCloseChange(date && pick ? pick : undefined)}
-          startLabel="Opens"
-          endLabel="Closes"
-          placeholder="Select entry open and close dates"
-          startDefaultTime="8:00 AM"
-          endDefaultTime="11:59 PM"
-          keepEndWhilePicking={dateOnly}
-          {...entryField.controlProps}
-        />
-        <FieldError field="show-entry-period" message={entryError} />
-      </div>
+          <Label htmlFor="show-entry-period">Entry Period</Label>
+          <p className="text-sm text-muted-foreground">Needed before the show can be published.</p>
+          <DateRangePicker
+            id="show-entry-period"
+            startDate={entryOpen ? entryPickToDate(entryOpen) : undefined}
+            endDate={entryClose ? entryPickToDate(entryClose) : undefined}
+            startClock={entryOpen?.time}
+            endClock={entryClose?.time}
+            onStartDateChange={(date, pick) => onEntryOpenChange(date && pick ? pick : undefined)}
+            onEndDateChange={(date, pick) => onEntryCloseChange(date && pick ? pick : undefined)}
+            startLabel="Opens"
+            endLabel="Closes"
+            placeholder="Select entry open and close dates"
+            startDefaultTime="8:00 AM"
+            endDefaultTime="11:59 PM"
+            keepEndWhilePicking={dateOnly}
+            {...entryField.controlProps}
+          />
+          <FieldError field="show-entry-period" message={entryError} />
+        </div>
+      )}
     </div>
   );
 };

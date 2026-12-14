@@ -31,6 +31,7 @@ import { useSuggestedShowName } from './useSuggestedShowName';
 
 export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   className,
+  part,
   mode = 'create',
   persistedOrganization,
 }) => {
@@ -209,9 +210,10 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   return (
     <div className={className}>
       <div className="space-y-8">
-        {/* Clone from previous show — optional, prefills every group below. Create-only: a
-            clone replaces the organization, which an existing show cannot change. */}
-        {!isExistingShow && (
+        {/* Clone from previous show — optional, prefills every step after it. Create-only: a
+            clone replaces the organization, which an existing show cannot change. Shown on
+            Basics only (MYK9-3047). */}
+        {part === 'basics' && !isExistingShow && (
           <>
             <CloneFromShowCombobox clubId={show.clubId || undefined} />
             {/* Sibling, not child: the clone's status and recovery never depend on the
@@ -225,64 +227,85 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
           inert={cloneHydrating}
           aria-busy={cloneHydrating}
         >
-          <BasicsSection
-            show={show}
-            onUpdate={handleUpdateShow}
-            organizationDisabled={!organizationEditable}
-            organizationValue={isExistingShow ? persistedOrganization : undefined}
-            organizationHint={organizationHint}
-            clubField={
-              <HostClubField
-                clubId={show.clubId}
-                clubs={clubs}
-                filteredClubs={filteredClubsList}
-                showSearch={showClubSearch}
-                setShowSearch={setShowClubSearch}
-                searchTerm={clubSearchTerm}
-                setSearchTerm={setClubSearchTerm}
-                onSelectClub={clubId => updateShowData({ clubId })}
-                clubCreateDenied={clubCreateDenied}
-                canAddClub={!isExistingShow}
+          {part === 'basics' && (
+            <>
+              <BasicsSection
+                show={show}
+                onUpdate={handleUpdateShow}
+                organizationDisabled={!organizationEditable}
+                organizationValue={isExistingShow ? persistedOrganization : undefined}
+                organizationHint={organizationHint}
+                clubField={
+                  <HostClubField
+                    clubId={show.clubId}
+                    clubs={clubs}
+                    filteredClubs={filteredClubsList}
+                    showSearch={showClubSearch}
+                    setShowSearch={setShowClubSearch}
+                    searchTerm={clubSearchTerm}
+                    setSearchTerm={setClubSearchTerm}
+                    onSelectClub={clubId => updateShowData({ clubId })}
+                    clubCreateDenied={clubCreateDenied}
+                    canAddClub={!isExistingShow}
+                  />
+                }
               />
-            }
-          />
 
-          <DatesEntrySection
-            show={show}
-            dateRangeValid={dateRangeValid}
-            entryDatesValid={entryDatesValid}
-            onUpdate={updateShowData}
-          />
+              <DatesEntrySection
+                part="show"
+                show={show}
+                dateRangeValid={dateRangeValid}
+                entryDatesValid={entryDatesValid}
+                onUpdate={updateShowData}
+              />
+            </>
+          )}
 
-          <FeesPaymentsSection
-            show={show}
-            onUpdate={updateShowData}
-            juniorHandlerFeeEditable={!isExistingShow}
-          />
+          {part === 'entries' && (
+            <>
+              <DatesEntrySection
+                part="entry"
+                show={show}
+                dateRangeValid={dateRangeValid}
+                entryDatesValid={entryDatesValid}
+                onUpdate={updateShowData}
+              />
 
-          <MoreOptionsSection show={show} onUpdate={updateShowData} />
+              <FeesPaymentsSection
+                show={show}
+                onUpdate={updateShowData}
+                juniorHandlerFeeEditable={!isExistingShow}
+              />
 
-          <OfficialsSection
-            people={people}
-            peopleLoading={peopleLoading}
-            selectedChairmanId={selectedChairmanId}
-            selectedSecretaryId={selectedSecretaryId}
-            secretaryIsSelf={selectedSecretaryId === userWithRoles?.databaseUserId}
-            selectedJudges={selectedJudges}
-            showOrganization={show.organization}
-            onOpenOfficialPicker={() => void loadUsers()}
-            onSelectChairman={id =>
-              updateShowData({ officials: { ...show.officials, chairman: [id] } })
-            }
-            onSelectSecretary={id =>
-              updateShowData({ officials: { ...show.officials, secretary: [id] } })
-            }
-            onCreatePerson={handleCreateOfficialPerson}
-            onAddJudge={handleAddJudge}
-            onRemoveJudge={removeJudgeFromShow}
-            onSaveCredentials={canWriteJudgeQualifications ? handleSaveJudgeCredentials : undefined}
-            onCreateJudge={canWriteJudgeQualifications ? handleCreateNewJudge : undefined}
-          />
+              <MoreOptionsSection show={show} onUpdate={updateShowData} />
+            </>
+          )}
+
+          {part === 'officials' && (
+            <OfficialsSection
+              people={people}
+              peopleLoading={peopleLoading}
+              selectedChairmanId={selectedChairmanId}
+              selectedSecretaryId={selectedSecretaryId}
+              secretaryIsSelf={selectedSecretaryId === userWithRoles?.databaseUserId}
+              selectedJudges={selectedJudges}
+              showOrganization={show.organization}
+              onOpenOfficialPicker={() => void loadUsers()}
+              onSelectChairman={id =>
+                updateShowData({ officials: { ...show.officials, chairman: [id] } })
+              }
+              onSelectSecretary={id =>
+                updateShowData({ officials: { ...show.officials, secretary: [id] } })
+              }
+              onCreatePerson={handleCreateOfficialPerson}
+              onAddJudge={handleAddJudge}
+              onRemoveJudge={removeJudgeFromShow}
+              onSaveCredentials={
+                canWriteJudgeQualifications ? handleSaveJudgeCredentials : undefined
+              }
+              onCreateJudge={canWriteJudgeQualifications ? handleCreateNewJudge : undefined}
+            />
+          )}
         </div>
       </div>
     </div>

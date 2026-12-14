@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { WizardStepContent } from '../WizardStepContent';
@@ -33,24 +34,33 @@ const baseProps = {
 
 describe('add-classes step lock', () => {
   it('allows Classes and Review only; other modes allow everything', () => {
-    expect(getAllowedWizardSteps({ showId: 's', mode: 'add-classes' })).toEqual([2, 3]);
+    expect(getAllowedWizardSteps({ showId: 's', mode: 'add-classes' })).toEqual([
+      WIZARD_STEP.CLASSES,
+      WIZARD_STEP.REVIEW,
+    ]);
     expect(getAllowedWizardSteps({ showId: 's', mode: 'add-trials' })).toBeNull();
     expect(getAllowedWizardSteps(undefined)).toBeNull();
-    expect(isWizardStepAllowed([2, 3], 1)).toBe(false);
-    expect(isWizardStepAllowed(null, 1)).toBe(true);
+    expect(isWizardStepAllowed([WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW], WIZARD_STEP.TRIALS)).toBe(
+      false
+    );
+    expect(isWizardStepAllowed(null, WIZARD_STEP.TRIALS)).toBe(true);
   });
 
   it('Back has no destination before Classes in add-classes, and steps back normally elsewhere', () => {
-    expect(getPreviousAllowedStep([2, 3], 2)).toBeNull();
-    expect(getPreviousAllowedStep([2, 3], 3)).toBe(2);
-    expect(getPreviousAllowedStep(null, 2)).toBe(1);
+    expect(
+      getPreviousAllowedStep([WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW], WIZARD_STEP.CLASSES)
+    ).toBeNull();
+    expect(
+      getPreviousAllowedStep([WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW], WIZARD_STEP.REVIEW)
+    ).toBe(WIZARD_STEP.CLASSES);
+    expect(getPreviousAllowedStep(null, WIZARD_STEP.CLASSES)).toBe(WIZARD_STEP.TRIALS);
   });
 
-  it('never renders the Trials step (no Add trial control) even if asked for step 1', () => {
+  it('never renders the Trials step (no Add trial control) even if asked for the Trials step', () => {
     render(
       <WizardStepContent
         {...baseProps}
-        currentStep={1}
+        currentStep={WIZARD_STEP.TRIALS}
         editMode={{ showId: 's', mode: 'add-classes' }}
       />
     );
@@ -63,13 +73,15 @@ describe('add-classes step lock', () => {
     const { unmount } = render(
       <WizardStepContent
         {...baseProps}
-        currentStep={1}
+        currentStep={WIZARD_STEP.TRIALS}
         editMode={{ showId: 's', mode: 'add-trials' }}
       />
     );
     expect(screen.getByTestId('step-trials')).toBeInTheDocument();
     unmount();
-    render(<WizardStepContent {...baseProps} currentStep={1} editMode={undefined} />);
+    render(
+      <WizardStepContent {...baseProps} currentStep={WIZARD_STEP.TRIALS} editMode={undefined} />
+    );
     expect(screen.getByTestId('step-trials')).toBeInTheDocument();
   });
 

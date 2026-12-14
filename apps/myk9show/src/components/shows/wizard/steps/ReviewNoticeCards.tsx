@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import type React from 'react';
 import { AlertTriangle, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -112,7 +113,7 @@ export function ReviewReadinessNotices({
               : `${unassignedPoolJudgeNames.length} judges are not assigned to any class`
           }
           actionLabel="Assign judges to classes"
-          onAction={() => onGoToStep(2)}
+          onAction={() => onGoToStep(WIZARD_STEP.CLASSES)}
         >
           {unassignedPoolJudgeNames.join(', ')} won’t see this show on their judge dashboard until
           assigned to a class. Go back to Classes to assign them, or continue and assign judges
@@ -124,7 +125,7 @@ export function ReviewReadinessNotices({
       {existingShowId ? (
         <ShowPublishBlockers
           showId={existingShowId}
-          onEditEntryDates={canEditDetails ? () => onGoToStep(0) : undefined}
+          onEditEntryDates={canEditDetails ? () => onGoToStep(WIZARD_STEP.ENTRIES) : undefined}
           draftEntryDates={
             canEditDetails
               ? {
@@ -146,7 +147,7 @@ export function ReviewReadinessNotices({
             entryOpenTime={entryOpenTime}
             entryCloseTime={entryCloseTime}
             timezone={timezone}
-            onEditDetails={() => onGoToStep(0)}
+            onEditDetails={() => onGoToStep(WIZARD_STEP.ENTRIES)}
           />
         )
       )}
@@ -156,7 +157,7 @@ export function ReviewReadinessNotices({
         <ReviewWarningCard
           title="No map pin"
           actionLabel="Place the map pin"
-          onAction={() => onGoToStep(0)}
+          onAction={() => onGoToStep(WIZARD_STEP.BASICS)}
           data-testid="review-missing-pin-warning"
         >
           This show won’t appear on the Find Shows map. Go back to Basics and locate the address or

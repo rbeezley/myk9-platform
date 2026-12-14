@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 import { hasTrialTime, normalizeTimeOfDay } from '@/components/trials/trialDateTime';
 /**
@@ -116,6 +117,12 @@ export function buildEditModeDraft({
     entryCloseTime: entryPick(existingShow.entryCloseDate, existingShow.entryCloseTime, 'close')
       ?.time,
   };
+  const openStep: number =
+    editMode.mode === 'add-trials'
+      ? WIZARD_STEP.TRIALS
+      : editMode.mode === 'add-classes'
+        ? WIZARD_STEP.CLASSES
+        : WIZARD_STEP.BASICS;
 
   return {
     show: {
@@ -161,8 +168,8 @@ export function buildEditModeDraft({
     editBaselineJudgeIds: showJudges.map(j => j.judgeId),
     // The entry window this draft starts from (MYK9-2679), for the same reason.
     editBaselineEntryWindow: entryWindowFieldsOf(entryWindow),
-    currentStep: editMode.mode === 'add-trials' ? 1 : editMode.mode === 'add-classes' ? 2 : 0,
-    completedSteps:
-      editMode.mode === 'add-trials' ? [0] : editMode.mode === 'add-classes' ? [0, 1] : [],
+    currentStep: openStep,
+    // An existing show's own steps are done: every step before the one the mode opens on.
+    completedSteps: Array.from({ length: openStep }, (_, step) => step),
   };
 }

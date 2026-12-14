@@ -3,6 +3,7 @@
  * after a look at Trials. Drives the real WizardStepContent and wizard store across the Show
  * details -> Trials -> Show details remount.
  */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { act, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
@@ -90,9 +91,9 @@ describe('show name across Show details and Trials', () => {
     act(() => useWizardStore.getState().updateShowData({ startDate: day(2026, 10, 10) }));
     expect(useWizardStore.getState().show.name).toBe('Heartland October 2026');
 
-    goToStep(1);
+    goToStep(WIZARD_STEP.TRIALS);
     expect(screen.getByText('Trials step')).toBeInTheDocument();
-    goToStep(0);
+    goToStep(WIZARD_STEP.BASICS);
     act(() => useWizardStore.getState().updateShowData({ startDate: day(2026, 11, 14) }));
 
     expect(useWizardStore.getState().show.name).toBe('Heartland October 2026');
@@ -103,8 +104,8 @@ describe('show name across Show details and Trials', () => {
     act(() => useWizardStore.getState().updateShowData({ startDate: day(2026, 10, 10) }));
     expect(useWizardStore.getState().show.name).toBe('Heartland October 2026');
 
-    goToStep(1);
-    goToStep(0);
+    goToStep(WIZARD_STEP.TRIALS);
+    goToStep(WIZARD_STEP.BASICS);
     act(() => useWizardStore.getState().updateShowData({ startDate: day(2026, 11, 14) }));
 
     expect(useWizardStore.getState().show.name).toBe('Heartland November 2026');
@@ -118,7 +119,7 @@ describe('show name across Show details and Trials', () => {
 
     act(() => useWizardStore.getState().loadEditDraft(draft));
     act(() => useWizardStore.getState().endEditVisit());
-    goToStep(0);
+    goToStep(WIZARD_STEP.BASICS);
     act(() => useWizardStore.getState().updateShowData({ startDate: day(2026, 11, 14) }));
 
     expect(useWizardStore.getState().show.name).toBe('Heartland November 2026');

@@ -6,7 +6,7 @@ import { signInAsSecretary } from '../helpers/testUsers';
  *
  * Strategy:
  *   - Sign in fresh per test (per-worker auth state isn't shared in Playwright).
- *   - Walk all four wizard steps end-to-end and create a real show.
+ *   - Walk the wizard's steps end-to-end and create a real show.
  *   - The timezone-display regression suite is the guard for the
  *     /qa-feature walk that found `MAY 14` rendering for shows starting
  *     `2026-05-15`. Postgres `DATE` columns return `…T00:00:00+00:00`, which
@@ -35,15 +35,22 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     // the field is labelled AND required, not a literal "Show Name *" text node.
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
-    // Secretary auto-set to the signed-in user.
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    // The six steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
+    // step's accessible name.
+    const stepList = page.getByTestId('wizard-step-list');
+    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
+      await expect(stepList.getByRole('button', { name: new RegExp(`^${step}\\b`) })).toHaveCount(
+        1
+      );
+    }
 
     // Next stays enabled with required fields missing; pressing it lists what
     // is missing (ShowCreationWizardPage.validationFeedback.test.tsx).
     await expect(page.getByRole('button', { name: /^Next$/ })).toBeEnabled();
+    // The entry period and the officials moved to Entries and Officials (MYK9-3047), where
+    // secretary/show-creation-wizard.spec.ts checks them.
+    await expect(page.getByText('Entry Period', { exact: true })).toHaveCount(0);
   });
 
   test('clone affordance is present (Phase 1 — Quiet the Noise)', async ({ page }) => {
@@ -120,7 +127,7 @@ test.describe('Show Wizard UI — Add Trials mode (secretary)', () => {
     await page.goto(`/secretary/create-show/wizard?showId=${showId!}&mode=add-trials`);
 
     await expect(page.getByRole('heading', { name: 'Add Trials', level: 2 })).toBeVisible();
-    await expect(page.getByText('Step 2 of 4', { exact: true })).toBeVisible();
+    await expect(page.getByText('Step 4 of 6', { exact: true })).toBeVisible();
     // "Add First Trial" / "Add Another Trial" starts a new trial entry. Until
     // the show's trials are synced it is a disabled "Add Trial" (MYK9-758).
     await expect(

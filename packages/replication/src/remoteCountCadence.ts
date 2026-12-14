@@ -9,6 +9,7 @@
 
 import { countCoveredRows } from './replicaCoverage';
 import type { SyncScope } from './syncReplicatedTable.types';
+import type { SyncMetadata } from './types';
 
 /** Default gap between counts for one table scope: about ten minutes. */
 export const DEFAULT_REMOTE_COUNT_INTERVAL_MS = 10 * 60_000;
@@ -210,4 +211,28 @@ export function coverageFell(
   return (
     lastExpectedRemoteRows !== undefined && countCoveredRows(localRows) < lastExpectedRemoteRows
   );
+}
+
+/**
+ * An empty local scope is normally an eviction signal, so the engine forces a full
+ * sync (and a count) for it. A scope the server itself reported empty at the last
+ * full sync is legitimately empty: an exhibitor holds no judge assignments or
+ * waitlist rows, and forcing those every pass cost a count plus a full read per
+ * table per device (MYK9-3037). The count cadence still re-checks it, so rows the
+ * delta cannot see (an RLS widening) arrive within the cadence and force the sync then.
+ *
+ * `accountId` is the signed-in account for an account-owned table (its scope must
+ * have been stamped by that account), or undefined for a shared table.
+ */
+export function emptyScopeIsKnownEmpty(
+  localRowCount: number,
+  metadata:
+    | Pick<SyncMetadata, 'expectedRemoteRows' | 'lastFullSyncAt' | 'syncedByAuthUserId'>
+    | null
+    | undefined,
+  accountId: string | null | undefined
+): boolean {
+  if (localRowCount !== 0 || !metadata) return false;
+  if (metadata.expectedRemoteRows !== 0 || (metadata.lastFullSyncAt ?? 0) <= 0) return false;
+  return accountId === undefined || metadata.syncedByAuthUserId === accountId;
 }

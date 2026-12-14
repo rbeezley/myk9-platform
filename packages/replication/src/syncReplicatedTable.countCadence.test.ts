@@ -227,3 +227,52 @@ describe('uncounted pass and the account stamp (MYK9-1301)', () => {
     expect(directives().map(d => d?.whole)).toEqual([true, false]);
   });
 });
+
+describe('a scope the server reported empty is not forced every pass (MYK9-3037)', () => {
+  let table: TestTable;
+  const realNow = Date.now.bind(Date);
+
+  beforeEach(async () => {
+    resetRemoteCountCadenceForTests();
+    const { databaseManager } = await import('./core/DatabaseManager');
+    await databaseManager.reset();
+    table = new TestTable(`emptyscope_${realNow()}_${Math.random().toString(36).slice(2)}`);
+  });
+
+  it('counts and full-syncs once, then runs incremental passes without a count', async () => {
+    const adapter = adapterFor({ rows: [], count: 0 });
+    const first = await syncReplicatedTable(table, adapter);
+    expect(first.operation).toBe('full-sync');
+    expect(adapter.getRemoteRowCount).toHaveBeenCalledTimes(1);
+
+    const second = await syncReplicatedTable(table, adapter);
+    const third = await syncReplicatedTable(table, adapter);
+    expect(second.operation).toBe('incremental-sync');
+    expect(third.operation).toBe('incremental-sync');
+    expect(adapter.getRemoteRowCount).toHaveBeenCalledTimes(1);
+  });
+
+  it('an emptied replica that the server said held rows still forces a full sync', async () => {
+    const state = { rows: [{ id: '1', name: 'A', updated_at: 2000 }], count: 1 };
+    const adapter = adapterFor(state);
+    await syncReplicatedTable(table, adapter);
+    await table.delete('1');
+    const healed = await syncReplicatedTable(table, adapter);
+    expect(healed.operation).toBe('full-sync');
+    expect(await table.get('1')).toMatchObject({ name: 'A' });
+  });
+
+  it('rows that appear later are found when the count comes due', async () => {
+    const state = { rows: [] as RemoteRow[], count: 0 };
+    const adapter = adapterFor(state);
+    await syncReplicatedTable(table, adapter);
+    state.rows = [{ id: '9', name: 'Widened', updated_at: 1 }];
+    state.count = 1;
+    vi.spyOn(Date, 'now').mockImplementation(
+      () => realNow() + DEFAULT_REMOTE_COUNT_INTERVAL_MS + 1
+    );
+    const result = await syncReplicatedTable(table, adapter);
+    expect(result.operation).toBe('full-sync');
+    expect(await table.get('9')).toMatchObject({ name: 'Widened' });
+  });
+});

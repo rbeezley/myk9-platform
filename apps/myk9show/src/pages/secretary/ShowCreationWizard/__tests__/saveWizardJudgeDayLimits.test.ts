@@ -59,6 +59,16 @@ describe('saveAndReportJudgeDayLimits', () => {
   });
 });
 
+describe('saveAndReportJudgeDayLimits in an edit draft', () => {
+  it('writes nothing, so a parked new-show draft never changes an existing show', async () => {
+    useWizardStore.setState({ editBaselineJudgeIds: ['j1'] });
+    const warning = vi.fn();
+    await saveAndReportJudgeDayLimits('existing-show', trials, { warning });
+    expect(setJudgeDayCapacity).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
+  });
+});
+
 describe('warnJudgeDayLimitsNeedConnection', () => {
   it('warns offline for a new show with limits, and stays quiet for an edit draft', () => {
     const warning = vi.fn();

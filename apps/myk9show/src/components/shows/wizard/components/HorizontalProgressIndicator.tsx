@@ -12,6 +12,8 @@ interface HorizontalProgressIndicatorProps {
   currentStep: number;
   completedSteps: number[];
   onStepClick?: (step: number) => void;
+  /** Steps this mode may visit; others are never clickable and never the "next" step. */
+  allowedSteps?: readonly number[] | null;
   className?: string;
   /**
    * `rail` (default): the numbered circle rail the registration wizard uses.
@@ -46,6 +48,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
   currentStep,
   completedSteps,
   onStepClick,
+  allowedSteps = null,
   className,
   variant = 'rail',
   trailing,
@@ -54,7 +57,10 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
   const isStepCurrent = (stepId: number) => currentStep === stepId;
   const isStepClickable = (stepId: number) => {
     if (!onStepClick) return false;
-    const firstIncompleteStep = steps.find(step => !isStepCompleted(step.id))?.id;
+    if (allowedSteps && !allowedSteps.includes(stepId)) return false;
+    const firstIncompleteStep = steps.find(
+      step => !isStepCompleted(step.id) && (!allowedSteps || allowedSteps.includes(step.id))
+    )?.id;
     return isStepCompleted(stepId) || stepId === firstIncompleteStep;
   };
   const completedCount = new Set(

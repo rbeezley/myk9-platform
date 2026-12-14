@@ -487,6 +487,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
               currentStep={currentStep}
               completedSteps={completedSteps}
               variant="compact"
+              allowedSteps={modeAllowedSteps}
               className="sm:max-w-xl"
               {...(isWizardRailClickable(editMode) ? { onStepClick: handleStepClick } : {})}
             />

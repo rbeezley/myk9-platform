@@ -56,6 +56,9 @@ export async function saveAndReportJudgeDayLimits(
   trials: WizardState['trials'],
   notifications: Warn
 ): Promise<void> {
+  // An edit draft (Add trials / Add classes) never writes judge-day limits: a parked new-show
+  // draft can still hold some, and they must not land on an existing show.
+  if (useWizardStore.getState().editBaselineJudgeIds !== null) return;
   const { attempted, failed } = await saveWizardJudgeDayLimits({
     showId,
     trials,

@@ -602,7 +602,9 @@ async function runScoringEntry(
   const saveButton = page.getByTestId('submit-btn');
   await saveButton.waitFor({ state: 'visible', timeout: 60_000 });
   await submitQualifiedScore(page);
-  await page.waitForURL(new RegExp(`/class/${fixture.classId}`));
+  // The scoresheet's own URL is /class/<id>/score/<entry>, so a bare /class/<id> match is already
+  // true before the save; wait until the page has left the score route for the class page.
+  await page.waitForURL(url => url.pathname.endsWith(`/class/${fixture.classId}`));
   return fixture.entryId;
 }
 

@@ -301,6 +301,7 @@ BEGIN
     ('public.get_show_club_officers(uuid)'),
     ('public.get_show_committee(uuid)'),
     ('public.get_show_judges(uuid)'),
+    ('public.get_shows_judges(uuid[])'),
     ('public.get_show_officials(uuid)'),
     ('public.shows_card_entries_paused(uuid[])'),
     ('public.tv_board_entries(uuid,uuid[])'),

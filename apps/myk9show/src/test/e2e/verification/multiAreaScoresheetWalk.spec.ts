@@ -45,8 +45,8 @@ async function textFits(input: Locator) {
     document.body.appendChild(probe);
     const textWidth = probe.getBoundingClientRect().width;
     probe.remove();
-    const content =
-      field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    // For a text input Chrome's clientWidth is already the width inside the padding.
+    const content = field.clientWidth;
     return {
       value: field.value,
       textWidth,

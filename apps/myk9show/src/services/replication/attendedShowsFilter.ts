@@ -32,6 +32,7 @@ const STAFF_ROLES: readonly UserRole[] = [
   UserRole.STEWARD,
 ];
 const OPENED_KEY = 'myk9:attendedShowsOpened:';
+const LOADED_KEY = 'myk9:attendedShowsLoaded:';
 const COMMITTED_KEY = 'myk9:attendedShowsCommitted:';
 
 export interface AttendedShowsFilter {
@@ -68,18 +69,42 @@ function readIds(key: string): Set<string> | null {
   }
 }
 
+/** Kept in memory too, so a browser that blocks or fills its storage still keeps this session's shows. */
+const memory = new Map<string, Set<string>>();
+
 function writeIds(key: string, ids: ReadonlySet<string> | null): void {
+  if (ids === null) memory.delete(key);
+  else memory.set(key, new Set(ids));
   try {
     if (ids === null) globalThis.localStorage?.removeItem(key);
     else globalThis.localStorage?.setItem(key, JSON.stringify([...ids]));
   } catch {
-    // Storage blocked: opened shows are not remembered, so they reload on the next open.
+    // Storage blocked or full: the in-memory copy above carries this session.
   }
 }
 
-/** Shows this account opened online and loaded (kept across sessions). */
+function readKnownIds(key: string): Set<string> | null {
+  const stored = readIds(key);
+  const kept = memory.get(key);
+  if (stored === null && !kept) return null;
+  return new Set([...(stored ?? []), ...(kept ?? [])]);
+}
+
+/** Shows this account attends: opened online, worked at, or named in its own entries read. */
 export function getOpenedShowIds(): ReadonlySet<string> {
-  return account ? (readIds(OPENED_KEY + account.authUserId) ?? new Set()) : new Set();
+  return account ? (readKnownIds(OPENED_KEY + account.authUserId) ?? new Set()) : new Set();
+}
+
+/** Shows whose armbands AND judge assignments this account's device has downloaded for. */
+export function getLoadedShowIds(): ReadonlySet<string> {
+  return account ? (readKnownIds(LOADED_KEY + account.authUserId) ?? new Set()) : new Set();
+}
+
+export function markShowLoaded(showId: string): void {
+  if (!account) return;
+  const loaded = new Set(getLoadedShowIds());
+  loaded.add(showId);
+  writeIds(LOADED_KEY + account.authUserId, loaded);
 }
 
 /**
@@ -100,6 +125,7 @@ export function rememberOpenedShow(showId: string): void {
 
 export function resetAttendedShowsForTests(): void {
   account = null;
+  memory.clear();
 }
 
 /**
@@ -135,7 +161,7 @@ export function keepsShow(
  */
 export function attendedScopeGrew(table: string, current: AttendedShowsFilter | null): boolean {
   if (!account) return false;
-  const committed = readIds(COMMITTED_KEY + account.authUserId + ':' + table);
+  const committed = readKnownIds(COMMITTED_KEY + account.authUserId + ':' + table);
   if (committed === null) return false; // never filtered: everything is already held
   if (!current) return true;
   for (const id of current.showIds) if (!committed.has(id)) return true;

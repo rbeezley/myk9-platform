@@ -59,9 +59,7 @@ describe('ReplicatedArmbandsTable', () => {
         { id: 'other-show', showId: 'show-2', armbandNumber: '202', isAvailable: false },
       ]);
       const cleanup = vi.spyOn(table, 'removeStaleEntries');
-      // MYK9-3018: a scope now means one show, so a count of 2 against one show-1 row would be a
-      // real short replica. This case is about an unscoped pass reading the whole table.
-      expect((await table.sync()).success).toBe(true);
+      expect((await table.sync('show-1')).success).toBe(true);
       expect(cleanup).not.toHaveBeenCalled();
       expect(await table.get('not-returned')).toMatchObject({ armbandNumber: '102' });
       expect(await table.get('other-show')).toMatchObject({ armbandNumber: '202' });

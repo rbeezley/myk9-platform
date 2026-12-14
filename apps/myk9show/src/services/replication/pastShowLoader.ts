@@ -22,7 +22,8 @@ import { replicatedClassesTable } from './ReplicatedClassesTable';
 import { replicatedArmbandsTable } from './ReplicatedArmbandsTable';
 import { replicatedJudgeAssignmentsTable } from './ReplicatedJudgeAssignmentsTable';
 import {
-  getOpenedShowIds,
+  getLoadedShowIds,
+  markShowLoaded,
   isExhibitorOnlyAccount,
   rememberOpenedShow,
 } from './attendedShowsFilter';
@@ -69,17 +70,19 @@ async function isWholeShow(showId: string): Promise<boolean> {
 export const ATTENDED_SHOW_LOADED_EVENT = 'myk9:attended-show-loaded';
 
 function loadAttendedShowData(showId: string, online: boolean): PastShowLoadState {
-  if (!isExhibitorOnlyAccount() || getOpenedShowIds().has(showId) || !online) return 'ready';
+  if (!isExhibitorOnlyAccount() || getLoadedShowIds().has(showId) || !online) return 'ready';
   rememberOpenedShow(showId);
   void Promise.all([replicatedArmbandsTable.sync(), replicatedJudgeAssignmentsTable.sync()])
     .then(results => {
       const failed = results.find(result => !result.success);
       if (failed) throw new Error(failed.error ?? 'the show armbands or judges did not load');
+      markShowLoaded(showId);
       if (typeof window !== 'undefined')
         window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
     })
     .catch(error => {
-      // The show stays remembered, so the next background pass retries the backfill.
+      // The show stays remembered but not loaded: the next background pass retries the backfill,
+      // and opening the show again runs both downloads again.
       logger.warn('[attended-shows] Loading an opened show failed', 'replication', {
         showId,
         message: error instanceof Error ? error.message : String(error),

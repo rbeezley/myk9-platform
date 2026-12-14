@@ -47,6 +47,16 @@ export interface FakePostgrestOptions {
   classElement?: string;
   /** Fail this table's GETs (the delta) with a 500 while its HEAD count still answers. */
   readonly failDeltaTable?: string;
+  /**
+   * MYK9-3017: the change probe's answer. Every asked table answers `false` unless named in
+   * `probeChanged`; `server_now` is `probeServerNow`, by default long after every fixture row.
+   */
+  probeChanged?: readonly string[];
+  readonly probeServerNow?: string;
+  /** Fail the change probe with a 500 (mutable: fail it from a later pass on). */
+  failProbe?: boolean;
+  /** Answer the armbands read with one assigned armband, so the reader's replica is warm. */
+  readonly seedArmbands?: boolean;
 }
 
 const COUNTED_TABLES = ['shows', 'trials', 'classes', 'judge_assignments', 'waitlist_entries'];
@@ -79,6 +89,20 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
         : `${method} ${url.pathname}${url.search} ${String(init?.body ?? '')}`
     );
     const table = url.pathname.replace('/rest/v1/', '').split('/')[0];
+    if (url.pathname === '/rest/v1/rpc/replication_changes_since') {
+      if (options.failProbe) return json({ message: 'fixture probe failure' }, 500);
+      const asked = (JSON.parse(String(init?.body ?? '{}')) as { p_watermarks?: object })
+        .p_watermarks;
+      return json({
+        server_now: options.probeServerNow ?? '2030-01-01T00:00:00.000Z',
+        changed: Object.fromEntries(
+          Object.keys(asked ?? {}).map(name => [
+            name,
+            options.probeChanged?.includes(name) ?? false,
+          ])
+        ),
+      });
+    }
     if (table === options.failTable) return json({ message: 'fixture failure' }, 500);
     if (table === options.failDeltaTable && method === 'GET') {
       return json({ message: 'fixture delta failure' }, 500);
@@ -97,10 +121,24 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
     // MYK9-2252: a pager ends on an empty page, so a continuation (the keyset `or`
     // filter, or the id scan's `id > last`) finds the seeded table drained.
     const continuation = url.searchParams.has('or') || url.searchParams.has('id');
-    if (options.seedCountedTables && method === 'GET' && COUNTED_TABLES.includes(table)) {
+    // The completed-shows lookup (MYK9-2933) finds none: staff load tests hold no completed show.
+    const completedLookup = url.searchParams.get('status') === 'eq.completed';
+    if (
+      options.seedCountedTables &&
+      method === 'GET' &&
+      COUNTED_TABLES.includes(table) &&
+      !completedLookup
+    ) {
       return continuation
         ? json([])
         : json([{ id: `${table}-seed`, updated_at: '2026-01-01T00:00:00.000Z' }]);
+    }
+    if (options.seedArmbands && method === 'GET' && table === 'armbands') {
+      return continuation
+        ? json([])
+        : json([
+            { id: 'armbands-seed', is_available: false, updated_at: '2026-01-01T00:00:00.000Z' },
+          ]);
     }
     if (options.seedScannedTables && method === 'GET' && SCANNED_TABLES.includes(table)) {
       return continuation

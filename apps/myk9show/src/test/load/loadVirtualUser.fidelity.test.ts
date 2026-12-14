@@ -4,7 +4,13 @@ import {
   databaseManager,
   REPLICATION_INCREMENTAL_BUFFER_MS,
   REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
+  resetChangeProbeReads,
 } from '@myk9/replication';
+import {
+  CHANGE_PROBE_TABLES as APP_CHANGE_PROBE_TABLES,
+  probeTableChanges,
+} from '@/services/replication/changeProbe';
+import { CHANGE_PROBE_TABLES as HARNESS_CHANGE_PROBE_TABLES } from './loadVirtualUserChangeProbe';
 import { supabase } from '@/services/database/supabaseClient';
 import { resetPastShowsFilterCache } from '@/services/replication/pastShowsFilter';
 import { CLASS_AUTHENTICATED_COLUMN_SELECT } from '@/services/database/classes/reads';
@@ -505,5 +511,131 @@ describe("virtual reader follows the application's id-scan cadence (MYK9-1302)",
       dog_registrations: 1,
       clubs: 3,
     });
+  });
+});
+
+describe('virtual reader skips the delta reads the application skips (MYK9-3017)', () => {
+  type MutableOptions = { -readonly [K in keyof FakePostgrestOptions]: FakePostgrestOptions[K] };
+  const SEEDED: FakePostgrestOptions = {
+    seedCountedTables: true,
+    seedScannedTables: true,
+    seedArmbands: true,
+  };
+
+  beforeEach(() => {
+    resetChangeProbeReads();
+  });
+
+  /** The provider's untargeted pass: one probe, then every table with its own answer. */
+  async function appPass(): Promise<void> {
+    const answers = await probeTableChanges(REPLICATED_TABLES, '');
+    const results = await Promise.all(
+      REPLICATED_TABLES.map(({ name, table }) => {
+        const probe = answers.get(name);
+        return table.sync('', probe ? { changeProbe: probe } : undefined);
+      })
+    );
+    expect(results.filter(result => !result.success).map(result => result.tableName)).toEqual([]);
+  }
+
+  /** Each side's requests, pass by pass, against identical servers; `edit` changes a server before a pass. */
+  async function passes(
+    count: number,
+    options: FakePostgrestOptions,
+    edit: (pass: number, server: MutableOptions) => void = () => undefined
+  ) {
+    const appOptions = { ...options } as MutableOptions;
+    const appServer = createFakePostgrest(appOptions);
+    wire.fetch = appServer.fetch;
+    const app: string[][] = [];
+    for (let pass = 0; pass < count; pass++) {
+      edit(pass, appOptions);
+      resetPastShowsFilterCache();
+      const before = appServer.requests.length;
+      await appPass();
+      app.push(appServer.requests.slice(before).map(normalizeRequest).sort());
+    }
+
+    const readerOptions = { ...options } as MutableOptions;
+    const readerServer = createFakePostgrest(readerOptions);
+    const user = new LoadVirtualUser(
+      {
+        supabaseUrl: FIXTURE_URL,
+        anonKey: FIXTURE_ANON_KEY,
+        accessToken: 'fixture-secretary-token',
+        role: 'secretary',
+        fetchImpl: readerServer.fetch,
+      },
+      LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
+    );
+    const reader: string[][] = [];
+    for (let pass = 0; pass < count; pass++) {
+      edit(pass, readerOptions);
+      const before = readerServer.requests.length;
+      await user.syncOnce();
+      reader.push(readerServer.requests.slice(before).map(normalizeRequest).sort());
+    }
+    return { app, reader };
+  }
+
+  /** Every probed table; armbands is seeded too, so it is warm and probed from pass 1. */
+  const PROBED = Object.keys(APP_CHANGE_PROBE_TABLES);
+
+  it("probes the application's tables, in the provider's order", () => {
+    expect(HARNESS_CHANGE_PROBE_TABLES).toEqual(
+      REPLICATED_TABLES.map(({ name }) => name).filter(name => name in APP_CHANGE_PROBE_TABLES)
+    );
+  });
+
+  const probes = (requests: string[]) =>
+    requests.filter(line => line.startsWith('POST /rest/v1/rpc/replication_changes_since'));
+  const deltaReads = (requests: string[], table: string) =>
+    requests.filter(
+      line => line.startsWith(`GET /rest/v1/${table} `) && line.includes('updated_at=gt.')
+    );
+
+  it('sends no probe cold, probes and reads on the next pass, and skips once the read has settled', async () => {
+    const { app, reader } = await passes(3, SEEDED);
+
+    expect(reader).toEqual(app);
+    expect(probes(app[0])).toEqual([]);
+    expect(probes(app[1])).toHaveLength(1);
+    expect(deltaReads(app[1], 'dogs')).toHaveLength(1);
+    expect(probes(app[2])).toHaveLength(1);
+    for (const table of PROBED) expect(deltaReads(app[2], table)).toEqual([]);
+    // Tables whose rows carry values from other tables are never probed, so they still read.
+    expect(deltaReads(app[2], 'classes')).toHaveLength(1);
+    expect(deltaReads(app[2], 'judge_assignments')).toHaveLength(1);
+  });
+
+  it('reads a table the probe says changed', async () => {
+    const { app, reader } = await passes(3, { ...SEEDED, probeChanged: ['dogs'] });
+
+    expect(reader).toEqual(app);
+    expect(deltaReads(app[2], 'dogs')).toHaveLength(1);
+    expect(deltaReads(app[2], 'shows')).toEqual([]);
+  });
+
+  it('reads every table when the probe fails after earlier passes had settled', async () => {
+    // Passes 0-2 settle every probed table; the probe then fails on pass 3, and nothing skips.
+    const { app, reader } = await passes(4, SEEDED, (pass, server) => {
+      server.failProbe = pass === 3;
+    });
+
+    expect(reader).toEqual(app);
+    expect(deltaReads(app[2], 'shows')).toEqual([]);
+    expect(probes(app[3])).toHaveLength(1);
+    for (const table of PROBED) expect(deltaReads(app[3], table)).toHaveLength(1);
+  });
+
+  it('keeps reading while the last read started inside the overlap window, by server time', async () => {
+    // The seeded rows are at 2026-01-01T00:00:00Z; a read at +30 s has not passed W + 60 s.
+    const { app, reader } = await passes(3, {
+      ...SEEDED,
+      probeServerNow: '2026-01-01T00:00:30.000Z',
+    });
+
+    expect(reader).toEqual(app);
+    expect(deltaReads(app[2], 'shows')).toHaveLength(1);
   });
 });

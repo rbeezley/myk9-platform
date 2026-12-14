@@ -9,6 +9,8 @@ import {
 } from './loadVirtualUserContext';
 import { observingFetch, type ApiErrorObservation } from './loadVirtualUserFetch';
 import { runReaderPass } from './loadVirtualUserTables';
+import { features } from '@/config/features';
+import { ChangeProbeState } from './loadVirtualUserChangeProbe';
 import { EnrichmentCache } from './loadVirtualUserEnrichmentCache';
 
 export type { VirtualUserRequestSample } from './loadVirtualUserContext';
@@ -130,6 +132,8 @@ export class LoadVirtualUser {
   /** Held across passes, as the app's cache is held across a device's polls (MYK9-3028). */
   private readonly enrichmentCache = new EnrichmentCache();
   private readonly pageEndsRead = createDevicePageLimit();
+  /** MYK9-3017: this reader's change-probe answers and settled reads, held across passes. */
+  private readonly changeProbe = new ChangeProbeState();
   private readonly inFlight = new Set<Promise<void>>();
   /** Ticks that fired while the previous pass was still running, and so did nothing. */
   private skipped = 0;
@@ -248,6 +252,16 @@ export class LoadVirtualUser {
       },
       pageEndsRead: this.pageEndsRead,
       enrichmentCache: this.enrichmentCache,
+      deltaPlan: (table, bufferMs) =>
+        this.changeProbe.plan(table, this.watermarks.get(table)?.since ?? 0, bufferMs),
+      probeChanges: () =>
+        this.changeProbe.probe(
+          features.replicationChangeProbe,
+          this.client,
+          this.abort.signal,
+          (label, run) => recorder.request(label, run),
+          table => this.watermarks.get(table)?.since ?? 0
+        ),
       tally: rows => {
         recorder.rows += rows;
       },

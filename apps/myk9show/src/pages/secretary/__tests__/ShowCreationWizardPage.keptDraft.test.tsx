@@ -81,14 +81,25 @@ describe('ShowCreationWizardPage — the kept new-show draft', () => {
     expect(screen.queryByText('Picking up where you left off')).toBeNull();
   });
 
-  it('says the show was kept when she leaves one with a name', async () => {
+  it('says the show was kept when she leaves a resumed draft with a name', async () => {
+    // A resumed draft arrives clean (isDirty is not persisted), so no leave prompt asks first.
     useWizardStore.getState().updateShowData({ name: 'Spring Trial (new)' });
+    useWizardStore.getState().setDirty(false);
     render(<ShowCreationWizardPage />);
 
     await pressCancel();
 
     expect(notifications.info).toHaveBeenCalledWith(KEPT_TOAST);
     expect(mockNavigate).toHaveBeenCalledWith('/shows');
+  });
+
+  it('leaves the kept-show message to the leave prompt while she has unsaved typing', async () => {
+    useWizardStore.getState().updateShowData({ name: 'Spring Trial (new)' });
+    render(<ShowCreationWizardPage />);
+
+    await pressCancel();
+
+    expect(notifications.info).not.toHaveBeenCalled();
   });
 
   it('says nothing when she backs out of a wizard she never filled in', async () => {

@@ -17,6 +17,7 @@ import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import type { JudgeDetailsMap, ShowStatus, EditMode } from './show-creation-wizard-types';
 import type { NormalizedWizardClassSelection } from './classConfigurationValidation';
 import { assertJuniorHandlerFee, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
+import { ownClassLimit } from '@/components/shows/wizard/steps/wizardLimits';
 
 export interface WizardShowData {
   name: string;
@@ -194,7 +195,8 @@ export function createClassDataFromWizard(
           // when the show's fee changes; the show's fee is never copied here. MYK9-3044: a fee
           // set in the setup fee grid is the class's own fee (`classes.entry_fee`).
           entryFee: savedClassFee(cls, classFees),
-          maxEntries: undefined,
+          // MYK9-3043: a limit set on the Limits step is the class's own `classes.max_entries`.
+          maxEntries: ownClassLimit(cls.customizations),
           templateId: cls.templateId,
         };
 

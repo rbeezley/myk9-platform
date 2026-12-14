@@ -17,7 +17,7 @@ describe('step header navigation realigns like Next (MYK9-884)', () => {
       eventNumber: '',
       classes: [],
     });
-    [0, 1, 2, 3, 4].forEach(step => store().markStepCompleted(step));
+    [0, 1, 2, 3, 4, 5].forEach(step => store().markStepCompleted(step));
   };
 
   it('lands on the Trials step when a header jump past it moved trial dates', () => {

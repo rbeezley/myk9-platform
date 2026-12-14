@@ -16507,6 +16507,7 @@ export type Database = {
         Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
         Returns: number
       }
+      replication_changes_since: { Args: { p_watermarks: Json }; Returns: Json }
       report_refused_score: {
         Args: {
           p_entry_id: string

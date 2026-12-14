@@ -61,7 +61,7 @@ So the probe roughly halves the database time of a quiet pass and replaces 10 re
 - **Engine** (`syncReplicatedTable`): when the answer is "unchanged and settled" and the pass is not a full sync, it uses an empty row list instead of calling `adapter.fetchRemoteRows`. Everything else (count cadence, cleanup, watermark) behaves as for today's empty delta, which is already the normal quiet-pass result.
 - **Adapters opt in** with a `changeProbeKey` and an optional `mustRead()` (classes: owed enrichment rows; armbands: an attended-shows backfill). A table that does not opt in is read as today.
 - **Flag** `features.replicationChangeProbe`, default ON, so a rehearsal can A/B it and a regression is a flag flip.
-- **Harness:** the G9 virtual readers send the same probe, as they mirror the real pass (Phase 1 rule).
+- **Harness:** the G9 virtual readers send the same probe, as they mirror the real pass (Phase 1 rule). Split into its own PR after the client PR (a technical split within scope), and it lands before the next step-series run. Until then the rehearsal measures today's per-table reads.
 
 ### Expected effect (an estimate from the code, not measured)
 

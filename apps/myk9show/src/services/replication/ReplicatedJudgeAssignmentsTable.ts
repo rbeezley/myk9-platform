@@ -249,6 +249,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
       {
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
+        ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
       }
     );
 

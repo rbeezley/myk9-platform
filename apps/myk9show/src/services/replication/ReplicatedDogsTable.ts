@@ -261,6 +261,7 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
       {
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
+        ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
       }
     );
 

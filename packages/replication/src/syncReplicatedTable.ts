@@ -16,6 +16,7 @@ export { countServerBackedRows };
 import { overReplicaWatched, runStaleCleanup } from './syncStaleCleanup';
 import { beginRemoteCountPass, coverageFell, emptyScopeIsKnownEmpty } from './remoteCountCadence';
 import { isConflictSurfacingEnabled } from './conflictConfig';
+import { planDeltaRead } from './changeProbeSkip';
 import type {
   SyncScope,
   SyncReplicatedTableAdapter,
@@ -189,18 +190,13 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
         )
       : undefined;
     const fetchStartedAt = Date.now();
+    // MYK9-3017: the pass's one "what changed?" probe may make this read unnecessary.
+    const readPlan = await planDeltaRead(table, scope, metadata, forceFullSync, options, adapter);
     stopIfAborted();
-    const remoteRows = await abortableWait(
-      adapter.fetchRemoteRows({
-        cache,
-        scope,
-        since,
-        localRows,
-        forceFullSync,
-        ...(signal ? { signal } : {}),
-      }),
-      signal
-    );
+    const fetchContext = { cache, scope, since, localRows, forceFullSync, signal };
+    const remoteRows = readPlan.skip
+      ? []
+      : await abortableWait(adapter.fetchRemoteRows(fetchContext), signal);
     stopIfAborted();
 
     // The account must be the one that asked: rows fetched for another account
@@ -470,6 +466,7 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
       };
     }
 
+    readPlan.recordCompleted();
     return {
       tableName: table.getTableName(),
       success: true,

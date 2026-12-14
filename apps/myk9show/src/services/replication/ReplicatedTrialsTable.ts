@@ -370,6 +370,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
         forceFullSync: options?.forceFullSync === true || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
+        ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
       }
     );
 

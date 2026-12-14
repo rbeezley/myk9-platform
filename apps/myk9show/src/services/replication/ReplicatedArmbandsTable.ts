@@ -28,6 +28,7 @@ import {
   syncReplicatedTable,
   parseUpdatedAtMs,
   REPLICATION_INCREMENTAL_BUFFER_MS,
+  type ChangeProbeAnswer,
   type RowRefetchAdapter,
   type SyncOptions,
   type SyncReplicatedTableAdapter,
@@ -185,10 +186,14 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
    * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`).
    */
   async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
-    return this.runSync(options?.forceFullSync === true, options?.signal);
+    return this.runSync(options?.forceFullSync === true, options?.signal, options?.changeProbe);
   }
 
-  private async runSync(forceFullSync: boolean, signal?: AbortSignal): Promise<SyncResult> {
+  private async runSync(
+    forceFullSync: boolean,
+    signal?: AbortSignal,
+    changeProbe?: ChangeProbeAnswer
+  ): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     // MYK9-3018: an exhibitor-only device keeps just the shows it attends; null keeps every show.
     const syncAccountId = getSyncAccountId();
@@ -317,6 +322,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         forceFullSync: forceFullSync || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(signal ? { signal } : {}),
+        ...(changeProbe ? { changeProbe } : {}),
       }
     );
 

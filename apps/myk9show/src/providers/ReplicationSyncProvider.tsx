@@ -31,6 +31,7 @@ import {
   isShortOnlyFailure,
   configureRemoteCountCadence,
   markRealtimeReconnected,
+  type ChangeProbeAnswer,
   type ReplicationConflictEventDetail,
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
@@ -88,6 +89,7 @@ import {
   refetchShowEntriesAfterScopedSync,
 } from './showEntriesPostSync';
 import { registerShortReplicaReporter } from '@/services/observability/shortReplicaAlert';
+import { probeTableChanges } from '@/services/replication/changeProbe';
 import { getRingsideUploadSyncTargets, type UploadSyncTarget } from './ringsideUploadSyncTargets';
 import { targetsForUploadedEntryInserts } from './showScopeTargets';
 
@@ -472,6 +474,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           endAbortedPass(selectedNames);
           return;
         }
+        // MYK9-3017: one "what changed?" probe; a settled table nothing moved in skips its read.
+        const changeProbe = targets
+          ? new Map<string, ChangeProbeAnswer>()
+          : await probeTableChanges(selectedTables, syncScopeId, signal);
 
         // Phase 2: parallel download — one failure must not block others.
         setStatus(prev => ({
@@ -489,7 +495,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
                 return { name, ok: false, error: 'AbortError', recoveredFromEmptyReplica: false };
               try {
                 // Bounded by the pass signal whatever a table does after its download.
-                const result = await abortableWait(table.sync(scope, { signal }), signal);
+                const probe = changeProbe.get(name);
+                const options = probe ? { signal, changeProbe: probe } : { signal };
+                const result = await abortableWait(table.sync(scope, options), signal);
                 // MYK9-2906: a full pass publishes each table the moment its own download lands,
                 // so a cold device's screens stop waiting on the slowest unrelated table.
                 if (!targets && result.success && !signal.aborted) publishTableSynced(name);

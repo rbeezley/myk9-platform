@@ -371,6 +371,9 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
           answered
         );
       },
+      // MYK9-3017: owed enrichment retries ride on the class read, so they keep it running.
+      mustReadDespiteChangeProbe: () =>
+        owedHideCountClassIds(syncScopeId, past?.trialIds).length > 0,
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
         scope.value
@@ -392,6 +395,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
         forceFullSync: options?.forceFullSync === true || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
         ...(options?.signal ? { signal: options.signal } : {}),
+        ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
       }
     );
 

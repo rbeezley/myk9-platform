@@ -1,3 +1,4 @@
+import type { ChangeProbeAnswer } from './changeProbeSkip';
 /**
  * Type definitions for Full Table Replication System
  *
@@ -330,6 +331,12 @@ export interface SyncOptions {
    * written, deleted or stamped from the moment it aborts.
    */
   signal?: AbortSignal;
+  /**
+   * MYK9-3017: this table's share of the pass's one "what changed?" probe. With it, an
+   * incremental sync whose last read has settled skips the delta read when nothing the caller
+   * can read moved (`changeProbeSkip.ts`). Absent, the table reads as before.
+   */
+  changeProbe?: ChangeProbeAnswer;
 }
 
 /**

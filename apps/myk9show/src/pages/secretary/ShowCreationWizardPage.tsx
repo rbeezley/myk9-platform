@@ -41,6 +41,7 @@ import {
 } from './ShowCreationWizard';
 import { useShowCreationWizardActions } from './ShowCreationWizard/useShowCreationWizardActions';
 import { useHasUnsavedCreateWork } from './ShowCreationWizard/useHasUnsavedCreateWork';
+import { WizardSelfNavigationContext } from './ShowCreationWizard/WizardSelfNavigationContext';
 import { WizardCreateLeaveGuard } from './ShowCreationWizard/WizardCreateLeaveGuard';
 import { applyReturnedClubId } from './ShowCreationWizard/applyReturnedClubId';
 import { useAddTrialsExistingTrials } from './ShowCreationWizard/useAddTrialsExistingTrials';
@@ -448,7 +449,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // users don't lose work if they briefly leave the page (only the dirty flag is cleared).
 
   return (
-    <>
+    <WizardSelfNavigationContext.Provider value={selfNavigationRef}>
       <div className="min-h-screen bg-background">
         {/* Success overlay — shown after show creation, before navigating away */}
         {createdShow && (
@@ -638,7 +639,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
         onOpenChange={setShowConfirmDialog}
         onDiscard={handleConfirmClose}
       />
-    </>
+    </WizardSelfNavigationContext.Provider>
   );
 };
 

@@ -40,6 +40,7 @@ function renderPage(initialEntry = '/secretary/create-show/wizard') {
           { path: '/secretary/create-show/wizard', element: <ShowCreationWizardPage /> },
           { path: '/shows', element: <div>Shows list</div> },
           { path: '/elsewhere', element: <div>Elsewhere</div> },
+          { path: '/', element: <div>Club onboarding</div> },
         ],
       },
     ],
@@ -81,5 +82,14 @@ describe('ShowCreationWizardPage leave prompt', () => {
     await userEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     expect(screen.queryByText(PROMPT)).toBeNull();
     expect(router.state.location.pathname).toBe('/shows');
+  });
+
+  it("the Add your club handoff link is the wizard's own move: no prompt", async () => {
+    useWizardStore.getState().updateShowData({ name: 'Spring Trial (new)' });
+    const router = renderPage();
+    await userEvent.click(await screen.findByRole('link', { name: /add your club/i }));
+    expect(screen.queryByText(PROMPT)).toBeNull();
+    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.search).toContain('onboarding=true');
   });
 });

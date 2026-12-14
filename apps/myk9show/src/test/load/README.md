@@ -483,6 +483,12 @@ ENABLED webhook endpoint there, which the Nightly paid journeys refuse to run be
 adds it just before a rush run and removes it right after. Owner setup, none of which this
 workflow or its author does:
 
+0. Look at the sandbox's webhook list first. `stripe-webhook` holds ONE platform signing secret,
+   so replacing `STRIPE_WEBHOOK_SECRET` makes every endpoint with the old secret fail
+   verification (400). If an enabled endpoint to the URL below already exists, reuse it: add no
+   second endpoint, leave `STRIPE_WEBHOOK_SECRET` alone, make sure it is subscribed to the two
+   events in step 1, and go to step 3. Only if none exists do steps 1 and 2 apply, and before
+   step 2 save the current `STRIPE_WEBHOOK_SECRET` value somewhere safe.
 1. In the sandbox register exactly one endpoint,
    `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, subscribed to
    `checkout.session.completed` (the payments) and `customer.created` (only so step 3 can send a
@@ -499,6 +505,8 @@ workflow or its author does:
    unless the sandbox has that one enabled endpoint, the spec refuses to open a browser otherwise,
    and `reconcile` fails any payment that was never fulfilled.
 4. After the run, remove the endpoint so Nightly's paid journeys run again.
+   If you replaced `STRIPE_WEBHOOK_SECRET` in step 2, put the saved old value back now, or
+   checkouts that rely on the old secret stay unverifiable.
 
 `scripts/entry-rush-capacity.ts <entry-rush-result.json>...` turns one tier's saved step results
 (the `rush-evidence` artifacts) into the per-tier capacity report; it refuses two results for one

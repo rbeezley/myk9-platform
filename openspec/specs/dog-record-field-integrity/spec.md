@@ -126,11 +126,11 @@ Saving the dog edit form SHALL NOT alter, clear, or rewrite an attribute the own
 
 ### Requirement: Registration date survives every registration save contract
 
-The single registration form SHALL preserve an optional registration calendar date when creating a dog online, creating it offline for later sync, and editing registrations on Dog Details. Omission SHALL remain empty; saving SHALL not change an untouched status or organization identity.
+The single registration form no longer asks for a registration date (MYK9-3048). A date already stored on a registration SHALL survive creating a dog online or offline for later sync, and editing registrations on Dog Details. Omission SHALL remain empty; saving SHALL not change an untouched status or organization identity.
 
-#### Scenario: Create and reload
+#### Scenario: Stored date survives an edit
 
-- **WHEN** a user enters a registration date while creating a dog
+- **WHEN** a registration with a stored registration date is edited and saved
 - **THEN** the same calendar date is present after save, sync and reload
 
 #### Scenario: Optional and invalid date

@@ -1,8 +1,8 @@
 -- MYK9-3030: get_shows_judges (set-based, SECURITY DEFINER) returns exactly what the per-show
 -- union of get_show_judges returns, for every kind of caller.
 --   1. anon: the published show's judges only; the draft show contributes nothing
---   2. a club admin: also the draft show's judges
---   3. an unrelated signed-in user: published only
+--   2. a club admin, a club secretary and a site admin: also the draft show's judges
+--   3. an unrelated signed-in user and another club's secretary: published only
 --   4. a soft-deleted show and a soft-deleted judge contribute nothing
 --   5. the 200-id cap, NULL and duplicate ids behave as before
 --   6. grants: anon, authenticated, service_role, not PUBLIC
@@ -11,7 +11,9 @@
 BEGIN;
 
 INSERT INTO public.clubs (id, name)
-VALUES ('00000000-0000-0000-0000-000000303001', 'Shows Judges Club');
+VALUES
+  ('00000000-0000-0000-0000-000000303001', 'Shows Judges Club'),
+  ('00000000-0000-0000-0000-000000303031', 'Shows Judges Other Club');
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status, deleted_at)
 VALUES
@@ -28,12 +30,27 @@ VALUES
   ('00000000-0000-0000-0000-000000303012', 'Judge', 'Two', NULL, NULL),
   ('00000000-0000-0000-0000-000000303013', 'Judge', 'Gone', NULL, now()),
   ('00000000-0000-0000-0000-000000303014', 'Club', 'Admin', '00000000-0000-0000-0000-000000303101', NULL),
-  ('00000000-0000-0000-0000-000000303015', 'Out', 'Sider', '00000000-0000-0000-0000-000000303102', NULL);
+  ('00000000-0000-0000-0000-000000303015', 'Out', 'Sider', '00000000-0000-0000-0000-000000303102', NULL),
+  ('00000000-0000-0000-0000-000000303016', 'Club', 'Secretary', '00000000-0000-0000-0000-000000303103', NULL),
+  ('00000000-0000-0000-0000-000000303017', 'Site', 'Admin', '00000000-0000-0000-0000-000000303104', NULL),
+  ('00000000-0000-0000-0000-000000303018', 'Other', 'Secretary', '00000000-0000-0000-0000-000000303105', NULL);
 
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000000303014', r.id, '00000000-0000-0000-0000-000000303001', true,
        '00000000-0000-0000-0000-000000303101'
 FROM public.roles r WHERE r.name = 'club_admin';
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
+SELECT f.person_id, r.id, f.club_id, NULL, true, f.auth_id
+FROM (VALUES
+  ('00000000-0000-0000-0000-000000303016'::uuid, '00000000-0000-0000-0000-000000303103'::uuid,
+   '00000000-0000-0000-0000-000000303001'::uuid, 'secretary'),
+  ('00000000-0000-0000-0000-000000303017'::uuid, '00000000-0000-0000-0000-000000303104'::uuid,
+   NULL::uuid, 'site_admin'),
+  ('00000000-0000-0000-0000-000000303018'::uuid, '00000000-0000-0000-0000-000000303105'::uuid,
+   '00000000-0000-0000-0000-000000303031'::uuid, 'secretary')
+) AS f(person_id, auth_id, club_id, role_name)
+JOIN public.roles r ON r.name = f.role_name;
 
 SET LOCAL ROLE service_role;
 INSERT INTO public.judge_assignments (id, person_id, show_id, status)
@@ -104,9 +121,17 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000303101', true);
 SELECT pg_temp.assert_parity('club admin', 3);
 
--- 3. outsider: published only.
+-- 2b. club secretary and site admin: each reads the draft show's judge too.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000303103', true);
+SELECT pg_temp.assert_parity('club secretary', 3);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000303104', true);
+SELECT pg_temp.assert_parity('site admin', 3);
+
+-- 3. outsider and another club's secretary: published only.
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000303102', true);
 SELECT pg_temp.assert_parity('outsider', 2);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000303105', true);
+SELECT pg_temp.assert_parity('other club secretary', 2);
 RESET ROLE;
 
 -- 5. cap, NULL and duplicate ids.

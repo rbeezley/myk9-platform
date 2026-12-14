@@ -415,6 +415,25 @@ export async function listSandboxWebhookEndpoints(): Promise<StripeWebhookEndpoi
   );
 }
 
+/**
+ * Fails when the runner's sandbox key cannot retrieve this Checkout Session as a test-mode one: the
+ * app's `stripe-checkout` may use another Stripe account, whose events no guard here has checked.
+ * Call before paying, from the session id in the Checkout page URL.
+ */
+export async function assertCheckoutSessionInSandbox(sessionId: string): Promise<void> {
+  const key = stripeTestKey();
+  if (!key) throw new Error('STRIPE_TEST_SECRET_KEY is required to check the Checkout Session.');
+  if (!/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) {
+    throw new Error('The Checkout Session is not a test-mode session.');
+  }
+  const session = await stripeGet<{ id: string; livemode: boolean }>(
+    key,
+    `/checkout/sessions/${sessionId}`
+  );
+  expect(session.livemode, 'the Checkout Session is test mode').toBe(false);
+  expect(session.id, 'the sandbox key retrieved this Checkout Session').toBe(sessionId);
+}
+
 /** The `checkout.session.completed` Stripe recorded for this session (it can lag a few seconds). */
 async function completedEventFor(key: string, sessionId: string): Promise<StripeEvent> {
   let found: StripeEvent | undefined;

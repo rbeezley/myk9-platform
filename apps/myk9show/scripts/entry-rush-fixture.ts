@@ -85,6 +85,10 @@ function guardTarget(): { ref: string; connection: RushPsqlConnection } {
       .split(',')
       .map(value => value.trim())
       .filter(Boolean),
+    deniedRefs: (process.env.LOAD_TEST_DENIED_PROJECT_REFS ?? '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean),
   });
   return { ref, connection };
 }

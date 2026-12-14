@@ -294,6 +294,8 @@ export interface RushTargetConfig {
   readonly cloudApproved?: boolean;
   /** LOAD_TEST_APPROVED_PROJECT_REFS, comma separated (hosted runs only). */
   readonly approvedRefs?: readonly string[];
+  /** Same precedence as loadTarget.ts: a denied ref is refused even when it is also approved. */
+  readonly deniedRefs?: readonly string[];
 }
 
 /** The pooler the G9 workflow connects through (load-rehearsal.yml LOAD_TEST_DB_HOST). */
@@ -367,6 +369,9 @@ export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnec
     throw new Error(
       'LOAD_TEST_PROJECT_REF must be "local" or a 20 character Supabase project ref.'
     );
+  }
+  if (config.deniedRefs?.includes(projectRef)) {
+    throw new Error(`Project ${projectRef} is on LOAD_TEST_DENIED_PROJECT_REFS.`);
   }
   if (!config.cloudApproved) {
     throw new Error('A hosted rush run needs LOAD_TEST_CLOUD_APPROVED=true.');

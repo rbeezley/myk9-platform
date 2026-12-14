@@ -17,6 +17,7 @@ import { signIn } from '../e2e/helpers/testUsers';
 import { clickClearOfStickyChrome } from '../e2e/registration/wizardChips';
 import {
   deliverCheckoutCompleted,
+  assertCheckoutSessionInSandbox,
   payOnStripeCheckout,
   routeStripeReturnThroughAllowedOrigin,
 } from '../e2e/secretary/waitlistStripe';
@@ -301,7 +302,14 @@ export async function runRushExhibitor(
       stage = 'stripe';
       const stripeStarted = performance.now();
       // Stripe's test card on Stripe's page: a failure here is a failed payment write.
-      const returnPath = await rec.op('write', 'stripe-pay', () => payOnStripeCheckout(page));
+      const returnPath = await rec.op('write', 'stripe-pay', async () => {
+        // Before any card is typed: the session must belong to the sandbox the guards checked.
+        await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
+        const onPage = /\/(cs_test_[A-Za-z0-9]+)/.exec(new URL(page.url()).pathname)?.[1];
+        if (!onPage) throw new Error('The Stripe page is not a test-mode Checkout Session.');
+        await assertCheckoutSessionInSandbox(onPage);
+        return payOnStripeCheckout(page);
+      });
       rec.timings.push({
         kind: 'stripe',
         label: 'stripe-page',

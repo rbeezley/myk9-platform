@@ -136,6 +136,37 @@ describe('entry rush target', () => {
     ).toThrow(/loopback/);
   });
 
+  it('refuses a denied ref even when it is also approved', () => {
+    expect(() => assertRushTargetAgrees({ ...hosted, deniedRefs: [ref] })).toThrow(
+      /DENIED_PROJECT_REFS/
+    );
+    expect(assertRushTargetAgrees({ ...hosted, deniedRefs: ['zzzzzzzzzzzzzzzzzzzz'] }).hosted).toBe(
+      true
+    );
+  });
+
+  it('refuses a multi-host database URL for a local run', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: 'postgresql://postgres@127.0.0.1:5432,evil.example.com:5432/postgres',
+        supabaseUrlOverride: auth,
+      })
+    ).toThrow();
+  });
+
+  it('rejects routing overrides in the query string or fragment for a local run', () => {
+    for (const suffix of ['?host=other.example.com', '?hostaddr=10.0.0.1', '?user=x', '#x']) {
+      expect(() =>
+        assertRushTargetAgrees({
+          projectRef: 'local',
+          dbUrl: local + suffix,
+          supabaseUrlOverride: auth,
+        })
+      ).toThrow(/query parameters/);
+    }
+  });
+
   it('accepts exactly the pinned pooler for the approved ref and derives the auth URL', () => {
     for (const port of RUSH_HOSTED_DB_PORTS) {
       expect(assertRushTargetAgrees({ ...hosted, dbUrl: hostedUrl(port) })).toEqual({

@@ -22,7 +22,7 @@ import { formatTrialTypeLabel } from '@/types/template.types';
 import { countLabel } from '@/utils/pluralize';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewStepActions } from './ReviewStepActions';
-import { ReviewClassFees } from './ReviewClassFees';
+import { ReviewSetupCards } from './ReviewSetupCards';
 import { ReviewJuniorHandlerFee } from './ReviewJuniorHandlerFee';
 import { ReviewErrorCard, ReviewReadinessNotices } from './ReviewNoticeCards';
 import { entryPick, formatEntryPick } from '@/features/_shared/entryWindowPick';
@@ -475,9 +475,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             </CardContent>
           </Card>
 
-          {!existingShowId && (
-            <ReviewClassFees trials={trials} showFee={show.preEntryFee} onEdit={setCurrentStep} />
-          )}
+          {!existingShowId && <ReviewSetupCards trialView={trialView} onEdit={setCurrentStep} />}
           <ReviewStepActions
             errorCount={errors.length}
             showName={show.name}

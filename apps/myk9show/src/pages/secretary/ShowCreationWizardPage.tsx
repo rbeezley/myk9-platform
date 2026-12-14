@@ -1,5 +1,6 @@
 import {
   getAllowedWizardSteps,
+  getNextAllowedStep,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
@@ -371,8 +372,9 @@ const ShowCreationWizardPageContent: React.FC = () => {
       // Mark step complete only after validation passes
       markStepCompleted(currentStep);
 
-      if (currentStep < WIZARD_STEPS.length - 1) {
-        setCurrentStep(currentStep + 1);
+      const next = getNextAllowedStep(modeAllowedSteps, currentStep);
+      if (next !== null) {
+        setCurrentStep(next);
         setHasAttemptedNext(false); // Reset for next step
       }
     } catch (error) {

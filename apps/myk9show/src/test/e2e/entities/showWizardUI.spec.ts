@@ -36,10 +36,10 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    // The six steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
+    // The seven steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
     // step's accessible name.
     const stepList = page.getByTestId('wizard-step-list');
-    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
+    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Limits', 'Review']) {
       await expect(stepList.getByRole('button', { name: new RegExp(`^${step}\\b`) })).toHaveCount(
         1
       );
@@ -127,7 +127,7 @@ test.describe('Show Wizard UI — Add Trials mode (secretary)', () => {
     await page.goto(`/secretary/create-show/wizard?showId=${showId!}&mode=add-trials`);
 
     await expect(page.getByRole('heading', { name: 'Add Trials', level: 2 })).toBeVisible();
-    await expect(page.getByText('Step 4 of 6', { exact: true })).toBeVisible();
+    await expect(page.getByText('Step 4 of 7', { exact: true })).toBeVisible();
     // "Add First Trial" / "Add Another Trial" starts a new trial entry. Until
     // the show's trials are synced it is a disabled "Add Trial" (MYK9-758).
     await expect(

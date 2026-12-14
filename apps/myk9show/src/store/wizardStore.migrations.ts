@@ -4,7 +4,7 @@ import { storeClockTime } from '@myk9/core';
 const LEGACY_GENERATED_NAME =
   /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Trial [1-9]\d*$/;
 
-export const WIZARD_STORE_VERSION = 6;
+export const WIZARD_STORE_VERSION = 7;
 
 /** Legacy inputs were formatted as local wall-clock ISO, never as UTC instants. */
 function recoverSchedule(trial: Record<string, unknown>): Record<string, unknown> {
@@ -56,7 +56,29 @@ export function migrateWizardState(persistedState: unknown, version: number): un
     version < 2 ? migrateTrialNamesAndSchedule(state, version) : state
   );
   const windowed = version < 5 ? withPickedEntryWindow(migrated) : migrated;
-  return version < 6 ? withSixSteps(windowed) : windowed;
+  const sixStep = version < 6 ? withSixSteps(windowed) : windowed;
+  return version < 7 ? withLimitsStep(sixStep) : sixStep;
+}
+
+/**
+ * v7 (MYK9-3043): the Limits step sits between Classes and Review, so Review moves from step 5
+ * to step 6. A draft that was on or past Review reopens on Review; earlier steps keep their index.
+ */
+function withLimitsStep(state: Record<string, unknown>): Record<string, unknown> {
+  const shift = (step: unknown) => (typeof step === 'number' && step >= 5 ? step + 1 : step);
+  const currentStep = typeof state.currentStep === 'number' ? shift(state.currentStep) : undefined;
+  const completedSteps = Array.isArray(state.completedSteps)
+    ? state.completedSteps.map(shift)
+    : undefined;
+  const sameCompleted =
+    completedSteps === undefined ||
+    completedSteps.every((step, i) => step === (state.completedSteps as unknown[])[i]);
+  if (currentStep === state.currentStep && sameCompleted) return state;
+  return {
+    ...state,
+    ...(currentStep !== undefined ? { currentStep } : {}),
+    ...(completedSteps !== undefined ? { completedSteps } : {}),
+  };
 }
 
 /** Old step index to new: Show Details became Basics, Entries and Officials (MYK9-3047). */

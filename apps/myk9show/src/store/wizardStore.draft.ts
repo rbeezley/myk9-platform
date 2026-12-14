@@ -10,6 +10,7 @@ export type PersistedWizardDraft = Pick<
   | 'show'
   | 'trials'
   | 'judgeAssignments'
+  | 'judgeDayLimits'
   | 'judgeDetails'
   | 'editBaselineJudgeIds'
   | 'editBaselineEntryWindow'
@@ -24,6 +25,7 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     show: state.show,
     trials: state.trials,
     judgeAssignments: state.judgeAssignments,
+    judgeDayLimits: state.judgeDayLimits,
     judgeDetails: state.judgeDetails,
     // Kept with the draft it describes: a draft restored without it could only
     // add judges, never remove them.
@@ -73,4 +75,17 @@ export function ensureShowDefaults<T extends { show: WizardState['show'] }>(stat
       style,
     },
   };
+}
+
+/** The state patch that sets or (undefined) clears one judge-day limit (MYK9-3043). */
+export function judgeDayLimitPatch(
+  limits: Record<string, number> | undefined,
+  judgeId: string,
+  date: string,
+  limit: number | undefined
+): Pick<WizardState, 'judgeDayLimits' | 'isDirty'> {
+  const next = { ...limits };
+  if (limit === undefined) delete next[`${judgeId}|${date}`];
+  else next[`${judgeId}|${date}`] = limit;
+  return { judgeDayLimits: next, isDirty: true };
 }

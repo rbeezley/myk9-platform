@@ -683,15 +683,16 @@ export class ShowCreationWizardPage {
   }
 
   // ========== Assertions ==========
-  async expectToBeOnStep(stepNumber: 1 | 2 | 3 | 4 | 5 | 6) {
-    // Six steps since MYK9-3047; each names its own heading.
+  async expectToBeOnStep(stepNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7) {
+    // Seven steps since MYK9-3043; each names its own heading.
     const stepIndicators = {
       1: 'Basics',
       2: 'Entry dates and fees',
       3: 'Show officials',
       4: 'Trial',
       5: 'Class',
-      6: 'Review',
+      6: 'Limits',
+      7: 'Review',
     };
 
     // Look for step-specific content

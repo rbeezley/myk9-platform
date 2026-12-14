@@ -70,7 +70,7 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 
-The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar). It has six steps: **Basics**, **Entries**, **Officials**, **Trials**, **Classes** and **Review**. **Next** moves on only when the step you are on is complete.
+The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar). It has seven steps: **Basics**, **Entries**, **Officials**, **Trials**, **Classes**, **Limits** and **Review**. **Next** moves on only when the step you are on is complete.
 
 ![Add Show wizard on its first step, showing the steps and the starred required fields](../screenshots/S-02.png)
 
@@ -80,7 +80,8 @@ The wizard creates all three in one pass. From **Home**, choose **Actions → Ad
 4. **⚠️ Also on Officials: add every judge** in the _Show Judges_ field. It looks optional. It is not — see the warning below.
 5. **Trials.** One row per trial: date, time, and (for AKC) the event number. Trial 1 is already there for each day of the show.
 6. **Classes.** Pick a template, then tick the classes each trial offers. Assign a judge per class. If only one of your judges is qualified for this show's classes, that judge is filled in on any class that has no judge yet.
-7. **Review.** Check the summary, then **Add Show**. The summary shows a **Before you can publish** list when something would stop the show from publishing. The show stays private until you publish it (card 2). When it is saved, the **Show Created!** screen shows the same list above its **Review & Publish Show** button.
+7. **Limits (optional).** Set a daily entry limit for each judge and an entry limit for each class in each trial, where a class is an element, level and section such as Container Novice A. Leave a box empty for no limit. A full class closes only that class; a full judge day closes the rest of that judge's classes. **Next** works with every box empty, and you can set or change limits later in Show Desk and Edit class.
+8. **Review.** Check the summary, then **Add Show**. The summary shows a **Before you can publish** list when something would stop the show from publishing. The show stays private until you publish it (card 2). When it is saved, the **Show Created!** screen shows the same list above its **Review & Publish Show** button.
 
 > **Host club not listed?** Under **Host Club**, choose **Your club isn't listed? Add your club**. It opens the same form as the home page and brings you back to your draft with the new club chosen.
 

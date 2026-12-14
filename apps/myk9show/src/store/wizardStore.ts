@@ -43,11 +43,7 @@ export interface WizardState {
   editBaselineJudgeIds: string[] | null;
   /** Edit mode only: the entry window the draft was built from; the save writes what differs. */
   editBaselineEntryWindow: EntryWindowFields | null;
-  /**
-   * Transient (never persisted): how many trial dates the last realignment
-   * moved, shown once on the trial step and cleared when the user leaves it or
-   * edits a trial (MYK9-884).
-   */
+  /** Transient: trial dates the last realignment moved, shown once on Trials (MYK9-884). */
   trialsMovedCount: number;
   /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
   seededTrialIds?: string[] | null | undefined;
@@ -119,6 +115,9 @@ export interface WizardState {
       judgeId?: string | undefined;
     }>;
   }>;
+
+  /** Daily entry limit per judge and day, keyed `judgeId|yyyy-MM-dd` (MYK9-3043); optional for old drafts. */
+  judgeDayLimits?: Record<string, number> | undefined;
 
   // Judge assignments (from show pool)
   judgeAssignments: Record<string, string>; // classId -> judgeId
@@ -233,6 +232,7 @@ const initialState: WizardState = {
   },
   trials: [],
   judgeAssignments: {},
+  judgeDayLimits: {},
   judgeDetails: {},
 };
 

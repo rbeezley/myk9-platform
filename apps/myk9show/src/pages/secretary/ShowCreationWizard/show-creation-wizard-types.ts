@@ -63,6 +63,7 @@ export const WIZARD_STEPS: WizardStep[] = [
   { id: WIZARD_STEP.OFFICIALS, label: 'Officials' },
   { id: WIZARD_STEP.TRIALS, label: 'Trials' },
   { id: WIZARD_STEP.CLASSES, label: 'Classes' },
+  { id: WIZARD_STEP.LIMITS, label: 'Limits' },
   { id: WIZARD_STEP.REVIEW, label: 'Review' },
 ];
 
@@ -77,9 +78,18 @@ export const WIZARD_STEPS: WizardStep[] = [
  */
 const ADD_CLASSES_STEPS: readonly number[] = [WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW];
 
+/**
+ * `add-trials` visits every step but Limits (MYK9-3043): judge-day limits are written for a new
+ * show only, so an existing show's limits are never overwritten from here.
+ */
+const ADD_TRIALS_STEPS: readonly number[] = WIZARD_STEPS.map(step => step.id).filter(
+  id => id !== WIZARD_STEP.LIMITS
+);
+
 export function getAllowedWizardSteps(editMode: EditMode | undefined): readonly number[] | null {
   // A stable reference: callers compare it to the store's copy to decide whether to re-assert.
-  return editMode?.mode === 'add-classes' ? ADD_CLASSES_STEPS : null;
+  if (editMode?.mode === 'add-classes') return ADD_CLASSES_STEPS;
+  return editMode?.mode === 'add-trials' ? ADD_TRIALS_STEPS : null;
 }
 
 export function isWizardStepAllowed(
@@ -87,6 +97,14 @@ export function isWizardStepAllowed(
   step: number
 ): boolean {
   return allowed == null || allowed.includes(step);
+}
+
+/** The step Next goes to from `step`, or null when there is none inside the allowed set. */
+export function getNextAllowedStep(allowed: readonly number[] | null, step: number): number | null {
+  for (let candidate = step + 1; candidate < WIZARD_STEPS.length; candidate += 1) {
+    if (isWizardStepAllowed(allowed, candidate)) return candidate;
+  }
+  return null;
 }
 
 /** The step Back goes to from `step`, or null when there is none inside the allowed set. */

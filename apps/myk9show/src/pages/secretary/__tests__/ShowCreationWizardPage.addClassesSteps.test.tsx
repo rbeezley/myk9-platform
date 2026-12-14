@@ -162,7 +162,7 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
     search = 'showId=show-1&mode=add-trials';
     render(<ShowCreationWizardPage />);
     await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
-    expect(useWizardStore.getState().allowedSteps).toBeNull();
+    expect(useWizardStore.getState().allowedSteps).not.toContain(WIZARD_STEP.LIMITS);
     useWizardStore.setState({ currentStep: WIZARD_STEP.CLASSES, completedSteps: [0, 1, 2, 3] });
     useWizardStore.getState().setCurrentStep(WIZARD_STEP.TRIALS);
     expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);

@@ -180,7 +180,8 @@ describe('wizard store migration to six steps (MYK9-3047)', () => {
     expect(migrateSteps(0, []).currentStep).toBe(0);
     expect(migrateSteps(1, [0]).currentStep).toBe(3);
     expect(migrateSteps(2, [0, 1]).currentStep).toBe(4);
-    expect(migrateSteps(3, [0, 1, 2]).currentStep).toBe(5);
+    // Review moved again when the Limits step arrived (MYK9-3043): 3 -> 5 -> 6.
+    expect(migrateSteps(3, [0, 1, 2]).currentStep).toBe(6);
   });
 
   it('marks Basics, Entries and Officials finished when Show Details was', () => {
@@ -197,5 +198,24 @@ describe('wizard store migration to six steps (MYK9-3047)', () => {
       currentStep: 2,
       completedSteps: [0, 1],
     });
+  });
+});
+
+describe('wizard store migration to the Limits step (MYK9-3043)', () => {
+  const migrate = (currentStep: number, completedSteps: number[]) =>
+    migrateWizardState({ currentStep, completedSteps }, 6) as {
+      currentStep: number;
+      completedSteps: number[];
+    };
+
+  it('moves Review from step 5 to 6 and leaves earlier steps alone', () => {
+    expect(migrate(4, [0, 1, 2, 3]).currentStep).toBe(4);
+    expect(migrate(5, [0, 1, 2, 3, 4]).currentStep).toBe(6);
+    expect(migrate(5, [0, 1, 2, 3, 4, 5]).completedSteps).toEqual([0, 1, 2, 3, 4, 6]);
+  });
+
+  it('returns a draft with nothing to move as the same object', () => {
+    const state = { currentStep: 2, completedSteps: [0, 1] };
+    expect(migrateWizardState(state, 6)).toBe(state);
   });
 });

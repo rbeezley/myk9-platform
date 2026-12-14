@@ -3,14 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { TrialTabsList } from './TrialTabsList';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { AlertTriangle, FileText, Layers, ArrowLeft } from 'lucide-react';
+import { AlertTriangle, Layers, ArrowLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { SimpleClassSelector } from '@/components/templates/secretary/SimpleClassSelector';
 import { useWizardStore } from '@/store/wizardStore';
@@ -28,6 +21,10 @@ import {
   noJudgesNoticeFor,
 } from './ClassSelectionStep.helpers';
 import { useQualifiedWizardJudges } from './useQualifiedWizardJudges';
+import { TemplatePickerCard } from './TemplatePickerCard';
+import { ClassFeeGrid } from './ClassFeeGrid';
+import { CopyFromTrialControl } from './CopyFromTrialControl';
+import { feeMapOf, withKnownFees } from './wizardClassFees';
 
 interface ExistingClassInfo {
   trialId: string;
@@ -87,6 +84,9 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     }))
   );
 
+  // MYK9-3044: fees and trial copy are set up for new classes; Add classes on an existing show
+  // keeps Edit class for fees, since its existing classes are not rewritten here.
+  const feeSetupEnabled = !addJudgeToShowId;
   const { templates } = useTemplates();
   const effectiveTrialNames = useMemo(
     () => trials.map(trial => trialView.effectiveNamesByTrialId.get(trial.id) ?? ''),
@@ -362,7 +362,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               };
             });
 
-      updateTrial(currentTrial.id, { classes: classItems });
+      updateTrial(currentTrial.id, { classes: withKnownFees(classItems, feeMapOf(trials)) });
     }
   };
 
@@ -390,7 +390,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               buildWizardClassItem(cls, templateId, mergedAssignments[cls.className])
             );
 
-      updateTrial(currentTrial.id, { classes: classItems });
+      updateTrial(currentTrial.id, { classes: withKnownFees(classItems, feeMapOf(trials)) });
     }
   };
 
@@ -414,6 +414,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               </AlertDescription>
             </Alert>
           )}
+
+          {feeSetupEnabled && <ClassFeeGrid />}
 
           {trials.length === 0 ? (
             <div className="relative rounded-2xl border-2 border-dashed border-warning/30 bg-warning/5 p-12 text-center overflow-hidden">
@@ -441,84 +443,26 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               {/* Trial Content */}
               {trials.map((trial, index) => (
                 <TabsContent key={trial.id} value={trial.id} className="space-y-6">
-                  {/* Template Selection */}
                   {activeTemplates.length > 1 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <FileText className="h-5 w-5" />
-                          Select Template for {effectiveTrialNames[index]}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="space-y-4">
-                          <div>
-                            <label className="block text-sm font-medium mb-2">
-                              Available Templates
-                            </label>
-                            <Select
-                              value={currentTrialState.selectedTemplate?.id || ''}
-                              onValueChange={handleTemplateSelected}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select a template">
-                                  {currentTrialState.selectedTemplate?.id
-                                    ? currentTrialState.selectedTemplate.templateName ||
-                                      'Unnamed Template'
-                                    : undefined}
-                                </SelectValue>
-                              </SelectTrigger>
-                              <SelectContent>
-                                {activeTemplates.map(template => {
-                                  const orgValue =
-                                    typeof template.organization === 'object'
-                                      ? String(Object.values(template.organization)[0] || 'Unknown')
-                                      : String(template.organization || 'Unknown');
-                                  const showTypeValue =
-                                    typeof template.trialType === 'object'
-                                      ? String(Object.values(template.trialType)[0] || 'Unknown')
-                                      : String(template.trialType || 'Unknown');
-                                  const templateName = template.templateName || 'Unnamed Template';
+                    <TemplatePickerCard
+                      trialName={effectiveTrialNames[index] ?? ''}
+                      templates={activeTemplates}
+                      selectedTemplate={currentTrialState.selectedTemplate}
+                      onTemplateSelected={handleTemplateSelected}
+                    />
+                  )}
 
-                                  return (
-                                    <SelectItem key={template.id} value={template.id}>
-                                      {templateName} ({orgValue} - {showTypeValue})
-                                    </SelectItem>
-                                  );
-                                })}
-                              </SelectContent>
-                            </Select>
-                          </div>
-
-                          {currentTrialState.selectedTemplate && (
-                            <div className="myk9-template-card">
-                              <div className="myk9-template-header">
-                                <div className="myk9-template-title-section">
-                                  <FileText className="myk9-template-icon" />
-                                  <h3 className="myk9-template-title">
-                                    {currentTrialState.selectedTemplate.templateName ||
-                                      'Unnamed Template'}
-                                  </h3>
-                                </div>
-                              </div>
-
-                              <div className="myk9-template-content">
-                                <div className="myk9-template-details">
-                                  <div className="myk9-template-detail-item">
-                                    <span className="myk9-template-label">Classes Available:</span>
-                                    <span className="myk9-template-value">
-                                      {currentTrialState.selectedTemplate.classDefinitions
-                                        ?.length || 0}{' '}
-                                      classes
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
+                  {feeSetupEnabled && trials.length > 1 && (
+                    <CopyFromTrialControl
+                      targetTrialId={trial.id}
+                      trialNames={effectiveTrialNames}
+                      onCopied={sourceTrialId =>
+                        updateTrialState(trial.id, {
+                          selectedTemplate: trialStates[sourceTrialId]?.selectedTemplate ?? null,
+                          selectedClasses: trialStates[sourceTrialId]?.selectedClasses ?? [],
+                        })
+                      }
+                    />
                   )}
 
                   {/* Class Selection */}

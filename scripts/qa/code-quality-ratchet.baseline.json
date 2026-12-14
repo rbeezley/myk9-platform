@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T04:43:47.986Z",
+  "updatedAt": "2026-12-14T17:08:44.628Z",
   "metrics": {
-    "oversizedSourceFiles": 101,
+    "oversizedSourceFiles": 100,
     "anyCasts": 3,
     "todoMarkers": 13,
     "directSupabaseCoreBypasses": 3

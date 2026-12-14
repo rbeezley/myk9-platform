@@ -2,6 +2,7 @@
  * Data transformation utilities for the Show Creation Wizard
  */
 
+import { ownClassFee } from '@/components/shows/wizard/steps/wizardClassFees';
 import type { Show } from '@/types/show-types';
 import { toLocalDateOnly } from '@/utils/date-format';
 import {
@@ -187,8 +188,10 @@ export function createClassDataFromWizard(
           timeLimit3: '',
           photoUrl: '',
           className: className,
-          // MYK9-1931: a new class has no fee of its own, so it charges the show's fee and
-          // follows it when the show's fee changes. A copy here would win over the show's fee.
+          // MYK9-1931: a class with no fee of its own charges the show's fee and follows it
+          // when the show's fee changes; the show's fee is never copied here. MYK9-3044: a fee
+          // set in the setup fee grid is the class's own fee (`classes.entry_fee`).
+          entryFee: ownClassFee(cls.customizations),
           maxEntries: undefined,
           templateId: cls.templateId,
         };

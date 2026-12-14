@@ -405,6 +405,16 @@ export async function assertSandboxHasNoSharedWebhookEndpoints(): Promise<void> 
   );
 }
 
+/** The sandbox's webhook endpoints, for guards that need more than "no shared project" (entry rush, hosted). */
+export async function listSandboxWebhookEndpoints(): Promise<StripeWebhookEndpointPage> {
+  const key = stripeTestKey();
+  if (!key) throw new Error('STRIPE_TEST_SECRET_KEY is required to check the sandbox endpoints.');
+  return stripeGet<StripeWebhookEndpointPage>(
+    key,
+    `/webhook_endpoints?limit=${WEBHOOK_ENDPOINT_PAGE_LIMIT}`
+  );
+}
+
 /** The `checkout.session.completed` Stripe recorded for this session (it can lag a few seconds). */
 async function completedEventFor(key: string, sessionId: string): Promise<StripeEvent> {
   let found: StripeEvent | undefined;

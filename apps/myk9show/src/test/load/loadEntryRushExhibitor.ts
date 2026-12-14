@@ -21,6 +21,7 @@ import {
   routeStripeReturnThroughAllowedOrigin,
 } from '../e2e/secretary/waitlistStripe';
 import { RUSH_SHOW_ID, RUSH_SHOW_NAME } from './loadEntryRush';
+import type { RushWebhookDelivery } from './loadEntryRushHosted';
 import type { RushLedgerEntry } from './loadEntryRushReconcile';
 import type {
   RushOperation,
@@ -33,6 +34,8 @@ import type {
 export interface RushDriverOptions {
   readonly baseURL: string;
   readonly password: string;
+  /** `stripe`: Stripe delivers the webhook to the registered endpoint; the runner delivers nothing. */
+  readonly delivery: RushWebhookDelivery;
 }
 
 export interface RushSessionResult {
@@ -314,7 +317,7 @@ export async function runRushExhibitor(
       stage = 'confirmation';
       const confirmStarted = performance.now();
       await rec.op('write', 'payment', async () => {
-        await deliverCheckoutCompleted(sessionId);
+        if (options.delivery === 'runner') await deliverCheckoutCompleted(sessionId);
         await page.goto(returnPath);
         await page.getByText(CONFIRMED_TITLE).first().waitFor({ timeout: CONFIRM_TIMEOUT_MS });
       });

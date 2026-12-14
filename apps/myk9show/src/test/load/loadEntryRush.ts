@@ -290,7 +290,16 @@ export interface RushTargetConfig {
   readonly dbUrl: string;
   /** LOAD_TEST_SUPABASE_URL, allowed only for an isolated local stack. */
   readonly supabaseUrlOverride: string | undefined;
+  /** LOAD_TEST_CLOUD_APPROVED === 'true' (hosted runs only). */
+  readonly cloudApproved?: boolean;
+  /** LOAD_TEST_APPROVED_PROJECT_REFS, comma separated (hosted runs only). */
+  readonly approvedRefs?: readonly string[];
 }
+
+/** The pooler the G9 workflow connects through (load-rehearsal.yml LOAD_TEST_DB_HOST). */
+export const RUSH_HOSTED_DB_HOST = 'aws-1-us-east-2.pooler.supabase.com';
+export const RUSH_HOSTED_DB_PORTS: readonly string[] = ['5432', '6543'];
+const HOSTED_REF = /^[a-z0-9]{20}$/;
 
 const isLoopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
 
@@ -308,25 +317,26 @@ export interface RushPsqlConnection {
   readonly port: string;
   readonly user: string;
   readonly database: string;
+  /** Auth/API origin the admin client uses: derived from the ref for hosted runs. */
+  readonly supabaseUrl: string;
+  readonly hosted: boolean;
 }
 
 /**
- * PR 1 runs against an isolated local stack only. Hosted access (connection string
- * handling, TLS, approval) arrives with the workflow in PR 3, where the database URL
- * is already managed, rather than being re-derived here (MYK9-3024, owner decision
- * after three review rounds on a hosted-URL guard).
+ * Validates the database and auth destinations against the approved target and returns the
+ * ONLY connection parts the script may use. psql is driven by explicit PGHOST/PGPORT/PGUSER/
+ * PGDATABASE (and TLS settings for hosted runs) and never receives the URL, so a query-string
+ * override cannot reroute it.
  *
- * Returns the ONLY connection parts the script may use. psql is driven by explicit
- * PGHOST/PGPORT/PGUSER/PGDATABASE and never receives the URL, so a query-string
- * override cannot reroute it, and every part must be loopback.
+ *  - `local`: every part loopback, auth override required and loopback.
+ *  - hosted ref: cloud approval and the ref on the allowlist; no auth override (the auth URL is
+ *    derived from the ref); the database URL must equal EXACTLY
+ *    `postgresql://postgres.<ref>@<RUSH_HOSTED_DB_HOST>:<5432|6543>/postgres` (no password in the
+ *    URL, no query, no fragment, one host), so a host list or any other pooler is refused by
+ *    equality rather than by pattern. TLS is verify-full against the pinned CA.
  */
 export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnection {
   const { projectRef, dbUrl, supabaseUrlOverride } = config;
-  if (projectRef !== 'local') {
-    throw new Error(
-      'The entry-rush fixture runs against an isolated local stack only (LOAD_TEST_PROJECT_REF=local); hosted runs arrive with the load workflow.'
-    );
-  }
   const db = parseUrl(dbUrl, 'SUPABASE_DB_URL');
   if (db.protocol !== 'postgresql:' && db.protocol !== 'postgres:') {
     throw new Error('SUPABASE_DB_URL must be a postgresql:// URL.');
@@ -334,34 +344,74 @@ export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnec
   if (db.search !== '' || db.hash !== '') {
     throw new Error('SUPABASE_DB_URL may not carry query parameters or a fragment.');
   }
-  if (!isLoopback(db.hostname.toLowerCase())) {
-    throw new Error('SUPABASE_DB_URL must be on a loopback address for the entry-rush fixture.');
+  if (projectRef === 'local') {
+    if (!isLoopback(db.hostname.toLowerCase())) {
+      throw new Error('SUPABASE_DB_URL must be on a loopback address for a local rush run.');
+    }
+    if (
+      !supabaseUrlOverride ||
+      !isLoopback(parseUrl(supabaseUrlOverride, 'LOAD_TEST_SUPABASE_URL').hostname.toLowerCase())
+    ) {
+      throw new Error('LOAD_TEST_SUPABASE_URL must be set to a loopback address.');
+    }
+    return {
+      host: db.hostname.toLowerCase(),
+      port: db.port || '5432',
+      user: decodeURIComponent(db.username),
+      database: decodeURIComponent(db.pathname.replace(/^\//, '')) || 'postgres',
+      supabaseUrl: new URL(supabaseUrlOverride).origin,
+      hosted: false,
+    };
   }
+  if (!HOSTED_REF.test(projectRef)) {
+    throw new Error(
+      'LOAD_TEST_PROJECT_REF must be "local" or a 20 character Supabase project ref.'
+    );
+  }
+  if (!config.cloudApproved) {
+    throw new Error('A hosted rush run needs LOAD_TEST_CLOUD_APPROVED=true.');
+  }
+  if (!config.approvedRefs?.includes(projectRef)) {
+    throw new Error(`Project ${projectRef} is not in LOAD_TEST_APPROVED_PROJECT_REFS.`);
+  }
+  if (supabaseUrlOverride) {
+    throw new Error('LOAD_TEST_SUPABASE_URL is only allowed for a local rush run.');
+  }
+  const port = db.port || '5432';
+  const expected = `postgresql://postgres.${projectRef}@${RUSH_HOSTED_DB_HOST}:${port}/postgres`;
   if (
-    !supabaseUrlOverride ||
-    !isLoopback(parseUrl(supabaseUrlOverride, 'LOAD_TEST_SUPABASE_URL').hostname.toLowerCase())
+    !RUSH_HOSTED_DB_PORTS.includes(port) ||
+    dbUrl.replace(/^postgres:/, 'postgresql:') !== expected
   ) {
-    throw new Error('LOAD_TEST_SUPABASE_URL must be set to a loopback address.');
+    throw new Error(
+      `SUPABASE_DB_URL must be exactly postgresql://postgres.${projectRef}@${RUSH_HOSTED_DB_HOST}:<${RUSH_HOSTED_DB_PORTS.join('|')}>/postgres.`
+    );
   }
   return {
-    host: db.hostname.toLowerCase(),
-    port: db.port || '5432',
-    user: decodeURIComponent(db.username),
-    database: decodeURIComponent(db.pathname.replace(/^\//, '')) || 'postgres',
+    host: RUSH_HOSTED_DB_HOST,
+    port,
+    user: `postgres.${projectRef}`,
+    database: 'postgres',
+    supabaseUrl: `https://${projectRef}.supabase.co`,
+    hosted: true,
   };
 }
 
-/** psql environment: explicit parts only, with every inherited routing variable removed. */
+/**
+ * psql environment: explicit parts only, with every inherited PG routing or TLS variable removed.
+ * Hosted connections always verify the server certificate against the pinned CA (`caFile`).
+ */
 export function rushPsqlEnv(
   connection: RushPsqlConnection,
   password: string,
-  inherited: NodeJS.ProcessEnv
+  inherited: NodeJS.ProcessEnv,
+  caFile?: string
 ): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(inherited)) {
-    if (!key.startsWith('PG')) clean[key] = value;
+    if (!key.toUpperCase().startsWith('PG')) clean[key] = value;
   }
-  return {
+  const env: NodeJS.ProcessEnv = {
     ...clean,
     PGHOST: connection.host,
     PGPORT: connection.port,
@@ -369,4 +419,10 @@ export function rushPsqlEnv(
     PGDATABASE: connection.database,
     PGPASSWORD: password,
   };
+  if (connection.hosted) {
+    if (!caFile) throw new Error('A hosted rush connection needs the pinned CA file.');
+    env.PGSSLMODE = 'verify-full';
+    env.PGSSLROOTCERT = caFile;
+  }
+  return env;
 }

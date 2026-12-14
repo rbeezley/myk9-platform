@@ -83,6 +83,9 @@ export function appendGatingFailures(
 ): void {
   if (messages.length === 0) return;
   evaluation.failures.push(...messages);
+  // Everything appended after evaluation (shard diagnostics, window divergence, restart check)
+  // describes the evidence, not performance.
+  evaluation.integrityFailures = [...(evaluation.integrityFailures ?? []), ...messages];
   evaluation.passed = false;
   evaluation.verdict = verdictOf(evaluation);
 }

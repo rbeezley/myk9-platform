@@ -110,6 +110,7 @@ const evaluation: LoadEvaluation = {
   informational: false,
   gate: 'G9',
   failures: [],
+  integrityFailures: [],
   derived: {
     serializationFailureRate: 2 / 440,
     generatorAttributionValid: true,

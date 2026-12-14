@@ -42,9 +42,69 @@ describe('manual distributed load workflow', () => {
     expect(options).toEqual([...G9_SESSION_SIZES]);
     // Shard step and aggregate step each read the same input; a job that missed
     // it would build a different scenario than its siblings.
-    expect(workflow.match(/LOAD_TEST_SESSIONS: \$\{\{ inputs\.sessions \}\}/g)).toHaveLength(2);
+    // Shard step, aggregate step, and the series' step-verdict script (MYK9-3026).
+    expect(workflow.match(/LOAD_TEST_SESSIONS: \$\{\{ inputs\.sessions \}\}/g)).toHaveLength(3);
     const defaultSessions = scenarioSessionCount(G9_NORMAL_SCENARIO);
     expect(options).toContain(defaultSessions);
+  });
+
+  describe('step series (MYK9-3026)', () => {
+    const ladder = workflow.slice(workflow.indexOf('\n  ladder:\n'));
+
+    it('takes the remaining sizes and the commit pin, both defaulting to a plain single run', () => {
+      expect(workflow).toMatch(/ladder_next:\n[\s\S]*?default: ''\n\s+type: string/);
+      expect(workflow).toMatch(/ladder_sha:\n[\s\S]*?default: ''\n\s+type: string/);
+    });
+
+    it('has no approval bypass in code', () => {
+      expect(workflow).not.toContain('triggering_actor');
+      expect(workflow).not.toContain('ladder_chained');
+      expect(workflow).not.toContain('ladder_series');
+      expect(workflow).not.toMatch(/environment:\s*\$\{\{/);
+    });
+
+    it('judges after the restore, with its own criteria, and never trusts the G9 verdict', () => {
+      expect(ladder).toContain('needs: [prepare, aggregate, cleanup]');
+      expect(ladder).toContain('scripts/load-step-verdict.ts');
+      expect(ladder).toContain("needs.cleanup.result == 'success'");
+      expect(ladder).toContain("steps.verdict.outputs.passed == 'true'");
+    });
+
+    it('starts the next step with the workflow token, chained, never interpolating inputs into the shell', () => {
+      expect(ladder).toContain('actions: write');
+      expect(ladder).toContain('gh workflow run load-rehearsal.yml');
+      expect(ladder).toContain('-f ladder_sha="$SERIES_SHA"');
+      expect(ladder).toContain('-f ladder_next="$rest"');
+      const scripts = [...ladder.matchAll(/run: \|\n([\s\S]*?)(?=\n\s{6}- |\n\s{4}\S|$)/g)].map(
+        match => match[1]
+      );
+      expect(scripts).toHaveLength(2);
+      for (const script of scripts) expect(script).not.toContain('${{');
+    });
+
+    it('pins every later step to the commit the series started on, before anything touches the database', () => {
+      const pin = workflow.indexOf('Pin a series step to the commit it started on');
+      expect(pin).toBeGreaterThan(-1);
+      expect(pin).toBeLessThan(workflow.indexOf('- name: Confirm the approved target'));
+      const block = workflow.slice(pin, workflow.indexOf('- name: Confirm the approved target'));
+      expect(block).toContain("if: ${{ inputs.ladder_sha != '' }}");
+      expect(block).toContain('"$SERIES_SHA" != "$THIS_SHA"');
+      expect(block).toContain('exit 1');
+    });
+
+    it("passes the first step's commit on, and only to a known step size", () => {
+      expect(ladder).toContain('SERIES_SHA: ${{ inputs.ladder_sha || github.sha }}');
+      expect(ladder).toContain('^(100|150|200|250|300)$');
+    });
+
+    it('never dispatches from a re-run attempt', () => {
+      expect(ladder).toContain('github.run_attempt == 1');
+    });
+
+    it('keeps the ladder the only job that can write actions', () => {
+      const before = workflow.slice(0, workflow.indexOf('\n  ladder:\n'));
+      expect(before).not.toContain('actions: write');
+    });
   });
 
   it('records the Postgres start time before load and checks it before evidence is written', () => {
@@ -113,6 +173,12 @@ describe('manual distributed load workflow', () => {
     const prepareCheck = workflow.indexOf('517|504|0');
     expect(applied).toBeGreaterThan(lean);
     expect(prepareCheck).toBeGreaterThan(applied);
+    // MYK9-3026: the demo show is re-dated by its own file, once, after the fixture and before the
+    // postcondition; the restore (lean reseed) puts the canonical dates back.
+    expect(workflow.match(/-f supabase\/seed-load-demo-show-day\.sql/g)).toHaveLength(1);
+    const dated = workflow.indexOf('-f supabase/seed-load-demo-show-day.sql');
+    expect(dated).toBeGreaterThan(applied);
+    expect(prepareCheck).toBeGreaterThan(dated);
     const restore = workflow.slice(workflow.indexOf('Restore canonical seed'));
     expect(restore).not.toContain('seed-load-fixture.sql');
     expect(restore).toContain('"13|0|0"');
@@ -224,7 +290,10 @@ describe('manual distributed load workflow', () => {
   });
 
   it('approval-gates the preparation job once and offers a realistic preparation window', () => {
-    expect(workflow.match(/environment: load-rehearsal/g)).toHaveLength(1);
+    // One `environment:` key in the whole workflow, on the preparation job. A step series
+    // (MYK9-3026) never bypasses it in code; the owner switches the reviewer rule off by hand.
+    expect(workflow.match(/^ +environment:/gm)).toHaveLength(1);
+    expect(workflow).toContain('environment: load-rehearsal');
     expect(workflow).toContain("default: '25'");
     expect(workflow).toContain("- '25'");
     expect(workflow).toContain("- '35'");
@@ -331,5 +400,16 @@ describe('routine load harness validation', () => {
     expect(workflow).toContain('pnpm --filter @myk9/show test:load:unit');
     expect(workflow).toContain('pnpm --filter @myk9/show test:load:list');
     expect(workflow).toContain('LOAD_TEST_MODE: discovery');
+  });
+
+  it('validates the whole step list as strictly ascending before the database is touched', () => {
+    const workflow = readFileSync(
+      resolve(process.cwd(), '../../.github/workflows/load-rehearsal.yml'),
+      'utf8'
+    );
+    const check = workflow.indexOf('name: Check the step list is ascending');
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(workflow.indexOf('name: Confirm the approved target'));
+    expect(workflow).toContain('Steps must rise');
   });
 });

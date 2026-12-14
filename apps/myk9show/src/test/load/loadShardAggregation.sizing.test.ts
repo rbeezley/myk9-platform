@@ -49,6 +49,7 @@ function shard(index: number, overrides: Partial<LoadShardArtifact> = {}): LoadS
     expectedPersistedScores: 0,
     persistedScores: 0,
     // Shards 0 and 1 saw PGRST003; shard 1 also saw a statement timeout.
+    apiErrorCounts: [],
     ...(index === 0 ? { apiErrorCounts: [{ status: 503, code: 'PGRST003', count: 4 }] } : {}),
     ...(index === 1
       ? {
@@ -80,6 +81,13 @@ const allShards = (overrides: Partial<LoadShardArtifact> = {}) =>
   Array.from({ length: DISTRIBUTED_G9_SHARD_COUNT }, (_, index) => shard(index, overrides));
 
 describe('aggregation at a reduced session size', () => {
+  it('leaves the error tally absent when any shard sent none, never an empty one', () => {
+    const shards = allShards();
+    delete (shards[2].observation as { apiErrorCounts?: unknown }).apiErrorCounts;
+    const { observation } = aggregateLoadShardArtifacts(shards, scenario, undefined);
+    expect(observation.apiErrorCounts).toBeUndefined();
+  });
+
   it('covers every sequence exactly once and sums per-code API errors across shards', () => {
     const { observation } = aggregateLoadShardArtifacts(allShards(), scenario, undefined);
     expect(observation.concurrentSessions).toBe(SIZE);

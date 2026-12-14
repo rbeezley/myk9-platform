@@ -22,6 +22,7 @@ function evidence(overrides: Partial<LoadRunEvidence['evaluation']>): LoadRunEvi
       passed: true,
       informational: true,
       failures: [],
+      integrityFailures: [],
       noVerdictReasons: [],
       notComparableReasons: [],
       ...overrides,

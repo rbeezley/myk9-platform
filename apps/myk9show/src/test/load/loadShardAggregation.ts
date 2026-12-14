@@ -242,9 +242,11 @@ export function aggregateLoadShardArtifacts(
       ...(virtualUserCadenceMix ? { virtualUserCadenceMix } : {}),
       browserRequestCount,
       failedRequestCount,
-      apiErrorCounts: mergeApiErrorCounts(
-        observations.map(observation => observation.apiErrorCounts)
-      ),
+      // A shard with no tally leaves the merged tally absent, never an empty one: absent evidence
+      // must not read as zero errors (MYK9-3026).
+      ...(observations.every(observation => Array.isArray(observation.apiErrorCounts))
+        ? { apiErrorCounts: mergeApiErrorCounts(observations.map(o => o.apiErrorCounts)) }
+        : {}),
       workflowFailures,
       workflowFailureDetails,
       scoringWriteP95Ms: percentile(samples.scoring, 95),

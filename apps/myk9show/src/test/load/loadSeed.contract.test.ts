@@ -252,6 +252,31 @@ describe('multi-show seed agrees with the fixture', () => {
     );
   });
 
+  it('moves the demo show to show day for the rehearsal, ids and entries untouched', () => {
+    // MYK9-3026: show 0 is the canonical demo show, dated 45 days out, so exhibitor sessions on its
+    // rings hit the ringside show-day gate. The fixture re-dates it (seed-demo.sql DELETEs and
+    // re-inserts it, so the restore step puts the canonical dates back).
+    const dayFile = readFileSync(resolve(repoRoot, 'supabase/seed-load-demo-show-day.sql'), 'utf8');
+    // Not in the shared fixture: the isolated e2e stack seeds that too (MYK9-3026).
+    expect(fixture).not.toContain('DEMO SHOW ON SHOW DAY');
+    expect(fixture).not.toContain(PRIMARY_LOAD_SHOW.trials[0].trialId + "'::uuid THEN 0");
+    const block = dayFile.slice(dayFile.indexOf('BEGIN;'), dayFile.lastIndexOf('COMMIT;'));
+    expect(block).toContain('UPDATE public.shows');
+    expect(block).toContain('UPDATE public.trials');
+    expect(block).toContain("WHERE id = '" + PRIMARY_LOAD_SHOW.showId + "'::uuid");
+    expect(block).toContain("(now() AT TIME ZONE 'America/Chicago')::date");
+    expect(block).not.toMatch(/CURRENT_DATE/);
+    expect(block).not.toMatch(/INSERT INTO|DELETE FROM/);
+    for (const trial of PRIMARY_LOAD_SHOW.trials) expect(block).toContain(trial.trialId);
+    expect(block).toContain("expected the demo show''s 4 trials on show day");
+    // The re-date must not queue "show changed" emails to the show's entrants (MYK9-3026).
+    expect(block).toContain('DISABLE TRIGGER trg_queue_show_changed_email_trial');
+    expect(block).toContain('ENABLE TRIGGER trg_queue_show_changed_email_trial');
+    expect(block.indexOf('DISABLE TRIGGER')).toBeLessThan(block.indexOf('UPDATE public.trials'));
+    expect(block.indexOf('ENABLE TRIGGER')).toBeGreaterThan(block.indexOf('UPDATE public.trials'));
+    expect(block).toContain('show-changed email job');
+  });
+
   it('leaves the original show untouched by the multi-show block', () => {
     expect(multiShowBlock).not.toContain(PRIMARY_LOAD_SHOW.showId);
     for (const classId of PRIMARY_LOAD_SHOW.classIds) {

@@ -30,7 +30,24 @@ On a quiet pass almost all of them return nothing, yet each is a separate HTTP r
 
 Because the function runs as the caller, every `EXISTS` passes through the table's own RLS policy, the same policy the delta read uses. The answer is "does a row you can already read have `updated_at` after T?". The caller could get that by running the delta read themselves. **The function adds no new information: no ids, no counts, nothing about rows they cannot see.** It also restates no access rules, so nothing can drift when a policy changes, and it does not depend on the RLS helper work (MYK9-3032).
 
-Cost: on a quiet pass no row passes `updated_at >= W`, so RLS helpers never run. The timestamp comparison is leakproof, so Postgres filters on it before the RLS check. That will be confirmed with `EXPLAIN` as a real user. With a change, the RLS check runs only on the changed rows, which the delta read would have checked anyway.
+### Measured: RLS is the cost, so check "anything at all?" first (2026-12-14)
+
+Production, warm, 20-run loop inside a rolled-back transaction, as a real exhibitor and a real secretary, with no row changed in the window:
+
+| Check                                                        | Exhibitor | Secretary |
+| ------------------------------------------------------------ | --------- | --------- |
+| Invoker probe, 10 `EXISTS` under RLS, one statement          | 18.3 ms   | 18.2 ms   |
+| Today's 10 delta reads (statement cost only, no HTTP)        | 16.9 ms   | 18.6 ms   |
+| Same 10 `EXISTS` without RLS (table-wide "anything at all?") | 0.87 ms   | 0.87 ms   |
+
+The time is not in reading rows. Several policies (`trials`, `classes`, `dogs`, `waitlist_entries`) build the caller's "which shows / dogs can I see" set once per statement, even when no row passes the `updated_at` filter. A plain invoker probe would therefore save the 9 extra requests but almost none of the database time.
+
+**So the function works in two stages:**
+
+1. **Stage 1, table-wide:** a private helper `private.replication_tables_changed_since(jsonb)` (`SECURITY DEFINER`, in the `private` schema, which PostgREST does not expose, same pattern as `private.entry_results_caller_access_epoch`) answers per table whether any row at all moved after the watermark. Measured at under 1 ms for all ten tables.
+2. **Stage 2, as the caller:** only for the tables stage 1 says moved, the public invoker function runs the RLS-filtered `EXISTS`. A table nothing moved in answers `false` without touching RLS.
+
+The caller only ever sees the stage 2 answer, so the leak budget is unchanged: "a row you can read moved", never platform-wide activity. On a quiet pass the probe costs about 1 ms instead of 18. On a busy show day the busy tables still pay their RLS cost, but only in the probe, and the quiet tables cost nothing.
 
 ### Why it is safe to skip a read (no missed rows)
 
@@ -75,7 +92,7 @@ Then one step-series run (owner-approved), compared against the 2026-12-14 Micro
 
 ## Open checks before code
 
-- Confirm on production, as a real exhibitor and a secretary inside a rolled-back transaction, that the quiet probe is under 2 ms. No `updated_at` index exists on any of the ten tables; at today's sizes a sequential scan with the leakproof filter should be well under that. An index is added only if the measurement says so, in its own `CONCURRENTLY` migration.
+- Done 2026-12-14 (table above). No `updated_at` index exists on any of the ten tables; stage 1 is a sequential scan without RLS and stays under 1 ms at today's sizes. An index is added only if a later measurement says so, in its own `CONCURRENTLY` migration.
 - Confirm each opted-in adapter's delta is a base-table read under RLS (the superset argument). The map above says yes for all ten.
 
 ## Non-goals

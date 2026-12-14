@@ -22,11 +22,19 @@ export interface EnrichmentKeyRow {
   readonly time_limit_seconds?: number | null;
   readonly time_limit_area2_seconds?: number | null;
   readonly time_limit_area3_seconds?: number | null;
+  readonly judge_assignments?: ReadonlyArray<{
+    id?: string | null;
+    person_id?: string | null;
+    status?: string | null;
+  }> | null;
 }
 
 /** `signatureOf`: a class edited in any of these is a miss. */
 const signatureOf = (row: EnrichmentKeyRow): string =>
   JSON.stringify([
+    (row.judge_assignments ?? [])
+      .map(a => `${a?.id ?? ''}:${a?.person_id ?? ''}:${a?.status ?? ''}`)
+      .sort(),
     row.trial_id,
     row.element,
     row.level,
@@ -48,6 +56,8 @@ export class EnrichmentCache {
   private readonly entries = new Map<string, ShowEntry>();
   /** Bumped by every invalidation, so a read that started before one never writes back. */
   private generation = 0;
+  /** Assignment id to the `updated_at` last invalidated for. */
+  private readonly seenAssignments = new Map<string, string>();
 
   /** The generation to hand `remember` when a lookup starts. */
   get startedGeneration(): number {
@@ -55,20 +65,27 @@ export class EnrichmentCache {
   }
 
   /**
-   * `invalidateClassEnrichmentForShows` (MYK9-1360): every judge assignment a delta returns drops
-   * its show, a row with no show drops everything. The overlap re-returns the newest assignment
-   * on every pass, so a show with an assignment is re-enriched every pass; the reader must pay
-   * that cost too until the application stops (MYK9-3028).
+   * `invalidateClassEnrichmentForAssignments` (MYK9-3035): an assignment new or changed since
+   * this reader last invalidated for it drops its show (a row with no show drops everything).
+   * The overlap re-returns the newest assignment on every pass; that row is not a change.
    */
   noteAssignments(
     rows: ReadonlyArray<{
+      id?: string | null;
+      updated_at?: string | null;
       show_id?: string | null;
       classes?: { trials?: { show_id?: string | null } | null } | null;
     }>
   ): void {
-    if (rows.length === 0) return;
+    const changed = rows.filter(row => {
+      if (!row.id || !row.updated_at) return true;
+      if (this.seenAssignments.get(row.id) === row.updated_at) return false;
+      this.seenAssignments.set(row.id, row.updated_at);
+      return true;
+    });
+    if (changed.length === 0) return;
     this.generation += 1;
-    const shows = rows.map(row => row.show_id ?? row.classes?.trials?.show_id);
+    const shows = changed.map(row => row.show_id ?? row.classes?.trials?.show_id);
     if (shows.some(showId => !showId)) this.entries.clear();
     else for (const showId of shows) this.entries.delete(showId as string);
   }

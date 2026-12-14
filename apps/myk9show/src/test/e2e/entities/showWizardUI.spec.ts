@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
-import { WIZARD_STEP, openWizardStep } from '../shared/wizardStep';
 
 /**
  * UI-driven e2e walk through the secretary's Show Creation Wizard.
@@ -37,23 +36,21 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    // The six steps, in order (MYK9-3047).
+    // The six steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
+    // step's accessible name.
     const stepList = page.getByTestId('wizard-step-list');
     for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
-      await expect(stepList.getByText(step, { exact: true })).toBeVisible();
+      await expect(stepList.getByRole('button', { name: new RegExp(`^${step}\\b`) })).toHaveCount(
+        1
+      );
     }
 
     // Next stays enabled with required fields missing; pressing it lists what
     // is missing (ShowCreationWizardPage.validationFeedback.test.tsx).
     await expect(page.getByRole('button', { name: /^Next$/ })).toBeEnabled();
-
-    // The entry period is on Entries, and the officials on Officials.
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
-    await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
-    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
-    // Secretary auto-set to the signed-in user.
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    // The entry period and the officials moved to Entries and Officials (MYK9-3047), where
+    // secretary/show-creation-wizard.spec.ts checks them.
+    await expect(page.getByText('Entry Period', { exact: true })).toHaveCount(0);
   });
 
   test('clone affordance is present (Phase 1 — Quiet the Noise)', async ({ page }) => {

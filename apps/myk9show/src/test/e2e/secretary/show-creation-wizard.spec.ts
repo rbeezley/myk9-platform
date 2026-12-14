@@ -3,7 +3,13 @@ import { signInAsSecretary } from '../uat/shared/auth';
 import { currentMonthWizardDates } from '../shared/wizardDates';
 import { ADD_TRIALS_SHOW_ID } from '../uat/shared/seededShows';
 import { PHONE_AT_150_PERCENT_ZOOM, expectNoHorizontalScroll } from '../shared/horizontalOverflow';
-import { WIZARD_STEP, openWizardStep } from '../shared/wizardStep';
+import {
+  cloneAndOpenEntries,
+  openWizardStep,
+  pickEntryPeriodAndOpenOfficials,
+  selectFirstShowToClone,
+  selectRange,
+} from '../shared/wizardStep';
 
 test.describe('Trial Secretary - Show Creation Wizard', () => {
   test('secretary can open the show creation wizard', async ({ page }) => {
@@ -28,17 +34,24 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toHaveCount(0);
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
 
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
-    await expect(page.getByRole('button', { name: /Entry Period/i })).toBeVisible();
-    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByLabel(/^Secretary[\s*]*\(required\)/)).toBeVisible();
-    await openWizardStep(page, WIZARD_STEP.BASICS);
-
     await page.getByRole('button', { name: /^Next$/ }).click();
     await expect(
       page.getByRole('status').filter({ hasText: /\d+ items? needs? attention/i })
     ).toContainText(/\d+ items? needs? attention/i);
+  });
+
+  test('Entries and Officials hold the fields moved off Basics (MYK9-3047)', async ({ page }) => {
+    await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await cloneAndOpenEntries(page);
+    await expect(
+      page.getByLabel('Wizard progress').getByText('Step 2 of 6', { exact: true })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /Entry Period/i })).toBeVisible();
+    await expect(page.getByLabel(/Pre-Entry Fee/i)).toBeVisible();
+
+    await pickEntryPeriodAndOpenOfficials(page);
+    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
+    await expect(page.getByLabel(/^Secretary[\s*]*\(required\)/)).toBeVisible();
   });
 
   // MYK9-643: at 150% zoom on a phone the breadcrumb, the clone picker and
@@ -66,32 +79,26 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
       'Locate address': page.getByRole('button', { name: /Locate address/i }),
     };
     await expectTouchFloor(controls);
+  });
 
-    // The fields that moved off Basics keep the floor on their own steps (MYK9-3047).
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+  // The fields that moved off Basics keep the floor on their own steps (MYK9-3047). The steps are
+  // reached at desktop width, then measured at phone width.
+  test('Entry Period and Chair meet the 44px touch floor at phone width', async ({ page }) => {
+    await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await cloneAndOpenEntries(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     await expectTouchFloor({ 'Entry Period': page.getByRole('button', { name: /Entry Period/i }) });
-    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await pickEntryPeriodAndOpenOfficials(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     await expectTouchFloor({ Chair: page.getByRole('button', { name: /^(?:Select )?Chair\b/i }) });
   });
 
   test('Basics and Entries expose the date ranges and premium style options', async ({ page }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
     // A clone fills the rest of Basics, so the show dates alone let Next through.
-    await selectFirstShowToClone(page);
-
-    const dates = currentMonthWizardDates();
-    await selectRange(page, page.getByRole('button', { name: /Show Dates/i }), {
-      start: dates.show.start.pick,
-      end: dates.show.end.pick,
-    });
-    const showRange = new RegExp(`${dates.show.start.display}.*${dates.show.end.display}`, 'i');
-    await expect(page.locator('#show-dates')).toContainText(showRange);
-
-    await page.getByRole('button', { name: /^Next$/ }).click();
-    await expect(
-      page.getByLabel('Wizard progress').getByText('Step 2 of 6', { exact: true })
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Entry dates and fees' })).toBeVisible();
+    const { dates, showRange } = await cloneAndOpenEntries(page);
 
     // Premium List Style + armband are collapsed by default under "More options".
     await page.getByRole('button', { name: /More options/i }).click();
@@ -118,7 +125,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.locator('#show-entry-period')).toContainText(entryRange);
 
     // The two ranges stay independent: picking the entry period left the show dates alone.
-    await openWizardStep(page, WIZARD_STEP.BASICS);
+    await openWizardStep(page, 'Basics');
     await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
     await expect(page.locator('#show-dates')).toContainText(showRange);
   });
@@ -134,9 +141,11 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/Show Name/i)).toHaveValue(sourceName);
     await expect(page.locator('#show-dates')).toContainText(/select show start and end dates/i);
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
+  });
 
-    // A clone leaves the entry window empty too; it is on Entries now (MYK9-3047).
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+  test('a clone leaves the entry window empty (MYK9-3047: it is on Entries)', async ({ page }) => {
+    await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await cloneAndOpenEntries(page);
     await expect(page.locator('#show-entry-period')).toContainText(
       /select entry open and close dates/i
     );
@@ -147,26 +156,26 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
   }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
 
-    const showName = page.getByLabel(/Show Name/i);
-    await expect(showName).toBeVisible({ timeout: 15000 });
-    await showName.fill('Autumn Test Trial');
-    // The fee is on Entries and the clone picker on Basics (MYK9-3047).
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    // The fee is on Entries and the clone picker on Basics (MYK9-3047), so reach Entries through a
+    // first clone, type the fee there, then type the name back on Basics.
+    const { sourceName } = await cloneAndOpenEntries(page);
     const preEntryFee = page.getByLabel(/Pre-Entry Fee/i);
     await preEntryFee.fill('47');
     await preEntryFee.blur();
-    await openWizardStep(page, WIZARD_STEP.BASICS);
+    await openWizardStep(page, 'Basics');
+    const showName = page.getByLabel(/Show Name/i);
+    await showName.fill('Autumn Test Trial');
 
-    const sourceName = await selectFirstShowToClone(page);
+    await selectFirstShowToClone(page);
 
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText('Autumn Test Trial');
     await expect(confirm).toContainText('$47.00');
     await confirm.getByRole('button', { name: "Keep what I've entered" }).click();
     await expect(showName).toHaveValue('Autumn Test Trial');
-    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await openWizardStep(page, 'Entries');
     await expect(page.getByLabel(/Pre-Entry Fee/i)).toHaveValue(/47/);
-    await openWizardStep(page, WIZARD_STEP.BASICS);
+    await openWizardStep(page, 'Basics');
 
     await selectFirstShowToClone(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace with clone' }).click();
@@ -261,27 +270,6 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/Trial Type/i)).toBeVisible();
   });
 });
-
-async function selectFirstShowToClone(page: Page) {
-  const cloneTrigger = page.getByRole('button', { name: 'Select an existing show to clone' });
-  await expect(cloneTrigger).toBeVisible({ timeout: 15000 });
-  await cloneTrigger.click();
-
-  const search = page.getByPlaceholder('Search shows...');
-  await expect(search).toBeVisible();
-
-  const cloneDialog = page.getByRole('dialog').filter({ has: search });
-  await expect(cloneDialog).toBeVisible();
-
-  const firstShow = cloneDialog.getByRole('button').first();
-  await expect(firstShow).toBeVisible();
-  const sourceName = (await firstShow.locator('span').first().textContent())?.trim();
-  expect(sourceName).toBeTruthy();
-  await firstShow.click();
-  await expect(search).not.toBeVisible();
-
-  return sourceName!;
-}
 
 async function selectFirstChairman(page: Page) {
   await selectFirstOfficial(page, 'Chair', 'Search chair…');
@@ -415,26 +403,6 @@ async function selectFirstOfficial(page: Page, label: string, searchPlaceholder:
   await expect(firstPerson).toBeVisible();
   await firstPerson.click();
   await expect(search).not.toBeVisible();
-}
-
-async function selectRange(page: Page, trigger: Locator, dates: { start: RegExp; end: RegExp }) {
-  await trigger.click();
-  const dialog = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
-  await expect(dialog).toBeVisible();
-  await clickCalendarDay(dialog, dates.start);
-  await clickCalendarDay(dialog, dates.end);
-  const done = dialog.getByRole('button', { name: 'Done' });
-  await expect(done).toBeVisible();
-  // The Base UI popover can briefly reposition after range selection; DOM click
-  // keeps this helper from failing on Playwright-only actionability jitter.
-  await done.evaluate((button: HTMLButtonElement) => button.click());
-  await expect(dialog).not.toBeVisible();
-}
-
-async function clickCalendarDay(dialog: Locator, name: RegExp) {
-  const day = dialog.getByRole('button', { name }).first();
-  await expect(day).toBeVisible();
-  await day.click();
 }
 
 test.describe('Show Creation Wizard - fields clear the sticky chrome (MYK9-764)', () => {

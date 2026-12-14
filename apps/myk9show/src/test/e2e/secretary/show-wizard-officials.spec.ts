@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ShowCreationWizardPage } from '../page-objects';
 import { signInAsSecretary } from '../uat/shared/auth';
-import { WIZARD_STEP, openWizardStep } from '../shared/wizardStep';
+import { cloneAndOpenEntries, pickEntryPeriodAndOpenOfficials } from '../shared/wizardStep';
 
 /**
  * Smoke tests: Officials & Judges pickers in the Show Creation Wizard.
@@ -19,8 +19,9 @@ test.describe('Show Wizard — Officials & Judges Pickers', () => {
 
     await signInAsSecretary(page);
     await wizardPage.goto();
-    // The pickers are on the Officials step (MYK9-3047).
-    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
+    // The pickers are on the Officials step (MYK9-3047): walk there through Basics and Entries.
+    await cloneAndOpenEntries(page);
+    await pickEntryPeriodAndOpenOfficials(page);
   });
 
   test('Officials step loads with populated chairman picker', async ({ page }) => {

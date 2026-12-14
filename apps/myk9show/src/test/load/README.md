@@ -484,8 +484,9 @@ adds it just before a rush run and removes it right after. Owner setup, none of 
 workflow or its author does:
 
 1. In the sandbox register exactly one endpoint,
-   `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, for
-   `checkout.session.completed`.
+   `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, subscribed to
+   `checkout.session.completed` (the payments) and `customer.created` (only so step 3 can send a
+   signed event the app ignores).
 2. Set the production project's `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret
    (`stripe-webhook` needs it and `STRIPE_SECRET_KEY`; an old signing secret cannot verify the new
    endpoint's deliveries, so payments would succeed and never be fulfilled). Its `STRIPE_SECRET_KEY`

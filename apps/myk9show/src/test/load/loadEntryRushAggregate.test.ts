@@ -198,14 +198,17 @@ describe('entry rush capacity and telemetry reports', () => {
     expect(text).toContain('| 200 | FAIL |');
   });
 
-  it('names a missing lower step instead of saying none passed', () => {
-    const text = renderRushCapacity([passed(100), passed(200)]);
-    expect(text).toContain('Insufficient evidence: no result for step 50');
-    expect(text).not.toContain('No step passed');
+  it('names a missing lower step and keeps the capacity already proven below it', () => {
+    const text = renderRushCapacity([passed(50), passed(200)]);
+    expect(text).toContain('passed with every lower step also passing: 50 exhibitors');
+    expect(text).toContain('Missing results for step 100');
+    const noBaseline = renderRushCapacity([passed(100), passed(200)]);
+    expect(noBaseline).toContain('No step has been proven');
+    expect(noBaseline).toContain('Missing results for step 50');
   });
 
   it('says plainly when no step passed', () => {
-    expect(renderRushCapacity([passed(50, false)])).toContain('No step passed');
+    expect(renderRushCapacity([passed(50, false)])).toContain('none passed');
   });
 
   it('renders the slowest statements and marks missing measurements', () => {

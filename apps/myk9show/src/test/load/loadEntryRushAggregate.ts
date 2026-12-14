@@ -198,11 +198,15 @@ export function renderRushCapacity(results: readonly RushStepResult[]): string {
   return [
     `## Entry rush capacity on ${tier}`,
     '',
-    missing.length > 0
-      ? `Insufficient evidence: no result for step ${missing.join(', ')}, so capacity cannot be stated until every lower step has been run.`
-      : best === null
-        ? 'No step passed: this size has not shown it can take even the smallest rush.'
-        : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
+    best === null
+      ? 'No step has been proven: either none passed or the lowest step was not run.'
+      : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
+    ...(missing.length > 0
+      ? [
+          '',
+          `Missing results for step ${missing.join(', ')}: capacity above the first gap is not stated until every lower step has been run.`,
+        ]
+      : []),
     '',
     '| Step | Result |',
     '| --- | --- |',

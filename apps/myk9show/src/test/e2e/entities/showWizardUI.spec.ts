@@ -39,7 +39,15 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     // The seven steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
     // step's accessible name.
     const stepList = page.getByTestId('wizard-step-list');
-    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Limits', 'Review']) {
+    for (const step of [
+      'Basics',
+      'Entries',
+      'Officials',
+      'Trials',
+      'Classes',
+      'Limits',
+      'Review',
+    ]) {
       await expect(stepList.getByRole('button', { name: new RegExp(`^${step}\\b`) })).toHaveCount(
         1
       );

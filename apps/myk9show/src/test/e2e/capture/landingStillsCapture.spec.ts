@@ -242,7 +242,15 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       // The seven steps are whole in the window, first label to last. The labels sit in the step
       // list; the current step's name is repeated beside the count, so scope to the list.
       const stepList = desk.getByTestId('wizard-step-list');
-      for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Limits', 'Review']) {
+      for (const step of [
+        'Basics',
+        'Entries',
+        'Officials',
+        'Trials',
+        'Classes',
+        'Limits',
+        'Review',
+      ]) {
         expectInside(
           `the ${step} step`,
           await textBox(stepList.getByText(step, { exact: true })),

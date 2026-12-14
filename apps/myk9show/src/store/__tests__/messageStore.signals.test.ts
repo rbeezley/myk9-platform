@@ -452,6 +452,22 @@ describe('message live signals', () => {
     );
   });
 
+  it('does not let an older recovery clear a failure recorded while it was running', async () => {
+    const sub = await joined();
+    await settle();
+    useMessageStore.setState({ error: 'Failed to load message threads' });
+
+    // Recovery starts, then a separate flush fails before it finishes.
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await vi.advanceTimersByTimeAsync(300);
+    db.failIdReads = true;
+    sub.listener(signal('late'));
+    await settle();
+
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
   it('keeps a live-read error recorded during the initial load', async () => {
     const loading = useMessageStore.getState().subscribe(['show-1']);
     // A live read that failed while the initial load was still running.

@@ -41,6 +41,8 @@ export function createMessageSubscriptions(
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let dirty = new Map<string, { threadId: string; showId: string }>();
   let recoverPending = false;
+  /** Counts failed live reads, so an overlapping recovery never clears a newer failure. */
+  let failureCount = 0;
   const downTopics = new Set<string>();
   const joinedTopics = new Set<string>();
   let initialReadDone = false;
@@ -58,6 +60,7 @@ export function createMessageSubscriptions(
     downTopics.clear();
     joinedTopics.clear();
     initialReadDone = false;
+    failureCount = 0;
   };
 
   const knownMessageIds = () =>
@@ -166,14 +169,16 @@ export function createMessageSubscriptions(
     }
     const showIds = recover ? get().currentShowIds : [...unknownShows];
     if (showIds.length === 0 && changed.size === 0) return;
-    const errorAtStart = get().error;
+    const failuresAtStart = failureCount;
     void (async () => {
       const hydrated = showIds.length === 0 ? true : await hydrateShows(showIds, isCurrent);
       const read =
         changed.size === 0 ? true : await refreshMessages([...changed.keys()], isCurrent);
       if (!isCurrent()) return;
-      if (!hydrated || !read) set({ error: LOAD_ERROR });
-      else if (recover && get().error === LOAD_ERROR && errorAtStart === LOAD_ERROR) {
+      if (!hydrated || !read) {
+        failureCount += 1;
+        set({ error: LOAD_ERROR });
+      } else if (recover && get().error === LOAD_ERROR && failureCount === failuresAtStart) {
         set({ error: downTopics.size > 0 ? LIVE_UPDATES_ERROR : null });
       }
     })();

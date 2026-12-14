@@ -51,9 +51,16 @@ describe('manual distributed load workflow', () => {
   describe('step series (MYK9-3026)', () => {
     const ladder = workflow.slice(workflow.indexOf('\n  ladder:\n'));
 
-    it('takes the remaining sizes and a chained flag, both defaulting to a plain single run', () => {
+    it('takes the remaining sizes and the commit pin, both defaulting to a plain single run', () => {
       expect(workflow).toMatch(/ladder_next:\n[\s\S]*?default: ''\n\s+type: string/);
-      expect(workflow).toMatch(/ladder_chained:\n[\s\S]*?default: 'false'\n\s+type: choice/);
+      expect(workflow).toMatch(/ladder_sha:\n[\s\S]*?default: ''\n\s+type: string/);
+    });
+
+    it('has no approval bypass in code', () => {
+      expect(workflow).not.toContain('triggering_actor');
+      expect(workflow).not.toContain('ladder_chained');
+      expect(workflow).not.toContain('ladder_series');
+      expect(workflow).not.toMatch(/environment:\s*\$\{\{/);
     });
 
     it('judges after the restore, with its own criteria, and never trusts the G9 verdict', () => {
@@ -66,7 +73,7 @@ describe('manual distributed load workflow', () => {
     it('starts the next step with the workflow token, chained, never interpolating inputs into the shell', () => {
       expect(ladder).toContain('actions: write');
       expect(ladder).toContain('gh workflow run load-rehearsal.yml');
-      expect(ladder).toContain('-f ladder_chained=true');
+      expect(ladder).toContain('-f ladder_sha="$SERIES_SHA"');
       expect(ladder).toContain('-f ladder_next="$rest"');
       const scripts = [...ladder.matchAll(/run: \|\n([\s\S]*?)(?=\n\s{6}- |\n\s{4}\S|$)/g)].map(
         match => match[1]
@@ -75,21 +82,18 @@ describe('manual distributed load workflow', () => {
       for (const script of scripts) expect(script).not.toContain('${{');
     });
 
-    it('makes a chained run prove an approved, recent, same-commit series before it touches anything', () => {
-      const verify = workflow.indexOf('Verify the approved series behind a chained run');
-      expect(verify).toBeGreaterThan(-1);
-      expect(verify).toBeLessThan(workflow.indexOf('- name: Confirm the approved target'));
-      const block = workflow.slice(verify, workflow.indexOf('- name: Confirm the approved target'));
-      expect(block).toContain("if: ${{ inputs.ladder_chained == 'true' }}");
-      expect(block).toContain('.head_sha == $sha');
-      expect(block).toContain('.triggering_actor.type == "User"');
-      expect(block).toContain('.event == "workflow_dispatch"');
-      expect(block).toContain('< 43200');
+    it('pins every later step to the commit the series started on, before anything touches the database', () => {
+      const pin = workflow.indexOf('Pin a series step to the commit it started on');
+      expect(pin).toBeGreaterThan(-1);
+      expect(pin).toBeLessThan(workflow.indexOf('- name: Confirm the approved target'));
+      const block = workflow.slice(pin, workflow.indexOf('- name: Confirm the approved target'));
+      expect(block).toContain("if: ${{ inputs.ladder_sha != '' }}");
+      expect(block).toContain('"$SERIES_SHA" != "$THIS_SHA"');
+      expect(block).toContain('exit 1');
     });
 
-    it('passes the original series id on, and only to a known step size', () => {
-      expect(ladder).toContain('SERIES: ${{ inputs.ladder_series || github.run_id }}');
-      expect(ladder).toContain('-f ladder_series="$SERIES"');
+    it("passes the first step's commit on, and only to a known step size", () => {
+      expect(ladder).toContain('SERIES_SHA: ${{ inputs.ladder_sha || github.sha }}');
       expect(ladder).toContain('^(100|150|200|250|300)$');
     });
 
@@ -280,12 +284,10 @@ describe('manual distributed load workflow', () => {
   });
 
   it('approval-gates the preparation job once and offers a realistic preparation window', () => {
-    // One `environment:` key in the whole workflow, on the preparation job. The series
-    // (MYK9-3026) skips it only for a bot-started, explicitly chained run.
+    // One `environment:` key in the whole workflow, on the preparation job. A step series
+    // (MYK9-3026) never bypasses it in code; the owner switches the reviewer rule off by hand.
     expect(workflow.match(/^ +environment:/gm)).toHaveLength(1);
-    expect(workflow).toContain(
-      "environment: ${{ !(inputs.ladder_chained == 'true' && github.triggering_actor == 'github-actions[bot]') && 'load-rehearsal' || '' }}"
-    );
+    expect(workflow).toContain('environment: load-rehearsal');
     expect(workflow).toContain("default: '25'");
     expect(workflow).toContain("- '25'");
     expect(workflow).toContain("- '35'");

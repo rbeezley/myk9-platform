@@ -57,16 +57,8 @@ on:
         required: false
         default: ''
         type: string
-      ladder_chained:
-        description: 'Set only by the series itself when it starts the next step. A person leaves this false.'
-        required: false
-        default: 'false'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
-      ladder_series:
-        description: 'Set only by the series itself: the run id of the person-approved first run. A chained run refuses to start unless that run is this workflow, on this exact commit, started by a person within the last 12 hours.'
+      ladder_sha:
+        description: 'Set only by the series itself: the commit the first step ran on. A later step refuses to run on any other commit, so a merge during the series stops it instead of reseeding with unreviewed code.'
         required: false
         default: ''
         type: string
@@ -97,19 +89,15 @@ jobs:
     name: Approve, preflight, and seed
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    # One approval covers a whole step series (MYK9-3026): the person approves the
-    # first run here, and the series then starts each later step with this
-    # workflow's own token. Only that bot-started, explicitly chained run skips the
-    # prompt; a person dispatching with ladder_chained set still gets it. Written as
-    # `!skip && name || ''` because an empty string is falsy: `skip && '' || name`
-    # would always resolve to the name.
-    environment: ${{ !(inputs.ladder_chained == 'true' && github.triggering_actor == 'github-actions[bot]') && 'load-rehearsal' || '' }}
+    # The environment's required-reviewer rule is the only approval gate. A step series
+    # (MYK9-3026) does not bypass it in code: the owner switches the rule off for the
+    # night, on purpose and by hand, and back on after. Nothing here can skip it.
+    environment: load-rehearsal
     permissions:
       contents: read
-      # `actions: read` is for the chained-run provenance check below only. The
-      # headroom preflight still needs an ACCOUNT-wide view, which no permission on
-      # the repo-scoped GITHUB_TOKEN can grant: it uses HEADROOM_GITHUB_TOKEN.
-      actions: read
+      # No `actions: read` here on purpose: the headroom preflight needs an
+      # ACCOUNT-wide view, which no permission on the repo-scoped GITHUB_TOKEN
+      # can grant. It uses the HEADROOM_GITHUB_TOKEN secret instead.
     outputs:
       run-id: ${{ steps.window.outputs.run-id }}
       start-at-ms: ${{ steps.window.outputs.start-at-ms }}
@@ -118,31 +106,19 @@ jobs:
       postmaster-start: ${{ steps.postmaster.outputs.postmaster-start }}
 
     steps:
-      # A run that skipped the approval prompt must prove an approved series started it,
-      # before anything touches the database. Bot identity and a flag are not proof: the
-      # series run must be this workflow, started by a person, on THIS commit (so a merge
-      # to main mid-series stops the chain instead of reseeding with unreviewed code),
-      # and recent. A person's own dispatch never reaches this step's skip.
-      - name: Verify the approved series behind a chained run
-        if: ${{ inputs.ladder_chained == 'true' }}
+      # A later step of a series must run on the same commit as the first, before anything
+      # touches the database. Dispatching against the branch name alone would let a merge
+      # made mid-series reseed production with code nobody reviewed for this run.
+      - name: Pin a series step to the commit it started on
+        if: ${{ inputs.ladder_sha != '' }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          SERIES: ${{ inputs.ladder_series }}
+          SERIES_SHA: ${{ inputs.ladder_sha }}
           THIS_SHA: ${{ github.sha }}
         run: |
-          set -euo pipefail
-          [[ "$SERIES" =~ ^[0-9]+$ ]] || { echo "Chained run has no series id." >&2; exit 1; }
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SERIES")"
-          jq -e --arg sha "$THIS_SHA" '
-            (.path | startswith(".github/workflows/load-rehearsal.yml"))
-            and .event == "workflow_dispatch"
-            and .head_sha == $sha
-            and .triggering_actor.type == "User"
-            and ((now - (.created_at | fromdateiso8601)) < 43200)
-          ' <<<"$run" >/dev/null || {
-            echo "Series $SERIES is not an approved, recent run of this workflow on this commit; refusing to run unapproved." >&2
+          if [[ "$SERIES_SHA" != "$THIS_SHA" ]]; then
+            echo "Series started on $SERIES_SHA but this step would run on $THIS_SHA (main moved). Stopping." >&2
             exit 1
-          }
+          fi
 
       - name: Confirm the approved target
         env:
@@ -745,7 +721,7 @@ jobs:
     # database. `aggregate` can be red at reduced sizes (the G9 thresholds are
     # stricter than the series criteria), so this job judges the evidence itself.
     needs: [prepare, aggregate, cleanup]
-    if: ${{ always() && needs.prepare.result == 'success' && (inputs.ladder_next != '' || inputs.ladder_chained == 'true') }}
+    if: ${{ always() && needs.prepare.result == 'success' && (inputs.ladder_next != '' || inputs.ladder_sha != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -792,7 +768,7 @@ jobs:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
           SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
           THIS_STEP: ${{ inputs.sessions }}
-          SERIES: ${{ inputs.ladder_series || github.run_id }}
+          SERIES_SHA: ${{ inputs.ladder_sha || github.sha }}
         run: |
           set -euo pipefail
           next="${NEXT_LIST%%,*}"
@@ -808,8 +784,7 @@ jobs:
             -f subscribed_percent="$SUBSCRIBED_PERCENT" \
             -f sessions="$next" \
             -f ladder_next="$rest" \
-            -f ladder_chained=true \
-            -f ladder_series="$SERIES"
+            -f ladder_sha="$SERIES_SHA"
 
       - name: Record where the series ended
         if: ${{ always() }}

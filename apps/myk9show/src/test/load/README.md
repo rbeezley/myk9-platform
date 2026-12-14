@@ -233,16 +233,24 @@ covers under 80% fails G9 (`loadEvaluation.ts`).
 
 To find the largest session count a compute size carries, run the rehearsal as a
 series: dispatch `load-rehearsal.yml` at the first size with `ladder_next` set to the
-sizes that follow (for example `sessions` 100, `ladder_next` `150,200,250,300`). One
-environment approval covers the whole series. After each run's restore, the `ladder`
-job judges the evidence with `loadStepVerdict.ts` and, only if the step passed and
-the restore finished, starts the next size with the workflow's own token
-(`ladder_chained=true`, which skips the approval prompt only for a bot-started run).
-The first failing step stops the series; the last passing step is the answer.
+sizes that follow (for example `sessions` 100, `ladder_next` `150,200,250,300`). After
+each run's restore, the `ladder` job judges the evidence with `loadStepVerdict.ts` and,
+only if the step passed and the restore finished, starts the next size with the
+workflow's own token, pinned to the first step's commit (`ladder_sha`; a merge to main
+mid-series stops the chain). The first failing step stops the series; the last passing
+step is the answer. A re-run attempt never starts a next step.
 
-Step criteria are not the G9 contract: fewer than 1% failed requests, API and
-scoring-write p95 under 1 s, database CPU peak under 80%, no statement timeouts, and
-at least 95% of workflows finishing. Anything missing counts as a miss.
+**Approval.** The workflow does not bypass the `load-rehearsal` environment prompt. For
+an unattended series the owner switches off "Required reviewers" on that environment
+by hand before dispatching the first step, and switches it back on when the series
+ends. While it is off, any run dispatched by someone with write access starts without
+a prompt, so keep the window short and hold merges to main for its duration.
+
+Step criteria are not the G9 contract: fewer than 1% failed requests (requests
+only, not workflows), API and scoring-write p95 under 1 s, database CPU peak under 80%,
+no statement timeouts, at least 95% of workflows finishing, and telemetry coverage the
+G9 evaluator accepts (reasons are checked even when it labels the run `fail`). Anything
+missing counts as a miss.
 
 ## Scenario budgets: the G9 contract
 

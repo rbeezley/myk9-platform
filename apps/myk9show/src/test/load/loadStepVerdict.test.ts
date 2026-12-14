@@ -101,6 +101,13 @@ describe('step verdict', () => {
     expect(thin.passed).toBe(false);
     expect(thin.failures.join(' ')).toContain('Telemetry coverage was too thin');
     expect(thin.failures.join(' ')).toContain('12%');
+    // Reported as `fail` (a stricter G9 threshold was also missed) but with thin telemetry.
+    const labelled = evaluateStepVerdict(passing(), {
+      verdict: 'fail',
+      noVerdictReasons: ['Resource sampling covered 12% (need 80%).'],
+    });
+    expect(labelled.passed).toBe(false);
+    expect(labelled.failures.join(' ')).toContain('Telemetry coverage was too thin');
     const none = evaluateStepVerdict(passing());
     expect(none.passed).toBe(false);
     expect(none.failures.join(' ')).toContain('no evaluation');

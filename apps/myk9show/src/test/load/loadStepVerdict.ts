@@ -55,7 +55,9 @@ export function evaluateStepVerdict(
   // judge must not extend the confident level either.
   if (!evaluation) {
     failures.push('Evidence carries no evaluation, so telemetry coverage cannot be confirmed.');
-  } else if (evaluation.verdict === 'no-verdict') {
+  } else if (evaluation.verdict === 'no-verdict' || evaluation.noVerdictReasons.length > 0) {
+    // Reasons are checked on their own: the G9 label prefers `fail` over `no-verdict`, so a run
+    // with thin telemetry that also misses a stricter G9 threshold reads as plain `fail`.
     failures.push(
       `Telemetry coverage was too thin to judge: ${evaluation.noVerdictReasons.join(' ') || 'no reason given'}`
     );

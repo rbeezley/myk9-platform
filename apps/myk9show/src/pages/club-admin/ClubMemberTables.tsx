@@ -112,26 +112,26 @@ export const MembersTable: React.FC<MembersTableProps> = ({
   const isFiltered = filtered ?? !!searchQuery;
   return (
     // Contain the absolute sr-only Actions heading inside the table scroller.
-    <div className="relative overflow-x-auto rounded-xl border border-border">
+    <div className="relative overflow-x-auto rounded-xl border border-border [container-type:inline-size]">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-[color:var(--chip-stone-bg)]">
-            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground">
+            <th className="text-left px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground">
               Name
             </th>
-            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden sm:table-cell">
+            <th className="text-left px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground hidden [@container(min-width:46rem)]:table-cell">
               Email
             </th>
-            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden md:table-cell">
+            <th className="text-left px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground hidden [@container(min-width:34rem)]:table-cell">
               Type
             </th>
-            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground">
+            <th className="text-left px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground">
               Status
             </th>
-            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden md:table-cell">
+            <th className="text-left px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground hidden [@container(min-width:46rem)]:table-cell">
               Joined
             </th>
-            <th className="text-right px-2 py-3 md:px-4 font-semibold text-muted-foreground">
+            <th className="text-right px-2 py-3 [@container(min-width:34rem)]:px-4 font-semibold text-muted-foreground">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -139,23 +139,23 @@ export const MembersTable: React.FC<MembersTableProps> = ({
         <tbody>
           {rows.map(row => (
             <tr key={row.key} className="border-b border-border hover:bg-accent transition-colors">
-              <td className="px-2 py-3 md:px-4 font-medium text-foreground [overflow-wrap:anywhere]">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 font-medium text-foreground [overflow-wrap:anywhere]">
                 <span className="flex flex-wrap items-center gap-2">
                   {row.name}
                   <RoleBadges row={row} />
                 </span>
-                {/* Below md the Type column is hidden: type sits under the name, as plain text. */}
-                <span className="mt-0.5 block text-xs font-normal text-muted-foreground md:hidden">
+                {/* While the roster is narrow (container query, not viewport: the club sidebar eats width) the Type column is hidden: type sits under the name, as plain text. */}
+                <span className="mt-0.5 block text-xs font-normal text-muted-foreground [@container(min-width:34rem)]:hidden">
                   {row.member ? MEMBERSHIP_TYPE_LABELS[row.member.membershipType] : 'Not a member'}
                 </span>
               </td>
-              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden sm:table-cell">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 text-muted-foreground hidden [@container(min-width:46rem)]:table-cell">
                 {row.email || EMPTY_CELL}
               </td>
-              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden md:table-cell whitespace-nowrap">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 text-muted-foreground hidden [@container(min-width:34rem)]:table-cell whitespace-nowrap">
                 {row.member ? MEMBERSHIP_TYPE_LABELS[row.member.membershipType] : NOT_A_MEMBER}
               </td>
-              <td className="px-2 py-3 md:px-4 whitespace-nowrap">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 whitespace-nowrap">
                 {row.member?.membershipStatus === 'active' && (
                   <span className="text-foreground">
                     {MEMBERSHIP_STATUS_LABELS[row.member.membershipStatus]}
@@ -168,12 +168,12 @@ export const MembersTable: React.FC<MembersTableProps> = ({
                 )}
                 {!row.member && EMPTY_CELL}
               </td>
-              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden md:table-cell">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 text-muted-foreground hidden [@container(min-width:46rem)]:table-cell">
                 {row.member?.joinedDate
                   ? formatShortCalendarDate(row.member.joinedDate)
                   : EMPTY_CELL}
               </td>
-              <td className="px-2 py-3 md:px-4 text-right">
+              <td className="px-2 py-3 [@container(min-width:34rem)]:px-4 text-right">
                 <MemberActionMenu
                   row={row}
                   onChangeType={onChangeType}

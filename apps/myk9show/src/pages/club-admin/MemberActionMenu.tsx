@@ -76,12 +76,12 @@ export const MemberActionMenu: React.FC<ActionMenuProps> = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium md:px-0 md:w-11 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium [@container(min-width:34rem)]:px-0 [@container(min-width:34rem)]:w-11 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Actions for ${row.name || 'member'}`}
       >
         <MoreVertical className="h-4 w-4" />
-        {/* Labeled below md, where an icon alone is easy to miss; the aria-label names the person. */}
-        <span className="md:hidden">Actions</span>
+        {/* Labeled while the roster is narrow, where an icon alone is easy to miss; the aria-label names the person. */}
+        <span className="[@container(min-width:34rem)]:hidden">Actions</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         {/* MYK9-1293: the read-only roster's View Details, for viewers the people route admits. */}

@@ -1,0 +1,99 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { supabase } from '@/services/database/supabaseClient';
+
+/**
+ * Shared, reference-counted private Broadcast topics for signal-only live updates (MYK9-3021).
+ * A signal carries ids, never row data: the receiver re-reads through its normal, RLS-protected
+ * path. One channel per topic however many consumers subscribe.
+ */
+export type LiveSignalStatus = 'SUBSCRIBED' | 'TIMED_OUT' | 'CLOSED' | 'CHANNEL_ERROR';
+export type LiveSignalListener = (payload: unknown) => void;
+export type LiveSignalStatusListener = (status: LiveSignalStatus) => void;
+
+interface TopicEntry {
+  channel: RealtimeChannel | null;
+  listeners: Set<LiveSignalListener>;
+  statusListeners: Set<LiveSignalStatusListener>;
+  status?: LiveSignalStatus;
+}
+
+const topics = new Map<string, TopicEntry>();
+
+export const SHOWS_CHANGES_TOPIC = 'shows:changes';
+export const SHOW_CHANGE_EVENT = 'show_change';
+export const ANNOUNCEMENT_CHANGE_EVENT = 'announcement_change';
+
+export function announcementChangesTopic(showId: string): string {
+  return `show:${showId}:announcements`;
+}
+
+/** Returns an unsubscribe function. The status listener hears the current status at once. */
+export function subscribeToLiveSignal(
+  topic: string,
+  event: string,
+  listener: LiveSignalListener,
+  statusListener?: LiveSignalStatusListener
+): () => void {
+  let entry = topics.get(topic);
+  if (!entry) {
+    const created: TopicEntry = { channel: null, listeners: new Set(), statusListeners: new Set() };
+    entry = created;
+    topics.set(topic, created);
+
+    // A private Broadcast channel must not join before setAuth supplies the session JWT.
+    void supabase.realtime
+      .setAuth()
+      .then(async () => {
+        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
+        // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
+        const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
+        if (stale) await supabase.removeChannel(stale);
+        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        const channel = supabase.channel(topic, { config: { private: true } });
+        created.channel = channel;
+        channel
+          .on('broadcast', { event }, message => {
+            for (const current of created.listeners) current(message.payload);
+          })
+          .subscribe(status => {
+            const next = status as LiveSignalStatus;
+            created.status = next;
+            for (const current of created.statusListeners) current(next);
+          });
+      })
+      .catch(() => {
+        if (topics.get(topic) !== created) return;
+        created.status = 'CHANNEL_ERROR';
+        // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
+        topics.delete(topic);
+        for (const current of created.statusListeners) current('CHANNEL_ERROR');
+      });
+  }
+
+  const subscribed = entry;
+  subscribed.listeners.add(listener);
+  if (statusListener) {
+    subscribed.statusListeners.add(statusListener);
+    if (subscribed.status) statusListener(subscribed.status);
+  }
+
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    subscribed.listeners.delete(listener);
+    if (statusListener) subscribed.statusListeners.delete(statusListener);
+    if (subscribed.listeners.size > 0) return;
+    if (topics.get(topic) === subscribed) topics.delete(topic);
+    if (subscribed.channel) void supabase.removeChannel(subscribed.channel);
+  };
+}
+
+/** Parses `{ id: string }` payloads; null for anything else. */
+export function parseIdSignal(payload: unknown): { id: string; op: string } | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const { id, op } = payload as Record<string, unknown>;
+  if (typeof id !== 'string' || id.length === 0) return null;
+  return { id, op: typeof op === 'string' ? op : 'UPDATE' };
+}

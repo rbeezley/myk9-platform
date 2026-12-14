@@ -14,27 +14,12 @@ import { useWizardStore } from '@/store/wizardStore';
 import { useCloneFromShow } from './useCloneFromShow';
 import { summarizeClone, type CloneSummary, type CloneSummaryItem } from './cloneSummary';
 
-/** Frames to wait for a field on another step to mount after the step changes. */
-const FIELD_MOUNT_FRAMES = 30;
-
-function focusField(targetId: string, framesLeft: number) {
+/** Bring an existing field on this step into view and focus it (no new navigation). */
+function goToField(targetId: string) {
   const el = document.getElementById(targetId);
-  if (!el) {
-    if (framesLeft > 0) requestAnimationFrame(() => focusField(targetId, framesLeft - 1));
-    return;
-  }
+  if (!el) return;
   el.scrollIntoView?.({ block: 'center' });
   el.focus({ preventScroll: true });
-}
-
-/**
- * Bring an existing field into view and focus it. A field on another step (the judges are on
- * Officials while the banner is on Basics, MYK9-3047) opens that step first.
- */
-function goToField(targetId: string, targetStep: number | undefined) {
-  const { currentStep, setCurrentStep } = useWizardStore.getState();
-  if (targetStep !== undefined && targetStep !== currentStep) setCurrentStep(targetStep);
-  focusField(targetId, FIELD_MOUNT_FRAMES);
 }
 
 const SummaryGroup: React.FC<{
@@ -42,6 +27,9 @@ const SummaryGroup: React.FC<{
   items: CloneSummaryItem[];
   testId: string;
 }> = ({ title, items, testId }) => {
+  // The banner is on Basics; a field on a later step (the judges are on Officials, MYK9-3047)
+  // gets no button: jumping there would skip the steps in between. The text still says it.
+  const currentStep = useWizardStore(state => state.currentStep);
   if (items.length === 0) return null;
   return (
     <div data-testid={testId} className="space-y-1">
@@ -50,12 +38,12 @@ const SummaryGroup: React.FC<{
         {items.map(({ text, targetId, targetStep, fieldLabel }) => (
           <li key={text} className="flex flex-col items-start gap-1">
             {text}
-            {targetId && (
+            {targetId && (targetStep === undefined || targetStep === currentStep) && (
               <Button
                 type="button"
                 variant="outline"
                 size="touch"
-                onClick={() => goToField(targetId, targetStep)}
+                onClick={() => goToField(targetId)}
               >
                 {fieldLabel}
               </Button>

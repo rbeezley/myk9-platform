@@ -10,9 +10,6 @@ import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
 
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
 vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
-vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
-  subscribeToShowChanges: () => () => {},
-}));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: vi.fn().mockResolvedValue({ data: [], error: null }) },
 }));

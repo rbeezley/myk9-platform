@@ -2,22 +2,28 @@
 --
 -- One published random-draw show whose entries closed yesterday, one trial, three classes:
 --   C1 limit 1, two requests (dogs 401, 402)      -> one drawn in, one waiting at position 1
---   C2 limit 3, two requests (dogs 401, 403)      -> both drawn in
---   C3 cancelled, one request (dog 404)           -> void
--- plus a draw show whose entries are still open (S2) and a first-received show (S3).
+--   C2 limit 3, requests for dogs 401 and 403     -> 401 drawn in; 403 is void: that dog already waits for
+--                                                    ANOTHER exhibitor (a co-owner), whose row is untouched
+--   C3 cancelled, C4 completed (dog 404)          -> both void
+--   C5 belongs to ANOTHER show's trial (dog 404)  -> void
+-- plus a draw show whose entries are still open (S2), a first-received show (S3) and a cancelled draw show (S4).
 --
 -- D1  an exhibitor cannot run the draw (42501)
 -- D2  a draw show whose entries are still open refuses (55000)
 -- D3  a first-received show refuses (55000)
--- D4  the secretary's draw files 5 requests: 3 drawn in, 1 waitlisted, 1 void
--- D5  the stored order is exactly sha256(seed || ':' || id) ascending, and the seed is the one given
--- D6  every request has a distinct draw position 1..5 matching the stored order
--- D7  the winner of C1 holds a pending-payment entry and C1 has exactly one such entry (the limit)
+-- D3b a cancelled show refuses (55000)
+-- D4  the secretary's draw files 7 requests: 2 drawn in, 1 waitlisted, 4 void
+-- D5  the seed is generated on the server (72 characters); the stored order is exactly
+--     sha256(seed || ':' || id) ascending
+-- D6  every request has a distinct draw position 1..7
+-- D7  C1 holds exactly one pending-payment entry (its limit)
 -- D8  the C1 loser waits at position 1 on the wait list
--- D9  both C2 requests hold a pending-payment entry
+-- D9  C2: one pending-payment entry (dog 401); the co-owner's wait-list row is untouched and the 403 request is void
+-- D9c the completed class and the other show's class are void
 -- D10 a second draw for the same show is refused (55000)
--- D11 a request is still 'requested' on the show whose draw has not run
--- D12 wiring: anon cannot execute run_entry_draw nor read the tables; authenticated cannot write them
+-- D12 wiring: no client can pass a seed (the 2-argument function is unreachable for authenticated and anon);
+--     anon cannot execute run_entry_draw nor read the tables; authenticated cannot write them
+-- D13 a draw show cannot also hold a mail-in reservation (23514)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -67,7 +73,8 @@ UPDATE public.clubs SET is_demo = true WHERE id = pg_temp.id('021');
 
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES (pg_temp.id('011'), 'Pat', 'Owner3045', 'myk9-3045-exhibitor@example.test'),
-       (pg_temp.id('013'), 'Sam', 'Secretary3045', 'myk9-3045-secretary@example.test');
+       (pg_temp.id('013'), 'Sam', 'Secretary3045', 'myk9-3045-secretary@example.test'),
+       (pg_temp.id('015'), 'Casey', 'CoOwner3045', 'myk9-3045-coowner@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -78,13 +85,24 @@ VALUES
   (pg_temp.id('012'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'myk9-3045-exhibitor@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   (pg_temp.id('014'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-   'myk9-3045-secretary@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+   'myk9-3045-secretary@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+  (pg_temp.id('016'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'myk9-3045-coowner@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 UPDATE public.people SET auth_user_id = pg_temp.id('012') WHERE id = pg_temp.id('011');
 UPDATE public.people SET auth_user_id = pg_temp.id('014') WHERE id = pg_temp.id('013');
+UPDATE public.people SET auth_user_id = pg_temp.id('016') WHERE id = pg_temp.id('015');
 
 INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
 SELECT pg_temp.id('011'), pg_temp.id('012')
 WHERE NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles WHERE auth_user_id = pg_temp.id('012'));
+
+INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+SELECT pg_temp.id('015'), pg_temp.id('016')
+WHERE NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles WHERE auth_user_id = pg_temp.id('016'));
+
+CREATE FUNCTION pg_temp.profile2() RETURNS uuid LANGUAGE sql STABLE AS $f$
+  SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('016')
+$f$;
 
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 SELECT pg_temp.id('013'), r.id, pg_temp.id('021'), true, pg_temp.id('014')
@@ -105,11 +123,15 @@ SELECT v.id, v.name, 'AKC',
 FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
      (VALUES (pg_temp.id('101'), 'MYK9-3045 Closed Draw', -2, 'random_draw'),
              (pg_temp.id('102'), 'MYK9-3045 Open Draw', 10, 'random_draw'),
-             (pg_temp.id('103'), 'MYK9-3045 First Received', -2, 'first_received')
+             (pg_temp.id('103'), 'MYK9-3045 First Received', -2, 'first_received'),
+             (pg_temp.id('104'), 'MYK9-3045 Cancelled Draw', -2, 'random_draw')
      ) AS v(id, name, close_offset, method);
+UPDATE public.shows SET status = 'cancelled' WHERE id = pg_temp.id('104');
 
 INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
 VALUES (pg_temp.id('201'), pg_temp.id('101'), 'MYK9-3045 Trial',
+        (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('202'), pg_temp.id('103'), 'MYK9-3045 Other Show Trial',
         (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC');
 
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee,
@@ -117,7 +139,9 @@ INSERT INTO public.classes (id, trial_id, name, element, level, status, status_s
 VALUES
   (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true),
   (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 3, true),
-  (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'cancelled', 'manual', 30, 3, true);
+  (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'cancelled', 'manual', 30, 3, true),
+  (pg_temp.id('304'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'completed', 'manual', 30, 3, true),
+  (pg_temp.id('305'), pg_temp.id('202'), 'Other Show Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-3045 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
@@ -131,7 +155,13 @@ VALUES
   (pg_temp.id('502'), pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('402')),
   (pg_temp.id('503'), pg_temp.id('101'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('401')),
   (pg_temp.id('504'), pg_temp.id('101'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('403')),
-  (pg_temp.id('505'), pg_temp.id('101'), pg_temp.id('303'), pg_temp.profile(), pg_temp.id('404'));
+  (pg_temp.id('505'), pg_temp.id('101'), pg_temp.id('303'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('506'), pg_temp.id('101'), pg_temp.id('304'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('507'), pg_temp.id('101'), pg_temp.id('305'), pg_temp.profile(), pg_temp.id('404'));
+
+-- A co-owner already waits for dog 403 in C2.
+INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
+VALUES (pg_temp.id('601'), pg_temp.id('302'), pg_temp.profile2(), pg_temp.id('403'), 1);
 
 -- ---------------------------------------------------------------------------
 -- D1-D3: refusals
@@ -156,33 +186,38 @@ SELECT pg_temp.expect_sqlstate(
   format('SELECT public.run_entry_draw(%L)', pg_temp.id('103')), '55000',
   'D3 a first-received show has no draw');
 
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.run_entry_draw(%L)', pg_temp.id('104')), '55000',
+  'D3b a cancelled show has no draw');
+
 -- ---------------------------------------------------------------------------
 -- D4-D9: the draw
 -- ---------------------------------------------------------------------------
 SELECT set_config('myk9.draw_result',
-  public.run_entry_draw(pg_temp.id('101'), 'myk9-3045-test-seed')::text, true);
+  public.run_entry_draw(pg_temp.id('101'))::text, true);
 
 SELECT pg_temp.expect_eq(
   (SELECT (r->>'requests') || '/' || (r->>'drawn_in') || '/' || (r->>'waitlisted') || '/' || (r->>'void')
      FROM (SELECT current_setting('myk9.draw_result')::jsonb AS r) x),
-  '5/3/1/1', 'D4 5 requests: 3 drawn in, 1 waitlisted, 1 void');
+  '7/2/1/4', 'D4 7 requests: 2 drawn in, 1 waitlisted, 4 void');
 
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(
-  (SELECT d.seed FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
-  'myk9-3045-test-seed', 'D5a the stored seed is the one given');
+  (SELECT length(d.seed)::text FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
+  '72', 'D5a the seed was generated on the server (two UUIDs)');
 
 SELECT pg_temp.expect_eq(
   (SELECT d.ordered_request_ids::text FROM public.draw_runs d WHERE d.show_id = pg_temp.id('101')),
-  (SELECT jsonb_agg(r.id ORDER BY sha256(convert_to('myk9-3045-test-seed' || ':' || r.id::text, 'UTF8')), r.id)::text
-     FROM public.entry_draw_requests r WHERE r.show_id = pg_temp.id('101')),
+  (SELECT jsonb_agg(r.id ORDER BY sha256(convert_to(d.seed || ':' || r.id::text, 'UTF8')), r.id)::text
+     FROM public.entry_draw_requests r, public.draw_runs d
+    WHERE r.show_id = pg_temp.id('101') AND d.show_id = pg_temp.id('101')),
   'D5b the stored order is sha256(seed:id) ascending');
 
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(r.draw_position::text, ',' ORDER BY r.draw_position)
      FROM public.entry_draw_requests r WHERE r.show_id = pg_temp.id('101')),
-  '1,2,3,4,5', 'D6 positions 1..5, each used once');
+  '1,2,3,4,5,6,7', 'D6 positions 1..7, each used once');
 
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries e
@@ -199,11 +234,17 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries e
     WHERE e.class_id = pg_temp.id('302') AND e.entry_status = 'pending-payment' AND e.deleted_at IS NULL),
-  '2', 'D9 both C2 requests hold a pending-payment entry');
+  '1', 'D9 C2 holds one pending-payment entry (dog 401)');
 
 SELECT pg_temp.expect_eq(
-  (SELECT r.status FROM public.entry_draw_requests r WHERE r.id = pg_temp.id('505')),
-  'void', 'D9b the cancelled class request is void');
+  (SELECT r.status FROM public.entry_draw_requests r WHERE r.id = pg_temp.id('504'))
+  || '/' || (SELECT w.status || '/' || (w.exhibitor_id = pg_temp.profile2())::text FROM public.waitlist_entries w WHERE w.id = pg_temp.id('601')),
+  'void/waiting/true', 'D9b the co-owner conflict is void and the other exhibitor''s row is untouched');
+
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(r.status, ',' ORDER BY r.id) FROM public.entry_draw_requests r
+    WHERE r.id IN (pg_temp.id('505'), pg_temp.id('506'), pg_temp.id('507'))),
+  'void,void,void', 'D9c cancelled, completed and other-show classes are void');
 
 -- ---------------------------------------------------------------------------
 -- D10: once only
@@ -227,8 +268,15 @@ SELECT pg_temp.expect_sqlstate(
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(
-  has_function_privilege('anon', 'public.run_entry_draw(uuid, text)', 'EXECUTE')::text,
+  has_function_privilege('anon', 'public.run_entry_draw(uuid)', 'EXECUTE')::text,
   'false', 'D12c anon cannot execute run_entry_draw');
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('authenticated', 'private.run_entry_draw_seeded(uuid, text)', 'EXECUTE')
+   OR has_function_privilege('anon', 'private.run_entry_draw_seeded(uuid, text)', 'EXECUTE'))::text,
+  'false', 'D12e no client can pass a seed');
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.shows SET mail_in_strategy = 'fixed', mail_in_value = 5 WHERE id = %L$q$, pg_temp.id('101')),
+  '23514', 'D13 a draw show cannot hold a mail-in reservation');
 SELECT pg_temp.expect_eq(
   (has_table_privilege('anon', 'public.entry_draw_requests', 'SELECT')
    OR has_table_privilege('anon', 'public.draw_runs', 'SELECT'))::text,

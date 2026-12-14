@@ -13,7 +13,9 @@
 --   * public.draw_runs: the audit record of the one draw a show gets: seed, who ran it, when, counts, and every
 --     request id in drawn order. Anyone holding the seed can recompute the order:
 --     sha256(seed || ':' || request id), ascending, ties broken by request id.
---   * public.run_entry_draw(p_show_id, p_seed): show secretaries and site admins only, once entries have closed.
+--   * public.run_entry_draw(p_show_id): show secretaries and site admins only, once entries have closed. The seed is
+--     ALWAYS generated on the server: a caller-supplied seed would let a secretary try seeds offline and keep the one
+--     that favours chosen entrants. Tests seed through private.run_entry_draw_seeded, which clients cannot reach.
 --     It orders ALL the show's requests with one seeded permutation, files each as a wait-list row in that order
 --     (so the wait list is in drawn order), then offers the spot with the existing
 --     promote_waitlist_entry_internal. That function already refuses a full class ('Class is full') or a full
@@ -43,6 +45,14 @@ ALTER TABLE public.shows
 ALTER TABLE public.shows
   ADD CONSTRAINT shows_entry_method_check
   CHECK (entry_method IN ('first_received', 'random_draw'));
+
+-- A draw show has no mail-in reservation: mailed requests join the same draw, and a reservation would hold seats back
+-- from it (get_judge_day_capacity_live subtracts it). Per-show pick-one, owner decision 2026-06-20 and 2026-12-14.
+ALTER TABLE public.shows
+  DROP CONSTRAINT IF EXISTS shows_draw_has_no_mail_in_reservation;
+ALTER TABLE public.shows
+  ADD CONSTRAINT shows_draw_has_no_mail_in_reservation
+  CHECK (entry_method = 'first_received' OR COALESCE(mail_in_strategy, 'none') = 'none');
 
 COMMENT ON COLUMN public.shows.entry_method IS
   'MYK9-3045: how entries are accepted. first_received = spots go in the order entries arrive (default). random_draw = entries are collected without a charge and the secretary runs one seeded draw after entries close.';
@@ -127,7 +137,7 @@ INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to,
   ('draw_runs', 'run_by', 'sign_in', 'stays', 'history')
 ON CONFLICT (table_name, column_name) DO NOTHING;
 
-CREATE OR REPLACE FUNCTION public.run_entry_draw(p_show_id uuid, p_seed text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION private.run_entry_draw_seeded(p_show_id uuid, p_seed text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -136,6 +146,7 @@ AS $$
 DECLARE
   v_method text;
   v_closes timestamptz;
+  v_show_status text;
   v_seed text;
   v_run_id uuid := pg_catalog.gen_random_uuid();
   v_req public.entry_draw_requests;
@@ -148,8 +159,8 @@ DECLARE
   v_void integer := 0;
   v_order jsonb := '[]'::jsonb;
 BEGIN
-  SELECT s.entry_method, w.closes_at
-  INTO v_method, v_closes
+  SELECT s.entry_method, w.closes_at, s.status
+  INTO v_method, v_closes, v_show_status
   FROM public.shows s
   CROSS JOIN LATERAL private.show_entry_window(
     s.id, s.entry_open_date, s.entry_open_time, s.entry_close_date, s.entry_close_time
@@ -169,6 +180,11 @@ BEGIN
 
   IF v_method <> 'random_draw' THEN
     RAISE EXCEPTION 'This show does not use a random draw' USING ERRCODE = '55000';
+  END IF;
+
+  -- Not a draft, cancelled or finished show: offers there would charge for a show that is not happening.
+  IF v_show_status NOT IN ('published', 'upcoming') THEN
+    RAISE EXCEPTION 'The draw can only run for a published show that has not started' USING ERRCODE = '55000';
   END IF;
 
   IF v_closes IS NULL OR pg_catalog.now() < v_closes THEN
@@ -195,9 +211,16 @@ BEGIN
     v_order := v_order || pg_catalog.to_jsonb(v_req.id);
 
     -- A class that was cancelled or removed, or a dog that was deleted, cannot be entered.
+    -- The class must belong to THIS show through a live trial, and still be open for entries.
     IF NOT EXISTS (
-         SELECT 1 FROM public.classes c
-         WHERE c.id = v_req.class_id AND c.deleted_at IS NULL AND c.status IS DISTINCT FROM 'cancelled'
+         SELECT 1
+         FROM public.classes c
+         JOIN public.trials t ON t.id = c.trial_id
+         WHERE c.id = v_req.class_id
+           AND t.show_id = p_show_id
+           AND t.deleted_at IS NULL
+           AND c.deleted_at IS NULL
+           AND c.status IN ('upcoming', 'in_progress')
        )
        OR NOT EXISTS (
          SELECT 1 FROM public.dogs d WHERE d.id = v_req.dog_id AND d.deleted_at IS NULL
@@ -219,6 +242,16 @@ BEGIN
       AND w.status IN ('waiting', 'offered')
     ORDER BY w.position NULLS LAST, w.created_at
     LIMIT 1;
+
+    -- The dog already waits for a DIFFERENT exhibitor (a co-owner): that row is not this request's to claim,
+    -- and an offer would go to the wrong person. The request is void; the secretary sees it in the run.
+    IF FOUND AND v_wl.exhibitor_id <> v_req.exhibitor_id THEN
+      UPDATE public.entry_draw_requests
+      SET status = 'void', draw_run_id = v_run_id, draw_position = v_i
+      WHERE id = v_req.id;
+      v_void := v_void + 1;
+      CONTINUE;
+    END IF;
 
     IF NOT FOUND THEN
       SELECT COALESCE(MAX(w.position), 0) + 1
@@ -281,10 +314,25 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.run_entry_draw(uuid, text) IS
-  'MYK9-3045: runs the show''s one random draw, after entries close. Show secretaries and site admins only. Orders every request with a seeded permutation, files each as a wait-list row in that order, offers a spot where promote_waitlist_entry_internal allows it (it refuses a full class or judge-day), and records the run in draw_runs. p_seed is for tests and audits; leave it out to use a random seed.';
+COMMENT ON FUNCTION private.run_entry_draw_seeded(uuid, text) IS
+  'MYK9-3045: the draw itself. Show secretaries and site admins only, after entries close, once per show. p_seed exists for tests and audits; clients reach it only through public.run_entry_draw, which always generates the seed on the server.';
 
-REVOKE ALL ON FUNCTION public.run_entry_draw(uuid, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.run_entry_draw(uuid, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION private.run_entry_draw_seeded(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded(uuid, text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.run_entry_draw(p_show_id uuid)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT private.run_entry_draw_seeded(p_show_id, NULL);
+$$;
+
+COMMENT ON FUNCTION public.run_entry_draw(uuid) IS
+  'MYK9-3045: runs the show''s one random draw, after entries close. Show secretaries and site admins only. The seed is always generated on the server and stored in draw_runs. Orders every request with a seeded permutation, files each as a wait-list row in that order, and offers a spot where promote_waitlist_entry_internal allows it (it refuses a full class or judge-day).';
+
+REVOKE ALL ON FUNCTION public.run_entry_draw(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.run_entry_draw(uuid) TO authenticated, service_role;
 
 COMMIT;

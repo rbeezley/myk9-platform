@@ -86,6 +86,8 @@ jobs:
           mkdir -p "$PNPM_HOME"
           echo "PNPM_HOME=$PNPM_HOME" >> "$GITHUB_ENV"
           echo "$PNPM_HOME" >> "$GITHUB_PATH"
+          # $GITHUB_PATH only reaches LATER steps; this one needs it now.
+          export PATH="$PNPM_HOME:$PATH"
           pnpm add -g @openai/codex@0.177.1
 
       - name: Configure Codex (read-only, no project docs, stripped env)
@@ -187,9 +189,8 @@ jobs:
           # No comment search: another workflow sharing the bot identity cannot
           # supply a body for this artifact.
           if [ ! -s "$RUNNER_TEMP/evidence-body.txt" ]; then
-            echo "no evidence comment from this run"
-            echo "name=" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::the review finished (exit ${{ steps.review.outputs.exit_code }}) but recorded no evidence body"
+            exit 1
           fi
           name="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$GITHUB_WORKSPACE/base/scripts/qa/workflow-evidence.ts" --artifact-name "$RUNNER_TEMP/evidence-body.txt")"
           mkdir -p "$RUNNER_TEMP/evidence"
@@ -218,9 +219,28 @@ jobs:
         run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON base/scripts/qa/review-gate.ts
 
       - name: Fail the run when the review did not complete
-        if: steps.review.outputs.exit_code == '2' || steps.review.outputs.exit_code == ''
+        if: steps.review.outputs.exit_code != '0' && steps.review.outputs.exit_code != '1'
         timeout-minutes: 1
         shell: bash
         run: |
           echo "::error::No verdict was recorded. Re-apply the codex-review label after the cause is fixed."
           exit 1
+
+      # Fail closed. A comment made with the workflow token does not trigger the
+      # ordinary gate workflow, so if this run broke AFTER the review started
+      # (artifact upload, gate re-evaluation, anything), an older green status
+      # for this head could outlive a withdrawal posted by this very run. Same
+      # fallback review-gate.yml carries.
+      - name: Post a failure status when this run broke after the review started
+        if: failure() && steps.review.outcome != 'skipped'
+        timeout-minutes: 3
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
+            -f state=failure \
+            -f context='Review gate' \
+            -f description='codex review run did not finish cleanly; re-apply the codex-review label' \
+            -f target_url="$RUN_URL"

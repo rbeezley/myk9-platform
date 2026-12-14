@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateReviewGate, parseGateComments, overrideAccepted } from './review-gate';
+import {
+  evaluateReviewGate,
+  overrideAccepted,
+  parseGateComments,
+  verifyWorkflowComments,
+} from './review-gate';
 import {
   evidenceArtifactName,
   verifyWorkflowEvidence,
@@ -138,5 +143,35 @@ describe('gate trust for workflow-verified comments', () => {
       comments: [{ ...base, body: BODY }],
     });
     expect(unverified.state).toBe('failure');
+  });
+});
+
+describe('verifyWorkflowComments: replay protection', () => {
+  const rest = (over: Record<string, unknown> = {}) => ({
+    body: BODY,
+    created_at: '2026-12-14T10:00:00Z',
+    updated_at: '2026-12-14T10:00:00Z',
+    author_association: 'NONE',
+    user: { login: 'github-actions[bot]' },
+    ...over,
+  });
+  const gh = fakeGh();
+  it('verifies the first unedited comment and ignores a reposted copy', () => {
+    const out = verifyWorkflowComments(gh, REPO, [
+      rest(),
+      rest({ created_at: '2026-12-14T11:00:00Z', updated_at: '2026-12-14T11:00:00Z' }),
+    ]);
+    expect(out.map(c => c.workflowVerified)).toEqual([true, false]);
+  });
+  it('ignores a bot comment that was edited', () => {
+    const out = verifyWorkflowComments(gh, REPO, [rest({ updated_at: '2026-12-14T12:00:00Z' })]);
+    expect(out[0]?.workflowVerified).toBe(false);
+  });
+  it('never calls GitHub for human comments', () => {
+    const boom = () => {
+      throw new Error('should not be called');
+    };
+    const out = verifyWorkflowComments(boom, REPO, [rest({ user: { login: 'rbeezley' } })]);
+    expect(out[0]?.workflowVerified).toBe(false);
   });
 });

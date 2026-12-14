@@ -50,7 +50,11 @@ import {
 } from './review-tier.ts';
 import { fetchAddedFiles, verifyDependencyManifests } from './optional-review-inputs.ts';
 import { exemptBaselineFilesViaGh } from './review-tier-exemptions.ts';
-import { verifyWorkflowEvidence } from './workflow-evidence.ts';
+import {
+  evidenceArtifactName,
+  verifyWorkflowEvidence,
+  WORKFLOW_BOT_LOGIN,
+} from './workflow-evidence.ts';
 
 export const REVIEW_GATE_CONTEXT = 'Review gate';
 
@@ -865,6 +869,41 @@ interface PrView {
   changedFiles?: number;
 }
 
+/**
+ * MYK9-3041: maps REST comments to gate comments and marks the ones a real Codex
+ * review run wrote. A genuine bot comment is posted once and never edited, so a
+ * comment counts only if it is unedited and is the FIRST comment with its body:
+ * a reposted copy of an earlier clean comment, or an older bot comment edited to
+ * match one, cannot restore a withdrawn green.
+ */
+export function verifyWorkflowComments(
+  run: GhRunner,
+  repo: string,
+  comments: readonly RestComment[]
+): GateComment[] {
+  const seen = new Set<string>();
+  return comments.map(c => {
+    let workflowVerified = false;
+    if (c.user?.login === WORKFLOW_BOT_LOGIN && c.body.startsWith('Review gate:')) {
+      const key = evidenceArtifactName(c.body);
+      const first = !seen.has(key);
+      seen.add(key);
+      workflowVerified =
+        first &&
+        c.updated_at === c.created_at &&
+        verifyWorkflowEvidence(run, repo, { body: c.body, login: c.user.login });
+    }
+    return {
+      body: c.body,
+      createdAt: c.created_at,
+      updatedAt: c.updated_at,
+      author: c.user?.login,
+      authorAssociation: c.author_association,
+      workflowVerified,
+    };
+  });
+}
+
 /** REST shape — `gh pr view --json comments` carries no edit timestamp. */
 interface RestComment {
   body: string;
@@ -999,17 +1038,7 @@ export function runCli(
         baseSha: view.baseRefOid,
         headSha: view.headRefOid,
       }),
-      comments: comments.map(c => ({
-        body: c.body,
-        createdAt: c.created_at,
-        updatedAt: c.updated_at,
-        author: c.user?.login,
-        authorAssociation: c.author_association,
-        workflowVerified: verifyWorkflowEvidence(run, repo, {
-          body: c.body,
-          login: c.user?.login,
-        }),
-      })),
+      comments: verifyWorkflowComments(run, repo, comments),
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

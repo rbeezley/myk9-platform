@@ -214,4 +214,9 @@ describe('ClockTimeInput', () => {
     // The AM/PM group sits beside it, not inside the shrinkable box.
     expect(wrapper).not.toContainElement(screen.getByRole('button', { name: 'AM' }));
   });
+
+  it('draws the same visible border as the other form fields', () => {
+    render(<Harness />);
+    expect(field().className).toContain('border-[var(--input-border)]');
+  });
 });

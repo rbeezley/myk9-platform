@@ -14,7 +14,7 @@ import { scopeReaders } from './syncScopeReads';
 import { checkShortReplica, recountRemoteRows, shortReplicaMessage } from './shortReplicaCheck';
 export { countServerBackedRows };
 import { overReplicaWatched, runStaleCleanup } from './syncStaleCleanup';
-import { beginRemoteCountPass, coverageFell } from './remoteCountCadence';
+import { beginRemoteCountPass, coverageFell, emptyScopeIsKnownEmpty } from './remoteCountCadence';
 import { isConflictSurfacingEnabled } from './conflictConfig';
 import type {
   SyncScope,
@@ -138,7 +138,8 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
 
     const forced =
       options.forceFullSync === true ||
-      localRows.length === 0 ||
+      (localRows.length === 0 &&
+        !emptyScopeIsKnownEmpty(0, metadata, accountOwned ? syncingAuthUserId : undefined)) ||
       scopeNotStampedByMe ||
       fullSyncStale;
     const fell = coverageFell(localRows, metadata?.expectedRemoteRows);

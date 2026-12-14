@@ -388,10 +388,8 @@ describe("virtual reader follows the engine's count cadence", () => {
     expect(await countHeads(minutes, false)).toBe(2 * COUNTED_TABLES.length);
   });
 
-  it('counts an empty table on every pass, as the engine forces for an empty replica', async () => {
-    expect(await countHeads(minutes, false, { seed: false, table: 'waitlist_entries' })).toBe(
-      minutes.length
-    );
+  it('counts an empty table once, then on the cadence: the server reported it empty (MYK9-3037)', async () => {
+    expect(await countHeads(minutes, false, { seed: false, table: 'waitlist_entries' })).toBe(2);
     expect(await countHeads(minutes, false, { seed: true, table: 'waitlist_entries' })).toBe(2);
   });
 
@@ -499,10 +497,12 @@ describe("virtual reader follows the application's id-scan cadence (MYK9-1302)",
     expect(await idScans([0, 1, 2], true)).toEqual({ dogs: 3, dog_registrations: 3, clubs: 3 });
   });
 
-  it('scans on every pass while the replica is empty, as the app does after each forced full sync', async () => {
+  it('scans on every pass while an uncounted replica is empty; a counted-empty table scans once (MYK9-3037)', async () => {
+    // dogs and clubs have no engine count, so an empty replica cannot be proven empty and still
+    // forces a full sync each pass; dog_registrations is counted, and the server said 0.
     expect(await idScans([0, 1, 2], false, { seed: false })).toEqual({
       dogs: 3,
-      dog_registrations: 3,
+      dog_registrations: 1,
       clubs: 3,
     });
   });

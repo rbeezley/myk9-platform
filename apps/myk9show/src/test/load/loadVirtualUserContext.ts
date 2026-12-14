@@ -52,9 +52,11 @@ export interface ReaderContext {
    * the HEAD. After the table's pass SUCCEEDS call `record` with whether the HEAD
    * succeeded and how many rows the delta returned; a failed pass records nothing.
    */
+  /** A counted pass found the table empty on the server, so the engine no longer forces a full read (MYK9-3037). */
+  isKnownEmpty(table: string): boolean;
   countGate(table: string): {
     readonly count: boolean;
-    record(counted: boolean, fetchedRows: number): void;
+    record(counted: boolean, fetchedRows: number, remoteCount?: number): void;
   };
   /**
    * The app's id-scan cadence for `table` (`services/replication/idScanCadence.ts`,

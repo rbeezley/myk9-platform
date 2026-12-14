@@ -112,6 +112,8 @@ export class LoadVirtualUser {
   private readonly countOwners = new Map<string, object>();
   /** Rows this reader has ever received per table: an empty replica forces the engine to count every pass. */
   private readonly rowsSeen = new Map<string, number>();
+  /** Tables a counted pass found empty on the server (MYK9-3037): the engine then stops forcing them. */
+  private readonly knownEmpty = new Set<string>();
   /** When each table's id scan last completed on this reader (the app's device-session stamp). */
   private readonly idScannedAt = new Map<string, number>();
   /**
@@ -197,6 +199,7 @@ export class LoadVirtualUser {
       classColumnSelect: this.classColumnSelect,
       sinceIso: (table, bufferMs) => this.sinceIso(table, bufferMs),
       advance: (table, rows) => this.advance(table, rows),
+      isKnownEmpty: table => this.knownEmpty.has(table),
       countGate: table => {
         let owner = this.countOwners.get(table);
         if (!owner) {
@@ -204,13 +207,16 @@ export class LoadVirtualUser {
           this.countOwners.set(table, owner);
         }
         // The engine's own forced count: an empty local replica counts every pass.
-        const forced = (this.rowsSeen.get(table) ?? 0) === 0;
+        const forced = (this.rowsSeen.get(table) ?? 0) === 0 && !this.knownEmpty.has(table);
         const decision = decideRemoteCount(owner, undefined, forced, {
           ...(this.options.countEveryPass ? { everyPass: true } : {}),
         });
         return {
           count: decision.count,
-          record: (counted, fetchedRows) =>
+          record: (counted, fetchedRows, remoteCount) => {
+            if (remoteCount === 0 && fetchedRows === 0 && (this.rowsSeen.get(table) ?? 0) === 0) {
+              this.knownEmpty.add(table);
+            }
             recordRemoteCountPass(
               owner,
               undefined,
@@ -218,7 +224,8 @@ export class LoadVirtualUser {
               fetchedRows,
               // The adapter's remotePageSize: armbands page to completion and set none.
               UNCAPPED_COUNT_TABLES.has(table) ? undefined : POSTGREST_MAX_ROWS
-            ),
+            );
+          },
         };
       },
       idScanGate: table => {
@@ -226,7 +233,7 @@ export class LoadVirtualUser {
         const now = Date.now();
         // An empty local replica makes the engine run a full sync on every pass,
         // and the app scans after every full sync (Codex, MYK9-1302).
-        const emptyReplica = (this.rowsSeen.get(table) ?? 0) === 0;
+        const emptyReplica = (this.rowsSeen.get(table) ?? 0) === 0 && !this.knownEmpty.has(table);
         const scan =
           this.options.idScanEveryPass === true ||
           emptyReplica ||

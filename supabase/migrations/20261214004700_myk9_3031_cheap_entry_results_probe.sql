@@ -116,16 +116,6 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT COALESCE(array_agg(m.id), '{}'::uuid[]) INTO v_moved_people
-  FROM (
-    SELECT p.id FROM public.people p WHERE p.updated_at >= v_since
-    UNION
-    SELECT tp.id
-    FROM public.exhibitor_profiles tep
-    JOIN public.people tp ON tp.auth_user_id = tep.auth_user_id
-    WHERE tep.updated_at >= v_since
-  ) AS m;
-
   changed :=
     -- e
     EXISTS (
@@ -185,7 +175,26 @@ BEGIN
       FROM public.entries e
       JOIN public.dogs d ON d.id = e.dog_id
       WHERE e.show_id = p_show_id AND d.updated_at >= v_since
-    )
+    );
+
+  -- Cheaper arms first: an active show answers TRUE above without ever building the platform-wide
+  -- people set below (Codex review, round 1).
+  IF changed THEN
+    RETURN;
+  END IF;
+
+  SELECT COALESCE(array_agg(m.id), '{}'::uuid[]) INTO v_moved_people
+  FROM (
+    SELECT p.id FROM public.people p WHERE p.updated_at >= v_since
+    UNION
+    SELECT tp.id
+    FROM public.exhibitor_profiles tep
+    JOIN public.people tp ON tp.auth_user_id = tep.auth_user_id
+    WHERE tep.updated_at >= v_since
+  ) AS m;
+
+  changed :=
+    FALSE
     -- consent (MYK9-3031): drive from the people who moved, not from every entry of the show.
     -- v_moved_people is empty almost always, so this costs nothing then; otherwise it probes
     -- entries.handler_id and the dogs' owner / co-owner for those ids only. Same set as before:

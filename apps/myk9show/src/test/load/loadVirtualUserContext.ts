@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DeltaReadPlan } from './loadVirtualUserChangeProbe';
 import type { EnrichmentCache } from './loadVirtualUserEnrichmentCache';
 
 /**
@@ -35,6 +36,8 @@ export interface RequestOutcome<T> {
   readonly ok: boolean;
   readonly rows: T[];
   readonly count: number | null;
+  /** The response body as sent, for an RPC whose answer is an object, not rows. */
+  readonly data?: unknown;
 }
 
 export interface ReaderContext {
@@ -80,6 +83,10 @@ export interface ReaderContext {
   pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
   /** What the app remembers between classes deltas, so an unchanged class costs no follow-up. */
   readonly enrichmentCache: EnrichmentCache;
+  /** MYK9-3017: whether this pass's change probe lets `table`'s delta read be skipped. */
+  deltaPlan(table: string, bufferMs: number): DeltaReadPlan;
+  /** MYK9-3017: send the pass's one change probe (nothing when cold or with the flag off). */
+  probeChanges(): Promise<void>;
   /** Count rows a pass downloaded, for the pass result. */
   tally(rows: number): void;
   /** Issue one request, record a sample for it, and never throw. */
@@ -133,7 +140,7 @@ export class PassRecorder {
         return failed();
       }
       this.samples.push({ table: label, durationMs, ok: true, status: 200 });
-      return { ok: true, rows: (data ?? []) as T[], count: count ?? null };
+      return { ok: true, rows: (data ?? []) as T[], count: count ?? null, data };
     } catch (error) {
       // Same reasoning for a request aborted mid-flight rather than before it began.
       if (this.signal.aborted || (error as { name?: string })?.name === 'AbortError') {

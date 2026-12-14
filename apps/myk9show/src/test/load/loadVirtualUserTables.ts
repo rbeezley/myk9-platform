@@ -16,7 +16,8 @@ import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnric
  * Each function mirrors one `Replicated*Table.sync` adapter: the count the engine
  * takes before a fetch (`getRemoteRowCount`), the delta, and the table's follow-up
  * reads. `loadVirtualUser.fidelity.test.ts` runs the real tables and asserts the
- * requests are identical.
+ * requests are identical. The pass's one change probe (MYK9-3017) is in
+ * `loadVirtualUserChangeProbe.ts`.
  */
 
 /** `REPLICATION_INCREMENTAL_BUFFER_MS` and `..._HIGH_CHURN` in packages/replication. */
@@ -97,6 +98,10 @@ async function readKeysetDelta<T extends TimestampedRow>(
   bufferMs: number = INCREMENTAL_BUFFER_MS,
   narrow: Narrow = q => q
 ): Promise<T[] | null> {
+  // MYK9-3017: the pass's change probe may say this read is not needed; the sync then goes on
+  // with no rows, as the engine's does.
+  const plan = ctx.deltaPlan(table, bufferMs);
+  if (plan.skip) return [];
   const rows: T[] = [];
   let cursor: { updatedAt: string; id: string } | undefined;
   let previousPageLength = 0;
@@ -129,6 +134,7 @@ async function readKeysetDelta<T extends TimestampedRow>(
   }
   ctx.advance(table, rows);
   ctx.tally(rows.length);
+  plan.record();
   return rows;
 }
 
@@ -358,7 +364,11 @@ async function lookupCompletedShows(ctx: ReaderContext): Promise<void> {
   );
 }
 
-/** One full pass: every table at once, as `Promise.all` over the replicated tables does. */
+/**
+ * One full pass: the change probe first (MYK9-3017, the provider sends it before any table
+ * starts), then every table at once, as `Promise.all` over the replicated tables does.
+ */
 export async function runReaderPass(ctx: ReaderContext): Promise<void> {
+  await ctx.probeChanges();
   await Promise.all([lookupCompletedShows(ctx), ...READER_TABLE_PASSES.map(({ run }) => run(ctx))]);
 }

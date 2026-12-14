@@ -53,8 +53,10 @@ export interface FakePostgrestOptions {
    */
   probeChanged?: readonly string[];
   readonly probeServerNow?: string;
-  /** Fail the change probe with a 500. */
-  readonly failProbe?: boolean;
+  /** Fail the change probe with a 500 (mutable: fail it from a later pass on). */
+  failProbe?: boolean;
+  /** Answer the armbands read with one assigned armband, so the reader's replica is warm. */
+  readonly seedArmbands?: boolean;
 }
 
 const COUNTED_TABLES = ['shows', 'trials', 'classes', 'judge_assignments', 'waitlist_entries'];
@@ -130,6 +132,11 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
       return continuation
         ? json([])
         : json([{ id: `${table}-seed`, updated_at: '2026-01-01T00:00:00.000Z' }]);
+    }
+    if (options.seedArmbands && method === 'GET' && table === 'armbands') {
+      return continuation
+        ? json([])
+        : json([{ id: 'armbands-seed', updated_at: '2026-01-01T00:00:00.000Z' }]);
     }
     if (options.seedScannedTables && method === 'GET' && SCANNED_TABLES.includes(table)) {
       return continuation

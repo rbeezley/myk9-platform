@@ -6,7 +6,11 @@ import {
   REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN,
   resetChangeProbeReads,
 } from '@myk9/replication';
-import { probeTableChanges } from '@/services/replication/changeProbe';
+import {
+  CHANGE_PROBE_TABLES as APP_CHANGE_PROBE_TABLES,
+  probeTableChanges,
+} from '@/services/replication/changeProbe';
+import { CHANGE_PROBE_TABLES as HARNESS_CHANGE_PROBE_TABLES } from './loadVirtualUserChangeProbe';
 import { supabase } from '@/services/database/supabaseClient';
 import { resetPastShowsFilterCache } from '@/services/replication/pastShowsFilter';
 import { CLASS_AUTHENTICATED_COLUMN_SELECT } from '@/services/database/classes/reads';
@@ -512,7 +516,11 @@ describe("virtual reader follows the application's id-scan cadence (MYK9-1302)",
 
 describe('virtual reader skips the delta reads the application skips (MYK9-3017)', () => {
   type MutableOptions = { -readonly [K in keyof FakePostgrestOptions]: FakePostgrestOptions[K] };
-  const SEEDED: FakePostgrestOptions = { seedCountedTables: true, seedScannedTables: true };
+  const SEEDED: FakePostgrestOptions = {
+    seedCountedTables: true,
+    seedScannedTables: true,
+    seedArmbands: true,
+  };
 
   beforeEach(() => {
     resetChangeProbeReads();
@@ -530,19 +538,26 @@ describe('virtual reader skips the delta reads the application skips (MYK9-3017)
     expect(results.filter(result => !result.success).map(result => result.tableName)).toEqual([]);
   }
 
-  /** Each side's requests, pass by pass, against identical servers. */
-  async function passes(count: number, options: FakePostgrestOptions) {
-    const appServer = createFakePostgrest({ ...options } as MutableOptions);
+  /** Each side's requests, pass by pass, against identical servers; `edit` changes a server before a pass. */
+  async function passes(
+    count: number,
+    options: FakePostgrestOptions,
+    edit: (pass: number, server: MutableOptions) => void = () => undefined
+  ) {
+    const appOptions = { ...options } as MutableOptions;
+    const appServer = createFakePostgrest(appOptions);
     wire.fetch = appServer.fetch;
     const app: string[][] = [];
     for (let pass = 0; pass < count; pass++) {
+      edit(pass, appOptions);
       resetPastShowsFilterCache();
       const before = appServer.requests.length;
       await appPass();
       app.push(appServer.requests.slice(before).map(normalizeRequest).sort());
     }
 
-    const readerServer = createFakePostgrest({ ...options } as MutableOptions);
+    const readerOptions = { ...options } as MutableOptions;
+    const readerServer = createFakePostgrest(readerOptions);
     const user = new LoadVirtualUser(
       {
         supabaseUrl: FIXTURE_URL,
@@ -555,12 +570,22 @@ describe('virtual reader skips the delta reads the application skips (MYK9-3017)
     );
     const reader: string[][] = [];
     for (let pass = 0; pass < count; pass++) {
+      edit(pass, readerOptions);
       const before = readerServer.requests.length;
       await user.syncOnce();
       reader.push(readerServer.requests.slice(before).map(normalizeRequest).sort());
     }
     return { app, reader };
   }
+
+  /** Every probed table; armbands is seeded too, so it is warm and probed from pass 1. */
+  const PROBED = Object.keys(APP_CHANGE_PROBE_TABLES);
+
+  it("probes the application's tables, in the provider's order", () => {
+    expect(HARNESS_CHANGE_PROBE_TABLES).toEqual(
+      REPLICATED_TABLES.map(({ name }) => name).filter(name => name in APP_CHANGE_PROBE_TABLES)
+    );
+  });
 
   const probes = (requests: string[]) =>
     requests.filter(line => line.startsWith('POST /rest/v1/rpc/replication_changes_since'));
@@ -577,9 +602,7 @@ describe('virtual reader skips the delta reads the application skips (MYK9-3017)
     expect(probes(app[1])).toHaveLength(1);
     expect(deltaReads(app[1], 'dogs')).toHaveLength(1);
     expect(probes(app[2])).toHaveLength(1);
-    for (const table of ['shows', 'trials', 'dogs', 'dog_registrations', 'clubs']) {
-      expect(deltaReads(app[2], table)).toEqual([]);
-    }
+    for (const table of PROBED) expect(deltaReads(app[2], table)).toEqual([]);
     // Tables whose rows carry values from other tables are never probed, so they still read.
     expect(deltaReads(app[2], 'classes')).toHaveLength(1);
     expect(deltaReads(app[2], 'judge_assignments')).toHaveLength(1);
@@ -593,12 +616,16 @@ describe('virtual reader skips the delta reads the application skips (MYK9-3017)
     expect(deltaReads(app[2], 'shows')).toEqual([]);
   });
 
-  it('reads every table after a failed probe', async () => {
-    const { app, reader } = await passes(3, { ...SEEDED, failProbe: true });
+  it('reads every table when the probe fails after earlier passes had settled', async () => {
+    // Passes 0-2 settle every probed table; the probe then fails on pass 3, and nothing skips.
+    const { app, reader } = await passes(4, SEEDED, (pass, server) => {
+      server.failProbe = pass === 3;
+    });
 
     expect(reader).toEqual(app);
-    expect(probes(app[2])).toHaveLength(1);
-    expect(deltaReads(app[2], 'shows')).toHaveLength(1);
+    expect(deltaReads(app[2], 'shows')).toEqual([]);
+    expect(probes(app[3])).toHaveLength(1);
+    for (const table of PROBED) expect(deltaReads(app[3], table)).toHaveLength(1);
   });
 
   it('keeps reading while the last read started inside the overlap window, by server time', async () => {

@@ -30,6 +30,7 @@ const showEditPanelMock = vi.hoisted<{
 // Mock auth context
 const mockAuthContext = {
   user: { id: 'user-1' } as Record<string, unknown> | null,
+  getUserRoles: () => [] as string[],
   // A secretary's grant is club-scoped — canManageShowSurface narrows on the
   // show's own club, matching is_trial_secretary(club) on the server. A fixture
   // with isSecretary and no scope is a user who cannot exist.

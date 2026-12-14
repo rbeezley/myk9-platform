@@ -44,7 +44,7 @@ vi.mock('./useMyEntriesInClass', () => ({
   useMyEntriesInClass: () => ({ myEntries: [], isAfterClass: false }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'secretary-1' } }),
+  useAuthContext: () => ({ user: { id: 'secretary-1' }, getUserRoles: () => [] }),
 }));
 vi.mock('@/services/database/judges', () => ({ upsertClassJudgeAssignment: vi.fn() }));
 vi.mock('@/components/common/PageShell', () => ({

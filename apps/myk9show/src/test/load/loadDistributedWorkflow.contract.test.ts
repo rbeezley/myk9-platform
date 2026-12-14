@@ -173,6 +173,12 @@ describe('manual distributed load workflow', () => {
     const prepareCheck = workflow.indexOf('517|504|0');
     expect(applied).toBeGreaterThan(lean);
     expect(prepareCheck).toBeGreaterThan(applied);
+    // MYK9-3026: the demo show is re-dated by its own file, once, after the fixture and before the
+    // postcondition; the restore (lean reseed) puts the canonical dates back.
+    expect(workflow.match(/-f supabase\/seed-load-demo-show-day\.sql/g)).toHaveLength(1);
+    const dated = workflow.indexOf('-f supabase/seed-load-demo-show-day.sql');
+    expect(dated).toBeGreaterThan(applied);
+    expect(prepareCheck).toBeGreaterThan(dated);
     const restore = workflow.slice(workflow.indexOf('Restore canonical seed'));
     expect(restore).not.toContain('seed-load-fixture.sql');
     expect(restore).toContain('"13|0|0"');

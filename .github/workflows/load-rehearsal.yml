@@ -310,6 +310,18 @@ jobs:
             -v ON_ERROR_STOP=1 \
             -f supabase/seed-load-fixture.sql
 
+      # The demo show is dated for show day for the rehearsal only, so exhibitor sessions pass the
+      # show-day gate. A separate file: the isolated e2e stack seeds the fixture too and needs the
+      # demo show dated as seed-demo.sql has it.
+      - name: Put the demo show on show day
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          psql \
+            "postgresql://postgres.${LOAD_TEST_PROJECT_REF}@${LOAD_TEST_DB_HOST}:${LOAD_TEST_ADMIN_DB_PORT}/postgres" \
+            -v ON_ERROR_STOP=1 \
+            -f supabase/seed-load-demo-show-day.sql
+
       - name: Verify canonical postcondition
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

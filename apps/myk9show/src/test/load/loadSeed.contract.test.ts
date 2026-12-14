@@ -256,9 +256,11 @@ describe('multi-show seed agrees with the fixture', () => {
     // MYK9-3026: show 0 is the canonical demo show, dated 45 days out, so exhibitor sessions on its
     // rings hit the ringside show-day gate. The fixture re-dates it (seed-demo.sql DELETEs and
     // re-inserts it, so the restore step puts the canonical dates back).
-    const start = fixture.indexOf('-- 17d. DEMO SHOW ON SHOW DAY');
-    expect(start).toBeGreaterThan(fixture.indexOf('-- 17c.'));
-    const block = fixture.slice(start, fixture.lastIndexOf('COMMIT;'));
+    const dayFile = readFileSync(resolve(repoRoot, 'supabase/seed-load-demo-show-day.sql'), 'utf8');
+    // Not in the shared fixture: the isolated e2e stack seeds that too (MYK9-3026).
+    expect(fixture).not.toContain('DEMO SHOW ON SHOW DAY');
+    expect(fixture).not.toContain(PRIMARY_LOAD_SHOW.trials[0].trialId + "'::uuid THEN 0");
+    const block = dayFile.slice(dayFile.indexOf('BEGIN;'), dayFile.lastIndexOf('COMMIT;'));
     expect(block).toContain('UPDATE public.shows');
     expect(block).toContain('UPDATE public.trials');
     expect(block).toContain("WHERE id = '" + PRIMARY_LOAD_SHOW.showId + "'::uuid");

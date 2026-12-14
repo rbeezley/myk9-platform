@@ -548,6 +548,12 @@ else
   BODY="$(printf 'Review gate: %s reviewed %s..%s — %s\n%slog sha256: %s\n\n<details><summary>%s verdict</summary>\n\n```text\n%s\n```\n\n</details>\n' \
     "$REVIEWER" "${BASE:0:9}" "${HEAD:0:9}" "$VERDICT" "$COVERAGE_LINE" "$HASH" "$REVIEWER" "$VERDICT_BLOCK")"
 fi
+# MYK9-3041: inside the Codex review workflow the comment names its own run, so
+# review-gate.ts can verify that the bot comment came from that workflow
+# (scripts/qa/workflow-evidence.ts). Outside GitHub Actions nothing is added.
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+  BODY="$(printf '%s\n\nWorkflow run: https://github.com/%s/actions/runs/%s' "$BODY" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+fi
 # MYK9-1787: a clean post says this head is ready to merge, so the phone-width
 # walk (scripts/qa/phone-walk.ts) must be green on it first. Enforced HERE, in
 # the only writer of evidence, because every tier and every re-post after a fix

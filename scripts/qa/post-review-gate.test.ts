@@ -122,6 +122,35 @@ describe('post-review-gate.sh', () => {
     });
   });
 
+  describe('workflow run line (MYK9-3041)', () => {
+    const postArgs = () => [
+      '42',
+      'codex',
+      'abc1234',
+      'def5678',
+      'no findings',
+      logFile('codex\nNo actionable defects found.\n'),
+    ];
+    it('ends the comment with the run URL inside GitHub Actions', () => {
+      const gh = stubGh();
+      const r = run(postArgs(), gh.bin, {
+        GITHUB_ACTIONS: 'true',
+        GITHUB_RUN_ID: '4242',
+        GITHUB_REPOSITORY: 'o/r',
+      });
+      expect(r.code).toBe(0);
+      const body = readFileSync(gh.calls, 'utf8');
+      expect(body).toMatch(/\n\nWorkflow run: https:\/\/github\.com\/o\/r\/actions\/runs\/4242\n/);
+      expect(body.startsWith('pr\ncomment\n42\n--body\nReview gate: codex reviewed')).toBe(true);
+    });
+    it('adds nothing outside GitHub Actions', () => {
+      const gh = stubGh();
+      const r = run(postArgs(), gh.bin, { GITHUB_ACTIONS: '', GITHUB_RUN_ID: '4242' });
+      expect(r.code).toBe(0);
+      expect(readFileSync(gh.calls, 'utf8')).not.toContain('Workflow run:');
+    });
+  });
+
   it('posts the evidence line first, then the log hash, then the verdict block', () => {
     const gh = stubGh();
     const log = logFile('codex\nNo actionable defects found.\n');

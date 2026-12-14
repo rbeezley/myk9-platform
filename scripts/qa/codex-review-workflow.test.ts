@@ -1,0 +1,113 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * MYK9-3041 guardrails for .github/workflows/codex-review.yml. The workflow runs
+ * a secret on `pull_request_target`, so the properties that keep PR code away
+ * from that secret are pinned here instead of living only in a comment.
+ */
+const source = readFileSync(resolve(process.cwd(), '.github/workflows/codex-review.yml'), 'utf8');
+interface Step {
+  name: string;
+  text: string;
+  uses?: string;
+  timeout?: number;
+}
+/** The workflow has no YAML parser dependency here: steps are the `      - name:` blocks. */
+const stepsText = source.slice(source.indexOf('\n    steps:\n'));
+const steps: Step[] = stepsText
+  .split(/\n      - (?=name: )/)
+  .slice(1)
+  .map(text => ({
+    text,
+    name: /^name: (.+)$/m.exec(text)?.[1] ?? '',
+    uses: /^\s+uses: (\S+)/m.exec(text)?.[1],
+    timeout: Number(/timeout-minutes: (\d+)/.exec(text)?.[1] ?? 0),
+  }));
+const header = source.slice(0, source.indexOf('\n    steps:\n'));
+const jobTimeout = Number(/^    timeout-minutes: (\d+)/m.exec(header)?.[1] ?? 0);
+
+describe('codex-review workflow guardrails', () => {
+  it('triggers only on pull_request_target labeled', () => {
+    expect(source).toMatch(/^on:\n  pull_request_target:\n    types: \[labeled\]\n\npermissions:/m);
+    expect(source).not.toMatch(
+      /^\s+(pull_request|push|workflow_dispatch|issue_comment|schedule):/m
+    );
+  });
+  it('runs only for the codex-review label, same-repo, non-draft PRs', () => {
+    expect(header).toContain("github.event.label.name == 'codex-review'");
+    expect(header).toContain('github.event.pull_request.head.repo.full_name == github.repository');
+    expect(header).toContain('github.event.pull_request.draft == false');
+  });
+  it('checks out the base branch for scripts and the PR head only into pr/', () => {
+    const checkouts = steps.filter(s => s.uses?.startsWith('actions/checkout'));
+    expect(checkouts).toHaveLength(2);
+    const [base, pr] = checkouts;
+    expect(base?.text).toContain('path: base');
+    expect(base?.text).not.toContain('ref:');
+    expect(pr?.text).toContain('path: pr');
+    expect(pr?.text).toContain('ref: ${{ github.event.pull_request.head.sha }}');
+    expect(pr?.text).toContain('persist-credentials: false');
+  });
+  it('never runs a script, install or build from the pr/ checkout', () => {
+    for (const step of steps) {
+      expect(step.text, step.name).not.toMatch(
+        /(^|[\s"'=])(\.\/)?pr\/(scripts|node_modules|\.github)/m
+      );
+      expect(step.text, step.name).not.toMatch(
+        /\bpnpm\b|\bnpx\b|\bnpm (ci|run|test)\b|\bnpm install(?! -g @openai\/codex@)/
+      );
+      expect(step.text, step.name).not.toMatch(/\bsource\s+pr\//);
+    }
+    // The only `cd pr` is the review step, which then runs the BASE copy of the script.
+    const cds = steps.filter(s => /^\s+cd pr$/m.test(s.text));
+    expect(cds.map(s => s.name)).toEqual(['Review the PR head with Codex and post the evidence']);
+    expect(cds[0]?.text).toContain('bash "$GITHUB_WORKSPACE/base/scripts/qa/codex-review.sh"');
+  });
+  it('gives the OpenAI secret only to the configure, review and secret-scan steps', () => {
+    const holders = steps.filter(s => s.text.includes('secrets.OPENAI_API_KEY')).map(s => s.name);
+    expect(holders).toEqual([
+      'Configure Codex (read-only, no project docs, stripped env)',
+      'Review the PR head with Codex and post the evidence',
+      'Refuse a log that contains a secret',
+    ]);
+    expect(source.match(/secrets\./g)?.length).toBe(3);
+  });
+  it('runs Codex read-only, without approvals or project docs, with a stripped env', () => {
+    expect(source).toContain('sandbox_mode = "read-only"');
+    expect(source).toContain('approval_policy = "never"');
+    expect(source).toContain('project_doc_max_bytes = 0');
+    expect(source).toContain('inherit = "core"');
+  });
+  it('gives every step a time limit, and the job a larger backstop', () => {
+    expect(steps.length).toBeGreaterThan(8);
+    for (const step of steps) expect(step.timeout, step.name).toBeGreaterThan(0);
+    const sum = steps.reduce((total, step) => total + (step.timeout ?? 0), 0);
+    expect(jobTimeout).toBeGreaterThanOrEqual(sum);
+  });
+  it('pins third-party action major versions and the Codex CLI version', () => {
+    for (const step of steps.filter(s => s.uses)) expect(step.uses).toMatch(/@v\d+$/);
+    expect(source).toMatch(/npm install -g @openai\/codex@\d+\.\d+\.\d+/);
+  });
+  it('grants no more than the gate and the poster need', () => {
+    const block = /^permissions:\n((?:  .+\n)+)/m.exec(source)?.[1] ?? '';
+    expect(
+      block
+        .trim()
+        .split('\n')
+        .map(l => l.trim())
+    ).toEqual([
+      'contents: read',
+      'pull-requests: write',
+      'issues: write',
+      'statuses: write',
+      'actions: read',
+      'checks: read',
+    ]);
+  });
+  it('uploads the artifact with the name the gate verifies and re-runs the base gate script', () => {
+    expect(source).toContain('base/scripts/qa/workflow-evidence.ts');
+    expect(source).toContain('base/scripts/qa/review-gate.ts');
+  });
+});

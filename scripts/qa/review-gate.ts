@@ -50,6 +50,7 @@ import {
 } from './review-tier.ts';
 import { fetchAddedFiles, verifyDependencyManifests } from './optional-review-inputs.ts';
 import { exemptBaselineFilesViaGh } from './review-tier-exemptions.ts';
+import { verifyWorkflowEvidence } from './workflow-evidence.ts';
 
 export const REVIEW_GATE_CONTEXT = 'Review gate';
 
@@ -61,6 +62,11 @@ export interface GateComment {
   author?: string;
   /** GitHub's author_association for the comment; only trusted values count. */
   authorAssociation?: string;
+  /**
+   * MYK9-3041: set ONLY by runCli, after workflow-evidence.ts proved the comment
+   * came from a real Codex review workflow run. Never derived from the body.
+   */
+  workflowVerified?: boolean;
 }
 
 /** Associations whose comments may carry evidence. CONTRIBUTOR and NONE cannot. */
@@ -73,8 +79,12 @@ export const TRUSTED_ASSOCIATIONS: ReadonlySet<string> = new Set([
 /** Only repository owners or members may authorize the `owner` override. */
 export const OWNER_OVERRIDE_ASSOCIATIONS: ReadonlySet<string> = new Set(['OWNER', 'MEMBER']);
 
-export function commentTrusted(comment: GateComment): boolean {
+function associationTrusted(comment: GateComment): boolean {
   return TRUSTED_ASSOCIATIONS.has((comment.authorAssociation ?? '').toUpperCase());
+}
+
+export function commentTrusted(comment: GateComment): boolean {
+  return associationTrusted(comment) || comment.workflowVerified === true;
 }
 
 /** Every token REVIEW_GATE_LINE can capture in its reviewer group. */
@@ -374,6 +384,10 @@ export function parseGateComments(comments: readonly GateComment[]): GateEvidenc
     // REVIEW_GATE_LINE's own alternation only ever captures a ReviewerToken;
     // this guard makes that true by construction rather than by an `as` cast.
     if (!isReviewerToken(reviewer)) continue;
+    // A comment trusted only because a verified workflow wrote it may carry the
+    // `codex` reviewer and nothing else; its association stays NONE, so it can
+    // never satisfy the owner override either (MYK9-3041).
+    if (!associationTrusted(comment) && reviewer !== 'codex') continue;
     out.push({
       reviewer,
       tier: tierForReviewer(reviewer),
@@ -991,6 +1005,10 @@ export function runCli(
         updatedAt: c.updated_at,
         author: c.user?.login,
         authorAssociation: c.author_association,
+        workflowVerified: verifyWorkflowEvidence(run, repo, {
+          body: c.body,
+          login: c.user?.login,
+        }),
       })),
     });
   } catch (error) {

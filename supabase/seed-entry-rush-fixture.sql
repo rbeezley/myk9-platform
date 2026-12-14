@@ -77,7 +77,7 @@ INSERT INTO public.shows (
   allow_non_owner_handlers, results_visible_to_all,
   starting_armband_number, default_judge_day_capacity,
   mail_in_strategy, mail_in_auto_release, waitlist_payment_deadline_hours,
-  accept_check_payments, accept_cash_payments,
+  accept_check_payments, accept_cash_payments, allow_waitlist,
   cc_secretary_on_exhibitor_emails,
   style, experience_is_published, experience_published_content,
   brand_color, version, is_nationals
@@ -100,7 +100,7 @@ VALUES (
   true, true,
   100, 400,
   'none', false, 48,
-  false, false,
+  false, false, true,
   true,
   'headline', false, '{}'::jsonb,
   '#0d4d4f', 1, false
@@ -151,7 +151,8 @@ FROM (VALUES
   (1, 'Container'), (2, 'Interior'), (3, 'Exterior'), (4, 'Buried')
 ) AS rush_classes(c, element);
 
--- Postcondition: 1 club, 1 show, 1 trial, 4 classes (2 limited).
+-- Postcondition: 1 club, 1 show, 1 trial, 4 classes (2 limited), and both limited
+-- classes allow waitlisting (shows.allow_waitlist = true; classes inherit it).
 DO $$
 DECLARE
   v_counts text;
@@ -164,6 +165,12 @@ BEGIN
     (SELECT count(*) FROM public.classes
        WHERE trial_id = 'a1090000-0000-0000-0032-000000000001'::uuid AND max_entries = 40))
   INTO v_counts;
+  IF (SELECT count(*) FROM public.classes c
+        WHERE c.trial_id = 'a1090000-0000-0000-0032-000000000001'::uuid
+          AND c.max_entries = 40
+          AND public.class_allows_waitlist(c.id)) <> 2 THEN
+    RAISE EXCEPTION 'seed-entry-rush-fixture postcondition: the two limited classes must allow waitlisting';
+  END IF;
   IF v_counts <> '1|1|1|4|2' THEN
     RAISE EXCEPTION 'seed-entry-rush-fixture postcondition: expected 1|1|1|4|2, got %', v_counts;
   END IF;

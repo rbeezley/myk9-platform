@@ -30,12 +30,19 @@ export const RUSH_SHOW_NAME = 'Entry Rush Load Test Show (not a real show)';
 /** Test accounts are keyed by this address pattern; cleanup matches it exactly. */
 export const RUSH_EMAIL_DOMAIN = 'myk9t.com';
 export const RUSH_EMAIL_PREFIX = 'rush-exhibitor-';
-/** True only for an address the rush fixture created; cleanup never deletes anything else. */
-export function isRushEmail(email: string | undefined | null): boolean {
-  return typeof email === 'string' && /^rush-exhibitor-\d{3}@myk9t\.com$/.test(email.toLowerCase());
-}
+/**
+ * The exact generated address set, 001 to 400. SQL cleanup and counts use this same
+ * pattern, so another test account that merely shares the prefix is never touched
+ * or counted.
+ */
+export const RUSH_EMAIL_REGEX =
+  '^rush-exhibitor-(00[1-9]|0[1-9][0-9]|[1-3][0-9][0-9]|400)@myk9t\\.com$';
+const RUSH_EMAIL_PATTERN = new RegExp(RUSH_EMAIL_REGEX);
 
-export const RUSH_EMAIL_LIKE = `${RUSH_EMAIL_PREFIX}%@${RUSH_EMAIL_DOMAIN}`;
+/** True only for an address the rush fixture created. */
+export function isRushEmail(email: string | undefined | null): boolean {
+  return typeof email === 'string' && RUSH_EMAIL_PATTERN.test(email.toLowerCase());
+}
 
 /**
  * Four classes in one trial, one per element (a trial rejects a repeated class). The first two are limited so the full-class and
@@ -157,27 +164,63 @@ export function rushDogTotal(exhibitorCount: number): number {
 const RUSH_DOG_RANGE = `d.id >= 'a1090000-0000-0000-0034-000000000000'::uuid
         AND d.id <  'a1090000-0000-0000-0035-000000000000'::uuid`;
 
-const RUSH_PEOPLE_IDS = `(SELECT p.id FROM public.people p WHERE lower(p.email) LIKE '${RUSH_EMAIL_LIKE}')`;
+const RUSH_EMAIL_MATCH = `lower(p.email) ~ '${RUSH_EMAIL_REGEX}'`;
+const RUSH_PEOPLE_IDS = `(SELECT p.id FROM public.people p WHERE ${RUSH_EMAIL_MATCH})`;
 
 /**
- * Cleanup, children first. Money history rows reference the show with RESTRICT or
- * SET NULL, so they are removed by show id before the show goes. Every statement
- * is scoped to the rush show, the rush dog range or the rush email pattern.
- * Auth users are removed afterwards through the admin API (scripts/entry-rush-fixture.ts).
+ * Payment history the rush show can own. Cart fulfilments and their lines are
+ * immutable by trigger (migrations 20261004214700, 20261203194700), refund requests
+ * keep their rows when a show goes (ON DELETE SET NULL), and refunds are never
+ * automatic. Cleanup therefore never deletes any of it: it counts first and refuses
+ * to run when any exists. Tearing down a rehearsal that completed a paid checkout is
+ * designed and verified with PR 2, which is the first PR that can produce one.
+ */
+export const RUSH_PAYMENT_HISTORY_LABELS = [
+  'show_payments',
+  'cart_fulfillments',
+  'stripe_orders',
+  'refund_requests',
+] as const;
+export type RushPaymentHistoryLabel = (typeof RUSH_PAYMENT_HISTORY_LABELS)[number];
+
+export const RUSH_PAYMENT_HISTORY_SQL = `SELECT
+  (SELECT count(*) FROM public.show_payments WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
+  (SELECT count(*) FROM public.cart_fulfillments WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
+  (SELECT count(*) FROM public.stripe_orders WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
+  (SELECT count(*) FROM public.refund_requests WHERE show_id = '${RUSH_SHOW_ID}'::uuid);`;
+
+/** Parses `psql -At -F '|'` output of RUSH_PAYMENT_HISTORY_SQL into the labels that are non-zero. */
+export function rushPaymentHistory(output: string): readonly string[] {
+  const fields = output.trim().split('|');
+  if (fields.length !== RUSH_PAYMENT_HISTORY_LABELS.length) {
+    throw new Error(
+      `Rush payment-history query returned ${fields.length} fields; expected ${RUSH_PAYMENT_HISTORY_LABELS.length}.`
+    );
+  }
+  return RUSH_PAYMENT_HISTORY_LABELS.flatMap((label, index) => {
+    const value = Number(fields[index]);
+    if (!Number.isInteger(value) || value < 0) {
+      throw new Error(
+        `Rush payment-history query returned an unreadable ${label} count: "${fields[index]}".`
+      );
+    }
+    return value > 0 ? [`${label}: ${value}`] : [];
+  });
+}
+
+/**
+ * Cleanup, children first. Every statement is scoped to the rush show, the rush dog
+ * range or the exact generated email set. No payment-history table is touched. Auth
+ * users are removed afterwards through the admin API (scripts/entry-rush-fixture.ts).
  */
 export const RUSH_CLEANUP_STATEMENTS: readonly string[] = [
-  `DELETE FROM public.show_payments WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
-  `DELETE FROM public.cart_fulfillment_lines WHERE stripe_checkout_session_id IN (
-     SELECT stripe_checkout_session_id FROM public.cart_fulfillments WHERE show_id = '${RUSH_SHOW_ID}'::uuid);`,
-  `DELETE FROM public.cart_fulfillments WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
-  `DELETE FROM public.stripe_orders WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
   `DELETE FROM public.entries WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
   `DELETE FROM public.shows WHERE id = '${RUSH_SHOW_ID}'::uuid;`,
   `DELETE FROM public.clubs WHERE id = '${RUSH_CLUB_ID}'::uuid;`,
   `DELETE FROM public.dog_registrations WHERE dog_id IN (SELECT d.id FROM public.dogs d WHERE ${RUSH_DOG_RANGE});`,
   `DELETE FROM public.dogs d WHERE ${RUSH_DOG_RANGE};`,
   `DELETE FROM public.exhibitor_profiles WHERE person_id IN ${RUSH_PEOPLE_IDS};`,
-  `DELETE FROM public.people WHERE lower(email) LIKE '${RUSH_EMAIL_LIKE}';`,
+  `DELETE FROM public.people p WHERE ${RUSH_EMAIL_MATCH};`,
 ];
 
 export const RUSH_COUNT_LABELS = [
@@ -185,6 +228,7 @@ export const RUSH_COUNT_LABELS = [
   'show_payments',
   'cart_fulfillments',
   'stripe_orders',
+  'refund_requests',
   'entry_carts',
   'waitlist_entries',
   'shows',
@@ -201,14 +245,15 @@ export const RUSH_COUNT_SQL = `SELECT
   (SELECT count(*) FROM public.show_payments WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.cart_fulfillments WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.stripe_orders WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
+  (SELECT count(*) FROM public.refund_requests WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.entry_carts WHERE show_id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.waitlist_entries w JOIN public.classes c ON c.id = w.class_id
      JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.shows WHERE id = '${RUSH_SHOW_ID}'::uuid),
   (SELECT count(*) FROM public.clubs WHERE id = '${RUSH_CLUB_ID}'::uuid),
   (SELECT count(*) FROM public.dogs d WHERE ${RUSH_DOG_RANGE}),
-  (SELECT count(*) FROM public.people WHERE lower(email) LIKE '${RUSH_EMAIL_LIKE}'),
-  (SELECT count(*) FROM auth.users WHERE lower(email) LIKE '${RUSH_EMAIL_LIKE}');`;
+  (SELECT count(*) FROM public.people p WHERE ${RUSH_EMAIL_MATCH}),
+  (SELECT count(*) FROM auth.users p WHERE ${RUSH_EMAIL_MATCH});`;
 
 export type RushCounts = Record<RushCountLabel, number>;
 
@@ -238,4 +283,59 @@ export function rushLeftovers(counts: RushCounts): readonly string[] {
   return RUSH_COUNT_LABELS.filter(label => counts[label] !== 0).map(
     label => `${label}: ${counts[label]} left`
   );
+}
+
+export interface RushTargetConfig {
+  readonly projectRef: string;
+  readonly dbUrl: string;
+  /** LOAD_TEST_SUPABASE_URL, allowed only for an isolated local stack. */
+  readonly supabaseUrlOverride: string | undefined;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    throw new Error('A rush fixture connection URL is not a valid URL.');
+  }
+}
+
+const isLoopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
+
+/**
+ * Binds the database and auth destinations to the approved target. The declared ref
+ * alone is not enough: a stale SUPABASE_DB_URL from another rehearsal would otherwise
+ * receive destructive statements. `local` means an isolated stack, where both the
+ * database and the auth URL must be loopback; a hosted ref forbids any override and
+ * requires the database host or pooler user to name that same project.
+ */
+export function assertRushTargetAgrees(config: RushTargetConfig): void {
+  const { projectRef, dbUrl, supabaseUrlOverride } = config;
+  const dbHost = hostOf(dbUrl);
+  if (projectRef === 'local') {
+    if (!supabaseUrlOverride || !isLoopback(hostOf(supabaseUrlOverride))) {
+      throw new Error('Local rush fixture runs need LOAD_TEST_SUPABASE_URL on a loopback address.');
+    }
+    if (!isLoopback(dbHost)) {
+      throw new Error('Local rush fixture runs need SUPABASE_DB_URL on a loopback address.');
+    }
+    return;
+  }
+  if (supabaseUrlOverride) {
+    throw new Error('LOAD_TEST_SUPABASE_URL is only allowed for a local rush fixture run.');
+  }
+  if (isLoopback(dbHost)) {
+    throw new Error(
+      `SUPABASE_DB_URL is a loopback address but the approved target is ${projectRef}.`
+    );
+  }
+  let user = '';
+  try {
+    user = decodeURIComponent(new URL(dbUrl).username);
+  } catch {
+    user = '';
+  }
+  if (!dbHost.includes(projectRef) && !user.endsWith(`.${projectRef}`)) {
+    throw new Error(`SUPABASE_DB_URL does not name the approved project ${projectRef}.`);
+  }
 }

@@ -19,7 +19,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   RUSH_CLEANUP_STATEMENTS,
   RUSH_COUNT_SQL,
+  assertRushTargetAgrees,
   isRushEmail,
+  rushPaymentHistory,
+  RUSH_PAYMENT_HISTORY_SQL,
   RUSH_MAX_EXHIBITORS,
   parseRushCounts,
   planRushFixture,
@@ -47,6 +50,11 @@ function guardTarget(): string {
   if (!approved.includes(ref)) {
     throw new Error(`Refusing to run: project ${ref} is not in LOAD_TEST_APPROVED_PROJECT_REFS.`);
   }
+  assertRushTargetAgrees({
+    projectRef: ref,
+    dbUrl: requireEnv('SUPABASE_DB_URL'),
+    supabaseUrlOverride: process.env.LOAD_TEST_SUPABASE_URL,
+  });
   return ref;
 }
 
@@ -185,12 +193,15 @@ async function readCounts() {
 async function seed(count: number): Promise<void> {
   const ref = guardTarget();
   const password = requireEnv('RUSH_EXHIBITOR_PASSWORD');
+  // Everything that can fail on input or configuration fails BEFORE the seed SQL
+  // commits, so a corrected rerun does not trip the SQL's already-applied preflight.
+  const plan = planRushFixture(count);
+  const client = adminClient(ref);
   await runPsql([
     '-f',
     fileURLToPath(new URL('../../../supabase/seed-entry-rush-fixture.sql', import.meta.url)),
   ]);
-  const client = adminClient(ref);
-  await inBatches(planRushFixture(count), plan => createExhibitor(client, plan, password));
+  await inBatches(plan, exhibitor => createExhibitor(client, exhibitor, password));
   const counts = await readCounts();
   console.log(
     `Seeded rush fixture: ${counts.shows} show, ${counts.dogs} dogs, ${counts.people} exhibitors.`
@@ -214,6 +225,16 @@ async function removeAuthUsers(client: SupabaseClient): Promise<void> {
 
 async function cleanup(): Promise<void> {
   const ref = guardTarget();
+  const paymentHistory = rushPaymentHistory(
+    await runPsql(['-At', '-F', '|', '-c', RUSH_PAYMENT_HISTORY_SQL])
+  );
+  if (paymentHistory.length > 0) {
+    throw new Error(
+      `Refusing to clean up: the rush show has payment history (${paymentHistory.join(', ')}). ` +
+        'Payment records are immutable and refunds are never automatic; tear down a paid rehearsal ' +
+        'only through the paid-rehearsal teardown that ships with the checkout driver.'
+    );
+  }
   // Statement by statement so one slow delete cannot hold a transaction open
   // across the whole fixture, and a failure names the statement that failed.
   for (const statement of RUSH_CLEANUP_STATEMENTS) {

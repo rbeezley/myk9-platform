@@ -5,7 +5,11 @@ import {
   RUSH_COUNT_SQL,
   RUSH_MAX_EXHIBITORS,
   RUSH_STEPS,
+  RUSH_EMAIL_REGEX,
+  RUSH_PAYMENT_HISTORY_SQL,
+  assertRushTargetAgrees,
   isRushEmail,
+  rushPaymentHistory,
   parseRushCounts,
   planRushExhibitor,
   planRushFixture,
@@ -75,27 +79,123 @@ describe('entry rush account matching', () => {
     expect(isRushEmail('exhibitor@myk9t.com')).toBe(false);
     expect(isRushEmail('rush-exhibitor-1@myk9t.com')).toBe(false);
     expect(isRushEmail('rush-exhibitor-001@example.com')).toBe(false);
+    expect(isRushEmail('rush-exhibitor-000@myk9t.com')).toBe(false);
+    expect(isRushEmail('rush-exhibitor-401@myk9t.com')).toBe(false);
+    expect(isRushEmail('rush-exhibitor-001a@myk9t.com')).toBe(false);
     expect(isRushEmail(undefined)).toBe(false);
+  });
+});
+
+describe('entry rush target binding', () => {
+  const hosted =
+    'postgresql://postgres.abcdefghijklmnop@aws-0-us.pooler.supabase.com:5432/postgres';
+  const local = 'postgresql://postgres@127.0.0.1:54322/postgres';
+
+  it('accepts a hosted ref whose database names that project', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'abcdefghijklmnop',
+        dbUrl: hosted,
+        supabaseUrlOverride: undefined,
+      })
+    ).not.toThrow();
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'abcdefghijklmnop',
+        dbUrl: 'postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres',
+        supabaseUrlOverride: undefined,
+      })
+    ).not.toThrow();
+  });
+
+  it('rejects a stale local database for a hosted ref, and the reverse', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'abcdefghijklmnop',
+        dbUrl: local,
+        supabaseUrlOverride: undefined,
+      })
+    ).toThrow(/loopback/);
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: hosted,
+        supabaseUrlOverride: 'http://127.0.0.1:54321',
+      })
+    ).toThrow(/loopback/);
+  });
+
+  it('rejects a hosted database for a different project', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'zzzzzzzzzzzzzzzz',
+        dbUrl: hosted,
+        supabaseUrlOverride: undefined,
+      })
+    ).toThrow(/does not name/);
+  });
+
+  it('allows the auth override only for local runs and only on loopback', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: local,
+        supabaseUrlOverride: 'http://127.0.0.1:54321',
+      })
+    ).not.toThrow();
+    expect(() =>
+      assertRushTargetAgrees({ projectRef: 'local', dbUrl: local, supabaseUrlOverride: undefined })
+    ).toThrow(/LOAD_TEST_SUPABASE_URL/);
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: local,
+        supabaseUrlOverride: 'https://x.supabase.co',
+      })
+    ).toThrow(/loopback/);
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'abcdefghijklmnop',
+        dbUrl: hosted,
+        supabaseUrlOverride: 'http://127.0.0.1:54321',
+      })
+    ).toThrow(/only allowed for a local/);
   });
 });
 
 describe('entry rush cleanup', () => {
   it('scopes every delete to the rush show, club, dog range or email pattern', () => {
     for (const statement of RUSH_CLEANUP_STATEMENTS) {
-      expect(statement).toMatch(
-        /a1090000-0000-0000-003[0-4]|rush-exhibitor-%@myk9t\.com|cart_fulfillments WHERE show_id/
-      );
+      expect(statement).toMatch(/a1090000-0000-0000-003[0-4]|rush-exhibitor-/);
       expect(statement).toMatch(/^DELETE FROM /);
     }
   });
 
-  it('removes money history before the show it points at', () => {
+  it('never deletes payment history, which is immutable and never refunded automatically', () => {
     const joined = RUSH_CLEANUP_STATEMENTS.join('\n');
-    expect(joined.indexOf('public.show_payments')).toBeLessThan(joined.indexOf('public.shows'));
-    expect(joined.indexOf('public.stripe_orders')).toBeLessThan(joined.indexOf('public.shows'));
-    expect(joined.indexOf('public.cart_fulfillment_lines')).toBeLessThan(
-      joined.indexOf('public.cart_fulfillments WHERE')
-    );
+    for (const table of [
+      'show_payments',
+      'cart_fulfillment',
+      'stripe_orders',
+      'refund_requests',
+      'stripe_order_refunds',
+    ]) {
+      expect(joined).not.toContain(table);
+    }
+  });
+
+  it('uses the exact generated email set for every account statement and count', () => {
+    expect(RUSH_CLEANUP_STATEMENTS.filter(s => s.includes('rush-exhibitor-')).length).toBe(2);
+    expect(RUSH_CLEANUP_STATEMENTS.join('\n')).not.toMatch(/LIKE/);
+    expect(RUSH_COUNT_SQL).not.toMatch(/LIKE/);
+    expect(RUSH_COUNT_SQL.split(RUSH_EMAIL_REGEX).length - 1).toBe(2);
+  });
+
+  it('reports payment history that blocks cleanup', () => {
+    expect(RUSH_PAYMENT_HISTORY_SQL).toContain('refund_requests');
+    expect(rushPaymentHistory('0|0|0|0')).toEqual([]);
+    expect(rushPaymentHistory('3|0|0|1')).toEqual(['show_payments: 3', 'refund_requests: 1']);
+    expect(() => rushPaymentHistory('0|0')).toThrow(/expected 4/);
   });
 
   it('counts every label the parser expects, in order', () => {
@@ -105,12 +205,12 @@ describe('entry rush cleanup', () => {
   });
 
   it('parses a clean count row and reports no leftovers', () => {
-    const counts = parseRushCounts('0|0|0|0|0|0|0|0|0|0|0');
+    const counts = parseRushCounts('0|0|0|0|0|0|0|0|0|0|0|0');
     expect(rushLeftovers(counts)).toEqual([]);
   });
 
   it('names what is left behind', () => {
-    const counts = parseRushCounts('0|2|0|0|0|0|0|0|5|0|1');
+    const counts = parseRushCounts('0|2|0|0|0|0|0|0|0|5|0|1');
     expect(rushLeftovers(counts)).toEqual([
       'show_payments: 2 left',
       'dogs: 5 left',
@@ -119,7 +219,7 @@ describe('entry rush cleanup', () => {
   });
 
   it('refuses unreadable count output', () => {
-    expect(() => parseRushCounts('')).toThrow(/expected 11/);
-    expect(() => parseRushCounts('0|0|0|0|0|0|0|0|0|0|x')).toThrow(/unreadable/);
+    expect(() => parseRushCounts('')).toThrow(/expected 12/);
+    expect(() => parseRushCounts('0|0|0|0|0|0|0|0|0|0|0|x')).toThrow(/unreadable/);
   });
 });

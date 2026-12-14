@@ -368,7 +368,11 @@ creates up to 400 test exhibitors (`rush-exhibitor-NNN@myk9t.com`, one shared te
 `RUSH_EXHIBITOR_PASSWORD`) with one to three dogs each. About 70% enter one or two dogs and 30%
 three; about 10% are marked to retry mid-flow.
 
-`cleanup` removes the rush show's money history, entries, show, club, dogs, people and auth
-accounts (each statement scoped to the rush ids or email pattern), and `verify-clean` runs a count
-query that must read all zeros. The same approved-window guards as the show-day scripts apply. The
-exhibitor driver and workflow arrive in the next PRs (docs/plan-entry-rush-load-test.md).
+`cleanup` removes the rush show's entries, show, club, dogs, people and auth accounts, each statement
+scoped to the rush ids or the exact generated address set (001 to 400), and `verify-clean` runs a
+count query that must read all zeros. Payment history (orders, fulfilments, show payments, refund
+requests) is immutable and refunds are never automatic, so cleanup refuses to run while any exists;
+tearing down a paid rehearsal ships with the checkout driver (PR 2), the first PR that can produce
+one. The script checks that `SUPABASE_DB_URL` and the auth URL name the same approved target before
+any operation, and validates its inputs before it commits the seed. The exhibitor driver and workflow
+arrive in the next PRs (docs/plan-entry-rush-load-test.md).

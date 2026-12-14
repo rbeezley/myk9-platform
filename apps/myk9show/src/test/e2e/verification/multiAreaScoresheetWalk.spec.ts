@@ -45,10 +45,10 @@ async function textFits(input: Locator) {
     document.body.appendChild(probe);
     const textWidth = probe.getBoundingClientRect().width;
     probe.remove();
-    // Width left for text: the border box less borders and padding, whatever clientWidth means
-    // for a text input in this browser.
+    // Width left for text: the layout border box (offsetWidth ignores the focused input's
+    // scale transform) less borders and padding.
     const content =
-      field.getBoundingClientRect().width -
+      field.offsetWidth -
       parseFloat(style.borderLeftWidth) -
       parseFloat(style.borderRightWidth) -
       parseFloat(style.paddingLeft) -

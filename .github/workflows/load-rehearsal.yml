@@ -65,6 +65,11 @@ on:
         options:
           - 'false'
           - 'true'
+      ladder_series:
+        description: 'Set only by the series itself: the run id of the person-approved first run. A chained run refuses to start unless that run is this workflow, on this exact commit, started by a person within the last 12 hours.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -101,9 +106,10 @@ jobs:
     environment: ${{ !(inputs.ladder_chained == 'true' && github.triggering_actor == 'github-actions[bot]') && 'load-rehearsal' || '' }}
     permissions:
       contents: read
-      # No `actions: read` here on purpose: the headroom preflight needs an
-      # ACCOUNT-wide view, which no permission on the repo-scoped GITHUB_TOKEN
-      # can grant. It uses the HEADROOM_GITHUB_TOKEN secret instead.
+      # `actions: read` is for the chained-run provenance check below only. The
+      # headroom preflight still needs an ACCOUNT-wide view, which no permission on
+      # the repo-scoped GITHUB_TOKEN can grant: it uses HEADROOM_GITHUB_TOKEN.
+      actions: read
     outputs:
       run-id: ${{ steps.window.outputs.run-id }}
       start-at-ms: ${{ steps.window.outputs.start-at-ms }}
@@ -112,6 +118,32 @@ jobs:
       postmaster-start: ${{ steps.postmaster.outputs.postmaster-start }}
 
     steps:
+      # A run that skipped the approval prompt must prove an approved series started it,
+      # before anything touches the database. Bot identity and a flag are not proof: the
+      # series run must be this workflow, started by a person, on THIS commit (so a merge
+      # to main mid-series stops the chain instead of reseeding with unreviewed code),
+      # and recent. A person's own dispatch never reaches this step's skip.
+      - name: Verify the approved series behind a chained run
+        if: ${{ inputs.ladder_chained == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERIES: ${{ inputs.ladder_series }}
+          THIS_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$SERIES" =~ ^[0-9]+$ ]] || { echo "Chained run has no series id." >&2; exit 1; }
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SERIES")"
+          jq -e --arg sha "$THIS_SHA" '
+            (.path | startswith(".github/workflows/load-rehearsal.yml"))
+            and .event == "workflow_dispatch"
+            and .head_sha == $sha
+            and .triggering_actor.type == "User"
+            and ((now - (.created_at | fromdateiso8601)) < 43200)
+          ' <<<"$run" >/dev/null || {
+            echo "Series $SERIES is not an approved, recent run of this workflow on this commit; refusing to run unapproved." >&2
+            exit 1
+          }
+
       - name: Confirm the approved target
         env:
           CONFIRMATION: ${{ inputs.confirmation }}
@@ -749,7 +781,9 @@ jobs:
 
       # Inputs reach the shell through env, never interpolated into the script.
       - name: Start the next step
-        if: ${{ steps.verdict.outputs.passed == 'true' && needs.cleanup.result == 'success' && inputs.ladder_next != '' }}
+        # run_attempt == 1: a person re-running a failed job re-runs this one too, and a
+        # second dispatch of the same step would repeat the reseed and load unapproved.
+        if: ${{ steps.verdict.outputs.passed == 'true' && needs.cleanup.result == 'success' && inputs.ladder_next != '' && github.run_attempt == 1 }}
         env:
           GH_TOKEN: ${{ github.token }}
           NEXT_LIST: ${{ inputs.ladder_next }}
@@ -758,12 +792,13 @@ jobs:
           COMPUTE_TIER: ${{ inputs.compute_tier }}
           SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
           THIS_STEP: ${{ inputs.sessions }}
+          SERIES: ${{ inputs.ladder_series || github.run_id }}
         run: |
           set -euo pipefail
           next="${NEXT_LIST%%,*}"
           rest=""
           if [[ "$NEXT_LIST" == *,* ]]; then rest="${NEXT_LIST#*,}"; fi
-          [[ "$next" =~ ^[0-9]+$ ]] || { echo "Bad step list: $NEXT_LIST" >&2; exit 1; }
+          [[ "$next" =~ ^(100|150|200|250|300)$ ]] || { echo "Bad step list: $NEXT_LIST" >&2; exit 1; }
           echo "Step $THIS_STEP passed; starting $next sessions (then: ${rest:-none})."
           gh workflow run load-rehearsal.yml \
             --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
@@ -773,7 +808,8 @@ jobs:
             -f subscribed_percent="$SUBSCRIBED_PERCENT" \
             -f sessions="$next" \
             -f ladder_next="$rest" \
-            -f ladder_chained=true
+            -f ladder_chained=true \
+            -f ladder_series="$SERIES"
 
       - name: Record where the series ended
         if: ${{ always() }}

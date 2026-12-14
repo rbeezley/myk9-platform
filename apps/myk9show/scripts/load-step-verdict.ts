@@ -39,11 +39,12 @@ if (!file) {
   try {
     const evidence = JSON.parse(readFileSync(resolve(directory, file), 'utf8')) as {
       observation?: Parameters<typeof evaluateStepVerdict>[0];
+      evaluation?: Parameters<typeof evaluateStepVerdict>[1];
     };
     if (!evidence.observation) {
       emit(false, ['Evidence has no observation.']);
     } else {
-      const verdict = evaluateStepVerdict(evidence.observation);
+      const verdict = evaluateStepVerdict(evidence.observation, evidence.evaluation);
       emit(verdict.passed, verdict.passed ? ['Every criterion met.'] : [...verdict.failures]);
     }
   } catch (error) {

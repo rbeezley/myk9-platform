@@ -75,6 +75,28 @@ describe('manual distributed load workflow', () => {
       for (const script of scripts) expect(script).not.toContain('${{');
     });
 
+    it('makes a chained run prove an approved, recent, same-commit series before it touches anything', () => {
+      const verify = workflow.indexOf('Verify the approved series behind a chained run');
+      expect(verify).toBeGreaterThan(-1);
+      expect(verify).toBeLessThan(workflow.indexOf('- name: Confirm the approved target'));
+      const block = workflow.slice(verify, workflow.indexOf('- name: Confirm the approved target'));
+      expect(block).toContain("if: ${{ inputs.ladder_chained == 'true' }}");
+      expect(block).toContain('.head_sha == $sha');
+      expect(block).toContain('.triggering_actor.type == "User"');
+      expect(block).toContain('.event == "workflow_dispatch"');
+      expect(block).toContain('< 43200');
+    });
+
+    it('passes the original series id on, and only to a known step size', () => {
+      expect(ladder).toContain('SERIES: ${{ inputs.ladder_series || github.run_id }}');
+      expect(ladder).toContain('-f ladder_series="$SERIES"');
+      expect(ladder).toContain('^(100|150|200|250|300)$');
+    });
+
+    it('never dispatches from a re-run attempt', () => {
+      expect(ladder).toContain('github.run_attempt == 1');
+    });
+
     it('keeps the ladder the only job that can write actions', () => {
       const before = workflow.slice(0, workflow.indexOf('\n  ladder:\n'));
       expect(before).not.toContain('actions: write');

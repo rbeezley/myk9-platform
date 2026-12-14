@@ -1,4 +1,4 @@
-import type { LoadObservation } from './loadEvaluation';
+import type { LoadEvaluation, LoadObservation } from './loadEvaluation';
 
 /**
  * Pass criteria for one step of the Micro step series (MYK9-3026), set with the
@@ -37,17 +37,37 @@ const finite = (value: unknown): value is number =>
 export function evaluateStepVerdict(
   observation: Pick<
     LoadObservation,
-    | 'errorRate'
+    | 'requestCount'
+    | 'failedRequestCount'
     | 'apiP95Ms'
     | 'scoringWriteP95Ms'
     | 'platform'
     | 'apiErrorCounts'
     | 'sessionLifecycle'
-  >
+  >,
+  evaluation?: Pick<LoadEvaluation, 'verdict' | 'noVerdictReasons'>
 ): StepVerdict {
   const failures: string[] = [];
-  const { errorRate, apiP95Ms, scoringWriteP95Ms } = observation;
+  const { apiP95Ms, scoringWriteP95Ms } = observation;
 
+  // The G9 evaluator already refuses to judge a run whose telemetry coverage is too thin (for
+  // example a sampler outage that leaves one lucky CPU sample). A step the evaluator would not
+  // judge must not extend the confident level either.
+  if (!evaluation) {
+    failures.push('Evidence carries no evaluation, so telemetry coverage cannot be confirmed.');
+  } else if (evaluation.verdict === 'no-verdict') {
+    failures.push(
+      `Telemetry coverage was too thin to judge: ${evaluation.noVerdictReasons.join(' ') || 'no reason given'}`
+    );
+  }
+
+  // Requests only: the aggregate errorRate also counts failed workflows, which this series
+  // judges separately through completion, so a workflow failure must not fail this criterion.
+  const { requestCount, failedRequestCount } = observation;
+  const errorRate =
+    finite(requestCount) && requestCount > 0 && finite(failedRequestCount)
+      ? failedRequestCount / requestCount
+      : Number.NaN;
   if (!finite(errorRate) || !(errorRate < STEP_CRITERIA.errorRateMax)) {
     failures.push(
       `Error rate ${finite(errorRate) ? `${(errorRate * 100).toFixed(2)}%` : 'missing'} was not under ${STEP_CRITERIA.errorRateMax * 100}%.`
@@ -71,6 +91,10 @@ export function evaluateStepVerdict(
     );
   }
 
+  // Absent evidence is a miss, not zero timeouts.
+  if (!Array.isArray(observation.apiErrorCounts)) {
+    failures.push('Error-code evidence is missing, so statement timeouts cannot be ruled out.');
+  }
   const timeouts = (observation.apiErrorCounts ?? [])
     .filter(entry => entry.code === STATEMENT_TIMEOUT_CODE)
     .reduce((sum, entry) => sum + entry.count, 0);

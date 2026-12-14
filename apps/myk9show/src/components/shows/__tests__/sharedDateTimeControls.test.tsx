@@ -53,9 +53,10 @@ function TrialsHarness() {
 }
 
 describe('show dates: create and edit render the same control', () => {
-  it('the wizard renders the show-dates and entry-period range controls', () => {
-    render(
+  it('the wizard renders the show dates on Basics and the entry period on Entries', () => {
+    const { unmount } = render(
       <DatesEntrySection
+        part="show"
         show={useWizardStore.getState().show}
         dateRangeValid
         entryDatesValid
@@ -63,7 +64,21 @@ describe('show dates: create and edit render the same control', () => {
       />
     );
     expect(screen.getByTestId('show-dates-field')).toBeInTheDocument();
+    expect(screen.queryByTestId('show-entry-period-field')).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <DatesEntrySection
+        part="entry"
+        show={useWizardStore.getState().show}
+        dateRangeValid
+        entryDatesValid
+        onUpdate={vi.fn()}
+      />
+    );
     expect(screen.getByTestId('show-entry-period-field')).toBeInTheDocument();
+    expect(screen.queryByTestId('show-dates-field')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Entry dates and fees' })).toBeInTheDocument();
   });
 
   it('Edit Show keeps the entry-period range control and shows the show dates as text', () => {

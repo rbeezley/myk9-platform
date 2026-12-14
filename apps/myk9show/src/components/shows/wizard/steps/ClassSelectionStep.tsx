@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
@@ -475,7 +476,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                           addJudge={
                             addJudgeToShowId
                               ? { showId: addJudgeToShowId }
-                              : { onAddJudge: () => setCurrentStep(0) }
+                              : { onAddJudge: () => setCurrentStep(WIZARD_STEP.OFFICIALS) }
                           }
                           judgeAssignments={judgeAssignments}
                           onJudgeAssignmentChange={handleJudgeAssignmentChange}

@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -82,7 +83,7 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
   });
 
   it('step 2: callouts under the event number and date, first one focused, then cleared', async () => {
-    startAt(1, [trial('t1', 'Saturday', { trialDate: '', eventNumber: '' })]);
+    startAt(WIZARD_STEP.TRIALS, [trial('t1', 'Saturday', { trialDate: '', eventNumber: '' })]);
     const { user } = render(<ShowCreationWizardPage />);
     await user.click(next());
 
@@ -103,7 +104,7 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
         /^2 items need attention\. Please enter an event number for Saturday /
       )
     );
-    expect(useWizardStore.getState().currentStep).toBe(1);
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
 
     await user.type(eventControl, '1');
     await waitFor(() =>
@@ -116,7 +117,10 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
   });
 
   it('step 3: the empty trial is flagged on its own tab, focused, announced, then cleared', async () => {
-    startAt(2, [trial('a', 'Saturday', { classes: [klass] }), trial('b', 'Sunday')]);
+    startAt(WIZARD_STEP.CLASSES, [
+      trial('a', 'Saturday', { classes: [klass] }),
+      trial('b', 'Sunday'),
+    ]);
     const { user } = render(<ShowCreationWizardPage />);
     await user.click(next());
 
@@ -134,7 +138,7 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
     await waitFor(() =>
       expect(region()).toHaveTextContent('1 item needs attention. Sunday needs at least one class')
     );
-    expect(useWizardStore.getState().currentStep).toBe(2);
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.CLASSES);
 
     await act(async () => {
       useWizardStore.getState().updateTrial('b', { classes: [klass] as never });

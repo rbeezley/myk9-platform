@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import {
   getReviewBlockingErrors,
   type ValidationScope,
@@ -49,6 +50,8 @@ interface ReviewStepProps {
   existingShowId?: string | undefined;
 }
 
+const { BASICS, TRIALS, CLASSES, REVIEW } = WIZARD_STEP;
+
 export const ReviewStep: React.FC<ReviewStepProps> = ({
   className,
   isLoading = false,
@@ -66,10 +69,10 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   // MYK9-2679: the entry window as picked, so Review prints the day and time that will be saved.
   const entryOpen = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
   const entryClose = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
-  // Edit modes can lock steps (add-classes: no Show Details / Trials). Their edit links and
+  // Edit modes can lock steps (add-classes: no Basics..Trials). Their edit links and
   // the notices that only link to them are not offered, rather than rendered as dead buttons.
-  const canEditDetails = scope === 'full' && isWizardStepAllowed(allowedSteps, 0);
-  const canEditTrials = isWizardStepAllowed(allowedSteps, 1);
+  const canEditDetails = scope === 'full' && isWizardStepAllowed(allowedSteps, BASICS);
+  const canEditTrials = isWizardStepAllowed(allowedSteps, TRIALS);
   const { clubs } = useClubStore();
   const resolvePersonName = useResolvePersonName();
   const effectiveTrialNames = useMemo(
@@ -118,7 +121,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   // Mark step complete when valid
   useEffect(() => {
     if (errors.length === 0) {
-      markStepCompleted(3);
+      markStepCompleted(REVIEW);
     }
   }, [errors.length, markStepCompleted]);
 
@@ -246,7 +249,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
                   Show Details
                 </div>
                 {canEditDetails && (
-                  <Button variant="ghost" size="sm" onClick={() => setCurrentStep(0)}>
+                  <Button variant="ghost" size="sm" onClick={() => setCurrentStep(BASICS)}>
                     <Edit className="h-4 w-4 mr-1" />
                     Edit
                   </Button>
@@ -349,12 +352,12 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
                 </div>
                 <div className="flex gap-2">
                   {canEditTrials && (
-                    <Button variant="ghost" size="sm" onClick={() => setCurrentStep(1)}>
+                    <Button variant="ghost" size="sm" onClick={() => setCurrentStep(TRIALS)}>
                       <Edit className="h-4 w-4 mr-1" />
                       Edit Trials
                     </Button>
                   )}
-                  <Button variant="ghost" size="sm" onClick={() => setCurrentStep(2)}>
+                  <Button variant="ghost" size="sm" onClick={() => setCurrentStep(CLASSES)}>
                     <Edit className="h-4 w-4 mr-1" />
                     Edit Classes
                   </Button>

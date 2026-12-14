@@ -9,6 +9,7 @@
  * "Aug 29 11:59 PM CDT" -> "2026-08-30T04:59:00.000Z" -> "2026-08-30". Compared
  * against a show start of 8:00 AM the same day, close > start and the rule fired.
  */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, expect, it } from 'vitest';
 import {
   getReviewBlockingErrors,
@@ -173,9 +174,9 @@ describe('class-selection step registry validation', () => {
       hasAnyTrials: true,
     };
 
-    expect(getValidationMessagesForStep(2, show, trials, trialView).join(' ')).toMatch(
-      /Container Master B.*AKC registry/i
-    );
+    expect(
+      getValidationMessagesForStep(WIZARD_STEP.CLASSES, show, trials, trialView).join(' ')
+    ).toMatch(/Container Master B.*AKC registry/i);
   });
 });
 
@@ -208,13 +209,18 @@ describe('class step - which trials must have classes (MYK9-899)', () => {
   };
 
   it('create mode still requires every trial to have a class', () => {
-    const messages = getValidationMessagesForStep(2, baseShow(), trials as never, trialView);
+    const messages = getValidationMessagesForStep(
+      WIZARD_STEP.CLASSES,
+      baseShow(),
+      trials as never,
+      trialView
+    );
     expect(messages).toContain('Sunday needs at least one class');
   });
 
   it('add-classes mode does not block on an untouched empty trial', () => {
     const messages = getValidationMessagesForStep(
-      2,
+      WIZARD_STEP.CLASSES,
       baseShow(),
       trials as never,
       trialView,
@@ -227,7 +233,7 @@ describe('class step - which trials must have classes (MYK9-899)', () => {
 
   it('add-classes mode still requires something to save when every trial is empty', () => {
     const messages = getValidationMessagesForStep(
-      2,
+      WIZARD_STEP.CLASSES,
       baseShow(),
       [mk('trial-a', []), mk('trial-b', [])] as never,
       trialView,
@@ -311,9 +317,11 @@ describe('validation scope: add-classes evaluates only the class rules (MYK9-899
 
   it('full scope still enforces every requirement on the same show (control)', () => {
     const messages = [
-      ...getValidationMessagesForStep(0, brokenShow, [trial] as never, trialView, [], {
-        requireEntryWindow: true,
-      }),
+      ...[WIZARD_STEP.BASICS, WIZARD_STEP.ENTRIES, WIZARD_STEP.OFFICIALS].flatMap(step =>
+        getValidationMessagesForStep(step, brokenShow, [trial] as never, trialView, [], {
+          requireEntryWindow: true,
+        })
+      ),
       ...getReviewBlockingErrors({
         show: brokenShow,
         trials: [trial],
@@ -339,7 +347,7 @@ describe('validation scope: add-classes evaluates only the class rules (MYK9-899
 // (Review names the gap and the status pill refuses to publish), but an
 // existing show that is already live keeps the window mandatory, so adding
 // trials or classes to it can never clear the window a published show needs.
-describe('Show Details step — entry window (MYK9-716)', () => {
+describe('Entries step — entry window (MYK9-716)', () => {
   const REQUIRED = ['Please select an entry open date', 'Please select an entry close date'];
   const windowless = () => baseShow({ entryOpenDate: '', entryCloseDate: '' });
   const trialView = {
@@ -350,13 +358,22 @@ describe('Show Details step — entry window (MYK9-716)', () => {
 
   it('lets a new draft through with no entry window', () => {
     expect(getShowDetailsValidationMessages(windowless())).toEqual([]);
-    expect(getValidationMessagesForStep(0, windowless(), [], trialView)).toEqual([]);
+    expect(getValidationMessagesForStep(WIZARD_STEP.ENTRIES, windowless(), [], trialView)).toEqual(
+      []
+    );
   });
 
   it('keeps the window mandatory when the show being edited is already live', () => {
-    const messages = getValidationMessagesForStep(0, windowless(), [], trialView, [], {
-      requireEntryWindow: true,
-    });
+    const messages = getValidationMessagesForStep(
+      WIZARD_STEP.ENTRIES,
+      windowless(),
+      [],
+      trialView,
+      [],
+      {
+        requireEntryWindow: true,
+      }
+    );
     expect(messages).toEqual(expect.arrayContaining(REQUIRED));
   });
 

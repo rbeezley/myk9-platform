@@ -74,7 +74,7 @@ function renderCountedStep() {
         if (phase === 'update') commits += 1;
       }}
     >
-      <ShowDetailsStep />
+      <ShowDetailsStep part="basics" />
     </Profiler>
   );
   return { commits: () => commits };

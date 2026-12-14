@@ -73,7 +73,8 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     // the field is labelled AND required, not a literal "Show Name *" text node.
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
+    // MYK9-3047: the entry period is on the Entries step, not Basics.
+    await expect(page.getByText('Entry Period', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Select an existing show to clone' })

@@ -48,7 +48,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
   onCreateJudge,
 }) => (
   <div>
-    <SectionHeading>Officials</SectionHeading>
+    <SectionHeading>Show officials</SectionHeading>
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <OfficialPicker

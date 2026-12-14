@@ -227,7 +227,7 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     // The club's "Set up the show": the Add Show wizard on its first step, as a new secretary meets it.
     await signInAsSecretary(desk, '/secretary/create-show/wizard');
     await stage('the Add Show wizard', desk, async () => {
-      const first = desk.getByText('Step 1 of 4');
+      const first = desk.getByText('Step 1 of 6');
       await reloadUntilVisible(desk, first);
       await expectAppFont(desk);
       await expect(desk.getByRole('heading', { name: 'Basics' })).toBeVisible();

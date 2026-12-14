@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import React, { useMemo } from 'react';
 import { DollarSign, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,7 @@ export const ReviewClassFees: React.FC<ReviewClassFeesProps> = ({ trials, showFe
             <DollarSign className="h-5 w-5 shrink-0" />
             Entry fees as exhibitors will see them
           </div>
-          <Button variant="ghost" size="touch" onClick={() => onEdit(2)}>
+          <Button variant="ghost" size="touch" onClick={() => onEdit(WIZARD_STEP.CLASSES)}>
             <Edit className="h-4 w-4 mr-1" />
             Edit Fees
           </Button>

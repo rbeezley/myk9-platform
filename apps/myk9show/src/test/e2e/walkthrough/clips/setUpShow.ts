@@ -5,7 +5,7 @@ import { SET_UP_SHOW_LINES, type SetUpShowKey } from './setUpShow.narration';
 
 const SHOW_NAME = 'Prairie Winds Scent Work Trial';
 
-/** Clip 1: the Add Show wizard, four steps, ending at the publish checklist. */
+/** Clip 1: the Add Show wizard, six steps, ending at the publish checklist. */
 export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
   name: 'clip1-set-up-show',
   lines: SET_UP_SHOW_LINES,
@@ -33,13 +33,15 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     // A one-day show: the wizard adds its Trial 1 by itself (MYK9-3046).
     await pickDay(c, dialog, daysFromToday(43), 500);
     await c.click(dialog.getByRole('button', { name: 'Done' }), 800);
+    await c.click(p.getByRole('button', { name: /^Next/ }), 1500);
+    await c.caption('entries');
     await c.click(p.getByRole('button', { name: /Entry Period/i }), 900);
     await pickDay(c, dialog, daysFromToday(3), 500);
     await pickDay(c, dialog, daysFromToday(35), 600);
     await c.click(dialog.getByRole('button', { name: 'Done' }), 800);
-    await c.caption('fees');
     await c.type(p.getByLabel(/Pre-entry fee/i), '25', 400);
     await c.type(p.getByLabel(/Day-of-show fee/i), '30', 600);
+    await c.click(p.getByRole('button', { name: /^Next/ }), 1500);
     await c.caption('people');
     await c.click(p.getByText('Select Chair', { exact: true }), 900);
     await c.click(p.getByText('Dana Whitcomb'), 900);

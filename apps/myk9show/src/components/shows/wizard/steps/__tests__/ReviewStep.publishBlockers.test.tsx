@@ -4,6 +4,7 @@
  * itself decides (premium, entry dates). It links back to the entry dates and never blocks
  * saving the draft.
  */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -93,7 +94,7 @@ describe('ReviewStep publish blockers (MYK9-2198)', () => {
     expect(screen.queryByText(/please address the following issues/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /fix it: set when entries open/i }));
-    expect(setCurrentStep).toHaveBeenCalledWith(0);
+    expect(setCurrentStep).toHaveBeenCalledWith(WIZARD_STEP.ENTRIES);
 
     await user.click(screen.getByRole('button', { name: /^add show$/i }));
     expect(onCreateShow).toHaveBeenCalledTimes(1);
@@ -128,7 +129,7 @@ describe('ReviewStep publish blockers (MYK9-2198)', () => {
     expect(list).not.toHaveTextContent('Set when entries open');
   });
 
-  it('editing a saved draft: the entry-date line jumps to Show Details inside the wizard', async () => {
+  it('editing a saved draft: the entry-date line jumps to Entries inside the wizard', async () => {
     useShowStore.setState({
       shows: [{ id: 'show-9', status: 'draft', clubId: 'club-1' } as unknown as Show],
     });
@@ -137,7 +138,7 @@ describe('ReviewStep publish blockers (MYK9-2198)', () => {
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: /fix it: set when entries/i }));
-    expect(setCurrentStep).toHaveBeenCalledWith(0);
+    expect(setCurrentStep).toHaveBeenCalledWith(WIZARD_STEP.ENTRIES);
   });
 
   it('editing a saved draft reads the server list for that show, not the local mirror', () => {

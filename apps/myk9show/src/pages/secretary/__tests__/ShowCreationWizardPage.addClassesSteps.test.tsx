@@ -3,6 +3,7 @@
  * unreachable in that mode (adding trials is the separate add-trials mode). Create and
  * add-trials keep every step.
  */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -63,7 +64,7 @@ vi.mock('react-router-dom', async () => ({
 }));
 
 function openAt(step: number) {
-  useWizardStore.setState({ currentStep: step, completedSteps: [0, 1, 2].slice(0, step) });
+  useWizardStore.setState({ currentStep: step, completedSteps: [0, 1, 2, 3, 4].slice(0, step) });
 }
 
 describe('wizard step set per edit mode (MYK9-899)', () => {
@@ -82,22 +83,36 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
   it('add-classes: the store refuses to leave Classes/Review for Show Details or Trials', async () => {
     search = 'showId=show-1&mode=add-classes&trialId=trial-1';
     render(<ShowCreationWizardPage />);
-    await waitFor(() => expect(useWizardStore.getState().allowedSteps).toEqual([2, 3]));
+    await waitFor(() =>
+      expect(useWizardStore.getState().allowedSteps).toEqual([
+        WIZARD_STEP.CLASSES,
+        WIZARD_STEP.REVIEW,
+      ])
+    );
     await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
     // The edit draft loads once the store has read its saved draft (MYK9-1794), which on a
     // first page load is a moment after the step lock is set.
-    await waitFor(() => expect([2, 3]).toContain(useWizardStore.getState().currentStep));
+    await waitFor(() =>
+      expect([WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW]).toContain(
+        useWizardStore.getState().currentStep
+      )
+    );
     const stepNow = useWizardStore.getState().currentStep;
 
-    useWizardStore.getState().setCurrentStep(1);
+    useWizardStore.getState().setCurrentStep(WIZARD_STEP.TRIALS);
     useWizardStore.getState().goToStep(0);
     expect(useWizardStore.getState().currentStep).toBe(stepNow);
   });
 
   async function backFromClasses(trialIdsInShow: string[]) {
     const { user } = render(<ShowCreationWizardPage />);
-    await waitFor(() => expect(useWizardStore.getState().allowedSteps).toEqual([2, 3]));
-    openAt(2);
+    await waitFor(() =>
+      expect(useWizardStore.getState().allowedSteps).toEqual([
+        WIZARD_STEP.CLASSES,
+        WIZARD_STEP.REVIEW,
+      ])
+    );
+    openAt(WIZARD_STEP.CLASSES);
     useWizardStore.setState({
       trials: trialIdsInShow.map(id => ({
         id,
@@ -106,12 +121,14 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
         classes: [],
       })) as never,
     });
-    await waitFor(() => expect(screen.getByTestId('step-content')).toHaveTextContent('step-2'));
+    await waitFor(() =>
+      expect(screen.getByTestId('step-content')).toHaveTextContent(`step-${WIZARD_STEP.CLASSES}`)
+    );
 
     // The header's Back and the step navigation's Back; the latter is the step Back.
     const backButtons = screen.getAllByRole('button', { name: /^back$/i });
     await user.click(backButtons[backButtons.length - 1]!);
-    expect(useWizardStore.getState().currentStep).toBe(2);
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.CLASSES);
   }
 
   it("add-classes: Back from Classes leaves to the launching trial when it is the show's", async () => {
@@ -131,7 +148,12 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
   it('add-classes: the step rail has no clickable Show Details or Trials step', async () => {
     search = 'showId=show-1&mode=add-classes&trialId=trial-1';
     render(<ShowCreationWizardPage />);
-    await waitFor(() => expect(useWizardStore.getState().allowedSteps).toEqual([2, 3]));
+    await waitFor(() =>
+      expect(useWizardStore.getState().allowedSteps).toEqual([
+        WIZARD_STEP.CLASSES,
+        WIZARD_STEP.REVIEW,
+      ])
+    );
     const rail = screen.getByTestId('wizard-step-list');
     expect(rail.querySelectorAll('button:not([disabled])')).toHaveLength(0);
   });
@@ -141,9 +163,9 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
     render(<ShowCreationWizardPage />);
     await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
     expect(useWizardStore.getState().allowedSteps).toBeNull();
-    useWizardStore.setState({ currentStep: 2, completedSteps: [0, 1] });
-    useWizardStore.getState().setCurrentStep(1);
-    expect(useWizardStore.getState().currentStep).toBe(1);
+    useWizardStore.setState({ currentStep: WIZARD_STEP.CLASSES, completedSteps: [0, 1, 2, 3] });
+    useWizardStore.getState().setCurrentStep(WIZARD_STEP.TRIALS);
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
   });
 
   it('add-classes: shows the loading state, not "No Trials Configured", until trials are loaded', async () => {
@@ -184,14 +206,21 @@ describe('wizard step set per edit mode (MYK9-899)', () => {
         { trialId: 'trial-1', element: 'Container', level: 'Novice', section: 'A' },
       ];
       const view = render(<ShowCreationWizardPage />);
-      await waitFor(() => expect(useWizardStore.getState().allowedSteps).toEqual([2, 3]));
-      openAt(2);
+      await waitFor(() =>
+        expect(useWizardStore.getState().allowedSteps).toEqual([
+          WIZARD_STEP.CLASSES,
+          WIZARD_STEP.REVIEW,
+        ])
+      );
+      openAt(WIZARD_STEP.CLASSES);
       // The class step auto-assigning a lone judge marks the store dirty; nothing is selected.
       useWizardStore.setState({
         isDirty: true,
         trials: [{ id: 'trial-1', trialDate: '', eventNumber: '', classes }] as never,
       });
-      await waitFor(() => expect(screen.getByTestId('step-content')).toHaveTextContent('step-2'));
+      await waitFor(() =>
+        expect(screen.getByTestId('step-content')).toHaveTextContent(`step-${WIZARD_STEP.CLASSES}`)
+      );
       return view;
     }
 

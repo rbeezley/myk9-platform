@@ -4,6 +4,7 @@
  * identity the current catalog rejects must not block saving an unrelated change or
  * adding a valid class, and it must never be re-written.
  */
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, expect, it } from 'vitest';
 import { createWizardTrialView } from '@/utils/wizardTrialNames';
 import {
@@ -89,7 +90,13 @@ describe('retained persisted classes (add-classes mode)', () => {
     const show = { organization: 'AKC' } as Parameters<typeof getValidationMessagesForStep>[1];
 
     expect(
-      getValidationMessagesForStep(2, show, trials, createWizardTrialView([], []), [legacyRow])
+      getValidationMessagesForStep(
+        WIZARD_STEP.CLASSES,
+        show,
+        trials,
+        createWizardTrialView([], []),
+        [legacyRow]
+      )
     ).toEqual([]);
   });
 

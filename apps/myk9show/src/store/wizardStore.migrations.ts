@@ -4,7 +4,7 @@ import { storeClockTime } from '@myk9/core';
 const LEGACY_GENERATED_NAME =
   /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Trial [1-9]\d*$/;
 
-export const WIZARD_STORE_VERSION = 5;
+export const WIZARD_STORE_VERSION = 6;
 
 /** Legacy inputs were formatted as local wall-clock ISO, never as UTC instants. */
 function recoverSchedule(trial: Record<string, unknown>): Record<string, unknown> {
@@ -55,7 +55,32 @@ export function migrateWizardState(persistedState: unknown, version: number): un
   const migrated = withOnlineEntriesOn(
     version < 2 ? migrateTrialNamesAndSchedule(state, version) : state
   );
-  return version < 5 ? withPickedEntryWindow(migrated) : migrated;
+  const windowed = version < 5 ? withPickedEntryWindow(migrated) : migrated;
+  return version < 6 ? withSixSteps(windowed) : windowed;
+}
+
+/** Old step index to new: Show Details became Basics, Entries and Officials (MYK9-3047). */
+const SIX_STEP_INDEX: Readonly<Record<number, number>> = { 0: 0, 1: 3, 2: 4, 3: 5 };
+
+/**
+ * v6 (MYK9-3047): a draft saved on the four-step wizard reopens on the same step. A finished
+ * Show Details marks all three steps that replaced it finished, since it held their fields.
+ */
+function withSixSteps(state: Record<string, unknown>): Record<string, unknown> {
+  if (typeof state.currentStep !== 'number' && !Array.isArray(state.completedSteps)) return state;
+  const step = typeof state.currentStep === 'number' ? state.currentStep : 0;
+  const completed = Array.isArray(state.completedSteps) ? state.completedSteps : [];
+  const steps = new Set<number>();
+  for (const old of completed) {
+    if (typeof old !== 'number') continue;
+    if (old === 0) [0, 1, 2].forEach(s => steps.add(s));
+    else if (SIX_STEP_INDEX[old] !== undefined) steps.add(SIX_STEP_INDEX[old]!);
+  }
+  return {
+    ...state,
+    currentStep: SIX_STEP_INDEX[step] ?? 0,
+    completedSteps: [...steps].sort((a, b) => a - b),
+  };
 }
 
 const PICKED_DAY = /^\d{4}-\d{2}-\d{2}$/;

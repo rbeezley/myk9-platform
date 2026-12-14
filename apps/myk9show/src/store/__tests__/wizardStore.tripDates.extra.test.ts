@@ -1,3 +1,4 @@
+import { WIZARD_STEP } from '../wizardSteps';
 import { describe, expect, it } from 'vitest';
 import { useWizardStore } from '../wizardStore';
 import { realignTrialsToShowDates } from '@/utils/wizardTrialDates';
@@ -16,7 +17,7 @@ describe('step header navigation realigns like Next (MYK9-884)', () => {
       eventNumber: '',
       classes: [],
     });
-    [0, 1, 2].forEach(step => store().markStepCompleted(step));
+    [0, 1, 2, 3, 4].forEach(step => store().markStepCompleted(step));
   };
 
   it('lands on the Trials step when a header jump past it moved trial dates', () => {
@@ -24,19 +25,19 @@ describe('step header navigation realigns like Next (MYK9-884)', () => {
     store().updateShowData({ startDate: local(2026, 8, 15) });
     store().updateShowData({ endDate: local(2026, 8, 15) });
 
-    store().goToStep(3);
+    store().goToStep(WIZARD_STEP.REVIEW);
 
     expect(store().trials.map(x => x.trialDate)).toEqual(['2026-08-15']);
-    expect(store().currentStep).toBe(1);
+    expect(store().currentStep).toBe(WIZARD_STEP.TRIALS);
     expect(store().trialsMovedCount).toBe(1);
   });
 
   it('goes to the requested step when no trial moved', () => {
     seedOldTrial();
 
-    store().goToStep(3);
+    store().goToStep(WIZARD_STEP.REVIEW);
 
-    expect(store().currentStep).toBe(3);
+    expect(store().currentStep).toBe(WIZARD_STEP.REVIEW);
     expect(store().trialsMovedCount).toBe(0);
   });
 });
@@ -96,7 +97,11 @@ describe('moved-dates notice flag', () => {
     store().updateShowData({ endDate: local(2026, 9, 1) });
     store().setCurrentStep(1);
     expect(store().trialsMovedCount).toBe(1);
-    store().setCurrentStep(2);
+    // Next from Basics goes on to Entries; the notice waits for the Trials step (MYK9-3047).
+    store().setCurrentStep(WIZARD_STEP.OFFICIALS);
+    store().setCurrentStep(WIZARD_STEP.TRIALS);
+    expect(store().trialsMovedCount).toBe(1);
+    store().setCurrentStep(WIZARD_STEP.CLASSES);
     expect(store().trialsMovedCount).toBe(0);
   });
 });

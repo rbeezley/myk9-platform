@@ -10,7 +10,25 @@ import { format } from 'date-fns';
 
 function DatesHarness() {
   const { show, updateShowData } = useWizardStore();
-  return <DatesEntrySection show={show} dateRangeValid entryDatesValid onUpdate={updateShowData} />;
+  // Basics holds the show dates and Entries the entry period (MYK9-3047).
+  return (
+    <>
+      <DatesEntrySection
+        part="show"
+        show={show}
+        dateRangeValid
+        entryDatesValid
+        onUpdate={updateShowData}
+      />
+      <DatesEntrySection
+        part="entry"
+        show={show}
+        dateRangeValid
+        entryDatesValid
+        onUpdate={updateShowData}
+      />
+    </>
+  );
 }
 
 function TrialsHarness() {

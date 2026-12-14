@@ -85,7 +85,7 @@ describe('ShowDetailsStep: who may create a judge inline (MYK9-908)', () => {
 
   it('withholds the create handler from a club admin without secretary or site admin', () => {
     h.roles = [UserRole.CLUB_ADMIN];
-    render(<ShowDetailsStep />);
+    render(<ShowDetailsStep part="officials" />);
     expect(h.pickerProps).not.toBeNull();
     expect(h.pickerProps?.onCreateJudge).toBeUndefined();
     expect(h.pickerProps?.onSaveCredentials).toBeUndefined();
@@ -93,7 +93,7 @@ describe('ShowDetailsStep: who may create a judge inline (MYK9-908)', () => {
 
   it.each([UserRole.SECRETARY, UserRole.SITE_ADMIN])('passes the create handler to %s', role => {
     h.roles = [role];
-    render(<ShowDetailsStep />);
+    render(<ShowDetailsStep part="officials" />);
     expect(h.pickerProps?.onCreateJudge).toBeTypeOf('function');
     expect(h.pickerProps?.onSaveCredentials).toBeTypeOf('function');
   });

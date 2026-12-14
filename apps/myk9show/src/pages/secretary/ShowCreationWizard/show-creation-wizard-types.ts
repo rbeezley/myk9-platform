@@ -2,6 +2,9 @@
  * Type definitions for the Show Creation Wizard
  */
 import type { ShowPasscodes } from '@myk9/core';
+import { WIZARD_STEP } from '@/store/wizardSteps';
+
+export { WIZARD_STEP } from '@/store/wizardSteps';
 
 /**
  * A show the wizard just created, used to drive the success overlay before
@@ -53,23 +56,26 @@ export type JudgeDetailsMap = Record<string, JudgeDetailsInfo>;
 
 export type ShowStatus = 'draft' | 'unpublished' | 'published';
 
+/** One-word rail titles (docs/INTENT rail rule); MYK9-3047 split Show Details into three. */
 export const WIZARD_STEPS: WizardStep[] = [
-  { id: 0, label: 'Show Details' },
-  { id: 1, label: 'Trials' },
-  { id: 2, label: 'Classes' },
-  { id: 3, label: 'Review' },
+  { id: WIZARD_STEP.BASICS, label: 'Basics' },
+  { id: WIZARD_STEP.ENTRIES, label: 'Entries' },
+  { id: WIZARD_STEP.OFFICIALS, label: 'Officials' },
+  { id: WIZARD_STEP.TRIALS, label: 'Trials' },
+  { id: WIZARD_STEP.CLASSES, label: 'Classes' },
+  { id: WIZARD_STEP.REVIEW, label: 'Review' },
 ];
 
 /**
  * The wizard steps (indices into WIZARD_STEPS) an edit mode may visit, or null for "all".
  *
  * `add-classes` works on a FIXED set of trials and a show that already exists, so it lives on
- * Classes (2) and Review (3) only. Show Details (0) and Trials (1) are unreachable: adding or
+ * Classes and Review only. Basics, Entries, Officials and Trials are unreachable: adding or
  * removing trials is the separate `add-trials` mode, and with the trial set fixed the
  * class step's "skip empty-trial checks" rule is correct by construction. Enforced at the
  * store's single step transition, so the indicator, Back, and every in-step link obey it.
  */
-const ADD_CLASSES_STEPS: readonly number[] = [2, 3];
+const ADD_CLASSES_STEPS: readonly number[] = [WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW];
 
 export function getAllowedWizardSteps(editMode: EditMode | undefined): readonly number[] | null {
   // A stable reference: callers compare it to the store's copy to decide whether to re-assert.

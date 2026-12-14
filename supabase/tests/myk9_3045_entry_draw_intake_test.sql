@@ -225,6 +225,7 @@ SELECT pg_temp.expect_eq(
   'true', 'I8d a fresh request is allowed after a withdraw');
 
 -- I6c the secretary's own ONLINE request follows the window like anyone's
+SELECT pg_temp.act_as(pg_temp.id('014'));
 SELECT pg_temp.expect_sqlstate(
   format('SELECT public.request_entry_draw(%L, %L, %L)',
          pg_temp.id('304'), current_setting('myk9.pa')::uuid, pg_temp.id('402')),

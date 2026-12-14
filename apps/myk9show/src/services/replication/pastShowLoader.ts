@@ -19,9 +19,21 @@ import { gatherShowStructureScopes } from '@/features/offline-readiness/showStru
 import { replicatedShowsTable } from './ReplicatedShowsTable';
 import { replicatedTrialsTable } from './ReplicatedTrialsTable';
 import { replicatedClassesTable } from './ReplicatedClassesTable';
+import { replicatedArmbandsTable } from './ReplicatedArmbandsTable';
+import {
+  getLoadedShowIds,
+  markShowLoaded,
+  isExhibitorOnlyAccount,
+  rememberOpenedShow,
+} from './attendedShowsFilter';
 
 export type PastShowLoadState =
-  'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending' | 'downloading';
+  | 'ready'
+  | 'loaded'
+  | 'not-downloaded'
+  | 'failed'
+  | 'pending'
+  | 'downloading';
 
 interface Running {
   promise: Promise<PastShowLoadState>;
@@ -53,6 +65,36 @@ async function isWholeShow(showId: string): Promise<boolean> {
   return structure.trials.hydrated && structure.classes.hydrated;
 }
 
+/**
+ * MYK9-3018: an exhibitor-only device keeps armbands for the shows it
+ * attends. Opening any other show remembers it for this account; the same background pass that
+ * syncs every table then backfills it, and it stays available offline. Nothing here waits on the
+ * network, so a slow connection never holds the page or reads as a failed show.
+ */
+export const ATTENDED_SHOW_LOADED_EVENT = 'myk9:attended-show-loaded';
+
+function loadAttendedShowData(showId: string, online: boolean): PastShowLoadState {
+  if (!isExhibitorOnlyAccount() || getLoadedShowIds().has(showId) || !online) return 'ready';
+  rememberOpenedShow(showId);
+  void replicatedArmbandsTable
+    .sync()
+    .then(result => {
+      if (!result.success) throw new Error(result.error ?? 'the show armbands did not load');
+      markShowLoaded(showId);
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+    })
+    .catch(error => {
+      // The show stays remembered but not loaded: the next background pass retries the backfill,
+      // and opening the show again runs the download again.
+      logger.warn('[attended-shows] Loading an opened show failed', 'replication', {
+        showId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    });
+  return 'ready';
+}
+
 async function load(
   showId: string,
   online: boolean,
@@ -61,7 +103,27 @@ async function load(
   try {
     const show = await replicatedShowsTable.get(showId);
     if (!show) return 'pending';
-    if (show.status !== 'completed') return 'ready';
+    if (show.status !== 'completed') return loadAttendedShowData(showId, online);
+    const past = await loadCompletedShow(showId, online, startDownloading);
+    if (past !== 'ready' && past !== 'loaded') return past;
+    loadAttendedShowData(showId, online);
+    return past;
+  } catch (error) {
+    logger.warn('[past-shows] Loading a show failed', 'replication', {
+      showId,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return 'failed';
+  }
+}
+
+async function loadCompletedShow(
+  showId: string,
+  online: boolean,
+  startDownloading: () => void
+): Promise<PastShowLoadState> {
+  if (!features.replicationSkipPastShows) return 'ready';
+  try {
     const whole = await isWholeShow(showId);
     if (whole) return 'ready';
     if (!online) return 'not-downloaded';
@@ -94,7 +156,9 @@ export function ensureShowLoaded(
   online: boolean = typeof navigator === 'undefined' || navigator.onLine,
   onDownloading?: () => void
 ): Promise<PastShowLoadState> {
-  if (!features.replicationSkipPastShows) return Promise.resolve('ready');
+  if (!features.replicationSkipPastShows && !features.replicationAttendedShowsOnly) {
+    return Promise.resolve('ready');
+  }
   const key = `${showId}:${online}`;
   const existing = inFlight.get(key);
   if (existing) {

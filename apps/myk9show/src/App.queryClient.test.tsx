@@ -23,7 +23,12 @@ vi.mock('@/context/AuthContext', () => ({
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: null, userWithRoles: null, rbacLoading: false }),
+  useAuthContext: () => ({
+    user: null,
+    userWithRoles: null,
+    rbacLoading: false,
+    getUserRoles: () => [],
+  }),
 }));
 
 vi.mock('@/hooks/useAnnouncementSubscription', () => ({

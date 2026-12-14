@@ -138,8 +138,12 @@ test.describe('Club-admin responsive Members', () => {
   });
 
   for (const viewport of [
+    { width: 375, height: 812 },
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
+    // MYK9-3011: the My Club sidebar is open here, so the roster pane is far narrower than the
+    // viewport; the table must drop columns by its own width, not scroll Actions out of view.
+    { width: 820, height: 1024 },
     { width: 1440, height: 900 },
   ]) {
     test(`responsive roster stays contained at ${viewport.width}px`, async ({ page }, testInfo) => {
@@ -170,8 +174,13 @@ test.describe('Club-admin responsive Members', () => {
           .scrollIntoView({ block: 'center', inline: 'nearest' });
       });
       expect(await table.evaluate(el => el.parentElement!.scrollLeft)).toBe(0);
+      // No hidden overflow at all: every column that is shown fits inside the roster pane.
+      expect(
+        await table.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)
+      ).toBeLessThanOrEqual(1);
       await expect(actions).toBeInViewport({ ratio: 1 });
-      if (viewport.width < 768) await expect(actions).toContainText('Actions');
+      if (viewport.width < 768)
+        await expect(actions.getByText('Actions', { exact: true })).toBeVisible();
       await actions.click();
       await expect(page.getByRole('menuitem', { name: 'Revoke show secretary' })).toBeVisible();
       await page.keyboard.press('Escape');

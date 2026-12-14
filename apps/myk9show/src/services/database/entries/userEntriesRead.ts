@@ -11,6 +11,7 @@
  */
 
 import {
+  getSyncAccountId,
   isExhibitorOnlyAccount,
   rememberOpenedShows,
 } from '@/services/replication/attendedShowsFilter';
@@ -292,6 +293,8 @@ export interface UserEntriesResult {
  */
 export const getUserEntries = async (userId: string): Promise<UserEntriesResult> => {
   const startTime = Date.now();
+  // `userId` is the person id; attendance is kept per signed-in auth account, read before the await.
+  const attendanceAccountId = getSyncAccountId();
 
   try {
     // postgrestGetUserEntries scopes to own entries in SQL (is_own_entry =
@@ -329,7 +332,7 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     if (
       rememberOpenedShows(
         result.data.map(row => String(row.show_id ?? '')),
-        userId
+        attendanceAccountId
       ) &&
       isExhibitorOnlyAccount()
     ) {

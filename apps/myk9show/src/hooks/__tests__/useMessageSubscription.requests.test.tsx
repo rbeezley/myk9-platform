@@ -3,7 +3,34 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useMessageSubscription } from '../useMessageSubscription';
 import { useMessageStore } from '@/store/messageStore';
 import { supabase } from '@/services/database/supabaseClient';
+import type { LiveSignalStatus } from '@/features/show-live-sync/liveSignalChannel';
 import type { DbMessage, DbPerson, DbThread } from '@/store/messageStore.types';
+
+const USER_TOPIC = 'user:auth-user-1:messages';
+
+// The live-signal channel is mocked: each join is a recorded subscription whose stop is counted.
+const live = vi.hoisted(() => ({
+  subs: [] as Array<{
+    topic: string;
+    listener: (payload: unknown) => void;
+    onStatus?: ((status: LiveSignalStatus) => void) | undefined;
+  }>,
+  stop: vi.fn(),
+}));
+vi.mock('@/features/show-live-sync/liveSignalChannel', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/show-live-sync/liveSignalChannel')>()),
+  subscribeToLiveSignal: vi.fn(
+    (
+      topic: string,
+      _event: string,
+      listener: (payload: unknown) => void,
+      onStatus?: (status: LiveSignalStatus) => void
+    ) => {
+      live.subs.push({ topic, listener, onStatus });
+      return live.stop;
+    }
+  ),
+}));
 
 const { readThreads, readPeople, readMessages } = vi.hoisted(() => ({
   readThreads: vi.fn(async (): Promise<{ data: DbThread[]; error: null }> => ({
@@ -28,11 +55,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
         in: () => (table === 'people' ? readPeople() : { order: readMessages }),
       }),
     })),
-    channel: vi.fn(() => ({
-      on: vi.fn().mockReturnThis(),
-      subscribe: vi.fn().mockReturnThis(),
-    })),
-    removeChannel: vi.fn(),
   },
 }));
 
@@ -95,7 +117,9 @@ const message: DbMessage = {
 describe('message subscription request ownership', () => {
   beforeEach(() => {
     useMessageStore.getState().reset();
+    useMessageStore.getState().setCurrentUserId('auth-user-1');
     vi.clearAllMocks();
+    live.subs.length = 0;
     readThreads.mockReset().mockResolvedValue({ data: [], error: null });
     readPeople.mockReset().mockResolvedValue({ data: [], error: null });
     readMessages.mockReset().mockResolvedValue({ data: [], error: null });
@@ -113,11 +137,11 @@ describe('message subscription request ownership', () => {
     }
 
     expect(supabase.from).toHaveBeenCalledExactlyOnceWith('show_message_threads');
-    expect(supabase.channel).toHaveBeenCalledExactlyOnceWith('messages-show-1');
-    expect(supabase.removeChannel).not.toHaveBeenCalled();
+    expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC]);
+    expect(live.stop).not.toHaveBeenCalled();
     expect(useMessageStore.getState().channels).toHaveLength(1);
     unmount();
-    expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+    expect(live.stop).toHaveBeenCalledTimes(1);
     expect(useMessageStore.getState().channels).toEqual([]);
   });
 
@@ -160,8 +184,8 @@ describe('message subscription request ownership', () => {
     await waitForSubscription();
 
     expect(supabase.from).toHaveBeenCalledTimes(2);
-    expect(supabase.channel).toHaveBeenLastCalledWith('messages-show-2');
-    expect(supabase.removeChannel).toHaveBeenCalledTimes(1);
+    expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC, USER_TOPIC]);
+    expect(live.stop).toHaveBeenCalledTimes(1);
     expect(useMessageStore.getState().currentShowIds).toEqual(['show-2']);
     expect(useMessageStore.getState().channels).toHaveLength(1);
   });
@@ -199,7 +223,7 @@ describe('message subscription request ownership', () => {
     act(() => window.dispatchEvent(new Event('online')));
     await waitForSubscription();
     expect(useMessageStore.getState().currentShowIds).toEqual(['page-show']);
-    expect(supabase.channel).toHaveBeenLastCalledWith('messages-page-show');
+    expect(live.subs.at(-1)?.topic).toBe(USER_TOPIC);
     expect(useMessageStore.getState().error).toBeNull();
   });
 
@@ -217,7 +241,7 @@ describe('message subscription request ownership', () => {
       await oldSubscription;
     });
     expect(useMessageStore.getState().currentShowIds).toEqual(['show-2']);
-    expect(supabase.channel).toHaveBeenCalledExactlyOnceWith('messages-show-2');
+    expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC]);
   });
 
   it('does not install a stale channel after unmount during the initial fetch', async () => {
@@ -229,7 +253,7 @@ describe('message subscription request ownership', () => {
     older.resolve({ data: [], error: null });
     await oldSubscription;
 
-    expect(supabase.channel).not.toHaveBeenCalled();
+    expect(live.subs).toEqual([]);
     expect(useMessageStore.getState().channels).toEqual([]);
   });
 
@@ -248,11 +272,11 @@ describe('message subscription request ownership', () => {
 
     expect(useMessageStore.getState()._subscribing).toBe(true);
     expect(useMessageStore.getState().currentShowIds).toEqual(['show-2']);
-    expect(supabase.channel).not.toHaveBeenCalled();
+    expect(live.subs).toEqual([]);
     newer.resolve({ data: [], error: null });
     await second;
     expect(readThreads).toHaveBeenCalledTimes(2);
-    expect(supabase.channel).toHaveBeenCalledExactlyOnceWith('messages-show-2');
+    expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC]);
     expect(useMessageStore.getState()._subscribing).toBe(false);
   });
 
@@ -297,24 +321,66 @@ describe('message subscription request ownership', () => {
       expect(useMessageStore.getState().messagesByThread).toEqual({});
       expect(useMessageStore.getState().unreadCount).toBe(0);
       expect(useMessageStore.getState().currentShowIds).toEqual(['show-2']);
-      expect(supabase.channel).toHaveBeenCalledExactlyOnceWith('messages-show-2');
+      expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC]);
     }
   );
 
-  it('keeps live inserts/updates working but ignores callbacks from a removed channel', async () => {
+  it('reads a live insert once, applies read receipts per thread, and ignores a removed subscription', async () => {
+    readThreads.mockResolvedValue({ data: [thread], error: null });
+    readMessages.mockResolvedValue({ data: [], error: null });
     await useMessageStore.getState().subscribe(['show-1']);
-    const channel = vi.mocked(supabase.channel).mock.results[0]!.value;
-    const insert = channel.on.mock.calls[0][2] as (payload: { new: DbMessage }) => void;
-    const update = channel.on.mock.calls[1][2] as (payload: { new: DbMessage }) => void;
-    insert({ new: message });
-    update({ new: { ...message, body: 'Live update' } });
-    expect(useMessageStore.getState().messagesByThread['thread-1'][0].body).toBe('Live update');
+    const signal = live.subs[0]!.listener;
+    const rows = new Map<string, DbMessage>([[message.id, message]]);
+    const maybeSingle = vi.fn(async () => ({ data: rows.get('message-1') ?? null, error: null }));
+    vi.mocked(supabase.from).mockImplementation(((table: string) => ({
+      select: () => ({
+        eq: (_column: string, value: string) =>
+          table === 'show_messages' && value === 'message-1'
+            ? { maybeSingle }
+            : { order: readMessages },
+        in: () => (table === 'people' ? readPeople() : { order: readMessages }),
+      }),
+    })) as never);
+
+    signal({
+      id: 'message-1',
+      thread_id: 'thread-1',
+      show_id: 'show-1',
+      sender_id: 'participant-1',
+      op: 'INSERT',
+    });
+    await waitFor(() =>
+      expect(useMessageStore.getState().messagesByThread['thread-1']?.[0]?.body).toBe(
+        'Original message'
+      )
+    );
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+
+    // A message this device already holds, and the sender's own device, cost no read.
+    signal({
+      id: 'message-1',
+      thread_id: 'thread-1',
+      show_id: 'show-1',
+      sender_id: 'participant-1',
+      op: 'INSERT',
+    });
+    signal({
+      id: 'own-1',
+      thread_id: 'thread-1',
+      show_id: 'show-1',
+      sender_id: 'auth-user-1',
+      op: 'INSERT',
+    });
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
 
     useMessageStore.getState().unsubscribe();
-    insert({ new: { ...message, id: 'stale-message' } });
-    update({ new: { ...message, body: 'Obsolete update' } });
-    expect(useMessageStore.getState().messagesByThread['thread-1']).toEqual([
-      { ...message, body: 'Live update' },
-    ]);
+    signal({
+      id: 'stale-message',
+      thread_id: 'thread-1',
+      show_id: 'show-1',
+      sender_id: 'participant-1',
+      op: 'INSERT',
+    });
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
   });
 });

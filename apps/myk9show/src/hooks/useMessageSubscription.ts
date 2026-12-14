@@ -27,6 +27,7 @@ export function useMessageSubscription() {
   const subscribe = useMessageStore(s => s.subscribe);
   const unsubscribe = useMessageStore(s => s.unsubscribe);
   const setCurrentUserId = useMessageStore(s => s.setCurrentUserId);
+  const setStaffShowIds = useMessageStore(s => s.setStaffShowIds);
 
   // Set current user ID whenever auth changes
   useEffect(() => {
@@ -70,6 +71,12 @@ export function useMessageSubscription() {
     () => selectMessageShows(shows, userWithRoles, hasRole).map(show => show.id),
     [shows, userWithRoles, hasRole]
   );
+
+  // Staff shows get a `message-staff` live topic; the server admits only those the user may read.
+  const managedShowIdsKey = managedShowIds.join(',');
+  useEffect(() => {
+    setStaffShowIds(managedShowIdsKey ? managedShowIdsKey.split(',') : []);
+  }, [managedShowIdsKey, setStaffShowIds]);
 
   // Union both sources, deduplicated
   const showIdsKey = useMemo(() => {

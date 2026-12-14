@@ -10,6 +10,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { StatCard, StatsGrid } from '@myk9/ui';
 import { Calendar, Trophy, Edit, Building2, FileText, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWizardStore } from '@/store/wizardStore';
@@ -167,78 +168,43 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             onGoToStep={setCurrentStep}
           />
 
-          {/* Overview Stats — flat warm-paper summary; ink counts on card-white,
-              no saturated gradients (DESIGN.md: warm-paper palette, not cold glass). */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            {/* Trials Card */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
-              <Calendar className="absolute -right-3 -bottom-3 h-20 w-20 text-muted-foreground/10" />
-              <div className="relative">
-                <p className="text-sm font-medium text-muted-foreground">Trials</p>
-                <p className="text-4xl font-bold mt-1 text-foreground">{trials.length}</p>
-              </div>
-            </div>
-
-            {/* Classes Card */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
-              <Trophy className="absolute -right-3 -bottom-3 h-20 w-20 text-muted-foreground/10" />
-              <div className="relative">
-                <p className="text-sm font-medium text-muted-foreground">Classes</p>
-                <p className="text-4xl font-bold mt-1 text-foreground">{totalClasses}</p>
-              </div>
-            </div>
-
-            {/* Show Dates Card */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
-              <Calendar className="absolute -right-3 -bottom-3 h-20 w-20 text-muted-foreground/10" />
-              <div className="relative">
-                <p className="text-sm font-medium text-muted-foreground">Show Dates</p>
-                <p className="text-lg font-bold mt-1 text-foreground">
-                  {show.startDate
-                    ? format(new Date(show.startDate), 'MMM d')
-                    : TO_BE_ANNOUNCED_LABEL}
-                  {show.endDate && show.endDate !== show.startDate && (
-                    <span> – {format(new Date(show.endDate), 'MMM d')}</span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {/* Entry Window Card */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
-              <FileText className="absolute -right-3 -bottom-3 h-20 w-20 text-muted-foreground/10" />
-              <div className="relative">
-                <p className="text-sm font-medium text-muted-foreground">Entry Window</p>
-                <p className="text-lg font-bold mt-1 text-foreground">
-                  {entryOpen ? formatEntryPick(entryOpen, 'MMM d', false) : TO_BE_ANNOUNCED_LABEL}
-                  {entryClose && <span> – {formatEntryPick(entryClose, 'MMM d', false)}</span>}
-                </p>
-              </div>
-            </div>
-
-            {/* Judges Card */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-sm">
-              <Users className="absolute -right-3 -bottom-3 h-20 w-20 text-muted-foreground/10" />
-              <div className="relative">
-                {/* F5: this used to read uniqueAssignedJudges/totalJudges -- judges
-                    USED over judges ADDED -- under the label "Judges Assigned". Two
-                    classes sharing one judge showed 1/1, and a show with no judges and
-                    two uncovered classes showed 0/0, which reads as complete. A
-                    readiness tile has to count the thing that must be covered, so it
-                    now counts classes, agreeing with the "n of m classes need judges"
-                    line below rather than contradicting it. */}
-                <p className="text-sm font-medium text-muted-foreground">Classes with a Judge</p>
-                <p className="text-4xl font-bold mt-1 text-foreground">
-                  {classesWithJudges}
-                  <span className="text-2xl text-muted-foreground">/{totalClasses}</span>
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {countLabel(uniqueAssignedJudges, 'judge')} of {countLabel(totalJudges, 'judge')}{' '}
-                  added
-                </p>
-              </div>
-            </div>
-          </div>
+          {/* Overview Stats: the shared StatCard, same as the other stat rows in the app. */}
+          <StatsGrid columns={3}>
+            <StatCard icon={Calendar} title="Trials" value={trials.length} color="primary" />
+            <StatCard icon={Trophy} title="Classes" value={totalClasses} color="amber" />
+            <StatCard
+              icon={Calendar}
+              title="Show Dates"
+              value={`${
+                show.startDate ? format(new Date(show.startDate), 'MMM d') : TO_BE_ANNOUNCED_LABEL
+              }${
+                show.endDate && show.endDate !== show.startDate
+                  ? ` – ${format(new Date(show.endDate), 'MMM d')}`
+                  : ''
+              }`}
+              color="blue"
+            />
+            <StatCard
+              icon={FileText}
+              title="Entry Window"
+              value={`${
+                entryOpen ? formatEntryPick(entryOpen, 'MMM d', false) : TO_BE_ANNOUNCED_LABEL
+              }${entryClose ? ` – ${formatEntryPick(entryClose, 'MMM d', false)}` : ''}`}
+              color="purple"
+            />
+            {/* F5: counts classes (the thing that must be covered), not judges used over
+                judges added, so it agrees with the "n of m classes need judges" line. */}
+            <StatCard
+              icon={Users}
+              title="Classes with a Judge"
+              value={`${classesWithJudges}/${totalClasses}`}
+              subtitle={`${countLabel(uniqueAssignedJudges, 'judge')} of ${countLabel(
+                totalJudges,
+                'judge'
+              )} added`}
+              color="emerald"
+            />
+          </StatsGrid>
 
           {/* Show Details */}
           <Card>

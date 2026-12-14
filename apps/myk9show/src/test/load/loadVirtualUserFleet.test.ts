@@ -518,23 +518,33 @@ describe('virtual-user lifecycle accounting (MYK9-126)', () => {
   it('still fails a polled reader with no success when forgiving unpolled', async () => {
     const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
     const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });
-    const failing = (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch;
+    // Hydration succeeds, then credentials "expire": every measured poll fails.
+    let phase: 'hydrate' | 'poll' = 'hydrate';
+    const expiring = (async () =>
+      phase === 'hydrate'
+        ? new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response('{}', { status: 500 })) as unknown as typeof fetch;
+    let failedPolls = 0;
     const fleet = new VirtualUserFleet(plan.virtualUser.slice(0, 1), {
       supabaseUrl: 'https://fixture.supabase.co',
       anonKey: 'anon',
       accessTokenFor: () => 'token',
       classColumnSelect: 'id,updated_at',
-      onSample: () => {},
-      fetchImpl: failing,
+      onSample: sample => {
+        if (phase === 'poll' && !sample.ok) failedPolls += 1;
+      },
+      fetchImpl: expiring,
     });
     vi.useFakeTimers();
     try {
       await fleet.hydrate();
+      phase = 'poll';
       fleet.start();
       vi.advanceTimersByTime(60_000);
       for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
       fleet.stop();
       await fleet.drain();
+      expect(failedPolls).toBeGreaterThan(0);
       expect(fleet.outcomes({ forgiveUnpolled: true })[0]?.ok).toBe(false);
     } finally {
       vi.useRealTimers();

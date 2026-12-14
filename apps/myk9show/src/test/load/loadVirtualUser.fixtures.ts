@@ -136,7 +136,9 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
     if (options.seedArmbands && method === 'GET' && table === 'armbands') {
       return continuation
         ? json([])
-        : json([{ id: 'armbands-seed', updated_at: '2026-01-01T00:00:00.000Z' }]);
+        : json([
+            { id: 'armbands-seed', is_available: false, updated_at: '2026-01-01T00:00:00.000Z' },
+          ]);
     }
     if (options.seedScannedTables && method === 'GET' && SCANNED_TABLES.includes(table)) {
       return continuation

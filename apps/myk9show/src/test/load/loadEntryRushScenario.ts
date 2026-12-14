@@ -193,7 +193,7 @@ function errorRate(operations: readonly RushOperation[], kind: RushOperationKind
 }
 
 /**
- * A step passes only when every target holds, every planned exhibitor's flow ended, and
+ * A step passes only when every target holds (each is "under": a value exactly at it fails), every planned exhibitor's flow ended, and
  * reconciliation found nothing. A missing sample is a failure, never a pass: a step whose
  * checkouts all failed before timing must not read as fast.
  */
@@ -217,18 +217,20 @@ export function evaluateRushStep(
   for (const [kind, limit] of limits) {
     const value = p95[kind];
     if (value === null) failures.push(`No ${kind} timings were recorded.`);
-    else if (value > limit) failures.push(`${kind} p95 ${value} ms is over ${limit} ms.`);
+    else if (value >= limit) failures.push(`${kind} p95 ${value} ms is not under ${limit} ms.`);
   }
 
   const readErrorRate = errorRate(observation.operations, 'read');
   const writeErrorRate = errorRate(observation.operations, 'write');
   if (readErrorRate === null) failures.push('No read operations were recorded.');
-  else if (readErrorRate > targets.readErrorRateMax) {
-    failures.push(`Read error rate ${(readErrorRate * 100).toFixed(2)}% is over the target.`);
+  else if (readErrorRate >= targets.readErrorRateMax) {
+    failures.push(`Read error rate ${(readErrorRate * 100).toFixed(2)}% is not under the target.`);
   }
   if (writeErrorRate === null) failures.push('No write operations were recorded.');
-  else if (writeErrorRate > targets.writeErrorRateMax) {
-    failures.push(`Write error rate ${(writeErrorRate * 100).toFixed(2)}% is over the target.`);
+  else if (writeErrorRate >= targets.writeErrorRateMax) {
+    failures.push(
+      `Write error rate ${(writeErrorRate * 100).toFixed(2)}% is not under the target.`
+    );
   }
 
   if (observation.sessionsEnded !== observation.sessionsPlanned) {

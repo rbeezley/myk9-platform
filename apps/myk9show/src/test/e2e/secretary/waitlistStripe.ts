@@ -34,7 +34,7 @@ export { assertNoSharedWebhookEndpoints };
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 /** An origin `stripe-payment-link` allows as a return URL; nothing serves it on the runner. */
-const ALLOWED_RETURN_ORIGIN = 'http://localhost:5173';
+export const ALLOWED_RETURN_ORIGIN = 'http://localhost:5173';
 /** Stripe's published test card: always succeeds, no 3-D Secure. */
 const TEST_CARD = { number: '4242424242424242', expiry: '12 / 34', cvc: '123', zip: '74101' };
 

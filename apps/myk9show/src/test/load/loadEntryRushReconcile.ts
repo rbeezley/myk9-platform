@@ -6,10 +6,12 @@
  *
  * 1. Database invariants (RUSH_RECONCILE_SQL, one row of counts, each one a violation when
  *    non-zero): duplicate entries, overfilled classes, waitlist order, charges that were never
- *    settled, charges with no entry and no queued refund, entries with no matching charge.
+ *    settled, orders with no fulfilment, orders whose amounts do not tie out to their paid lines,
+ *    refunds smaller than the unserved lines they cover, entries with no matching charge.
  * 2. The driver's ledger against the database (compareRushLedger): every line an exhibitor
- *    submitted ended in exactly one place, and every checkout the browser saw paid has a settled
- *    fulfilment. This is what catches a LOST entry, which no database-only query can see.
+ *    submitted ended in exactly one place, every checkout the browser saw paid has a settled
+ *    fulfilment, and that checkout paid for exactly that exhibitor's lines. This is what catches
+ *    a LOST entry, which no database-only query can see.
  *
  * Read-only. Every query is scoped to the rush show (loadEntryRush.ts ids).
  */
@@ -21,6 +23,15 @@ const CAPACITY_STATUSES = `'submitted', 'paid', 'confirmed', 'checked-in', 'comp
 const LIVE_ENTRY = `e.deleted_at IS NULL AND COALESCE(e.entry_status, '') NOT IN ('withdrawn', 'cancelled', 'scratched')`;
 const RUSH_SESSIONS = `(SELECT f.stripe_checkout_session_id FROM public.cart_fulfillments f WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid)`;
 const UNSERVED = `('waitlisted', 'denied', 'failed')`;
+const SERVED = `('created_entry', 'paid_existing')`;
+/** Sum of a session's line amounts with the given outcomes. */
+const lineCents = (session: string, outcomes: string) =>
+  `(SELECT COALESCE(sum(l.line_amount_cents), 0) FROM public.cart_fulfillment_lines l
+     WHERE l.stripe_checkout_session_id = ${session} AND l.outcome IN ${outcomes})`;
+/** The cart-overflow refund queued for a session (the only refund a rush checkout can owe). */
+const overflowCents = (session: string) =>
+  `(SELECT COALESCE(sum(r.amount_cents), 0) FROM public.refund_requests r
+     WHERE r.stripe_checkout_session_id = ${session} AND r.kind = 'cart_overflow')`;
 
 export const RUSH_RECONCILE_LABELS = [
   'duplicate_entries',
@@ -32,7 +43,9 @@ export const RUSH_RECONCILE_LABELS = [
   'unsettled_fulfilments',
   'unworked_lines',
   'orders_not_matching_lines',
-  'unserved_without_refund',
+  'orders_without_fulfilment',
+  'order_amounts_not_tying_out',
+  'refunds_short_of_unserved',
   'paid_entries_without_charge',
   'unpaid_entries',
   'carts_stuck_fulfilling',
@@ -49,7 +62,10 @@ const RUSH_RECONCILE_EXPLANATIONS: Readonly<Record<RushReconcileLabel, string>> 
   unsettled_fulfilments: 'a paid checkout never finished fulfilment',
   unworked_lines: 'a paid line has no recorded outcome',
   orders_not_matching_lines: "an order's entries are not exactly its paid lines",
-  unserved_without_refund: 'a charged line got no entry and no refund was queued',
+  orders_without_fulfilment: 'a rush order has no fulfilment for its checkout',
+  order_amounts_not_tying_out:
+    "an order's charge is not its paid lines plus the service fee plus its queued refund",
+  refunds_short_of_unserved: 'a queued refund is less than the unserved lines it covers',
   paid_entries_without_charge: 'an entry is marked paid with no fulfilled line paying it',
   unpaid_entries: 'an entry was created but never paid',
   carts_stuck_fulfilling: 'a cart is still mid-fulfilment',
@@ -97,13 +113,21 @@ export const RUSH_RECONCILE_SQL = `SELECT
                (SELECT COALESCE(array_agg(l.entry_id ORDER BY l.entry_id), '{}')
                   FROM public.cart_fulfillment_lines l
                  WHERE l.stripe_checkout_session_id = f.stripe_checkout_session_id
-                   AND l.outcome IN ('created_entry', 'paid_existing')))),
-  (SELECT count(*) FROM (
-     SELECT DISTINCT l.stripe_checkout_session_id FROM public.cart_fulfillment_lines l
-      WHERE l.stripe_checkout_session_id IN ${RUSH_SESSIONS} AND l.outcome IN ${UNSERVED}
-        AND NOT EXISTS (SELECT 1 FROM public.refund_requests r
-                         WHERE r.stripe_checkout_session_id = l.stripe_checkout_session_id
-                           AND r.amount_cents > 0)) d),
+                   AND l.outcome IN ${SERVED}))),
+  (SELECT count(*) FROM public.stripe_orders o
+     WHERE o.show_id = '${RUSH_SHOW_ID}'::uuid
+       AND (o.stripe_checkout_session_id IS NULL
+            OR o.stripe_checkout_session_id NOT IN ${RUSH_SESSIONS})),
+  (SELECT count(*) FROM public.cart_fulfillments f
+     JOIN public.stripe_orders o ON o.stripe_checkout_session_id = f.stripe_checkout_session_id
+     WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid AND f.completed_at IS NOT NULL
+       AND (o.entry_subtotal_cents IS DISTINCT FROM ${lineCents('f.stripe_checkout_session_id', SERVED)}
+            OR o.amount_cents IS DISTINCT FROM
+               o.entry_subtotal_cents + o.platform_fee_cents + ${overflowCents('f.stripe_checkout_session_id')})),
+  (SELECT count(*) FROM public.cart_fulfillments f
+     WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid AND f.completed_at IS NOT NULL
+       AND ${lineCents('f.stripe_checkout_session_id', UNSERVED)}
+           > ${overflowCents('f.stripe_checkout_session_id')}),
   (SELECT count(*) FROM public.entries e
      WHERE e.show_id = '${RUSH_SHOW_ID}'::uuid AND ${LIVE_ENTRY}
        AND (e.payment_status = 'paid' OR e.card_paid)
@@ -158,7 +182,8 @@ export type RushDisposition = 'entered' | 'waiting' | 'refund_queued';
 
 /**
  * Every disposition of a rush (dog, class) pair, one per line: `D|<dog>|<class>|<disposition>`,
- * then one line per fulfilment: `S|<session>|<completed: t/f>`. Refund-queued means a charged line
+ * one line per fulfilment: `S|<session>|<completed: t/f>`, and one per line a checkout paid for:
+ * `L|<session>|<dog>|<class>`. Refund-queued means a charged line
  * that got no entry (it waitlisted, was denied or failed at fulfilment) on a session with a
  * queued refund; that is the app's designed race outcome, not a loss.
  */
@@ -179,13 +204,19 @@ SELECT 'D|' || l.dog_id || '|' || l.class_id || '|refund_queued'
 UNION ALL
 SELECT 'S|' || f.stripe_checkout_session_id || '|' || (f.completed_at IS NOT NULL)::text
   FROM public.cart_fulfillments f
- WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid;`;
+ WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid
+UNION ALL
+SELECT 'L|' || l.stripe_checkout_session_id || '|' || l.dog_id || '|' || l.class_id
+  FROM public.cart_fulfillment_lines l
+ WHERE l.stripe_checkout_session_id IN ${RUSH_SESSIONS};`;
 
 export interface RushDatabaseLedger {
   /** `${dogId}|${classId}` to every disposition found for it. */
   readonly dispositions: ReadonlyMap<string, readonly RushDisposition[]>;
   /** Fulfilment session id to whether it completed. */
   readonly fulfilments: ReadonlyMap<string, boolean>;
+  /** Fulfilment session id to the `${dogId}|${classId}` lines it paid for. */
+  readonly sessionLines: ReadonlyMap<string, readonly string[]>;
 }
 
 const DISPOSITIONS: readonly RushDisposition[] = ['entered', 'waiting', 'refund_queued'];
@@ -197,6 +228,7 @@ export function rushLineKey(dogId: string, classId: string): string {
 export function parseRushLedger(output: string): RushDatabaseLedger {
   const dispositions = new Map<string, RushDisposition[]>();
   const fulfilments = new Map<string, boolean>();
+  const sessionLines = new Map<string, string[]>();
   for (const raw of output.split('\n')) {
     const line = raw.trim();
     if (line === '') continue;
@@ -210,11 +242,16 @@ export function parseRushLedger(output: string): RushDatabaseLedger {
       dispositions.set(key, [...(dispositions.get(key) ?? []), disposition]);
     } else if (parts[0] === 'S' && parts.length === 3 && ['true', 'false'].includes(parts[2])) {
       fulfilments.set(parts[1], parts[2] === 'true');
+    } else if (parts[0] === 'L' && parts.length === 4) {
+      sessionLines.set(parts[1], [
+        ...(sessionLines.get(parts[1]) ?? []),
+        rushLineKey(parts[2], parts[3]),
+      ]);
     } else {
       throw new Error(`Rush ledger has an unreadable line: "${line}".`);
     }
   }
-  return { dispositions, fulfilments };
+  return { dispositions, fulfilments, sessionLines };
 }
 
 /** What one exhibitor's browser saw, recorded by the driver. */
@@ -232,10 +269,39 @@ export interface RushLedgerEntry {
     | { readonly kind: 'failed'; readonly stage: string };
 }
 
+/** A paid checkout must have paid for exactly this exhibitor's lines (not another's). */
+function checkPaidLines(
+  label: string,
+  entry: RushLedgerEntry,
+  sessionId: string,
+  database: RushDatabaseLedger
+): string[] {
+  const paidFor = database.sessionLines.get(sessionId);
+  if (database.fulfilments.get(sessionId) === undefined) return [];
+  if (!paidFor || paidFor.length === 0) {
+    return [`${label}: paid checkout ${sessionId} has no paid lines.`];
+  }
+  const claimed = new Set(entry.lines.map(line => rushLineKey(line.dogId, line.classId)));
+  const violations = paidFor
+    .filter(key => !claimed.has(key))
+    .map(key => `${label}: paid checkout ${sessionId} paid for ${key}, which they never picked.`);
+  // A picked line left out of the checkout is a free waitlist request: it may only be waiting.
+  for (const key of claimed) {
+    if (paidFor.includes(key)) continue;
+    const found = database.dispositions.get(key) ?? [];
+    if (found.some(disposition => disposition !== 'waiting')) {
+      violations.push(`${label}: ${key} is ${found.join(' and ')} without being paid for.`);
+    }
+  }
+  return violations;
+}
+
 /**
  * Lost: a line the exhibitor paid for or was waitlisted on that has no disposition.
  * Doubled: a line with more than one disposition (entered AND waiting, two entries...).
  * Unsettled: a session the browser saw paid with no completed fulfilment.
+ * Mismatched: a paid session whose lines are not this exhibitor's picks, a session two exhibitors
+ * both claim, or a waitlist-only flow with a line anywhere but the waitlist.
  * A failed flow claims nothing, but a disposition for one of its lines is still checked for
  * doubles (the flow may have failed after the server committed).
  */
@@ -244,15 +310,23 @@ export function compareRushLedger(
   database: RushDatabaseLedger
 ): string[] {
   const violations: string[] = [];
+  const claimedBy = new Map<string, number>();
   for (const entry of ledger) {
     const label = `exhibitor ${entry.exhibitorNumber}`;
     if (entry.outcome.kind === 'paid') {
-      const completed = database.fulfilments.get(entry.outcome.sessionId);
-      if (completed === undefined) {
-        violations.push(`${label}: paid checkout ${entry.outcome.sessionId} has no fulfilment.`);
-      } else if (!completed) {
-        violations.push(`${label}: paid checkout ${entry.outcome.sessionId} never completed.`);
+      const { sessionId } = entry.outcome;
+      const other = claimedBy.get(sessionId);
+      if (other !== undefined) {
+        violations.push(`${label}: paid checkout ${sessionId} is also exhibitor ${other}'s.`);
       }
+      claimedBy.set(sessionId, entry.exhibitorNumber);
+      const completed = database.fulfilments.get(sessionId);
+      if (completed === undefined) {
+        violations.push(`${label}: paid checkout ${sessionId} has no fulfilment.`);
+      } else if (!completed) {
+        violations.push(`${label}: paid checkout ${sessionId} never completed.`);
+      }
+      violations.push(...checkPaidLines(label, entry, sessionId, database));
     }
     for (const line of entry.lines) {
       const found = database.dispositions.get(rushLineKey(line.dogId, line.classId)) ?? [];
@@ -262,6 +336,10 @@ export function compareRushLedger(
         );
       } else if (found.length === 0 && entry.outcome.kind !== 'failed') {
         violations.push(`${label}: dog ${line.dogId} in class ${line.classId} was lost.`);
+      } else if (entry.outcome.kind === 'waitlist_only' && found[0] !== 'waiting') {
+        violations.push(
+          `${label}: dog ${line.dogId} in class ${line.classId} is ${found[0]} with nothing paid.`
+        );
       }
     }
   }

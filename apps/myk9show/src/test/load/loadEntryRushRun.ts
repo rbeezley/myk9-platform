@@ -7,7 +7,7 @@
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RushSessionResult, RushWebhookDelivery } from './loadEntryRushExhibitor';
+import type { RushSessionResult } from './loadEntryRushExhibitor';
 import type { RushLedgerEntry } from './loadEntryRushReconcile';
 import {
   RUSH_MAX_CONTEXTS_PER_RUNNER,
@@ -25,7 +25,6 @@ export interface RushRunConfig {
   readonly shard: RushShard;
   readonly runId: string;
   readonly startAtMs: number;
-  readonly delivery: RushWebhookDelivery;
   readonly password: string;
   readonly contextLimit: number;
 }
@@ -64,9 +63,11 @@ export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): Rush
   if (nowMs - startAtMs > MAX_START_LATENESS_MS) {
     throw new Error(`This runner missed the shared start by ${nowMs - startAtMs} ms; refusing.`);
   }
+  // The runner delivers each checkout's webhook itself, after the spec proves the sandbox has no
+  // shared endpoint. Stripe-managed delivery belongs to hosted runs, which arrive with PR 3.
   const delivery = env.RUSH_WEBHOOK_DELIVERY ?? 'runner';
-  if (delivery !== 'runner' && delivery !== 'stripe') {
-    throw new Error('RUSH_WEBHOOK_DELIVERY must be "runner" or "stripe".');
+  if (delivery !== 'runner') {
+    throw new Error('RUSH_WEBHOOK_DELIVERY must be "runner" until hosted runs are supported.');
   }
   const key = env.STRIPE_TEST_SECRET_KEY?.trim();
   if (!key || !key.startsWith('sk_test_')) {
@@ -81,10 +82,15 @@ export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): Rush
     shard: { index, count },
     runId,
     startAtMs,
-    delivery,
     password,
     contextLimit,
   };
+}
+
+export interface RushArrival {
+  readonly exhibitorNumber: number;
+  readonly plannedAtMs: number;
+  readonly startedAtMs: number;
 }
 
 export interface RushShardArtifact {
@@ -97,6 +103,8 @@ export interface RushShardArtifact {
   readonly sessionsPlanned: number;
   readonly sessionsEnded: number;
   readonly startLagP95Ms: number | null;
+  /** Every flow's planned and actual start, so the aggregate can compute the achieved rate. */
+  readonly arrivals: readonly RushArrival[];
   readonly timings: readonly RushTiming[];
   readonly operations: readonly RushOperation[];
   readonly ledger: readonly RushLedgerEntry[];
@@ -117,9 +125,14 @@ export function buildRushShardArtifact(
     sessionsPlanned,
     sessionsEnded: results.length,
     startLagP95Ms: percentile(
-      results.map(result => result.startLagMs),
+      results.map(result => result.startedAtMs - result.plannedAtMs),
       95
     ),
+    arrivals: results.map(({ exhibitorNumber, plannedAtMs, startedAtMs }) => ({
+      exhibitorNumber,
+      plannedAtMs,
+      startedAtMs,
+    })),
     timings: results.flatMap(result => result.timings),
     operations: results.flatMap(result => result.operations),
     ledger: results.map(result => result.ledger),

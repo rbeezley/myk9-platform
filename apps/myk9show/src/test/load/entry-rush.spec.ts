@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { assertSandboxHasNoSharedWebhookEndpoints } from '../e2e/secretary/waitlistStripe';
+import {
+  ALLOWED_RETURN_ORIGIN,
+  assertSandboxHasNoSharedWebhookEndpoints,
+} from '../e2e/secretary/waitlistStripe';
 import { runRushShard } from './loadEntryRushExhibitor';
 import { buildRushShardArtifact, rushRunFromEnv, writeRushShardArtifact } from './loadEntryRushRun';
 import { planRushShard } from './loadEntryRushScenario';
@@ -24,17 +27,21 @@ test('entry-opening rush', async ({ browser, baseURL }, testInfo) => {
     );
   }
   const config = rushRunFromEnv(process.env);
-  if (config.delivery === 'runner') {
-    // The runner delivers webhooks itself only when no shared project would also receive them.
-    await assertSandboxHasNoSharedWebhookEndpoints();
+  const origin = new URL(baseURL ?? target.baseUrl).origin;
+  if (origin === ALLOWED_RETURN_ORIGIN) {
+    throw new Error(
+      `Serve the app on another origin than ${ALLOWED_RETURN_ORIGIN}: Stripe's return stub answers that origin.`
+    );
   }
+  // The runner delivers each webhook itself, so no shared project may receive them too.
+  await assertSandboxHasNoSharedWebhookEndpoints();
   const plans = planRushShard(config.step, config.shard);
   test.setTimeout(config.startAtMs - Date.now() + 30 * 60 * 1_000);
 
   const results = await runRushShard(
     browser,
     plans,
-    { baseURL: baseURL ?? target.baseUrl, password: config.password, delivery: config.delivery },
+    { baseURL: baseURL ?? target.baseUrl, password: config.password },
     config.startAtMs,
     config.contextLimit
   );

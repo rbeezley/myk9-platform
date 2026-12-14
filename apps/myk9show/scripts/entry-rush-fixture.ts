@@ -342,19 +342,19 @@ async function stripeSession(
 
 /** Expire every still-open rush Checkout Session, so no late payment lands on a deleted cart. */
 async function expireOpenSessions(connection: RushPsqlConnection): Promise<void> {
-  const ids = parseRushSessionIds(await runPsql(connection, ['-At', '-c', RUSH_SESSION_IDS_SQL]));
-  if (ids.length === 0) return;
+  const rows = parseRushSessionIds(await runPsql(connection, ['-At', '-c', RUSH_SESSION_IDS_SQL]));
+  if (rows.length === 0) return;
   const key = assertStripeTestKey(process.env.STRIPE_TEST_SECRET_KEY);
   let expired = 0;
-  for (const id of ids) {
+  for (const { id, fulfilled } of rows) {
     const session = await stripeSession(key, id, false);
-    if (rushSessionAction(session) === 'expire') {
+    if (rushSessionAction(session, fulfilled) === 'expire') {
       const after = await stripeSession(key, id, true);
       if (after.status === 'open') throw new Error(`Stripe left ${id} open after expiring it.`);
       expired += 1;
     }
   }
-  console.log(`Checked ${ids.length} rush checkout sessions; expired ${expired} still open.`);
+  console.log(`Checked ${rows.length} rush checkout sessions; expired ${expired} still open.`);
 }
 
 /**

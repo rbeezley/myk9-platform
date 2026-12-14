@@ -20,7 +20,6 @@ describe('entry-rush run config', () => {
       shard: { index: 0, count: 1 },
       runId: `local-${NOW}`,
       startAtMs: NOW + 5_000,
-      delivery: 'runner',
       contextLimit: 7,
     });
   });
@@ -32,7 +31,7 @@ describe('entry-rush run config', () => {
     expect(() => rushRunFromEnv({ ...BASE, STRIPE_TEST_SECRET_KEY: '' }, NOW)).toThrow(/sandbox/);
   });
 
-  it('refuses an unknown step, a bad shard, a late start and an unknown delivery', () => {
+  it('refuses an unknown step, a bad shard, a late start and any delivery but the runner', () => {
     expect(() => rushRunFromEnv({ ...BASE, RUSH_STEP: '75' }, NOW)).toThrow(RangeError);
     expect(() =>
       rushRunFromEnv({ ...BASE, RUSH_SHARD_COUNT: '16', RUSH_SHARD_INDEX: '16' }, NOW)
@@ -40,9 +39,11 @@ describe('entry-rush run config', () => {
     expect(() => rushRunFromEnv({ ...BASE, RUSH_START_AT: String(NOW - 6_000) }, NOW)).toThrow(
       /missed the shared start/
     );
-    expect(() => rushRunFromEnv({ ...BASE, RUSH_WEBHOOK_DELIVERY: 'email' }, NOW)).toThrow(
-      /RUSH_WEBHOOK_DELIVERY/
-    );
+    for (const delivery of ['stripe', 'email']) {
+      expect(() => rushRunFromEnv({ ...BASE, RUSH_WEBHOOK_DELIVERY: delivery }, NOW)).toThrow(
+        /until hosted runs/
+      );
+    }
     expect(() => rushRunFromEnv({ ...BASE, RUSH_EXHIBITOR_PASSWORD: '' }, NOW)).toThrow(
       /RUSH_EXHIBITOR_PASSWORD/
     );
@@ -61,7 +62,8 @@ describe('entry-rush shard artifact', () => {
       timings: [{ kind: 'page', label: 'show-page', ms: 800 }],
       operations: [{ kind: 'read', label: 'show-page', ok: true }],
       ledger: { exhibitorNumber: 1, lines: [], outcome: { kind: 'waitlist_only' } },
-      startLagMs: 120,
+      plannedAtMs: NOW + 1_000,
+      startedAtMs: NOW + 1_120,
     };
     const artifact = buildRushShardArtifact(rushRunFromEnv(BASE, NOW), 2, [result]);
     expect(artifact).toMatchObject({
@@ -69,6 +71,7 @@ describe('entry-rush shard artifact', () => {
       sessionsEnded: 1,
       startLagP95Ms: 120,
       rampMs: 120_000,
+      arrivals: [{ exhibitorNumber: 1, plannedAtMs: NOW + 1_000, startedAtMs: NOW + 1_120 }],
     });
     dir = mkdtempSync(join(tmpdir(), 'rush-artifact-'));
     const paths = writeRushShardArtifact(artifact, dir);

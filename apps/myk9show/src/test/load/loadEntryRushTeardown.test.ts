@@ -39,7 +39,11 @@ describe('paid rush teardown script', () => {
     expect(at('DELETE FROM public.cart_fulfillment_lines')).toBeLessThan(
       at('DELETE FROM public.cart_fulfillments')
     );
-    expect(at('DELETE FROM public.show_payments')).toBeLessThan(at(RUSH_CLEANUP_STATEMENTS[0]));
+  });
+
+  it('never deletes desk payments: any cash or check payment is a refusal instead', () => {
+    expect(script).not.toContain('DELETE FROM public.show_payments');
+    expect(RUSH_PAID_TEARDOWN_GUARD).toContain('desk (cash/check) payments');
   });
 
   it('scopes every payment-history delete to the rush show', () => {
@@ -52,8 +56,11 @@ describe('paid rush teardown script', () => {
     for (const refusal of [
       'live-mode Stripe account',
       'not test mode or not a rush exhibitor',
-      'an order is not from a test-mode checkout',
-      'a refund request is not from a test-mode checkout',
+      "a cart on the rush show is not a rush exhibitor''s",
+      "an entry on the rush show is not a rush dog''s",
+      'a waiting dog on the rush show is not a rush dog',
+      "an order is not from a rush exhibitor''s test-mode checkout",
+      "a refund request is not from a rush exhibitor''s test-mode checkout",
       'someone attempted a refund',
       'a rush order has a recorded refund',
       'still mid-fulfilment',
@@ -85,9 +92,15 @@ describe('trigger state after teardown', () => {
 
 describe('Stripe side of teardown', () => {
   it('accepts only test-mode session ids', () => {
-    expect(parseRushSessionIds('cs_test_a1\ncs_test_b2\n')).toEqual(['cs_test_a1', 'cs_test_b2']);
+    expect(parseRushSessionIds('cs_test_a1|true\ncs_test_b2|false\n')).toEqual([
+      { id: 'cs_test_a1', fulfilled: true },
+      { id: 'cs_test_b2', fulfilled: false },
+    ]);
     expect(parseRushSessionIds('')).toEqual([]);
-    expect(() => parseRushSessionIds('cs_test_a1\ncs_live_b2')).toThrow(/not Stripe test mode/);
+    expect(() => parseRushSessionIds('cs_test_a1|true\ncs_live_b2|true')).toThrow(
+      /not Stripe test mode/
+    );
+    expect(() => parseRushSessionIds('cs_test_a1')).toThrow(/unreadable/);
   });
 
   it('accepts only a sandbox secret key and never echoes it', () => {
@@ -101,16 +114,16 @@ describe('Stripe side of teardown', () => {
     }
   });
 
-  it('expires only open sessions and refuses a live-mode answer', () => {
-    expect(rushSessionAction({ id: 'cs_test_1', status: 'open', livemode: false })).toBe('expire');
-    expect(rushSessionAction({ id: 'cs_test_1', status: 'complete', livemode: false })).toBe(
-      'leave'
-    );
-    expect(rushSessionAction({ id: 'cs_test_1', status: 'expired', livemode: false })).toBe(
-      'leave'
-    );
-    expect(() => rushSessionAction({ id: 'cs_test_1', status: 'open', livemode: true })).toThrow(
-      /live mode/
-    );
+  it('expires only open sessions and refuses live mode or a paid session not yet fulfilled', () => {
+    const session = (status: 'open' | 'complete' | 'expired', livemode = false) => ({
+      id: 'cs_test_1',
+      status,
+      livemode,
+    });
+    expect(rushSessionAction(session('open'), false)).toBe('expire');
+    expect(rushSessionAction(session('complete'), true)).toBe('leave');
+    expect(rushSessionAction(session('expired'), false)).toBe('leave');
+    expect(() => rushSessionAction(session('open', true), false)).toThrow(/live mode/);
+    expect(() => rushSessionAction(session('complete'), false)).toThrow(/no fulfilment yet/);
   });
 });

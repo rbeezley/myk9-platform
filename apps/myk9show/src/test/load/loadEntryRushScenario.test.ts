@@ -140,8 +140,21 @@ describe('entry-rush step evaluation', () => {
       })
     );
     expect(result.pass).toBe(false);
-    expect(result.failures.join('\n')).toMatch(/checkout p95 9000 ms is over 8000 ms/);
+    expect(result.failures.join('\n')).toMatch(/checkout p95 9000 ms is not under 8000 ms/);
     expect(result.failures.join('\n')).toMatch(/Write error rate 1\.00%/);
+  });
+
+  it('fails a value exactly at its target: every target reads "under"', () => {
+    const atLimit = evaluateRushStep(
+      observation({
+        timings: [
+          { kind: 'page', label: 'show-page', ms: 2_000 },
+          { kind: 'submit', label: 'submit', ms: 100 },
+          { kind: 'checkout', label: 'checkout', ms: 100 },
+        ],
+      })
+    );
+    expect(atLimit.failures.join('\n')).toMatch(/page p95 2000 ms is not under 2000 ms/);
   });
 
   it('never passes a step with no samples or with lost flows', () => {

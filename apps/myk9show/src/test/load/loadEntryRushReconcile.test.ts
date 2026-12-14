@@ -21,17 +21,17 @@ describe('entry-rush reconciliation invariants', () => {
 
   it('names each non-zero invariant', () => {
     const fields = RUSH_RECONCILE_LABELS.map(label =>
-      label === 'overfilled_classes' || label === 'unserved_without_refund' ? '2' : '0'
+      label === 'overfilled_classes' || label === 'refunds_short_of_unserved' ? '2' : '0'
     );
     const violations = rushReconcileViolations(parseRushReconcile(fields.join('|')));
     expect(violations).toEqual([
       '2 × a limited class holds more entries than its limit (overfilled_classes).',
-      '2 × a charged line got no entry and no refund was queued (unserved_without_refund).',
+      '2 × a queued refund is less than the unserved lines it covers (refunds_short_of_unserved).',
     ]);
   });
 
   it('refuses a short, empty or non-numeric row instead of reading it as clean', () => {
-    expect(() => parseRushReconcile('0|0')).toThrow(/expected 13/);
+    expect(() => parseRushReconcile('0|0')).toThrow(/expected 15/);
     expect(() => parseRushReconcile(zeros.replace(/^0/, ''))).toThrow(/unreadable/);
     expect(() => parseRushReconcile(zeros.replace(/^0/, 'x'))).toThrow(/unreadable/);
   });
@@ -84,7 +84,7 @@ describe('entry-rush ledger comparison', () => {
 
   it('passes when every claimed line ended in exactly one place and the payment settled', () => {
     const db = parseRushLedger(
-      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${LIMITED}|waiting\nS|cs_test_a1|true`
+      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${LIMITED}|waiting\nS|cs_test_a1|true\nL|cs_test_a1|${DOG}|${OPEN}`
     );
     expect(
       compareRushLedger(
@@ -101,7 +101,7 @@ describe('entry-rush ledger comparison', () => {
 
   it('finds a lost line, a doubled line and an unsettled payment', () => {
     const db = parseRushLedger(
-      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${OPEN}|waiting\nS|cs_test_a1|false`
+      `D|${DOG}|${OPEN}|entered\nD|${DOG}|${OPEN}|waiting\nS|cs_test_a1|false\nL|cs_test_a1|${DOG}|${OPEN}`
     );
     const violations = compareRushLedger(
       [
@@ -142,7 +142,36 @@ describe('entry-rush ledger comparison', () => {
   });
 
   it('accepts a charged line that was refused at fulfilment with a refund queued', () => {
-    const db = parseRushLedger(`D|${DOG}|${LIMITED}|refund_queued\nS|cs_test_a1|true`);
+    const db = parseRushLedger(
+      `D|${DOG}|${LIMITED}|refund_queued\nS|cs_test_a1|true\nL|cs_test_a1|${DOG}|${LIMITED}`
+    );
     expect(compareRushLedger([paid([[DOG, LIMITED]])], db)).toEqual([]);
+  });
+
+  it("finds a checkout that paid for another exhibitor's lines", () => {
+    const OTHER = 'a1090000-0000-0000-0034-000000000099';
+    const db = parseRushLedger(
+      `D|${OTHER}|${OPEN}|entered\nD|${DOG}|${OPEN}|entered\nS|cs_test_a1|true\nL|cs_test_a1|${OTHER}|${OPEN}`
+    );
+    expect(compareRushLedger([paid([[DOG, OPEN]])], db)).toEqual([
+      `exhibitor 1: paid checkout cs_test_a1 paid for ${OTHER}|${OPEN}, which they never picked.`,
+      `exhibitor 1: ${DOG}|${OPEN} is entered without being paid for.`,
+    ]);
+  });
+
+  it('finds one checkout claimed by two exhibitors and a waitlist-only line that got entered', () => {
+    const db = parseRushLedger(
+      `D|${DOG}|${OPEN}|entered\nS|cs_test_a1|true\nL|cs_test_a1|${DOG}|${OPEN}`
+    );
+    const second = { ...paid([[DOG, OPEN]]), exhibitorNumber: 2 };
+    const waitOnly: RushLedgerEntry = {
+      exhibitorNumber: 3,
+      lines: [{ dogId: DOG, classId: OPEN }],
+      outcome: { kind: 'waitlist_only' },
+    };
+    expect(compareRushLedger([paid([[DOG, OPEN]]), second, waitOnly], db)).toEqual([
+      "exhibitor 2: paid checkout cs_test_a1 is also exhibitor 1's.",
+      `exhibitor 3: dog ${DOG} in class ${OPEN} is entered with nothing paid.`,
+    ]);
   });
 });

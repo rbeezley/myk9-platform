@@ -15,6 +15,7 @@
 import {
   RUSH_CLEANUP_STATEMENTS,
   RUSH_CLUB_ID,
+  RUSH_DOG_RANGE,
   RUSH_EMAIL_REGEX,
   RUSH_SHOW_ID,
   RUSH_TRIAL_ID,
@@ -30,6 +31,7 @@ const RUSH_REFUND_REQUESTS = `(SELECT r.id FROM public.refund_requests r
       OR r.cart_id IN ${RUSH_CARTS})`;
 const RUSH_EXHIBITOR_PROFILES = `(SELECT ep.id FROM public.exhibitor_profiles ep
    JOIN public.people p ON p.id = ep.person_id WHERE lower(p.email) ~ '${RUSH_EMAIL_REGEX}')`;
+const RUSH_DOGS = `(SELECT d.id FROM public.dogs d WHERE ${RUSH_DOG_RANGE})`;
 const TEST_SESSION = `LIKE 'cs\\_test\\_%'`;
 
 /** The two triggers lifted, and only these. Verified back on after commit. */
@@ -40,7 +42,11 @@ export const RUSH_IMMUTABILITY_TRIGGERS = [
 
 /**
  * Refuses (raises, so the transaction aborts with nothing changed) unless every payment record of
- * the rush show is test mode, belongs to a rush exhibitor, and no refund was ever attempted.
+ * the rush show is test mode and PROVABLY a rush exhibitor's: a fulfilment by exhibitor, an order
+ * or refund request only through a rush fulfilment or a rush exhibitor's cart. Desk payments
+ * (show_payments, cash and check only) are never part of a rehearsal, so any is a refusal, as is
+ * any cart, entry or waiting dog of the show that is not a rush exhibitor's: if another tester
+ * used the published fixture show, a person sorts it out, not this script.
  */
 export const RUSH_PAID_TEARDOWN_GUARD = `DO $guard$
 BEGIN
@@ -54,16 +60,36 @@ BEGIN
                      OR f.exhibitor_id NOT IN ${RUSH_EXHIBITOR_PROFILES})) THEN
     RAISE EXCEPTION 'rush teardown refused: a fulfilment is not test mode or not a rush exhibitor''s';
   END IF;
+  IF EXISTS (SELECT 1 FROM public.entry_carts c
+              WHERE c.show_id = '${RUSH_SHOW_ID}'::uuid
+                AND c.exhibitor_id NOT IN ${RUSH_EXHIBITOR_PROFILES}) THEN
+    RAISE EXCEPTION 'rush teardown refused: a cart on the rush show is not a rush exhibitor''s';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.entries e
+              WHERE e.show_id = '${RUSH_SHOW_ID}'::uuid AND e.dog_id NOT IN ${RUSH_DOGS}) THEN
+    RAISE EXCEPTION 'rush teardown refused: an entry on the rush show is not a rush dog''s';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.waitlist_entries w JOIN public.classes c ON c.id = w.class_id
+              WHERE c.trial_id = '${RUSH_TRIAL_ID}'::uuid AND w.dog_id NOT IN ${RUSH_DOGS}) THEN
+    RAISE EXCEPTION 'rush teardown refused: a waiting dog on the rush show is not a rush dog';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.show_payments p WHERE p.show_id = '${RUSH_SHOW_ID}'::uuid) THEN
+    RAISE EXCEPTION 'rush teardown refused: the rush show has desk (cash/check) payments; a rehearsal never records any';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.stripe_orders o
               WHERE o.id IN ${RUSH_ORDERS}
                 AND (o.stripe_checkout_session_id IS NULL
-                     OR o.stripe_checkout_session_id NOT ${TEST_SESSION})) THEN
-    RAISE EXCEPTION 'rush teardown refused: an order is not from a test-mode checkout';
+                     OR o.stripe_checkout_session_id NOT ${TEST_SESSION}
+                     OR o.stripe_checkout_session_id NOT IN ${RUSH_FULFILMENTS})) THEN
+    RAISE EXCEPTION 'rush teardown refused: an order is not from a rush exhibitor''s test-mode checkout';
   END IF;
   IF EXISTS (SELECT 1 FROM public.refund_requests r
               WHERE r.id IN ${RUSH_REFUND_REQUESTS}
-                AND r.stripe_checkout_session_id NOT ${TEST_SESSION}) THEN
-    RAISE EXCEPTION 'rush teardown refused: a refund request is not from a test-mode checkout';
+                AND (r.stripe_checkout_session_id IS NULL
+                     OR r.stripe_checkout_session_id NOT ${TEST_SESSION}
+                     OR NOT (r.stripe_checkout_session_id IN ${RUSH_FULFILMENTS}
+                             OR r.cart_id IN ${RUSH_CARTS}))) THEN
+    RAISE EXCEPTION 'rush teardown refused: a refund request is not from a rush exhibitor''s test-mode checkout';
   END IF;
   IF EXISTS (SELECT 1 FROM public.refund_request_attempts a WHERE a.request_id IN ${RUSH_REFUND_REQUESTS}) THEN
     RAISE EXCEPTION 'rush teardown refused: someone attempted a refund on a rush request; leave it for a person';
@@ -84,11 +110,11 @@ $guard$;`;
 
 /**
  * Payment history, children first, between the trigger lift and its restore. Every statement is
- * scoped to the rush show, its carts or its fulfilment sessions.
+ * scoped to the rush show, its carts or its fulfilment sessions, all proven rush-owned by the
+ * guard. Desk payments are never deleted: the guard refuses while any exists.
  */
 export const RUSH_PAYMENT_HISTORY_DELETES: readonly string[] = [
   `DELETE FROM public.refund_requests WHERE id IN ${RUSH_REFUND_REQUESTS};`,
-  `DELETE FROM public.show_payments WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
   `DELETE FROM public.stripe_orders WHERE id IN ${RUSH_ORDERS};`,
   `DELETE FROM public.cart_fulfillment_lines WHERE stripe_checkout_session_id IN ${RUSH_FULFILMENTS};`,
   `DELETE FROM public.cart_fulfillments WHERE show_id = '${RUSH_SHOW_ID}'::uuid;`,
@@ -153,31 +179,46 @@ export function rushTriggerProblems(output: string): string[] {
 /**
  * Every Checkout Session the rush show's carts and fulfilments point at, so teardown can expire
  * any that is still open before deleting (a late payment on a deleted cart would otherwise queue
- * a stray refund request). One session id per line.
+ * a stray refund request), and refuse on any Stripe calls paid that has no fulfilment yet.
+ * One `<session id>|<has a fulfilment: true/false>` per line.
  */
-export const RUSH_SESSION_IDS_SQL = `SELECT DISTINCT s FROM (
+export const RUSH_SESSION_IDS_SQL = `SELECT s || '|' || (s IN (SELECT f.stripe_checkout_session_id
+                                        FROM public.cart_fulfillments f))::text
+  FROM (
   SELECT c.stripe_checkout_session_id AS s FROM public.entry_carts c
    WHERE c.show_id = '${RUSH_SHOW_ID}'::uuid AND c.stripe_checkout_session_id IS NOT NULL
-  UNION ALL
+  UNION
   SELECT f.stripe_checkout_session_id FROM public.cart_fulfillments f
    WHERE f.show_id = '${RUSH_SHOW_ID}'::uuid
 ) ids ORDER BY s;`;
 
 const TEST_SESSION_ID = /^cs_test_[A-Za-z0-9]+$/;
 
+export interface RushSessionRow {
+  readonly id: string;
+  readonly fulfilled: boolean;
+}
+
 /** Parses RUSH_SESSION_IDS_SQL output; any non-test id is a refusal, not a skip. */
-export function parseRushSessionIds(output: string): string[] {
-  const ids = output
+export function parseRushSessionIds(output: string): RushSessionRow[] {
+  const rows = output
     .split('\n')
     .map(line => line.trim())
-    .filter(Boolean);
-  const live = ids.filter(id => !TEST_SESSION_ID.test(id));
+    .filter(Boolean)
+    .map(line => {
+      const [id, fulfilled, ...rest] = line.split('|');
+      if (rest.length > 0 || !['true', 'false'].includes(fulfilled ?? '')) {
+        throw new Error(`Rush teardown refused: unreadable session row "${line}".`);
+      }
+      return { id, fulfilled: fulfilled === 'true' };
+    });
+  const live = rows.filter(row => !TEST_SESSION_ID.test(row.id));
   if (live.length > 0) {
     throw new Error(
       `Rush teardown refused: ${live.length} checkout session id(s) are not Stripe test mode.`
     );
   }
-  return ids;
+  return rows;
 }
 
 /** The only Stripe key teardown accepts: a sandbox secret key. Never logged. */
@@ -200,11 +241,21 @@ export interface RushSessionReadout {
 
 /**
  * What teardown does with each session Stripe reports: expire an open one (no money moves; the
- * hold is released), leave complete and expired ones. A live-mode answer is a refusal.
+ * hold is released), leave expired ones and fulfilled complete ones. A live-mode answer is a
+ * refusal, and so is a complete (paid) session with no fulfilment: its webhook has not landed,
+ * and deleting the cart now would strand the payment.
  */
-export function rushSessionAction(session: RushSessionReadout): 'expire' | 'leave' {
+export function rushSessionAction(
+  session: RushSessionReadout,
+  fulfilled: boolean
+): 'expire' | 'leave' {
   if (session.livemode) {
     throw new Error(`Rush teardown refused: Stripe says ${session.id} is live mode.`);
+  }
+  if (session.status === 'complete' && !fulfilled) {
+    throw new Error(
+      `Rush teardown refused: ${session.id} is paid on Stripe but has no fulfilment yet; wait for its webhook, then reconcile.`
+    );
   }
   return session.status === 'open' ? 'expire' : 'leave';
 }

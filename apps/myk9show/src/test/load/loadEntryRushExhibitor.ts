@@ -30,17 +30,9 @@ import type {
   RushTimingKind,
 } from './loadEntryRushScenario';
 
-/** How the paid checkout reaches the webhook. */
-export type RushWebhookDelivery =
-  /** A hosted project: Stripe's sandbox delivers to the project's stripe-webhook itself. */
-  | 'stripe'
-  /** An isolated local stack: the runner delivers the event Stripe recorded (Nightly's method). */
-  | 'runner';
-
 export interface RushDriverOptions {
   readonly baseURL: string;
   readonly password: string;
-  readonly delivery: RushWebhookDelivery;
 }
 
 export interface RushSessionResult {
@@ -48,8 +40,9 @@ export interface RushSessionResult {
   readonly timings: readonly RushTiming[];
   readonly operations: readonly RushOperation[];
   readonly ledger: RushLedgerEntry;
-  /** How far behind its planned arrival the flow started (runner context cap). */
-  readonly startLagMs: number;
+  /** When the flow was due, and when it actually started (later when the context cap queued it). */
+  readonly plannedAtMs: number;
+  readonly startedAtMs: number;
 }
 
 const STEP_TIMEOUT_MS = 45_000;
@@ -65,6 +58,15 @@ const STRIPE_URL = /^https:\/\/checkout\.stripe\.com\//;
 class RushRecorder {
   readonly timings: RushTiming[] = [];
   readonly operations: RushOperation[] = [];
+  /** Set once a failed operation is counted, so a flow's failure is never counted twice. */
+  private failed = false;
+
+  /** Counts one failed operation unless this flow already counted one. */
+  fail(operation: RushOperationKind, label: string): void {
+    if (this.failed) return;
+    this.failed = true;
+    this.operations.push({ kind: operation, label, ok: false });
+  }
 
   /** Counts one operation ok or failed, untimed; a throw is rethrown. */
   async op<T>(operation: RushOperationKind, label: string, work: () => Promise<T>): Promise<T> {
@@ -73,7 +75,7 @@ class RushRecorder {
       this.operations.push({ kind: operation, label, ok: true });
       return value;
     } catch (error) {
-      this.operations.push({ kind: operation, label, ok: false });
+      this.fail(operation, label);
       throw error;
     }
   }
@@ -92,7 +94,7 @@ class RushRecorder {
       this.operations.push({ kind: operation, label, ok: true });
       return value;
     } catch (error) {
-      this.operations.push({ kind: operation, label, ok: false });
+      this.fail(operation, label);
       throw error;
     }
   }
@@ -145,7 +147,8 @@ async function goBackOnce(page: Page, rec: RushRecorder) {
   });
 }
 
-async function pickClasses(page: Page, plan: RushSessionPlan) {
+/** Each class pick writes the entry's cart, so each is a counted write. */
+async function pickClasses(page: Page, rec: RushRecorder, plan: RushSessionPlan) {
   for (const dog of plan.exhibitor.dogs) {
     await page.getByRole('tab', { name: new RegExp(`^${dog.callName}(\\D|$)`) }).click();
     // Only the chosen dog's panel is shown, and the chips reuse `chip-<classId>` across dogs, so
@@ -154,11 +157,13 @@ async function pickClasses(page: Page, plan: RushSessionPlan) {
     for (const line of plan.lines.filter(l => l.dogId === dog.id)) {
       // A full limited class stays pickable: it files a free waitlist request.
       const id = `chip-${line.classId}`;
-      await tick(
-        page,
-        panel
-          .getByRole('checkbox')
-          .and(page.locator(`[id="${id}"], label:has([id="${id}"]) [role="checkbox"]`))
+      await rec.op('write', 'class-pick', () =>
+        tick(
+          page,
+          panel
+            .getByRole('checkbox')
+            .and(page.locator(`[id="${id}"], label:has([id="${id}"]) [role="checkbox"]`))
+        )
       );
     }
   }
@@ -167,7 +172,7 @@ async function pickClasses(page: Page, plan: RushSessionPlan) {
   if (await clashes.isVisible()) {
     const defer = clashes.getByRole('checkbox', { name: 'Decide at the show' });
     for (let index = 0; index < (await defer.count()); index += 1) {
-      await tick(page, defer.nth(index));
+      await rec.op('write', 'handler-defer', () => tick(page, defer.nth(index)));
     }
   }
 }
@@ -186,13 +191,25 @@ async function toPayment(page: Page, rec: RushRecorder) {
 
 type CommitLanding = 'stripe' | 'waitlist' | 'cart';
 
-async function landing(page: Page): Promise<CommitLanding> {
+/** Stages past the entry form write; the rest read. */
+const STAGE_KIND: Readonly<Record<string, RushOperationKind>> = {
+  classes: 'write',
+  submit: 'write',
+  stripe: 'write',
+  confirmation: 'write',
+};
+
+/**
+ * Where the commit went. Waits only for the navigation to COMMIT: Stripe's page then loads on
+ * Stripe's time, which is timed separately. From /cart (the retry), /cart itself does not count.
+ */
+async function landing(page: Page, from: 'wizard' | 'cart'): Promise<CommitLanding> {
   await page.waitForURL(
     url =>
       STRIPE_URL.test(url.href) ||
       url.pathname === '/checkout/success' ||
-      url.pathname.startsWith('/cart'),
-    { timeout: STEP_TIMEOUT_MS }
+      (from === 'wizard' && url.pathname.startsWith('/cart')),
+    { timeout: STEP_TIMEOUT_MS, waitUntil: 'commit' }
   );
   const url = new URL(page.url());
   if (STRIPE_URL.test(url.href)) return 'stripe';
@@ -207,7 +224,7 @@ async function submit(
   const started = performance.now();
   let landed = await rec.step('submit', 'write', 'submit', async () => {
     await page.getByRole('button', { name: WIZARD_COMMIT }).click();
-    return landing(page);
+    return landing(page, 'wizard');
   });
   if (landed === 'cart') {
     // A spot went between Classes and Pay (spots are held only at Pay). /cart re-reads the
@@ -216,9 +233,7 @@ async function submit(
       const pay = page.getByRole('button', { name: CART_COMMIT });
       await pay.waitFor({ timeout: STEP_TIMEOUT_MS });
       await pay.click();
-      const next = await landing(page);
-      if (next === 'cart') throw new Error('Pay on /cart did not leave /cart.');
-      return next;
+      return landing(page, 'cart');
     });
   }
   return { landing: landed, ms: Math.round(performance.now() - started) };
@@ -238,8 +253,9 @@ export async function runRushExhibitor(
   browser: Browser,
   plan: RushSessionPlan,
   options: RushDriverOptions,
-  startLagMs: number
+  plannedAtMs: number
 ): Promise<RushSessionResult> {
+  const startedAtMs = Date.now();
   const rec = new RushRecorder();
   const claimed = plan.lines.map(line => ({ dogId: line.dogId, classId: line.classId }));
   let outcome: RushLedgerEntry['outcome'] = { kind: 'failed', stage: 'start' };
@@ -266,7 +282,7 @@ export async function runRushExhibitor(
       await goBackOnce(page, rec);
     }
     stage = 'classes';
-    await pickClasses(page, plan);
+    await pickClasses(page, rec, plan);
     stage = 'payment';
     await toPayment(page, rec);
     stage = 'submit';
@@ -290,7 +306,7 @@ export async function runRushExhibitor(
       });
       const sessionId = new URLSearchParams(returnPath.split('?')[1] ?? '').get('session_id');
       if (!sessionId || !/^cs_test_[A-Za-z0-9]+$/.test(sessionId)) {
-        rec.operations.push({ kind: 'write', label: 'payment', ok: false });
+        rec.fail('write', 'payment');
         throw new Error('Stripe returned without a test-mode checkout session.');
       }
       // Paid on Stripe from here on: the ledger claims this session whatever happens next.
@@ -298,7 +314,7 @@ export async function runRushExhibitor(
       stage = 'confirmation';
       const confirmStarted = performance.now();
       await rec.op('write', 'payment', async () => {
-        if (options.delivery === 'runner') await deliverCheckoutCompleted(sessionId);
+        await deliverCheckoutCompleted(sessionId);
         await page.goto(returnPath);
         await page.getByText(CONFIRMED_TITLE).first().waitFor({ timeout: CONFIRM_TIMEOUT_MS });
       });
@@ -310,6 +326,9 @@ export async function runRushExhibitor(
       });
     }
   } catch (error) {
+    // A stage that failed outside a counted operation (context, dog ticks, payment controls)
+    // still counts once, so an abandoned flow can never leave the error rates at zero.
+    rec.fail(STAGE_KIND[stage] ?? 'read', stage);
     if (outcome.kind === 'failed') outcome = { kind: 'failed', stage };
     console.warn(
       `Rush exhibitor ${plan.exhibitor.number} stopped at ${stage}: ${
@@ -324,7 +343,8 @@ export async function runRushExhibitor(
     timings: rec.timings,
     operations: rec.operations,
     ledger: { exhibitorNumber: plan.exhibitor.number, lines: claimed, outcome },
-    startLagMs,
+    plannedAtMs,
+    startedAtMs,
   };
 }
 
@@ -386,9 +406,7 @@ export async function runRushShard(
       const plannedAt = startAtMs + plan.arrivalOffsetMs;
       const wait = plannedAt - Date.now();
       if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-      return gate.run(() =>
-        runRushExhibitor(browser, plan, options, Math.max(0, Date.now() - plannedAt))
-      );
+      return gate.run(() => runRushExhibitor(browser, plan, options, plannedAt));
     })
   );
 }

@@ -193,6 +193,8 @@ describe('getRegistrationCapacityState', () => {
   it('neither waitlists nor blocks a full class in a random-draw show', () => {
     const full = {
       classId: 'waitlist',
+      status: 'upcoming' as const,
+      hasStarted: false,
       className: 'Full',
       element: null,
       level: 'Open',

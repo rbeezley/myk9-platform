@@ -30,8 +30,8 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.caption('dates');
     // Dates run from the run date, so the clip keeps working as the calendar moves on.
     await c.click(p.getByRole('button', { name: /Show Dates/i }), 900);
+    // A one-day show: the wizard adds its Trial 1 by itself (MYK9-3046).
     await pickDay(c, dialog, daysFromToday(43), 500);
-    await pickDay(c, dialog, daysFromToday(44), 600);
     await c.click(dialog.getByRole('button', { name: 'Done' }), 800);
     await c.click(p.getByRole('button', { name: /Entry Period/i }), 900);
     await pickDay(c, dialog, daysFromToday(3), 500);
@@ -49,7 +49,6 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.pause(600);
     await c.click(p.getByRole('button', { name: /^Next/ }), 1500);
     await c.caption('trials');
-    await c.click(p.getByRole('button', { name: /Add First Trial/ }), 1200);
     await c.type(p.getByLabel(/Event number/i), '2027801', 400);
     await c.type(p.getByLabel(/^Start Time/), '08:30 AM', 700);
     await c.click(p.getByRole('button', { name: /^Next/ }), 1800);

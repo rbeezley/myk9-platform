@@ -399,6 +399,39 @@ UPDATE public.exhibitor_profiles SET results_public = true
 WHERE auth_user_id = '00000000-0000-0000-0000-000000136113';
 SELECT pg_temp.assert_all('exhibitor_profiles: entry handler', true);
 
+-- MYK9-3031: the consent arms start from the people who moved. A person and a profile tied to
+-- NO entry of the show (the outsider, who owns no dog and handles nothing here) must not move it,
+-- even though their rows are newer than the watermark: this is what separates the rewritten arms
+-- from "any newer person row".
+SELECT pg_temp.backdate();
+UPDATE public.people SET first_name = 'Outsiderx' WHERE id = '00000000-0000-0000-0000-000000136017';
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.people
+    WHERE id = '00000000-0000-0000-0000-000000136017' AND updated_at > '2001-01-01'
+  ) THEN
+    RAISE EXCEPTION 'FAIL 8 fixture: the outsider''s people row did not move';
+  END IF;
+END;
+$$;
+SELECT pg_temp.assert_all('baseline: a person tied to no entry of the show moved', false);
+
+SELECT pg_temp.backdate();
+UPDATE public.exhibitor_profiles SET results_public = true
+WHERE auth_user_id = '00000000-0000-0000-0000-000000136117';
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.exhibitor_profiles
+    WHERE auth_user_id = '00000000-0000-0000-0000-000000136117' AND updated_at > '2001-01-01'
+  ) THEN
+    RAISE EXCEPTION 'FAIL 8 fixture: the outsider''s exhibitor profile did not move';
+  END IF;
+END;
+$$;
+SELECT pg_temp.assert_all('baseline: a profile tied to no entry of the show moved', false);
+
 -- epoch
 SELECT pg_temp.backdate();
 UPDATE private.results_privacy_epoch SET updated_at = now();

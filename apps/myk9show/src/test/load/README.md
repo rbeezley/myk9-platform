@@ -229,6 +229,21 @@ topology change cannot silently pack runners back into saturation. During the
 run, any runner that is saturated or whose host or browser-control sampling
 covers under 80% fails G9 (`loadEvaluation.ts`).
 
+## Step series (MYK9-3026)
+
+To find the largest session count a compute size carries, run the rehearsal as a
+series: dispatch `load-rehearsal.yml` at the first size with `ladder_next` set to the
+sizes that follow (for example `sessions` 100, `ladder_next` `150,200,250,300`). One
+environment approval covers the whole series. After each run's restore, the `ladder`
+job judges the evidence with `loadStepVerdict.ts` and, only if the step passed and
+the restore finished, starts the next size with the workflow's own token
+(`ladder_chained=true`, which skips the approval prompt only for a bot-started run).
+The first failing step stops the series; the last passing step is the answer.
+
+Step criteria are not the G9 contract: fewer than 1% failed requests, API and
+scoring-write p95 under 1 s, database CPU peak under 80%, no statement timeouts, and
+at least 95% of workflows finishing. Anything missing counts as a miss.
+
 ## Scenario budgets: the G9 contract
 
 The owner set the G9 acceptance contract on **2026-11-17** (MYK9-109). It lives

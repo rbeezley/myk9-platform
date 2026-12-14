@@ -52,6 +52,19 @@ on:
           - '250'
           - '300'
           - '358'
+      ladder_next:
+        description: 'Step series (MYK9-3026): sizes still to run after this one, comma separated, e.g. 150,200,250,300. Leave empty for a single run. Each step continues only when the previous one passed.'
+        required: false
+        default: ''
+        type: string
+      ladder_chained:
+        description: 'Set only by the series itself when it starts the next step. A person leaves this false.'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: read
@@ -79,7 +92,13 @@ jobs:
     name: Approve, preflight, and seed
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    environment: load-rehearsal
+    # One approval covers a whole step series (MYK9-3026): the person approves the
+    # first run here, and the series then starts each later step with this
+    # workflow's own token. Only that bot-started, explicitly chained run skips the
+    # prompt; a person dispatching with ladder_chained set still gets it. Written as
+    # `!skip && name || ''` because an empty string is falsy: `skip && '' || name`
+    # would always resolve to the name.
+    environment: ${{ !(inputs.ladder_chained == 'true' && github.triggering_actor == 'github-actions[bot]') && 'load-rehearsal' || '' }}
     permissions:
       contents: read
       # No `actions: read` here on purpose: the headroom preflight needs an
@@ -687,3 +706,85 @@ jobs:
             echo "Multi-show cleanup postcondition failed: $multi" >&2
             exit 1
           }
+
+  ladder:
+    name: Judge this step and start the next
+    # Runs after the restore so the next step never starts on a half-restored
+    # database. `aggregate` can be red at reduced sizes (the G9 thresholds are
+    # stricter than the series criteria), so this job judges the evidence itself.
+    needs: [prepare, aggregate, cleanup]
+    if: ${{ always() && needs.prepare.result == 'success' && (inputs.ladder_next != '' || inputs.ladder_chained == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download aggregate evidence
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: myk9-109-g9-evidence
+          path: evidence
+
+      - name: Judge the step
+        id: verdict
+        working-directory: apps/myk9show
+        run: pnpm exec tsx scripts/load-step-verdict.ts ../../evidence
+        env:
+          LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
+
+      # Inputs reach the shell through env, never interpolated into the script.
+      - name: Start the next step
+        if: ${{ steps.verdict.outputs.passed == 'true' && needs.cleanup.result == 'success' && inputs.ladder_next != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_LIST: ${{ inputs.ladder_next }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          START_DELAY: ${{ inputs.start_delay_minutes }}
+          COMPUTE_TIER: ${{ inputs.compute_tier }}
+          SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
+          THIS_STEP: ${{ inputs.sessions }}
+        run: |
+          set -euo pipefail
+          next="${NEXT_LIST%%,*}"
+          rest=""
+          if [[ "$NEXT_LIST" == *,* ]]; then rest="${NEXT_LIST#*,}"; fi
+          [[ "$next" =~ ^[0-9]+$ ]] || { echo "Bad step list: $NEXT_LIST" >&2; exit 1; }
+          echo "Step $THIS_STEP passed; starting $next sessions (then: ${rest:-none})."
+          gh workflow run load-rehearsal.yml \
+            --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f confirmation="$CONFIRMATION" \
+            -f start_delay_minutes="$START_DELAY" \
+            -f compute_tier="$COMPUTE_TIER" \
+            -f subscribed_percent="$SUBSCRIBED_PERCENT" \
+            -f sessions="$next" \
+            -f ladder_next="$rest" \
+            -f ladder_chained=true
+
+      - name: Record where the series ended
+        if: ${{ always() }}
+        env:
+          PASSED: ${{ steps.verdict.outputs.passed }}
+          RESTORED: ${{ needs.cleanup.result }}
+          NEXT_LIST: ${{ inputs.ladder_next }}
+          THIS_STEP: ${{ inputs.sessions }}
+        run: |
+          if [[ "$PASSED" != "true" || "$RESTORED" != "success" ]]; then
+            echo "Series stopped after $THIS_STEP sessions: the step failed its criteria, or the restore did not finish. The last confident level is the previous passing step." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -z "$NEXT_LIST" ]]; then
+            echo "Series complete. $THIS_STEP sessions passed, the top of the series." >> "$GITHUB_STEP_SUMMARY"
+          fi

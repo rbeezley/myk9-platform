@@ -42,9 +42,43 @@ describe('manual distributed load workflow', () => {
     expect(options).toEqual([...G9_SESSION_SIZES]);
     // Shard step and aggregate step each read the same input; a job that missed
     // it would build a different scenario than its siblings.
-    expect(workflow.match(/LOAD_TEST_SESSIONS: \$\{\{ inputs\.sessions \}\}/g)).toHaveLength(2);
+    // Shard step, aggregate step, and the series' step-verdict script (MYK9-3026).
+    expect(workflow.match(/LOAD_TEST_SESSIONS: \$\{\{ inputs\.sessions \}\}/g)).toHaveLength(3);
     const defaultSessions = scenarioSessionCount(G9_NORMAL_SCENARIO);
     expect(options).toContain(defaultSessions);
+  });
+
+  describe('step series (MYK9-3026)', () => {
+    const ladder = workflow.slice(workflow.indexOf('\n  ladder:\n'));
+
+    it('takes the remaining sizes and a chained flag, both defaulting to a plain single run', () => {
+      expect(workflow).toMatch(/ladder_next:\n[\s\S]*?default: ''\n\s+type: string/);
+      expect(workflow).toMatch(/ladder_chained:\n[\s\S]*?default: 'false'\n\s+type: choice/);
+    });
+
+    it('judges after the restore, with its own criteria, and never trusts the G9 verdict', () => {
+      expect(ladder).toContain('needs: [prepare, aggregate, cleanup]');
+      expect(ladder).toContain('scripts/load-step-verdict.ts');
+      expect(ladder).toContain("needs.cleanup.result == 'success'");
+      expect(ladder).toContain("steps.verdict.outputs.passed == 'true'");
+    });
+
+    it('starts the next step with the workflow token, chained, never interpolating inputs into the shell', () => {
+      expect(ladder).toContain('actions: write');
+      expect(ladder).toContain('gh workflow run load-rehearsal.yml');
+      expect(ladder).toContain('-f ladder_chained=true');
+      expect(ladder).toContain('-f ladder_next="$rest"');
+      const scripts = [...ladder.matchAll(/run: \|\n([\s\S]*?)(?=\n\s{6}- |\n\s{4}\S|$)/g)].map(
+        match => match[1]
+      );
+      expect(scripts).toHaveLength(2);
+      for (const script of scripts) expect(script).not.toContain('${{');
+    });
+
+    it('keeps the ladder the only job that can write actions', () => {
+      const before = workflow.slice(0, workflow.indexOf('\n  ladder:\n'));
+      expect(before).not.toContain('actions: write');
+    });
   });
 
   it('records the Postgres start time before load and checks it before evidence is written', () => {
@@ -224,7 +258,12 @@ describe('manual distributed load workflow', () => {
   });
 
   it('approval-gates the preparation job once and offers a realistic preparation window', () => {
-    expect(workflow.match(/environment: load-rehearsal/g)).toHaveLength(1);
+    // One `environment:` key in the whole workflow, on the preparation job. The series
+    // (MYK9-3026) skips it only for a bot-started, explicitly chained run.
+    expect(workflow.match(/^ +environment:/gm)).toHaveLength(1);
+    expect(workflow).toContain(
+      "environment: ${{ !(inputs.ladder_chained == 'true' && github.triggering_actor == 'github-actions[bot]') && 'load-rehearsal' || '' }}"
+    );
     expect(workflow).toContain("default: '25'");
     expect(workflow).toContain("- '25'");
     expect(workflow).toContain("- '35'");

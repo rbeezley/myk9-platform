@@ -1,0 +1,93 @@
+import type { LoadObservation } from './loadEvaluation';
+
+/**
+ * Pass criteria for one step of the Micro step series (MYK9-3026), set with the
+ * owner on 2026-12-14. They are deliberately looser than the G9 contract (API
+ * p95 under 200 ms): the series asks "how many users can this compute size carry
+ * without visible trouble", not "does it meet the launch contract". A step that
+ * misses any one stops the series; the last passing step is the answer.
+ */
+export const STEP_CRITERIA = Object.freeze({
+  /** Under 1% of requests fail. */
+  errorRateMax: 0.01,
+  /** Slowest 5% of API calls and of scoring saves under 1 second. */
+  apiP95MaxMs: 1000,
+  scoringWriteP95MaxMs: 1000,
+  /** Database CPU peak under 80%. */
+  peakCpuMaxPercent: 80,
+  /** At least 95% of started workflows (sessions' jobs) finish. */
+  workflowCompletionMin: 0.95,
+});
+
+/** Postgres statement timeout, which PostgREST reports as HTTP 500 / 57014. */
+const STATEMENT_TIMEOUT_CODE = '57014';
+
+export interface StepVerdict {
+  readonly passed: boolean;
+  readonly failures: readonly string[];
+}
+
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Judges one run's observation. A missing or non-finite number is a miss, never a
+ * pass: an unmeasured step must not extend the confident level.
+ */
+export function evaluateStepVerdict(
+  observation: Pick<
+    LoadObservation,
+    | 'errorRate'
+    | 'apiP95Ms'
+    | 'scoringWriteP95Ms'
+    | 'platform'
+    | 'apiErrorCounts'
+    | 'sessionLifecycle'
+  >
+): StepVerdict {
+  const failures: string[] = [];
+  const { errorRate, apiP95Ms, scoringWriteP95Ms } = observation;
+
+  if (!finite(errorRate) || !(errorRate < STEP_CRITERIA.errorRateMax)) {
+    failures.push(
+      `Error rate ${finite(errorRate) ? `${(errorRate * 100).toFixed(2)}%` : 'missing'} was not under ${STEP_CRITERIA.errorRateMax * 100}%.`
+    );
+  }
+  if (!finite(apiP95Ms) || !(apiP95Ms < STEP_CRITERIA.apiP95MaxMs)) {
+    failures.push(
+      `API p95 ${finite(apiP95Ms) ? `${Math.round(apiP95Ms)} ms` : 'missing'} was not under ${STEP_CRITERIA.apiP95MaxMs} ms.`
+    );
+  }
+  if (!finite(scoringWriteP95Ms) || !(scoringWriteP95Ms < STEP_CRITERIA.scoringWriteP95MaxMs)) {
+    failures.push(
+      `Scoring-write p95 ${finite(scoringWriteP95Ms) ? `${Math.round(scoringWriteP95Ms)} ms` : 'missing'} was not under ${STEP_CRITERIA.scoringWriteP95MaxMs} ms.`
+    );
+  }
+
+  const peakCpu = observation.platform?.peakCpuPercent;
+  if (!finite(peakCpu) || !(peakCpu < STEP_CRITERIA.peakCpuMaxPercent)) {
+    failures.push(
+      `Database CPU peak ${finite(peakCpu) ? `${peakCpu.toFixed(1)}%` : 'missing'} was not under ${STEP_CRITERIA.peakCpuMaxPercent}%.`
+    );
+  }
+
+  const timeouts = (observation.apiErrorCounts ?? [])
+    .filter(entry => entry.code === STATEMENT_TIMEOUT_CODE)
+    .reduce((sum, entry) => sum + entry.count, 0);
+  if (timeouts > 0) {
+    failures.push(`${timeouts} statement timeout${timeouts === 1 ? '' : 's'} (57014) occurred.`);
+  }
+
+  const { startedWorkflows, completedWorkflows } = observation.sessionLifecycle ?? {};
+  const completion =
+    finite(startedWorkflows) && finite(completedWorkflows) && startedWorkflows > 0
+      ? completedWorkflows / startedWorkflows
+      : undefined;
+  if (completion === undefined || !(completion >= STEP_CRITERIA.workflowCompletionMin)) {
+    failures.push(
+      `Workflow completion ${completion === undefined ? 'missing' : `${(completion * 100).toFixed(1)}%`} was under ${STEP_CRITERIA.workflowCompletionMin * 100}%.`
+    );
+  }
+
+  return { passed: failures.length === 0, failures };
+}

@@ -109,6 +109,10 @@ jobs:
           # Every string value in the login file, so scripts/qa/ci-gh-shim.sh can
           # refuse any PR comment that quotes one of them.
           jq -r '.. | strings | select(length >= 16)' "$CODEX_HOME/auth.json" > "$RUNNER_TEMP/ci-secrets.txt"
+          # Mask every value in the login file for the rest of the job, so a token
+          # that reaches any log line is replaced even though GitHub only knows the
+          # secret as one JSON blob.
+          while IFS= read -r value; do echo "::add-mask::$value"; done < "$RUNNER_TEMP/ci-secrets.txt"
           echo "CI_SHIM_SECRETS_FILE=$RUNNER_TEMP/ci-secrets.txt" >> "$GITHUB_ENV"
           cat > "$CODEX_HOME/config.toml" <<'TOML'
           sandbox_mode = "read-only"
@@ -132,9 +136,10 @@ jobs:
           PHONE_WALK_BIN: ${{ github.workspace }}/base/scripts/qa/ci-phone-walk.sh
           CODEX_REVIEW_LOG: ${{ runner.temp }}/codex-review.log
           POST_REVIEW_GATE_BODY_OUT: ${{ runner.temp }}/evidence-body.txt
+          REVIEW_COMMENT_URLS_FILE: ${{ runner.temp }}/comment-urls.txt
         run: |
           set -uo pipefail
-          rm -f "$POST_REVIEW_GATE_BODY_OUT"
+          rm -f "$POST_REVIEW_GATE_BODY_OUT" "$REVIEW_COMMENT_URLS_FILE"
           cd pr
           git config user.name "codex-review[bot]"
           git config user.email "codex-review@users.noreply.github.com"
@@ -192,7 +197,23 @@ jobs:
             echo "::error::the review finished (exit ${{ steps.review.outputs.exit_code }}) but recorded no evidence body"
             exit 1
           fi
-          name="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$GITHUB_WORKSPACE/base/scripts/qa/workflow-evidence.ts" --artifact-name "$RUNNER_TEMP/evidence-body.txt")"
+          # The comment this run posted last (its URL ends in #issuecomment-<id>),
+          # re-read from GitHub: it must be the bot's, on this PR, with exactly the
+          # body the poster wrote.
+          url="$(tail -n 1 "$RUNNER_TEMP/comment-urls.txt" 2>/dev/null || true)"
+          comment_id="$(printf '%s' "$url" | sed -nE 's/.*#issuecomment-([0-9]+)$/\1/p')"
+          [ -n "$comment_id" ] || { echo "::error::could not read the posted comment id from '$url'"; exit 1; }
+          gh api "repos/$REPO/issues/comments/$comment_id" > "$RUNNER_TEMP/posted-comment.json"
+          [ "$(jq -r .user.login "$RUNNER_TEMP/posted-comment.json")" = "github-actions[bot]" ] || { echo "::error::comment $comment_id is not the bot's"; exit 1; }
+          case "$(jq -r .issue_url "$RUNNER_TEMP/posted-comment.json")" in
+            */issues/"$PR_NUMBER") ;;
+            *) echo "::error::comment $comment_id is not on PR $PR_NUMBER"; exit 1 ;;
+          esac
+          jq -j .body "$RUNNER_TEMP/posted-comment.json" > "$RUNNER_TEMP/posted-body.txt"
+          if [ "$(cat "$RUNNER_TEMP/posted-body.txt")" != "$(cat "$RUNNER_TEMP/evidence-body.txt")" ]; then
+            echo "::error::the posted comment differs from the body the poster wrote"; exit 1
+          fi
+          name="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$GITHUB_WORKSPACE/base/scripts/qa/workflow-evidence.ts" --artifact-name "$RUNNER_TEMP/evidence-body.txt" "$comment_id")"
           mkdir -p "$RUNNER_TEMP/evidence"
           printf '%s\n' "$name" > "$RUNNER_TEMP/evidence/marker.txt"
           echo "name=$name" >> "$GITHUB_OUTPUT"

@@ -50,11 +50,7 @@ import {
 } from './review-tier.ts';
 import { fetchAddedFiles, verifyDependencyManifests } from './optional-review-inputs.ts';
 import { exemptBaselineFilesViaGh } from './review-tier-exemptions.ts';
-import {
-  evidenceArtifactName,
-  verifyWorkflowEvidence,
-  WORKFLOW_BOT_LOGIN,
-} from './workflow-evidence.ts';
+import { verifyWorkflowEvidence, WORKFLOW_BOT_LOGIN } from './workflow-evidence.ts';
 
 export const REVIEW_GATE_CONTEXT = 'Review gate';
 
@@ -368,7 +364,12 @@ export function parseGateComments(comments: readonly GateComment[]): GateEvidenc
   for (const comment of comments) {
     // Untrusted authors are dropped BEFORE ordering, so an outsider's newer
     // clean line can never outrank a trusted withdrawal (Codex, #2058 P1).
-    if (!commentTrusted(comment)) continue;
+    const trusted = commentTrusted(comment);
+    // MYK9-3041: a bot comment that only WITHDRAWS (a verdict the codex tier
+    // rejects) counts even when its artifact is missing, because it can only make
+    // the gate redder. A failed artifact upload must not let an older green stand.
+    const maybeWithdrawal = !trusted && comment.author === WORKFLOW_BOT_LOGIN;
+    if (!trusted && !maybeWithdrawal) continue;
     const firstLine = comment.body.split(/\r?\n/, 1)[0] ?? '';
     const match = REVIEW_GATE_LINE.exec(firstLine);
     if (!match) continue;
@@ -392,6 +393,7 @@ export function parseGateComments(comments: readonly GateComment[]): GateEvidenc
     // `codex` reviewer and nothing else; its association stays NONE, so it can
     // never satisfy the owner override either (MYK9-3041).
     if (!associationTrusted(comment) && reviewer !== 'codex') continue;
+    if (maybeWithdrawal && verdictMatchesTier(verdict, tierForReviewer(reviewer))) continue;
     out.push({
       reviewer,
       tier: tierForReviewer(reviewer),
@@ -871,27 +873,21 @@ interface PrView {
 
 /**
  * MYK9-3041: maps REST comments to gate comments and marks the ones a real Codex
- * review run wrote. A genuine bot comment is posted once and never edited, so a
- * comment counts only if it is unedited and is the FIRST comment with its body:
- * a reposted copy of an earlier clean comment, or an older bot comment edited to
- * match one, cannot restore a withdrawn green.
+ * review run wrote. A genuine bot comment is posted once and never edited, and
+ * its evidence artifact names its comment id, so a reposted or re-pointed copy
+ * has no matching artifact (workflow-evidence.ts).
  */
 export function verifyWorkflowComments(
   run: GhRunner,
   repo: string,
   comments: readonly RestComment[]
 ): GateComment[] {
-  const seen = new Set<string>();
   return comments.map(c => {
     let workflowVerified = false;
     if (c.user?.login === WORKFLOW_BOT_LOGIN && c.body.startsWith('Review gate:')) {
-      const key = evidenceArtifactName(c.body);
-      const first = !seen.has(key);
-      seen.add(key);
       workflowVerified =
-        first &&
         c.updated_at === c.created_at &&
-        verifyWorkflowEvidence(run, repo, { body: c.body, login: c.user.login });
+        verifyWorkflowEvidence(run, repo, { body: c.body, login: c.user.login, id: c.id });
     }
     return {
       body: c.body,
@@ -911,6 +907,7 @@ interface RestComment {
   updated_at: string;
   author_association?: string;
   user?: { login: string };
+  id?: number;
 }
 
 /** Shells out to `gh`. Injectable so the fetch shapes below are testable. */

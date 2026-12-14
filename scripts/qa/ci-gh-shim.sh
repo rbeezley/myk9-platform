@@ -28,4 +28,15 @@ if [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ] && [ "${3:-}" != "" ] && [ "${3#
   : "${REVIEW_PR_NUMBER:?REVIEW_PR_NUMBER is required}"
   exec gh pr view "$REVIEW_PR_NUMBER" "${@:3}"
 fi
+if [ "${1:-}" = "pr" ] && [ "${2:-}" = "comment" ]; then
+  # Keep the URL `gh pr comment` prints (it ends in #issuecomment-<id>) so the
+  # workflow can bind the evidence artifact to the exact comment that was posted.
+  code=0
+  out="$(gh "$@")" || code=$?
+  printf '%s\n' "$out"
+  if [ "$code" -eq 0 ] && [ -n "${REVIEW_COMMENT_URLS_FILE:-}" ]; then
+    printf '%s\n' "$out" >> "$REVIEW_COMMENT_URLS_FILE"
+  fi
+  exit "$code"
+fi
 exec gh "$@"

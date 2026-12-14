@@ -10,9 +10,11 @@
  *   2. GitHub says that run executed `.github/workflows/codex-review.yml` on the
  *      `pull_request_target` event. That event always runs the workflow file from
  *      the BASE branch, so a PR cannot edit how it is reviewed;
- *   3. that run owns an artifact named `review-evidence-<sha256 of this comment>`.
- *      Only the run itself can add artifacts to it, so a rogue workflow that
- *      quotes a real run URL in a forged comment has no artifact to match.
+ *   3. that run owns an artifact named `review-evidence-<comment id>-<sha256 of
+ *      this comment>`. Only the run itself can add artifacts to it, and the name
+ *      carries the ORIGINAL comment's id, so a rogue workflow that quotes a real
+ *      run URL, or reposts a genuine comment (even after the original was
+ *      deleted, or on another PR), has no artifact that matches the new id.
  *
  * Bot evidence is accepted for the `codex` reviewer only and never for the
  * `owner` override, which stays an OWNER/MEMBER decision (review-gate.ts).
@@ -31,8 +33,8 @@ const RUN_LINE =
 export type WorkflowGh = (args: string[]) => string;
 
 /** Trailing whitespace is dropped: the poster's shell strips it, the API may not. */
-export function evidenceArtifactName(body: string): string {
-  return `review-evidence-${createHash('sha256').update(body.trimEnd()).digest('hex')}`;
+export function evidenceArtifactName(body: string, commentId: number | string): string {
+  return `review-evidence-${commentId}-${createHash('sha256').update(body.trimEnd()).digest('hex')}`;
 }
 
 export function workflowRunOf(body: string): { repo: string; runId: string } | undefined {
@@ -61,8 +63,9 @@ interface ArtifactList {
 export function verifyWorkflowEvidence(
   run: WorkflowGh,
   repo: string,
-  comment: { body: string; login?: string }
+  comment: { body: string; login?: string; id?: number }
 ): boolean {
+  if (comment.id === undefined) return false;
   if (comment.login !== WORKFLOW_BOT_LOGIN) return false;
   if (!comment.body.startsWith('Review gate:')) return false;
   const named = workflowRunOf(comment.body);
@@ -74,17 +77,17 @@ export function verifyWorkflowEvidence(
   const list = JSON.parse(
     run(['api', `repos/${repo}/actions/runs/${named.runId}/artifacts?per_page=100`])
   ) as ArtifactList;
-  const want = evidenceArtifactName(comment.body);
+  const want = evidenceArtifactName(comment.body, comment.id);
   return (list.artifacts ?? []).some(a => a.name === want && a.expired !== true);
 }
 
 /** CLI for the workflow: print the artifact name for this run's newest bot evidence comment. */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [, , flag, bodyFile] = process.argv;
-  if (flag === '--artifact-name' && bodyFile) {
-    process.stdout.write(`${evidenceArtifactName(readFileSync(bodyFile, 'utf8'))}\n`);
+  const [, , flag, bodyFile, commentId] = process.argv;
+  if (flag === '--artifact-name' && bodyFile && commentId && /^\d+$/.test(commentId)) {
+    process.stdout.write(`${evidenceArtifactName(readFileSync(bodyFile, 'utf8'), commentId)}\n`);
   } else {
-    console.error('usage: workflow-evidence.ts --artifact-name <comment-body-file>');
+    console.error('usage: workflow-evidence.ts --artifact-name <comment-body-file> <comment-id>');
     process.exitCode = 2;
   }
 }

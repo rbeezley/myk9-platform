@@ -72,6 +72,11 @@ describe('codex-review workflow guardrails', () => {
     expect(source.match(/\$\{\{\s*secrets\./g)?.length).toBe(1);
     expect(source).toContain('secrets.CODEX_AUTH_JSON');
   });
+  it('masks every credential value and binds the artifact to the posted comment id', () => {
+    expect(source).toContain('::add-mask::$value');
+    expect(source).toContain('issuecomment-');
+    expect(source).toContain('"$comment_id"');
+  });
   it('runs Codex read-only, without approvals or project docs, with a stripped env', () => {
     expect(source).toContain('sandbox_mode = "read-only"');
     expect(source).toContain('approval_policy = "never"');
@@ -151,6 +156,21 @@ describe('ci-gh-shim.sh', () => {
       CI_SHIM_SECRETS_FILE: join(dir, 's.txt'),
     });
     expect(r.code).toBe(97);
+  });
+  it('records the URL gh prints for a posted comment', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shim-urls-'));
+    const out = join(dir, 'urls.txt');
+    const dirBin = mkdtempSync(join(tmpdir(), 'shim-gh-'));
+    writeFileSync(
+      join(dirBin, 'gh'),
+      "#!/usr/bin/env bash\necho 'https://github.com/o/r/pull/7#issuecomment-123'\n"
+    );
+    chmodSync(join(dirBin, 'gh'), 0o755);
+    execFileSync('bash', [shim, 'pr', 'comment', '7', '--body', 'fine'], {
+      env: { PATH: `${dirBin}:${process.env.PATH}`, REVIEW_COMMENT_URLS_FILE: out },
+      stdio: 'pipe',
+    });
+    expect(readFileSync(out, 'utf8')).toBe('https://github.com/o/r/pull/7#issuecomment-123\n');
   });
   it('passes an ordinary comment through and adds the PR number to a bare pr view', () => {
     expect(

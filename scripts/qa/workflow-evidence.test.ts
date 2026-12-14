@@ -15,6 +15,7 @@ import {
 const REPO = 'o/r';
 const HEAD = 'a'.repeat(40);
 const RUN_ID = '4242';
+const ID = 99;
 const BODY = [
   `Review gate: codex reviewed bbbbbbbbb..${HEAD.slice(0, 9)} — no findings`,
   'log sha256: abc',
@@ -37,13 +38,17 @@ function fakeGh(
     }
     if (url.includes(`/actions/runs/${RUN_ID}/artifacts`)) {
       return JSON.stringify({
-        artifacts: over.artifacts ?? [{ name: evidenceArtifactName(BODY) }],
+        artifacts: over.artifacts ?? [{ name: evidenceArtifactName(BODY, ID) }],
       });
     }
     throw new Error(`unexpected gh call ${args.join(' ')}`);
   };
 }
-const bot = (body = BODY) => ({ body, login: 'github-actions[bot]' });
+const bot = (body = BODY, id: number | undefined = ID) => ({
+  body,
+  login: 'github-actions[bot]',
+  id,
+});
 
 describe('verifyWorkflowEvidence', () => {
   it('accepts a bot comment tied to a real review run with a matching artifact', () => {
@@ -53,10 +58,12 @@ describe('verifyWorkflowEvidence', () => {
     expect(verifyWorkflowEvidence(fakeGh(), REPO, bot(`${BODY}\n\n`))).toBe(true);
   });
   it('rejects a human or another bot as author', () => {
-    expect(verifyWorkflowEvidence(fakeGh(), REPO, { body: BODY, login: 'rbeezley' })).toBe(false);
-    expect(verifyWorkflowEvidence(fakeGh(), REPO, { body: BODY, login: 'dependabot[bot]' })).toBe(
+    expect(verifyWorkflowEvidence(fakeGh(), REPO, { body: BODY, login: 'rbeezley', id: ID })).toBe(
       false
     );
+    expect(
+      verifyWorkflowEvidence(fakeGh(), REPO, { body: BODY, login: 'dependabot[bot]', id: ID })
+    ).toBe(false);
   });
   it('rejects a run of another workflow, another event, or another repo', () => {
     for (const run of [
@@ -72,11 +79,15 @@ describe('verifyWorkflowEvidence', () => {
   it('rejects a comment whose body was changed after the artifact was recorded', () => {
     expect(verifyWorkflowEvidence(fakeGh(), REPO, bot(`${BODY}\nedited`))).toBe(false);
   });
+  it('rejects a reposted copy: the artifact names the ORIGINAL comment id', () => {
+    expect(verifyWorkflowEvidence(fakeGh(), REPO, bot(BODY, 100))).toBe(false);
+    expect(verifyWorkflowEvidence(fakeGh(), REPO, { ...bot(), id: undefined })).toBe(false);
+  });
   it('rejects a missing or expired artifact', () => {
     expect(verifyWorkflowEvidence(fakeGh({ artifacts: [] }), REPO, bot())).toBe(false);
     expect(
       verifyWorkflowEvidence(
-        fakeGh({ artifacts: [{ name: evidenceArtifactName(BODY), expired: true }] }),
+        fakeGh({ artifacts: [{ name: evidenceArtifactName(BODY, ID), expired: true }] }),
         REPO,
         bot()
       )
@@ -146,8 +157,9 @@ describe('gate trust for workflow-verified comments', () => {
   });
 });
 
-describe('verifyWorkflowComments: replay protection', () => {
+describe('verifyWorkflowComments', () => {
   const rest = (over: Record<string, unknown> = {}) => ({
+    id: ID,
     body: BODY,
     created_at: '2026-12-14T10:00:00Z',
     updated_at: '2026-12-14T10:00:00Z',
@@ -156,12 +168,17 @@ describe('verifyWorkflowComments: replay protection', () => {
     ...over,
   });
   const gh = fakeGh();
-  it('verifies the first unedited comment and ignores a reposted copy', () => {
-    const out = verifyWorkflowComments(gh, REPO, [
-      rest(),
-      rest({ created_at: '2026-12-14T11:00:00Z', updated_at: '2026-12-14T11:00:00Z' }),
+  it('verifies the original comment and not a reposted copy, even if the original is deleted', () => {
+    const copy = rest({
+      id: 150,
+      created_at: '2026-12-14T11:00:00Z',
+      updated_at: '2026-12-14T11:00:00Z',
+    });
+    expect(verifyWorkflowComments(gh, REPO, [rest(), copy]).map(c => c.workflowVerified)).toEqual([
+      true,
+      false,
     ]);
-    expect(out.map(c => c.workflowVerified)).toEqual([true, false]);
+    expect(verifyWorkflowComments(gh, REPO, [copy]).map(c => c.workflowVerified)).toEqual([false]);
   });
   it('ignores a bot comment that was edited', () => {
     const out = verifyWorkflowComments(gh, REPO, [rest({ updated_at: '2026-12-14T12:00:00Z' })]);
@@ -173,5 +190,32 @@ describe('verifyWorkflowComments: replay protection', () => {
     };
     const out = verifyWorkflowComments(boom, REPO, [rest({ user: { login: 'rbeezley' } })]);
     expect(out[0]?.workflowVerified).toBe(false);
+  });
+});
+
+describe('an unverified bot withdrawal still turns the gate red', () => {
+  const base = {
+    createdAt: '2026-12-14T00:00:00Z',
+    authorAssociation: 'NONE',
+    author: 'github-actions[bot]',
+  };
+  const withdrawal = BODY.replace('no findings', '2 findings, not addressed');
+  it('counts as a withdrawal without an artifact, so an older clean comment cannot stand', () => {
+    const result = evaluateReviewGate({
+      headSha: HEAD,
+      changedFiles: ['scripts/qa/review-gate.ts'],
+      labels: [],
+      comments: [
+        { ...base, body: BODY, workflowVerified: true, createdAt: '2026-12-14T00:00:00Z' },
+        { ...base, body: withdrawal, createdAt: '2026-12-14T01:00:00Z' },
+      ],
+    });
+    expect(result.state).toBe('failure');
+  });
+  it('never lets an unverified bot comment count as a clean verdict', () => {
+    expect(parseGateComments([{ ...base, body: BODY }])).toHaveLength(0);
+  });
+  it('ignores an unverified withdrawal from anyone but the bot', () => {
+    expect(parseGateComments([{ ...base, author: 'someone', body: withdrawal }])).toHaveLength(0);
   });
 });

@@ -38,3 +38,5 @@ Round cap, convergence rule, owner overrides (owner or maintainer only), agent o
 ## Credential (owner decision, 2026-12-14)
 
 The review signs in with the owner's ChatGPT login (the $20 plan), stored as the repo secret `CODEX_AUTH_JSON` (the contents of `~/.codex/auth.json` after `codex login`). The login can expire or be rotated; when a run fails with "Codex review did not complete", sign in again on the Mac and update the secret. Every string in the login file is also listed for `ci-gh-shim.sh`, which refuses to post any comment that contains one.
+
+A bot comment that only withdraws (a verdict the codex tier rejects) counts even without an artifact, because it can only make the gate redder.

@@ -358,3 +358,23 @@ fallback and left revoked ringside passcodes working indefinitely (fixed in
 #1813). Blocking service workers makes that class of assumption visible here
 first — treat a heartbeat anomaly in a rehearsal as a real finding, not a
 harness artifact.
+
+## Entry-opening rush fixture (MYK9-3024)
+
+`supabase/seed-entry-rush-fixture.sql` creates one clearly named test club (Stripe test-mode
+sandbox row only), one show with entries open, one trial and four classes, two of them limited to
+40 entries so the full-class and waitlist paths run. `scripts/entry-rush-fixture.ts seed <n>` then
+creates up to 400 test exhibitors (`rush-exhibitor-NNN@myk9t.com`, one shared test password from
+`RUSH_EXHIBITOR_PASSWORD`) with one to three dogs each. About 70% enter one or two dogs and 30%
+three; about 10% are marked to retry mid-flow.
+
+`cleanup` removes the rush show's entries, show, club, dogs, people and auth accounts, each statement
+scoped to the rush ids or the exact generated address set (001 to 400), and `verify-clean` runs a
+count query that must read all zeros. Payment history (orders, fulfilments, show payments, refund
+requests) is immutable and refunds are never automatic, so cleanup refuses to run while any exists;
+tearing down a paid rehearsal ships with the checkout driver (PR 2), the first PR that can produce
+one. This PR runs against an isolated local stack only: the script refuses any project ref other than
+`local` and any non-loopback database or auth URL, and drives psql from explicit connection parts.
+It validates its inputs and proves the service-role key before it commits anything. Hosted
+connection handling arrives with the workflow in PR 3. The exhibitor driver and workflow arrive in
+the next PRs (docs/plan-entry-rush-load-test.md).

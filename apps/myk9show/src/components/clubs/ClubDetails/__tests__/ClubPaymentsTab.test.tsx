@@ -22,7 +22,7 @@ beforeEach(() => {
 
 describe('ClubPaymentsTab', () => {
   it('shows the payments card scoped to the club', () => {
-    render(<ClubPaymentsTab clubId="club-1" />);
+    render(<ClubPaymentsTab clubId="club-1" clubName="Test Club" />);
 
     expect(screen.getByTestId('club-payments-card')).toHaveTextContent('club-1');
   });
@@ -30,7 +30,7 @@ describe('ClubPaymentsTab', () => {
   // MYK9-229: the club admin is the one who fields "why is there a 7% fee?"
   // and who decides whether the club keeps using myK9Show.
   it('tells the club admin the club receives 100% of entry fees, with a link to the details', () => {
-    render(<ClubPaymentsTab clubId="club-1" />);
+    render(<ClubPaymentsTab clubId="club-1" clubName="Test Club" />);
 
     expect(
       screen.getByText('How your club receives entry fees from shows run on myK9Show.')
@@ -46,7 +46,7 @@ describe('ClubPaymentsTab', () => {
   // MYK9-2542: a site admin who is not this club's admin is never addressed as the club.
   it('speaks about the club in the third person to a viewer who is not its admin', () => {
     viewer.isThisClubsAdmin = false;
-    const { container } = render(<ClubPaymentsTab clubId="club-1" />);
+    const { container } = render(<ClubPaymentsTab clubId="club-1" clubName="Test Club" />);
 
     expect(
       screen.getByText('How this club receives entry fees from shows run on myK9Show.')

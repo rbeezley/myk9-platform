@@ -5,7 +5,12 @@ import {
   transformWizardDataToShow,
   type WizardShowData,
 } from '../showCreationWizardTransformers';
-import { seedJuniorHandlerFee, wizardJuniorHandlerFee } from '../wizardJuniorHandlerFee';
+import {
+  assertJuniorHandlerFee,
+  juniorHandlerFeeError,
+  seedJuniorHandlerFee,
+  wizardJuniorHandlerFee,
+} from '../wizardJuniorHandlerFee';
 import { getShowDetailsValidationIssues } from '../showCreationWizardValidation';
 import { SHOW_FIELD } from '../wizardFieldIds';
 import { buildEditModeDraft } from '../buildEditModeDraft';
@@ -214,5 +219,21 @@ describe('the wizard over a show saved before the limit (MYK9-1975)', () => {
         createWizardTrialView([], [])
       )
     ).not.toThrow();
+  });
+});
+
+describe('junior fee against setup fee grid class fees (MYK9-3044)', () => {
+  const show = { organization: 'AKC', juniorHandlerFee: 15, preEntryFee: 25 };
+
+  it('refuses a junior fee above a class fee set in the grid, as the server does', () => {
+    expect(juniorHandlerFeeError(show, [10, 30])).toBe(
+      "The junior fee can't be more than $10, the lowest class fee in this show."
+    );
+    expect(() => assertJuniorHandlerFee(show, [10])).toThrow('$10');
+  });
+
+  it('passes when every class fee is at least the junior fee', () => {
+    expect(juniorHandlerFeeError(show, [15, 30])).toBeUndefined();
+    expect(() => assertJuniorHandlerFee(show)).not.toThrow();
   });
 });

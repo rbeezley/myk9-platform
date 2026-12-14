@@ -8,7 +8,11 @@ import {
   feeMapOf,
   parseClassFeeInput,
   reviewFeeLines,
-  withKnownFees,
+  classFeeFieldId,
+  differingFeesNote,
+  juniorFeeConflict,
+  savedClassFee,
+  withShowFees,
 } from '../wizardClassFees';
 
 const cls = (className: string, entryFee?: number, judgeId?: string): WizardClassItem => ({
@@ -53,6 +57,29 @@ describe('parseClassFeeInput (MYK9-3044)', () => {
     expect(parseClassFeeInput('20.123').kind).toBe('error');
     expect(parseClassFeeInput('.').kind).toBe('error');
     expect(parseClassFeeInput('2500').kind).toBe('error');
+  });
+});
+
+describe('decimal commas and the junior fee', () => {
+  it('refuses a comma instead of reading "20,5" as $205', () => {
+    expect(parseClassFeeInput('20,5')).toEqual({
+      kind: 'error',
+      message: 'Use a period for cents, like 20.50.',
+    });
+    expect(parseClassFeeInput('1,000').kind).toBe('error');
+  });
+
+  it('flags a class fee below the junior handler fee', () => {
+    expect(juniorFeeConflict(10, 15)).toBe(
+      "A class fee can't be less than the junior handler fee ($15.00)."
+    );
+    expect(juniorFeeConflict(15, 15)).toBeNull();
+    expect(juniorFeeConflict(undefined, 15)).toBeNull();
+    expect(juniorFeeConflict(10, undefined)).toBeNull();
+  });
+
+  it('names the box a row validates', () => {
+    expect(classFeeFieldId(2)).toBe('class-fee-2');
   });
 });
 
@@ -114,8 +141,20 @@ describe('fee rows across trials', () => {
   });
 
   it('a newly picked class takes the fee its class has in another trial', () => {
-    const [picked] = withKnownFees([cls('Container')], feeMapOf(trials));
+    const [picked] = withShowFees([cls('Container')], feeMapOf(trials));
     expect(picked!.customizations.entryFee).toBe(15);
+  });
+
+  it('the show fee map wins over a stale fee a rebuilt class still carries', () => {
+    // Container was $15, then cleared in the grid; a selection rebuilt from the old
+    // definition must not bring the $15 back.
+    const cleared = [{ id: 't1', classes: [cls('Container'), cls('Interior')] }];
+    const [rebuilt, changed] = withShowFees(
+      [cls('Container', 15), cls('Interior', 40)],
+      feeMapOf(cleared)
+    );
+    expect(rebuilt!.customizations).not.toHaveProperty('entryFee');
+    expect(changed!.customizations).not.toHaveProperty('entryFee');
   });
 
   it('Review groups classes by fee and source', () => {
@@ -124,5 +163,31 @@ describe('fee rows across trials', () => {
       { classNames: ['Interior'], amount: 25, source: 'show fee' },
       { classNames: ['Buried'], amount: 30, source: 'set here' },
     ]);
+  });
+});
+
+describe('trials that priced a class differently (a clone)', () => {
+  const trials = [
+    { id: 't1', classes: [cls('Buried', 20)] },
+    { id: 't2', classes: [cls('Buried', 25)] },
+    { id: 't3', classes: [cls('Buried')] },
+  ];
+
+  it('one fee wins everywhere: the grid row, Review and the saved class', () => {
+    const [row] = collectFeeRows(trials);
+    expect(row!.fee).toBe(20);
+    expect(row!.differing).toEqual([20, 25, undefined]);
+    expect(reviewFeeLines([row!], 30)).toEqual([
+      { classNames: ['Buried'], amount: 20, source: 'set here' },
+    ]);
+    const fees = feeMapOf(trials);
+    expect(trials.map(t => savedClassFee(t.classes[0]!, fees))).toEqual([20, 20, 20]);
+  });
+
+  it('says so beside the class', () => {
+    expect(differingFeesNote(collectFeeRows(trials)[0]!)).toBe(
+      'The trials had different fees ($20.00, $25.00, show fee). Every trial will charge $20.00.'
+    );
+    expect(differingFeesNote(collectFeeRows([trials[0]!])[0]!)).toBeNull();
   });
 });

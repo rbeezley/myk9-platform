@@ -9,9 +9,9 @@ const trial: WizardTrial = {
   trialDate: '2026-06-01',
   eventNumber: '1',
   classes: [
-    { templateId: 't', customizations: { entryFee: 22.5 } },
-    { templateId: 't', customizations: {} },
-    { templateId: 't', customizations: { entryFee: 0 } },
+    { templateId: 't', customizations: { element: 'Container', entryFee: 22.5 } },
+    { templateId: 't', customizations: { element: 'Interior' } },
+    { templateId: 't', customizations: { element: 'Exterior', entryFee: 0 } },
   ],
 };
 
@@ -37,5 +37,31 @@ describe('createClassDataFromWizard entry fee (MYK9-3044)', () => {
       [normalized(0), normalized(1), normalized(2)]
     );
     expect(classes.map(c => c.entryFee)).toEqual([22.5, undefined, undefined]);
+  });
+
+  it('saves the one fee per class when the trials disagree (cloned show)', () => {
+    const t2: WizardTrial = {
+      id: 'wt2',
+      trialDate: '2026-06-02',
+      eventNumber: '2',
+      classes: [{ templateId: 't', customizations: { element: 'Container', entryFee: 30 } }],
+    };
+    const classes = createClassDataFromWizard(
+      [trial, t2],
+      { wt1: 'trial-1', wt2: 'trial-2' },
+      {},
+      'show-1',
+      [],
+      undefined,
+      createWizardTrialView(
+        [
+          { id: 'wt1', trialDate: '2026-06-01', nameOverride: undefined },
+          { id: 'wt2', trialDate: '2026-06-02', nameOverride: undefined },
+        ],
+        []
+      ),
+      [normalized(0), normalized(1), normalized(2), { ...normalized(0), trialId: 'wt2' }]
+    );
+    expect(classes.map(c => c.entryFee)).toEqual([22.5, undefined, undefined, 22.5]);
   });
 });

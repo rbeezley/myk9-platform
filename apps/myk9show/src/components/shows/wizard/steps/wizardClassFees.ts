@@ -26,8 +26,13 @@ export const MAX_CLASS_FEE = 1000;
 
 /** Reads what the secretary typed in a fee box. */
 export function parseClassFeeInput(text: string): FeeInput {
-  const raw = text.trim().replace(/^\$/, '').replace(/,/g, '').trim();
+  const raw = text.trim().replace(/^\$/, '').trim();
   if (raw === '') return { kind: 'blank' };
+  // A comma is either a thousands separator (no class fee is that large) or a decimal comma
+  // ("20,5"); dropping it would read $205, so it is refused instead.
+  if (raw.includes(',')) {
+    return { kind: 'error', message: 'Use a period for cents, like 20.50.' };
+  }
   if (raw.startsWith('-')) {
     return { kind: 'error', message: "A fee can't be negative." };
   }
@@ -61,29 +66,62 @@ export function ownClassFee(
 export interface FeeRow {
   key: string;
   className: string;
+  /** The one fee every trial's copy of this class charges; undefined is the show fee. */
   fee: number | undefined;
+  /**
+   * Set when the trials disagreed (a clone of a show that priced a class differently per
+   * trial): each fee they had, undefined for "show fee". The first own fee wins everywhere,
+   * grid, Review and save alike, and the grid says so beside the class.
+   */
+  differing?: Array<number | undefined>;
 }
 
 /** One row per class across all trials, in the order the classes first appear. */
 export function collectFeeRows(trials: readonly FeeTrial[]): FeeRow[] {
-  const rows = new Map<string, FeeRow>();
+  const rows = new Map<string, FeeRow & { seen: Array<number | undefined> }>();
   for (const trial of trials) {
     for (const cls of trial.classes) {
       const key = keyOf(cls);
-      const existing = rows.get(key);
       const fee = ownClassFee(cls.customizations);
-      if (!existing) {
-        rows.set(key, {
-          key,
-          className: String(cls.customizations?.className ?? '') || 'Class',
-          fee,
-        });
-      } else if (existing.fee === undefined && fee !== undefined) {
-        existing.fee = fee;
-      }
+      const row = rows.get(key) ?? {
+        key,
+        className: String(cls.customizations?.className ?? '') || 'Class',
+        fee: undefined,
+        seen: [],
+      };
+      if (!row.seen.includes(fee)) row.seen.push(fee);
+      if (row.fee === undefined && fee !== undefined) row.fee = fee;
+      rows.set(key, row);
     }
   }
-  return [...rows.values()];
+  return [...rows.values()].map(({ seen, ...row }) =>
+    seen.length > 1 ? { ...row, differing: seen } : row
+  );
+}
+
+/** The id of a row's fee box, shared by the grid and the step's validation. */
+export function classFeeFieldId(index: number): string {
+  return `class-fee-${index}`;
+}
+
+/** Why a class fee is below the show's junior handler fee, which the server refuses. */
+export function juniorFeeConflict(
+  fee: number | undefined,
+  juniorFee: number | undefined
+): string | null {
+  if (fee === undefined || juniorFee === undefined || juniorFee <= 0) return null;
+  return fee < juniorFee
+    ? `A class fee can't be less than the junior handler fee (${formatDollars(juniorFee)}).`
+    : null;
+}
+
+const formatDollars = (amount: number) => `$${amount.toFixed(2)}`;
+
+/** "Trials had different fees ($20.00, show fee). Every trial will charge $20.00." */
+export function differingFeesNote(row: FeeRow): string | null {
+  if (!row.differing || row.fee === undefined) return null;
+  const had = row.differing.map(fee => (fee === undefined ? 'show fee' : formatDollars(fee)));
+  return `The trials had different fees (${had.join(', ')}). Every trial will charge ${formatDollars(row.fee)}.`;
 }
 
 /** The fee each class key carries, for keys that have one. */
@@ -121,16 +159,24 @@ export function applyFees(
   return changed;
 }
 
-/** Give newly picked classes the fee their class already has in another trial. */
-export function withKnownFees(
+/**
+ * Give every class the show's fee for its class, from `fees` (feeMapOf the draft). The map is
+ * the authority: a class definition rebuilt from an older selection may still carry a fee
+ * that was since changed or cleared, and that stale fee is overwritten, never kept.
+ */
+export function withShowFees(
   classes: readonly WizardClassItem[],
   fees: ReadonlyMap<string, number>
 ): WizardClassItem[] {
-  return classes.map(cls => {
-    if (ownClassFee(cls.customizations) !== undefined) return cls;
-    const fee = fees.get(keyOf(cls));
-    return fee === undefined ? cls : withFee(cls, fee);
-  });
+  return classes.map(cls => withFee(cls, fees.get(keyOf(cls))));
+}
+
+/** The fee a saved class carries: its class's one fee in `fees`, never a per-trial leftover. */
+export function savedClassFee(
+  cls: WizardClassItem,
+  fees: ReadonlyMap<string, number>
+): number | undefined {
+  return fees.get(keyOf(cls));
 }
 
 /** How many classes "Set every class to" would change. */

@@ -7,6 +7,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { useWizardStore } from '@/store/wizardStore';
 import { ClassFeeGrid } from '../ClassFeeGrid';
+import { useClassFeeDraftStore } from '../classFeeDraftStore';
 
 const cls = (className: string, entryFee?: number) => ({
   templateId: 'tpl',
@@ -24,7 +25,7 @@ const feesOf = (trialIndex: number) =>
 
 beforeEach(() => {
   useWizardStore.setState(state => ({
-    show: { ...state.show, preEntryFee: 25 },
+    show: { ...state.show, preEntryFee: 25, juniorHandlerFee: undefined },
     trials: [
       {
         id: 't1',
@@ -65,6 +66,20 @@ describe('ClassFeeGrid', () => {
     ).toBeInTheDocument();
     expect(container).toHaveAttribute('aria-invalid', 'true');
     expect(feesOf(0)).toEqual([15, undefined]);
+    // Pending, so Next is blocked instead of advancing on the old $15.
+    expect(Object.values(useClassFeeDraftStore.getState().invalid)).toEqual([
+      "A class can't be free. Leave it blank to charge the show fee.",
+    ]);
+  });
+
+  it('shows a class fee below the junior handler fee beside the box', () => {
+    useWizardStore.setState(state => ({
+      show: { ...state.show, organization: 'AKC', juniorHandlerFee: 20 },
+    }));
+    render(<ClassFeeGrid />);
+    expect(
+      screen.getByText("A class fee can't be less than the junior handler fee ($20.00).")
+    ).toBeInTheDocument();
   });
 
   it('previews "Set every class to", applies it, and Undo puts the fees back', () => {

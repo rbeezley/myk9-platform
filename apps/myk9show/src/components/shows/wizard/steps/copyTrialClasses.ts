@@ -4,7 +4,7 @@
  * fee: every class keeps the fee its class already has anywhere in the show.
  */
 import { getWizardClassIdentityKey, type WizardClassItem } from './ClassSelectionStep.helpers';
-import { withKnownFees } from './wizardClassFees';
+import { withShowFees } from './wizardClassFees';
 
 export interface TrialCopyPlan {
   added: string[];
@@ -38,7 +38,7 @@ export function planTrialCopy(
   return {
     added: source.filter(cls => !targetByKey.has(getWizardClassIdentityKey(cls))).map(nameOf),
     removed: target.filter(cls => !sourceKeys.has(getWizardClassIdentityKey(cls))).map(nameOf),
-    classes: withKnownFees(classes, fees),
+    classes: withShowFees(classes, fees),
   };
 }
 

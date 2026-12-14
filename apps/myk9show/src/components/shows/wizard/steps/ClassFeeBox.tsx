@@ -12,8 +12,12 @@ interface ClassFeeBoxProps {
   /** A free-text box whose owner reads the text (the "Set every class to" box). */
   text?: string;
   onTextChange?: (text: string) => void;
-  /** An error the owner computed; committed boxes compute their own. */
+  /** The message beside the box: the owner holds it, including a row's unreadable amount. */
   error?: string | null;
+  /** A row box reports text that is not a fee (or null once it is), instead of writing it. */
+  onInvalid?: (message: string | null) => void;
+  /** A quiet line under the box, such as a fee the trials disagreed on. */
+  note?: string | null;
 }
 
 const display = (value: number | undefined) => (value === undefined ? '' : value.toFixed(2));
@@ -32,9 +36,10 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
   text,
   onTextChange,
   error,
+  onInvalid,
+  note,
 }) => {
   const [draft, setDraft] = useState(display(value));
-  const [ownError, setOwnError] = useState<string | null>(null);
 
   // A fee written elsewhere ("Set every class to", Undo) replaces what the box shows. Adjusted
   // while rendering when the committed value changes (React's pattern for state derived from
@@ -43,22 +48,21 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
   if (shownValue !== value) {
     setShownValue(value);
     setDraft(display(value));
-    setOwnError(null);
   }
 
   const controlled = onTextChange !== undefined;
   const shown = controlled ? (text ?? '') : draft;
-  const message = controlled ? (error ?? null) : ownError;
+  const message = error ?? null;
   const errorId = `${id}-error`;
 
   const commit = () => {
     if (controlled || !onCommit) return;
     const parsed = parseClassFeeInput(draft);
     if (parsed.kind === 'error') {
-      setOwnError(parsed.message);
+      onInvalid?.(parsed.message);
       return;
     }
-    setOwnError(null);
+    onInvalid?.(null);
     const fee = parsed.kind === 'set' ? parsed.amount : undefined;
     setDraft(display(fee));
     if (fee !== value) onCommit(fee);
@@ -87,10 +91,7 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
           onBlur={commit}
           onChange={event => {
             if (controlled) onTextChange(event.target.value);
-            else {
-              setDraft(event.target.value);
-              if (ownError) setOwnError(null);
-            }
+            else setDraft(event.target.value);
           }}
           onKeyDown={event => {
             if (event.key === 'Enter') event.currentTarget.blur();
@@ -102,6 +103,7 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
           {message}
         </p>
       )}
+      {note && <p className="text-sm text-muted-foreground sm:max-w-48">{note}</p>}
     </div>
   );
 };

@@ -24,7 +24,7 @@ import { useQualifiedWizardJudges } from './useQualifiedWizardJudges';
 import { TemplatePickerCard } from './TemplatePickerCard';
 import { ClassFeeGrid } from './ClassFeeGrid';
 import { CopyFromTrialControl } from './CopyFromTrialControl';
-import { feeMapOf, withKnownFees } from './wizardClassFees';
+import { feeMapOf, withShowFees } from './wizardClassFees';
 
 interface ExistingClassInfo {
   trialId: string;
@@ -216,6 +216,16 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     selectedClasses: [],
   };
 
+  // The judges this trial's classes carry win over the show-wide map, so a trial copied from
+  // another (MYK9-3044) shows, and keeps through later edits, the judges it was given.
+  const trialJudgeAssignments = useMemo(() => {
+    const own = (currentTrial?.classes ?? []).flatMap(cls => {
+      const name = cls.customizations?.className;
+      return typeof name === 'string' && cls.judgeId ? [[name, cls.judgeId] as const] : [];
+    });
+    return { ...judgeAssignments, ...Object.fromEntries(own) };
+  }, [currentTrial, judgeAssignments]);
+
   const currentTemplateWithRetainedClasses = useMemo(
     () =>
       currentTrialState.selectedTemplate
@@ -342,7 +352,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               selectedClasses,
               existingClassesForTrial,
               templateId,
-              judgeAssignments
+              trialJudgeAssignments
             )
           : selectedClasses.map(cls => {
               const previousClass = currentTrial.classes.find(
@@ -351,7 +361,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               const nextClass = buildWizardClassItem(
                 cls,
                 templateId,
-                judgeAssignments[cls.className] || previousClass?.judgeId
+                trialJudgeAssignments[cls.className] || previousClass?.judgeId
               );
               return {
                 ...nextClass,
@@ -362,7 +372,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               };
             });
 
-      updateTrial(currentTrial.id, { classes: withKnownFees(classItems, feeMapOf(trials)) });
+      updateTrial(currentTrial.id, { classes: withShowFees(classItems, feeMapOf(trials)) });
     }
   };
 
@@ -376,7 +386,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     // Also update the trial classes with judge assignments
     if (currentTrial && currentTrialState.selectedClasses.length > 0) {
       const templateId = currentTrialState.selectedTemplate?.id || '';
-      const mergedAssignments = { ...judgeAssignments, ...assignments };
+      const mergedAssignments = { ...trialJudgeAssignments, ...assignments };
       const classItems =
         existingClassesForTrial.length > 0
           ? mergeSelectedClassesWithExisting(
@@ -390,7 +400,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               buildWizardClassItem(cls, templateId, mergedAssignments[cls.className])
             );
 
-      updateTrial(currentTrial.id, { classes: withKnownFees(classItems, feeMapOf(trials)) });
+      updateTrial(currentTrial.id, { classes: withShowFees(classItems, feeMapOf(trials)) });
     }
   };
 
@@ -488,7 +498,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                               ? { showId: addJudgeToShowId }
                               : { onAddJudge: () => setCurrentStep(0) }
                           }
-                          judgeAssignments={judgeAssignments}
+                          judgeAssignments={trialJudgeAssignments}
                           onJudgeAssignmentChange={handleJudgeAssignmentChange}
                         />
                       </CardContent>

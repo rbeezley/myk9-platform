@@ -1,15 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useWizardStore } from '@/store/wizardStore';
 import { formatFee } from '@/utils/format';
 import { ClassFeeBox } from './ClassFeeBox';
+import { useClassFeeDraftStore } from './classFeeDraftStore';
+import { wizardJuniorHandlerFee } from '@/pages/secretary/ShowCreationWizard/wizardJuniorHandlerFee';
 import {
   applyFees,
+  classFeeFieldId,
   collectFeeRows,
   countSetAllChanges,
+  differingFeesNote,
   feeMapOf,
+  juniorFeeConflict,
   parseClassFeeInput,
 } from './wizardClassFees';
 
@@ -24,16 +29,20 @@ interface UndoState {
  * show, and "Set every class to" with a count of what it will change and an Undo after.
  */
 export const ClassFeeGrid: React.FC = () => {
-  const { trials, updateTrial, preEntryFee } = useWizardStore(
+  const { trials, updateTrial, preEntryFee, juniorFee } = useWizardStore(
     useShallow(state => ({
       trials: state.trials,
       updateTrial: state.updateTrial,
       preEntryFee: state.show.preEntryFee,
+      juniorFee: wizardJuniorHandlerFee(state.show),
     }))
   );
   const rows = useMemo(() => collectFeeRows(trials), [trials]);
   const [setAllText, setSetAllText] = useState('');
   const [undo, setUndo] = useState<UndoState | null>(null);
+  const { invalid, setInvalid, clear } = useClassFeeDraftStore();
+  // Unreadable amounts belong to the boxes on screen; leaving the step forgets them.
+  useEffect(() => clear, [clear]);
 
   if (rows.length === 0) return null;
 
@@ -46,6 +55,12 @@ export const ClassFeeGrid: React.FC = () => {
     for (const { id, classes } of applyFees(trials, feeFor)) updateTrial(id, { classes });
   };
 
+  const writeAll = (feeFor: (key: string) => number | undefined) => {
+    // A bulk write replaces every box, so nothing typed in one is pending any more.
+    clear();
+    write(feeFor);
+  };
+
   const setOne = (key: string, fee: number | undefined) => {
     setUndo(null);
     const current = feeMapOf(trials);
@@ -55,13 +70,13 @@ export const ClassFeeGrid: React.FC = () => {
   const applySetAll = () => {
     if (setAll.kind === 'error' || setAllChanges === 0) return;
     setUndo({ before: feeMapOf(trials), changed: setAllChanges });
-    write(() => setAllFee);
+    writeAll(() => setAllFee);
     setSetAllText('');
   };
 
   const undoSetAll = () => {
     if (!undo) return;
-    write(key => undo.before.get(key));
+    writeAll(key => undo.before.get(key));
     setUndo(null);
   };
 
@@ -129,11 +144,14 @@ export const ClassFeeGrid: React.FC = () => {
           {rows.map((row, index) => (
             <ClassFeeBox
               key={row.key}
-              id={`class-fee-${index}`}
+              id={classFeeFieldId(index)}
               label={row.className}
               value={row.fee}
               placeholder={`Show fee (${showFee})`}
               onCommit={fee => setOne(row.key, fee)}
+              onInvalid={message => setInvalid(row.key, message)}
+              error={invalid[row.key] ?? juniorFeeConflict(row.fee, juniorFee)}
+              note={differingFeesNote(row)}
             />
           ))}
         </div>

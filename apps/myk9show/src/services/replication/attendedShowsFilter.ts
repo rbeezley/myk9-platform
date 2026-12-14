@@ -1,0 +1,148 @@
+/**
+ * Which shows an exhibitor's device keeps armbands and judge assignments for (MYK9-3018).
+ *
+ * An exhibitor can read the armbands and judge assignments of every published show, so the
+ * background pass pulled them all. A device that holds no staff role now keeps only the shows the
+ * person ATTENDS: shows they entered, plus any show they opened while online (remembered per
+ * account, so it stays available offline). Other shows load when they are opened
+ * (`loadAttendedShowData`).
+ *
+ * Staff (secretary, judge, club admin, chairman, steward, site admin) are never filtered, and
+ * neither is a device whose roles are not known yet: unresolved is its own state and fails open
+ * to the old behaviour. Like the past-show filter, the exclusion has to match in three places or
+ * the engine reads the gap as a partial replica and forces a full sync every pass: the server
+ * fetch, the server row count, and the device's own scope (`filterLocalRows`). All three read ONE
+ * `AttendedShowsFilter`, resolved once per sync pass.
+ *
+ * Past 150 shows the list no longer fits a request URL, so there is no filter (fail open).
+ */
+import { UserRole } from '@/types/auth-types';
+import { features } from '@/config/features';
+import { replicatedEntriesTable } from './ReplicatedEntriesTable';
+
+export const MAX_ATTENDED_SHOW_IDS = 150;
+/** Matches no row: lets a filtered query ask for "no shows" without an empty IN list. */
+export const NO_SHOW_ID = '00000000-0000-0000-0000-000000000000';
+
+const STAFF_ROLES: readonly UserRole[] = [
+  UserRole.SITE_ADMIN,
+  UserRole.SECRETARY,
+  UserRole.JUDGE,
+  UserRole.CLUB_ADMIN,
+  UserRole.CHAIRMAN,
+  UserRole.STEWARD,
+];
+const OPENED_KEY = 'myk9:attendedShowsOpened:';
+const COMMITTED_KEY = 'myk9:attendedShowsCommitted:';
+
+export interface AttendedShowsFilter {
+  showIds: ReadonlySet<string>;
+}
+
+interface Account {
+  authUserId: string;
+  roles: readonly UserRole[];
+}
+
+let account: Account | null = null;
+
+/** Set by the app once the signed-in account and its roles are known; null on sign-out. */
+export function setSyncAccount(next: Account | null): void {
+  account = next;
+}
+
+/** True only for a signed-in account whose roles are known and include no staff role. */
+export function isExhibitorOnlyAccount(): boolean {
+  if (!features.replicationAttendedShowsOnly || !account) return false;
+  if (account.roles.length === 0) return false;
+  return !account.roles.some(role => STAFF_ROLES.includes(role));
+}
+
+function readIds(key: string): Set<string> | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    if (raw === null || raw === undefined) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return null;
+  }
+}
+
+function writeIds(key: string, ids: ReadonlySet<string> | null): void {
+  try {
+    if (ids === null) globalThis.localStorage?.removeItem(key);
+    else globalThis.localStorage?.setItem(key, JSON.stringify([...ids]));
+  } catch {
+    // Storage blocked: opened shows are not remembered, so they reload on the next open.
+  }
+}
+
+/** Shows this account opened online and loaded (kept across sessions). */
+export function getOpenedShowIds(): ReadonlySet<string> {
+  return account ? (readIds(OPENED_KEY + account.authUserId) ?? new Set()) : new Set();
+}
+
+export function rememberOpenedShow(showId: string): void {
+  if (!account) return;
+  const opened = new Set(getOpenedShowIds());
+  opened.add(showId);
+  writeIds(OPENED_KEY + account.authUserId, opened);
+}
+
+export function resetAttendedShowsForTests(): void {
+  account = null;
+}
+
+/**
+ * The shows this exhibitor attends, or null when nothing is left out (a scoped pass, a staff or
+ * unresolved account, the flag off, or more shows than a request URL carries).
+ */
+export async function getAttendedShowsFilter(
+  scopeValue: string | undefined
+): Promise<AttendedShowsFilter | null> {
+  if (scopeValue || !isExhibitorOnlyAccount()) return null;
+  const ids = new Set<string>(getOpenedShowIds());
+  for (const entry of await replicatedEntriesTable.getAllOrThrow()) {
+    if (entry.showId) ids.add(entry.showId);
+  }
+  if (ids.size > MAX_ATTENDED_SHOW_IDS) return null;
+  return { showIds: ids };
+}
+
+/** The `show_id` values a filtered query asks for (never empty). */
+export function attendedIdList(filter: AttendedShowsFilter): string[] {
+  return filter.showIds.size > 0 ? [...filter.showIds] : [NO_SHOW_ID];
+}
+
+/** Keep a local row of this table's scope: the scoped show, and (when filtered) attended shows. */
+export function keepsShow(
+  showId: string | null | undefined,
+  scopeValue: string | undefined,
+  filter: AttendedShowsFilter | null
+): boolean {
+  if (scopeValue) return showId === scopeValue;
+  if (!filter) return true;
+  return Boolean(showId && filter.showIds.has(showId));
+}
+
+/**
+ * True when this table's last successful unscoped pass held fewer shows than the current one (a
+ * show was entered or opened) or was filtered and this pass is not. Those rows carry old
+ * timestamps, so the incremental watermark would never fetch them: the caller runs ONE full
+ * sync, then commits.
+ */
+export function attendedScopeGrew(table: string, current: AttendedShowsFilter | null): boolean {
+  if (!account) return false;
+  const committed = readIds(COMMITTED_KEY + account.authUserId + ':' + table);
+  if (committed === null) return false; // never filtered: everything is already held
+  if (!current) return true;
+  for (const id of current.showIds) if (!committed.has(id)) return true;
+  return false;
+}
+
+/** Remember what a successful unscoped pass kept (null: everything). */
+export function commitAttendedScope(table: string, current: AttendedShowsFilter | null): void {
+  if (!account) return;
+  writeIds(COMMITTED_KEY + account.authUserId + ':' + table, current ? current.showIds : null);
+}

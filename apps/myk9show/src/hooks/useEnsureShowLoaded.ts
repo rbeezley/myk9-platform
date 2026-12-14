@@ -28,7 +28,12 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
   const [state, setState] = useState<{ showId: string; value: PastShowLoadState } | null>(null);
 
   useEffect(() => {
-    if (!showId || !isAccount || !features.replicationSkipPastShows) return undefined;
+    if (
+      !showId ||
+      !isAccount ||
+      !(features.replicationSkipPastShows || features.replicationAttendedShowsOnly)
+    )
+      return undefined;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pendingRetries = 0;
@@ -67,6 +72,8 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
               showQueryKeys.detail(showId),
               ['trials'],
               ['classes'],
+              ['judges', 'assignments'],
+              ['armbands'],
             ];
             for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
           }
@@ -85,6 +92,11 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
   }, [showId, isAccount, queryClient]);
 
   // Nothing loads for a guest or a missing id, so there is nothing to wait for.
-  if (!showId || !isAccount || !features.replicationSkipPastShows) return 'ready';
+  if (
+    !showId ||
+    !isAccount ||
+    !(features.replicationSkipPastShows || features.replicationAttendedShowsOnly)
+  )
+    return 'ready';
   return state && state.showId === showId ? state.value : 'loading';
 }

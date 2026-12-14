@@ -116,6 +116,11 @@ export const features = {
   // as before. (MYK9-2933: on; the loader and its offline notice shipped in MYK9-2913.)
   replicationSkipPastShows: true,
 
+  // An exhibitor-only device keeps armbands and judge assignments for the shows the person
+  // entered or opened, not every published show (MYK9-3018). Staff accounts and devices whose
+  // roles are not known yet are never filtered. Off: every visible show downloads, as before.
+  replicationAttendedShowsOnly: true,
+
   // Entries delta probe (MYK9-1369). Before an incremental entries pull, one
   // `entry_results_changed_since(show_id, since)` RPC asks whether anything the
   // results view reads moved; FALSE skips the view read (the view computes every

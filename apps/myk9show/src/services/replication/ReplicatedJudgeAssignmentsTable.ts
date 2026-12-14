@@ -26,6 +26,13 @@ import {
   invalidateClassEnrichmentForShows,
 } from './classEnrichmentCache';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
+import {
+  attendedIdList,
+  attendedScopeGrew,
+  commitAttendedScope,
+  getAttendedShowsFilter,
+  keepsShow,
+} from './attendedShowsFilter';
 
 import {
   EMPTY_ENRICHMENT,
@@ -137,11 +144,24 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
 
   /**
    * Sync judge assignments from Supabase.
-   * No sync scope filter — syncs all rows (table is small).
+   * An unscoped pass reads every row the account may see, except that an exhibitor-only device
+   * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`); a scope is one show.
    * No deleted_at filter — judge_assignments uses hard deletes (ON DELETE CASCADE).
    */
-  async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+  async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
+    const scopeValue = syncScopeId || undefined;
+    const attended = await getAttendedShowsFilter(scopeValue);
+    // A show that joined the attended set has old timestamps: one full sync backfills it.
+    const backfill = !scopeValue && attendedScopeGrew(this.getTableName(), attended);
+    const scopeQuery = <
+      Q extends { eq: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q },
+    >(
+      query: Q
+    ): Q => {
+      if (scopeValue) return query.eq('show_id', scopeValue);
+      return attended ? query.in('show_id', attendedIdList(attended)) : query;
+    };
 
     const adapter: SyncReplicatedTableAdapter<JudgeAssignmentJoinedRow, ReplicatedJudgeAssignment> =
       {
@@ -149,9 +169,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
         remotePageSize: JUDGE_ASSIGNMENTS_PAGE_SIZE,
         getRemoteRowCount: async ({ signal }) => {
           try {
-            let countQuery = supabase
-              .from('judge_assignments')
-              .select('id', { count: 'exact', head: true });
+            let countQuery = scopeQuery(
+              supabase.from('judge_assignments').select('id', { count: 'exact', head: true })
+            );
             if (signal) countQuery = countQuery.abortSignal(signal);
             const { count, error } = await countQuery;
 
@@ -188,7 +208,9 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           let cursorId: string | null = null;
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
-            let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
+            let query = scopeQuery(
+              supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT)
+            );
             query =
               cursorUpdatedAt && cursorId
                 ? query.or(
@@ -231,17 +253,22 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
         // The engine skips the cleanup unless the fetch returned the whole
         // server count (the fetch is not paged; PostgREST caps it at max_rows).
         cleanupStaleRowsOnFullSync: true,
+        filterLocalRows: rows => rows.filter(row => keepsShow(row.showId, scopeValue, attended)),
+        ...(scopeValue ? { localScopeIndex: 'show' as const } : {}),
       };
 
     const result = await syncReplicatedTable(
       this,
       adapter,
-      {},
+      scopeValue ? { value: scopeValue } : {},
       {
+        forceFullSync: options?.forceFullSync === true || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
       }
     );
+
+    if (result.success && !scopeValue) commitAttendedScope(this.getTableName(), attended);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

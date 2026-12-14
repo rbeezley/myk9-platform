@@ -247,7 +247,9 @@ describe('multi-show seed agrees with the fixture', () => {
     expect(multiShowBlock).not.toMatch(/CURRENT_DATE\s*\+\s*4[5-7]/);
     expect(multiShowBlock).toContain("'AKC', 'America/Chicago', 1");
     // Registration stays open through show day: the checkout fixtures need it.
-    expect(multiShowBlock).not.toMatch(/\)\s*-\s*1\)::timestamp AT TIME ZONE 'UTC'\),\s*\n\s*format\('%s00 Fairgrounds/);
+    expect(multiShowBlock).not.toMatch(
+      /\)\s*-\s*1\)::timestamp AT TIME ZONE 'UTC'\),\s*\n\s*format\('%s00 Fairgrounds/
+    );
   });
 
   it('leaves the original show untouched by the multi-show block', () => {

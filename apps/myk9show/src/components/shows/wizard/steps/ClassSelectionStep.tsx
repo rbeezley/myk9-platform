@@ -23,7 +23,6 @@ import {
 import { useQualifiedWizardJudges } from './useQualifiedWizardJudges';
 import { TemplatePickerCard } from './TemplatePickerCard';
 import { ClassFeeGrid } from './ClassFeeGrid';
-import { CopyFromTrialControl } from './CopyFromTrialControl';
 import { feeMapOf, withShowFees } from './wizardClassFees';
 
 interface ExistingClassInfo {
@@ -51,8 +50,7 @@ interface ClassSelectionStepProps {
    */
   addJudgeToShowId?: string;
   /**
-   * MYK9-3044: the fee grid and "Copy from another trial", offered only while creating a new
-   * show. Add trials / Add classes on an existing show keep fees in Edit class: their draft
+   * MYK9-3044: the fee grid, offered only while creating a new show. Add trials / Add classes on an existing show keep fees in Edit class: their draft
    * does not carry the show's stored fees, so it could not check a fee against them.
    */
   feeSetup?: boolean;
@@ -328,18 +326,17 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   // Handle class selection
-  const handleClassSelectionChange = (
-    selectedClasses: ClassDefinition[],
-    // "Copy from another trial" passes the source trial's template with its picks.
-    selectedTemplate: ClassTemplate | null = currentTrialState.selectedTemplate
-  ) => {
+  const handleClassSelectionChange = (selectedClasses: ClassDefinition[]) => {
     // Persist both selected classes AND the current template (which may have been auto-selected
     // in derived state only) to prevent template loss on re-render
-    updateTrialState(currentTrialId, { selectedClasses, selectedTemplate });
+    updateTrialState(currentTrialId, {
+      selectedClasses,
+      selectedTemplate: currentTrialState.selectedTemplate,
+    });
 
     // Update the trial with the selected classes
     if (currentTrial) {
-      const templateId = selectedTemplate?.id || '';
+      const templateId = currentTrialState.selectedTemplate?.id || '';
       const classItems =
         existingClassesForTrial.length > 0
           ? mergeSelectedClassesWithExisting(
@@ -454,21 +451,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                       templates={activeTemplates}
                       selectedTemplate={currentTrialState.selectedTemplate}
                       onTemplateSelected={handleTemplateSelected}
-                    />
-                  )}
-
-                  {feeSetup && trials.length > 1 && (
-                    <CopyFromTrialControl
-                      targetTrialId={trial.id}
-                      trialNames={effectiveTrialNames}
-                      // The copy is the source trial's picks, made through the same path as
-                      // picking them by hand, so later edits rebuild exactly what was copied.
-                      onCopy={sourceTrialId =>
-                        handleClassSelectionChange(
-                          trialStates[sourceTrialId]?.selectedClasses ?? [],
-                          trialStates[sourceTrialId]?.selectedTemplate ?? null
-                        )
-                      }
                     />
                   )}
 

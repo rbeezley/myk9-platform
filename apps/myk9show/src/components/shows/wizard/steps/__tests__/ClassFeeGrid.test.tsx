@@ -69,14 +69,29 @@ describe('ClassFeeGrid', () => {
     expect(feesOf(0)).toEqual([15, undefined]);
   });
 
-  it('cannot type a comma, minus sign or letters', () => {
+  it('cannot type a minus sign or letters', () => {
     render(<ClassFeeGrid />);
     const interior = screen.getByLabelText('Interior');
     fireEvent.focus(interior);
-    for (const typed of ['20,5', '-5', 'abc']) {
+    for (const typed of ['-5', 'abc', '2 0']) {
       fireEvent.change(interior, { target: { value: typed } });
       expect(interior).toHaveValue('');
     }
+  });
+
+  it('refuses a decimal comma typed key by key instead of reading 20,5 as $205', async () => {
+    const view = render(<ClassFeeGrid />);
+    const interior = screen.getByLabelText('Interior');
+    await view.user.click(interior);
+    await view.user.keyboard('20,5');
+    expect(interior).toHaveValue('20,5');
+    await view.user.tab();
+    expect(
+      screen.getByText('Use a period for cents, like 20.50. Kept the show fee.')
+    ).toBeInTheDocument();
+    expect(interior).toHaveValue('');
+    expect(feesOf(0)).toEqual([15, undefined]);
+    expect(feesOf(1)).toEqual([undefined]);
   });
 
   it('shows a class fee below the junior handler fee beside the box', () => {

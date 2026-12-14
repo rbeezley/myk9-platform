@@ -18,7 +18,9 @@ interface ClassFeeBoxProps {
   note?: string | null;
 }
 
-const FEE_TEXT = /^\d*\.?\d{0,2}$/;
+// Digits, periods and commas can be typed; parseClassFeeInput refuses a comma and a second
+// period on leaving the box. Dropping a comma keystroke instead would turn "20,5" into $205.
+const FEE_TEXT = /^[\d.,]{0,9}$/;
 
 const keptNote = (value: number | undefined) =>
   value === undefined ? 'Kept the show fee.' : `Kept $${value.toFixed(2)}.`;
@@ -26,9 +28,9 @@ const keptNote = (value: number | undefined) =>
 const display = (value: number | undefined) => (value === undefined ? '' : value.toFixed(2));
 
 /**
- * One fee box of the setup fee grid (MYK9-3044). Only digits and one period can be typed. A row
- * box commits when it is left: a valid amount or a blank is written; anything else ($0, too
- * large) is refused with the reason beside the box, and the box shows the fee it kept, so the
+ * One fee box of the setup fee grid (MYK9-3044). Only digits, periods and commas can be typed.
+ * A row box commits when it is left: a valid amount or a blank is written; anything else ($0,
+ * too large, a decimal comma) is refused with the reason beside the box, and the box shows the fee it kept, so the
  * draft only ever holds a fee the server will price and the box never holds text it does not.
  */
 export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
@@ -100,7 +102,7 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
           onBlur={commit}
           onChange={event => {
             const next = event.target.value;
-            // Only digits and one period with at most two decimals can be typed at all.
+            // No letters, signs or spaces can be typed at all.
             if (!FEE_TEXT.test(next)) return;
             if (controlled) onTextChange(next);
             else {

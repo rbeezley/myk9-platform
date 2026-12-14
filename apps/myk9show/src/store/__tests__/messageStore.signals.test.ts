@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMessageStore } from '../messageStore';
 import type { DbMessage, DbThread } from '../messageStore.types';
 import type { LiveSignalStatus } from '@/features/show-live-sync/liveSignalChannel';
@@ -30,8 +30,6 @@ vi.mock('@/features/show-live-sync/liveSignalChannel', async importOriginal => (
 const db = vi.hoisted(() => ({
   threads: [] as DbThread[],
   messages: [] as DbMessage[],
-  single: vi.fn(),
-  newer: vi.fn(),
   threadReads: 0,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -39,16 +37,14 @@ vi.mock('@/services/database/supabaseClient', () => ({
     from: (table: string) => ({
       select: () => ({
         eq: (column: string) => {
-          if (table === 'show_messages' && column === 'id') return { maybeSingle: db.single };
           if (table === 'show_messages' && column === 'thread_id') {
             db.threadReads += 1;
             return { order: async () => ({ data: db.messages, error: null }) };
           }
           return { order: async () => ({ data: db.threads, error: null }) };
         },
-        in: (column: string) => {
+        in: () => {
           if (table === 'people') return Promise.resolve({ data: [], error: null });
-          if (column === 'show_id') return { gte: () => ({ order: db.newer }) };
           return { order: async () => ({ data: db.messages, error: null }) };
         },
       }),
@@ -56,9 +52,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
   },
 }));
 vi.mock('@/services/LoggingService', () => ({ logger: { error: vi.fn(), debug: vi.fn() } }));
-vi.mock('@/store/toastStore', () => ({
-  useToastStore: { getState: () => ({ addToast: vi.fn() }) },
-}));
+const toasts = vi.hoisted(() => ({ addToast: vi.fn() }));
+vi.mock('@/store/toastStore', () => ({ useToastStore: { getState: () => toasts } }));
 
 const stamp = '2026-12-14T10:00:00.000Z';
 const thread: DbThread = {
@@ -90,19 +85,30 @@ const signal = (id: string, op: 'INSERT' | 'UPDATE' = 'INSERT', extra = {}) => (
 
 describe('message live signals', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     useMessageStore.getState().reset();
     useMessageStore.getState().setCurrentUserId('me');
     live.subs.length = 0;
     db.threads = [thread];
     db.messages = [];
-    db.single.mockReset();
     db.threadReads = 0;
-    db.newer.mockReset().mockResolvedValue({ data: [], error: null });
+    toasts.addToast.mockReset();
   });
+
+  afterEach(() => {
+    useMessageStore.getState().reset();
+    vi.useRealTimers();
+  });
+
+  const joined = async (showIds = ['show-1']) => {
+    await useMessageStore.getState().subscribe(showIds);
+    return live.subs[0]!;
+  };
+  const settle = () => vi.advanceTimersByTimeAsync(400);
 
   it('listens on the own topic and one staff topic per staff show, following the set', async () => {
     useMessageStore.getState().setStaffShowIds(['show-1', 'show-2']);
-    await useMessageStore.getState().subscribe(['show-1']);
+    await joined();
 
     expect(live.subs.map(s => s.topic).sort()).toEqual([
       'show:show-1:message-staff',
@@ -120,94 +126,124 @@ describe('message live signals', () => {
     expect(kept?.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('adds a live insert from one single-row read', async () => {
-    await useMessageStore.getState().subscribe(['show-1']);
-    db.single.mockResolvedValue({ data: message('m1'), error: null });
+  it('joins before it reads, so a message sent while threads load is signalled', async () => {
+    const order: string[] = [];
+    const first = useMessageStore.getState().subscribe(['show-1']);
+    order.push(live.subs.length > 0 ? 'joined' : 'not joined');
+    await first;
 
-    live.subs[0]!.listener(signal('m1'));
-    await vi.waitFor(() =>
-      expect(useMessageStore.getState().messagesByThread['thread-1']).toHaveLength(1)
-    );
-    expect(db.single).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['joined']);
   });
 
-  it('loads the show threads for a message in a thread it has not seen', async () => {
+  it('adds a live insert from one thread read and toasts it once', async () => {
+    const sub = await joined();
+    db.messages = [message('m1')];
+    db.threadReads = 0;
+
+    sub.listener(signal('m1'));
+    await settle();
+
+    expect(db.threadReads).toBe(1);
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual(['m1']);
+    expect(toasts.addToast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'msg-m1' })
+    );
+  });
+
+  it('reads a thread once for a burst of signals and orders messages by time', async () => {
+    const sub = await joined();
+    db.messages = [
+      message('m2', { created_at: '2026-12-14T10:02:00.000Z' }),
+      message('m1', { created_at: '2026-12-14T10:01:00.000Z' }),
+    ];
+    db.threadReads = 0;
+
+    for (const id of ['m2', 'm1', 'm2']) sub.listener(signal(id));
+    await settle();
+
+    expect(db.threadReads).toBe(1);
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual([
+      'm1',
+      'm2',
+    ]);
+    expect(useMessageStore.getState().threads[0]?.last_message_at).toBe('2026-12-14T10:02:00.000Z');
+  });
+
+  it('does not toast for messages it already held, its own, or read ones', async () => {
+    db.messages = [message('known')];
+    const sub = await joined();
+    db.messages = [
+      message('known'),
+      message('mine', { sender_id: 'me' }),
+      message('seen', { read_at: stamp }),
+    ];
+
+    sub.listener(signal('known', 'UPDATE'));
+    await settle();
+
+    expect(toasts.addToast).not.toHaveBeenCalled();
+    expect(useMessageStore.getState().messagesByThread['thread-1']).toHaveLength(3);
+  });
+
+  it('applies a read receipt from the re-read', async () => {
+    db.messages = [message('m1')];
+    const sub = await joined();
+    expect(useMessageStore.getState().unreadCount).toBe(1);
+    db.messages = [message('m1', { read_at: stamp })];
+
+    sub.listener(signal('m1', 'UPDATE'));
+    await settle();
+
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.[0]?.read_at).toBe(stamp);
+    expect(useMessageStore.getState().unreadCount).toBe(0);
+  });
+
+  it('loads the show threads, and toasts, for a message in a thread it has not seen', async () => {
     db.threads = [];
-    await useMessageStore.getState().subscribe(['show-1']);
+    const sub = await joined();
     db.threads = [thread];
     db.messages = [message('m1')];
 
-    live.subs[0]!.listener(signal('m1'));
-    await vi.waitFor(() => expect(useMessageStore.getState().threads).toHaveLength(1));
-    expect(db.single).not.toHaveBeenCalled();
+    sub.listener(signal('m1'));
+    await settle();
+
+    expect(useMessageStore.getState().threads).toHaveLength(1);
+    expect(toasts.addToast).toHaveBeenCalledTimes(1);
   });
 
   it('ignores signals for shows it is not subscribed to and malformed ones', async () => {
-    await useMessageStore.getState().subscribe(['show-1']);
+    const sub = await joined();
+    db.threadReads = 0;
 
-    live.subs[0]!.listener(signal('m1', 'INSERT', { show_id: 'other-show' }));
-    live.subs[0]!.listener({ id: 'm1' });
-    await Promise.resolve();
+    sub.listener(signal('m1', 'INSERT', { show_id: 'other-show' }));
+    sub.listener({ id: 'm1' });
+    await settle();
 
-    expect(db.single).not.toHaveBeenCalled();
+    expect(db.threadReads).toBe(0);
   });
 
-  it('re-reads a thread once for a burst of read receipts', async () => {
-    vi.useFakeTimers();
-    try {
-      await useMessageStore.getState().subscribe(['show-1']);
-      for (let i = 0; i < 5; i += 1) live.subs[0]!.listener(signal(`m${i}`, 'UPDATE'));
-      await vi.advanceTimersByTimeAsync(400);
-
-      expect(db.threadReads).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('keeps an in-flight optimistic send when a read-receipt re-read lands', async () => {
-    vi.useFakeTimers();
-    try {
-      db.messages = [message('m1')];
-      await useMessageStore.getState().subscribe(['show-1']);
-      const temp = message('temp-1', { sender_id: 'me', created_at: '2026-12-14T10:05:00.000Z' });
-      useMessageStore.setState(state => ({
-        messagesByThread: {
-          ...state.messagesByThread,
-          'thread-1': [...(state.messagesByThread['thread-1'] ?? []), temp],
-        },
-      }));
-
-      live.subs[0]!.listener(signal('m1', 'UPDATE'));
-      await vi.advanceTimersByTimeAsync(400);
-
-      const ids = useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id);
-      expect(ids).toEqual(['m1', 'temp-1']);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('reads its own message from another device but not while sending here', async () => {
-    await useMessageStore.getState().subscribe(['show-1']);
-    db.single.mockResolvedValue({ data: message('own-1', { sender_id: 'me' }), error: null });
-
-    live.subs[0]!.listener(signal('own-1', 'INSERT', { sender_id: 'me' }));
-    await vi.waitFor(() => expect(db.single).toHaveBeenCalledTimes(1));
-
+  it('keeps an in-flight optimistic send when a re-read lands', async () => {
+    db.messages = [message('m1')];
+    const sub = await joined();
+    const temp = message('temp-1', { sender_id: 'me', created_at: '2026-12-14T10:05:00.000Z' });
     useMessageStore.setState(state => ({
       messagesByThread: {
         ...state.messagesByThread,
-        'thread-1': [message('temp-2', { sender_id: 'me' })],
+        'thread-1': [...(state.messagesByThread['thread-1'] ?? []), temp],
       },
     }));
-    live.subs[0]!.listener(signal('own-2', 'INSERT', { sender_id: 'me' }));
-    await Promise.resolve();
-    expect(db.single).toHaveBeenCalledTimes(1);
+
+    sub.listener(signal('m1', 'UPDATE'));
+    await settle();
+
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual([
+      'm1',
+      'temp-1',
+    ]);
   });
 
   it('keeps a live message that landed while a threads read was in flight', async () => {
-    await useMessageStore.getState().subscribe(['show-1']);
+    await joined();
     useMessageStore.setState(state => ({
       messagesByThread: { ...state.messagesByThread, 'thread-1': [message('live-1')] },
     }));
@@ -215,21 +251,47 @@ describe('message live signals', () => {
 
     await useMessageStore.getState().fetchThreads('show-1');
 
-    const ids = useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id);
-    expect(ids).toEqual(['m1', 'live-1']);
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual([
+      'm1',
+      'live-1',
+    ]);
   });
 
-  it('catches up on rows newer than it holds after a join', async () => {
-    db.messages = [message('m1')];
-    await useMessageStore.getState().subscribe(['show-1']);
-    db.newer.mockResolvedValue({
-      data: [message('m2', { created_at: '2026-12-14T11:00:00.000Z' })],
-      error: null,
-    });
+  it('re-hydrates the subscribed shows after a topic drops and rejoins, not on the first join', async () => {
+    const sub = await joined();
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    db.threadReads = 0;
+    db.messages = [message('missed')];
 
-    live.subs[0]!.onStatus?.('SUBSCRIBED');
-    await vi.waitFor(() =>
-      expect(useMessageStore.getState().messagesByThread['thread-1']).toHaveLength(2)
-    );
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id)).toEqual([
+      'missed',
+    ]);
+    expect(toasts.addToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('records a failed channel so the retry path runs, and a resubscribe recovers', async () => {
+    const sub = await joined();
+
+    sub.onStatus?.('CHANNEL_ERROR');
+    expect(useMessageStore.getState().error).toBe('Live message updates are unavailable');
+
+    live.subs.length = 0;
+    await useMessageStore.getState().subscribe(['show-1']);
+    expect(live.subs.length).toBeGreaterThan(0);
+    expect(useMessageStore.getState().error).toBeNull();
+  });
+
+  it('ignores a status from a subscription that was replaced', async () => {
+    const sub = await joined();
+    useMessageStore.getState().unsubscribe();
+
+    sub.onStatus?.('CHANNEL_ERROR');
+
+    expect(useMessageStore.getState().error).toBeNull();
   });
 });

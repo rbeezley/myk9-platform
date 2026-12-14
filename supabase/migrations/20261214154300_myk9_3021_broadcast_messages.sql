@@ -51,18 +51,25 @@ SET search_path = ''
 AS $$
 DECLARE
   v_participant_id uuid;
+  v_show_id uuid;
   v_payload jsonb;
 BEGIN
   -- NEW only: this trigger fires on INSERT and UPDATE, never DELETE.
-  SELECT t.participant_id
-  INTO v_participant_id
+  -- The thread is the authority for who may read a message (messages_select checks the thread),
+  -- so route by the thread's show, not the message row's own show_id column.
+  SELECT t.participant_id, t.show_id
+  INTO v_participant_id, v_show_id
   FROM public.show_message_threads t
   WHERE t.id = NEW.thread_id;
+
+  IF v_show_id IS NULL THEN
+    RETURN NULL;
+  END IF;
 
   v_payload := jsonb_build_object(
     'id', NEW.id,
     'thread_id', NEW.thread_id,
-    'show_id', NEW.show_id,
+    'show_id', v_show_id,
     'sender_id', NEW.sender_id,
     'op', TG_OP
   );
@@ -71,7 +78,7 @@ BEGIN
     PERFORM realtime.send(
       v_payload,
       'message_change',
-      format('show:%s:message-staff', NEW.show_id),
+      format('show:%s:message-staff', v_show_id),
       true
     );
     IF v_participant_id IS NOT NULL THEN

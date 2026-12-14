@@ -2,7 +2,7 @@
  * Entry-rush run configuration and per-runner summary (MYK9-3024, PR 2 of 3).
  *
  * The spec (entry-rush.spec.ts) reads one runner's share from the environment, drives it, and
- * writes the results and ledger as a JSON artifact. PR 3's workflow aggregates the artifacts,
+ * writes the results and ledger as a JSON artifact. PR 3b aggregates the artifacts,
  * runs reconciliation (scripts/entry-rush-fixture.ts reconcile) and evaluates the step.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';

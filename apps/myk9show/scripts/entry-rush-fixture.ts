@@ -311,6 +311,9 @@ async function reconcile(ledgerPaths: readonly string[]): Promise<void> {
     parseRushLedger(await runPsql(connection, ['-At', '-c', RUSH_LEDGER_SQL]))
   );
   const violations = [...invariants, ...lost];
+  // The aggregate reads the violations as data (entry-rush-aggregate.ts); the exit status is unchanged.
+  const out = process.env.RUSH_RECONCILE_OUT;
+  if (out) writeFileSync(out, JSON.stringify(violations, null, 2));
   if (violations.length > 0) {
     throw new Error(`Entry-rush reconciliation failed:\n${violations.join('\n')}`);
   }

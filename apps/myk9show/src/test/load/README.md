@@ -454,7 +454,7 @@ Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write a report: its viola
 fingerprint of the ledgers it checked (the exit status is unchanged). The aggregate refuses a report
 whose fingerprint is not these shards' ledgers, shards that do not share one start time and ramp,
 and results that span more than one compute tier. `pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json>
-<compute-tier> [platform.txt]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
+<compute-tier> [platform.json]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
 anything but one complete run of one step (every shard exactly once, the planned exhibitors adding
 up to the step), judges it with `evaluateRushStep`, writes `entry-rush-result.json` and
 `entry-rush-evidence.md`, and exits 1 on a failed step. `highestPassingRushStep` reports the highest

@@ -223,8 +223,13 @@ export function rushPlatformLines(
   unavailableReason = 'the sampler artifact was missing or did not match this run'
 ): string[] {
   if (!platform) return [`Database telemetry unavailable: ${unavailableReason}.`];
-  const peak = (value: number, unit: string): string =>
-    Number.isFinite(value) ? `${value}${unit}` : 'not sampled';
+  // A single missed probe makes the sampler's own peak NaN but keeps what it did observe.
+  const peak = (value: number, observed: number | undefined, unit: string): string => {
+    if (Number.isFinite(value)) return `${value}${unit}`;
+    return observed !== undefined && Number.isFinite(observed)
+      ? `observed ${observed}${unit} (some probes missed)`
+      : 'not sampled';
+  };
   const slowest = [...platform.statementDeltas]
     .sort((left, right) => right.totalExecTimeMs - left.totalExecTimeMs)
     .slice(0, SLOWEST_STATEMENTS)
@@ -233,9 +238,9 @@ export function rushPlatformLines(
         `Statement ${delta.queryId}: ${delta.calls} calls, mean ${Math.round(delta.meanExecTimeMs * 10) / 10} ms, total ${Math.round(delta.totalExecTimeMs)} ms`
     );
   return [
-    `Peak CPU ${peak(platform.peakCpuPercent, '%')}`,
-    `Peak IO ${peak(platform.peakIoPercent, '%')}`,
-    `Peak connections ${peak(platform.peakConnections, '')}`,
+    `Peak CPU ${peak(platform.peakCpuPercent, platform.observedPeakCpuPercent, '%')}`,
+    `Peak IO ${peak(platform.peakIoPercent, platform.observedPeakIoPercent, '%')}`,
+    `Peak connections ${peak(platform.peakConnections, platform.observedPeakConnections, '')}`,
     ...(slowest.length > 0 ? slowest : ['No statement deltas were captured.']),
   ];
 }

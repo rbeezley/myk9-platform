@@ -206,7 +206,8 @@ jobs:
     name: Sample platform telemetry
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # Barrier (up to 35) + the longest sample window (16) + drain grace (2.5) + stop and upload margin.
+    timeout-minutes: 80
 
     steps:
       - uses: actions/checkout@v7
@@ -302,7 +303,8 @@ jobs:
 
       - name: Run the entry rush runner
         working-directory: apps/myk9show
-        timeout-minutes: 58
+        # The spec's own timeout is the wait for the barrier plus 30 minutes; this outlives it.
+        timeout-minutes: 75
         run: pnpm test:load:entry-rush
         env:
           CI: 'true'
@@ -425,6 +427,7 @@ jobs:
             apps/myk9show/test-results/load/entry-rush-result.json
             apps/myk9show/test-results/load/entry-rush-evidence.md
             apps/myk9show/test-results/load/reconcile.json
+            apps/myk9show/test-results/load-platform/platform.json
           if-no-files-found: warn
           retention-days: 30
 

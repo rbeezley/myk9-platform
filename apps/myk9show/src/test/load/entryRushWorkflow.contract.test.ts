@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RUSH_STEPS } from './loadEntryRush';
+import { PLATFORM_DRAIN_GRACE_MS } from './loadPlatformWindow';
 import { RUSH_RAMP_MS } from './loadEntryRushScenario';
 
 const workflow = readFileSync(
@@ -47,6 +48,21 @@ describe('entry rush workflow', () => {
     for (const step of RUSH_STEPS) {
       expect(workflow).toContain(`${step}) ramp=${RUSH_RAMP_MS[step]} ;;`);
     }
+  });
+
+  it('keeps every job alive through the longest barrier, sample window and drain', () => {
+    const minutes = (text: string): number =>
+      Number(/timeout-minutes: (\d+)/.exec(text)?.[1] ?? Number.NaN);
+    const longestRamp = Math.max(...Object.values(RUSH_RAMP_MS)) / 60_000;
+    const barrier = 35;
+    const sampling = barrier + longestRamp + 10 + PLATFORM_DRAIN_GRACE_MS / 60_000;
+    // Stop, final reads and the artifact upload need real room after the window.
+    expect(minutes(job('platform'))).toBeGreaterThanOrEqual(sampling + 10);
+    const runner = job('shard');
+    const step = /Run the entry rush runner[\s\S]*?timeout-minutes: (\d+)/.exec(runner)?.[1];
+    // The spec stops itself 30 minutes after the barrier; the step must outlive that.
+    expect(Number(step)).toBeGreaterThanOrEqual(barrier + 30 + 5);
+    expect(minutes(runner)).toBeGreaterThan(Number(step) + 5);
   });
 
   it('runs 16 runners at one barrier', () => {

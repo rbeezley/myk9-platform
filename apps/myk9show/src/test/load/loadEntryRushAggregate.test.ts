@@ -224,6 +224,14 @@ describe('entry rush capacity and telemetry reports', () => {
     expect(lines[0]).toBe('Peak CPU 91%');
     expect(lines[1]).toBe('Peak IO not sampled');
     expect(lines[3]).toContain('Statement b');
+    const partial = rushPlatformLines({
+      peakCpuPercent: 50,
+      peakIoPercent: 5,
+      peakConnections: Number.NaN,
+      observedPeakConnections: 88,
+      statementDeltas: [],
+    } as never);
+    expect(partial[2]).toBe('Peak connections observed 88 (some probes missed)');
     expect(rushPlatformLines(undefined)).toEqual([
       'Database telemetry unavailable: the sampler artifact was missing or did not match this run.',
     ]);

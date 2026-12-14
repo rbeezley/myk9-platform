@@ -46,8 +46,10 @@ import {
   compareRushLedger,
   parseRushLedger,
   parseRushReconcile,
+  rushLedgerFingerprint,
   rushReconcileViolations,
   type RushLedgerEntry,
+  type RushReconcileReport,
 } from '../src/test/load/loadEntryRushReconcile';
 import {
   RUSH_SESSION_IDS_SQL,
@@ -311,6 +313,16 @@ async function reconcile(ledgerPaths: readonly string[]): Promise<void> {
     parseRushLedger(await runPsql(connection, ['-At', '-c', RUSH_LEDGER_SQL]))
   );
   const violations = [...invariants, ...lost];
+  // The aggregate reads the violations as data (entry-rush-aggregate.ts); the exit status is unchanged.
+  const out = process.env.RUSH_RECONCILE_OUT;
+  if (out) {
+    const report: RushReconcileReport = {
+      ledgerFingerprint: rushLedgerFingerprint(ledger),
+      exhibitors: ledger.length,
+      violations,
+    };
+    writeFileSync(out, JSON.stringify(report, null, 2));
+  }
   if (violations.length > 0) {
     throw new Error(`Entry-rush reconciliation failed:\n${violations.join('\n')}`);
   }

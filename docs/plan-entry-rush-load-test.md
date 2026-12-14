@@ -12,11 +12,11 @@ N exhibitor sessions (steps 50, 100, 200, 300, 400) arrive over a 2 to 3 minute 
 
 No new app surface. It adds a second scenario to the existing load harness (same run label, sampler, evidence and cleanup gates). It does not build a request-level generator: the README forbids that, and entry plus checkout are writers, which stay on real browsers.
 
-## Split into three PRs
+## Split into PRs (PR 3 became 3a, 3b and 3c)
 
 1. **Fixture and cleanup.** A dedicated, clearly named rush club and show with entries open and four classes, two of them limited to 40 entries (a trial rejects a repeated class, so one class per element). A script that creates up to 400 test exhibitor accounts with one dog each (auth admin API, service role, test passwords from env, deterministic emails and id ranges). A cleanup script that removes the show's entries, orders, payment rows, waitlist rows and the test accounts, then verifies with count queries. Unit tests for the plan and cleanup SQL. Needs migration review only if a table is added (none expected).
 2. **Exhibitor driver and scenario.** An `entry-rush` scenario (steps, ramp, mix of entry sizes, retry share), a Playwright exhibitor session that enters and pays through Stripe test checkout (reusing `payOnStripeCheckout`), targets from the issue, and reconciliation: no duplicate or lost entries, no charge without an entry or entry without a matching charge, no class over capacity, waitlist order. Money review: Opus thread, Codex review.
-3. **Workflow and evidence.** A dispatch input or separate workflow selecting the entry-rush scenario per compute size and step, evidence rendering (per-size highest passing step, CPU, connections, slow queries), cleanup job with count verification, and a README section.
+3. **Workflow and evidence** (3a hosted guard and Stripe-managed webhooks, merged as 5250; 3b step aggregation and evidence; 3c the GitHub workflow). A dispatch input or separate workflow selecting the entry-rush scenario per compute size and step, evidence rendering (per-size highest passing step, CPU, connections, slow queries), cleanup job with count verification, and a README section.
 
 ## Open questions for the owner
 

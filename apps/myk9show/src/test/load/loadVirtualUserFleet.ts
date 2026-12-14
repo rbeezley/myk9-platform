@@ -70,6 +70,8 @@ export class VirtualUserFleet {
   private readonly succeeded = new Set<number>();
   /** Sequences whose reader reported any measured sample since start(). */
   private started = false;
+  /** Sequences whose hydration succeeded; start() clears `succeeded`. */
+  private readonly hydrated = new Set<number>();
   private readonly polled = new Set<number>();
 
   constructor(
@@ -155,8 +157,11 @@ export class VirtualUserFleet {
       const { sequence } = entry.assignment;
       // A smoke window shorter than the poll interval ends before any measured
       // request is due, so "no success" there means "never asked", not "failed"
-      // (MYK9-3033). A reader that did poll and got no success still fails.
-      const unpolled = options.forgiveUnpolled === true && !this.polled.has(sequence);
+      // (MYK9-3033). A reader whose hydration failed, or that did poll and got no success still fails.
+      const unpolled =
+        options.forgiveUnpolled === true &&
+        !this.polled.has(sequence) &&
+        this.hydrated.has(sequence);
       return { assignment: entry.assignment, ok: unpolled || this.succeeded.has(sequence) };
     });
   }
@@ -175,6 +180,7 @@ export class VirtualUserFleet {
     // from steady-state measurement, so it must not stand in for success either:
     // a token that expires after preparation would otherwise leave the reader
     // marked completed with no successful measured request behind it.
+    for (const sequence of this.succeeded) this.hydrated.add(sequence);
     this.succeeded.clear();
     this.polled.clear();
     this.started = true;

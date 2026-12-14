@@ -541,6 +541,25 @@ describe('virtual-user lifecycle accounting (MYK9-126)', () => {
     }
   });
 
+  it('still fails an unpolled smoke reader whose hydration failed', async () => {
+    const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+    const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });
+    const failing = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+    const fleet = new VirtualUserFleet(plan.virtualUser.slice(0, 1), {
+      supabaseUrl: 'https://fixture.supabase.co',
+      anonKey: 'anon',
+      accessTokenFor: () => 'token',
+      classColumnSelect: 'id,updated_at',
+      onSample: () => {},
+      fetchImpl: failing,
+    });
+    await fleet.hydrate();
+    fleet.start();
+    fleet.stop();
+    await fleet.drain();
+    expect(fleet.outcomes({ forgiveUnpolled: true })[0]?.ok).toBe(false);
+  });
+
   it('marks a reader failed when its requests fail', async () => {
     const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
     const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });

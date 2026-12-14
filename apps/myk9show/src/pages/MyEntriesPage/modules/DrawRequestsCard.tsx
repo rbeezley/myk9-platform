@@ -25,7 +25,7 @@ const STATUS_COPY: Record<string, string> = {
   waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
 };
 
-export const drawRequestsKey = (exhibitorId: string | undefined) =>
+const drawRequestsKey = (exhibitorId: string | undefined) =>
   ['entry-draw-requests', exhibitorId ?? ''] as const;
 
 async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]> {

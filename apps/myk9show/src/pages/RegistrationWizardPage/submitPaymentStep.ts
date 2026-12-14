@@ -24,7 +24,11 @@ import {
   PlainEntryError,
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
-import { submitEntryDrawRequests } from '@/features/registration/submitEntryDrawRequests';
+import {
+  DISMISS_ACTION,
+  DRAW_ENTERED_MESSAGE,
+  submitEntryDrawRequests,
+} from '@/features/registration/submitEntryDrawRequests';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -107,10 +111,7 @@ export interface SubmitPaymentStepContext {
    * room by now stops it before anything is filed, and she stays on this step.
    */
   waitlistOnly?: boolean | undefined;
-  /**
-   * MYK9-3045: the exhibitor is entering a random-draw show. Each dog and class is filed as a
-   * draw request: no cart, no payment method, nothing charged until the draw has run.
-   */
+  /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
   drawEntry?: boolean | undefined;
   /** The dogs still selected; `waitlistOnly` is decided over these alone. */
   selectedDogIds?: ReadonlySet<string> | undefined;
@@ -230,9 +231,8 @@ async function clearOwnCartAfterSubmit(
   await ctx.cart.clearCart();
 }
 
-function isExhibitorDrawEntry(ctx: SubmitPaymentStepContext): boolean {
-  return ctx.drawEntry === true && ctx.currentWorkflowMode === 'exhibitor';
-}
+const isExhibitorDrawEntry = (ctx: SubmitPaymentStepContext) =>
+  ctx.drawEntry === true && ctx.currentWorkflowMode === 'exhibitor';
 
 function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
   return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
@@ -297,14 +297,10 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         classSelections: drawSelections,
         handlerAssignments: ctx.handlerAssignments,
       });
-      // Filed, so the draft is done: retire it and send her to her entries, where the requests
-      // are listed and can be withdrawn.
+      // Filed: retire the draft and send her to her entries, where the requests can be withdrawn.
       ctx.invalidateOwnTodayEntries();
       ctx.discardDraftsWithoutFinalSave(handledClasses(drawSelections));
-      notifications.success(
-        'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in you will get a payment link.',
-        { duration: Infinity, action: { label: 'Dismiss', onClick: () => {} } }
-      );
+      notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
       ctx.navigate('/exhibitor/entries');
       return false;
     }

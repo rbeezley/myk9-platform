@@ -9,6 +9,11 @@ import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-
 import { realHandlerName } from '@/utils/registrationToCartItems';
 import { PlainEntryError } from './entrySubmitErrorCopy';
 
+export const DRAW_ENTERED_MESSAGE =
+  'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in you will get a payment link.';
+
+export const DISMISS_ACTION = { label: 'Dismiss', onClick: () => {} };
+
 /** Server refusals worded for the exhibitor, shown as they are (the rest get the fixed sentence). */
 const WORDED_CODES = new Set(['23505', '55000']);
 

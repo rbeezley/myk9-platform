@@ -172,6 +172,36 @@ describe('announcementStore', () => {
       expect(useAnnouncementStore.getState().announcements).toHaveLength(2);
     });
 
+    it('stops loading when the show is left before the first read finishes', async () => {
+      let release: (rows: ShowAnnouncement[]) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShow).mockImplementationOnce(
+        () => new Promise(resolve => (release = resolve))
+      );
+
+      const pending = useAnnouncementStore.getState().subscribe(['show-1']);
+      expect(useAnnouncementStore.getState().isLoading).toBe(true);
+      useAnnouncementStore.getState().unsubscribe();
+      release([makeAnnouncement()]);
+      await pending;
+
+      expect(useAnnouncementStore.getState().isLoading).toBe(false);
+      expect(live.subs).toEqual([]);
+    });
+
+    it('does not let a superseded failed read overwrite newer state', async () => {
+      let fail: (error: Error) => void = () => undefined;
+      vi.mocked(getAnnouncementsByShow)
+        .mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+        .mockResolvedValueOnce([makeAnnouncement({ id: 'b', show_id: 'show-2' })]);
+
+      const first = useAnnouncementStore.getState().subscribe(['show-1']);
+      await useAnnouncementStore.getState().subscribe(['show-2']);
+      fail(new Error('late failure'));
+      await first;
+
+      expect(useAnnouncementStore.getState().error).toBeNull();
+    });
+
     it('registers nothing for a subscribe that was superseded while its read was in flight', async () => {
       let releaseFirst: (rows: ShowAnnouncement[]) => void = () => undefined;
       vi.mocked(getAnnouncementsByShow)

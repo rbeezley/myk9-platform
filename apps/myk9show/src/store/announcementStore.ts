@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create, type StoreApi } from 'zustand';
 import {
   ANNOUNCEMENT_CHANGE_EVENT,
   announcementChangesTopic,
@@ -54,8 +54,77 @@ function computeUnreadCount(announcements: ShowAnnouncement[]): number {
 /** Newest in-flight re-read per show; see refreshShowAnnouncements. */
 const refreshTickets = new Map<string, number>();
 
-/** Bumped by every subscribe/unsubscribe; a superseded subscribe attempt registers nothing. */
-let subscribeGeneration = 0;
+/**
+ * Subscribe/unsubscribe with one owner per attempt, the shape the message store uses: every
+ * subscribe and unsubscribe bumps `generation`, and an attempt that is no longer current
+ * registers nothing and writes no state, so a superseded read can neither leak listeners nor
+ * leave the store loading.
+ */
+function createAnnouncementSubscriptions(
+  set: StoreApi<AnnouncementState>['setState'],
+  get: StoreApi<AnnouncementState>['getState']
+): Pick<AnnouncementState, 'subscribe' | 'unsubscribe'> {
+  let generation = 0;
+
+  const unsubscribe = () => {
+    generation += 1;
+    for (const stop of get().channels) stop();
+    set({ channels: [], currentShowIds: [], isLoading: false });
+  };
+
+  const subscribe = async (showIds: string[]): Promise<void> => {
+    // Skip if already subscribed to the same shows
+    const sorted = [...showIds].sort();
+    const currentSorted = [...get().currentShowIds].sort();
+    if (JSON.stringify(sorted) === JSON.stringify(currentSorted)) return;
+
+    unsubscribe();
+    const owner = generation;
+    const isCurrent = () => owner === generation;
+
+    if (showIds.length === 0) {
+      set({ announcements: [], unreadCount: 0 });
+      return;
+    }
+
+    set({ isLoading: true, error: null, currentShowIds: showIds });
+
+    try {
+      const results = await Promise.all(showIds.map(getAnnouncementsByShow));
+      if (!isCurrent()) return;
+      const all = results
+        .flat()
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      set({ announcements: all, unreadCount: computeUnreadCount(all), isLoading: false });
+
+      // One signal per announcement change; each re-reads that show through the normal path
+      // (MYK9-3021: this moved off the database change feed, so a signal carries no row data).
+      const channels = showIds.map(showId =>
+        subscribeToLiveSignal(
+          announcementChangesTopic(showId),
+          ANNOUNCEMENT_CHANGE_EVENT,
+          () => void get().refreshShowAnnouncements(showId),
+          // Every join, first or after a reconnect, may follow missed signals (one can land
+          // between the initial read and the join): read again once the topic is live.
+          (status: LiveSignalStatus) => {
+            if (status === 'SUBSCRIBED') void get().refreshShowAnnouncements(showId);
+          }
+        )
+      );
+      set({ channels });
+    } catch (err) {
+      if (!isCurrent()) return;
+      logger.error('Failed to subscribe to announcements:', 'announcements', { data: err });
+      set({
+        error: err instanceof Error ? err.message : 'Failed to load announcements',
+        isLoading: false,
+      });
+    }
+  };
+
+  return { subscribe, unsubscribe };
+}
 
 export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   announcements: [],
@@ -65,64 +134,7 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
   currentShowIds: [],
   channels: [],
 
-  subscribe: async (showIds: string[]) => {
-    const current = get();
-
-    // Skip if already subscribed to the same shows
-    const sorted = [...showIds].sort();
-    const currentSorted = [...current.currentShowIds].sort();
-    if (JSON.stringify(sorted) === JSON.stringify(currentSorted)) return;
-
-    // Clean up existing channels
-    current.unsubscribe();
-    const generation = subscribeGeneration;
-
-    if (showIds.length === 0) {
-      set({ currentShowIds: [], announcements: [], unreadCount: 0 });
-      return;
-    }
-
-    set({ isLoading: true, error: null, currentShowIds: showIds });
-
-    try {
-      // Fetch announcements for all shows
-      const results = await Promise.all(showIds.map(getAnnouncementsByShow));
-      // A newer subscribe or an unsubscribe ran while this read was in flight: it owns the store.
-      if (generation !== subscribeGeneration) return;
-      const all = results
-        .flat()
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-      set({ announcements: all, unreadCount: computeUnreadCount(all), isLoading: false });
-
-      // One signal per announcement change; each re-reads that show through the normal path
-      // (MYK9-3021: this moved off the database change feed, so a signal carries no row data).
-      const channels: Array<() => void> = [];
-      for (const showId of showIds) {
-        const onStatus = (status: LiveSignalStatus) => {
-          // Every join, first or after a reconnect, may follow missed signals (one can land
-          // between the initial read and the join): read again once the topic is live.
-          if (status === 'SUBSCRIBED') void get().refreshShowAnnouncements(showId);
-        };
-        channels.push(
-          subscribeToLiveSignal(
-            announcementChangesTopic(showId),
-            ANNOUNCEMENT_CHANGE_EVENT,
-            () => void get().refreshShowAnnouncements(showId),
-            onStatus
-          )
-        );
-      }
-
-      set({ channels });
-    } catch (err) {
-      logger.error('Failed to subscribe to announcements:', 'announcements', { data: err });
-      set({
-        error: err instanceof Error ? err.message : 'Failed to load announcements',
-        isLoading: false,
-      });
-    }
-  },
+  ...createAnnouncementSubscriptions(set, get),
 
   refreshShowAnnouncements: async showId => {
     if (!get().currentShowIds.includes(showId)) return;
@@ -162,13 +174,6 @@ export const useAnnouncementStore = create<AnnouncementState>()((set, get) => ({
     } catch (err) {
       logger.error('Failed to refresh announcements:', 'announcements', { data: err });
     }
-  },
-
-  unsubscribe: () => {
-    subscribeGeneration += 1;
-    const { channels } = get();
-    for (const stop of channels) stop();
-    set({ channels: [], currentShowIds: [] });
   },
 
   createAnnouncement: async (input, authorId, authorRole, authorName) => {

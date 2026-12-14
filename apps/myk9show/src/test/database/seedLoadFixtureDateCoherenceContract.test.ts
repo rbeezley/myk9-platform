@@ -5,10 +5,15 @@ import { describe, expect, it } from 'vitest';
 /**
  * Date-coherence contract for supabase/seed-load-fixture.sql (MYK9-1309), the
  * load-fixture twin of seedDemoDateCoherenceContract.test.ts. The three load
- * shows must close entries before they start, keep today inside their entry
+ * shows must close entries no later than their first day, keep today inside their entry
  * window, and hold every generated trial inside their own dates.
  *
- * The arithmetic is computed from the `CURRENT_DATE +/- N` offsets and the
+ * MYK9-3026: the load shows run ON show day (today), so the exhibitor ringside gate is open, and
+ * keep registration open through that day so the checkout fixtures still work. Entries therefore
+ * close on the start date (23:59 Chicago) rather than before it, which is what the seed's own
+ * MYK9-1281 guard allows (it refuses only a close AFTER the start).
+ *
+ * The arithmetic is computed from the day offsets from today and the
  * generate_series bounds in the file, not grepped for.
  */
 
@@ -19,7 +24,9 @@ const fixture = stripSqlComments(
   readFileSync(join(repoRoot, 'supabase/seed-load-fixture.sql'), 'utf8')
 );
 
-const OFFSET = String.raw`\(CURRENT_DATE(?:\s*([+-])\s*(\d+))?\)`;
+// Today in the trials' own zone (MYK9-3026), not CURRENT_DATE: load runs start at night, when the
+// UTC date is already tomorrow in Chicago. The optional outer parens pair with the offset suffix.
+const OFFSET = String.raw`\(?\(\(now\(\) AT TIME ZONE 'America/Chicago'\)::date\)(?:\s*([+-])\s*(\d+)\))?`;
 const offsetOf = (sign: string | undefined, n: string | undefined): number =>
   n === undefined ? 0 : (sign === '-' ? -1 : 1) * Number(n);
 
@@ -68,16 +75,19 @@ describe('seed-load-fixture date coherence (MYK9-1309)', () => {
     expect(trialDates!.length).toBeGreaterThan(0);
   });
 
-  it('closes entries before the load shows start, after they open', () => {
+  it('closes entries no later than the load shows start, after they open', () => {
     const s = showDates!;
     expect(s.open).toBeLessThan(s.close);
-    expect(s.close).toBeLessThan(s.start);
+    expect(s.close).toBeLessThanOrEqual(s.start);
     expect(s.start).toBeLessThanOrEqual(s.end);
   });
 
   it('keeps today inside the load shows entry window', () => {
     expect(showDates!.open).toBeLessThan(0);
-    expect(showDates!.close).toBeGreaterThan(0);
+    expect(showDates!.close).toBeGreaterThanOrEqual(0);
+    // Show day is today: the ringside access gate needs today inside the show's own dates.
+    expect(showDates!.start).toBeLessThanOrEqual(0);
+    expect(showDates!.end).toBeGreaterThanOrEqual(0);
   });
 
   it('dates every generated trial inside its show', () => {

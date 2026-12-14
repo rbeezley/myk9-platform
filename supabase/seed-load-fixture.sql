@@ -260,7 +260,7 @@ ON CONFLICT (club_id, organization) DO UPDATE SET number = EXCLUDED.number;
 -- Stripe Connect sandbox account for Load Club 1 (Green Country Scent Work Club) ONLY.
 --
 -- Why club 1 and not all three: the load shows' entry window is open
--- (CURRENT_DATE + 38), so this is the only show in the fixture set that an
+-- (today, Chicago, MYK9-3026), so this is the only show in the fixture set that an
 -- exhibitor can both enter AND pay for -- Heartland's window also closes at
 -- CURRENT_DATE + 38 (both before their shows start, MYK9-1281). Without this row the recurring exhibitor task walk cannot
 -- reach checkout at all, and role task 3 ("pay entry fees") goes unwalked; it
@@ -321,8 +321,8 @@ SELECT
   show_name,
   'AKC',
   show_description,
-  ((CURRENT_DATE + 45)::timestamp AT TIME ZONE 'UTC'), ((CURRENT_DATE + 47)::timestamp AT TIME ZONE 'UTC'),
-  ((CURRENT_DATE - 16)::timestamp AT TIME ZONE 'UTC'), ((CURRENT_DATE + 38)::timestamp AT TIME ZONE 'UTC'),
+  (((now() AT TIME ZONE 'America/Chicago')::date)::timestamp AT TIME ZONE 'UTC'), ((((now() AT TIME ZONE 'America/Chicago')::date) + 2)::timestamp AT TIME ZONE 'UTC'),
+  ((((now() AT TIME ZONE 'America/Chicago')::date) - 61)::timestamp AT TIME ZONE 'UTC'), (((now() AT TIME ZONE 'America/Chicago')::date)::timestamp AT TIME ZONE 'UTC'),
   format('%s00 Fairgrounds Road, Tulsa, OK 74101', s),
   'Tulsa', 'Oklahoma',
   36.15, -95.99,
@@ -338,7 +338,7 @@ SELECT
   '#0d4d4f', 1, false
 FROM (VALUES
   -- Description text names the four seeded classes (all level Advanced) and
-  -- avoids "weekend" (the entry window is CURRENT_DATE+45..+47, which lands
+  -- avoids "weekend" (the show runs today..today+2 in Chicago, which lands
   -- mid-week on most reseed days) -- MYK9-566 round 2. Worded slightly
   -- differently per show so the three cards are not identical text.
   (1, 'Green Country Scent Work Trial',
@@ -366,11 +366,11 @@ FROM generate_series(1, 3) AS load_shows(s);
 -- e.g. 'Saturday Trial') instead of repeating `name` -- several surfaces render
 -- `Trial ${trialNumber}`, and a `trial_number` of 'Trial 1' would print as
 -- "Trial Trial 1" (MYK9-566). Computed from the trial's own date so it is
--- correct regardless of which weekday the reseed lands on. Section 3's
--- Heartland trials hardcode 'Saturday Trial'/'Sunday Trial' for the SAME
--- CURRENT_DATE+45/+46 dates, so on a reseed day where +45 is not actually a
--- Saturday, the two shows disagree on one date's label -- that is a
--- pre-existing hardcoded value in section 3, out of this PR's scope.
+-- correct regardless of which weekday the reseed lands on. The load shows run
+-- on show day (today in Chicago, the trials' zone) so exhibitor ringside pages
+-- pass the show-day access gate, as they do at a real show (MYK9-3026). Entries
+-- stay open through the show's first day (close = start date, closing 23:59
+-- Chicago) so the payable/unpayable club checkout fixtures keep working.
 INSERT INTO public.trials (
   id, show_id, name, date, trial_number, status,
   planned_start_time, allow_self_checkin, trial_type, pipeline_stage,
@@ -380,11 +380,11 @@ SELECT
   format('a1090000-0000-0000-0011-%s%s', s, lpad(t::text, 11, '0'))::uuid,
   format('a1090000-0000-0000-0010-%s%s', s, lpad('1', 11, '0'))::uuid,
   format('Trial %s', t),
-  ((CURRENT_DATE + 45) + (t - 1)),
-  trim(to_char(((CURRENT_DATE + 45) + (t - 1)), 'Day')) || ' Trial',
+  (((now() AT TIME ZONE 'America/Chicago')::date) + (t - 1)),
+  trim(to_char((((now() AT TIME ZONE 'America/Chicago')::date) + (t - 1)), 'Day')) || ' Trial',
   'upcoming',
   '8:00 AM', true, 'scent_work', 1, t,
-  trim(to_char(((CURRENT_DATE + 45) + (t - 1)), 'Day')) || ' Trial',
+  trim(to_char((((now() AT TIME ZONE 'America/Chicago')::date) + (t - 1)), 'Day')) || ' Trial',
   'AKC', 'America/Chicago', 1
 FROM generate_series(1, 3) AS load_shows(s)
 CROSS JOIN generate_series(1, 2) AS load_trials(t);

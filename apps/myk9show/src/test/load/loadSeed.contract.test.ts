@@ -238,6 +238,20 @@ describe('multi-show seed agrees with the fixture', () => {
     );
   });
 
+  it('runs the load shows on show day in the trials own zone, not weeks ahead', () => {
+    // MYK9-3026: exhibitor ringside pages sit behind the show-day access gate,
+    // which opens only when the show-local date falls inside the show's dates.
+    // Load runs start at night, when the UTC date is already tomorrow in Chicago,
+    // so the anchor must be the Chicago date, never CURRENT_DATE.
+    expect(multiShowBlock).toContain("(now() AT TIME ZONE 'America/Chicago')::date");
+    expect(multiShowBlock).not.toMatch(/CURRENT_DATE\s*\+\s*4[5-7]/);
+    expect(multiShowBlock).toContain("'AKC', 'America/Chicago', 1");
+    // Registration stays open through show day: the checkout fixtures need it.
+    expect(multiShowBlock).not.toMatch(
+      /\)\s*-\s*1\)::timestamp AT TIME ZONE 'UTC'\),\s*\n\s*format\('%s00 Fairgrounds/
+    );
+  });
+
   it('leaves the original show untouched by the multi-show block', () => {
     expect(multiShowBlock).not.toContain(PRIMARY_LOAD_SHOW.showId);
     for (const classId of PRIMARY_LOAD_SHOW.classIds) {

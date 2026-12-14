@@ -459,4 +459,24 @@ anything but one complete run of one step (every shard exactly once, the planned
 up to the step), judges it with `evaluateRushStep`, writes `entry-rush-result.json` and
 `entry-rush-evidence.md`, and exits 1 on a failed step. `highestPassingRushStep` reports the highest
 step that passed with every lower step also passing: a pass above a failure is not capacity
-evidence. The GitHub workflow that dispatches the runners is PR 3c.
+evidence.
+
+### The workflow (PR 3c)
+
+`.github/workflows/entry-rush-rehearsal.yml` (manual only) runs one step per dispatch: pick the
+step (50 to 400) and the compute size the project is on now (it labels the evidence, nothing more).
+It needs the `load-rehearsal` environment's reviewer approval and the project ref typed as the
+confirmation, and shares the show-day rehearsal's concurrency group, so the two never run together.
+Jobs: prepare (checks the secrets and that the Stripe key is `sk_test_`, the runner headroom, and
+that the fixture starts empty; seeds the rush fixture), the platform sampler (window = the step's
+ramp plus ten minutes, `LOAD_TEST_PLATFORM_DURATION_MS`), 16 real-browser runners at one barrier,
+aggregate (reconcile, then judge; evidence goes to the job summary and the `rush-evidence`
+artifact), and cleanup, which always runs: `teardown` then `verify-clean`.
+
+Secrets it needs beyond the show-day rehearsal's: `STRIPE_TEST_SECRET_KEY` (sandbox key) and
+`RUSH_EXHIBITOR_PASSWORD` (the shared password of the test exhibitors). Before the first hosted run
+the owner registers, in the Stripe sandbox dashboard, exactly one webhook endpoint:
+`https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook` listening for
+`checkout.session.completed`, and sets the project's `stripe-checkout` function to that sandbox's
+key; the spec refuses to start any browser while the sandbox has any other enabled endpoint. Nothing
+here runs without the owner's go, and only the owner resizes the database.

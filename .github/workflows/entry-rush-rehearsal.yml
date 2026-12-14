@@ -1,0 +1,478 @@
+name: Manual Entry Rush Load Test
+
+# MYK9-3024. One step of the entry-opening rush per dispatch: 16 real-browser runners enter and
+# pay with Stripe TEST mode on a dedicated rush club, the database is reconciled against what the
+# browsers saw, the step is judged against the issue's targets, and the rush data is torn down.
+# Approval is the `load-rehearsal` environment's required reviewer, the same gate as the show-day
+# rehearsal; nothing here bypasses it. Never runs on a schedule or on a push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type sojmvhhwsjxmfistvzbe to approve seeding, paying and tearing down the rush fixture'
+        required: true
+        type: string
+      start_delay_minutes:
+        description: 'Preparation window before the synchronized start'
+        required: true
+        default: '25'
+        type: choice
+        options:
+          - '25'
+          - '35'
+      compute_tier:
+        description: 'Supabase compute size the project is on now; labels the evidence, changes nothing'
+        required: true
+        default: 'Micro'
+        type: choice
+        options:
+          - 'Micro'
+          - 'Small'
+          - 'Medium'
+          - 'Large'
+      step:
+        description: 'Exhibitors arriving in this step'
+        required: true
+        default: '50'
+        type: choice
+        options:
+          - '50'
+          - '100'
+          - '200'
+          - '300'
+          - '400'
+
+permissions:
+  contents: read
+
+# The same group as the show-day rehearsal: both own the production project and the runner budget.
+concurrency:
+  group: manual-g9-load-rehearsal
+  cancel-in-progress: false
+
+env:
+  LOAD_TEST_PROJECT_REF: sojmvhhwsjxmfistvzbe
+  MYK9_ALLOW_PROD_E2E: '1'
+  LOAD_TEST_DB_HOST: aws-1-us-east-2.pooler.supabase.com
+  # Administrative queries use transaction mode so they get a connection while the load holds
+  # the session-mode slots on 5432.
+  LOAD_TEST_ADMIN_DB_PORT: '6543'
+  LOAD_TEST_SHARD_COUNT: '16'
+  LOAD_TEST_CONCURRENCY_CEILING: '20'
+  LOAD_TEST_CLOUD_APPROVED: 'true'
+  LOAD_TEST_APPROVED_PROJECT_REFS: sojmvhhwsjxmfistvzbe
+
+jobs:
+  prepare:
+    name: Approve, preflight, and seed the rush fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: load-rehearsal
+    outputs:
+      run-id: ${{ steps.window.outputs.run-id }}
+      start-at-ms: ${{ steps.window.outputs.start-at-ms }}
+      sample-ms: ${{ steps.window.outputs.sample-ms }}
+      teardown-required: ${{ steps.marker.outputs.required }}
+
+    steps:
+      - name: Confirm the approved target
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRMATION" == "$LOAD_TEST_PROJECT_REF" ]] || {
+            echo "Target confirmation did not match the approved project." >&2
+            exit 1
+          }
+          for name in SUPABASE_DB_PASSWORD SUPABASE_SERVICE_ROLE_KEY RUSH_EXHIBITOR_PASSWORD; do
+            [[ -n "${!name:-}" ]] || { echo "$name is not configured." >&2; exit 1; }
+          done
+          # Test mode only: a live or malformed key stops the run before anything is seeded.
+          [[ "${STRIPE_TEST_SECRET_KEY:-}" == sk_test_* ]] || {
+            echo "STRIPE_TEST_SECRET_KEY must be a Stripe sandbox (sk_test_) key." >&2
+            exit 1
+          }
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && \
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-client; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "PostgreSQL client installation failed after ${attempt} attempts." >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          command -v psql
+
+      - name: Verify Supabase CPU/IO telemetry source
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          metrics="$(curl --fail --silent --show-error --max-time 60 \
+            --user "username:${SUPABASE_SERVICE_ROLE_KEY}" \
+            "https://${LOAD_TEST_PROJECT_REF}.supabase.co/customer/v1/privileged/metrics")"
+          grep -q 'node_cpu_seconds_total' <<<"$metrics" || {
+            echo "Supabase Metrics API did not provide CPU counters." >&2
+            exit 1
+          }
+
+      # BEFORE the seed, so a busy window costs nothing (same gate as the show-day rehearsal).
+      - name: Verify enough concurrent-runner headroom
+        env:
+          HEADROOM_GITHUB_TOKEN: ${{ secrets.HEADROOM_GITHUB_TOKEN }}
+        run: pnpm --filter @myk9/show exec tsx scripts/load-runner-headroom.ts
+
+      # The fixture must start empty: a leftover from an earlier run would be reconciled as this one's.
+      - name: Refuse a dirty starting point
+        working-directory: apps/myk9show
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+        run: pnpm exec tsx scripts/entry-rush-fixture.ts verify-clean
+
+      # Set BEFORE the seed so the teardown runs even if the seed dies half way.
+      - name: Mark rush teardown required
+        id: marker
+        run: echo "required=true" >>"$GITHUB_OUTPUT"
+
+      - name: Seed the rush fixture
+        working-directory: apps/myk9show
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+          RUSH_STEP: ${{ inputs.step }}
+        # `seed` applies supabase/seed-entry-rush-fixture.sql (club, show, classes) and then the accounts.
+        run: pnpm exec tsx scripts/entry-rush-fixture.ts seed "$RUSH_STEP"
+
+      - name: Set synchronized load window
+        id: window
+        env:
+          START_DELAY_MINUTES: ${{ inputs.start_delay_minutes }}
+          STEP: ${{ inputs.step }}
+        run: |
+          set -euo pipefail
+          # The ramp for each step (RUSH_RAMP_MS in loadEntryRushScenario.ts; a contract test pins it)
+          # plus ten minutes for the last flows to finish.
+          case "$STEP" in
+            50) ramp=120000 ;;
+            100) ramp=150000 ;;
+            200) ramp=180000 ;;
+            300) ramp=300000 ;;
+            400) ramp=360000 ;;
+            *) echo "Unknown step $STEP" >&2; exit 1 ;;
+          esac
+          start_at_ms="$(( ($(date +%s) + START_DELAY_MINUTES * 60) * 1000 ))"
+          echo "run-id=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >>"$GITHUB_OUTPUT"
+          echo "start-at-ms=$start_at_ms" >>"$GITHUB_OUTPUT"
+          echo "sample-ms=$(( ramp + 600000 ))" >>"$GITHUB_OUTPUT"
+
+  platform:
+    name: Sample platform telemetry
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && \
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-client; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "PostgreSQL client installation failed after ${attempt} attempts." >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          command -v psql
+
+      - name: Sample Supabase CPU, IO, connections, and statements
+        working-directory: apps/myk9show
+        run: pnpm exec tsx scripts/run-load-platform.ts
+        env:
+          LOAD_TEST_SUPABASE_PROJECT_REF: sojmvhhwsjxmfistvzbe
+          LOAD_TEST_RUN_ID: ${{ needs.prepare.outputs.run-id }}
+          LOAD_TEST_START_AT: ${{ needs.prepare.outputs.start-at-ms }}
+          LOAD_TEST_PLATFORM_DURATION_MS: ${{ needs.prepare.outputs.sample-ms }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          LOAD_TEST_CAPTURE_WRITE_ACTIVITY: 'true'
+          SUPABASE_DB_URL: postgresql://postgres.sojmvhhwsjxmfistvzbe@aws-1-us-east-2.pooler.supabase.com:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+
+      - name: Upload platform observation
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rush-platform
+          path: apps/myk9show/test-results/load-platform/platform.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  shard:
+    name: Rush runner ${{ matrix.shard }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Every runner must be live at the same barrier, so this cannot be throttled below the matrix.
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm -r --filter='./packages/*' build
+
+      - name: Install Playwright Chromium
+        uses: ./.github/actions/install-playwright
+        with:
+          browser: chromium
+
+      - name: Build production bundle for load serving
+        working-directory: apps/myk9show
+        run: pnpm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Run the entry rush runner
+        working-directory: apps/myk9show
+        timeout-minutes: 58
+        run: pnpm test:load:entry-rush
+        env:
+          CI: 'true'
+          LOAD_TEST_MODE: e2e
+          LOAD_TEST_COMPUTE_TIER: ${{ inputs.compute_tier }}
+          LOAD_TEST_SUPABASE_PROJECT_REF: sojmvhhwsjxmfistvzbe
+          LOAD_TEST_START_APP: 'true'
+          LOAD_TEST_APP_SERVER: preview
+          # Not 5173 on localhost: Stripe's return stub answers that origin.
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+          PLAYWRIGHT_PORT: '4173'
+          RUSH_STEP: ${{ inputs.step }}
+          RUSH_SHARD_COUNT: '16'
+          RUSH_SHARD_INDEX: ${{ matrix.shard }}
+          RUSH_RUN_ID: ${{ needs.prepare.outputs.run-id }}
+          RUSH_START_AT: ${{ needs.prepare.outputs.start-at-ms }}
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Upload runner observation
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rush-shard-${{ matrix.shard }}
+          # JSON only: Playwright traces can hold tokens and form values.
+          path: |
+            apps/myk9show/test-results/load/entry-rush-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  aggregate:
+    name: Reconcile and judge the step
+    needs: [prepare, shard, platform]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && \
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-client; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "PostgreSQL client installation failed after ${attempt} attempts." >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          command -v psql
+
+      - name: Download runner observations
+        uses: actions/download-artifact@v8
+        with:
+          pattern: rush-shard-*
+          path: apps/myk9show/test-results/load
+          merge-multiple: true
+
+      # Tolerated: the evidence then says the sampler did not report.
+      - name: Download platform observation
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: rush-platform
+          path: apps/myk9show/test-results/load-platform
+
+      # The database against what every runner's browser saw. It exits 1 on a finding but writes
+      # its report first, so the aggregate (which refuses a missing or mismatched report) decides.
+      - name: Reconcile the database with the runners' ledgers
+        working-directory: apps/myk9show
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+          RUSH_RECONCILE_OUT: test-results/load/reconcile.json
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          ledgers=(test-results/load/entry-rush-*.ledger.json)
+          (( ${#ledgers[@]} > 0 )) || { echo "No runner ledgers were uploaded." >&2; exit 1; }
+          pnpm exec tsx scripts/entry-rush-fixture.ts reconcile "${ledgers[@]}" || echo "Reconciliation reported findings; the aggregate judges them."
+          test -f test-results/load/reconcile.json
+
+      - name: Judge the step
+        working-directory: apps/myk9show
+        env:
+          COMPUTE_TIER: ${{ inputs.compute_tier }}
+        run: |
+          set -uo pipefail
+          platform=""
+          if [[ -f test-results/load-platform/platform.json ]]; then
+            jq -r '.platform | "Peak CPU \(.peakCpuPercent)%", "Peak IO \(.peakIoPercent)%", "Peak connections \(.peakConnections)"' \
+              test-results/load-platform/platform.json > test-results/load-platform/platform.txt || true
+            platform=test-results/load-platform/platform.txt
+          fi
+          pnpm exec tsx scripts/entry-rush-aggregate.ts test-results/load test-results/load/reconcile.json "$COMPUTE_TIER" $platform
+          status=$?
+          cat test-results/load/entry-rush-evidence.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          exit $status
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rush-evidence
+          path: |
+            apps/myk9show/test-results/load/entry-rush-result.json
+            apps/myk9show/test-results/load/entry-rush-evidence.md
+            apps/myk9show/test-results/load/reconcile.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  cleanup:
+    name: Always tear down the rush fixture
+    # After the aggregate, which reads the rush data this deletes.
+    needs: [prepare, shard, platform, aggregate]
+    if: ${{ always() && needs.prepare.outputs.teardown-required == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && \
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-client; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "PostgreSQL client installation failed after ${attempt} attempts." >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          command -v psql
+
+      # Owner decision 2026-12-14: a paid rehearsal's test payment records are deleted (cs_test_ only,
+      # rush exhibitors only), nothing is refunded, and it ends with a count query that must read zero.
+      - name: Tear down the rush fixture and prove it is gone
+        working-directory: apps/myk9show
+        timeout-minutes: 15
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+          RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          pnpm exec tsx scripts/entry-rush-fixture.ts teardown
+          pnpm exec tsx scripts/entry-rush-fixture.ts verify-clean

@@ -15,7 +15,19 @@ function delay(milliseconds: number): Promise<void> {
 }
 
 const run = loadPlatformRunFromEnv(process.env);
-const scenarioDurationMs = G9_NORMAL_SCENARIO.durationMs;
+// The entry-rush workflow (MYK9-3024) samples a different window than the show-day scenario.
+const overrideRaw = process.env.LOAD_TEST_PLATFORM_DURATION_MS;
+const scenarioDurationMs =
+  overrideRaw === undefined || overrideRaw === ''
+    ? G9_NORMAL_SCENARIO.durationMs
+    : Number(overrideRaw);
+if (
+  !Number.isSafeInteger(scenarioDurationMs) ||
+  scenarioDurationMs < 60_000 ||
+  scenarioDurationMs > 3_600_000
+) {
+  throw new Error('LOAD_TEST_PLATFORM_DURATION_MS must be 60000 to 3600000 milliseconds.');
+}
 const samplingWindow = () =>
   platformSamplingWindow({
     startAtMs: run.startAtMs,

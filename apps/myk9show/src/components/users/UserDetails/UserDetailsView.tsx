@@ -204,16 +204,15 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
     return false;
   };
 
-  // Sync formData when navigating to a different person (ID changes).
-  // Using person.id (stable string) avoids re-running when React Query returns a new
-  // object reference for the same person after a background refetch.
+  // Resync on a new person or changed shown values under one id (MYK9-3050: a merge fills a phone).
+  const shownValuesKey = JSON.stringify(buildFormData(person));
   React.useEffect(() => {
     if (person) {
       setFormData(buildFormData(person));
       setAccountStatus(person.status ?? 'active');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [person?.id]);
+  }, [person?.id, shownValuesKey]);
 
   const leaveAfterDelete = useCallback(() => {
     const remainingPeople = people.filter(p => p.id !== person.id);
@@ -398,6 +397,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
             <PersonLifecycleBanner
               deletedAt={person.deletedAt}
               status={accountStatus}
+              {...merge.banner}
               onRestore={isRemoved && canRestore && !merge.isMergedAway ? handleRestore : undefined}
               isRestoring={isRestoring}
             />

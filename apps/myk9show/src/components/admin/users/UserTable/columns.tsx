@@ -20,8 +20,7 @@ import {
   getUserInitials,
   getUserFullName,
   getUserStatus,
-  getStatusConfig,
-  getDeletedStatusConfig,
+  removedStatusConfig,
   highlightSearchTerm,
   getLeadRole,
 } from './utils';
@@ -124,7 +123,7 @@ export function buildColumns(
         const initials = getUserInitials(user);
         const fullName = getUserFullName(user);
         const status = getUserStatus(user);
-        const statusConfig = user.deletedAt ? getDeletedStatusConfig() : getStatusConfig(status);
+        const statusConfig = removedStatusConfig(user, status);
 
         return (
           <div className={`flex items-center ${density.spacing}`}>
@@ -275,10 +274,11 @@ export function buildColumns(
       cell: ({ row }) => {
         const user = row.original;
         const status = getUserStatus(user);
-        const statusConfig = user.deletedAt ? getDeletedStatusConfig() : getStatusConfig(status);
+        const statusConfig = removedStatusConfig(user, status);
         return (
           <Badge
             variant="outline"
+            title={user.mergedInto ? `Merged into ${user.mergedInto.keptName}` : undefined}
             className={`${CHIP_CLASS} ${statusConfig.chipClass} inline-flex items-center gap-1.5`}
           >
             <statusConfig.icon className="h-3 w-3" />

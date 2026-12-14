@@ -40,6 +40,7 @@ fi
 # until 2026-07-31 (MYK9-130). A directory-coverage assertion now closes it.
 TEST_FILES=(
   "$TEST_DIR/myk9_939_nullable_entry_ownership_test.sql"
+  "$TEST_DIR/myk9_3045_entry_draw_test.sql"
   "$TEST_DIR/admin_soft_deleted_show_visibility_test.sql"
   "$TEST_DIR/anonymous_session_read_scope_test.sql"
   "$TEST_DIR/askq_quota_reservation_test.sql"

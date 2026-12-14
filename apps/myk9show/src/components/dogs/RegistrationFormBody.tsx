@@ -262,19 +262,6 @@ export const RegistrationStatusField: React.FC<EditorProps> = ({
   </FormField>
 );
 
-export const RegistrationDateField: React.FC<EditorProps> = ({
-  editor: { form, handleFieldChange },
-}) => (
-  <FormField label="Registration Date" fieldId="registrationDate">
-    <Input
-      id="registrationDate"
-      type="date"
-      value={form.data.registrationDate ?? ''}
-      onChange={e => handleFieldChange('registrationDate', e.target.value)}
-    />
-  </FormField>
-);
-
 /** The registration fields, padded for a panel body. */
 export const RegistrationFormBody: React.FC<EditorProps> = ({ editor }) => (
   <div className="space-y-4 p-6">
@@ -285,6 +272,5 @@ export const RegistrationFormBody: React.FC<EditorProps> = ({ editor }) => (
       <RegistrationNumberField editor={editor} />
       <RegistrationStatusField editor={editor} />
     </div>
-    <RegistrationDateField editor={editor} />
   </div>
 );

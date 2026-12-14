@@ -54,13 +54,11 @@ describe('registration form, in-memory save contract (unsaved dog)', () => {
       <RegistrationFormInline initialData={registration} onSave={onSave} onDone={onDone} />
     );
 
-    fireEvent.change(document.getElementById('registrationDate')!, {
-      target: { value: '2024-03-05' },
-    });
     await user.click(screen.getByRole('button', { name: /save registration/i }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(onSave).toHaveBeenCalledWith({ ...registration, registrationDate: '2024-03-05' });
+    expect(onSave).toHaveBeenCalledWith(registration);
+    expect(document.getElementById('registrationDate')).toBeNull();
   });
 
   it('gives a new registration a generated id', async () => {
@@ -144,7 +142,7 @@ describe('registration form, in-memory save contract (unsaved dog)', () => {
 });
 
 describe('registration form, database save contract (Dog Details panels)', () => {
-  it('Add saves the form data with the shared field labels and the optional Registration Date', async () => {
+  it('Add saves the form data with the shared field labels', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { user } = render(<AddRegistrationPanel open onClose={vi.fn()} onSave={onSave} />);
 
@@ -161,9 +159,6 @@ describe('registration form, database save contract (Dog Details panels)', () =>
       'Golden Retriever'
     );
     await user.type(document.getElementById('registrationNumber')!, 'SR-123/45');
-    fireEvent.change(document.getElementById('registrationDate')!, {
-      target: { value: '2024-03-05' },
-    });
     await user.click(screen.getByRole('button', { name: 'Add Registration' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -173,7 +168,6 @@ describe('registration form, database save contract (Dog Details panels)', () =>
       breed: 'Golden Retriever',
       registrationNumber: 'SR-123/45',
       status: 'Active',
-      registrationDate: '2024-03-05',
     });
   });
 
@@ -209,7 +203,7 @@ describe('registration form, database save contract (Dog Details panels)', () =>
     );
 
     expect(screen.getByDisplayValue('SR12345')).toBeInTheDocument();
-    expect(document.getElementById('registrationDate')).toHaveValue('2023-01-02');
+    expect(document.getElementById('registrationDate')).toBeNull();
     expect(screen.getByRole('combobox', { name: /registered breed/i })).toHaveTextContent('Beagle');
 
     fireEvent.change(screen.getByDisplayValue('Ch Test Dog'), {

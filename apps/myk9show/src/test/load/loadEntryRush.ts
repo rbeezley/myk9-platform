@@ -161,7 +161,7 @@ export function rushDogTotal(exhibitorCount: number): number {
   return planRushFixture(exhibitorCount).reduce((total, plan) => total + plan.dogs.length, 0);
 }
 
-const RUSH_DOG_RANGE = `d.id >= 'a1090000-0000-0000-0034-000000000000'::uuid
+export const RUSH_DOG_RANGE = `d.id >= 'a1090000-0000-0000-0034-000000000000'::uuid
         AND d.id <  'a1090000-0000-0000-0035-000000000000'::uuid`;
 
 const RUSH_EMAIL_MATCH = `lower(p.email) ~ '${RUSH_EMAIL_REGEX}'`;

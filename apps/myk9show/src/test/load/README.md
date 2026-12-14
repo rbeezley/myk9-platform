@@ -395,9 +395,49 @@ three; about 10% are marked to retry mid-flow.
 scoped to the rush ids or the exact generated address set (001 to 400), and `verify-clean` runs a
 count query that must read all zeros. Payment history (orders, fulfilments, show payments, refund
 requests) is immutable and refunds are never automatic, so cleanup refuses to run while any exists;
-tearing down a paid rehearsal ships with the checkout driver (PR 2), the first PR that can produce
-one. This PR runs against an isolated local stack only: the script refuses any project ref other than
+a paid rehearsal is torn down with `teardown` (below). This PR runs against an isolated local stack only: the script refuses any project ref other than
 `local` and any non-loopback database or auth URL, and drives psql from explicit connection parts.
 It validates its inputs and proves the service-role key before it commits anything. Hosted
-connection handling arrives with the workflow in PR 3. The exhibitor driver and workflow arrive in
-the next PRs (docs/plan-entry-rush-load-test.md).
+connection handling arrives with the workflow in PR 3 (docs/plan-entry-rush-load-test.md).
+
+### Exhibitor driver, reconciliation and paid teardown (PR 2)
+
+`pnpm test:load:entry-rush` runs one runner's share of a step (`RUSH_STEP` 50/100/200/300/400,
+optional `RUSH_SHARD_COUNT`/`RUSH_SHARD_INDEX`/`RUSH_RUN_ID`/`RUSH_START_AT`). Each exhibitor is a
+real browser (owner decision 2026-12-14): it signs in, opens the show and its entry form, picks its
+dogs, goes back once if it is one of the ~10% retriers, picks one limited and one open class per dog
+(a full limited class files a free waitlist request), and pays on Stripe's hosted test-mode
+Checkout with the published test card. At most `RUSH_CONTEXT_LIMIT` (default 7) flows run per
+runner, so the 300 and 400 steps arrive over 5 and 6 minutes and the artifact records each flow's
+planned and actual start (the achieved arrival rate). Every failed stage counts once as a failed
+read or write, and each class pick is a counted write. Stripe's own page time (from the navigation
+commit) is recorded but excluded from the submit and checkout targets.
+`STRIPE_TEST_SECRET_KEY` must be an `sk_test_` key, and `MYK9_E2E_STRIPE_WEBHOOK_SECRET` is required
+up front. The runner delivers the event Stripe recorded
+to the local webhook, as the Nightly suite does, and the spec first proves the sandbox has no
+shared webhook endpoint; Stripe-managed delivery (`RUSH_WEBHOOK_DELIVERY`) is refused until hosted
+runs arrive. The app must not be served on `http://localhost:5173`, the origin Stripe's return stub
+answers. Until PR 3 the spec refuses any target but an isolated local stack.
+
+Targets are the issue's (owner decision 2026-12-14): page p95 under 2 s, submit under 4 s,
+checkout under 8 s, errors under 1% for reads and 0.5% for writes (`evaluateRushStep`); a value
+exactly at a target fails.
+
+`entry-rush-fixture.ts reconcile <ledger.json>...` checks the database (duplicate entries,
+overfilled classes, waitlist order, unsettled payments, orders with no fulfilment, orders whose
+charge is not the served lines plus the service fee plus the queued refund, refunds short of the
+unserved lines, paid entries with no charge) and compares every runner's ledger with it: each line
+ended in exactly one place, each paid checkout paid for exactly that exhibitor's lines, and
+every fulfilment is claimed by some runner (so pass every runner's ledger). That is
+what finds a LOST entry. Any finding fails the step.
+
+`entry-rush-fixture.ts teardown` removes a paid rehearsal (owner decision 2026-12-14): it first
+runs the ownership guard below read-only, so a show someone else used is refused before any Stripe
+call; it then expires
+any still-open rush Checkout Session (no money moves) and refuses on a paid session with no
+fulfilment yet, then, in one transaction, refuses unless every payment record is Stripe test mode,
+is provably a rush exhibitor's (fulfilment, order and refund request alike), has no refund attempt
+and has finished fulfilment, and unless every cart, entry and waiting dog of the show is a rush
+exhibitor's and there are no desk (cash/check) payments; lifts only the two cart-fulfilment immutability triggers; deletes the rush
+show's payment history; restores the triggers; and runs the ordinary cleanup. It then proves both
+triggers are enabled and every count is zero. Nothing is refunded.

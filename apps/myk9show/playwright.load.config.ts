@@ -27,7 +27,7 @@ assertPlaywrightRunAllowed(
 
 export default defineConfig({
   testDir: './src/test/load',
-  testMatch: 'playwright-load-tests.spec.ts',
+  testMatch: ['playwright-load-tests.spec.ts', 'entry-rush.spec.ts'],
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,

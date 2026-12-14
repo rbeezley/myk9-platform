@@ -59,6 +59,7 @@
     "test:load:unit": "vitest run src/test/load",
     "test:load:playwright": "playwright test --config=playwright.load.config.ts --grep \"G9 Normal show-day load\"",
     "test:load:quick": "playwright test --config=playwright.load.config.ts --grep \"bounded approved-target show-day load smoke\"",
+    "test:load:entry-rush": "playwright test --config=playwright.load.config.ts --grep \"entry-opening rush\"",
     "test:load:full": "tsx scripts/run-load-tests.ts",
     "test:cross-browser:chrome": "playwright test src/test/e2e/cross-browser/ --project=chromium",
     "test:cross-browser:firefox": "playwright test src/test/e2e/cross-browser/ --project=firefox",

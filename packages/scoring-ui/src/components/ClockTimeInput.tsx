@@ -206,7 +206,11 @@ export const ClockTimeInput: React.FC<ClockTimeInputProps> = ({
               [hint ? hintId : null, describedBy].filter(Boolean).join(' ') || undefined
             }
             data-testid={testId}
-            className={cn('w-full', className ?? 'h-11 text-base')}
+            className={cn(
+              // The same visible edge as every other field (the shared Input has none).
+              'w-full border border-[var(--input-border)] hover:border-[var(--input-border-hover)] aria-invalid:border-destructive',
+              className ?? 'h-11 text-base'
+            )}
           />
         </div>
         {hourMinutes !== undefined && (

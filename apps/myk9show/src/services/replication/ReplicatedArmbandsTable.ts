@@ -218,15 +218,18 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         let cursorUpdatedAt: string | null = null;
         let cursorId: string | null = null;
         let previousPageLength = 0;
+        // A watermark of zero is a cold read, however it was reached: an empty replica the server
+        // reported empty (MYK9-3037) skips the forced full sync but must not read released history.
+        const assignedOnly = forceFullSync || since <= 0;
         for (;;) {
           if (signal?.aborted) throw abortReason(signal);
           let query = scopeQuery(supabase.from('armbands').select('*'));
-          if (forceFullSync) query = query.eq('is_available', false);
+          if (assignedOnly) query = query.eq('is_available', false);
           if (cursorUpdatedAt && cursorId) {
             query = query.or(
               `updated_at.gt.${cursorUpdatedAt},and(updated_at.eq.${cursorUpdatedAt},id.gt.${cursorId})`
             );
-          } else if (!forceFullSync) {
+          } else if (!assignedOnly) {
             query = query.gt('updated_at', new Date(since).toISOString());
           }
           query = query.order('updated_at', { ascending: true }).order('id', { ascending: true });
@@ -238,7 +241,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
           }
 
           const page = (data ?? []) as unknown as ArmbandRow[];
-          if (forceFullSync && cursorId) {
+          if (assignedOnly && cursorId) {
             for (const row of page) unwatermarkedIds.add(String(row.id));
           }
           const last = page[page.length - 1];

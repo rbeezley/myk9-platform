@@ -33,6 +33,28 @@ describe('ReplicatedArmbandsTable', () => {
     await databaseManager.reset();
   });
 
+  it('a replica the server reported empty never reads released armbands (MYK9-3037)', async () => {
+    const { supabase } = await import('@/services/database/supabaseClient');
+    const eq = vi.fn().mockReturnThis();
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq,
+      gt: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve({ count: 0, data: [], error: null }).then(resolve),
+    };
+    vi.mocked(supabase.from).mockReturnValue(query as never);
+    expect((await table.sync('show-1')).success).toBe(true);
+    eq.mockClear();
+    expect((await table.sync('show-1')).success).toBe(true);
+    // The second pass is not a forced full sync, and the watermark is still zero: the
+    // data read must stay assigned-only.
+    expect(eq).toHaveBeenCalledWith('is_available', false);
+  });
+
   it.each([2, undefined])(
     'keeps cached scope rows when coverage is capped or unknown (%s)',
     async count => {

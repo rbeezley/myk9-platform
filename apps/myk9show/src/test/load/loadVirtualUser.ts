@@ -199,7 +199,6 @@ export class LoadVirtualUser {
       classColumnSelect: this.classColumnSelect,
       sinceIso: (table, bufferMs) => this.sinceIso(table, bufferMs),
       advance: (table, rows) => this.advance(table, rows),
-      isKnownEmpty: table => this.knownEmpty.has(table),
       countGate: table => {
         let owner = this.countOwners.get(table);
         if (!owner) {

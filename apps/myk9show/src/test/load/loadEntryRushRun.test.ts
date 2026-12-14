@@ -42,15 +42,32 @@ describe('entry-rush run config', () => {
     );
     for (const delivery of ['stripe', 'email']) {
       expect(() => rushRunFromEnv({ ...BASE, RUSH_WEBHOOK_DELIVERY: delivery }, NOW)).toThrow(
-        /until hosted runs/
+        /"runner" for a local run/
       );
     }
+    expect(() => rushRunFromEnv({ ...BASE, RUSH_WEBHOOK_DELIVERY: 'runner' }, NOW, true)).toThrow(
+      /"stripe" for a hosted run/
+    );
     expect(() => rushRunFromEnv({ ...BASE, MYK9_E2E_STRIPE_WEBHOOK_SECRET: ' ' }, NOW)).toThrow(
       /MYK9_E2E_STRIPE_WEBHOOK_SECRET/
     );
     expect(() => rushRunFromEnv({ ...BASE, RUSH_EXHIBITOR_PASSWORD: '' }, NOW)).toThrow(
       /RUSH_EXHIBITOR_PASSWORD/
     );
+  });
+});
+
+describe('entry-rush hosted run config', () => {
+  it('lets Stripe deliver, so the runner needs no webhook secret', () => {
+    const env = { ...BASE, MYK9_E2E_STRIPE_WEBHOOK_SECRET: '' };
+    expect(rushRunFromEnv(env, NOW, true).delivery).toBe('stripe');
+    expect(() => rushRunFromEnv(env, NOW)).toThrow(/MYK9_E2E_STRIPE_WEBHOOK_SECRET/);
+  });
+
+  it('still refuses a live Stripe key on a hosted run', () => {
+    expect(() =>
+      rushRunFromEnv({ ...BASE, STRIPE_TEST_SECRET_KEY: 'sk_live_x' }, NOW, true)
+    ).toThrow(/sandbox/);
   });
 });
 

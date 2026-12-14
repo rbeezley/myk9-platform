@@ -7,6 +7,8 @@ import {
   RUSH_STEPS,
   RUSH_EMAIL_REGEX,
   RUSH_PAYMENT_HISTORY_SQL,
+  RUSH_HOSTED_DB_HOST,
+  RUSH_HOSTED_DB_PORTS,
   assertRushTargetAgrees,
   rushPsqlEnv,
   isRushEmail,
@@ -87,41 +89,41 @@ describe('entry rush account matching', () => {
   });
 });
 
-describe('entry rush target (isolated local stack only)', () => {
+describe('entry rush target', () => {
   const local = 'postgresql://postgres@127.0.0.1:54322/postgres';
   const auth = 'http://127.0.0.1:54321';
+  const ref = 'abcdefghijklmnopqrst';
+  const hostedUrl = (port = '5432') =>
+    `postgresql://postgres.${ref}@${RUSH_HOSTED_DB_HOST}:${port}/postgres`;
+  const hosted = {
+    projectRef: ref,
+    dbUrl: hostedUrl(),
+    supabaseUrlOverride: undefined,
+    cloudApproved: true,
+    approvedRefs: [ref],
+  };
 
   it('returns explicit connection parts for a loopback stack', () => {
     expect(
       assertRushTargetAgrees({ projectRef: 'local', dbUrl: local, supabaseUrlOverride: auth })
-    ).toEqual({ host: '127.0.0.1', port: '54322', user: 'postgres', database: 'postgres' });
+    ).toEqual({
+      host: '127.0.0.1',
+      port: '54322',
+      user: 'postgres',
+      database: 'postgres',
+      supabaseUrl: auth,
+      hosted: false,
+    });
   });
 
-  it('refuses any hosted project ref', () => {
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'abcdefghijklmnop',
-        dbUrl: local,
-        supabaseUrlOverride: auth,
-      })
-    ).toThrow(/local stack only/);
-  });
-
-  it('refuses a non-loopback database or auth URL', () => {
+  it('refuses a non-loopback database or auth URL for a local run', () => {
     expect(() =>
       assertRushTargetAgrees({
         projectRef: 'local',
-        dbUrl: 'postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres',
+        dbUrl: hostedUrl(),
         supabaseUrlOverride: auth,
       })
     ).toThrow(/loopback/);
-    expect(() =>
-      assertRushTargetAgrees({
-        projectRef: 'local',
-        dbUrl: 'postgresql://postgres@127.0.0.1:5432,evil.example.com:5432/postgres',
-        supabaseUrlOverride: auth,
-      })
-    ).toThrow();
     expect(() =>
       assertRushTargetAgrees({ projectRef: 'local', dbUrl: local, supabaseUrlOverride: undefined })
     ).toThrow(/LOAD_TEST_SUPABASE_URL/);
@@ -129,12 +131,42 @@ describe('entry rush target (isolated local stack only)', () => {
       assertRushTargetAgrees({
         projectRef: 'local',
         dbUrl: local,
-        supabaseUrlOverride: 'https://abcdefghijklmnop.supabase.co',
+        supabaseUrlOverride: 'https://abcdefghijklmnopqrst.supabase.co',
       })
     ).toThrow(/loopback/);
   });
 
-  it('rejects routing overrides in the query string or fragment', () => {
+  it('refuses a denied ref even when it is also approved', () => {
+    expect(() => assertRushTargetAgrees({ ...hosted, deniedRefs: [ref] })).toThrow(
+      /DENIED_PROJECT_REFS/
+    );
+    expect(assertRushTargetAgrees({ ...hosted, deniedRefs: ['zzzzzzzzzzzzzzzzzzzz'] }).hosted).toBe(
+      true
+    );
+  });
+
+  it('refuses a denied local target', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: local,
+        supabaseUrlOverride: auth,
+        deniedRefs: ['local'],
+      })
+    ).toThrow(/DENIED_PROJECT_REFS/);
+  });
+
+  it('refuses a multi-host database URL for a local run', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: 'postgresql://postgres@127.0.0.1:5432,evil.example.com:5432/postgres',
+        supabaseUrlOverride: auth,
+      })
+    ).toThrow();
+  });
+
+  it('rejects routing overrides in the query string or fragment for a local run', () => {
     for (const suffix of ['?host=other.example.com', '?hostaddr=10.0.0.1', '?user=x', '#x']) {
       expect(() =>
         assertRushTargetAgrees({
@@ -146,15 +178,75 @@ describe('entry rush target (isolated local stack only)', () => {
     }
   });
 
-  it('drives psql from explicit parts and strips inherited PG routing variables', () => {
-    const env = rushPsqlEnv({ host: 'h', port: '1', user: 'u', database: 'd' }, 'pw', {
+  it('accepts exactly the pinned pooler for the approved ref and derives the auth URL', () => {
+    for (const port of RUSH_HOSTED_DB_PORTS) {
+      expect(assertRushTargetAgrees({ ...hosted, dbUrl: hostedUrl(port) })).toEqual({
+        host: RUSH_HOSTED_DB_HOST,
+        port,
+        user: `postgres.${ref}`,
+        database: 'postgres',
+        supabaseUrl: `https://${ref}.supabase.co`,
+        hosted: true,
+      });
+    }
+  });
+
+  it('needs cloud approval and the ref on the allowlist', () => {
+    expect(() => assertRushTargetAgrees({ ...hosted, cloudApproved: false })).toThrow(
+      /CLOUD_APPROVED/
+    );
+    expect(() =>
+      assertRushTargetAgrees({ ...hosted, approvedRefs: ['zzzzzzzzzzzzzzzzzzzz'] })
+    ).toThrow(/APPROVED_PROJECT_REFS/);
+    expect(() => assertRushTargetAgrees({ ...hosted, projectRef: 'short' })).toThrow(
+      /20 character/
+    );
+  });
+
+  it('refuses every URL that is not exactly the pinned pooler', () => {
+    const bad = [
+      `postgresql://postgres.${ref}@${RUSH_HOSTED_DB_HOST},evil.example.com:5432/postgres`,
+      `postgresql://postgres.${ref}@evil.${RUSH_HOSTED_DB_HOST}:5432/postgres`,
+      `postgresql://postgres.${ref}@db.${ref}.supabase.co:5432/postgres`,
+      `postgresql://postgres.otherrefotherrefothe@${RUSH_HOSTED_DB_HOST}:5432/postgres`,
+      `postgresql://postgres.${ref}@${RUSH_HOSTED_DB_HOST}:5433/postgres`,
+      `postgresql://postgres.${ref}:secret@${RUSH_HOSTED_DB_HOST}:5432/postgres`,
+      `postgresql://postgres.${ref}@${RUSH_HOSTED_DB_HOST}:5432/other`,
+      `postgresql://postgres@${RUSH_HOSTED_DB_HOST}:5432/postgres`,
+      hostedUrl() + '?host=evil.example.com',
+      hostedUrl() + '#x',
+      local,
+    ];
+    for (const dbUrl of bad) {
+      expect(() => assertRushTargetAgrees({ ...hosted, dbUrl }), dbUrl).toThrow();
+    }
+  });
+
+  it('refuses an auth override on a hosted run', () => {
+    expect(() => assertRushTargetAgrees({ ...hosted, supabaseUrlOverride: auth })).toThrow(
+      /only allowed for a local/
+    );
+  });
+
+  it('drives psql from explicit parts and strips inherited PG routing and TLS variables', () => {
+    const connection = {
+      host: 'h',
+      port: '1',
+      user: 'u',
+      database: 'd',
+      supabaseUrl: auth,
+      hosted: false,
+    };
+    const inherited = {
       PATH: '/bin',
       PGHOSTADDR: '10.0.0.1',
       PGSERVICE: 's',
       PGOPTIONS: '-c x',
       PGHOST: 'stale',
-    });
-    expect(env).toEqual({
+      PGSSLMODE: 'disable',
+      pgsslrootcert: '/evil',
+    };
+    expect(rushPsqlEnv(connection, 'pw', inherited)).toEqual({
       PATH: '/bin',
       PGHOST: 'h',
       PGPORT: '1',
@@ -162,6 +254,17 @@ describe('entry rush target (isolated local stack only)', () => {
       PGDATABASE: 'd',
       PGPASSWORD: 'pw',
     });
+  });
+
+  it('forces certificate verification against the pinned CA for hosted connections', () => {
+    const connection = assertRushTargetAgrees(hosted);
+    const env = rushPsqlEnv(connection, 'pw', { PGSSLMODE: 'disable' }, '/ca.crt');
+    expect(env).toMatchObject({
+      PGHOST: RUSH_HOSTED_DB_HOST,
+      PGSSLMODE: 'verify-full',
+      PGSSLROOTCERT: '/ca.crt',
+    });
+    expect(() => rushPsqlEnv(connection, 'pw', {})).toThrow(/pinned CA/);
   });
 });
 

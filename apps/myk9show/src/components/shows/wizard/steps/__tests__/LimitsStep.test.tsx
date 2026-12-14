@@ -144,4 +144,38 @@ describe('LimitsStep', () => {
       [judgeDayKey('j1', '2026-02-19')]: 120,
     });
   });
+
+  it('warns against the default 125 when a judge day has no limit of its own', () => {
+    render(<LimitsStep trialView={trialView} />);
+    const box = screen.getByLabelText('Entry limit for Buried Novice A, Fri Trial 1');
+    fireEvent.change(box, { target: { value: '200' } });
+    fireEvent.blur(box);
+    expect(
+      screen.getByText(/daily default of 125 will fill first\. You can keep 200\./)
+    ).toBeInTheDocument();
+  });
+
+  it('says a blank judge day uses the default, never "no limit", when a judge box is refused', () => {
+    render(<LimitsStep trialView={trialView} />);
+    const box = screen.getByLabelText('Entry limit for Heather Ferrier on Thu Feb 19');
+    expect(box).toHaveAttribute('placeholder', '125 (default)');
+    fireEvent.change(box, { target: { value: '0' } });
+    fireEvent.blur(box);
+    expect(
+      screen.getByText(/leave empty to use the default of 125\. Kept the default\./)
+    ).toBeInTheDocument();
+  });
+
+  it('Clear all drops an earlier Fill undo, leaving only the Clear all Undo', () => {
+    useWizardStore.setState({ judgeDayLimits: { [judgeDayKey('j1', '2026-02-19')]: 120 } });
+    render(<LimitsStep trialView={trialView} />);
+    fireEvent.change(screen.getByLabelText('Fill empty limits with'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all limits' }));
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(useWizardStore.getState().judgeDayLimits).toEqual({
+      [judgeDayKey('j1', '2026-02-19')]: 120,
+    });
+  });
 });

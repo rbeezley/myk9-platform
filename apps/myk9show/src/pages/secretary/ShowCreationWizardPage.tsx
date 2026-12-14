@@ -1,6 +1,7 @@
 import {
   getAllowedWizardSteps,
   getNextAllowedStep,
+  isWizardRailClickable,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
@@ -487,7 +488,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
               completedSteps={completedSteps}
               variant="compact"
               className="sm:max-w-xl"
-              {...(modeAllowedSteps === null ? { onStepClick: handleStepClick } : {})}
+              {...(isWizardRailClickable(editMode) ? { onStepClick: handleStepClick } : {})}
             />
           </div>
 

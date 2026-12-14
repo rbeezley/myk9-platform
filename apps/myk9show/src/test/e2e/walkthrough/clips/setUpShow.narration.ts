@@ -39,7 +39,7 @@ export const SET_UP_SHOW_LINES = {
   },
   limits: {
     step: 'Step 6 of 7 · Limits',
-    text: 'Limits are optional. Leave them empty to take every entry, and set them later if you need to.',
+    text: 'Limits are optional. Leave them empty to keep the defaults, and set them later if you need to.',
   },
   review: {
     step: 'Step 7 of 7 · Review',

@@ -12,6 +12,7 @@ import {
   buildLimitGrid,
   classLimitAboveJudgeLimit,
   copyTrialLimits,
+  DEFAULT_JUDGE_DAY_CAPACITY,
   countEmptyLimits,
   countTrialLimits,
   fillEmptyLimits,
@@ -207,9 +208,14 @@ export const ClassLimitsGrid: React.FC<{ trialView: WizardTrialView }> = ({ tria
                         {row.cells.map(cell => {
                           if (!cell) return null;
                           const cls = trial.classes[cell.index]!;
-                          const judgeLimit =
+                          const ownJudgeLimit =
                             cls.judgeId && trial.trialDate
                               ? judgeDayLimits?.[judgeDayKey(cls.judgeId, trial.trialDate)]
+                              : undefined;
+                          // A judge day with no limit still has the default capacity.
+                          const judgeLimit =
+                            cls.judgeId && trial.trialDate
+                              ? (ownJudgeLimit ?? DEFAULT_JUDGE_DAY_CAPACITY)
                               : undefined;
                           return (
                             <div key={cell.column} className="flex flex-col gap-1">
@@ -225,7 +231,7 @@ export const ClassLimitsGrid: React.FC<{ trialView: WizardTrialView }> = ({ tria
                                 onCommit={limit => setOne(trial.id, cell.index, limit)}
                                 warning={
                                   classLimitAboveJudgeLimit(cell.limit, judgeLimit)
-                                    ? `The judge's daily limit of ${judgeLimit} will fill first. You can keep ${cell.limit}.`
+                                    ? `The judge's daily ${ownJudgeLimit === undefined ? 'default' : 'limit'} of ${judgeLimit} will fill first. You can keep ${cell.limit}.`
                                     : null
                                 }
                               />

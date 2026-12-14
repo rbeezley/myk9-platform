@@ -6,7 +6,12 @@ import { useWizardStore } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ClassLimitsGrid } from './ClassLimitsGrid';
 import { JudgeDayLimitsCard } from './JudgeDayLimitsCard';
-import { applyLimits, countAllLimits, liveJudgeDayLimits } from './wizardLimits';
+import {
+  applyLimits,
+  countAllLimits,
+  DEFAULT_JUDGE_DAY_CAPACITY,
+  liveJudgeDayLimits,
+} from './wizardLimits';
 
 interface LimitsStepProps {
   className?: string;
@@ -26,6 +31,8 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
       updateTrial: state.updateTrial,
     }))
   );
+  // Bumped by Clear all and its Undo so the class grid drops its own Undo (one undo at a time).
+  const [gridKey, setGridKey] = useState(0);
   const [cleared, setCleared] = useState<null | {
     classes: Array<{ id: string; classes: (typeof trials)[number]['classes'] }>;
     judgeDay: Record<string, number>;
@@ -47,28 +54,31 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
     });
     for (const { id, classes: next } of classes) updateTrial(id, { classes: next });
     useWizardStore.setState({ judgeDayLimits: {}, isDirty: true });
+    setGridKey(key => key + 1);
   };
 
   const undoClear = () => {
     if (!cleared) return;
     for (const { id, classes } of cleared.classes) updateTrial(id, { classes });
     useWizardStore.setState({ judgeDayLimits: cleared.judgeDay, isDirty: true });
+    setGridKey(key => key + 1);
     setCleared(null);
   };
 
   return (
-    <div className={`space-y-6 ${className ?? ''}`}>
+    <div className={`space-y-6 ${className ?? ''}`} data-testid="limits-step">
       <Card>
         <CardContent className="pt-6 text-sm text-muted-foreground">
           <p>
-            <strong className="text-foreground">Optional.</strong> Leave a box empty for no limit.
+            <strong className="text-foreground">Optional.</strong> A class box left empty has no
+            class limit; a judge day left empty takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries.
             You can change any of this later: a judge&apos;s limit in Show Desk, a class&apos;s
             limit in Edit class. If you leave every box empty, nothing changes.
           </p>
         </CardContent>
       </Card>
       <JudgeDayLimitsCard />
-      <ClassLimitsGrid trialView={trialView} />
+      <ClassLimitsGrid key={gridKey} trialView={trialView} />
       <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
         <span>
           {anySet

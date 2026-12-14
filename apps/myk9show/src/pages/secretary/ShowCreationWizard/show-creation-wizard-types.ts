@@ -92,6 +92,10 @@ export function getAllowedWizardSteps(editMode: EditMode | undefined): readonly 
   return editMode?.mode === 'add-trials' ? ADD_TRIALS_STEPS : null;
 }
 
+/** Add classes locks the whole step rail; every other mode keeps clicking completed steps. */
+export const isWizardRailClickable = (editMode: EditMode | undefined): boolean =>
+  editMode?.mode !== 'add-classes';
+
 export function isWizardStepAllowed(
   allowed: readonly number[] | null | undefined,
   step: number

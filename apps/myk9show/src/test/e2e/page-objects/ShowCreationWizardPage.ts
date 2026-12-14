@@ -695,6 +695,11 @@ export class ShowCreationWizardPage {
       7: 'Review',
     };
 
+    // The Limits step has no h2/h3: its root carries a test id.
+    if (stepNumber === 6) {
+      await expect(this.page.getByTestId('limits-step')).toBeVisible({ timeout: 5000 });
+      return;
+    }
     // Look for step-specific content
     await expect(
       this.page.locator(

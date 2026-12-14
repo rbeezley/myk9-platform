@@ -6,7 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WIZARD_STEP } from '@/store/wizardSteps';
 import type { WizardState } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
-import { collectJudgeDays, judgeDayKey, limitClassLabel, ownClassLimit } from './wizardLimits';
+import {
+  collectJudgeDays,
+  DEFAULT_JUDGE_DAY_CAPACITY,
+  judgeDayKey,
+  limitClassLabel,
+  ownClassLimit,
+} from './wizardLimits';
 
 interface ReviewLimitsProps {
   trials: WizardState['trials'];
@@ -59,7 +65,9 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
       <CardContent className="space-y-3 text-sm">
         {none ? (
           <p className="text-muted-foreground">
-            No limits set. You can add them later from Show Desk and Edit class.
+            No limits set. Every judge day takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries (the
+            show default) and no class has a cap. You can add limits later from Show Desk and Edit
+            class.
           </p>
         ) : (
           <>
@@ -90,7 +98,9 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
               </div>
             )}
             <p className="text-muted-foreground">
-              Every other class has no class limit; a judge&apos;s daily limit still applies to it.
+              Every other class has no class limit. A judge day with no limit above takes up to{' '}
+              {DEFAULT_JUDGE_DAY_CAPACITY} entries, and a judge&apos;s daily limit applies to every
+              class that judge has.
             </p>
           </>
         )}

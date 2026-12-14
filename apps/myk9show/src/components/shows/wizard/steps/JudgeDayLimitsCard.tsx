@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useWizardStore } from '@/store/wizardStore';
 import { judgeDayLimitPatch } from '@/store/wizardStore.draft';
 import { LimitBox } from './LimitBox';
-import { collectJudgeDays, judgeDayKey } from './wizardLimits';
+import { collectJudgeDays, DEFAULT_JUDGE_DAY_CAPACITY, judgeDayKey } from './wizardLimits';
 
 const dayLabel = (date: string) => format(parseISO(date), 'EEE MMM d');
 
@@ -28,8 +28,9 @@ export const JudgeDayLimitsCard: React.FC = () => {
         <CardTitle>Daily entry limit per judge</CardTitle>
         <p className="text-sm text-muted-foreground">
           Total entries across all classes and trials assigned to that judge on that day. Each entry
-          counts once: a dog entered in three classes is three entries. Leave a box empty for no
-          limit.
+          counts once: a dog entered in three classes is three entries. A judge day left empty takes
+          up to {DEFAULT_JUDGE_DAY_CAPACITY} entries (the show default, which you can change later
+          under Waitlist settings).
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -52,6 +53,9 @@ export const JudgeDayLimitsCard: React.FC = () => {
                         id={`judge-day-limit-${judgeId}-${date}`}
                         ariaLabel={`Entry limit for ${judgeDetails[judgeId]?.name || 'judge'} on ${dayLabel(date)}`}
                         value={judgeDayLimits?.[judgeDayKey(judgeId, date)]}
+                        placeholder={`${DEFAULT_JUDGE_DAY_CAPACITY} (default)`}
+                        blankMeans={`to use the default of ${DEFAULT_JUDGE_DAY_CAPACITY}`}
+                        blankLabel="the default"
                         onCommit={limit =>
                           useWizardStore.setState(state =>
                             judgeDayLimitPatch(state.judgeDayLimits, judgeId, date, limit)

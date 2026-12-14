@@ -10,19 +10,33 @@ interface LimitBoxProps {
   onCommit: (value: number | undefined) => void;
   /** A reason the saved number is unusual but allowed (never blocks). */
   warning?: string | null;
+  /** Finishes "or leave empty ..." in a refusal; a judge's blank uses the default capacity. */
+  blankMeans?: string;
+  /** What a refused box reports it kept when it had no number. */
+  blankLabel?: string;
+  placeholder?: string;
 }
 
 const display = (value: number | undefined) => (value === undefined ? '' : String(value));
 
-const keptNote = (value: number | undefined) =>
-  value === undefined ? 'Kept no limit.' : `Kept ${value}.`;
+const keptNote = (value: number | undefined, blankLabel: string) =>
+  value === undefined ? `Kept ${blankLabel}.` : `Kept ${value}.`;
 
 /**
  * One entry-limit box of the setup Limits step (MYK9-3043). Digits only; commits when left or
  * on Enter. A refused number (0, too large) goes back to what the box had and says why beside
  * it, so the draft only ever holds a limit the server will accept. Empty means no limit.
  */
-export const LimitBox: React.FC<LimitBoxProps> = ({ id, ariaLabel, value, onCommit, warning }) => {
+export const LimitBox: React.FC<LimitBoxProps> = ({
+  id,
+  ariaLabel,
+  value,
+  onCommit,
+  warning,
+  blankMeans,
+  blankLabel = 'no limit',
+  placeholder = 'None',
+}) => {
   const [draft, setDraft] = useState(display(value));
   const [refused, setRefused] = useState<string | null>(null);
   // A limit written elsewhere (Fill empty, Copy, Clear all, Undo) replaces what the box shows.
@@ -34,10 +48,10 @@ export const LimitBox: React.FC<LimitBoxProps> = ({ id, ariaLabel, value, onComm
   }
 
   const commit = () => {
-    const parsed = parseLimitInput(draft);
+    const parsed = parseLimitInput(draft, blankMeans);
     if (parsed.kind === 'error') {
       setDraft(display(value));
-      setRefused(`${parsed.message} ${keptNote(value)}`);
+      setRefused(`${parsed.message} ${keptNote(value, blankLabel)}`);
       return;
     }
     setRefused(null);
@@ -55,7 +69,7 @@ export const LimitBox: React.FC<LimitBoxProps> = ({ id, ariaLabel, value, onComm
         inputMode="numeric"
         autoComplete="off"
         value={draft}
-        placeholder="None"
+        placeholder={placeholder}
         aria-label={ariaLabel}
         aria-invalid={refused ? true : undefined}
         aria-describedby={message ? messageId : undefined}

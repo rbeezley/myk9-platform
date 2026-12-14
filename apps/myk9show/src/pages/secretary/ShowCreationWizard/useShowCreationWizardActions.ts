@@ -500,6 +500,8 @@ export function useShowCreationWizardActions({
             showId: error.showId,
             failedCount: error.failedCount,
           });
+          // The show and its judge assignments are committed, so the judge limits still apply.
+          await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

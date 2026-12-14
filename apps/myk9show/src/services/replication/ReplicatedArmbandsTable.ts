@@ -19,6 +19,7 @@
  *   mode; per-show passes lifted the watermark the all-shows pass read.
  */
 
+import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { ArmbandInUseError } from './armbandInUse';
 import {
@@ -200,6 +201,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
         const rows: ArmbandRow[] = [];
         let cursorUpdatedAt: string | null = null;
         let cursorId: string | null = null;
+        let previousPageLength = 0;
         for (;;) {
           if (signal?.aborted) throw abortReason(signal);
           let query = supabase.from('armbands').select('*');
@@ -230,6 +232,9 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
           if (!last?.updated_at || !last.id) break;
           if (String(last.updated_at) === cursorUpdatedAt && String(last.id) === cursorId) break;
           rows.push(...page);
+          // A page shorter than a server limit already observed is the last (MYK9-3019).
+          if (pageEndsRead(previousPageLength, page.length, POSTGREST_MAX_ROWS)) break;
+          previousPageLength = page.length;
           cursorUpdatedAt = String(last.updated_at);
           cursorId = String(last.id);
         }

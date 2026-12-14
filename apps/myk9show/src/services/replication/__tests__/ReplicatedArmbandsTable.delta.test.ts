@@ -331,8 +331,8 @@ describe('ReplicatedArmbandsTable incremental sync (MYK9-1300)', () => {
 
     expect((await table.sync()).success).toBe(true);
 
-    // Two pages, then the empty page that ends the read (MYK9-2252).
-    expect(state.rowReads).toHaveLength(3);
+    // A full page, then a short one that ends the read (MYK9-2252, MYK9-3019).
+    expect(state.rowReads).toHaveLength(2);
     expect(state.rowReads[0]).toContain('eq("is_available",false)');
     expect(state.rowReads[0]!.some(call => call.startsWith('or('))).toBe(false);
     expect(state.rowReads[1]).toContain('eq("is_available",false)');
@@ -395,8 +395,8 @@ describe('ReplicatedArmbandsTable incremental sync (MYK9-1300)', () => {
 
     expect((await table.sync()).operation).toBe('incremental-sync');
 
-    // Two pages, then the empty page that ends the read (MYK9-2252).
-    expect(state.rowReads).toHaveLength(3);
+    // A full page, then a short one that ends the read (MYK9-2252, MYK9-3019).
+    expect(state.rowReads).toHaveLength(2);
     expect(state.rowReads[0]).toContain(
       `gt("updated_at",${JSON.stringify(new Date(Date.parse(T2) - REPLICATION_INCREMENTAL_BUFFER_MS).toISOString())})`
     );

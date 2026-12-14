@@ -20,6 +20,7 @@ import { ReplicatedTable } from '@myk9/replication';
 import '@/lib/viewerScopeGuard';
 import { resetHonouredAnchorForTests } from '@/features/show-map/cockpit/cockpitAnchorHonoured';
 import { resetIdScanCadence } from '@/services/replication/idScanCadence';
+import { resetObservedServerLimit } from '@/services/replication/pagerServerLimit';
 import {
   IDBFactory as FDBFactory,
   IDBDatabase as FDBDatabase,
@@ -174,6 +175,7 @@ beforeEach(() => {
   resetHonouredAnchorForTests();
   // Device-session id-scan stamps (MYK9-1302) must not leak between tests.
   resetIdScanCadence();
+  resetObservedServerLimit();
   if (hasDom) installDefaultMatchMedia();
   // Reset Supabase mock to defaults
   resetMockSupabase();

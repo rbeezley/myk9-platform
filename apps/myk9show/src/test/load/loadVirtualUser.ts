@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { decideRemoteCount, recordRemoteCountPass } from '@myk9/replication';
 import { POSTGREST_MAX_ROWS } from '../../services/replication/postgrestMaxRows';
 import {
+  createDevicePageLimit,
   PassRecorder,
   type ReaderContext,
   type VirtualUserRequestSample,
@@ -126,6 +127,7 @@ export class LoadVirtualUser {
    */
   /** Held across passes, as the app's cache is held across a device's polls (MYK9-3028). */
   private readonly enrichmentCache = new EnrichmentCache();
+  private readonly pageEndsRead = createDevicePageLimit();
   private readonly inFlight = new Set<Promise<void>>();
   /** Ticks that fired while the previous pass was still running, and so did nothing. */
   private skipped = 0;
@@ -238,6 +240,7 @@ export class LoadVirtualUser {
           },
         };
       },
+      pageEndsRead: this.pageEndsRead,
       enrichmentCache: this.enrichmentCache,
       tally: rows => {
         recorder.rows += rows;

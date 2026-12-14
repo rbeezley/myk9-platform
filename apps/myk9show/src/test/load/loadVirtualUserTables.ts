@@ -99,6 +99,7 @@ async function readKeysetDelta<T extends TimestampedRow>(
 ): Promise<T[] | null> {
   const rows: T[] = [];
   let cursor: { updatedAt: string; id: string } | undefined;
+  let previousPageLength = 0;
   for (;;) {
     const page = await ctx.request<T>(table, () => {
       const query = narrow(ctx.client.from(table).select(select));
@@ -121,6 +122,9 @@ async function readKeysetDelta<T extends TimestampedRow>(
     if (!last?.updated_at || !last.id) break;
     if (String(last.updated_at) === cursor?.updatedAt && String(last.id) === cursor.id) break;
     rows.push(...page.rows);
+    // A page shorter than a limit this device has seen ends the read (MYK9-3019).
+    if (ctx.pageEndsRead(previousPageLength, page.rows.length, KEYSET_PAGE_SIZE)) break;
+    previousPageLength = page.rows.length;
     cursor = { updatedAt: String(last.updated_at), id: String(last.id) };
   }
   ctx.advance(table, rows);
@@ -274,6 +278,7 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
     const rows: TimestampedRow[] = [];
     let firstPage: TimestampedRow[] = [];
     let cursor: { updatedAt: string; id: string } | undefined;
+    let previousPageLength = 0;
     for (;;) {
       const page = await ctx.request<TimestampedRow>('armbands', () => {
         const query = assigned(ctx.client.from('armbands').select('*'));
@@ -297,6 +302,8 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
       if (String(last.updated_at) === cursor?.updatedAt && String(last.id) === cursor.id) break;
       if (!cursor) firstPage = page.rows;
       rows.push(...page.rows);
+      if (ctx.pageEndsRead(previousPageLength, page.rows.length, KEYSET_PAGE_SIZE)) break;
+      previousPageLength = page.rows.length;
       cursor = { updatedAt: String(last.updated_at), id: String(last.id) };
     }
     ctx.advance('armbands', firstPage);

@@ -35,7 +35,7 @@ describe('pagers stop on an empty page, not a short one (MYK9-2252)', () => {
     const rows = await fetchChangedDogs(0);
 
     expect(new Set(rows.map(row => row.id)).size).toBe(COUNT);
-    expect(server.table.requests.at(-1)).toMatch(/-> 0$/);
+    expect(server.table.requests.at(-1)).toMatch(/-> 300$/);
   });
 
   it('fetchChangedRegistrations reads every registration', async () => {
@@ -44,10 +44,10 @@ describe('pagers stop on an empty page, not a short one (MYK9-2252)', () => {
     const rows = await fetchChangedRegistrations(0);
 
     expect(new Set(rows.map(row => row.id)).size).toBe(COUNT);
-    expect(server.table.requests.at(-1)).toMatch(/-> 0$/);
+    expect(server.table.requests.at(-1)).toMatch(/-> 300$/);
   });
 
-  it('fetchVisibleRegistrationIds returns the whole id set', async () => {
+  it('fetchVisibleRegistrationIds returns the whole id set and still ends on an empty page (pruning scan)', async () => {
     server.table = createFakePostgrestTable(makeRows(), 500);
 
     const ids = await fetchVisibleRegistrationIds();

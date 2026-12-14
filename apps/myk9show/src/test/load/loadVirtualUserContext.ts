@@ -69,12 +69,28 @@ export interface ReaderContext {
     readonly scan: boolean;
     record(): void;
   };
+  /**
+   * What this device has learned about the server's row limit (MYK9-3019,
+   * `services/replication/pagerServerLimit.ts`, mirrored here because the harness
+   * imports no application code): call once per non-empty page; true when that page
+   * is provably the last one, so the app skips the empty confirmation request.
+   */
+  pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
   /** What the app remembers between classes deltas, so an unchanged class costs no follow-up. */
   readonly enrichmentCache: EnrichmentCache;
   /** Count rows a pass downloaded, for the pass result. */
   tally(rows: number): void;
   /** Issue one request, record a sample for it, and never throw. */
   request<T>(label: string, run: () => PromiseLike<PostgrestResult>): Promise<RequestOutcome<T>>;
+}
+
+/** One device's learned server row limit: the harness twin of the app's `createPagerServerLimit`. */
+export function createDevicePageLimit(): ReaderContext['pageEndsRead'] {
+  let floor = 0;
+  return (previousPageLength, pageLength, requestedSize) => {
+    if (previousPageLength > floor) floor = previousPageLength;
+    return pageLength > 0 && pageLength < Math.min(floor, requestedSize);
+  };
 }
 
 const failed = <T>(): RequestOutcome<T> => ({ ok: false, rows: [], count: null });

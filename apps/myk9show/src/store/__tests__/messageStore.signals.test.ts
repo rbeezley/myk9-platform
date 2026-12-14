@@ -456,16 +456,32 @@ describe('message live signals', () => {
     const sub = await joined();
     await settle();
     useMessageStore.setState({ error: 'Failed to load message threads' });
+    const original = useMessageStore.getState().fetchThreads;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    // The recovery's show read is held open, so the two flushes genuinely overlap.
+    useMessageStore.setState({
+      fetchThreads: vi.fn(async () => {
+        await held;
+        return true;
+      }),
+    });
 
-    // Recovery starts, then a separate flush fails before it finishes.
     sub.onStatus?.('CLOSED');
     sub.onStatus?.('SUBSCRIBED');
     await vi.advanceTimersByTimeAsync(300);
     db.failIdReads = true;
     sub.listener(signal('late'));
-    await settle();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+
+    release();
+    await vi.advanceTimersByTimeAsync(400);
 
     expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+    useMessageStore.setState({ fetchThreads: original });
   });
 
   it('keeps a live-read error recorded during the initial load', async () => {

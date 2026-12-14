@@ -62,29 +62,30 @@ async function isWholeShow(showId: string): Promise<boolean> {
 
 /**
  * MYK9-3018: an exhibitor-only device keeps armbands and judge assignments for the shows it
- * attends. Opening any other show online loads them for that show and remembers it, so the show
- * stays available offline afterwards. Offline it loads nothing and the page shows what it has.
+ * attends. Opening any other show remembers it for this account; the same background pass that
+ * syncs every table then backfills it, and it stays available offline. Nothing here waits on the
+ * network, so a slow connection never holds the page or reads as a failed show.
  */
-async function loadAttendedShowData(showId: string, online: boolean): Promise<PastShowLoadState> {
+export const ATTENDED_SHOW_LOADED_EVENT = 'myk9:attended-show-loaded';
+
+function loadAttendedShowData(showId: string, online: boolean): PastShowLoadState {
   if (!isExhibitorOnlyAccount() || getOpenedShowIds().has(showId) || !online) return 'ready';
-  // Background only: the page already has the show, so it never waits behind a spinner or a
-  // "not downloaded" notice. A failure is retried on the next open.
-  try {
-    const results = await Promise.all([
-      replicatedArmbandsTable.sync(showId),
-      replicatedJudgeAssignmentsTable.sync(showId),
-    ]);
-    const failed = results.find(result => !result.success);
-    if (failed) throw new Error(failed.error ?? 'the show armbands or judges did not load');
-    rememberOpenedShow(showId);
-    return 'loaded';
-  } catch (error) {
-    logger.warn('[attended-shows] Loading an opened show failed', 'replication', {
-      showId,
-      message: error instanceof Error ? error.message : String(error),
+  rememberOpenedShow(showId);
+  void Promise.all([replicatedArmbandsTable.sync(), replicatedJudgeAssignmentsTable.sync()])
+    .then(results => {
+      const failed = results.find(result => !result.success);
+      if (failed) throw new Error(failed.error ?? 'the show armbands or judges did not load');
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+    })
+    .catch(error => {
+      // The show stays remembered, so the next background pass retries the backfill.
+      logger.warn('[attended-shows] Loading an opened show failed', 'replication', {
+        showId,
+        message: error instanceof Error ? error.message : String(error),
+      });
     });
-    return 'ready';
-  }
+  return 'ready';
 }
 
 async function load(
@@ -98,8 +99,8 @@ async function load(
     if (show.status !== 'completed') return loadAttendedShowData(showId, online);
     const past = await loadCompletedShow(showId, online, startDownloading);
     if (past !== 'ready' && past !== 'loaded') return past;
-    const attended = await loadAttendedShowData(showId, online);
-    return past === 'loaded' || attended === 'loaded' ? 'loaded' : 'ready';
+    loadAttendedShowData(showId, online);
+    return past;
   } catch (error) {
     logger.warn('[past-shows] Loading a show failed', 'replication', {
       showId,

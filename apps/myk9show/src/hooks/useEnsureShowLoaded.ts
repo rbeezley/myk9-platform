@@ -6,6 +6,7 @@ import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
+  ATTENDED_SHOW_LOADED_EVENT,
   ensureShowLoaded,
   PAST_SHOW_RETRY_EVENT,
   type PastShowLoadState,
@@ -23,7 +24,9 @@ const PENDING_RETRY_MS = [2000, 6000, ...Array.from({ length: 40 }, () => 15000)
  */
 export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadState | 'loading' {
   const queryClient = useQueryClient();
-  const { user } = useAuthContext();
+  const { user, getUserRoles } = useAuthContext();
+  // The account registers once its roles resolve; opening a show before then must run again.
+  const roleKey = [...getUserRoles()].sort().join(',');
   const isAccount = isAccountSession(user);
   const [state, setState] = useState<{ showId: string; value: PastShowLoadState } | null>(null);
 
@@ -72,24 +75,29 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
               showQueryKeys.detail(showId),
               ['trials'],
               ['classes'],
-              ['judges', 'assignments'],
-              ['armbands'],
             ];
             for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey });
           }
         });
     };
     run();
+    // MYK9-3018: an opened show's armbands and judges landed in the background.
+    const refreshAttendedData = () => {
+      void queryClient.invalidateQueries({ queryKey: ['judges', 'assignments'] });
+      void queryClient.invalidateQueries({ queryKey: ['armbands'] });
+    };
+    window.addEventListener(ATTENDED_SHOW_LOADED_EVENT, refreshAttendedData);
     // Coming back online retries a show that was not downloaded.
     window.addEventListener('online', run);
     window.addEventListener(PAST_SHOW_RETRY_EVENT, run);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      window.removeEventListener(ATTENDED_SHOW_LOADED_EVENT, refreshAttendedData);
       window.removeEventListener('online', run);
       window.removeEventListener(PAST_SHOW_RETRY_EVENT, run);
     };
-  }, [showId, isAccount, queryClient]);
+  }, [showId, isAccount, roleKey, queryClient]);
 
   // Nothing loads for a guest or a missing id, so there is nothing to wait for.
   if (

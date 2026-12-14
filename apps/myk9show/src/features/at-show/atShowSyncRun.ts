@@ -4,6 +4,7 @@
  * once with an AbortError, and no further table sync starts. The table syncs
  * receive the signal, so their engine guards also stop any destructive step.
  */
+import { rememberOpenedShow } from '@/services/replication/attendedShowsFilter';
 import { ABORTED_SYNC_MESSAGE, abortableWait } from '@myk9/replication';
 import {
   replicatedArmbandsTable,
@@ -29,6 +30,8 @@ export function startAtShowSyncRun(
   forceFullSync: boolean,
   after?: Promise<unknown>
 ): AtShowSyncRun {
+  // MYK9-3018: working a show makes it one the device attends, so its armbands load below.
+  rememberOpenedShow(showId);
   const controller = new AbortController();
   const { signal } = controller;
   const started = new Set<Promise<unknown>>();

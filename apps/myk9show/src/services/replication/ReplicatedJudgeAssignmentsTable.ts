@@ -144,24 +144,18 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
 
   /**
    * Sync judge assignments from Supabase.
-   * An unscoped pass reads every row the account may see, except that an exhibitor-only device
-   * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`); a scope is one show.
+   * No sync scope filter: every row the account may see, except that an exhibitor-only device keeps
+   * just the shows it attends (MYK9-3018, `attendedShowsFilter`).
    * No deleted_at filter — judge_assignments uses hard deletes (ON DELETE CASCADE).
    */
-  async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+  async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
-    const scopeValue = syncScopeId || undefined;
-    const attended = await getAttendedShowsFilter(scopeValue);
+    // MYK9-3018: an exhibitor-only device keeps just the shows it attends; null keeps every show.
+    const attended = await getAttendedShowsFilter();
     // A show that joined the attended set has old timestamps: one full sync backfills it.
-    const backfill = !scopeValue && attendedScopeGrew(this.getTableName(), attended);
-    const scopeQuery = <
-      Q extends { eq: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q },
-    >(
-      query: Q
-    ): Q => {
-      if (scopeValue) return query.eq('show_id', scopeValue);
-      return attended ? query.in('show_id', attendedIdList(attended)) : query;
-    };
+    const backfill = attendedScopeGrew(this.getTableName(), attended);
+    const scopeQuery = <Q extends { in: (c: string, v: string[]) => Q }>(query: Q): Q =>
+      attended ? query.in('show_id', attendedIdList(attended)) : query;
 
     const adapter: SyncReplicatedTableAdapter<JudgeAssignmentJoinedRow, ReplicatedJudgeAssignment> =
       {
@@ -257,14 +251,13 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
         // The engine skips the cleanup unless the fetch returned the whole
         // server count (the fetch is not paged; PostgREST caps it at max_rows).
         cleanupStaleRowsOnFullSync: true,
-        filterLocalRows: rows => rows.filter(row => keepsShow(row.showId, scopeValue, attended)),
-        ...(scopeValue ? { localScopeIndex: 'show' as const } : {}),
+        filterLocalRows: rows => rows.filter(row => keepsShow(row.showId, attended)),
       };
 
     const result = await syncReplicatedTable(
       this,
       adapter,
-      scopeValue ? { value: scopeValue } : {},
+      {},
       {
         forceFullSync: options?.forceFullSync === true || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
@@ -272,7 +265,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
       }
     );
 
-    if (result.success && !scopeValue) commitAttendedScope(this.getTableName(), attended);
+    if (result.success) commitAttendedScope(this.getTableName(), attended);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

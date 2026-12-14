@@ -10,6 +10,7 @@
  * @module services/database/entries/userEntriesRead
  */
 
+import { rememberOpenedShows } from '@/services/replication/attendedShowsFilter';
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
@@ -318,6 +319,8 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     }
 
     logQuery('entries', 'select_user_entries', Date.now() - startTime);
+    // MYK9-3018: the account's own entries name the shows an exhibitor device keeps armbands for.
+    rememberOpenedShows(result.data.map(row => String(row.show_id ?? '')));
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {
         logger.warn('My Entries receipt-reference refresh failed', 'database', {

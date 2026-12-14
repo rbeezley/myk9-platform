@@ -3,8 +3,8 @@
  *
  * An exhibitor can read the armbands and judge assignments of every published show, so the
  * background pass pulled them all. A device that holds no staff role now keeps only the shows the
- * person ATTENDS: shows they entered, plus any show they opened while online (remembered per
- * account, so it stays available offline). Other shows load when they are opened
+ * person ATTENDS: shows they opened while online, work at (ringside), or name in their own entries
+ * read, remembered per account so they stay available offline. Opening any other show loads it
  * (`loadAttendedShowData`).
  *
  * Staff (secretary, judge, club admin, chairman, steward, site admin) are never filtered, and
@@ -18,7 +18,6 @@
  */
 import { UserRole } from '@/types/auth-types';
 import { features } from '@/config/features';
-import { replicatedEntriesTable } from './ReplicatedEntriesTable';
 
 export const MAX_ATTENDED_SHOW_IDS = 150;
 /** Matches no row: lets a filtered query ask for "no shows" without an empty IN list. */
@@ -83,11 +82,20 @@ export function getOpenedShowIds(): ReadonlySet<string> {
   return account ? (readIds(OPENED_KEY + account.authUserId) ?? new Set()) : new Set();
 }
 
-export function rememberOpenedShow(showId: string): void {
+/**
+ * Remember shows this account attends: one it opened, the show it is working at, or a show its own
+ * entries are in (the account-level My Entries read). The next background pass backfills them.
+ */
+export function rememberOpenedShows(showIds: Iterable<string>): void {
   if (!account) return;
   const opened = new Set(getOpenedShowIds());
-  opened.add(showId);
-  writeIds(OPENED_KEY + account.authUserId, opened);
+  const before = opened.size;
+  for (const id of showIds) if (id) opened.add(id);
+  if (opened.size !== before) writeIds(OPENED_KEY + account.authUserId, opened);
+}
+
+export function rememberOpenedShow(showId: string): void {
+  rememberOpenedShows([showId]);
 }
 
 export function resetAttendedShowsForTests(): void {
@@ -98,14 +106,9 @@ export function resetAttendedShowsForTests(): void {
  * The shows this exhibitor attends, or null when nothing is left out (a scoped pass, a staff or
  * unresolved account, the flag off, or more shows than a request URL carries).
  */
-export async function getAttendedShowsFilter(
-  scopeValue: string | undefined
-): Promise<AttendedShowsFilter | null> {
-  if (scopeValue || !isExhibitorOnlyAccount()) return null;
-  const ids = new Set<string>(getOpenedShowIds());
-  for (const entry of await replicatedEntriesTable.getAllOrThrow()) {
-    if (entry.showId) ids.add(entry.showId);
-  }
+export async function getAttendedShowsFilter(): Promise<AttendedShowsFilter | null> {
+  if (!isExhibitorOnlyAccount()) return null;
+  const ids = getOpenedShowIds();
   if (ids.size > MAX_ATTENDED_SHOW_IDS) return null;
   return { showIds: ids };
 }
@@ -115,13 +118,11 @@ export function attendedIdList(filter: AttendedShowsFilter): string[] {
   return filter.showIds.size > 0 ? [...filter.showIds] : [NO_SHOW_ID];
 }
 
-/** Keep a local row of this table's scope: the scoped show, and (when filtered) attended shows. */
+/** Keep a local row of this table's scope: every show, or (when filtered) the attended ones. */
 export function keepsShow(
   showId: string | null | undefined,
-  scopeValue: string | undefined,
   filter: AttendedShowsFilter | null
 ): boolean {
-  if (scopeValue) return showId === scopeValue;
   if (!filter) return true;
   return Boolean(showId && filter.showIds.has(showId));
 }

@@ -23,16 +23,16 @@ vi.mock('../ReplicatedClassesTable', () => ({ replicatedClassesTable: {} }));
 vi.mock('../ReplicatedEntriesTable', () => ({ replicatedEntriesTable: {} }));
 vi.mock('../ReplicatedArmbandsTable', () => ({
   replicatedArmbandsTable: {
-    sync: async (scope: string) => {
-      world.calls.push(`armbands:${scope}`);
+    sync: async () => {
+      world.calls.push('armbands');
       return result();
     },
   },
 }));
 vi.mock('../ReplicatedJudgeAssignmentsTable', () => ({
   replicatedJudgeAssignmentsTable: {
-    sync: async (scope: string) => {
-      world.calls.push(`judges:${scope}`);
+    sync: async () => {
+      world.calls.push('judges');
       return result();
     },
   },
@@ -63,9 +63,9 @@ describe('ensureShowLoaded for an exhibitor-only account (MYK9-3018)', () => {
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
   });
 
-  it('loads the armbands and judges of an opened show once, and remembers it', async () => {
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
-    expect(world.calls).toEqual(['armbands:s1', 'judges:s1']);
+  it('remembers an opened show and runs the background sync once, without waiting on it', async () => {
+    await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
+    await vi.waitFor(() => expect(world.calls).toEqual(['armbands', 'judges']));
     expect(getOpenedShowIds().has('s1')).toBe(true);
 
     resetPastShowLoaderForTests();
@@ -73,25 +73,23 @@ describe('ensureShowLoaded for an exhibitor-only account (MYK9-3018)', () => {
     expect(world.calls).toHaveLength(2);
   });
 
-  it('loads nothing offline, for staff, or with the flag off', async () => {
-    await expect(ensureShowLoaded('s1', false)).resolves.toBe('ready');
+  it('does nothing offline, for staff, or with the flag off', async () => {
+    await ensureShowLoaded('s1', false);
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.SECRETARY] });
     resetPastShowLoaderForTests();
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
+    await ensureShowLoaded('s1', true);
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
     flags.replicationAttendedShowsOnly = false;
     resetPastShowLoaderForTests();
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
+    await ensureShowLoaded('s1', true);
     expect(world.calls).toEqual([]);
+    expect(getOpenedShowIds().size).toBe(0);
   });
 
-  it('stays ready on a failed load and tries again on the next open', async () => {
+  it('stays ready when the background sync fails, and keeps the show for the next pass', async () => {
     world.ok = false;
     await expect(ensureShowLoaded('s1', true)).resolves.toBe('ready');
-    expect(getOpenedShowIds().has('s1')).toBe(false);
-
-    world.ok = true;
-    resetPastShowLoaderForTests();
-    await expect(ensureShowLoaded('s1', true)).resolves.toBe('loaded');
+    await vi.waitFor(() => expect(world.calls).toHaveLength(2));
+    expect(getOpenedShowIds().has('s1')).toBe(true);
   });
 });

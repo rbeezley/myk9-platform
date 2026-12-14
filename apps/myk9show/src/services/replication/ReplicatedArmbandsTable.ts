@@ -22,13 +22,6 @@
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { ArmbandInUseError } from './armbandInUse';
 import {
-  attendedIdList,
-  attendedScopeGrew,
-  commitAttendedScope,
-  getAttendedShowsFilter,
-  keepsShow,
-} from './attendedShowsFilter';
-import {
   abortReason,
   ReplicatedTable,
   syncReplicatedTable,
@@ -42,6 +35,13 @@ import {
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
+import {
+  attendedIdList,
+  attendedScopeGrew,
+  commitAttendedScope,
+  getAttendedShowsFilter,
+  keepsShow,
+} from './attendedShowsFilter';
 
 /**
  * Database row type for armbands table
@@ -179,30 +179,21 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
    * pass reads every changed row, assigned or released; a full sync reads only
    * assigned rows, so cleanup removes whatever was released.
    *
-   * An unscoped pass reads every show the account may see, except that an exhibitor-only device
-   * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`); a scope is one show.
+   * The scope argument is ignored: armbands sync every show, except that an exhibitor-only device
+   * keeps just the shows it attends (MYK9-3018, `attendedShowsFilter`).
    */
-  async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
-    return this.runSync(options?.forceFullSync === true, options?.signal, syncScopeId || undefined);
+  async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
+    return this.runSync(options?.forceFullSync === true, options?.signal);
   }
 
-  private async runSync(
-    forceFullSync: boolean,
-    signal?: AbortSignal,
-    scopeValue?: string
-  ): Promise<SyncResult> {
+  private async runSync(forceFullSync: boolean, signal?: AbortSignal): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
-    const attended = await getAttendedShowsFilter(scopeValue);
+    // MYK9-3018: an exhibitor-only device keeps just the shows it attends; null keeps every show.
+    const attended = await getAttendedShowsFilter();
     // A show that joined the attended set has old timestamps: one full sync backfills it.
-    const backfill = !scopeValue && attendedScopeGrew(this.getTableName(), attended);
-    const scopeQuery = <
-      Q extends { eq: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q },
-    >(
-      query: Q
-    ): Q => {
-      if (scopeValue) return query.eq('show_id', scopeValue);
-      return attended ? query.in('show_id', attendedIdList(attended)) : query;
-    };
+    const backfill = attendedScopeGrew(this.getTableName(), attended);
+    const scopeQuery = <Q extends { in: (c: string, v: string[]) => Q }>(query: Q): Q =>
+      attended ? query.in('show_id', attendedIdList(attended)) : query;
 
     // Rows a multi-page full sync read after its first page. The full read skips
     // released rows, so a release committed during paging would otherwise sit
@@ -302,14 +293,13 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       // proof (MYK9-880): when an account's LAST visible armband is hard-deleted,
       // its copy stays until a later full sync returns at least one row.
       cleanupStaleRowsOnFullSync: true,
-      filterLocalRows: rows => rows.filter(row => keepsShow(row.showId, scopeValue, attended)),
-      ...(scopeValue ? { localScopeIndex: 'show' as const } : {}),
+      filterLocalRows: rows => rows.filter(row => keepsShow(row.showId, attended)),
     };
 
     const result = await syncReplicatedTable(
       this,
       adapter,
-      scopeValue ? { value: scopeValue } : {},
+      {},
       {
         forceFullSync: forceFullSync || backfill,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
@@ -317,7 +307,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       }
     );
 
-    if (result.success && !scopeValue) commitAttendedScope(this.getTableName(), attended);
+    if (result.success) commitAttendedScope(this.getTableName(), attended);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

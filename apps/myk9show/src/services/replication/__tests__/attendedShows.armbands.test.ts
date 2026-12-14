@@ -16,13 +16,6 @@ import {
 const flags = vi.hoisted(() => ({ replicationAttendedShowsOnly: true }));
 vi.mock('@/config/features', () => ({ features: flags }));
 
-const entries = vi.hoisted(() => ({ showIds: [] as string[] }));
-vi.mock('../ReplicatedEntriesTable', () => ({
-  replicatedEntriesTable: {
-    getAllOrThrow: async () => entries.showIds.map(showId => ({ showId })),
-  },
-}));
-
 type Row = Record<string, unknown>;
 const server = vi.hoisted(() => ({ armbands: [] as Row[], calls: [] as string[] }));
 
@@ -87,10 +80,10 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     await databaseManager.reset();
     localStorage.clear();
     flags.replicationAttendedShowsOnly = true;
-    entries.showIds = ['show-a'];
     server.calls = [];
     server.armbands = [armband('a1', 'show-a'), armband('b1', 'show-b')];
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
+    rememberOpenedShow('show-a');
     table = new ReplicatedArmbandsTable();
   });
 
@@ -120,22 +113,19 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
 
   it('keeps every show while roles are not known yet, and with the flag off', async () => {
     setSyncAccount({ authUserId: 'u1', roles: [] });
-    expect(await getAttendedShowsFilter(undefined)).toBeNull();
+    expect(await getAttendedShowsFilter()).toBeNull();
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
     flags.replicationAttendedShowsOnly = false;
-    expect(await getAttendedShowsFilter(undefined)).toBeNull();
+    expect(await getAttendedShowsFilter()).toBeNull();
   });
 
-  it('loads one show when it is opened (a scoped pass), and keeps it on the next unscoped pass', async () => {
+  it('picks up a show opened later with one full sync', async () => {
     await table.sync('', { forceFullSync: true });
-
-    const opened = await table.sync('show-b');
-    expect(opened.success).toBe(true);
-    expect(server.calls).toContain('rows show:show-b');
-    expect(await table.get('b1')).toMatchObject({ id: 'b1' });
+    expect(await table.get('b1')).toBeNull();
 
     rememberOpenedShow('show-b');
-    const next = await table.sync('');
+    const next = await table.sync();
+
     expect(next.success).toBe(true);
     expect(await table.get('b1')).toMatchObject({ id: 'b1' });
   });
@@ -143,7 +133,7 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
   it('backfills with one full sync when a show is entered later', async () => {
     await table.sync('', { forceFullSync: true });
     server.armbands.push({ ...armband('c1', 'show-c'), updated_at: '2026-01-01T00:00:00Z' });
-    entries.showIds = ['show-a', 'show-c'];
+    rememberOpenedShow('show-c');
 
     await table.sync('');
 

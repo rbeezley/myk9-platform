@@ -3,9 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@/types/auth-types';
 
 vi.mock('@/config/features', () => ({ features: { replicationAttendedShowsOnly: true } }));
-vi.mock('../ReplicatedEntriesTable', () => ({
-  replicatedEntriesTable: { getAllOrThrow: async () => [{ showId: 'show-a' }] },
-}));
 
 const engine = vi.hoisted(() => ({ adapters: [] as Array<Record<string, unknown>> }));
 vi.mock('@myk9/replication', async importOriginal => {
@@ -46,7 +43,11 @@ vi.mock('@myk9/core', () => ({
 }));
 
 import { ReplicatedJudgeAssignmentsTable } from '../ReplicatedJudgeAssignmentsTable';
-import { resetAttendedShowsForTests, setSyncAccount } from '../attendedShowsFilter';
+import {
+  rememberOpenedShow,
+  resetAttendedShowsForTests,
+  setSyncAccount,
+} from '../attendedShowsFilter';
 
 type Adapter = {
   getRemoteRowCount: (ctx: object) => Promise<number | undefined>;
@@ -61,6 +62,7 @@ describe('ReplicatedJudgeAssignmentsTable attended shows (MYK9-3018)', () => {
     resetAttendedShowsForTests();
     localStorage.clear();
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
+    rememberOpenedShow('show-a');
   });
 
   it('filters the fetch, the count and the local rows to the attended shows', async () => {
@@ -74,19 +76,10 @@ describe('ReplicatedJudgeAssignmentsTable attended shows (MYK9-3018)', () => {
     expect(adapter.filterLocalRows(rows)).toEqual([{ showId: 'show-a' }]);
   });
 
-  it('reads one show for a scoped pass, and everything for staff', async () => {
-    await new ReplicatedJudgeAssignmentsTable().sync('show-b');
-    const scoped = engine.adapters[0] as unknown as Adapter;
-    await scoped.fetchRemoteRows({ since: 0 });
-    expect(db.filters).toContain('eq show_id show-b');
-    expect(scoped.filterLocalRows([{ showId: 'show-a' }, { showId: 'show-b' }])).toEqual([
-      { showId: 'show-b' },
-    ]);
-
+  it('reads everything for staff', async () => {
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.JUDGE] });
-    db.filters = [];
     await new ReplicatedJudgeAssignmentsTable().sync();
-    const staff = engine.adapters[1] as unknown as Adapter;
+    const staff = engine.adapters[0] as unknown as Adapter;
     await staff.fetchRemoteRows({ since: 0 });
     expect(db.filters).toEqual([]);
     expect(staff.filterLocalRows([{ showId: 'show-b' }])).toHaveLength(1);

@@ -293,23 +293,18 @@ const ShowCreationWizardPageContent: React.FC = () => {
     }
     // Said once, and only for a draft the resume banner would offer back: auto-fill alone
     // marks the form dirty, and "kept" would then describe a show that does not exist.
-    if (
-      !isEditMode &&
-      !hasUnsavedCreate &&
-      hasDraftContent({ showName: show.name, trialCount: trials.length })
-    ) {
+    if (!isEditMode && hasDraftContent({ showName: show.name, trialCount: trials.length })) {
       notifications.info('We kept this show so you can finish it later.');
     }
-    navigate(closeTarget);
-  }, [
-    hasUnsavedWork,
-    hasUnsavedCreate,
-    isEditMode,
-    show.name,
-    trials.length,
-    navigate,
-    closeTarget,
-  ]);
+    // Cancel / Back is the deliberate exit (MYK9-1793): the toast above says the show is kept,
+    // so it never opens the leave prompt that sidebar links and browser Back get.
+    selfNavigationRef.current += 1;
+    try {
+      navigate(closeTarget);
+    } finally {
+      selfNavigationRef.current -= 1;
+    }
+  }, [hasUnsavedWork, isEditMode, show.name, trials.length, navigate, closeTarget]);
 
   // Create mode persists as she types, so once she leaves nothing is "unsaved". Clearing the
   // flag on the way out is what lets the resume banner (hidden while dirty) appear when she
@@ -644,7 +639,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
         </div>
       </div>
 
-      {/* Edit modes only: create mode keeps its draft and never asks. */}
+      {/* Edit modes only: Cancel in create mode keeps the draft and never asks. */}
       <DiscardChangesDialog
         open={showConfirmDialog}
         onOpenChange={setShowConfirmDialog}

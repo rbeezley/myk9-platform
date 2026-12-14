@@ -5,7 +5,7 @@
  * the dog store, the people query and the Supabase client are faked.
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { fromAny } from '@total-typescript/shoehorn';
 import { render } from '@/test/utils/testUtils';

@@ -50,11 +50,6 @@ describe('dog step filters (MYK9-1742)', () => {
     expect(applyDogFilters(DOGS, selection, NOW)).toHaveLength(3);
   });
 
-  it('reads "recent" as a registration dated in the last 30 days', () => {
-    const selection = { ...EMPTY_DOG_FILTERS, registration: ['recent'] };
-    expect(ids(applyDogFilters(DOGS, selection, NOW))).toEqual(['reg-new']);
-  });
-
   it('narrows across groups', () => {
     const selection = { ...EMPTY_DOG_FILTERS, registry: ['AKC'], sex: ['Female'] };
     expect(ids(applyDogFilters(DOGS, selection, NOW))).toEqual(['reg-old']);

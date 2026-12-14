@@ -23,7 +23,7 @@ export function WizardCreateLeaveGuard({
     () => ({
       title: 'Leave without finishing this show?',
       description:
-        'This show is not created yet. We keep what you have typed on this device, and Add Show offers it back as "Picking up where you left off". If you clear your browser data first, it is gone.',
+        'This show is not created yet. We keep what you have entered on this device, and Add Show offers it back as "Picking up where you left off". If you clear your browser data first, it is gone.',
       stayLabel: 'Keep working',
       leaveLabel: 'Leave for now',
     }),

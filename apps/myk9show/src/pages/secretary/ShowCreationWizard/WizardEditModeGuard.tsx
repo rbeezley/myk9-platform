@@ -12,7 +12,7 @@ interface WizardEditModeGuardProps {
 /**
  * Edit-mode wizards (add-classes / add-trials) have no resumable draft: reopening rebuilds it
  * from what is stored, so leaving silently loses the work. Create mode persists its draft and
- * is deliberately not guarded. This is the guard the retired Add Classes panel carried.
+ * has its own, lighter guard (WizardCreateLeaveGuard). This is the guard the retired Add Classes panel carried.
  */
 export function WizardEditModeGuard({
   editMode,

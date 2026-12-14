@@ -13,6 +13,8 @@ function FakeWizard({ startDirty }: { startDirty: boolean }) {
     <>
       <WizardCreateLeaveGuard hasUnsavedWork={dirty} selfNavigationRef={selfNavigationRef} />
       <button onClick={() => setDirty(false)}>finish</button>
+      <button onClick={() => (selfNavigationRef.current += 1)}>start own navigation</button>
+      <Link to="/shows/new?step=2">Same page link</Link>
       <Link to="/elsewhere">Sidebar link</Link>
     </>
   );
@@ -70,5 +72,20 @@ describe('WizardCreateLeaveGuard', () => {
     const cleanEvent = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(cleanEvent);
     expect(cleanEvent.defaultPrevented).toBe(false);
+  });
+
+  it('stays quiet while the wizard navigates on its own behalf', async () => {
+    renderWizard(true);
+    await userEvent.click(screen.getByText('start own navigation'));
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('lets a same-path search change through without asking', async () => {
+    const router = renderWizard(true);
+    await userEvent.click(screen.getByText('Same page link'));
+    expect(screen.queryByText('Leave without finishing this show?')).toBeNull();
+    expect(router.state.location.search).toBe('?step=2');
   });
 });

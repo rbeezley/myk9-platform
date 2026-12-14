@@ -272,7 +272,8 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
   // returned rows always moves it; only an empty read leaves the reader cold.
   // Not modelled: a warm reader whose every armband is later released, which the
   // app (holding no rows again) would also read in full.
-  const cold = ctx.sinceIso('armbands', 0) === new Date(0).toISOString();
+  const cold =
+    ctx.sinceIso('armbands', 0) === new Date(0).toISOString() && !ctx.isKnownEmpty('armbands');
   await countedDelta(ctx, 'armbands', assigned, async () => {
     if (!cold) return readKeysetDelta(ctx, 'armbands', '*');
     const rows: TimestampedRow[] = [];

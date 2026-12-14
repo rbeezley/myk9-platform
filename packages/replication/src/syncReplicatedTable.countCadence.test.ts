@@ -262,6 +262,21 @@ describe('a scope the server reported empty is not forced every pass (MYK9-3037)
     expect(await table.get('1')).toMatchObject({ name: 'A' });
   });
 
+  it('rows added by an uncounted incremental pass, then evicted, still force a full sync', async () => {
+    const state = { rows: [] as RemoteRow[], count: 0 };
+    const adapter = adapterFor(state);
+    await syncReplicatedTable(table, adapter);
+    state.rows = [{ id: '5', name: 'Grown', updated_at: 5000 }];
+    state.count = 1;
+    const grown = await syncReplicatedTable(table, adapter);
+    expect(grown.operation).toBe('incremental-sync');
+    expect(await table.get('5')).toMatchObject({ name: 'Grown' });
+    await table.delete('5');
+    const healed = await syncReplicatedTable(table, adapter);
+    expect(healed.operation).toBe('full-sync');
+    expect(await table.get('5')).toMatchObject({ name: 'Grown' });
+  });
+
   it('rows that appear later are found when the count comes due', async () => {
     const state = { rows: [] as RemoteRow[], count: 0 };
     const adapter = adapterFor(state);

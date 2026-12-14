@@ -227,12 +227,21 @@ export function coverageFell(
 export function emptyScopeIsKnownEmpty(
   localRowCount: number,
   metadata:
-    | Pick<SyncMetadata, 'expectedRemoteRows' | 'lastFullSyncAt' | 'syncedByAuthUserId'>
+    | Pick<
+        SyncMetadata,
+        'expectedRemoteRows' | 'lastFullSyncAt' | 'syncedByAuthUserId' | 'totalRows'
+      >
     | null
     | undefined,
   accountId: string | null | undefined
 ): boolean {
   if (localRowCount !== 0 || !metadata) return false;
-  if (metadata.expectedRemoteRows !== 0 || (metadata.lastFullSyncAt ?? 0) <= 0) return false;
+  // Rows an uncounted incremental pass added are not covered by expectedRemoteRows: evicted, they are not "known empty".
+  if (
+    metadata.totalRows !== 0 ||
+    metadata.expectedRemoteRows !== 0 ||
+    (metadata.lastFullSyncAt ?? 0) <= 0
+  )
+    return false;
   return accountId === undefined || metadata.syncedByAuthUserId === accountId;
 }

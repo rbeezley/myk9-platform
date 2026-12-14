@@ -45,8 +45,14 @@ async function textFits(input: Locator) {
     document.body.appendChild(probe);
     const textWidth = probe.getBoundingClientRect().width;
     probe.remove();
-    // For a text input Chrome's clientWidth is already the width inside the padding.
-    const content = field.clientWidth;
+    // Width left for text: the border box less borders and padding, whatever clientWidth means
+    // for a text input in this browser.
+    const content =
+      field.getBoundingClientRect().width -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth) -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight);
     return {
       value: field.value,
       textWidth,
@@ -114,7 +120,9 @@ for (const viewport of WIDTHS) {
       await expect(clear).toBeVisible();
     }
 
-    for (const useMax of await page.getByRole('button', { name: 'Use max time' }).all()) {
+    const useMaxButtons = page.getByRole('button', { name: 'Use max time' });
+    await expect(useMaxButtons).toHaveCount(2);
+    for (const useMax of await useMaxButtons.all()) {
       expect((await box(useMax)).height).toBeGreaterThanOrEqual(MIN_TAP);
     }
 
@@ -158,6 +166,9 @@ for (const viewport of WIDTHS) {
       `The time is clipped at ${viewport.width}px: ${JSON.stringify(fit)}`
     ).toBeLessThanOrEqual(fit.content);
     expect((await box(input)).height).toBeGreaterThanOrEqual(MIN_TAP);
+    const useMax = page.getByRole('button', { name: 'Use max time' });
+    await expect(useMax).toHaveCount(1);
+    expect((await box(useMax)).height).toBeGreaterThanOrEqual(MIN_TAP);
     await screenshot(page, info, `one-area-${viewport.width}`);
     await evidence(info, `one-area-${viewport.width}`, { viewport, fit });
     expect(judge.nonLocalSocketUrls).toEqual([]);

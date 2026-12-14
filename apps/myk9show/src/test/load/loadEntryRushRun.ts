@@ -19,8 +19,10 @@ import {
   type RushTiming,
 } from './loadEntryRushScenario';
 import type { RushStep } from './loadEntryRush';
+import { resolveRushDelivery, type RushWebhookDelivery } from './loadEntryRushHosted';
 
 export interface RushRunConfig {
+  readonly delivery: RushWebhookDelivery;
   readonly step: RushStep;
   readonly shard: RushShard;
   readonly runId: string;
@@ -48,7 +50,11 @@ function integer(env: NodeJS.ProcessEnv, key: string, fallback?: number): number
  * start defaults to a few seconds from now. The Stripe key must be a sandbox key: anything else
  * stops the run before a browser opens.
  */
-export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): RushRunConfig {
+export function rushRunFromEnv(
+  env: NodeJS.ProcessEnv,
+  nowMs = Date.now(),
+  hosted = false
+): RushRunConfig {
   const step = integer(env, 'RUSH_STEP');
   assertRushStep(step);
   const count = integer(env, 'RUSH_SHARD_COUNT', 1);
@@ -63,19 +69,16 @@ export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): Rush
   if (nowMs - startAtMs > MAX_START_LATENESS_MS) {
     throw new Error(`This runner missed the shared start by ${nowMs - startAtMs} ms; refusing.`);
   }
-  // The runner delivers each checkout's webhook itself, after the spec proves the sandbox has no
-  // shared endpoint. Stripe-managed delivery belongs to hosted runs, which arrive with PR 3.
-  const delivery = env.RUSH_WEBHOOK_DELIVERY ?? 'runner';
-  if (delivery !== 'runner') {
-    throw new Error('RUSH_WEBHOOK_DELIVERY must be "runner" until hosted runs are supported.');
-  }
+  // Local runs deliver each checkout's webhook themselves; hosted runs let Stripe deliver to the
+  // registered endpoint, which the spec proves first. The target decides, never the operator.
+  const delivery = resolveRushDelivery(env.RUSH_WEBHOOK_DELIVERY, hosted);
   const key = env.STRIPE_TEST_SECRET_KEY?.trim();
   if (!key || !key.startsWith('sk_test_')) {
     throw new Error('STRIPE_TEST_SECRET_KEY must be a Stripe sandbox (sk_test_) key.');
   }
   // The runner signs each checkout.session.completed itself; without the secret every payment
   // would be taken on Stripe and then never fulfilled.
-  if (!env.MYK9_E2E_STRIPE_WEBHOOK_SECRET?.trim()) {
+  if (delivery === 'runner' && !env.MYK9_E2E_STRIPE_WEBHOOK_SECRET?.trim()) {
     throw new Error(
       'MYK9_E2E_STRIPE_WEBHOOK_SECRET is required: the runner delivers the webhooks.'
     );
@@ -85,6 +88,7 @@ export function rushRunFromEnv(env: NodeJS.ProcessEnv, nowMs = Date.now()): Rush
   const contextLimit = integer(env, 'RUSH_CONTEXT_LIMIT', RUSH_MAX_CONTEXTS_PER_RUNNER);
   if (contextLimit < 1) throw new Error('RUSH_CONTEXT_LIMIT must be at least 1.');
   return {
+    delivery,
     step,
     shard: { index, count },
     runId,

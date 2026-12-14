@@ -7,9 +7,13 @@
  *   pnpm exec tsx scripts/entry-rush-fixture.ts reconcile <ledger.json>...
  *   pnpm exec tsx scripts/entry-rush-fixture.ts teardown
  *
- * Isolated local stack only in this PR (hosted runs arrive with the load workflow):
- *   LOAD_TEST_PROJECT_REF=local   LOAD_TEST_SUPABASE_URL=http://127.0.0.1:<port>
- *   SUPABASE_DB_URL (loopback, passwordless), SUPABASE_DB_PASSWORD, SUPABASE_SERVICE_ROLE_KEY
+ * Target (see assertRushTargetAgrees in loadEntryRush.ts):
+ *   local:  LOAD_TEST_PROJECT_REF=local  LOAD_TEST_SUPABASE_URL=http://127.0.0.1:<port>
+ *           SUPABASE_DB_URL on loopback
+ *   hosted: LOAD_TEST_PROJECT_REF=<ref>  LOAD_TEST_CLOUD_APPROVED=true
+ *           LOAD_TEST_APPROVED_PROJECT_REFS=<ref>
+ *           SUPABASE_DB_URL exactly postgresql://postgres.<ref>@<pinned pooler>:<5432|6543>/postgres
+ *   both:   SUPABASE_DB_PASSWORD, SUPABASE_SERVICE_ROLE_KEY (passwordless URL, never printed)
  *   RUSH_EXHIBITOR_PASSWORD   (one shared test password; never printed)
  * Stripe: only `teardown` reads a key (STRIPE_TEST_SECRET_KEY, sk_test_ only, never printed), and
  * only to read the rush show's Checkout Sessions and expire any still open. Nothing is refunded.
@@ -58,6 +62,10 @@ import {
 } from '../src/test/load/loadEntryRushTeardown';
 
 const execFileAsync = promisify(execFile);
+/** Pinned CA for hosted connections (same file the backup restore scripts verify against). */
+const CA_FILE = fileURLToPath(
+  new URL('../../../scripts/backup/supabase-prod-ca-2021.crt', import.meta.url)
+);
 const CONCURRENCY = 8;
 
 function requireEnv(name: string): string {
@@ -72,6 +80,15 @@ function guardTarget(): { ref: string; connection: RushPsqlConnection } {
     projectRef: ref,
     dbUrl: requireEnv('SUPABASE_DB_URL'),
     supabaseUrlOverride: process.env.LOAD_TEST_SUPABASE_URL,
+    cloudApproved: process.env.LOAD_TEST_CLOUD_APPROVED === 'true',
+    approvedRefs: (process.env.LOAD_TEST_APPROVED_PROJECT_REFS ?? '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean),
+    deniedRefs: (process.env.LOAD_TEST_DENIED_PROJECT_REFS ?? '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean),
   });
   return { ref, connection };
 }
@@ -79,7 +96,7 @@ function guardTarget(): { ref: string; connection: RushPsqlConnection } {
 async function runPsql(connection: RushPsqlConnection, args: readonly string[]): Promise<string> {
   // The URL is never passed to psql: explicit parts only (see assertRushTargetAgrees).
   const result = await execFileAsync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', ...args], {
-    env: rushPsqlEnv(connection, requireEnv('SUPABASE_DB_PASSWORD'), process.env),
+    env: rushPsqlEnv(connection, requireEnv('SUPABASE_DB_PASSWORD'), process.env, CA_FILE),
     maxBuffer: 5_000_000,
   });
   return result.stdout.trim();
@@ -95,15 +112,11 @@ async function preflightAdmin(client: SupabaseClient): Promise<void> {
   }
 }
 
-function adminClient(): SupabaseClient {
-  return createClient(
-    requireEnv('LOAD_TEST_SUPABASE_URL'),
-    requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
-    {
-      auth: { persistSession: false, autoRefreshToken: false },
-      db: { retry: false },
-    }
-  );
+function adminClient(connection: RushPsqlConnection): SupabaseClient {
+  return createClient(connection.supabaseUrl, requireEnv('SUPABASE_SERVICE_ROLE_KEY'), {
+    auth: { persistSession: false, autoRefreshToken: false },
+    db: { retry: false },
+  });
 }
 
 async function inBatches<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
@@ -214,7 +227,7 @@ async function seed(count: number): Promise<void> {
   // Everything that can fail on input or configuration fails BEFORE the seed SQL
   // commits, so a corrected rerun does not trip the SQL's already-applied preflight.
   const plan = planRushFixture(count);
-  const client = adminClient();
+  const client = adminClient(connection);
   await preflightAdmin(client);
   await runPsql(connection, [
     '-f',
@@ -244,7 +257,7 @@ async function removeAuthUsers(client: SupabaseClient): Promise<void> {
 
 async function cleanup(): Promise<void> {
   const { connection } = guardTarget();
-  const client = adminClient();
+  const client = adminClient(connection);
   // Prove the service-role key works before any row is deleted, so a stale key cannot
   // leave the database cleaned and the auth accounts orphaned.
   await preflightAdmin(client);
@@ -365,7 +378,7 @@ async function expireOpenSessions(connection: RushPsqlConnection): Promise<void>
  */
 async function teardown(): Promise<void> {
   const { connection } = guardTarget();
-  const client = adminClient();
+  const client = adminClient(connection);
   await preflightAdmin(client);
   const dir = mkdtempSync(join(tmpdir(), 'rush-teardown-'));
   try {

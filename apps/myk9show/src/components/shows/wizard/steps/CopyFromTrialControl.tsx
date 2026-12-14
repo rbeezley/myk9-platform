@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -9,29 +8,27 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useWizardStore } from '@/store/wizardStore';
-import { describeNames, planTrialCopy } from './copyTrialClasses';
-import { feeMapOf } from './wizardClassFees';
+import { describeNames, previewTrialCopy } from './copyTrialClasses';
 
 interface CopyFromTrialControlProps {
   targetTrialId: string;
   /** Effective trial names, index-aligned with the store's trials. */
   trialNames: readonly string[];
-  /** Called after the copy is written, so the step can show the copied picks. */
-  onCopied: (sourceTrialId: string) => void;
+  /** Applies the copy: the step picks the source trial's classes for this trial. */
+  onCopy: (sourceTrialId: string) => void;
 }
 
 /**
  * "Copy from another trial" (MYK9-3044): pick a trial, see which classes the copy adds and
- * removes, then copy its class list and judges. Fees never change: they are per class.
+ * removes, then copy its class list. Judges and fees are per class in this wizard, so each
+ * class keeps its own.
  */
 export const CopyFromTrialControl: React.FC<CopyFromTrialControlProps> = ({
   targetTrialId,
   trialNames,
-  onCopied,
+  onCopy,
 }) => {
-  const { trials, updateTrial } = useWizardStore(
-    useShallow(state => ({ trials: state.trials, updateTrial: state.updateTrial }))
-  );
+  const trials = useWizardStore(state => state.trials);
   const [sourceId, setSourceId] = useState('');
 
   const sources = trials
@@ -42,15 +39,13 @@ export const CopyFromTrialControl: React.FC<CopyFromTrialControlProps> = ({
     trialNames[trials.findIndex(trial => trial.id === targetTrialId)] || 'this trial';
   const source = sources.find(({ trial }) => trial.id === sourceId);
 
-  const plan =
-    source && target ? planTrialCopy(source.trial.classes, target.classes, feeMapOf(trials)) : null;
+  const plan = source && target ? previewTrialCopy(source.trial.classes, target.classes) : null;
 
   if (sources.length === 0 || !target) return null;
 
   const copy = () => {
     if (!plan || !source) return;
-    updateTrial(targetTrialId, { classes: plan.classes });
-    onCopied(source.trial.id);
+    onCopy(source.trial.id);
     setSourceId('');
   };
 
@@ -77,8 +72,8 @@ export const CopyFromTrialControl: React.FC<CopyFromTrialControlProps> = ({
             Copy from {source.name} into {targetName}?
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Adds: {describeNames(plan.added)}. Removes: {describeNames(plan.removed)}. Judges are
-            copied. Fees are per class and do not change.
+            Adds: {describeNames(plan.added)}. Removes: {describeNames(plan.removed)}. Each class
+            keeps its judge and its fee.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" size="touch" onClick={copy}>

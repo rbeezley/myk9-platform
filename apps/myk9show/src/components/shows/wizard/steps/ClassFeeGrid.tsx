@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useWizardStore } from '@/store/wizardStore';
 import { formatFee } from '@/utils/format';
 import { ClassFeeBox } from './ClassFeeBox';
-import { useClassFeeDraftStore } from './classFeeDraftStore';
 import { wizardJuniorHandlerFee } from '@/pages/secretary/ShowCreationWizard/wizardJuniorHandlerFee';
 import {
   applyFees,
@@ -40,9 +39,6 @@ export const ClassFeeGrid: React.FC = () => {
   const rows = useMemo(() => collectFeeRows(trials), [trials]);
   const [setAllText, setSetAllText] = useState('');
   const [undo, setUndo] = useState<UndoState | null>(null);
-  const { invalid, setInvalid, clear } = useClassFeeDraftStore();
-  // Unreadable amounts belong to the boxes on screen; leaving the step forgets them.
-  useEffect(() => clear, [clear]);
 
   if (rows.length === 0) return null;
 
@@ -55,12 +51,6 @@ export const ClassFeeGrid: React.FC = () => {
     for (const { id, classes } of applyFees(trials, feeFor)) updateTrial(id, { classes });
   };
 
-  const writeAll = (feeFor: (key: string) => number | undefined) => {
-    // A bulk write replaces every box, so nothing typed in one is pending any more.
-    clear();
-    write(feeFor);
-  };
-
   const setOne = (key: string, fee: number | undefined) => {
     setUndo(null);
     const current = feeMapOf(trials);
@@ -70,13 +60,13 @@ export const ClassFeeGrid: React.FC = () => {
   const applySetAll = () => {
     if (setAll.kind === 'error' || setAllChanges === 0) return;
     setUndo({ before: feeMapOf(trials), changed: setAllChanges });
-    writeAll(() => setAllFee);
+    write(() => setAllFee);
     setSetAllText('');
   };
 
   const undoSetAll = () => {
     if (!undo) return;
-    writeAll(key => undo.before.get(key));
+    write(key => undo.before.get(key));
     setUndo(null);
   };
 
@@ -149,8 +139,7 @@ export const ClassFeeGrid: React.FC = () => {
               value={row.fee}
               placeholder={`Show fee (${showFee})`}
               onCommit={fee => setOne(row.key, fee)}
-              onInvalid={message => setInvalid(row.key, message)}
-              error={invalid[row.key] ?? juniorFeeConflict(row.fee, juniorFee)}
+              error={juniorFeeConflict(row.fee, juniorFee)}
               note={differingFeesNote(row)}
             />
           ))}

@@ -106,6 +106,7 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
           trialView={trialView}
           {...(focusTrialId ? { focusTrialId } : {})}
           {...(editMode?.mode === 'add-classes' ? { addJudgeToShowId: editMode.showId } : {})}
+          feeSetup={!editMode}
         />
       );
     case 3:

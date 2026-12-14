@@ -50,6 +50,12 @@ interface ClassSelectionStepProps {
    * links to the show's Judges tab instead of jumping to wizard step 0.
    */
   addJudgeToShowId?: string;
+  /**
+   * MYK9-3044: the fee grid and "Copy from another trial", offered only while creating a new
+   * show. Add trials / Add classes on an existing show keep fees in Edit class: their draft
+   * does not carry the show's stored fees, so it could not check a fee against them.
+   */
+  feeSetup?: boolean;
 }
 
 interface TrialClassState {
@@ -63,6 +69,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   trialView,
   focusTrialId,
   addJudgeToShowId,
+  feeSetup = false,
 }) => {
   const {
     trials,
@@ -84,9 +91,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     }))
   );
 
-  // MYK9-3044: fees and trial copy are set up for new classes; Add classes on an existing show
-  // keeps Edit class for fees, since its existing classes are not rewritten here.
-  const feeSetupEnabled = !addJudgeToShowId;
   const { templates } = useTemplates();
   const effectiveTrialNames = useMemo(
     () => trials.map(trial => trialView.effectiveNamesByTrialId.get(trial.id) ?? ''),
@@ -216,16 +220,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     selectedClasses: [],
   };
 
-  // The judges this trial's classes carry win over the show-wide map, so a trial copied from
-  // another (MYK9-3044) shows, and keeps through later edits, the judges it was given.
-  const trialJudgeAssignments = useMemo(() => {
-    const own = (currentTrial?.classes ?? []).flatMap(cls => {
-      const name = cls.customizations?.className;
-      return typeof name === 'string' && cls.judgeId ? [[name, cls.judgeId] as const] : [];
-    });
-    return { ...judgeAssignments, ...Object.fromEntries(own) };
-  }, [currentTrial, judgeAssignments]);
-
   const currentTemplateWithRetainedClasses = useMemo(
     () =>
       currentTrialState.selectedTemplate
@@ -334,17 +328,18 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   // Handle class selection
-  const handleClassSelectionChange = (selectedClasses: ClassDefinition[]) => {
+  const handleClassSelectionChange = (
+    selectedClasses: ClassDefinition[],
+    // "Copy from another trial" passes the source trial's template with its picks.
+    selectedTemplate: ClassTemplate | null = currentTrialState.selectedTemplate
+  ) => {
     // Persist both selected classes AND the current template (which may have been auto-selected
     // in derived state only) to prevent template loss on re-render
-    updateTrialState(currentTrialId, {
-      selectedClasses,
-      selectedTemplate: currentTrialState.selectedTemplate,
-    });
+    updateTrialState(currentTrialId, { selectedClasses, selectedTemplate });
 
     // Update the trial with the selected classes
     if (currentTrial) {
-      const templateId = currentTrialState.selectedTemplate?.id || '';
+      const templateId = selectedTemplate?.id || '';
       const classItems =
         existingClassesForTrial.length > 0
           ? mergeSelectedClassesWithExisting(
@@ -352,7 +347,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               selectedClasses,
               existingClassesForTrial,
               templateId,
-              trialJudgeAssignments
+              judgeAssignments
             )
           : selectedClasses.map(cls => {
               const previousClass = currentTrial.classes.find(
@@ -361,7 +356,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               const nextClass = buildWizardClassItem(
                 cls,
                 templateId,
-                trialJudgeAssignments[cls.className] || previousClass?.judgeId
+                judgeAssignments[cls.className] || previousClass?.judgeId
               );
               return {
                 ...nextClass,
@@ -386,7 +381,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     // Also update the trial classes with judge assignments
     if (currentTrial && currentTrialState.selectedClasses.length > 0) {
       const templateId = currentTrialState.selectedTemplate?.id || '';
-      const mergedAssignments = { ...trialJudgeAssignments, ...assignments };
+      const mergedAssignments = { ...judgeAssignments, ...assignments };
       const classItems =
         existingClassesForTrial.length > 0
           ? mergeSelectedClassesWithExisting(
@@ -425,7 +420,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
             </Alert>
           )}
 
-          {feeSetupEnabled && <ClassFeeGrid />}
+          {feeSetup && <ClassFeeGrid />}
 
           {trials.length === 0 ? (
             <div className="relative rounded-2xl border-2 border-dashed border-warning/30 bg-warning/5 p-12 text-center overflow-hidden">
@@ -462,15 +457,17 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                     />
                   )}
 
-                  {feeSetupEnabled && trials.length > 1 && (
+                  {feeSetup && trials.length > 1 && (
                     <CopyFromTrialControl
                       targetTrialId={trial.id}
                       trialNames={effectiveTrialNames}
-                      onCopied={sourceTrialId =>
-                        updateTrialState(trial.id, {
-                          selectedTemplate: trialStates[sourceTrialId]?.selectedTemplate ?? null,
-                          selectedClasses: trialStates[sourceTrialId]?.selectedClasses ?? [],
-                        })
+                      // The copy is the source trial's picks, made through the same path as
+                      // picking them by hand, so later edits rebuild exactly what was copied.
+                      onCopy={sourceTrialId =>
+                        handleClassSelectionChange(
+                          trialStates[sourceTrialId]?.selectedClasses ?? [],
+                          trialStates[sourceTrialId]?.selectedTemplate ?? null
+                        )
                       }
                     />
                   )}
@@ -498,7 +495,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                               ? { showId: addJudgeToShowId }
                               : { onAddJudge: () => setCurrentStep(0) }
                           }
-                          judgeAssignments={trialJudgeAssignments}
+                          judgeAssignments={judgeAssignments}
                           onJudgeAssignmentChange={handleJudgeAssignmentChange}
                         />
                       </CardContent>

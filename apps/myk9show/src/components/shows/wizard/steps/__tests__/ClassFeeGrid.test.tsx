@@ -7,7 +7,6 @@ import { fireEvent, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { useWizardStore } from '@/store/wizardStore';
 import { ClassFeeGrid } from '../ClassFeeGrid';
-import { useClassFeeDraftStore } from '../classFeeDraftStore';
 
 const cls = (className: string, entryFee?: number) => ({
   templateId: 'tpl',
@@ -55,21 +54,29 @@ describe('ClassFeeGrid', () => {
     expect(feesOf(1)).toEqual([20]);
   });
 
-  it('refuses $0 beside the field and writes nothing', () => {
+  it('refuses $0 beside the field, writes nothing and shows the fee it kept', () => {
     render(<ClassFeeGrid />);
     const container = screen.getByLabelText('Container');
     fireEvent.focus(container);
     fireEvent.change(container, { target: { value: '0' } });
     fireEvent.blur(container);
     expect(
-      screen.getByText("A class can't be free. Leave it blank to charge the show fee.")
+      screen.getByText("A class can't be free. Leave it blank to charge the show fee. Kept $15.00.")
     ).toBeInTheDocument();
     expect(container).toHaveAttribute('aria-invalid', 'true');
+    // The box never holds text the draft does not: moving on cannot lose or save it.
+    expect(container).toHaveValue('15.00');
     expect(feesOf(0)).toEqual([15, undefined]);
-    // Pending, so Next is blocked instead of advancing on the old $15.
-    expect(Object.values(useClassFeeDraftStore.getState().invalid)).toEqual([
-      "A class can't be free. Leave it blank to charge the show fee.",
-    ]);
+  });
+
+  it('cannot type a comma, minus sign or letters', () => {
+    render(<ClassFeeGrid />);
+    const interior = screen.getByLabelText('Interior');
+    fireEvent.focus(interior);
+    for (const typed of ['20,5', '-5', 'abc']) {
+      fireEvent.change(interior, { target: { value: typed } });
+      expect(interior).toHaveValue('');
+    }
   });
 
   it('shows a class fee below the junior handler fee beside the box', () => {

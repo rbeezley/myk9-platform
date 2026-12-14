@@ -17,8 +17,8 @@ interface ReviewClassFeesProps {
 /**
  * Review's "Entry fees as exhibitors will see them" (MYK9-3044): every class's pre-entry fee
  * and where it comes from, by the same rule checkout prices with (a class's own fee, else the
- * show's fee). Not shown in Add classes: its existing classes keep their fees in Edit class
- * and carry none in the draft, so they would read as the show fee here.
+ * show's fee). Shown only while creating a new show, like the fee grid: an existing show's
+ * draft does not carry its stored class fees, so they would read as the show fee here.
  */
 export const ReviewClassFees: React.FC<ReviewClassFeesProps> = ({ trials, showFee, onEdit }) => {
   const lines = useMemo(() => reviewFeeLines(collectFeeRows(trials), showFee), [trials, showFee]);

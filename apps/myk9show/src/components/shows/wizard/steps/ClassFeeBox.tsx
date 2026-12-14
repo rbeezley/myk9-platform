@@ -12,20 +12,24 @@ interface ClassFeeBoxProps {
   /** A free-text box whose owner reads the text (the "Set every class to" box). */
   text?: string;
   onTextChange?: (text: string) => void;
-  /** The message beside the box: the owner holds it, including a row's unreadable amount. */
+  /** The message beside the box that the owner computed (set-all text, junior fee limit). */
   error?: string | null;
-  /** A row box reports text that is not a fee (or null once it is), instead of writing it. */
-  onInvalid?: (message: string | null) => void;
   /** A quiet line under the box, such as a fee the trials disagreed on. */
   note?: string | null;
 }
 
+const FEE_TEXT = /^\d*\.?\d{0,2}$/;
+
+const keptNote = (value: number | undefined) =>
+  value === undefined ? 'Kept the show fee.' : `Kept $${value.toFixed(2)}.`;
+
 const display = (value: number | undefined) => (value === undefined ? '' : value.toFixed(2));
 
 /**
- * One fee box of the setup fee grid (MYK9-3044). A row box commits when it is left: a valid
- * amount or a blank is written, anything else stays in the box with the reason beside it and
- * writes nothing, so the draft only ever holds a fee the server will price.
+ * One fee box of the setup fee grid (MYK9-3044). Only digits and one period can be typed. A row
+ * box commits when it is left: a valid amount or a blank is written; anything else ($0, too
+ * large) is refused with the reason beside the box, and the box shows the fee it kept, so the
+ * draft only ever holds a fee the server will price and the box never holds text it does not.
  */
 export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
   id,
@@ -36,10 +40,11 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
   text,
   onTextChange,
   error,
-  onInvalid,
   note,
 }) => {
   const [draft, setDraft] = useState(display(value));
+  // Why the last amount typed was not taken; the box already shows the fee it kept.
+  const [refused, setRefused] = useState<string | null>(null);
 
   // A fee written elsewhere ("Set every class to", Undo) replaces what the box shows. Adjusted
   // while rendering when the committed value changes (React's pattern for state derived from
@@ -48,21 +53,25 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
   if (shownValue !== value) {
     setShownValue(value);
     setDraft(display(value));
+    setRefused(null);
   }
 
   const controlled = onTextChange !== undefined;
   const shown = controlled ? (text ?? '') : draft;
-  const message = error ?? null;
+  const message = refused ?? error ?? null;
   const errorId = `${id}-error`;
 
   const commit = () => {
     if (controlled || !onCommit) return;
     const parsed = parseClassFeeInput(draft);
     if (parsed.kind === 'error') {
-      onInvalid?.(parsed.message);
+      // Never left holding text that is not a fee: the box goes back to the fee it has, and
+      // says why, so moving on can never save or lose a half-typed amount.
+      setDraft(display(value));
+      setRefused(`${parsed.message} ${keptNote(value)}`);
       return;
     }
-    onInvalid?.(null);
+    setRefused(null);
     const fee = parsed.kind === 'set' ? parsed.amount : undefined;
     setDraft(display(fee));
     if (fee !== value) onCommit(fee);
@@ -90,8 +99,14 @@ export const ClassFeeBox: React.FC<ClassFeeBoxProps> = ({
           aria-describedby={message ? errorId : undefined}
           onBlur={commit}
           onChange={event => {
-            if (controlled) onTextChange(event.target.value);
-            else setDraft(event.target.value);
+            const next = event.target.value;
+            // Only digits and one period with at most two decimals can be typed at all.
+            if (!FEE_TEXT.test(next)) return;
+            if (controlled) onTextChange(next);
+            else {
+              setDraft(next);
+              setRefused(null);
+            }
           }}
           onKeyDown={event => {
             if (event.key === 'Enter') event.currentTarget.blur();

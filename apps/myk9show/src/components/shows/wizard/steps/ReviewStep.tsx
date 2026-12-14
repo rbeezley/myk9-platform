@@ -472,7 +472,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             </CardContent>
           </Card>
 
-          {scope !== 'class-selection' && (
+          {!existingShowId && (
             <ReviewClassFees trials={trials} showFee={show.preEntryFee} onEdit={setCurrentStep} />
           )}
           <ReviewStepActions

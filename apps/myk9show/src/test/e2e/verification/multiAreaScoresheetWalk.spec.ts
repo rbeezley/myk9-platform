@@ -110,10 +110,11 @@ for (const viewport of WIDTHS) {
       ).toBeLessThanOrEqual(fit.content);
       expect((await box(input)).height).toBeGreaterThanOrEqual(MIN_TAP);
 
-      // Label and Max sit on the line above the input below sm (two-line layout).
+      // Label and Max sit on the line above the input below sm (two-line layout). A few pixels of
+      // slack cover the focused input's 1.02 scale; one line would overlap by about 40 px.
       const label = page.getByText(`Area ${i + 1}`, { exact: true });
       expect((await box(label)).y + (await box(label)).height).toBeLessThanOrEqual(
-        (await box(input)).y + 1
+        (await box(input)).y + 4
       );
 
       const clear = page.getByRole('button', { name: `Clear Area ${i + 1} time` });

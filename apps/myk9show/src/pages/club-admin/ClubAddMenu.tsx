@@ -83,7 +83,9 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
         disabled={adminOffline}
         className={ITEM_CLASS}
         aria-label="Add admin by email"
-        aria-describedby="club-add-help-admin"
+        aria-describedby={
+          adminOffline ? 'club-add-help-admin club-add-note-admin' : 'club-add-help-admin'
+        }
       >
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5" />
         <ItemText
@@ -91,7 +93,11 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
           helpId="club-add-help-admin"
           help={ITEM_HELP.admin}
           extra={
-            adminOffline && <span className="ml-1 text-xs text-muted-foreground">(offline)</span>
+            adminOffline && (
+              <span id="club-add-note-admin" className="ml-1 text-xs text-muted-foreground">
+                (offline)
+              </span>
+            )
           }
         />
       </DropdownMenuItem>
@@ -100,7 +106,11 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
         disabled={secretariesUnknown}
         className={ITEM_CLASS}
         aria-label="Appoint show secretary"
-        aria-describedby="club-add-help-secretary"
+        aria-describedby={
+          secretariesUnknown
+            ? 'club-add-help-secretary club-add-note-secretary'
+            : 'club-add-help-secretary'
+        }
       >
         <KeyRound className="mt-0.5 h-3.5 w-3.5" />
         <ItemText
@@ -109,7 +119,9 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
           help={ITEM_HELP.secretary}
           extra={
             secretariesUnknown && (
-              <span className="ml-1 text-xs text-muted-foreground">(list unavailable)</span>
+              <span id="club-add-note-secretary" className="ml-1 text-xs text-muted-foreground">
+                (list unavailable)
+              </span>
             )
           }
         />

@@ -15,7 +15,7 @@ const INTERACTION_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as 
  *
  * Only the tab present at arrival counts: clicking a tab afterwards never scrolls. The officials
  * line and approval notice above the strip load after the first paint and move it, so the strip
- * is re-aligned while the header resizes, until the person scrolls, touches or types.
+ * is re-aligned while the header or the task panel resizes, until the person scrolls, touches or types.
  * `ready` is false until roles settle (a Payments link is rewritten to Shows if not allowed).
  */
 export function useLandOnClubTask(
@@ -48,6 +48,8 @@ export function useLandOnClubTask(
     const observer =
       watched && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(align) : null;
     if (watched) observer?.observe(watched);
+    // The task panel loads after the tabs paint; its growth is what makes room to scroll.
+    observer?.observe(target);
     const cleanup = () => {
       observer?.disconnect();
       INTERACTION_EVENTS.forEach(name => window.removeEventListener(name, stop));

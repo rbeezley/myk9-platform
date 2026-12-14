@@ -70,6 +70,10 @@ test.describe('Club-admin membership + staffing journey', () => {
         await expect(heading).toBeVisible({ timeout: 15_000 });
         // The panel names the club, and its first action or status is on screen on arrival.
         await expect(heading).toBeInViewport();
+        // Landed near the top, not merely somewhere on screen (the strip sits under the app bar).
+        await expect
+          .poll(async () => (await heading.boundingBox())?.y ?? Infinity, { timeout: 10_000 })
+          .toBeLessThan(viewport.height / 2);
         if (task === 'members') {
           await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeInViewport();
         } else {

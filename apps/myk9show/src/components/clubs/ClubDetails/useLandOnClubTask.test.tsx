@@ -22,8 +22,12 @@ function setup(arrival: string, active: string, ready = true) {
 }
 
 describe('useLandOnClubTask (MYK9-3004)', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it.each(['members', 'payments'])('brings the %s task to the top on arrival', tab => {
     const { scroll } = setup(tab, tab);

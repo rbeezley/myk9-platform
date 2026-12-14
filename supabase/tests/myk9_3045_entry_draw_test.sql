@@ -6,20 +6,21 @@
 --                                                    ANOTHER exhibitor (a co-owner), whose row is untouched
 --   C3 cancelled, C4 completed (dog 404)          -> both void
 --   C5 belongs to ANOTHER show's trial (dog 404)  -> void
+--   C6 in a CANCELLED trial, C7 in a COMPLETED trial, C8 already in_progress, C9 with a scored dog (dog 404) -> void
 -- plus a draw show whose entries are still open (S2), a first-received show (S3) and a cancelled draw show (S4).
 --
 -- D1  an exhibitor cannot run the draw (42501)
 -- D2  a draw show whose entries are still open refuses (55000)
 -- D3  a first-received show refuses (55000)
 -- D3b a cancelled show refuses (55000)
--- D4  the secretary's draw files 7 requests: 2 drawn in, 1 waitlisted, 4 void
+-- D4  the secretary's draw files 11 requests: 2 drawn in, 1 waitlisted, 8 void
 -- D5  the seed is generated on the server (72 characters); the stored order is exactly
 --     sha256(seed || ':' || id) ascending
--- D6  every request has a distinct draw position 1..7
+-- D6  every request has a distinct draw position 1..11
 -- D7  C1 holds exactly one pending-payment entry (its limit)
 -- D8  the C1 loser waits at position 1 on the wait list
 -- D9  C2: one pending-payment entry (dog 401); the co-owner's wait-list row is untouched and the 403 request is void
--- D9c the completed class and the other show's class are void
+-- D9c the cancelled, completed, started and other-show classes are void (one rule: private.entry_draw_class_enterable)
 -- D10 a second draw for the same show is refused (55000)
 -- D12 wiring: no client can pass a seed (the 2-argument function is unreachable for authenticated and anon);
 --     anon cannot execute run_entry_draw nor read the tables; authenticated cannot write them
@@ -132,7 +133,13 @@ INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, tim
 VALUES (pg_temp.id('201'), pg_temp.id('101'), 'MYK9-3045 Trial',
         (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
        (pg_temp.id('202'), pg_temp.id('103'), 'MYK9-3045 Other Show Trial',
-        (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC');
+        (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('203'), pg_temp.id('101'), 'MYK9-3045 Cancelled Trial',
+        (now() AT TIME ZONE 'UTC')::date + 31, 'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('204'), pg_temp.id('101'), 'MYK9-3045 Completed Trial',
+        (now() AT TIME ZONE 'UTC')::date + 32, 'AKC', 'Nosework', 'UTC');
+UPDATE public.trials SET status = 'cancelled' WHERE id = pg_temp.id('203');
+UPDATE public.trials SET status = 'completed' WHERE id = pg_temp.id('204');
 
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee,
                             max_entries, allow_waitlist)
@@ -141,13 +148,20 @@ VALUES
   (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 3, true),
   (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'cancelled', 'manual', 30, 3, true),
   (pg_temp.id('304'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'completed', 'manual', 30, 3, true),
-  (pg_temp.id('305'), pg_temp.id('202'), 'Other Show Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true);
+  (pg_temp.id('305'), pg_temp.id('202'), 'Other Show Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true),
+  (pg_temp.id('306'), pg_temp.id('203'), 'Cancelled Trial Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true),
+  (pg_temp.id('307'), pg_temp.id('204'), 'Completed Trial Class', 'Interior', 'Novice', 'upcoming', 'manual', 30, 3, true),
+  (pg_temp.id('308'), pg_temp.id('201'), 'Started Class', 'Interior', 'Advanced', 'in_progress', 'manual', 30, 3, true),
+  (pg_temp.id('309'), pg_temp.id('201'), 'Running Class', 'Interior', 'Excellent', 'upcoming', 'manual', 30, 3, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-3045 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('402'), 'MYK9-3045 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('403'), 'MYK9-3045 Dog 3', 'Tres', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('404'), 'MYK9-3045 Dog 4', 'Cuatro', 'Beagle', 'active', pg_temp.id('011'));
+
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+VALUES (pg_temp.id('403'), 'AKC', 'SR30450003', true);
 
 INSERT INTO public.entry_draw_requests (id, show_id, class_id, exhibitor_id, dog_id)
 VALUES
@@ -157,7 +171,15 @@ VALUES
   (pg_temp.id('504'), pg_temp.id('101'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('403')),
   (pg_temp.id('505'), pg_temp.id('101'), pg_temp.id('303'), pg_temp.profile(), pg_temp.id('404')),
   (pg_temp.id('506'), pg_temp.id('101'), pg_temp.id('304'), pg_temp.profile(), pg_temp.id('404')),
-  (pg_temp.id('507'), pg_temp.id('101'), pg_temp.id('305'), pg_temp.profile(), pg_temp.id('404'));
+  (pg_temp.id('507'), pg_temp.id('101'), pg_temp.id('305'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('508'), pg_temp.id('101'), pg_temp.id('306'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('509'), pg_temp.id('101'), pg_temp.id('307'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('510'), pg_temp.id('101'), pg_temp.id('308'), pg_temp.profile(), pg_temp.id('404')),
+  (pg_temp.id('511'), pg_temp.id('101'), pg_temp.id('309'), pg_temp.profile(), pg_temp.id('404'));
+
+-- A dog already scored in C9 means the class has started even though classes.status still says upcoming.
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, is_scored)
+VALUES (pg_temp.id('701'), pg_temp.id('403'), pg_temp.id('309'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed', true);
 
 -- A co-owner already waits for dog 403 in C2.
 INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
@@ -199,7 +221,7 @@ SELECT set_config('myk9.draw_result',
 SELECT pg_temp.expect_eq(
   (SELECT (r->>'requests') || '/' || (r->>'drawn_in') || '/' || (r->>'waitlisted') || '/' || (r->>'void')
      FROM (SELECT current_setting('myk9.draw_result')::jsonb AS r) x),
-  '7/2/1/4', 'D4 7 requests: 2 drawn in, 1 waitlisted, 4 void');
+  '11/2/1/8', 'D4 11 requests: 2 drawn in, 1 waitlisted, 8 void');
 
 RESET ROLE;
 
@@ -217,7 +239,7 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(r.draw_position::text, ',' ORDER BY r.draw_position)
      FROM public.entry_draw_requests r WHERE r.show_id = pg_temp.id('101')),
-  '1,2,3,4,5,6,7', 'D6 positions 1..7, each used once');
+  '1,2,3,4,5,6,7,8,9,10,11', 'D6 positions 1..11, each used once');
 
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries e
@@ -243,8 +265,10 @@ SELECT pg_temp.expect_eq(
 
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(r.status, ',' ORDER BY r.id) FROM public.entry_draw_requests r
-    WHERE r.id IN (pg_temp.id('505'), pg_temp.id('506'), pg_temp.id('507'))),
-  'void,void,void', 'D9c cancelled, completed and other-show classes are void');
+    WHERE r.id IN (pg_temp.id('505'), pg_temp.id('506'), pg_temp.id('507'), pg_temp.id('508'),
+                   pg_temp.id('509'), pg_temp.id('510'), pg_temp.id('511'))),
+  'void,void,void,void,void,void,void',
+  'D9c cancelled, completed, started, scored and other-show classes are void');
 
 -- ---------------------------------------------------------------------------
 -- D10: once only

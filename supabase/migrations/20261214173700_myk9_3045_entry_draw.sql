@@ -137,6 +137,43 @@ INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to,
   ('draw_runs', 'run_by', 'sign_in', 'stays', 'history')
 ON CONFLICT (table_name, column_name) DO NOTHING;
 
+-- The ONE rule for "this class can still take a drawn-in entry", kept in one place so the draw never grows a second,
+-- slightly different eligibility test. Mirrors add_to_waitlist's refusals (MYK9-2692): the class and its trial are live,
+-- belong to this show, have not been cancelled, started or finished, and no dog in the class is in the ring or scored
+-- (classes.status lags, so a dog in the ring or a score means the class has started).
+CREATE OR REPLACE FUNCTION private.entry_draw_class_enterable(p_class_id uuid, p_show_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.classes c
+    JOIN public.trials t ON t.id = c.trial_id
+    WHERE c.id = p_class_id
+      AND t.show_id = p_show_id
+      AND t.deleted_at IS NULL
+      AND t.status = 'upcoming'
+      AND c.deleted_at IS NULL
+      AND c.status = 'upcoming'
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.entries e
+    WHERE e.class_id = p_class_id
+      AND e.deleted_at IS NULL
+      AND (e.is_in_ring IS TRUE OR e.is_scored IS TRUE)
+  );
+$$;
+
+COMMENT ON FUNCTION private.entry_draw_class_enterable(uuid, uuid) IS
+  'MYK9-3045: true when the class (and its trial) belong to the show and are live and not cancelled, started or finished, with no dog in the ring or scored. The draw''s only eligibility rule.';
+
+REVOKE ALL ON FUNCTION private.entry_draw_class_enterable(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.entry_draw_class_enterable(uuid, uuid) TO service_role;
+
 CREATE OR REPLACE FUNCTION private.run_entry_draw_seeded(p_show_id uuid, p_seed text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -183,7 +220,7 @@ BEGIN
   END IF;
 
   -- Not a draft, cancelled or finished show: offers there would charge for a show that is not happening.
-  IF v_show_status NOT IN ('published', 'upcoming') THEN
+  IF v_show_status IS NULL OR v_show_status NOT IN ('published', 'upcoming') THEN
     RAISE EXCEPTION 'The draw can only run for a published show that has not started' USING ERRCODE = '55000';
   END IF;
 
@@ -211,17 +248,8 @@ BEGIN
     v_order := v_order || pg_catalog.to_jsonb(v_req.id);
 
     -- A class that was cancelled or removed, or a dog that was deleted, cannot be entered.
-    -- The class must belong to THIS show through a live trial, and still be open for entries.
-    IF NOT EXISTS (
-         SELECT 1
-         FROM public.classes c
-         JOIN public.trials t ON t.id = c.trial_id
-         WHERE c.id = v_req.class_id
-           AND t.show_id = p_show_id
-           AND t.deleted_at IS NULL
-           AND c.deleted_at IS NULL
-           AND c.status IN ('upcoming', 'in_progress')
-       )
+    -- A class that cannot take an entry (see private.entry_draw_class_enterable), or a deleted dog, cannot be entered.
+    IF NOT private.entry_draw_class_enterable(v_req.class_id, p_show_id)
        OR NOT EXISTS (
          SELECT 1 FROM public.dogs d WHERE d.id = v_req.dog_id AND d.deleted_at IS NULL
        ) THEN

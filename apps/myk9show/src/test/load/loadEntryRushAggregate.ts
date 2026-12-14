@@ -6,6 +6,7 @@
  * from the issue. A step that cannot be proven complete fails; it is never skipped.
  */
 import { RUSH_STEPS, type RushStep } from './loadEntryRush';
+import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
 import type { RushShardArtifact } from './loadEntryRushRun';
 import {
   RUSH_TARGETS,
@@ -36,6 +37,9 @@ export function assertRushShardSet(artifacts: readonly RushShardArtifact[]): voi
     if (artifact.schemaVersion !== 1) throw new Error('Unknown entry-rush artifact version.');
     if (artifact.runId !== first.runId) throw new Error('Shard artifacts are from different runs.');
     if (artifact.step !== first.step) throw new Error('Shard artifacts are from different steps.');
+    if (artifact.startAtMs !== first.startAtMs || artifact.rampMs !== first.rampMs) {
+      throw new Error('Shard artifacts do not share one start time and ramp.');
+    }
     if (artifact.shard.count !== first.shard.count) {
       throw new Error('Shard artifacts disagree on the shard count.');
     }
@@ -67,14 +71,31 @@ export function achievedArrivalsPerMinute(artifacts: readonly RushShardArtifact[
   return spanMs <= 0 ? 0 : Math.round((starts.length / spanMs) * 60_000 * 10) / 10;
 }
 
+/** The reconciliation must have checked exactly these shards' ledgers, not another step's or run's. */
+export function assertReconciliationMatches(
+  artifacts: readonly RushShardArtifact[],
+  reconciliation: RushReconcileReport
+): void {
+  const ledger = artifacts.flatMap(artifact => artifact.ledger);
+  if (
+    reconciliation.exhibitors !== ledger.length ||
+    reconciliation.ledgerFingerprint !== rushLedgerFingerprint(ledger)
+  ) {
+    throw new Error(
+      "The reconciliation report was not made from these shards' ledgers (another step, run, or a partial set)."
+    );
+  }
+}
+
 export function aggregateRushStep(
   artifacts: readonly RushShardArtifact[],
-  reconciliationViolations: readonly string[],
+  reconciliation: RushReconcileReport,
   computeTier: string,
   platform: readonly string[] = []
 ): RushStepResult {
   assertRushShardSet(artifacts);
   const [first] = artifacts;
+  assertReconciliationMatches(artifacts, reconciliation);
   const achieved = achievedArrivalsPerMinute(artifacts);
   const observation: RushStepObservation = {
     step: first.step,
@@ -83,7 +104,7 @@ export function aggregateRushStep(
     sessionsPlanned: artifacts.reduce((sum, artifact) => sum + artifact.sessionsPlanned, 0),
     sessionsEnded: artifacts.reduce((sum, artifact) => sum + artifact.sessionsEnded, 0),
     achievedArrivalsPerMinute: achieved,
-    reconciliationViolations,
+    reconciliationViolations: reconciliation.violations,
   };
   const judged = evaluateRushStep(observation, RUSH_TARGETS);
   const failures = [...judged.failures];
@@ -112,6 +133,9 @@ export function aggregateRushStep(
  * at the first failure, so a pass above a failure is not evidence of capacity.
  */
 export function highestPassingRushStep(results: readonly RushStepResult[]): RushStep | null {
+  if (new Set(results.map(result => result.computeTier)).size > 1) {
+    throw new Error('Judge one compute tier at a time: the results span more than one tier.');
+  }
   let best: RushStep | null = null;
   for (const step of RUSH_STEPS) {
     const result = results.find(candidate => candidate.step === step);

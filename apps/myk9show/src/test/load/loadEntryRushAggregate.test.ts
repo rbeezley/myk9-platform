@@ -7,6 +7,7 @@ import {
   renderRushEvidence,
   type RushStepResult,
 } from './loadEntryRushAggregate';
+import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
 import type { RushShardArtifact } from './loadEntryRushRun';
 
 function shard(index: number, count: number, overrides: Partial<RushShardArtifact> = {}) {
@@ -39,6 +40,22 @@ function shard(index: number, count: number, overrides: Partial<RushShardArtifac
   return { ...base, ...overrides };
 }
 const twoShards = () => [shard(0, 2), shard(1, 2)];
+const report = (
+  artifacts: readonly RushShardArtifact[],
+  violations: string[] = []
+): RushReconcileReport => {
+  const ledger = artifacts.flatMap(artifact => artifact.ledger);
+  return {
+    ledgerFingerprint: rushLedgerFingerprint(ledger),
+    exhibitors: ledger.length,
+    violations,
+  };
+};
+const ledgerOf = (exhibitorNumber: number) => ({
+  exhibitorNumber,
+  lines: [{ dogId: `d${exhibitorNumber}`, classId: 'c1' }],
+  outcome: { kind: 'waitlist_only' as const },
+});
 
 describe('entry rush shard set', () => {
   it('accepts exactly one of every shard of one run and step', () => {
@@ -53,6 +70,12 @@ describe('entry rush shard set', () => {
     expect(() => assertRushShardSet([shard(0, 2), shard(1, 2, { step: 100 })])).toThrow(
       /different steps/
     );
+    expect(() => assertRushShardSet([shard(0, 2), shard(1, 2, { startAtMs: 600_000 })])).toThrow(
+      /one start time/
+    );
+    expect(() => assertRushShardSet([shard(0, 2), shard(1, 2, { rampMs: 1 })])).toThrow(
+      /one start time/
+    );
     expect(() => assertRushShardSet([shard(0, 2), shard(0, 2)])).toThrow(/twice/);
     expect(() => assertRushShardSet([shard(0, 2)])).toThrow(/Missing entry-rush shards: 1/);
     expect(() => assertRushShardSet([shard(0, 2), shard(5, 2)])).toThrow(/outside/);
@@ -62,7 +85,7 @@ describe('entry rush shard set', () => {
 
 describe('entry rush aggregation', () => {
   it('passes a complete clean step and states the achieved rate', () => {
-    const result = aggregateRushStep(twoShards(), [], 'Micro');
+    const result = aggregateRushStep(twoShards(), report(twoShards()), 'Micro');
     expect(result.evaluation.pass).toBe(true);
     expect(result.sessionsPlanned).toBe(50);
     expect(achievedArrivalsPerMinute(twoShards())).toBeGreaterThan(0);
@@ -70,45 +93,75 @@ describe('entry rush aggregation', () => {
   });
 
   it('fails on reconciliation violations and says so in the evidence', () => {
-    const result = aggregateRushStep(twoShards(), ['1 × duplicate entry.'], 'Micro');
+    const result = aggregateRushStep(
+      twoShards(),
+      report(twoShards(), ['1 × duplicate entry.']),
+      'Micro'
+    );
     expect(result.evaluation.pass).toBe(false);
     expect(renderRushEvidence(result)).toContain('1 × duplicate entry.');
   });
 
   it('fails when the shards planned a different number of exhibitors than the step', () => {
-    const result = aggregateRushStep(
-      [shard(0, 2, { sessionsPlanned: 10 }), shard(1, 2, { sessionsPlanned: 10 })],
-      [],
-      'Micro'
-    );
+    const short = [shard(0, 2, { sessionsPlanned: 10 }), shard(1, 2, { sessionsPlanned: 10 })];
+    const result = aggregateRushStep(short, report(short), 'Micro');
     expect(result.evaluation.pass).toBe(false);
     expect(result.evaluation.failures.join(' ')).toMatch(/needs exactly 50/);
   });
 
   it('fails when a flow never ended', () => {
-    const result = aggregateRushStep(
-      [shard(0, 2, { sessionsEnded: 20 }), shard(1, 2)],
-      [],
-      'Micro'
-    );
+    const lost = [shard(0, 2, { sessionsEnded: 20 }), shard(1, 2)];
+    const result = aggregateRushStep(lost, report(lost), 'Micro');
     expect(result.evaluation.pass).toBe(false);
   });
 
   it('fails on a slow submit', () => {
     const slow = shard(0, 2, { timings: [{ kind: 'submit', label: 's', ms: 9000 }] });
-    expect(aggregateRushStep([slow, shard(1, 2)], [], 'Micro').evaluation.pass).toBe(false);
+    const slowSet = [slow, shard(1, 2)];
+    expect(aggregateRushStep(slowSet, report(slowSet), 'Micro').evaluation.pass).toBe(false);
   });
 
   it('lists platform lines when the sampler ran', () => {
-    const result = aggregateRushStep(twoShards(), [], 'Micro', ['CPU peak 91%']);
+    const result = aggregateRushStep(twoShards(), report(twoShards()), 'Micro', ['CPU peak 91%']);
     expect(renderRushEvidence(result)).toContain('CPU peak 91%');
   });
 });
 
+describe('entry rush reconciliation binding', () => {
+  it('refuses a report made from other ledgers (another step, run or partial set)', () => {
+    const mine = [shard(0, 2, { ledger: [ledgerOf(1)] }), shard(1, 2, { ledger: [ledgerOf(2)] })];
+    const other = [shard(0, 2, { ledger: [ledgerOf(3)] }), shard(1, 2, { ledger: [ledgerOf(4)] })];
+    expect(() => aggregateRushStep(mine, report(other), 'Micro')).toThrow(/not made from these/);
+    expect(() => aggregateRushStep(mine, report([mine[0]]), 'Micro')).toThrow(
+      /not made from these/
+    );
+    expect(aggregateRushStep(mine, report(mine), 'Micro').evaluation.pass).toBe(true);
+  });
+
+  it('fingerprints ledgers independent of shard order but not of content', () => {
+    const a = ledgerOf(1);
+    const b = ledgerOf(2);
+    expect(rushLedgerFingerprint([a, b])).toBe(rushLedgerFingerprint([b, a]));
+    expect(rushLedgerFingerprint([a, b])).not.toBe(
+      rushLedgerFingerprint([a, { ...b, outcome: { kind: 'failed', stage: 'submit' } }])
+    );
+  });
+});
+
 describe('highest passing step', () => {
-  const result = (step: RushStepResult['step'], pass: boolean): RushStepResult => ({
-    ...aggregateRushStep(twoShards(), pass ? [] : ['x'], 'Micro'),
+  const result = (
+    step: RushStepResult['step'],
+    pass: boolean,
+    computeTier = 'Micro'
+  ): RushStepResult => ({
+    ...aggregateRushStep(twoShards(), report(twoShards(), pass ? [] : ['x']), computeTier),
     step,
+  });
+
+  it('refuses results from more than one compute tier', () => {
+    expect(() => highestPassingRushStep([result(50, true), result(100, true, 'Large')])).toThrow(
+      /one compute tier/
+    );
   });
 
   it('stops at the first failing step, so a later pass does not count', () => {

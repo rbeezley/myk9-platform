@@ -450,8 +450,10 @@ triggers are enabled and every count is zero. Nothing is refunded.
 
 ### Judging a step (PR 3b)
 
-Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write its violations as a JSON list (the exit
-status is unchanged). `pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json>
+Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write a report: its violations plus a
+fingerprint of the ledgers it checked (the exit status is unchanged). The aggregate refuses a report
+whose fingerprint is not these shards' ledgers, shards that do not share one start time and ramp,
+and results that span more than one compute tier. `pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json>
 <compute-tier> [platform.txt]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
 anything but one complete run of one step (every shard exactly once, the planned exhibitors adding
 up to the step), judges it with `evaluateRushStep`, writes `entry-rush-result.json` and

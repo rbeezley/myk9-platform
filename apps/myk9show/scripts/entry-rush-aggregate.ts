@@ -3,15 +3,28 @@
  *
  *   pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json> <compute-tier> [platform.txt]
  *
- * <reconcile.json> is the violation list `entry-rush-fixture.ts reconcile` writes when
- * RUSH_RECONCILE_OUT is set (an empty array is a clean database). Writes
+ * <reconcile.json> is the report `entry-rush-fixture.ts reconcile` writes when
+ * RUSH_RECONCILE_OUT is set: its violations plus a fingerprint of the ledgers it checked, which
+ * must match these shards' ledgers. Writes
  * `entry-rush-result.json` and `entry-rush-evidence.md` next to the shards, prints the evidence,
  * and exits 1 when the step failed or the set is not one complete run.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aggregateRushStep, renderRushEvidence } from '../src/test/load/loadEntryRushAggregate';
+import type { RushReconcileReport } from '../src/test/load/loadEntryRushReconcile';
 import type { RushShardArtifact } from '../src/test/load/loadEntryRushRun';
+
+function isReconcileReport(value: unknown): value is RushReconcileReport {
+  if (typeof value !== 'object' || value === null) return false;
+  const report = value as Record<string, unknown>;
+  return (
+    typeof report.ledgerFingerprint === 'string' &&
+    Number.isInteger(report.exhibitors) &&
+    Array.isArray(report.violations) &&
+    report.violations.every(item => typeof item === 'string')
+  );
+}
 
 function main(): number {
   const [dir, reconcilePath, computeTier, platformPath] = process.argv.slice(2);
@@ -27,15 +40,17 @@ function main(): number {
   const artifacts = files.map(
     name => JSON.parse(readFileSync(join(dir, name), 'utf8')) as RushShardArtifact
   );
-  const violations: unknown = JSON.parse(readFileSync(reconcilePath, 'utf8'));
-  if (!Array.isArray(violations) || violations.some(item => typeof item !== 'string')) {
-    throw new Error(`${reconcilePath} is not a list of violation strings.`);
+  const report: unknown = JSON.parse(readFileSync(reconcilePath, 'utf8'));
+  if (!isReconcileReport(report)) {
+    throw new Error(
+      `${reconcilePath} is not a reconcile report (run reconcile with RUSH_RECONCILE_OUT).`
+    );
   }
   const platform =
     platformPath && existsSync(platformPath)
       ? readFileSync(platformPath, 'utf8').split('\n').filter(Boolean)
       : [];
-  const result = aggregateRushStep(artifacts, violations as string[], computeTier, platform);
+  const result = aggregateRushStep(artifacts, report, computeTier, platform);
   const markdown = renderRushEvidence(result);
   writeFileSync(join(dir, 'entry-rush-result.json'), JSON.stringify(result, null, 2));
   writeFileSync(join(dir, 'entry-rush-evidence.md'), markdown);

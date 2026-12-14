@@ -363,6 +363,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2886_person_merge_undo_test.sql"
   "$TEST_DIR/myk9_2887_person_merge_late_writes_test.sql"
   "$TEST_DIR/myk9_2899_submit_entries_merged_handler_test.sql"
+  "$TEST_DIR/myk9_3017_replication_changes_since_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

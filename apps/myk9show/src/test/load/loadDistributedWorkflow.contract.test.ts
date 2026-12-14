@@ -395,4 +395,15 @@ describe('routine load harness validation', () => {
     expect(workflow).toContain('pnpm --filter @myk9/show test:load:list');
     expect(workflow).toContain('LOAD_TEST_MODE: discovery');
   });
+
+  it('validates the whole step list as strictly ascending before the database is touched', () => {
+    const workflow = readFileSync(
+      resolve(process.cwd(), '../../.github/workflows/load-rehearsal.yml'),
+      'utf8'
+    );
+    const check = workflow.indexOf('name: Check the step list is ascending');
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(workflow.indexOf('name: Confirm the approved target'));
+    expect(workflow).toContain('Steps must rise');
+  });
 });

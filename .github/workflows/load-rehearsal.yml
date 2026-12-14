@@ -109,6 +109,24 @@ jobs:
       # A later step of a series must run on the same commit as the first, before anything
       # touches the database. Dispatching against the branch name alone would let a merge
       # made mid-series reseed production with code nobody reviewed for this run.
+      # The whole ladder is checked before anything touches the database: every size on the
+      # allowlist, strictly increasing, and all above the size this step starts at.
+      - name: Check the step list is ascending
+        if: ${{ inputs.ladder_next != '' }}
+        env:
+          NEXT_LIST: ${{ inputs.ladder_next }}
+          THIS_STEP: ${{ inputs.sessions }}
+        run: |
+          set -euo pipefail
+          [[ "$THIS_STEP" =~ ^[0-9]+$ ]] || { echo "Bad starting size: $THIS_STEP" >&2; exit 1; }
+          prev="$THIS_STEP"
+          IFS=',' read -r -a steps <<< "$NEXT_LIST"
+          for step in "${steps[@]}"; do
+            [[ "$step" =~ ^(100|150|200|250|300)$ ]] || { echo "Bad step '$step' in: $NEXT_LIST" >&2; exit 1; }
+            (( step > prev )) || { echo "Steps must rise: $step does not follow $prev (list: $NEXT_LIST, start: $THIS_STEP)." >&2; exit 1; }
+            prev="$step"
+          done
+
       - name: Pin a series step to the commit it started on
         if: ${{ inputs.ladder_sha != '' }}
         env:

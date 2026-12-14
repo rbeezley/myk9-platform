@@ -260,7 +260,7 @@ ON CONFLICT (club_id, organization) DO UPDATE SET number = EXCLUDED.number;
 -- Stripe Connect sandbox account for Load Club 1 (Green Country Scent Work Club) ONLY.
 --
 -- Why club 1 and not all three: the load shows' entry window is open
--- (CURRENT_DATE + 38), so this is the only show in the fixture set that an
+-- (today, Chicago, MYK9-3026), so this is the only show in the fixture set that an
 -- exhibitor can both enter AND pay for -- Heartland's window also closes at
 -- CURRENT_DATE + 38 (both before their shows start, MYK9-1281). Without this row the recurring exhibitor task walk cannot
 -- reach checkout at all, and role task 3 ("pay entry fees") goes unwalked; it
@@ -322,7 +322,7 @@ SELECT
   'AKC',
   show_description,
   (((now() AT TIME ZONE 'America/Chicago')::date)::timestamp AT TIME ZONE 'UTC'), ((((now() AT TIME ZONE 'America/Chicago')::date) + 2)::timestamp AT TIME ZONE 'UTC'),
-  ((((now() AT TIME ZONE 'America/Chicago')::date) - 61)::timestamp AT TIME ZONE 'UTC'), ((((now() AT TIME ZONE 'America/Chicago')::date) - 1)::timestamp AT TIME ZONE 'UTC'),
+  ((((now() AT TIME ZONE 'America/Chicago')::date) - 61)::timestamp AT TIME ZONE 'UTC'), (((now() AT TIME ZONE 'America/Chicago')::date)::timestamp AT TIME ZONE 'UTC'),
   format('%s00 Fairgrounds Road, Tulsa, OK 74101', s),
   'Tulsa', 'Oklahoma',
   36.15, -95.99,
@@ -368,7 +368,9 @@ FROM generate_series(1, 3) AS load_shows(s);
 -- "Trial Trial 1" (MYK9-566). Computed from the trial's own date so it is
 -- correct regardless of which weekday the reseed lands on. The load shows run
 -- on show day (today in Chicago, the trials' zone) so exhibitor ringside pages
--- pass the show-day access gate, as they do at a real show (MYK9-3026).
+-- pass the show-day access gate, as they do at a real show (MYK9-3026). Entries
+-- stay open through the show's first day (close = start date, closing 23:59
+-- Chicago) so the payable/unpayable club checkout fixtures keep working.
 INSERT INTO public.trials (
   id, show_id, name, date, trial_number, status,
   planned_start_time, allow_self_checkin, trial_type, pipeline_stage,

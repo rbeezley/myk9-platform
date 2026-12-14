@@ -15,6 +15,7 @@ import {
   rememberOpenedShows,
 } from '@/services/replication/attendedShowsFilter';
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
+import { ATTENDED_SHOW_LOADED_EVENT } from '@/services/replication/pastShowLoader';
 import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmbandsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
@@ -329,7 +330,13 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
       rememberOpenedShows(result.data.map(row => String(row.show_id ?? ''))) &&
       isExhibitorOnlyAccount()
     ) {
-      void replicatedArmbandsTable.sync().catch(() => undefined);
+      void replicatedArmbandsTable
+        .sync()
+        .then(synced => {
+          if (synced.success && typeof window !== 'undefined')
+            window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
+        })
+        .catch(() => undefined);
     }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
       void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {

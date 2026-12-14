@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ATTENDED_SHOW_LOADED_EVENT } from '@/services/replication/pastShowLoader';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { setSyncAccount } from '@/services/replication/attendedShowsFilter';
 
@@ -23,4 +25,20 @@ export function useSyncAccountRegistration(): void {
     );
     return () => setSyncAccount(null);
   }, [authUserId, roleKey]);
+}
+
+/**
+ * A show's armbands landed in the background (opened show or My Entries backfill): everything
+ * that shows an armband number reads them again, so none stays blank until another refresh.
+ */
+export function useRefreshOnAttendedShowLoaded(): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const refresh = () => {
+      for (const queryKey of [['armbands'], ['entries'], ['classes']])
+        void queryClient.invalidateQueries({ queryKey });
+    };
+    window.addEventListener(ATTENDED_SHOW_LOADED_EVENT, refresh);
+    return () => window.removeEventListener(ATTENDED_SHOW_LOADED_EVENT, refresh);
+  }, [queryClient]);
 }

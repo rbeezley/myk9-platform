@@ -6,7 +6,6 @@ import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
-  ATTENDED_SHOW_LOADED_EVENT,
   ensureShowLoaded,
   PAST_SHOW_RETRY_EVENT,
   type PastShowLoadState,
@@ -81,18 +80,12 @@ export function useEnsureShowLoaded(showId: string | undefined): PastShowLoadSta
         });
     };
     run();
-    // MYK9-3018: an opened show's armbands landed in the background.
-    const refreshAttendedData = () => {
-      void queryClient.invalidateQueries({ queryKey: ['armbands'] });
-    };
-    window.addEventListener(ATTENDED_SHOW_LOADED_EVENT, refreshAttendedData);
     // Coming back online retries a show that was not downloaded.
     window.addEventListener('online', run);
     window.addEventListener(PAST_SHOW_RETRY_EVENT, run);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      window.removeEventListener(ATTENDED_SHOW_LOADED_EVENT, refreshAttendedData);
       window.removeEventListener('online', run);
       window.removeEventListener(PAST_SHOW_RETRY_EVENT, run);
     };

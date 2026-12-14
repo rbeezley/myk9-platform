@@ -1,4 +1,7 @@
-import { useSyncAccountRegistration } from '@/hooks/useSyncAccountRegistration';
+import {
+  useRefreshOnAttendedShowLoaded,
+  useSyncAccountRegistration,
+} from '@/hooks/useSyncAccountRegistration';
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { AppErrorFallback as ErrorFallback } from './components/common/AppErrorFallback';
@@ -169,6 +172,7 @@ function AccountNotificationsInitializer() {
 
 function SyncAccountInitializer() {
   useSyncAccountRegistration();
+  useRefreshOnAttendedShowLoaded();
   return null;
 }
 

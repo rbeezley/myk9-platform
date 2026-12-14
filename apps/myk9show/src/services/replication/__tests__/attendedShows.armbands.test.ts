@@ -17,20 +17,30 @@ const flags = vi.hoisted(() => ({ replicationAttendedShowsOnly: true }));
 vi.mock('@/config/features', () => ({ features: flags }));
 
 type Row = Record<string, unknown>;
-const server = vi.hoisted(() => ({ armbands: [] as Row[], calls: [] as string[] }));
+const server = vi.hoisted(() => ({
+  armbands: [] as Row[],
+  calls: [] as string[],
+  /** Count requests answer nothing, so only the scope change can force a full sync. */
+  noCount: false,
+}));
 
 vi.mock('@/services/database/supabaseClient', () => {
   function query(head: boolean) {
     const preds: Array<(row: Row) => boolean> = [];
     let scope = '';
+    let full = false;
     const builder = {
-      gt: () => builder,
+      gt: (column: string, value: unknown) => {
+        preds.push(row => String(row[column]) > String(value));
+        return builder;
+      },
       range: () => builder,
       order: () => builder,
       or: () => builder,
       abortSignal: () => builder,
       eq: (column: string, value: unknown) => {
         if (column === 'show_id') scope = `show:${String(value)}`;
+        if (column === 'is_available') full = true;
         preds.push(row => row[column] === value);
         return builder;
       },
@@ -41,9 +51,13 @@ vi.mock('@/services/database/supabaseClient', () => {
       },
       then: (resolve: (value: unknown) => unknown) => {
         const rows = server.armbands.filter(row => preds.every(keep => keep(row)));
-        server.calls.push(`${head ? 'count' : 'rows'}${scope ? ` ${scope}` : ''}`);
+        server.calls.push(
+          `${head ? 'count' : full ? 'rows full' : 'rows'}${scope ? ` ${scope}` : ''}`
+        );
         return Promise.resolve(
-          head ? { count: rows.length, error: null } : { data: rows, error: null }
+          head
+            ? { count: server.noCount ? null : rows.length, error: null }
+            : { data: rows, error: null }
         ).then(resolve);
       },
     };
@@ -81,6 +95,7 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     localStorage.clear();
     flags.replicationAttendedShowsOnly = true;
     server.calls = [];
+    server.noCount = false;
     server.armbands = [armband('a1', 'show-a'), armband('b1', 'show-b')];
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
     rememberOpenedShow('show-a');
@@ -99,7 +114,7 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     expect(result.success).toBe(true);
     expect(await table.get('a1')).toMatchObject({ id: 'a1' });
     expect(await table.get('b1')).toBeNull();
-    expect(server.calls).toContain('rows in:show-a');
+    expect(server.calls).toContain('rows full in:show-a');
     expect(server.calls).toContain('count in:show-a');
   });
 
@@ -123,8 +138,12 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     await table.sync('', { forceFullSync: true });
     expect(await table.get('b1')).toBeNull();
 
+    server.noCount = true;
+    server.calls = [];
     rememberOpenedShow('show-b');
     const next = await table.sync();
+
+    expect(server.calls).toContain('rows full in:show-a|show-b');
 
     expect(next.success).toBe(true);
     expect(await table.get('b1')).toMatchObject({ id: 'b1' });
@@ -134,8 +153,12 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     await table.sync('', { forceFullSync: true });
     server.armbands.push({ ...armband('c1', 'show-c'), updated_at: '2026-01-01T00:00:00Z' });
     rememberOpenedShow('show-c');
+    server.noCount = true;
+    server.calls = [];
 
     await table.sync('');
+
+    expect(server.calls).toContain('rows full in:show-a|show-c');
 
     expect(await table.get('c1')).toMatchObject({ id: 'c1' });
   });

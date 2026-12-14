@@ -12,6 +12,8 @@ interface ReviewStepActionsProps {
   isLoading: boolean;
   submitLabel: string;
   onBack?: (() => void) | undefined;
+  /** Names the step Back returns to (new shows go back to Limits). */
+  backLabel?: string;
   onCreateShow: () => void;
 }
 
@@ -25,6 +27,7 @@ export function ReviewStepActions({
   isLoading,
   submitLabel,
   onBack,
+  backLabel = 'Back to Classes',
   onCreateShow,
 }: ReviewStepActionsProps) {
   return (
@@ -66,7 +69,7 @@ export function ReviewStepActions({
         <div className="flex justify-start">
           <Button variant="outline" onClick={onBack}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Classes
+            {backLabel}
           </Button>
         </div>
 

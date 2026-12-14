@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
+import { useLimitRefusals } from './limitRefusals';
 import { parseLimitInput } from './wizardLimits';
 
 interface LimitBoxProps {
@@ -46,6 +47,13 @@ export const LimitBox: React.FC<LimitBoxProps> = ({
     setDraft(display(value));
     setRefused(null);
   }
+
+  // Next on the step reads this, so a refused entry blocks it instead of vanishing with the box.
+  const setRefusal = useLimitRefusals(state => state.setRefusal);
+  useEffect(() => {
+    setRefusal(id, refused);
+  }, [id, refused, setRefusal]);
+  useEffect(() => () => setRefusal(id, null), [id, setRefusal]);
 
   const commit = () => {
     const parsed = parseLimitInput(draft, blankMeans);

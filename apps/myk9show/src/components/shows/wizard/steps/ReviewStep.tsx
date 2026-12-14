@@ -452,6 +452,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             isLoading={isLoading}
             submitLabel={submitLabel}
             onBack={onBack}
+            backLabel={existingShowId ? 'Back to Classes' : 'Back to Limits'}
             onCreateShow={handleCreateShowGuarded}
           />
         </div>

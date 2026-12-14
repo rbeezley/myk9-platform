@@ -10,6 +10,8 @@ import { useWizardStore } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import LimitsStep from '../LimitsStep';
 import { judgeDayKey } from '../wizardLimits';
+import { getValidationIssuesForStep } from '@/pages/secretary/ShowCreationWizard/showCreationWizardValidation';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 
 const cls = (element: string, level: string, section: string, judgeId = 'j1') => ({
   templateId: 'tpl',
@@ -79,6 +81,19 @@ describe('LimitsStep', () => {
     fireEvent.blur(box);
     expect(screen.getByText(/Enter a whole number of 1 or more.*Kept 25\./)).toBeInTheDocument();
     expect(limitsOf(0)![2]).toBe(25);
+  });
+
+  it('blocks Next while a refused limit is showing, and clears once it is fixed', () => {
+    render(<LimitsStep trialView={trialView} />);
+    const box = screen.getByLabelText('Entry limit for Detective, Fri Trial 1');
+    const issues = () => getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView);
+    fireEvent.change(box, { target: { value: '0' } });
+    fireEvent.blur(box);
+    expect(issues()).toHaveLength(1);
+    expect(issues()[0]?.message).toMatch(/Enter a whole number of 1 or more/);
+    fireEvent.change(box, { target: { value: '30' } });
+    fireEvent.blur(box);
+    expect(issues()).toHaveLength(0);
   });
 
   it('saves a judge-day limit by judge and day', () => {

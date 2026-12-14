@@ -54,7 +54,15 @@ describe('saveAndReportJudgeDayLimits', () => {
     const warning = vi.fn();
     await saveAndReportJudgeDayLimits('show-1', trials, { warning });
     expect(warning).toHaveBeenCalledWith(
-      expect.stringMatching(/1 of 2 judge entry limits.*Show Desk/)
+      expect.stringMatching(/1 of 2 judge entry limits.*Show Desk: Judge Thu Feb 19: 120/)
+    );
+  });
+
+  it('names each limit that needs a connection when created offline', () => {
+    const warning = vi.fn();
+    warnJudgeDayLimitsNeedConnection(trials, { warning });
+    expect(warning).toHaveBeenCalledWith(
+      expect.stringMatching(/need a connection.*Judge Thu Feb 19: 120; Judge Fri Feb 20: 240/)
     );
   });
 });

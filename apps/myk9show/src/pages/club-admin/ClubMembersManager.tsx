@@ -193,7 +193,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
               <ListFilterBar
                 searchValue={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search people by name or email..."
+                searchPlaceholder="Search people"
                 fields={[list.statusField]}
               />
             )}

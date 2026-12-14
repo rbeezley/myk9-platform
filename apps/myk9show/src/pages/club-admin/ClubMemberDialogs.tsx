@@ -49,14 +49,6 @@ import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter'
 // so it would have re-keyed the category to the accent's own hue while reading
 // as a payment state on a page that has a Payments sibling.
 // eslint-disable-next-line react-refresh/only-export-components
-export const TYPE_BADGE_CLASSES: Record<MembershipType, string> = {
-  full: 'bg-[color:var(--chip-purple-bg)] text-[color:var(--chip-purple-fg)] border-transparent hover:bg-[color:var(--chip-purple-bg)]',
-  associate: 'bg-info/10 text-info-strong border-info/20 hover:bg-info/10',
-  junior: 'bg-warning/10 text-warning border-warning/20 hover:bg-warning/10',
-  honorary: 'bg-success/10 text-success border-success/20 hover:bg-success/10',
-};
-
-// eslint-disable-next-line react-refresh/only-export-components
 export const STATUS_BADGE_CLASSES: Record<MembershipStatus, string> = {
   active: 'bg-success/10 text-success border-success/20 hover:bg-success/10',
   lapsed: 'bg-warning/10 text-warning border-warning/20 hover:bg-warning/10',

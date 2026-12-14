@@ -180,7 +180,7 @@ describe('ClubMembersManager list toolkit', () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
     await screen.findByText('Ada Lovelace');
 
-    await user.type(screen.getByPlaceholderText('Search people by name or email...'), 'grace');
+    await user.type(screen.getByPlaceholderText('Search people'), 'grace');
 
     await waitFor(() => {
       expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();

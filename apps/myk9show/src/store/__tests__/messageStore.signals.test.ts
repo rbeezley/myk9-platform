@@ -31,6 +31,7 @@ const db = vi.hoisted(() => ({
   threads: [] as DbThread[],
   messages: [] as DbMessage[],
   threadReads: 0,
+  showReads: 0,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -41,10 +42,16 @@ vi.mock('@/services/database/supabaseClient', () => ({
             db.threadReads += 1;
             return { order: async () => ({ data: db.messages, error: null }) };
           }
+          db.showReads += 1;
           return { order: async () => ({ data: db.threads, error: null }) };
         },
-        in: () => {
+        in: (column: string) => {
           if (table === 'people') return Promise.resolve({ data: [], error: null });
+          if (table === 'show_messages' && column === 'id') {
+            // The live refresh reads the changed rows by id.
+            db.threadReads += 1;
+            return Promise.resolve({ data: db.messages, error: null });
+          }
           return { order: async () => ({ data: db.messages, error: null }) };
         },
       }),
@@ -92,6 +99,7 @@ describe('message live signals', () => {
     db.threads = [thread];
     db.messages = [];
     db.threadReads = 0;
+    db.showReads = 0;
     toasts.addToast.mockReset();
   });
 
@@ -284,6 +292,51 @@ describe('message live signals', () => {
     await useMessageStore.getState().subscribe(['show-1']);
     expect(live.subs.length).toBeGreaterThan(0);
     expect(useMessageStore.getState().error).toBeNull();
+  });
+
+  it('clears its own channel error once every dropped topic has rejoined, not a read error', async () => {
+    const sub = await joined();
+    sub.onStatus?.('CHANNEL_ERROR');
+    expect(useMessageStore.getState().error).toBe('Live message updates are unavailable');
+    sub.onStatus?.('SUBSCRIBED');
+    expect(useMessageStore.getState().error).toBeNull();
+
+    useMessageStore.setState({ error: 'Failed to load message threads' });
+    sub.onStatus?.('CHANNEL_ERROR');
+    sub.onStatus?.('SUBSCRIBED');
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
+  it('shares one recovery pass when several topics rejoin together', async () => {
+    useMessageStore.getState().setStaffShowIds(['show-1', 'show-2']);
+    await joined(['show-1', 'show-2']);
+    await settle();
+    db.showReads = 0;
+
+    for (const sub of live.subs) sub.onStatus?.('CLOSED');
+    for (const sub of live.subs) sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(live.subs.length).toBe(3);
+    expect(db.showReads).toBe(2);
+  });
+
+  it('loads each unseen show once and reads known threads by id in one request', async () => {
+    useMessageStore.getState().setStaffShowIds(['show-1', 'show-2']);
+    await joined(['show-1', 'show-2']);
+    await settle();
+    db.showReads = 0;
+    db.threadReads = 0;
+    db.messages = [message('known')];
+    const listener = live.subs[0]!.listener;
+
+    listener(signal('known'));
+    listener(signal('new-1', 'INSERT', { thread_id: 'thread-new-1', show_id: 'show-2' }));
+    listener(signal('new-2', 'INSERT', { thread_id: 'thread-new-2', show_id: 'show-2' }));
+    await settle();
+
+    expect(db.threadReads).toBe(1);
+    expect(db.showReads).toBe(1);
   });
 
   it('ignores a status from a subscription that was replaced', async () => {

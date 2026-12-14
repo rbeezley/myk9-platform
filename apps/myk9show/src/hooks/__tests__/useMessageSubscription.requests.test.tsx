@@ -57,7 +57,15 @@ vi.mock('@/services/database/supabaseClient', () => ({
     from: vi.fn((table: string) => ({
       select: () => ({
         eq: () => ({ order: table === 'show_messages' ? readMessages : readThreads }),
-        in: () => (table === 'people' ? readPeople() : { order: readMessages }),
+        in: () =>
+          table === 'people'
+            ? readPeople()
+            : {
+                order: readMessages,
+                // The live refresh awaits the by-id read directly.
+                then: (done: (value: unknown) => unknown, fail: (reason: unknown) => unknown) =>
+                  readMessages().then(done, fail),
+              },
       }),
     })),
   },
@@ -343,6 +351,7 @@ describe('message subscription request ownership', () => {
     });
     const body = () => useMessageStore.getState().messagesByThread['thread-1']?.[0]?.body;
     const listener = live.subs[0]!.listener;
+    const messages = () => useMessageStore.getState().messagesByThread['thread-1'];
 
     readMessages.mockResolvedValue({ data: [message], error: null });
     listener(signal('INSERT'));
@@ -359,9 +368,10 @@ describe('message subscription request ownership', () => {
       error: null,
     });
     listener(signal('UPDATE'));
+    listener({ ...signal('INSERT'), id: 'message-2' });
     await new Promise(resolve => setTimeout(resolve, 450));
 
     expect(readMessages.mock.calls.length).toBe(readsBefore);
-    expect(body()).toBe('Live update');
+    expect(messages()).toEqual([{ ...message, body: 'Live update' }]);
   });
 });

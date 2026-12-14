@@ -19,6 +19,8 @@ const db = supabase.from.bind(supabase) as (table: string) => any;
 const MESSAGE_COLUMNS = 'id, show_id, thread_id, sender_id, body, group_label, read_at, created_at';
 /** A burst of signals for one thread (several messages, a read-receipt sweep) is one re-read. */
 const REFRESH_DELAY_MS = 300;
+/** Ids per read, to keep the request URL short. */
+const ID_CHUNK = 100;
 const LIVE_UPDATES_ERROR = 'Live message updates are unavailable';
 
 /**
@@ -35,7 +37,10 @@ export function createMessageSubscriptions(
   let generation = 0;
   let pending: { key: string; task: Promise<void> } | undefined;
   const staffStops = new Map<string, () => void>();
-  const refreshTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  let dirty = new Map<string, { threadId: string; showId: string }>();
+  let recoverPending = false;
+  const downTopics = new Set<string>();
 
   const stopStaffTopics = () => {
     for (const stop of staffStops.values()) stop();
@@ -43,8 +48,11 @@ export function createMessageSubscriptions(
   };
 
   const clearRefreshTimers = () => {
-    for (const timer of refreshTimers.values()) clearTimeout(timer);
-    refreshTimers.clear();
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = undefined;
+    dirty = new Map();
+    recoverPending = false;
+    downTopics.clear();
   };
 
   const knownMessageIds = () =>
@@ -75,39 +83,52 @@ export function createMessageSubscriptions(
     }
   };
 
-  /** Re-reads one thread and merges by id, so an in-flight optimistic send is never dropped. */
-  const refreshThread = async (threadId: string, isCurrent: () => boolean) => {
+  /** Reads exactly the changed rows by id and merges them by id, so an optimistic send survives. */
+  const refreshMessages = async (
+    changed: ReadonlyMap<string, string>,
+    isCurrent: () => boolean
+  ) => {
     const before = knownMessageIds();
+    const ids = [...changed.keys()];
     try {
-      const { data, error } = (await db('show_messages')
-        .select(MESSAGE_COLUMNS)
-        .eq('thread_id', threadId)
-        .order('created_at', { ascending: true })) as {
-        data: DbMessage[] | null;
-        error: Error | null;
-      };
-      if (error) throw error;
+      const rows: DbMessage[] = [];
+      for (let start = 0; start < ids.length; start += ID_CHUNK) {
+        const { data, error } = (await db('show_messages')
+          .select(MESSAGE_COLUMNS)
+          .in('id', ids.slice(start, start + ID_CHUNK))) as {
+          data: DbMessage[] | null;
+          error: Error | null;
+        };
+        if (error) throw error;
+        rows.push(...(data ?? []));
+      }
       if (!isCurrent()) return;
+      const touched = new Set(rows.map(row => row.thread_id));
       set(state => {
-        const merged = new Map((state.messagesByThread[threadId] ?? []).map(m => [m.id, m]));
-        for (const row of data ?? []) merged.set(row.id, { ...merged.get(row.id), ...row });
-        const messages = [...merged.values()].sort((a, b) =>
-          a.created_at.localeCompare(b.created_at)
-        );
-        const newest = messages.filter(m => !m.id.startsWith('temp-')).at(-1);
+        const messagesByThread = { ...state.messagesByThread };
+        for (const threadId of touched) {
+          const merged = new Map((messagesByThread[threadId] ?? []).map(m => [m.id, m]));
+          for (const row of rows) {
+            if (row.thread_id === threadId) merged.set(row.id, { ...merged.get(row.id), ...row });
+          }
+          messagesByThread[threadId] = [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at)
+          );
+        }
         return {
-          messagesByThread: { ...state.messagesByThread, [threadId]: messages },
-          threads: state.threads.map(t =>
-            t.id === threadId && newest && newest.created_at > t.last_message_at
+          messagesByThread,
+          threads: state.threads.map(t => {
+            const newest = messagesByThread[t.id]?.filter(m => !m.id.startsWith('temp-')).at(-1);
+            return touched.has(t.id) && newest && newest.created_at > t.last_message_at
               ? { ...t, last_message_at: newest.created_at }
-              : t
-          ),
+              : t;
+          }),
         };
       });
       get().recalculateUnread();
-      notifyNew(before, new Set([threadId]));
+      notifyNew(before, touched);
     } catch (err) {
-      logger.error('Failed to refresh a message thread:', 'messages', { data: err });
+      logger.error('Failed to refresh changed messages:', 'messages', { data: err });
     }
   };
 
@@ -118,32 +139,52 @@ export function createMessageSubscriptions(
     return results;
   };
 
+  /** Signals collected during one delay window become one read (or one hydrate per show). */
+  const flush = (isCurrent: () => boolean) => {
+    flushTimer = undefined;
+    const changed = dirty;
+    dirty = new Map();
+    const recover = recoverPending;
+    recoverPending = false;
+    if (!isCurrent()) return;
+    if (recover) {
+      void hydrateShows(get().currentShowIds, isCurrent);
+      return;
+    }
+    const knownThreads = new Set(get().threads.map(t => t.id));
+    const known = new Map<string, string>();
+    const unknownShows = new Set<string>();
+    for (const [messageId, { threadId, showId }] of changed) {
+      if (knownThreads.has(threadId)) known.set(messageId, threadId);
+      else unknownShows.add(showId);
+    }
+    if (known.size > 0) void refreshMessages(known, isCurrent);
+    // The first message of a thread this device has not seen: load that show's threads once.
+    if (unknownShows.size > 0) void hydrateShows([...unknownShows], isCurrent);
+  };
+
+  const schedule = (isCurrent: () => boolean) => {
+    flushTimer ??= setTimeout(() => flush(isCurrent), REFRESH_DELAY_MS);
+  };
+
   const handleSignal = (signal: MessageSignal, isCurrent: () => boolean) => {
     if (!isCurrent() || !get().currentShowIds.includes(signal.showId)) return;
-    if (refreshTimers.has(signal.threadId)) return;
-    refreshTimers.set(
-      signal.threadId,
-      setTimeout(() => {
-        refreshTimers.delete(signal.threadId);
-        if (!isCurrent()) return;
-        if (get().threads.some(t => t.id === signal.threadId)) {
-          void refreshThread(signal.threadId, isCurrent);
-        } else {
-          // The first message of a thread this device has not seen: load the show's threads.
-          void hydrateShows([signal.showId], isCurrent);
-        }
-      }, REFRESH_DELAY_MS)
-    );
+    dirty.set(signal.id, { threadId: signal.threadId, showId: signal.showId });
+    schedule(isCurrent);
   };
 
   /**
    * A topic that joins again after dropping may have missed anything. Re-hydrating the subscribed
-   * shows is the one recovery path: it merges by id, so it fixes new messages, read receipts and
-   * edits alike. A terminal failure is recorded so the hook's existing online/replica retry runs.
+   * shows is the one recovery path (shared by every topic that rejoins together): it merges by id,
+   * so it fixes new messages, read receipts and edits alike. Channel health is tracked on its own
+   * and only ever clears the error it set; a terminal failure stays recorded so the hook's
+   * existing online/replica retry runs.
    */
   const listen = (topic: string, isCurrent: () => boolean) => {
-    let dropped = false;
-    return subscribeToLiveSignal(
+    const markDown = () => {
+      downTopics.add(topic);
+    };
+    const stop = subscribeToLiveSignal(
       topic,
       MESSAGE_CHANGE_EVENT,
       payload => {
@@ -153,16 +194,22 @@ export function createMessageSubscriptions(
       (status: LiveSignalStatus) => {
         if (!isCurrent()) return;
         if (status === 'SUBSCRIBED') {
-          if (dropped) void hydrateShows(get().currentShowIds, isCurrent);
-          dropped = false;
+          if (!downTopics.delete(topic)) return;
+          recoverPending = true;
+          schedule(isCurrent);
+          if (downTopics.size === 0 && get().error === LIVE_UPDATES_ERROR) set({ error: null });
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          dropped = true;
+          markDown();
           if (!get().error) set({ error: LIVE_UPDATES_ERROR });
         } else {
-          dropped = true;
+          markDown();
         }
       }
     );
+    return () => {
+      downTopics.delete(topic);
+      stop();
+    };
   };
 
   /** Staff topics follow `staffShowIds`, independent of which shows are subscribed for reads. */

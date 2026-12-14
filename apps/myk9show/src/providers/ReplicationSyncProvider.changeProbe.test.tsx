@@ -130,11 +130,9 @@ import { resetChangeProbeWarning } from '@/services/replication/changeProbe';
 const PROBED = [
   'shows',
   'trials',
-  'classes',
   'dogs',
   'dog_registrations',
   'clubs',
-  'judge_assignments',
   'armbands',
   'waitlist_entries',
 ];
@@ -191,7 +189,7 @@ describe('ReplicationSyncProvider change probe (MYK9-3017)', () => {
 
   it('sends one probe for every watermarked table and hands each table its own answer', async () => {
     mocks.rpc.mockReturnValue(
-      rpcAnswer(Object.fromEntries(PROBED.map(name => [name, name === 'classes'])))
+      rpcAnswer(Object.fromEntries(PROBED.map(name => [name, name === 'dogs'])))
     );
     await runPass();
 
@@ -206,15 +204,22 @@ describe('ReplicationSyncProvider change probe (MYK9-3017)', () => {
         expect.objectContaining({
           changeProbe: {
             watermark: WATERMARK,
-            changed: name === 'classes',
+            changed: name === 'dogs',
             serverNow: Date.parse(SERVER_NOW),
             account: 'u1',
           },
         }),
       ]);
     }
-    // Tables outside the probe read exactly as before.
-    for (const name of ['entries', 'people', 'paperwork_prints'] as const) {
+    // Tables outside the probe read exactly as before, including the two whose rows carry values
+    // derived from other tables (classes enrichment, judge assignments' embedded schedule).
+    for (const name of [
+      'entries',
+      'people',
+      'paperwork_prints',
+      'classes',
+      'judge_assignments',
+    ] as const) {
       expect(optionsFor(name)[0]).not.toHaveProperty('changeProbe');
     }
   });

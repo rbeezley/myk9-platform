@@ -1,5 +1,5 @@
 import { logger } from '@myk9/core';
-import type { ChangeProbeAnswer } from '@myk9/replication';
+import { abortableWait, type ChangeProbeAnswer } from '@myk9/replication';
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
 
@@ -10,16 +10,18 @@ export const REPLICATION_CHANGES_SINCE_RPC = 'replication_changes_since';
  * watermark: `scoped` tables pass `{ value: syncScopeId }` to the engine, the others `{}`. The
  * engine compares the probe's watermark with its own before it skips anything, so a slot named
  * wrongly here only costs the saving, never a missed row. `paperwork_prints` (scoped passes only),
- * `entries` (its own per-show probe) and `people` (local only) are not here.
+ * `entries` (its own per-show probe) and `people` (local only) are not here. Neither are the two
+ * tables whose rows carry values derived from other tables: `classes` (visibility, hide count,
+ * time limit and judge name, refreshed when a delta re-reads the row) and `judge_assignments`
+ * (the class and trial schedule embedded in each row). A change to a source table does not move
+ * their own `updated_at`, so their probe answer cannot say "nothing to refresh".
  */
 export const CHANGE_PROBE_TABLES: Readonly<Record<string, { scoped: boolean }>> = {
   shows: { scoped: true },
   trials: { scoped: true },
-  classes: { scoped: true },
   dogs: { scoped: true },
   dog_registrations: { scoped: false },
   clubs: { scoped: false },
-  judge_assignments: { scoped: false },
   armbands: { scoped: false },
   waitlist_entries: { scoped: false },
 };
@@ -43,7 +45,7 @@ export async function probeTableChanges(
   const answers = new Map<string, ChangeProbeAnswer>();
   if (!features.replicationChangeProbe) return answers;
   try {
-    const watermarks = await readWatermarks(tables, syncScopeId);
+    const watermarks = await abortableWait(readWatermarks(tables, syncScopeId), signal);
     if (watermarks.size === 0) return answers;
     const account = (await supabase.auth.getSession()).data.session?.user.id;
     if (!account) return answers;
@@ -73,22 +75,23 @@ export async function probeTableChanges(
   }
 }
 
-/** Each probe table's watermark, from the metadata slot its own sync reads. */
+/** Each probe table's watermark, from the metadata slot its own sync reads, all read at once. */
 async function readWatermarks(
   tables: ReadonlyArray<{ name: string; table: Partial<WatermarkSource> }>,
   syncScopeId: string
 ): Promise<Map<string, number>> {
-  const watermarks = new Map<string, number>();
-  for (const { name, table } of tables) {
-    const config = CHANGE_PROBE_TABLES[name];
-    if (!config || typeof table.getSyncMetadata !== 'function') continue;
-    const metadata = await table.getSyncMetadata(config.scoped ? syncScopeId : undefined);
-    const watermark = metadata?.lastIncrementalSyncAt;
-    if (typeof watermark === 'number' && Number.isFinite(watermark) && watermark > 0) {
-      watermarks.set(name, watermark);
-    }
-  }
-  return watermarks;
+  const read = await Promise.all(
+    tables.map(async ({ name, table }) => {
+      const config = CHANGE_PROBE_TABLES[name];
+      if (!config || typeof table.getSyncMetadata !== 'function') return null;
+      const metadata = await table.getSyncMetadata(config.scoped ? syncScopeId : undefined);
+      const watermark = metadata?.lastIncrementalSyncAt;
+      return typeof watermark === 'number' && Number.isFinite(watermark) && watermark > 0
+        ? ([name, watermark] as const)
+        : null;
+    })
+  );
+  return new Map(read.filter(entry => entry !== null));
 }
 
 /** Strict parse of `{server_now: timestamp, changed: {[table]: boolean}}`; anything else is null. */

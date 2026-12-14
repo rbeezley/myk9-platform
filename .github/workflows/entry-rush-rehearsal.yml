@@ -81,7 +81,7 @@ jobs:
           CONFIRMATION: ${{ inputs.confirmation }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          STRIPE_TEST_SECRET_KEY: ${{ secrets.RUSH_STRIPE_TEST_SECRET_KEY }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
           RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
         run: |
           set -euo pipefail
@@ -145,12 +145,13 @@ jobs:
           HEADROOM_GITHUB_TOKEN: ${{ secrets.HEADROOM_GITHUB_TOKEN }}
         run: pnpm --filter @myk9/show exec tsx scripts/load-runner-headroom.ts
 
-      # The rush has its own Stripe sandbox (RUSH_STRIPE_TEST_SECRET_KEY): it needs an enabled webhook
-      # endpoint, which the Nightly paid journeys refuse to run beside.
+      # The rush uses the app's Stripe test sandbox (owner decision 2026-12-14). It needs exactly one
+      # enabled webhook endpoint there, which the Nightly paid journeys refuse to run beside, so the
+      # owner adds the endpoint before a run and removes it after.
       - name: Verify the rush sandbox's webhook endpoint
         working-directory: apps/myk9show
         env:
-          STRIPE_TEST_SECRET_KEY: ${{ secrets.RUSH_STRIPE_TEST_SECRET_KEY }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
         run: pnpm exec tsx scripts/entry-rush-endpoint-check.ts "$LOAD_TEST_PROJECT_REF"
 
       # The fixture must start empty: a leftover from an earlier run would be reconciled as this one's.
@@ -319,7 +320,7 @@ jobs:
           RUSH_RUN_ID: ${{ needs.prepare.outputs.run-id }}
           RUSH_START_AT: ${{ needs.prepare.outputs.start-at-ms }}
           RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
-          STRIPE_TEST_SECRET_KEY: ${{ secrets.RUSH_STRIPE_TEST_SECRET_KEY }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
@@ -474,7 +475,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
           RUSH_EXHIBITOR_PASSWORD: ${{ secrets.RUSH_EXHIBITOR_PASSWORD }}
-          STRIPE_TEST_SECRET_KEY: ${{ secrets.RUSH_STRIPE_TEST_SECRET_KEY }}
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
         run: |
           set -euo pipefail
           pnpm exec tsx scripts/entry-rush-fixture.ts teardown

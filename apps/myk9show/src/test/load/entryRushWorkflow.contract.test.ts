@@ -63,11 +63,9 @@ describe('entry rush workflow', () => {
     );
   });
 
-  it('uses its own Stripe sandbox secret everywhere and proves the endpoint before it seeds', () => {
-    expect(workflow).not.toContain('secrets.STRIPE_TEST_SECRET_KEY');
-    expect(workflow.match(/secrets\.RUSH_STRIPE_TEST_SECRET_KEY/g)?.length).toBeGreaterThanOrEqual(
-      4
-    );
+  it('uses the app sandbox key everywhere and proves the endpoint before it seeds', () => {
+    expect(workflow).not.toContain('RUSH_STRIPE');
+    expect(workflow.match(/secrets\.STRIPE_TEST_SECRET_KEY/g)?.length).toBeGreaterThanOrEqual(4);
     const prepare = job('prepare');
     expect(prepare.indexOf('entry-rush-endpoint-check.ts')).toBeGreaterThan(-1);
     expect(prepare.indexOf('entry-rush-endpoint-check.ts')).toBeLessThan(

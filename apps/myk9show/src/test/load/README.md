@@ -473,25 +473,28 @@ ramp plus ten minutes, `LOAD_TEST_PLATFORM_DURATION_MS`), 16 real-browser runner
 aggregate (reconcile, then judge; evidence goes to the job summary and the `rush-evidence`
 artifact), and cleanup, which always runs: `teardown` then `verify-clean`.
 
-Secrets it needs beyond the show-day rehearsal's: `RUSH_STRIPE_TEST_SECRET_KEY` (a sandbox key) and
+Secrets it needs beyond the show-day rehearsal's: `STRIPE_TEST_SECRET_KEY` (the app's Stripe test
+sandbox key, the one Nightly uses; the workflow refuses anything but `sk_test_`) and
 `RUSH_EXHIBITOR_PASSWORD` (the shared password of the test exhibitors).
 
-The rush needs an ENABLED webhook endpoint in its Stripe sandbox, which the Nightly paid journeys
-refuse to run beside (`stripeWebhookEndpointGuard.ts`). So the rush gets its own Stripe sandbox and
-its own secret, never the Nightly one, or every Nightly paid run would fail while the endpoint is
-registered. One-time owner setup, none of which this workflow or its author does:
+The rush runs on the app's Stripe test sandbox (owner decision 2026-12-14) and needs exactly one
+ENABLED webhook endpoint there, which the Nightly paid journeys refuse to run beside
+(`stripeWebhookEndpointGuard.ts`). So Nightly's paid runs fail while the endpoint exists: the owner
+adds it just before a rush run and removes it right after. Owner setup, none of which this
+workflow or its author does:
 
-1. In the rush sandbox register exactly one endpoint,
+1. In the sandbox register exactly one endpoint,
    `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, for
    `checkout.session.completed`.
-2. Set the production project's `STRIPE_SECRET_KEY` to that sandbox's key and its
-   `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret (`stripe-webhook` needs both; an old
-   signing secret cannot verify the new endpoint's deliveries, so payments would succeed and never
-   be fulfilled). This points production's Stripe at the rush sandbox until it is set back.
+2. Set the production project's `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret
+   (`stripe-webhook` needs it and `STRIPE_SECRET_KEY`; an old signing secret cannot verify the new
+   endpoint's deliveries, so payments would succeed and never be fulfilled). Its `STRIPE_SECRET_KEY`
+   must be this sandbox's key.
 3. In the Stripe dashboard send a test event to the endpoint: the function must answer a bad
    signature with 400, never 5xx, which proves the endpoint reaches it. Then run step 50 first:
    `prepare` refuses to seed unless the sandbox has that one enabled endpoint, the spec refuses to
    open a browser otherwise, and `reconcile` fails any payment that was never fulfilled.
+4. After the run, remove the endpoint so Nightly's paid journeys run again.
 
 `scripts/entry-rush-capacity.ts <entry-rush-result.json>...` turns one tier's saved step results
 (the `rush-evidence` artifacts) into the per-tier capacity report; it refuses two results for one

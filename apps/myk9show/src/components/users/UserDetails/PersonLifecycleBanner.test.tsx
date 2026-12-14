@@ -68,4 +68,50 @@ describe('PersonLifecycleBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/was removed/i);
     expect(screen.getByRole('status')).not.toHaveTextContent(/cannot sign in/i);
   });
+
+  it('names the kept person on a merged-away record and offers Undo merge, not Manage roles', async () => {
+    const onUndoMerge = vi.fn();
+    render(
+      <PersonLifecycleBanner
+        deletedAt="2026-12-14T00:00:00Z"
+        mergedInto={{
+          keptPersonId: 'kept-1',
+          keptName: 'Ada Lovelace',
+          mergedAt: '2026-12-14T10:00:00Z',
+        }}
+        onUndoMerge={onUndoMerge}
+      />
+    );
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent(/merged into ada lovelace/i);
+    expect(banner).not.toHaveTextContent(/was removed/i);
+    expect(screen.queryByRole('link', { name: /manage roles/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /open ada lovelace/i })).toHaveAttribute(
+      'href',
+      '/people/kept-1'
+    );
+    screen.getByRole('button', { name: /undo merge/i }).click();
+    expect(onUndoMerge).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no Undo merge to a viewer who may not undo', () => {
+    render(
+      <PersonLifecycleBanner
+        deletedAt="2026-12-14T00:00:00Z"
+        mergedInto={{
+          keptPersonId: 'kept-1',
+          keptName: 'Ada Lovelace',
+          mergedAt: '2026-12-14T10:00:00Z',
+        }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /undo merge/i })).not.toBeInTheDocument();
+  });
+
+  it('shows nothing while the merge lookup runs, so a merged record never flashes removed', () => {
+    const { container } = render(
+      <PersonLifecycleBanner deletedAt="2026-12-14T00:00:00Z" mergeChecking />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });

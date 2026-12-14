@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { queryKeys } from '@/lib/queryClient';
 import { edgeError } from './useRunMerge';
+import { keptDisplayName } from './liveMerges';
 
 export interface LiveMerge {
   id: string;
@@ -39,7 +40,7 @@ export function useLiveMergeOf(mergedPersonId: string, enabled: boolean) {
       return {
         id: data.id,
         keptPersonId: data.kept_person_id,
-        keptName: [kept?.first_name, kept?.last_name].filter(Boolean).join(' ') || 'Unnamed',
+        keptName: keptDisplayName(kept),
         mergedAt: data.merged_at,
         reason: data.reason,
       };
@@ -150,7 +151,7 @@ export function useUndoReportOf(personId: string, enabled: boolean) {
       const kept = data.kept as { first_name: string | null; last_name: string | null } | null;
       return {
         mergeId: data.id,
-        keptName: [kept?.first_name, kept?.last_name].filter(Boolean).join(' ') || 'Unnamed',
+        keptName: keptDisplayName(kept),
         undoneAt: data.undone_at,
         ...lists,
       };

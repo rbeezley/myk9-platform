@@ -16,6 +16,7 @@ import {
 } from '@/services/database/users';
 import type { DbUser, DbUserInsert } from '@/types/database-mappings';
 import { fetchAdminUserListRows } from './adminUserListPaging';
+import { fetchLiveMergesByPerson } from '@/features/personMerge/liveMerges';
 import { PREMIUM_JUDGE_AFFILIATIONS_KEY } from '@/services/database/judges/judgeAffiliations';
 import { logger } from '@/services/LoggingService';
 import { ensureError } from '@myk9/core';
@@ -23,6 +24,8 @@ import { extractRoles } from '@/services/mappers/userMappers';
 
 export interface AdminUser extends User {
   lastSignInAt: string | null;
+  /** Set on a removed row whose retirement was a merge that is not undone (MYK9-3050). */
+  mergedInto?: { keptPersonId: string; keptName: string } | undefined;
 }
 
 /**
@@ -204,11 +207,17 @@ export function useAdminUsersQuery(showDeleted: boolean) {
     queryFn: async (): Promise<AdminUser[]> => {
       try {
         const data = await fetchAdminUserListRows(showDeleted);
+        // Removed rows only: a merged-away record reads "Merged into X", not "Removed".
+        const merges = showDeleted ? await fetchLiveMergesByPerson() : new Map();
 
-        return data.map((row: Record<string, unknown>): AdminUser => ({
-          ...mapDbUserToUser(row as unknown as DbUser),
-          lastSignInAt: (row.last_sign_in_at as string) || null,
-        }));
+        return data.map((row: Record<string, unknown>): AdminUser => {
+          const person = mapDbUserToUser(row as unknown as DbUser);
+          return {
+            ...person,
+            lastSignInAt: (row.last_sign_in_at as string) || null,
+            mergedInto: person.deletedAt ? merges.get(person.id) : undefined,
+          };
+        });
       } catch (err) {
         const error = ensureError(err);
         logger.error('Failed to fetch admin user list', 'query', {}, error);

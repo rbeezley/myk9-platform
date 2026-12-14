@@ -35,8 +35,9 @@ export function useRefreshOnAttendedShowLoaded(): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     const refresh = () => {
-      for (const queryKey of [['armbands'], ['entries'], ['classes']])
-        void queryClient.invalidateQueries({ queryKey });
+      // Every screen that shows an armband number reads it through a different query family;
+      // refetching just the active queries is cheap and cannot miss one.
+      void queryClient.invalidateQueries();
     };
     window.addEventListener(ATTENDED_SHOW_LOADED_EVENT, refresh);
     return () => window.removeEventListener(ATTENDED_SHOW_LOADED_EVENT, refresh);

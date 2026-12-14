@@ -41,6 +41,7 @@ import {
   attendedScopeGrew,
   commitAttendedScope,
   getAttendedShowsFilter,
+  getSyncAccountId,
   keepsShow,
 } from './attendedShowsFilter';
 
@@ -190,6 +191,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
   private async runSync(forceFullSync: boolean, signal?: AbortSignal): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
     // MYK9-3018: an exhibitor-only device keeps just the shows it attends; null keeps every show.
+    const syncAccountId = getSyncAccountId();
     const attended = await getAttendedShowsFilter();
     // A show that joined the attended set has old timestamps: one full sync backfills it.
     const backfill = attendedScopeGrew(this.getTableName(), attended);
@@ -318,7 +320,7 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       }
     );
 
-    if (result.success) commitAttendedScope(this.getTableName(), attended);
+    if (result.success) commitAttendedScope(this.getTableName(), attended, syncAccountId);
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {
       logger.error(`[${this.getTableName()}] Sync failed:`, result.error);

@@ -327,7 +327,10 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     // MYK9-3018: the account's own entries name the shows an exhibitor device keeps armbands for.
     // A newly named show backfills its armbands now, not at the next background pass.
     if (
-      rememberOpenedShows(result.data.map(row => String(row.show_id ?? ''))) &&
+      rememberOpenedShows(
+        result.data.map(row => String(row.show_id ?? '')),
+        userId
+      ) &&
       isExhibitorOnlyAccount()
     ) {
       void replicatedArmbandsTable

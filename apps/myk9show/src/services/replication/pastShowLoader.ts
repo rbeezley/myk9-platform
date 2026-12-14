@@ -22,18 +22,14 @@ import { replicatedClassesTable } from './ReplicatedClassesTable';
 import { replicatedArmbandsTable } from './ReplicatedArmbandsTable';
 import {
   getLoadedShowIds,
+  getSyncAccountId,
   markShowLoaded,
   isExhibitorOnlyAccount,
   rememberOpenedShow,
 } from './attendedShowsFilter';
 
 export type PastShowLoadState =
-  | 'ready'
-  | 'loaded'
-  | 'not-downloaded'
-  | 'failed'
-  | 'pending'
-  | 'downloading';
+  'ready' | 'loaded' | 'not-downloaded' | 'failed' | 'pending' | 'downloading';
 
 interface Running {
   promise: Promise<PastShowLoadState>;
@@ -76,11 +72,13 @@ export const ATTENDED_SHOW_LOADED_EVENT = 'myk9:attended-show-loaded';
 function loadAttendedShowData(showId: string, online: boolean): PastShowLoadState {
   if (!isExhibitorOnlyAccount() || getLoadedShowIds().has(showId) || !online) return 'ready';
   rememberOpenedShow(showId);
+  const accountId = getSyncAccountId();
   void replicatedArmbandsTable
     .sync()
     .then(result => {
       if (!result.success) throw new Error(result.error ?? 'the show armbands did not load');
-      markShowLoaded(showId);
+      markShowLoaded(showId, accountId);
+      if (accountId !== getSyncAccountId()) return;
       if (typeof window !== 'undefined')
         window.dispatchEvent(new Event(ATTENDED_SHOW_LOADED_EVENT));
     })

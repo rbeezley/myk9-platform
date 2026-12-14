@@ -46,6 +46,13 @@ interface Account {
 
 let account: Account | null = null;
 
+/** The signed-in account's id as the filter knows it, so async work can check it did not change. */
+export function getSyncAccountId(): string | null {
+  return account?.authUserId ?? null;
+}
+
+const SHOW_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Set by the app once the signed-in account and its roles are known; null on sign-out. */
 export function setSyncAccount(next: Account | null): void {
   account = next;
@@ -100,8 +107,11 @@ export function getLoadedShowIds(): ReadonlySet<string> {
   return account ? (readKnownIds(LOADED_KEY + account.authUserId) ?? new Set()) : new Set();
 }
 
-export function markShowLoaded(showId: string): void {
-  if (!account) return;
+export function markShowLoaded(
+  showId: string,
+  forAccountId: string | null = getSyncAccountId()
+): void {
+  if (!account || forAccountId !== account.authUserId) return;
   const loaded = new Set(getLoadedShowIds());
   loaded.add(showId);
   writeIds(LOADED_KEY + account.authUserId, loaded);
@@ -111,11 +121,15 @@ export function markShowLoaded(showId: string): void {
  * Remember shows this account attends: one it opened, the show it is working at, or a show its own
  * entries are in (the account-level My Entries read). The next background pass backfills them.
  */
-export function rememberOpenedShows(showIds: Iterable<string>): boolean {
-  if (!account) return false;
+export function rememberOpenedShows(
+  showIds: Iterable<string>,
+  forAccountId: string | null = getSyncAccountId()
+): boolean {
+  if (!account || forAccountId !== account.authUserId) return false;
   const opened = new Set(getOpenedShowIds());
   const before = opened.size;
-  for (const id of showIds) if (id) opened.add(id);
+  // Only real show ids: a malformed route parameter must never reach a UUID-filtered request.
+  for (const id of showIds) if (SHOW_ID_PATTERN.test(id)) opened.add(id);
   if (opened.size === before) return false;
   writeIds(OPENED_KEY + account.authUserId, opened);
   return true;
@@ -171,7 +185,11 @@ export function attendedScopeGrew(table: string, current: AttendedShowsFilter | 
 }
 
 /** Remember what a successful unscoped pass kept (null: everything). */
-export function commitAttendedScope(table: string, current: AttendedShowsFilter | null): void {
-  if (!account) return;
+export function commitAttendedScope(
+  table: string,
+  current: AttendedShowsFilter | null,
+  forAccountId: string | null = getSyncAccountId()
+): void {
+  if (!account || forAccountId !== account.authUserId) return;
   writeIds(COMMITTED_KEY + account.authUserId + ':' + table, current ? current.showIds : null);
 }

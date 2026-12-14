@@ -96,9 +96,12 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     flags.replicationAttendedShowsOnly = true;
     server.calls = [];
     server.noCount = false;
-    server.armbands = [armband('a1', 'show-a'), armband('b1', 'show-b')];
+    server.armbands = [
+      armband('a1', 'aaaaaaaa-0000-4000-8000-00000000000a'),
+      armband('b1', 'bbbbbbbb-0000-4000-8000-00000000000b'),
+    ];
     setSyncAccount({ authUserId: 'u1', roles: [UserRole.EXHIBITOR] });
-    rememberOpenedShow('show-a');
+    rememberOpenedShow('aaaaaaaa-0000-4000-8000-00000000000a');
     table = new ReplicatedArmbandsTable();
   });
 
@@ -114,8 +117,8 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
     expect(result.success).toBe(true);
     expect(await table.get('a1')).toMatchObject({ id: 'a1' });
     expect(await table.get('b1')).toBeNull();
-    expect(server.calls).toContain('rows full in:show-a');
-    expect(server.calls).toContain('count in:show-a');
+    expect(server.calls).toContain('rows full in:aaaaaaaa-0000-4000-8000-00000000000a');
+    expect(server.calls).toContain('count in:aaaaaaaa-0000-4000-8000-00000000000a');
   });
 
   it('keeps every show for a staff account', async () => {
@@ -140,10 +143,12 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
 
     server.noCount = true;
     server.calls = [];
-    rememberOpenedShow('show-b');
+    rememberOpenedShow('bbbbbbbb-0000-4000-8000-00000000000b');
     const next = await table.sync();
 
-    expect(server.calls).toContain('rows full in:show-a|show-b');
+    expect(server.calls).toContain(
+      'rows full in:aaaaaaaa-0000-4000-8000-00000000000a|bbbbbbbb-0000-4000-8000-00000000000b'
+    );
 
     expect(next.success).toBe(true);
     expect(await table.get('b1')).toMatchObject({ id: 'b1' });
@@ -151,14 +156,19 @@ describe('armbands sync keeps only the shows an exhibitor attends (MYK9-3018)', 
 
   it('backfills with one full sync when a show is entered later', async () => {
     await table.sync('', { forceFullSync: true });
-    server.armbands.push({ ...armband('c1', 'show-c'), updated_at: '2026-01-01T00:00:00Z' });
-    rememberOpenedShow('show-c');
+    server.armbands.push({
+      ...armband('c1', 'cccccccc-0000-4000-8000-00000000000c'),
+      updated_at: '2026-01-01T00:00:00Z',
+    });
+    rememberOpenedShow('cccccccc-0000-4000-8000-00000000000c');
     server.noCount = true;
     server.calls = [];
 
     await table.sync('');
 
-    expect(server.calls).toContain('rows full in:show-a|show-c');
+    expect(server.calls).toContain(
+      'rows full in:aaaaaaaa-0000-4000-8000-00000000000a|cccccccc-0000-4000-8000-00000000000c'
+    );
 
     expect(await table.get('c1')).toMatchObject({ id: 'c1' });
   });

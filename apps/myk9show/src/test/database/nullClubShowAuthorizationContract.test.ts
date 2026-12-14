@@ -220,6 +220,10 @@ const REVIEWED_CLUB_HELPER_POLICY_SITES: readonly string[] = [
   'club_members_insert -> is_club_admin',
   'club_members_select -> is_club_admin',
   'club_members_update -> is_club_admin',
+  // SAFE: s.club_id is the shows column, NOT NULL since MYK9-1008, and the policy also carries
+  // `s.club_id IS NOT NULL` (20261214154300_myk9_3021_broadcast_messages.sql).
+  'message signals: show staff -> is_club_admin',
+  'message signals: show staff -> is_trial_secretary',
   // SAFE: club_id is `uuid NOT NULL` (20261115231300_myk9_2064_event_committee.sql).
   'club_committee_members_delete -> is_club_admin',
   'club_committee_members_insert -> is_club_admin',

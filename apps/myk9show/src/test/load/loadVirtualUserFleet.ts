@@ -68,6 +68,11 @@ export class VirtualUserFleet {
    * invariant, since recordWorkflowFailure fires only for browser sessions.
    */
   private readonly succeeded = new Set<number>();
+  /** Sequences whose reader reported any measured sample since start(). */
+  private started = false;
+  /** Sequences whose hydration succeeded; start() clears `succeeded`. */
+  private readonly hydrated = new Set<number>();
+  private readonly polled = new Set<number>();
 
   constructor(
     assignments: readonly LoadSessionAssignment[],
@@ -147,11 +152,18 @@ export class VirtualUserFleet {
   }
 
   /** Per-reader result, for the lifecycle's completed/failed split. */
-  outcomes(): readonly VirtualUserOutcome[] {
-    return this.entries.map(entry => ({
-      assignment: entry.assignment,
-      ok: this.succeeded.has(entry.assignment.sequence),
-    }));
+  outcomes(options: { readonly forgiveUnpolled?: boolean } = {}): readonly VirtualUserOutcome[] {
+    return this.entries.map(entry => {
+      const { sequence } = entry.assignment;
+      // A smoke window shorter than the poll interval ends before any measured
+      // request is due, so "no success" there means "never asked", not "failed"
+      // (MYK9-3033). A reader whose hydration failed, or that did poll and got no success still fails.
+      const unpolled =
+        options.forgiveUnpolled === true &&
+        !this.polled.has(sequence) &&
+        this.hydrated.has(sequence);
+      return { assignment: entry.assignment, ok: unpolled || this.succeeded.has(sequence) };
+    });
   }
 
   /**
@@ -168,7 +180,10 @@ export class VirtualUserFleet {
     // from steady-state measurement, so it must not stand in for success either:
     // a token that expires after preparation would otherwise leave the reader
     // marked completed with no successful measured request behind it.
+    for (const sequence of this.succeeded) this.hydrated.add(sequence);
     this.succeeded.clear();
+    this.polled.clear();
+    this.started = true;
     for (const entry of this.entries) {
       entry.user.start(
         result => this.report(entry, result),
@@ -199,6 +214,7 @@ export class VirtualUserFleet {
 
   private report(entry: FleetEntry, result: VirtualUserSyncResult): void {
     for (const sample of result.samples) {
+      if (this.started) this.polled.add(entry.assignment.sequence);
       if (sample.ok) this.succeeded.add(entry.assignment.sequence);
       this.options.onSample(sample);
     }

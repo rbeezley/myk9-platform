@@ -505,6 +505,71 @@ describe('virtual-user lifecycle accounting (MYK9-126)', () => {
     expect(fleet.outcomes()[0]?.ok).toBe(false);
   });
 
+  it('forgives a reader with no measured poll only when asked (smoke window, MYK9-3033)', async () => {
+    const { fleet } = fleetFor(2);
+    await fleet.hydrate();
+    fleet.start();
+    fleet.stop();
+    await fleet.drain();
+    expect(fleet.outcomes().every(outcome => outcome.ok)).toBe(false);
+    expect(fleet.outcomes({ forgiveUnpolled: true }).every(outcome => outcome.ok)).toBe(true);
+  });
+
+  it('still fails a polled reader with no success when forgiving unpolled', async () => {
+    const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+    const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });
+    // Hydration succeeds, then credentials "expire": every measured poll fails.
+    let phase: 'hydrate' | 'poll' = 'hydrate';
+    const expiring = (async () =>
+      phase === 'hydrate'
+        ? new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response('{}', { status: 500 })) as unknown as typeof fetch;
+    let failedPolls = 0;
+    const fleet = new VirtualUserFleet(plan.virtualUser.slice(0, 1), {
+      supabaseUrl: 'https://fixture.supabase.co',
+      anonKey: 'anon',
+      accessTokenFor: () => 'token',
+      classColumnSelect: 'id,updated_at',
+      onSample: sample => {
+        if (phase === 'poll' && !sample.ok) failedPolls += 1;
+      },
+      fetchImpl: expiring,
+    });
+    vi.useFakeTimers();
+    try {
+      await fleet.hydrate();
+      phase = 'poll';
+      fleet.start();
+      vi.advanceTimersByTime(60_000);
+      for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
+      fleet.stop();
+      await fleet.drain();
+      expect(failedPolls).toBeGreaterThan(0);
+      expect(fleet.outcomes({ forgiveUnpolled: true })[0]?.ok).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still fails an unpolled smoke reader whose hydration failed', async () => {
+    const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
+    const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });
+    const failing = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+    const fleet = new VirtualUserFleet(plan.virtualUser.slice(0, 1), {
+      supabaseUrl: 'https://fixture.supabase.co',
+      anonKey: 'anon',
+      accessTokenFor: () => 'token',
+      classColumnSelect: 'id,updated_at',
+      onSample: () => {},
+      fetchImpl: failing,
+    });
+    await fleet.hydrate();
+    fleet.start();
+    fleet.stop();
+    await fleet.drain();
+    expect(fleet.outcomes({ forgiveUnpolled: true })[0]?.ok).toBe(false);
+  });
+
   it('marks a reader failed when its requests fail', async () => {
     const assignments = buildSessionAssignments(G9_NORMAL_SCENARIO);
     const plan = planGeneration(assignments, { browserReaderSample: DISTRIBUTED_G9_SHARD_COUNT });

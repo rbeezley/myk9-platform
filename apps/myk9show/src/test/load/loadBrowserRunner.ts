@@ -329,7 +329,7 @@ export async function runBrowserLoad(
       // only clears future ticks, and a 60 s cadence against a 600 s window makes
       // an in-flight request at the boundary likely rather than exotic.
       await virtualUsers.drain();
-      for (const outcome of virtualUsers.outcomes()) {
+      for (const outcome of virtualUsers.outcomes({ forgiveUnpolled: options.smoke === true })) {
         if (outcome.ok) {
           lifecycle.markCompleted(outcome.assignment);
           continue;

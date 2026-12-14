@@ -96,6 +96,22 @@ describe('LimitsStep', () => {
     expect(issues()).toHaveLength(0);
   });
 
+  it('keeps a refusal after its box unmounts, and ends it on Clear all', () => {
+    const { unmount } = render(<LimitsStep trialView={trialView} />);
+    const box = screen.getByLabelText('Entry limit for Detective, Fri Trial 1');
+    fireEvent.change(box, { target: { value: '0' } });
+    fireEvent.blur(box);
+    // The accordion unmounting the box (opening another trial) must not clear the refusal.
+    expect(getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView)).toHaveLength(
+      1
+    );
+    unmount();
+    // Leaving the step ends it.
+    expect(getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView)).toHaveLength(
+      0
+    );
+  });
+
   it('saves a judge-day limit by judge and day', () => {
     render(<LimitsStep trialView={trialView} />);
     const box = screen.getByLabelText('Entry limit for Heather Ferrier on Fri Feb 20');

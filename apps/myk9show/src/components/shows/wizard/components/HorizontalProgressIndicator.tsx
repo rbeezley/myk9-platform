@@ -44,7 +44,7 @@ interface HorizontalProgressIndicatorProps {
  * no description line to compete with the title for the row.
  */
 export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorProps> = ({
-  steps,
+  steps: allSteps,
   currentStep,
   completedSteps,
   onStepClick,
@@ -53,14 +53,15 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
   variant = 'rail',
   trailing,
 }) => {
+  // A mode that hides a step (Add trials skips Limits) shows only the steps it can visit, so
+  // "Step N of M" and the progress bar count what the secretary will actually go through.
+  const steps = allowedSteps ? allSteps.filter(step => allowedSteps.includes(step.id)) : allSteps;
+  const position = Math.max(steps.findIndex(step => step.id === currentStep) + 1, 1);
   const isStepCompleted = (stepId: number) => completedSteps.includes(stepId);
   const isStepCurrent = (stepId: number) => currentStep === stepId;
   const isStepClickable = (stepId: number) => {
     if (!onStepClick) return false;
-    if (allowedSteps && !allowedSteps.includes(stepId)) return false;
-    const firstIncompleteStep = steps.find(
-      step => !isStepCompleted(step.id) && (!allowedSteps || allowedSteps.includes(step.id))
-    )?.id;
+    const firstIncompleteStep = steps.find(step => !isStepCompleted(step.id))?.id;
     return isStepCompleted(stepId) || stepId === firstIncompleteStep;
   };
   const completedCount = new Set(
@@ -82,7 +83,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
       >
         <div className="flex items-baseline gap-2 text-sm">
           <span className="font-semibold text-foreground">
-            Step {Math.min(currentStep + 1, steps.length)} of {steps.length}
+            Step {position} of {steps.length}
           </span>
           <span
             data-testid="wizard-step-current-name"
@@ -173,7 +174,7 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
     >
       <div className="mb-3 flex items-center justify-between gap-3 text-sm">
         <span className="font-semibold text-foreground">
-          Step {Math.min(currentStep + 1, steps.length)} of {steps.length}
+          Step {position} of {steps.length}
         </span>
         <span className="text-right text-muted-foreground">Complete each step in order</span>
       </div>

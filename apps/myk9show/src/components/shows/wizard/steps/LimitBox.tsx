@@ -39,7 +39,11 @@ export const LimitBox: React.FC<LimitBoxProps> = ({
   placeholder = 'None',
 }) => {
   const [draft, setDraft] = useState(display(value));
-  const [refused, setRefused] = useState<string | null>(null);
+  // A refusal outlives this box (the accordion unmounts closed trials), so start from the store.
+  const setRefusal = useLimitRefusals(state => state.setRefusal);
+  const [refused, setRefused] = useState<string | null>(
+    () => useLimitRefusals.getState().refusals[id] ?? null
+  );
   // A limit written elsewhere (Fill empty, Copy, Clear all, Undo) replaces what the box shows.
   const [shownValue, setShownValue] = useState(value);
   if (shownValue !== value) {
@@ -49,11 +53,9 @@ export const LimitBox: React.FC<LimitBoxProps> = ({
   }
 
   // Next on the step reads this, so a refused entry blocks it instead of vanishing with the box.
-  const setRefusal = useLimitRefusals(state => state.setRefusal);
   useEffect(() => {
     setRefusal(id, refused);
   }, [id, refused, setRefusal]);
-  useEffect(() => () => setRefusal(id, null), [id, setRefusal]);
 
   const commit = () => {
     const parsed = parseLimitInput(draft, blankMeans);

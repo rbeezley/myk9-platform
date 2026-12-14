@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { clearLimitRefusals } from './limitRefusals';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -43,7 +44,11 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
   const judgeCount = Object.keys(judgeDay).length;
   const anySet = classCounts.set > 0 || judgeCount > 0;
 
+  // Leaving the step ends any refusal still on it, so a stale one never blocks a later visit.
+  useEffect(() => clearLimitRefusals, []);
+
   const clearAll = () => {
+    clearLimitRefusals();
     const classes = applyLimits(trials, () => undefined);
     setCleared({
       classes: classes.map(({ id }) => ({
@@ -59,6 +64,7 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
 
   const undoClear = () => {
     if (!cleared) return;
+    clearLimitRefusals();
     for (const { id, classes } of cleared.classes) updateTrial(id, { classes });
     useWizardStore.setState({ judgeDayLimits: cleared.judgeDay, isDirty: true });
     setGridKey(key => key + 1);

@@ -53,6 +53,7 @@ import {
 } from './ShowCreationWizard/wizardScrollChrome';
 import { FieldErrorsProvider, useFieldErrorRegistry } from '@/components/forms';
 import { useFailedNextFeedback } from './ShowCreationWizard/useFailedNextFeedback';
+import { useLimitRefusals } from '@/components/shows/wizard/steps/limitRefusals';
 import { failedNextAnnouncement } from './ShowCreationWizard/failedNextAnnouncement';
 import { createWizardTrialView } from '@/utils/wizardTrialNames';
 import { isShowListingLive } from '@/features/show-workbench/publishReadiness';
@@ -335,6 +336,9 @@ const ShowCreationWizardPageContent: React.FC = () => {
     },
     [goToStep]
   );
+
+  // Re-render on a refused limit appearing or being fixed, so the banner and count stay current.
+  useLimitRefusals(state => state.refusals);
 
   const handleNext = useCallback(async () => {
     if (cloneHydration.status === 'hydrating') return;

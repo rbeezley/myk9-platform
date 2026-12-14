@@ -8,6 +8,7 @@ import {
   RUSH_EMAIL_REGEX,
   RUSH_PAYMENT_HISTORY_SQL,
   assertRushTargetAgrees,
+  rushPsqlEnv,
   isRushEmail,
   rushPaymentHistory,
   parseRushCounts,
@@ -160,6 +161,73 @@ describe('entry rush target binding', () => {
         supabaseUrlOverride: 'http://127.0.0.1:54321',
       })
     ).toThrow(/only allowed for a local/);
+  });
+});
+
+describe('entry rush psql destination', () => {
+  const base = { projectRef: 'abcdefghijklmnop', supabaseUrlOverride: undefined };
+
+  it('returns explicit connection parts for an exact direct host', () => {
+    expect(
+      assertRushTargetAgrees({
+        ...base,
+        dbUrl: 'postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres',
+      })
+    ).toEqual({
+      host: 'db.abcdefghijklmnop.supabase.co',
+      port: '5432',
+      user: 'postgres',
+      database: 'postgres',
+    });
+  });
+
+  it('requires the pooler user to be exactly postgres.<ref>', () => {
+    const pooler = (user: string) =>
+      `postgresql://${user}@aws-0-us.pooler.supabase.com:6543/postgres`;
+    expect(() =>
+      assertRushTargetAgrees({ ...base, dbUrl: pooler('postgres.abcdefghijklmnop') })
+    ).not.toThrow();
+    expect(() => assertRushTargetAgrees({ ...base, dbUrl: pooler('postgres.other') })).toThrow(
+      /does not name/
+    );
+  });
+
+  it('rejects hosts that merely contain the ref', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        ...base,
+        dbUrl: 'postgresql://postgres@abcdefghijklmnop.evil.example.com/postgres',
+      })
+    ).toThrow(/does not name/);
+  });
+
+  it('rejects routing overrides in the query string or fragment', () => {
+    for (const suffix of ['?host=other.example.com', '?hostaddr=10.0.0.1', '?user=x', '#x']) {
+      expect(() =>
+        assertRushTargetAgrees({
+          ...base,
+          dbUrl: `postgresql://postgres@db.abcdefghijklmnop.supabase.co:5432/postgres${suffix}`,
+        })
+      ).toThrow(/query parameters/);
+    }
+  });
+
+  it('drives psql from explicit parts and strips inherited PG routing variables', () => {
+    const env = rushPsqlEnv({ host: 'h', port: '1', user: 'u', database: 'd' }, 'pw', {
+      PATH: '/bin',
+      PGHOSTADDR: '10.0.0.1',
+      PGSERVICE: 's',
+      PGOPTIONS: '-c x',
+      PGHOST: 'stale',
+    });
+    expect(env).toEqual({
+      PATH: '/bin',
+      PGHOST: 'h',
+      PGPORT: '1',
+      PGUSER: 'u',
+      PGDATABASE: 'd',
+      PGPASSWORD: 'pw',
+    });
   });
 });
 

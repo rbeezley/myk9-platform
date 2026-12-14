@@ -292,50 +292,95 @@ export interface RushTargetConfig {
   readonly supabaseUrlOverride: string | undefined;
 }
 
-function hostOf(url: string): string {
+const isLoopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
+
+function parseUrl(url: string, what: string): URL {
   try {
-    return new URL(url).hostname.toLowerCase();
+    return new URL(url);
   } catch {
-    throw new Error('A rush fixture connection URL is not a valid URL.');
+    throw new Error(`${what} is not a valid URL.`);
   }
 }
 
-const isLoopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
+/** The connection parts psql is given. Built once, from a validated URL, so nothing else can route it. */
+export interface RushPsqlConnection {
+  readonly host: string;
+  readonly port: string;
+  readonly user: string;
+  readonly database: string;
+}
 
 /**
- * Binds the database and auth destinations to the approved target. The declared ref
- * alone is not enough: a stale SUPABASE_DB_URL from another rehearsal would otherwise
- * receive destructive statements. `local` means an isolated stack, where both the
- * database and the auth URL must be loopback; a hosted ref forbids any override and
- * requires the database host or pooler user to name that same project.
+ * Validates the database destination against the approved target and returns the
+ * ONLY connection parts the script may use. psql is then driven by explicit
+ * PGHOST/PGPORT/PGUSER/PGDATABASE and never receives the URL, so a query-string
+ * override (host, hostaddr, user, service, options) cannot reroute it.
+ *
+ *  - `local`: loopback host, and the auth override URL must be loopback too.
+ *  - hosted ref: no auth override; host must be exactly `db.<ref>.supabase.co`, or a
+ *    `*.pooler.supabase.com` host with user exactly `postgres.<ref>`.
+ *  - either way the URL may carry no query string or fragment.
  */
-export function assertRushTargetAgrees(config: RushTargetConfig): void {
+export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnection {
   const { projectRef, dbUrl, supabaseUrlOverride } = config;
-  const dbHost = hostOf(dbUrl);
+  const db = parseUrl(dbUrl, 'SUPABASE_DB_URL');
+  if (db.protocol !== 'postgresql:' && db.protocol !== 'postgres:') {
+    throw new Error('SUPABASE_DB_URL must be a postgresql:// URL.');
+  }
+  if (db.search !== '' || db.hash !== '') {
+    throw new Error('SUPABASE_DB_URL may not carry query parameters or a fragment.');
+  }
+  const host = db.hostname.toLowerCase();
+  const user = decodeURIComponent(db.username);
   if (projectRef === 'local') {
-    if (!supabaseUrlOverride || !isLoopback(hostOf(supabaseUrlOverride))) {
+    if (
+      !supabaseUrlOverride ||
+      !isLoopback(parseUrl(supabaseUrlOverride, 'LOAD_TEST_SUPABASE_URL').hostname)
+    ) {
       throw new Error('Local rush fixture runs need LOAD_TEST_SUPABASE_URL on a loopback address.');
     }
-    if (!isLoopback(dbHost)) {
+    if (!isLoopback(host)) {
       throw new Error('Local rush fixture runs need SUPABASE_DB_URL on a loopback address.');
     }
-    return;
+  } else {
+    if (supabaseUrlOverride) {
+      throw new Error('LOAD_TEST_SUPABASE_URL is only allowed for a local rush fixture run.');
+    }
+    if (isLoopback(host)) {
+      throw new Error(
+        `SUPABASE_DB_URL is a loopback address but the approved target is ${projectRef}.`
+      );
+    }
+    const direct = host === `db.${projectRef}.supabase.co`;
+    const pooler = host.endsWith('.pooler.supabase.com') && user === `postgres.${projectRef}`;
+    if (!direct && !pooler) {
+      throw new Error(`SUPABASE_DB_URL does not name the approved project ${projectRef}.`);
+    }
   }
-  if (supabaseUrlOverride) {
-    throw new Error('LOAD_TEST_SUPABASE_URL is only allowed for a local rush fixture run.');
+  return {
+    host,
+    port: db.port || '5432',
+    user,
+    database: decodeURIComponent(db.pathname.replace(/^\//, '')) || 'postgres',
+  };
+}
+
+/** psql environment: explicit parts only, with every inherited routing variable removed. */
+export function rushPsqlEnv(
+  connection: RushPsqlConnection,
+  password: string,
+  inherited: NodeJS.ProcessEnv
+): NodeJS.ProcessEnv {
+  const clean: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(inherited)) {
+    if (!key.startsWith('PG')) clean[key] = value;
   }
-  if (isLoopback(dbHost)) {
-    throw new Error(
-      `SUPABASE_DB_URL is a loopback address but the approved target is ${projectRef}.`
-    );
-  }
-  let user = '';
-  try {
-    user = decodeURIComponent(new URL(dbUrl).username);
-  } catch {
-    user = '';
-  }
-  if (!dbHost.includes(projectRef) && !user.endsWith(`.${projectRef}`)) {
-    throw new Error(`SUPABASE_DB_URL does not name the approved project ${projectRef}.`);
-  }
+  return {
+    ...clean,
+    PGHOST: connection.host,
+    PGPORT: connection.port,
+    PGUSER: connection.user,
+    PGDATABASE: connection.database,
+    PGPASSWORD: password,
+  };
 }

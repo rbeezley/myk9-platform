@@ -20,6 +20,8 @@ import {
   RUSH_CLEANUP_STATEMENTS,
   RUSH_COUNT_SQL,
   assertRushTargetAgrees,
+  rushPsqlEnv,
+  type RushPsqlConnection,
   isRushEmail,
   rushPaymentHistory,
   RUSH_PAYMENT_HISTORY_SQL,
@@ -39,7 +41,7 @@ function requireEnv(name: string): string {
   return value;
 }
 
-function guardTarget(): string {
+function guardTarget(): { ref: string; connection: RushPsqlConnection } {
   if (process.env.LOAD_TEST_CLOUD_APPROVED !== 'true') {
     throw new Error('Refusing to run: LOAD_TEST_CLOUD_APPROVED=true is not set.');
   }
@@ -50,24 +52,31 @@ function guardTarget(): string {
   if (!approved.includes(ref)) {
     throw new Error(`Refusing to run: project ${ref} is not in LOAD_TEST_APPROVED_PROJECT_REFS.`);
   }
-  assertRushTargetAgrees({
+  const connection = assertRushTargetAgrees({
     projectRef: ref,
     dbUrl: requireEnv('SUPABASE_DB_URL'),
     supabaseUrlOverride: process.env.LOAD_TEST_SUPABASE_URL,
   });
-  return ref;
+  return { ref, connection };
 }
 
-async function runPsql(args: readonly string[]): Promise<string> {
-  const result = await execFileAsync(
-    'psql',
-    [requireEnv('SUPABASE_DB_URL'), '-X', '-v', 'ON_ERROR_STOP=1', ...args],
-    {
-      env: { ...process.env, PGPASSWORD: requireEnv('SUPABASE_DB_PASSWORD') },
-      maxBuffer: 5_000_000,
-    }
-  );
+async function runPsql(connection: RushPsqlConnection, args: readonly string[]): Promise<string> {
+  // The URL is never passed to psql: explicit parts only (see assertRushTargetAgrees).
+  const result = await execFileAsync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', ...args], {
+    env: rushPsqlEnv(connection, requireEnv('SUPABASE_DB_PASSWORD'), process.env),
+    maxBuffer: 5_000_000,
+  });
   return result.stdout.trim();
+}
+
+/** Read-only call that proves the service-role key works against this project before anything changes. */
+async function preflightAdmin(client: SupabaseClient): Promise<void> {
+  const probe = await client.auth.admin.listUsers({ page: 1, perPage: 1 });
+  if (probe.error) {
+    throw new Error(
+      `Admin API preflight failed (stale or wrong service-role key?): ${probe.error.message}`
+    );
+  }
 }
 
 /** Hosted project by ref; a loopback LOAD_TEST_SUPABASE_URL is allowed for an isolated local stack only. */
@@ -186,23 +195,24 @@ async function createExhibitor(
   );
 }
 
-async function readCounts() {
-  return parseRushCounts(await runPsql(['-At', '-F', '|', '-c', RUSH_COUNT_SQL]));
+async function readCounts(connection: RushPsqlConnection) {
+  return parseRushCounts(await runPsql(connection, ['-At', '-F', '|', '-c', RUSH_COUNT_SQL]));
 }
 
 async function seed(count: number): Promise<void> {
-  const ref = guardTarget();
+  const { ref, connection } = guardTarget();
   const password = requireEnv('RUSH_EXHIBITOR_PASSWORD');
   // Everything that can fail on input or configuration fails BEFORE the seed SQL
   // commits, so a corrected rerun does not trip the SQL's already-applied preflight.
   const plan = planRushFixture(count);
   const client = adminClient(ref);
-  await runPsql([
+  await preflightAdmin(client);
+  await runPsql(connection, [
     '-f',
     fileURLToPath(new URL('../../../supabase/seed-entry-rush-fixture.sql', import.meta.url)),
   ]);
   await inBatches(plan, exhibitor => createExhibitor(client, exhibitor, password));
-  const counts = await readCounts();
+  const counts = await readCounts(connection);
   console.log(
     `Seeded rush fixture: ${counts.shows} show, ${counts.dogs} dogs, ${counts.people} exhibitors.`
   );
@@ -224,9 +234,13 @@ async function removeAuthUsers(client: SupabaseClient): Promise<void> {
 }
 
 async function cleanup(): Promise<void> {
-  const ref = guardTarget();
+  const { ref, connection } = guardTarget();
+  const client = adminClient(ref);
+  // Prove the service-role key works before any row is deleted, so a stale key cannot
+  // leave the database cleaned and the auth accounts orphaned.
+  await preflightAdmin(client);
   const paymentHistory = rushPaymentHistory(
-    await runPsql(['-At', '-F', '|', '-c', RUSH_PAYMENT_HISTORY_SQL])
+    await runPsql(connection, ['-At', '-F', '|', '-c', RUSH_PAYMENT_HISTORY_SQL])
   );
   if (paymentHistory.length > 0) {
     throw new Error(
@@ -238,15 +252,15 @@ async function cleanup(): Promise<void> {
   // Statement by statement so one slow delete cannot hold a transaction open
   // across the whole fixture, and a failure names the statement that failed.
   for (const statement of RUSH_CLEANUP_STATEMENTS) {
-    await runPsql(['-c', statement]);
+    await runPsql(connection, ['-c', statement]);
   }
-  await removeAuthUsers(adminClient(ref));
+  await removeAuthUsers(client);
   await verifyClean();
 }
 
 async function verifyClean(): Promise<void> {
-  guardTarget();
-  const leftovers = rushLeftovers(await readCounts());
+  const { connection } = guardTarget();
+  const leftovers = rushLeftovers(await readCounts(connection));
   if (leftovers.length > 0) {
     throw new Error(`Entry-rush cleanup is incomplete: ${leftovers.join('; ')}`);
   }

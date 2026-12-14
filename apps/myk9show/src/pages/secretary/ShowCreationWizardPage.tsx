@@ -40,7 +40,7 @@ import {
   parseEditMode,
 } from './ShowCreationWizard';
 import { useShowCreationWizardActions } from './ShowCreationWizard/useShowCreationWizardActions';
-import { hasUnsavedCreateWork } from './ShowCreationWizard/hasUnsavedCreateWork';
+import { useHasUnsavedCreateWork } from './ShowCreationWizard/useHasUnsavedCreateWork';
 import { WizardCreateLeaveGuard } from './ShowCreationWizard/WizardCreateLeaveGuard';
 import { applyReturnedClubId } from './ShowCreationWizard/applyReturnedClubId';
 import { useAddTrialsExistingTrials } from './ShowCreationWizard/useAddTrialsExistingTrials';
@@ -185,17 +185,10 @@ const ShowCreationWizardPageContent: React.FC = () => {
     persistedClasses: retainedClasses,
   });
   // Create mode: work worth a leave prompt (never while the success overlay is up).
-  const suggestedShowName = useWizardStore(state => state.suggestedShowName);
-  const hasUnsavedCreate =
-    !editMode &&
-    !createdShow &&
-    hasUnsavedCreateWork({
-      storeIsDirty: isDirty,
-      showName: show.name,
-      suggestedShowName,
-      trialCount: trials.length,
-      completedSteps,
-    });
+  const hasUnsavedCreate = useHasUnsavedCreateWork({
+    isEditMode: Boolean(editMode),
+    created: createdShow !== null,
+  });
   const { people, loadPeople } = useUserStore();
 
   // Initialize wizard actions

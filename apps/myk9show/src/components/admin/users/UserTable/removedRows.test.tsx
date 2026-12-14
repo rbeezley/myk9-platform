@@ -96,4 +96,33 @@ describe('UserTable removed rows', () => {
 
     expect(rowFor('Ada Lovelace').textContent).toMatch(/removed/i);
   });
+
+  it('marks a row a merge retired as Merged, naming the kept person (MYK9-3050)', () => {
+    const merged = makeUser({
+      id: 'merged-1',
+      firstName: 'Old',
+      lastName: 'Record',
+      deletedAt: '2026-12-14T00:00:00Z',
+      mergedInto: { keptPersonId: 'live-1', keptName: 'Grace Hopper' },
+    });
+    render(
+      <UserTable
+        users={[live, removed, merged]}
+        isLoading={false}
+        selectedUsers={[]}
+        onSelectUser={vi.fn()}
+        onSelectAll={vi.fn()}
+        onViewUser={vi.fn()}
+        onEditUser={vi.fn()}
+        currentPage={1}
+        totalPages={1}
+        totalFilteredUsers={3}
+        onPageChange={vi.fn()}
+        pageSize={25}
+      />
+    );
+    const chip = rowFor('Old Record').querySelector('[title="Merged into Grace Hopper"]');
+    expect(chip).toHaveTextContent('Merged');
+    expect(rowFor('Ada Lovelace')).toHaveTextContent('Removed');
+  });
 });

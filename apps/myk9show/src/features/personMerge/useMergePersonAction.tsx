@@ -71,5 +71,15 @@ export function useMergePersonAction({
 
   // A merged record comes back through undo only (the ordinary Restore would leave it pointing
   // at the kept record).
-  return { actions, sheet, report, isMergedAway: liveMerge !== null };
+  return {
+    actions,
+    sheet,
+    report,
+    isMergedAway: liveMerge !== null,
+    /** The person banner's props: names the kept person and offers Undo merge (MYK9-3050). */
+    banner: {
+      mergedInto: liveMerge,
+      onUndoMerge: liveMerge ? () => setUndoChoice(true) : undefined,
+    },
+  };
 }

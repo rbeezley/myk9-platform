@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { CheckCircle2, XCircle, Trash2 } from 'lucide-react';
+import { CheckCircle2, Merge, XCircle, Trash2 } from 'lucide-react';
 import { User } from '@/types/user-types';
 import { USER_ROLE_HIERARCHY, type UserRole } from '@/types/auth-types';
 
@@ -70,6 +70,23 @@ export const getStatusConfig = (status: string): StatusConfig => {
         label: 'Active',
       };
   }
+};
+
+/** A record a merge retired (not undone): its kept person is named in the row's tooltip. */
+export const getMergedStatusConfig = (): StatusConfig => ({
+  icon: Merge,
+  chipClass: 'bg-[color:var(--chip-stone-bg)] text-[color:var(--chip-stone-fg)]',
+  dotClass: 'bg-[color:var(--chip-stone-fg)]',
+  label: 'Merged',
+});
+
+/** The chip a row wears: Merged and Removed outrank the account status (MYK9-3050). */
+export const removedStatusConfig = (
+  user: { deletedAt?: string | undefined; mergedInto?: unknown },
+  status: string
+): StatusConfig => {
+  if (user.deletedAt && user.mergedInto) return getMergedStatusConfig();
+  return user.deletedAt ? getDeletedStatusConfig() : getStatusConfig(status);
 };
 
 /** Get deleted status display config */

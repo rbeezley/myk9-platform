@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, RotateCcw, UserX } from 'lucide-react';
+import { AlertTriangle, Merge, RotateCcw, UserX } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 
@@ -17,6 +17,10 @@ export interface PersonLifecycleBannerProps {
   /** ISO timestamp; presence means the person is soft-deleted. */
   deletedAt?: string | undefined;
   status?: 'active' | 'suspended' | string | undefined;
+  /** Set when a merge retired this record and is not undone: the page names the kept person. */
+  mergedInto?: { keptPersonId: string; keptName: string; mergedAt: string } | null | undefined;
+  /** Omitted unless the viewer may undo the merge (site admins). */
+  onUndoMerge?: (() => void) | undefined;
   /** Omitted when the viewer may not restore — the banner still explains. */
   onRestore?: (() => void) | undefined;
   isRestoring?: boolean;
@@ -37,9 +41,43 @@ function formatWhen(iso: string | undefined): string {
 export const PersonLifecycleBanner: React.FC<PersonLifecycleBannerProps> = ({
   deletedAt,
   status,
+  mergedInto,
+  onUndoMerge,
   onRestore,
   isRestoring = false,
 }) => {
+  // A merged-away record is soft-deleted too, but "removed" is the wrong word: nothing was
+  // thrown away, the kept record holds everything, and Undo merge is the way back (MYK9-3050).
+  if (deletedAt && mergedInto) {
+    return (
+      <Alert role="status">
+        <Merge className="h-4 w-4" />
+        <AlertTitle>
+          Merged into {mergedInto.keptName}
+          {formatWhen(mergedInto.mergedAt)}
+        </AlertTitle>
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            This record is hidden from every list. Their dogs, entries and history now sit on the
+            kept record.
+          </span>
+          <Link
+            to={`/people/${mergedInto.keptPersonId}`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Open {mergedInto.keptName}
+          </Link>
+          {onUndoMerge && (
+            <Button variant="outline" onClick={onUndoMerge} className="gap-2">
+              <RotateCcw className="h-4 w-4" />
+              Undo merge
+            </Button>
+          )}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   // Removed outranks suspended: a removed person is also, technically, still
   // whatever status they held, and stacking two banners buries the one that
   // matters.

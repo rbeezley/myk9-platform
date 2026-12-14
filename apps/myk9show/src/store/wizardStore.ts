@@ -262,15 +262,12 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       goToStep: step => {
         const { completedSteps, cloneHydration } = get();
         if (cloneHydration.status === 'hydrating') return;
-        // Only allow navigation to completed steps or the next step
-        const maxAllowedStep = completedSteps.length > 0 ? Math.max(...completedSteps) + 1 : 0;
-
         const { allowedSteps } = get();
         if (allowedSteps !== null && !allowedSteps.includes(step)) return;
-
-        if (step <= maxAllowedStep) {
-          set(state => stepTransitionPatch(state, step));
-        }
+        // Completed steps or the next step that mode allows (skips steps it hides)
+        const top = completedSteps.length > 0 ? Math.max(...completedSteps) : -1;
+        const maxAllowedStep = allowedSteps?.find(id => id > top) ?? top + 1;
+        if (step <= maxAllowedStep) set(state => stepTransitionPatch(state, step));
       },
 
       // Show data

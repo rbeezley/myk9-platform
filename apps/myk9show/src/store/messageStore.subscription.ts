@@ -166,10 +166,9 @@ export function createMessageSubscriptions(
     const recover = recoverPending;
     recoverPending = false;
     if (!isCurrent()) return;
-    if (recover) {
-      void hydrateShows(get().currentShowIds, isCurrent, true);
-      return;
-    }
+    // A full recovery re-reads every thread, but its read is capped by the API row limit, so the
+    // ids that were signalled are still read directly and merged on top of it.
+    if (recover) void hydrateShows(get().currentShowIds, isCurrent, true);
     const knownThreads = new Set(get().threads.map(t => t.id));
     const known = new Map<string, string>();
     const unknownShows = new Set<string>();
@@ -179,7 +178,7 @@ export function createMessageSubscriptions(
     }
     if (known.size > 0) void refreshMessages(known, isCurrent);
     // The first message of a thread this device has not seen: load that show's threads once.
-    if (unknownShows.size > 0) void hydrateShows([...unknownShows], isCurrent);
+    if (unknownShows.size > 0 && !recover) void hydrateShows([...unknownShows], isCurrent);
   };
 
   const schedule = (isCurrent: () => boolean) => {

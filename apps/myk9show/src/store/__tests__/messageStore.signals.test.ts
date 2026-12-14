@@ -406,6 +406,20 @@ describe('message live signals', () => {
     expect(db.showReads).toBe(1);
   });
 
+  it('still reads signalled ids directly when a recovery pass runs in the same window', async () => {
+    const sub = await joined();
+    db.messages = [message('late')];
+    db.requestedIds = [];
+
+    sub.onStatus?.('CLOSED');
+    sub.listener(signal('late'));
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(db.requestedIds).toEqual([['late']]);
+    expect(db.showReads).toBeGreaterThan(0);
+  });
+
   it('keeps a live-read error recorded during the initial load', async () => {
     const loading = useMessageStore.getState().subscribe(['show-1']);
     // A live read that failed while the initial load was still running.

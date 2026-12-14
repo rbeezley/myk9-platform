@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { evaluateStepVerdict, STEP_CRITERIA } from './loadStepVerdict';
 
 type Observation = Parameters<typeof evaluateStepVerdict>[0];
-const OK: Parameters<typeof evaluateStepVerdict>[1] = { verdict: 'fail', noVerdictReasons: [] };
+const OK: Parameters<typeof evaluateStepVerdict>[1] = {
+  verdict: 'fail',
+  noVerdictReasons: [],
+  integrityFailures: [],
+};
 
 function passing(): Observation {
   return {
@@ -97,6 +101,7 @@ describe('step verdict', () => {
     const thin = evaluateStepVerdict(passing(), {
       verdict: 'no-verdict',
       noVerdictReasons: ['Resource sampling covered 12% (need 80%).'],
+      integrityFailures: [],
     });
     expect(thin.passed).toBe(false);
     expect(thin.failures.join(' ')).toContain('Telemetry coverage was too thin');
@@ -105,12 +110,34 @@ describe('step verdict', () => {
     const labelled = evaluateStepVerdict(passing(), {
       verdict: 'fail',
       noVerdictReasons: ['Resource sampling covered 12% (need 80%).'],
+      integrityFailures: [],
     });
     expect(labelled.passed).toBe(false);
     expect(labelled.failures.join(' ')).toContain('Telemetry coverage was too thin');
     const none = evaluateStepVerdict(passing());
     expect(none.passed).toBe(false);
     expect(none.failures.join(' ')).toContain('no evaluation');
+  });
+
+  it('stops on evidence-integrity failures even when every threshold looks healthy', () => {
+    for (const message of [
+      'Postgres restarted during the run (before a, after b): no numbers.',
+      'Required platform telemetry was missing.',
+      'Shard windows diverged.',
+    ]) {
+      const verdict = evaluateStepVerdict(passing(), {
+        verdict: 'fail',
+        noVerdictReasons: [],
+        integrityFailures: [message],
+      });
+      expect(verdict.passed).toBe(false);
+      expect(verdict.failures.join(' ')).toContain('Measurements were not valid');
+    }
+    const older = evaluateStepVerdict(passing(), {
+      verdict: 'pass',
+      noVerdictReasons: [],
+    } as never);
+    expect(older.passed).toBe(false);
   });
 
   it('treats absent error-code evidence as a miss, not zero timeouts', () => {

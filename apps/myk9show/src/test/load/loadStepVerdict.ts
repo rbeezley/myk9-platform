@@ -45,7 +45,7 @@ export function evaluateStepVerdict(
     | 'apiErrorCounts'
     | 'sessionLifecycle'
   >,
-  evaluation?: Pick<LoadEvaluation, 'verdict' | 'noVerdictReasons'>
+  evaluation?: Pick<LoadEvaluation, 'verdict' | 'noVerdictReasons' | 'integrityFailures'>
 ): StepVerdict {
   const failures: string[] = [];
   const { apiP95Ms, scoringWriteP95Ms } = observation;
@@ -61,6 +61,17 @@ export function evaluateStepVerdict(
     failures.push(
       `Telemetry coverage was too thin to judge: ${evaluation.noVerdictReasons.join(' ') || 'no reason given'}`
     );
+  }
+
+  // Evidence-integrity failures (restart, missing telemetry, divergent shard windows, incomplete
+  // lifecycle) invalidate the numbers whatever they look like, so they stop the series on their
+  // own. Missing field (older evidence) is treated as unverifiable.
+  if (evaluation) {
+    if (!Array.isArray(evaluation.integrityFailures)) {
+      failures.push('Evidence does not say whether the measurements were valid.');
+    } else if (evaluation.integrityFailures.length > 0) {
+      failures.push(`Measurements were not valid: ${evaluation.integrityFailures.join(' ')}`);
+    }
   }
 
   // Requests only: the aggregate errorRate also counts failed workflows, which this series

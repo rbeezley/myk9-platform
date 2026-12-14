@@ -159,6 +159,12 @@ export interface LoadEvaluation {
   gate: LoadScenario['gate'];
   /** Every gating failure. A run passes only when this is empty. */
   failures: string[];
+  /**
+   * The subset of `failures` that says the measurements themselves cannot be trusted (lifecycle,
+   * telemetry, generator evidence, restart, shard windows), as opposed to a performance miss. The
+   * step series stops on any of these whatever its own relaxed thresholds say (MYK9-3026).
+   */
+  integrityFailures: string[];
   derived: {
     serializationFailureRate: number;
     generatorAttributionValid: boolean;
@@ -175,6 +181,11 @@ export function evaluateLoadResult(
   observation: LoadObservation
 ): LoadEvaluation {
   const failures: string[] = [];
+  const integrityFailures: string[] = [];
+  const integrity = (message: string) => {
+    failures.push(message);
+    integrityFailures.push(message);
+  };
   const expectedSessions = scenarioSessionCount(scenario);
   const expectedRingsideSessions = scenarioRingsideSessionCount(scenario);
   const lifecycle = observation.sessionLifecycle;
@@ -213,7 +224,7 @@ export function evaluateLoadResult(
     observation.concurrentSessions !== lifecycle.preparedSessions ||
     observation.ringsideSessions !== lifecycle.preparedRingsideSessions
   ) {
-    failures.push('Session lifecycle evidence was incomplete or inconsistent.');
+    integrity('Session lifecycle evidence was incomplete or inconsistent.');
   }
   // The 2026-11-17 contract metrics (MYK9-109). Each blocks a pass when it is
   // missing or misses, so no combination of the others can earn PASS or a
@@ -229,14 +240,14 @@ export function evaluateLoadResult(
     failures.push('Replication queues did not drain to zero.');
   }
   if (observation.queueTelemetryFailures !== 0) {
-    failures.push('Replication queue telemetry was incomplete.');
+    integrity('Replication queue telemetry was incomplete.');
   }
   if (
     !Number.isSafeInteger(observation.persistedScores) ||
     observation.persistedScores !== observation.expectedPersistedScores ||
     (observation.persistenceFailures?.length ?? 0) > 0
   ) {
-    failures.push('Persisted scoring results did not reconcile.');
+    integrity('Persisted scoring results did not reconcile.');
   }
 
   const gateEligible = scenario.gate === 'G9' && !scenario.informational;
@@ -277,7 +288,7 @@ export function evaluateLoadResult(
         : platform.observedPeakConnections;
     if (platform && capMeasured) {
       if (platform.connectionCap !== scenario.targets.databaseConnectionCap) {
-        failures.push('Verified database connection cap did not match the scenario.');
+        integrity('Verified database connection cap did not match the scenario.');
       } else if (
         connectionLowerBound !== undefined &&
         finite(connectionLowerBound) &&
@@ -287,12 +298,12 @@ export function evaluateLoadResult(
       }
     }
     if (telemetryMissing && coverageReasons.length === 0) {
-      failures.push('Required platform telemetry was missing.');
+      integrity('Required platform telemetry was missing.');
     }
     if (!generatorAssessment.complete) {
-      failures.push('Required per-runner generator evidence was missing or incomplete.');
+      integrity('Required per-runner generator evidence was missing or incomplete.');
     } else if (generatorAssessment.saturatedShardIndexes.length > 0) {
-      failures.push(
+      integrity(
         `Generator saturation made backend latency attribution invalid on runner shard(s): ${generatorAssessment.saturatedShardIndexes.join(', ')}.`
       );
     }
@@ -313,6 +324,7 @@ export function evaluateLoadResult(
     informational: scenario.informational,
     gate: scenario.gate,
     failures,
+    integrityFailures,
     derived: {
       serializationFailureRate,
       generatorAttributionValid:

@@ -8,7 +8,7 @@ import { normalizeOrganization } from '@/features/dogs/identity';
 import { getDogBreedLabel, type Dog } from '@/types/dog-types';
 
 export interface DogFilterSelection {
-  /** Registration state: `registered`, `unregistered`, `recent`. */
+  /** Registration state: `registered`, `unregistered`. */
   registration: string[];
   breed: string[];
   sex: string[];
@@ -29,7 +29,6 @@ export const EMPTY_DOG_FILTERS: DogFilterSelection = {
 export const REGISTRATION_OPTIONS = [
   { value: 'registered', label: 'Has a registration' },
   { value: 'unregistered', label: 'No registration yet' },
-  { value: 'recent', label: 'Registered in the last 30 days' },
 ] as const;
 
 export const AGE_OPTIONS = [
@@ -41,19 +40,13 @@ export const AGE_OPTIONS = [
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
-function matchesRegistration(dog: Dog, value: string, now: Date): boolean {
+function matchesRegistration(dog: Dog, value: string): boolean {
   const registrations = dog.registrations ?? [];
   switch (value) {
     case 'registered':
       return registrations.length > 0;
     case 'unregistered':
       return registrations.length === 0;
-    case 'recent': {
-      const since = now.getTime() - 30 * DAY_MS;
-      return registrations.some(
-        reg => !!reg.registrationDate && new Date(reg.registrationDate).getTime() > since
-      );
-    }
     default:
       return true;
   }
@@ -86,7 +79,7 @@ export function dogMatchesGroup(
   if (values.length === 0) return true;
   switch (group) {
     case 'registration':
-      return values.some(value => matchesRegistration(dog, value, now));
+      return values.some(value => matchesRegistration(dog, value));
     case 'breed':
       return values.includes(getDogBreedLabel(dog));
     case 'sex':

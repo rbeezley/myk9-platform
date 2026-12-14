@@ -261,12 +261,14 @@ export default function RegistrationsSection({ dog, canEdit }: RegistrationsSect
                 <div className="text-xs text-muted-foreground">Variety</div>
                 <div className="font-semibold">{reg.variety || '-'}</div>
               </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Registration Date</div>
-                <div className="font-semibold">
-                  {formatRegistrationDate(reg.registrationDate || reg.registration_date)}
+              {(reg.registrationDate || reg.registration_date) && (
+                <div>
+                  <div className="text-xs text-muted-foreground">Registration Date</div>
+                  <div className="font-semibold">
+                    {formatRegistrationDate(reg.registrationDate || reg.registration_date)}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
             {(reg.submissionDate || reg.submission_date) && (
               <div className="mt-2">

@@ -14,6 +14,13 @@
 
 **Why this is fair (and why it exists):** "Fastest internet wins" and "fastest mail wins" are the two loudest entry complaints. A draw removes both. It is arguably _more_ fair to the retired/mail-in population than the FCFS + mail-in-reservation model, because a mailed entry that arrives by closing has identical odds to an online one — no reservation needed.
 
+## Design lock (2026-12-14, MYK9-3045 PR 1)
+
+- **Requests live in their own table** (`entry_draw_requests`: class, exhibitor, dog, handler, typed handler name, channel online or mail_in), not in `waitlist_entries`. The live waitlist and its automatic offers (MYK9-1003) stay untouched, so a request can never be offered a spot before the draw.
+- **The draw is one random permutation of every request in the show, then sequential promotion.** `run_entry_draw(show)` shuffles with a stored seed, inserts each request as a `waitlist_entries` row in that order, then calls the existing `promote_waitlist_entry_internal` in order until the class or judge-day is full (it raises `Class is full` / `Judge-day capacity is full`; the draw catches and skips). The existing function therefore enforces capacity, so the draw adds no capacity rule of its own. Winners become `pending-payment` entries with the normal payment-link offer; everyone else stays `waiting` in drawn order, which is the waitlist the AKC template asks for. One permutation for the whole show keeps classes that share a judge-day cap fair to each other.
+- **Audit:** `draw_runs` stores show, seed, run_by, run_at and the full ordered request ids; one run per show unless a logged override.
+- Open for PR 2: the intake RPC that writes a request (window, online-entries and cancelled-class checks restated from `add_to_waitlist`), and the no-charge cart path.
+
 ## Architecture — reuse, do not rebuild
 
 The key realization: **a draw is incompatible with charge-at-entry** (you don't know who's in until closing, weeks later; Stripe auth holds expire in ~7 days so authorize-and-capture-later won't span it). So draw mode **defers the charge entirely** — which means it is just _"every entry is pending until closing, then the drawn-in entries are promoted"_. That is exactly the pay-to-claim flow the dependency plan builds:

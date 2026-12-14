@@ -106,6 +106,7 @@ const launchCriticalSqlTests = [
   'myk9_2064_event_committee_test.sql',
   'myk9_2650_replace_show_committee_test.sql',
   'myk9_2067_show_judges_city_test.sql',
+  'myk9_3030_get_shows_judges_set_based_test.sql',
   'entries_manager_policy_hashable_test.sql',
   'myk9_1008_show_requires_club_test.sql',
   'cross_club_policy_authorization_test.sql',

@@ -12,6 +12,7 @@
 -- I7  an exhibitor reads their own requests and not another exhibitor's
 -- I8  withdraw: the owner can, twice is 55000, a stranger gets P0002, and a fresh request is allowed after
 -- I9  the entry method cannot change once the show has requests (55000), but can on an untouched show
+-- I9c a classless entry also locks the method
 -- I10 after the draw has run, intake is refused (55000) and the method stays locked
 -- I11 anon cannot call either function
 --
@@ -234,6 +235,11 @@ RESET ROLE;
 SELECT pg_temp.expect_sqlstate(
   format('UPDATE public.shows SET entry_method = ''first_received'' WHERE id = %L', pg_temp.id('101')),
   '55000', 'I9a the method is locked once requests exist');
+INSERT INTO public.entries (id, dog_id, show_id, entry_status)
+VALUES (pg_temp.id('702'), pg_temp.id('401'), pg_temp.id('102'), 'confirmed');
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.shows SET entry_method = ''random_draw'' WHERE id = %L', pg_temp.id('102')),
+  '55000', 'I9c an entry with no class still locks the method');
 UPDATE public.shows SET entry_method = 'random_draw' WHERE id = pg_temp.id('104');
 SELECT pg_temp.expect_eq(
   (SELECT entry_method FROM public.shows WHERE id = pg_temp.id('104')),

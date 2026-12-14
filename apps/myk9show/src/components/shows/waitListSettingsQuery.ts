@@ -20,7 +20,6 @@ interface ShowCapacityRow {
   waitlist_payment_deadline_hours: number | null;
   waitlist_auto_offer: boolean | null;
   allow_waitlist: boolean | null;
-  entry_method: string | null;
 }
 
 function rowToConfig(row: ShowCapacityRow): WaitListShowConfig {
@@ -42,7 +41,7 @@ export const waitListSettingsQueryOptions = (showId: string) =>
       const { data: row, error } = await supabase
         .from('shows')
         .select(
-          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_auto_offer, allow_waitlist, entry_method'
+          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_auto_offer, allow_waitlist'
         )
         .eq('id', showId)
         .single();
@@ -53,7 +52,6 @@ export const waitListSettingsQueryOptions = (showId: string) =>
         config: rowToConfig(capacityRow),
         autoOffer: capacityRow.waitlist_auto_offer ?? true,
         allowWaitlists: capacityRow.allow_waitlist ?? false,
-        entryMethod: capacityRow.entry_method === 'random_draw' ? 'random_draw' : 'first_received',
       };
     },
     enabled: !!showId,

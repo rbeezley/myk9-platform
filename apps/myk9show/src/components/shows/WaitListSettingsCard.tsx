@@ -28,12 +28,7 @@ import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicatio
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
 import type { TablesUpdate } from '@/types/supabase';
 import { waitListSettingsQueryOptions } from './waitListSettingsQuery';
-import {
-  useWaitListSwitch,
-  waitListSettingsKey,
-  type EntryMethod,
-  type WaitListSwitch,
-} from './useWaitListSwitch';
+import { useWaitListSwitch, waitListSettingsKey, type WaitListSwitch } from './useWaitListSwitch';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -133,25 +128,6 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   );
   const autoOffer = useWaitListSwitch(showId, 'autoOffer', data?.autoOffer, true);
 
-  const entryMethodMutation = useMutation({
-    mutationFn: async (method: EntryMethod) => {
-      const { error } = await supabase
-        .from('shows')
-        .update({ entry_method: method })
-        .eq('id', showId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-    },
-  });
-  const entryMethodErrorCode = (entryMethodMutation.error as { code?: string } | null)?.code;
-  const entryMethodSaved = data?.entryMethod ?? 'first_received';
-  const entryMethod = entryMethodMutation.isPending
-    ? (entryMethodMutation.variables ?? entryMethodSaved)
-    : entryMethodSaved;
-  const mailInHeld = (data?.config.mailInStrategy ?? 'none') !== 'none';
-
   const mutation = useMutation({
     mutationFn: async (config: WaitListShowConfig) => {
       const payload: TablesUpdate<'shows'> = {
@@ -195,46 +171,6 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* How entries are accepted (MYK9-3045) */}
-        <div className="space-y-1">
-          <Label htmlFor="entry-method">How entries are accepted</Label>
-          <Select
-            value={entryMethod}
-            onValueChange={value => entryMethodMutation.mutate(value as EntryMethod)}
-            disabled={isLoading || entryMethodMutation.isPending}
-          >
-            <SelectTrigger id="entry-method">
-              <SelectValue placeholder="Select a method" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="first_received">First received</SelectItem>
-              <SelectItem value="random_draw" disabled={mailInHeld}>
-                Random draw
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-sm text-muted-foreground">
-            {entryMethod === 'random_draw'
-              ? 'Exhibitors ask for a place without paying. When entries close you run the draw: dogs drawn in get a payment link and the rest wait in drawn order.'
-              : 'Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.'}
-          </p>
-          {mailInHeld && entryMethod !== 'random_draw' && (
-            <p className="text-sm text-muted-foreground">
-              Random draw is not available while spots are held for mail-in entries. Set the
-              mail-in reservation to None first.
-            </p>
-          )}
-          {entryMethodMutation.isError && (
-            <p className="text-sm text-destructive" role="alert">
-              {entryMethodErrorCode === '55000'
-                ? 'This show already has entries, a waitlist or draw requests, so how entries are accepted can no longer change.'
-                : entryMethodErrorCode === '23514'
-                  ? 'Random draw is not available while spots are held for mail-in entries. Set the mail-in reservation to None first.'
-                  : "Couldn't save that change. Check your connection and try again."}
-            </p>
-          )}
-        </div>
-
         {/* The show-wide waitlist switch (MYK9-1019) */}
         <SettingSwitch
           id="allow-waitlists"

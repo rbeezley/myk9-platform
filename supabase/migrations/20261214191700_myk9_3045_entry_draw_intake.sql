@@ -29,8 +29,14 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- The lock request_entry_draw takes, so a method change and an intake never interleave.
+  PERFORM pg_advisory_xact_lock(hashtext('entry_draw:' || NEW.id::text));
+
   IF EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = NEW.id)
      OR EXISTS (SELECT 1 FROM public.entry_draw_requests r WHERE r.show_id = NEW.id)
+     OR EXISTS (
+       SELECT 1 FROM public.entries e WHERE e.show_id = NEW.id AND e.deleted_at IS NULL
+     )
      OR EXISTS (
        SELECT 1
        FROM public.entries e
@@ -79,8 +85,8 @@ DECLARE
   v_show_status text;
   v_method text;
   v_online boolean;
-  v_open date;
-  v_close date;
+  v_open timestamptz;
+  v_close timestamptz;
   v_open_time time;
   v_close_time time;
   v_opens timestamptz;
@@ -90,6 +96,17 @@ DECLARE
 BEGIN
   IF p_joined_via NOT IN ('online', 'mail_in') THEN
     RAISE EXCEPTION 'Invalid draw request channel';
+  END IF;
+
+  -- Take the show's draw lock before reading the method, so a concurrent method change
+  -- (which takes the same lock in its trigger) cannot slip between the check and the insert.
+  SELECT t.show_id INTO v_show_id
+  FROM public.classes c
+  JOIN public.trials t ON t.id = c.trial_id
+  WHERE c.id = p_class_id AND c.deleted_at IS NULL AND t.deleted_at IS NULL;
+
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext('entry_draw:' || v_show_id::text));
   END IF;
 
   SELECT t.show_id, s.status, s.entry_method, s.online_entries_enabled,
@@ -148,9 +165,6 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.exhibitor_profiles ep WHERE ep.id = p_exhibitor_id) THEN
     RAISE EXCEPTION 'exhibitor % not found', p_exhibitor_id USING ERRCODE = 'P0002';
   END IF;
-
-  -- One writer per show at a time, the same lock the draw takes.
-  PERFORM pg_advisory_xact_lock(hashtext('entry_draw:' || v_show_id::text));
 
   IF EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = v_show_id) THEN
     RAISE EXCEPTION 'The draw for this show has already run, so draw entries are closed'

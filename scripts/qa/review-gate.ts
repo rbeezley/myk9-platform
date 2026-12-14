@@ -880,12 +880,18 @@ interface PrView {
 export function verifyWorkflowComments(
   run: GhRunner,
   repo: string,
-  comments: readonly RestComment[]
+  comments: readonly RestComment[],
+  headSha: string
 ): GateComment[] {
   return comments.map(c => {
     let workflowVerified = false;
     if (c.user?.login === WORKFLOW_BOT_LOGIN && c.body.startsWith('Review gate:')) {
+      // Evidence for an older head can never decide this head, so it is not
+      // looked up (a deleted old run would otherwise fail the whole evaluation).
+      const evidenceHead = REVIEW_GATE_LINE.exec(c.body.split(/\r?\n/, 1)[0] ?? '')?.[3];
       workflowVerified =
+        evidenceHead !== undefined &&
+        headSha.startsWith(evidenceHead) &&
         c.updated_at === c.created_at &&
         verifyWorkflowEvidence(run, repo, { body: c.body, login: c.user.login, id: c.id });
     }
@@ -1035,7 +1041,7 @@ export function runCli(
         baseSha: view.baseRefOid,
         headSha: view.headRefOid,
       }),
-      comments: verifyWorkflowComments(run, repo, comments),
+      comments: verifyWorkflowComments(run, repo, comments, view.headRefOid),
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

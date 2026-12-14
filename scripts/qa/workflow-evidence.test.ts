@@ -174,22 +174,54 @@ describe('verifyWorkflowComments', () => {
       created_at: '2026-12-14T11:00:00Z',
       updated_at: '2026-12-14T11:00:00Z',
     });
-    expect(verifyWorkflowComments(gh, REPO, [rest(), copy]).map(c => c.workflowVerified)).toEqual([
-      true,
+    expect(
+      verifyWorkflowComments(gh, REPO, [rest(), copy], HEAD).map(c => c.workflowVerified)
+    ).toEqual([true, false]);
+    expect(verifyWorkflowComments(gh, REPO, [copy], HEAD).map(c => c.workflowVerified)).toEqual([
       false,
     ]);
-    expect(verifyWorkflowComments(gh, REPO, [copy]).map(c => c.workflowVerified)).toEqual([false]);
   });
   it('ignores a bot comment that was edited', () => {
-    const out = verifyWorkflowComments(gh, REPO, [rest({ updated_at: '2026-12-14T12:00:00Z' })]);
+    const out = verifyWorkflowComments(
+      gh,
+      REPO,
+      [rest({ updated_at: '2026-12-14T12:00:00Z' })],
+      HEAD
+    );
     expect(out[0]?.workflowVerified).toBe(false);
   });
   it('never calls GitHub for human comments', () => {
     const boom = () => {
       throw new Error('should not be called');
     };
-    const out = verifyWorkflowComments(boom, REPO, [rest({ user: { login: 'rbeezley' } })]);
+    const out = verifyWorkflowComments(boom, REPO, [rest({ user: { login: 'rbeezley' } })], HEAD);
     expect(out[0]?.workflowVerified).toBe(false);
+  });
+});
+
+describe('obsolete evidence and deleted runs', () => {
+  const rest = {
+    id: ID,
+    body: BODY.replace(HEAD.slice(0, 9), 'c'.repeat(9)),
+    created_at: '2026-12-14T10:00:00Z',
+    updated_at: '2026-12-14T10:00:00Z',
+    user: { login: 'github-actions[bot]' },
+  };
+  it('does not look up evidence for another head', () => {
+    const boom = () => {
+      throw new Error('should not be called');
+    };
+    expect(verifyWorkflowComments(boom, REPO, [rest], HEAD)[0]?.workflowVerified).toBe(false);
+  });
+  it('treats a deleted run (404) as not evidence but any other error as an outage', () => {
+    const notFound: WorkflowGh = () => {
+      throw new Error('gh: Not Found (HTTP 404)');
+    };
+    expect(verifyWorkflowEvidence(notFound, REPO, bot())).toBe(false);
+    const outage: WorkflowGh = () => {
+      throw new Error('gh: Bad Gateway (HTTP 502)');
+    };
+    expect(() => verifyWorkflowEvidence(outage, REPO, bot())).toThrow('502');
   });
 });
 

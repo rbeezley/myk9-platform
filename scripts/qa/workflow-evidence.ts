@@ -70,7 +70,15 @@ export function verifyWorkflowEvidence(
   if (!comment.body.startsWith('Review gate:')) return false;
   const named = workflowRunOf(comment.body);
   if (!named || named.repo.toLowerCase() !== repo.toLowerCase()) return false;
-  const info = JSON.parse(run(['api', `repos/${repo}/actions/runs/${named.runId}`])) as RunInfo;
+  let raw: string;
+  try {
+    raw = run(['api', `repos/${repo}/actions/runs/${named.runId}`]);
+  } catch (error) {
+    // A deleted run is definitive (not evidence); anything else is an outage.
+    if (/HTTP 404|Not Found/i.test(String(error))) return false;
+    throw error;
+  }
+  const info = JSON.parse(raw) as RunInfo;
   if (info.repository?.full_name?.toLowerCase() !== repo.toLowerCase()) return false;
   if (info.event !== REVIEW_WORKFLOW_EVENT) return false;
   if (!REVIEW_WORKFLOW_PATH.test(info.path ?? '')) return false;

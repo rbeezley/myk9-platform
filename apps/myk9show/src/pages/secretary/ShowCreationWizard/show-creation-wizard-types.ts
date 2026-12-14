@@ -121,3 +121,8 @@ export function getPreviousAllowedStep(
   }
   return null;
 }
+
+/** A step's 1-based number among the steps the mode visits (all of them when `allowed` is null). */
+export function wizardStepPosition(allowed: readonly number[] | null, step: number): number {
+  return allowed ? Math.max(allowed.indexOf(step) + 1, 1) : step + 1;
+}

@@ -135,7 +135,7 @@ test.describe('Show Wizard UI — Add Trials mode (secretary)', () => {
     await page.goto(`/secretary/create-show/wizard?showId=${showId!}&mode=add-trials`);
 
     await expect(page.getByRole('heading', { name: 'Add Trials', level: 2 })).toBeVisible();
-    await expect(page.getByText('Step 4 of 7', { exact: true })).toBeVisible();
+    await expect(page.getByText('Step 4 of 6', { exact: true })).toBeVisible();
     // "Add First Trial" / "Add Another Trial" starts a new trial entry. Until
     // the show's trials are synced it is a disabled "Add Trial" (MYK9-758).
     await expect(

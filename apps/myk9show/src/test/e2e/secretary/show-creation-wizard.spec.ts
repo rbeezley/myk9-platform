@@ -239,7 +239,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
       timeout: 15000,
     });
     await expect(
-      page.getByLabel('Wizard progress').getByText('Step 4 of 7', { exact: true })
+      page.getByLabel('Wizard progress').getByText('Step 4 of 6', { exact: true })
     ).toBeVisible();
 
     // The seeded show already has trials, so once they load the banner names

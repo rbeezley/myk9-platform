@@ -14,6 +14,7 @@ import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTi
 import { dayTrialNumbers, wizardStartMinutes } from './newTrialNumbering';
 import { normalizeWizardClassSelections } from './classConfigurationValidation';
 import { assertJuniorHandlerFee, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
+import { feeMapOf } from '@/components/shows/wizard/steps/wizardClassFees';
 import {
   createClassDataFromWizard,
   type WizardShowData,
@@ -192,7 +193,7 @@ export function buildCreateShowPayload(
     };
   });
 
-  assertJuniorHandlerFee(show);
+  assertJuniorHandlerFee(show, [...feeMapOf(trials).values()]);
   const juniorHandlerFee = wizardJuniorHandlerFee(show);
 
   const allClassData = createClassDataFromWizard(

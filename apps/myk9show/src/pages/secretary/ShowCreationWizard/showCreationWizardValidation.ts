@@ -11,7 +11,8 @@ import {
   normalizeWizardClassSelections,
   type PersistedClassIdentity,
 } from './classConfigurationValidation';
-import { juniorHandlerFeeError } from './wizardJuniorHandlerFee';
+import { juniorHandlerFeeError, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
+import { classFeeIssues } from '@/components/shows/wizard/steps/classFeeIssues';
 import { SHOW_FIELD, trialClassesFieldId, trialFieldId } from './wizardFieldIds';
 
 /**
@@ -327,13 +328,11 @@ export function getValidationIssuesForStep(
     case 1:
       return getTrialValidationIssues(trials, trialView, show.organization);
     case 2:
-      return getClassValidationIssues(
-        trials,
-        trialView,
-        show.organization,
-        persistedClasses,
-        scope
-      );
+      return [
+        ...getClassValidationIssues(trials, trialView, show.organization, persistedClasses, scope),
+        // MYK9-3044: the fee grid is on this step in full scope only (not add-classes).
+        ...(scope === 'full' ? classFeeIssues(trials, wizardJuniorHandlerFee(show)) : []),
+      ];
     default:
       // Review (step 3) shows its own validation
       return [];

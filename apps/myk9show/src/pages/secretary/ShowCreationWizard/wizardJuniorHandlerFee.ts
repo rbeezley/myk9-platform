@@ -23,16 +23,21 @@ interface JuniorFeeDraft {
 
 /**
  * The blocking message for a draft whose fee the server would reject, else undefined: the
- * column CHECK, or a junior fee above the lowest regular fee (MYK9-1975). A wizard draft's
- * classes have no fee of their own (MYK9-1931), so the show's own fees are the whole limit.
+ * column CHECK, or a junior fee above the lowest regular fee (MYK9-1975). `classFees` are the
+ * class fees set in the setup fee grid (MYK9-3044); the server's
+ * `private.classes_junior_fee_limit` refuses a class fee below the junior fee.
  */
-export function juniorHandlerFeeError(show: JuniorFeeDraft): string | undefined {
+export function juniorHandlerFeeError(
+  show: JuniorFeeDraft,
+  classFees: readonly number[] = []
+): string | undefined {
   if (show.organization === 'ASCA') return undefined;
   const fee = show.juniorHandlerFee;
   if (fee !== undefined && fee >= JUNIOR_HANDLER_FEE_LIMIT) return JUNIOR_HANDLER_FEE_MESSAGE;
   return juniorFeeLimitError(fee, {
     preEntryFee: show.preEntryFee ?? null,
     dayOfShowFee: show.dayOfShowFee ?? null,
+    classFees,
   });
 }
 
@@ -41,8 +46,11 @@ export function juniorHandlerFeeError(show: JuniorFeeDraft): string | undefined 
  * back to Review and save without revalidating Details, so the bound is enforced again here
  * rather than silently dropping the fee or surfacing the raw database CHECK error.
  */
-export function assertJuniorHandlerFee(show: JuniorFeeDraft): void {
-  const message = juniorHandlerFeeError(show);
+export function assertJuniorHandlerFee(
+  show: JuniorFeeDraft,
+  classFees: readonly number[] = []
+): void {
+  const message = juniorHandlerFeeError(show, classFees);
   if (message) throw new Error(message);
 }
 

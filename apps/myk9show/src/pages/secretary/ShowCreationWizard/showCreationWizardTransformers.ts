@@ -2,6 +2,7 @@
  * Data transformation utilities for the Show Creation Wizard
  */
 
+import { feeMapOf, savedClassFee } from '@/components/shows/wizard/steps/wizardClassFees';
 import type { Show } from '@/types/show-types';
 import { toLocalDateOnly } from '@/utils/date-format';
 import {
@@ -136,6 +137,8 @@ export function createClassDataFromWizard(
   normalizedClasses: readonly NormalizedWizardClassSelection[]
 ): ClassData[] {
   const classes: ClassData[] = [];
+  // MYK9-3044: one fee per class across the show, resolved the way the fee grid shows it.
+  const classFees = feeMapOf(wizardTrials);
   const normalizedBySource = new Map(
     normalizedClasses.map(selection => [`${selection.trialId}|${selection.sourceIndex}`, selection])
   );
@@ -187,8 +190,10 @@ export function createClassDataFromWizard(
           timeLimit3: '',
           photoUrl: '',
           className: className,
-          // MYK9-1931: a new class has no fee of its own, so it charges the show's fee and
-          // follows it when the show's fee changes. A copy here would win over the show's fee.
+          // MYK9-1931: a class with no fee of its own charges the show's fee and follows it
+          // when the show's fee changes; the show's fee is never copied here. MYK9-3044: a fee
+          // set in the setup fee grid is the class's own fee (`classes.entry_fee`).
+          entryFee: savedClassFee(cls, classFees),
           maxEntries: undefined,
           templateId: cls.templateId,
         };
@@ -284,7 +289,7 @@ export function transformWizardDataToShow(
         return `wizard-${timestamp}-${randomSuffix}`;
       })();
 
-  assertJuniorHandlerFee(show);
+  assertJuniorHandlerFee(show, [...feeMapOf(trials).values()]);
   const juniorHandlerFee = wizardJuniorHandlerFee(show);
 
   // Look up club information

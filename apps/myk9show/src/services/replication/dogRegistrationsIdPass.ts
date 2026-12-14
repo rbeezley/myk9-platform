@@ -14,7 +14,7 @@ import {
   type ReplicatedRow,
 } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
-import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
+import { pageEndsRead } from './pagerServerLimit';
 import {
   DOG_REGISTRATIONS_PAGE_SIZE,
   asServerBacked,
@@ -65,9 +65,8 @@ export async function fetchVisibleRegistrationIds(
     // Only an empty page completes the set (MYK9-2252): a lower hosted max_rows
     // returns short pages with more ids behind them.
     if (data.length === 0) return ids;
-    if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
     // A page shorter than a server limit already observed is the last (MYK9-3019).
-    if (isProvablyLastPage(data.length)) return ids;
+    if (pageEndsRead(previousPageLength, data.length, DOG_REGISTRATIONS_PAGE_SIZE)) return ids;
     previousPageLength = data.length;
     lastId = String((data[data.length - 1] as { id: string }).id);
   }

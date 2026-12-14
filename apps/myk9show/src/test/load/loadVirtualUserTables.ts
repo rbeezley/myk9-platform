@@ -99,6 +99,7 @@ async function readKeysetDelta<T extends TimestampedRow>(
 ): Promise<T[] | null> {
   const rows: T[] = [];
   let cursor: { updatedAt: string; id: string } | undefined;
+  let previousPageLength = 0;
   for (;;) {
     const page = await ctx.request<T>(table, () => {
       const query = narrow(ctx.client.from(table).select(select));
@@ -121,6 +122,9 @@ async function readKeysetDelta<T extends TimestampedRow>(
     if (!last?.updated_at || !last.id) break;
     if (String(last.updated_at) === cursor?.updatedAt && String(last.id) === cursor.id) break;
     rows.push(...page.rows);
+    // A page shorter than a limit this device has seen ends the read (MYK9-3019).
+    if (ctx.pageEndsRead(previousPageLength, page.rows.length, KEYSET_PAGE_SIZE)) break;
+    previousPageLength = page.rows.length;
     cursor = { updatedAt: String(last.updated_at), id: String(last.id) };
   }
   ctx.advance(table, rows);
@@ -139,6 +143,7 @@ async function scanIds(
   narrow: Narrow = q => q
 ): Promise<boolean> {
   let lastId: string | undefined;
+  let previousPageLength = 0;
   for (let page = 0; page < ID_SCAN_MAX_PAGES; page++) {
     const out = await ctx.request<{ id: string }>(`${table} (id scan)`, () => {
       let query = narrow(ctx.client.from(table).select('id'));
@@ -148,6 +153,8 @@ async function scanIds(
     if (!out.ok) return false;
     // Only an empty page completes the scan (MYK9-2252).
     if (out.rows.length === 0) return true;
+    if (ctx.pageEndsRead(previousPageLength, out.rows.length, KEYSET_PAGE_SIZE)) return true;
+    previousPageLength = out.rows.length;
     lastId = String(out.rows[out.rows.length - 1].id);
   }
   return false;
@@ -222,6 +229,7 @@ async function syncClubs(ctx: ReaderContext): Promise<void> {
   if (!out.ok || out.count === null) return;
   let seen = 0;
   let lastId: string | undefined;
+  let previousPageLength = 0;
   for (let page = 0; page < ID_SCAN_MAX_PAGES; page++) {
     const ids = await ctx.request<{ id: string }>('clubs (id scan)', () => {
       let query = live(ctx.client.from('clubs').select('id'));
@@ -234,6 +242,11 @@ async function syncClubs(ctx: ReaderContext): Promise<void> {
       return;
     }
     seen += ids.rows.length;
+    if (ctx.pageEndsRead(previousPageLength, ids.rows.length, KEYSET_PAGE_SIZE)) {
+      if (seen >= out.count) gate.record();
+      return;
+    }
+    previousPageLength = ids.rows.length;
     lastId = String(ids.rows[ids.rows.length - 1].id);
   }
 }
@@ -274,6 +287,7 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
     const rows: TimestampedRow[] = [];
     let firstPage: TimestampedRow[] = [];
     let cursor: { updatedAt: string; id: string } | undefined;
+    let previousPageLength = 0;
     for (;;) {
       const page = await ctx.request<TimestampedRow>('armbands', () => {
         const query = assigned(ctx.client.from('armbands').select('*'));
@@ -297,6 +311,8 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
       if (String(last.updated_at) === cursor?.updatedAt && String(last.id) === cursor.id) break;
       if (!cursor) firstPage = page.rows;
       rows.push(...page.rows);
+      if (ctx.pageEndsRead(previousPageLength, page.rows.length, KEYSET_PAGE_SIZE)) break;
+      previousPageLength = page.rows.length;
       cursor = { updatedAt: String(last.updated_at), id: String(last.id) };
     }
     ctx.advance('armbands', firstPage);

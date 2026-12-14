@@ -2,7 +2,7 @@
  * The dogs replica's changes read (MYK9-1321): every dog changed since a
  * watermark, optionally narrowed to one owner.
  */
-import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
+import { pageEndsRead } from './pagerServerLimit';
 import { supabase } from '@/services/database/supabaseClient';
 import type { Database } from '@/types/supabase';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
@@ -41,11 +41,10 @@ export async function fetchChangedDogs(since: number, ownerId?: string): Promise
     // returns short pages with more rows behind them. A page ending on the row the
     // cursor already sits on means the server ignored the cursor: stop.
     if (!last?.updated_at || !last.id) break;
-    if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
     if (String(last.updated_at) === cursorUpdatedAt && String(last.id) === cursorId) break;
     rows.push(...page);
     // A page shorter than a server limit already observed is the last (MYK9-3019).
-    if (isProvablyLastPage(page.length)) break;
+    if (pageEndsRead(previousPageLength, page.length, POSTGREST_MAX_ROWS)) break;
     previousPageLength = page.length;
     cursorUpdatedAt = String(last.updated_at);
     cursorId = String(last.id);

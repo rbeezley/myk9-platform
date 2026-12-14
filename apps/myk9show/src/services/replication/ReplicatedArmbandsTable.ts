@@ -19,7 +19,7 @@
  *   mode; per-show passes lifted the watermark the all-shows pass read.
  */
 
-import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
+import { pageEndsRead } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { ArmbandInUseError } from './armbandInUse';
 import {
@@ -230,11 +230,10 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
           // returns short pages with more rows behind them. A page ending on the row
           // the cursor already sits on means the server ignored the cursor: stop.
           if (!last?.updated_at || !last.id) break;
-          if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
           if (String(last.updated_at) === cursorUpdatedAt && String(last.id) === cursorId) break;
           rows.push(...page);
           // A page shorter than a server limit already observed is the last (MYK9-3019).
-          if (isProvablyLastPage(page.length)) break;
+          if (pageEndsRead(previousPageLength, page.length, POSTGREST_MAX_ROWS)) break;
           previousPageLength = page.length;
           cursorUpdatedAt = String(last.updated_at);
           cursorId = String(last.id);

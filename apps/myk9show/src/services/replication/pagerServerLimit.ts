@@ -4,34 +4,40 @@
  * MYK9-2252: the hosted `max_rows` can sit below the page size a pager asks for,
  * so a short page alone does not prove the server ran out. A page that was
  * FOLLOWED by more rows, though, was cut off by the server's limit or filled the
- * request, so that page length is a floor under the real limit. Any later page
- * shorter than that floor cannot have been truncated, so it is the last page and
- * the empty confirmation request can be skipped. Until a page has been seen to be
- * followed by more rows nothing is known, and every pager keeps asking for the
- * empty page, exactly as before.
+ * request, so that page length is a floor under the real limit. A later page is
+ * provably the last one only when it is shorter than BOTH that floor and the page
+ * size it was requested at: a full page of a smaller request is not a final page.
+ * Until a page has been seen to be followed by more rows nothing is known, and
+ * every pager keeps asking for the empty page, exactly as before.
  */
-let observedLimitFloor = 0;
-
-/** A page of `length` rows was followed by a page with rows in it. */
-export function notePageHadMoreBehindIt(length: number): void {
-  if (length > observedLimitFloor) observedLimitFloor = length;
+export interface PagerServerLimit {
+  /**
+   * Call once per non-empty page. Records that the previous page had more behind
+   * it, then says whether this page (of `pageLength` rows, requested at
+   * `requestedSize`) is provably the last one.
+   */
+  pageEndsRead(previousPageLength: number, pageLength: number, requestedSize: number): boolean;
+  /** Forget what has been learned about the server. */
+  reset(): void;
 }
 
-/** True only when a page of `length` rows is shorter than a limit the server has shown. */
-export function isProvablyLastPage(length: number): boolean {
-  return length > 0 && length < observedLimitFloor;
+export function createPagerServerLimit(): PagerServerLimit {
+  let floor = 0;
+  return {
+    pageEndsRead(previousPageLength, pageLength, requestedSize) {
+      if (previousPageLength > floor) floor = previousPageLength;
+      return pageLength > 0 && pageLength < Math.min(floor, requestedSize);
+    },
+    reset() {
+      floor = 0;
+    },
+  };
 }
+
+/** What this session (one tab, one device) has learned about the server. */
+const sessionLimit = createPagerServerLimit();
+
+export const pageEndsRead = sessionLimit.pageEndsRead;
 
 /** Tests only: forget what this session has learned about the server. */
-export function resetObservedServerLimit(): void {
-  observedLimitFloor = 0;
-}
-
-/**
- * One call per non-empty page: records that the previous page had more behind it,
- * then says whether this page is provably the last one.
- */
-export function pageEndsRead(previousPageLength: number, pageLength: number): boolean {
-  if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
-  return isProvablyLastPage(pageLength);
-}
+export const resetObservedServerLimit = sessionLimit.reset;

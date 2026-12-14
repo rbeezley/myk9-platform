@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { fetchKeysetPages } from '../keysetPager';
-import { notePageHadMoreBehindIt } from '../pagerServerLimit';
+import { pageEndsRead } from '../pagerServerLimit';
 import { createFakePostgrestTable } from '@/test/utils/fakePostgrestTable';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
@@ -77,7 +77,8 @@ describe('fetchKeysetPages', () => {
 
   // MYK9-3019: a short page ends the read only when the server has shown a limit above it.
   it('reads a download smaller than one page in one request once the server limit is known', async () => {
-    notePageHadMoreBehindIt(1000);
+    // A 1,000-row page that had more behind it shows the server's limit.
+    pageEndsRead(1000, 1000, 1000);
     const table = createFakePostgrestTable(makeRows(5, i => new Date(T0 + i).toISOString()));
 
     expect(await readAll(table)).toHaveLength(5);
@@ -93,6 +94,15 @@ describe('fetchKeysetPages', () => {
     const small = createFakePostgrestTable(makeRows(40, i => new Date(T0 + i).toISOString()));
     await readAll(small);
     expect(small.requests).toHaveLength(1);
+  });
+
+  it('does not end a read on a full page of a smaller request after a larger limit was shown', async () => {
+    pageEndsRead(1000, 1000, 1000);
+    const table = createFakePostgrestTable(makeRows(1100, i => new Date(T0 + i).toISOString()));
+
+    const result = await fetchKeysetPages({ base: () => table.from(), since: 0, pageSize: 500 });
+
+    expect(result).toHaveLength(1100);
   });
 
   it('never ends early on a page that is not below the limit the server showed', async () => {

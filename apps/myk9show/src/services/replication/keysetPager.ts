@@ -125,7 +125,7 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
       return rows;
     }
     rows.push(...pageRows);
-    if (pageEndsRead(previousPageLength, pageRows.length)) return rows;
+    if (pageEndsRead(previousPageLength, pageRows.length, pageSize)) return rows;
     previousPageLength = pageRows.length;
     cursorUpdatedAt = cursor === 'id' ? null : String(lastRow.updated_at);
     cursorId = String(lastRow.id);

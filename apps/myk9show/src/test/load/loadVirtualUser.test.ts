@@ -130,8 +130,8 @@ describe('request set', () => {
       await user.syncOnce();
       await user.syncOnce();
 
-      // Cold read: two pages and the empty page that ends it; the warm read is the fourth.
-      const warm = armbandReads(urls)[3];
+      // Cold read: a full page, then a short one that ends it (MYK9-3019); the warm read is the third.
+      const warm = armbandReads(urls)[2];
       expect(warm).toContain(
         `updated_at=gt.${encodeURIComponent(new Date(Date.parse(T1) - 60_000).toISOString())}`
       );

@@ -52,6 +52,36 @@ export function createMessageSubscriptions(
     return data;
   };
 
+  /** Re-reads one thread and merges by id, so an in-flight optimistic send is never dropped. */
+  const refreshThread = async (threadId: string, isCurrent: () => boolean) => {
+    try {
+      const { data, error } = (await db('show_messages')
+        .select(MESSAGE_COLUMNS)
+        .eq('thread_id', threadId)
+        .order('created_at', { ascending: true })) as {
+        data: DbMessage[] | null;
+        error: Error | null;
+      };
+      if (error) throw error;
+      if (!isCurrent()) return;
+      set(state => {
+        const merged = new Map((state.messagesByThread[threadId] ?? []).map(m => [m.id, m]));
+        for (const row of data ?? []) merged.set(row.id, { ...merged.get(row.id), ...row });
+        return {
+          messagesByThread: {
+            ...state.messagesByThread,
+            [threadId]: [...merged.values()].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at)
+            ),
+          },
+        };
+      });
+      get().recalculateUnread();
+    } catch (err) {
+      logger.error('Failed to refresh a message thread:', 'messages', { data: err });
+    }
+  };
+
   const handleSignal = async (signal: MessageSignal, isCurrent: () => boolean) => {
     const state = get();
     if (!isCurrent() || !state.currentShowIds.includes(signal.showId)) return;
@@ -63,14 +93,17 @@ export function createMessageSubscriptions(
         signal.threadId,
         setTimeout(() => {
           receiptTimers.delete(signal.threadId);
-          if (isCurrent()) void get().fetchMessages(signal.threadId);
+          if (isCurrent()) void refreshThread(signal.threadId, isCurrent);
         }, READ_RECEIPT_DELAY_MS)
       );
       return;
     }
 
-    // The sender's own device adds the message itself when its insert returns.
-    if (signal.senderId === state.currentUserId) return;
+    // This device adds its own message itself when the insert returns; its other devices read it.
+    const sendingHere = (state.messagesByThread[signal.threadId] ?? []).some(m =>
+      m.id.startsWith('temp-')
+    );
+    if (signal.senderId === state.currentUserId && sendingHere) return;
     if ((state.messagesByThread[signal.threadId] ?? []).some(m => m.id === signal.id)) return;
 
     try {
@@ -87,7 +120,18 @@ export function createMessageSubscriptions(
   };
 
   /** After a join, read anything newer than what this device holds (a signal may have been missed). */
+  let catchingUp = false;
   const catchUp = async (isCurrent: () => boolean) => {
+    // Several topics join together; one pass covers them all.
+    if (catchingUp) return;
+    catchingUp = true;
+    try {
+      await runCatchUp(isCurrent);
+    } finally {
+      catchingUp = false;
+    }
+  };
+  const runCatchUp = async (isCurrent: () => boolean) => {
     const { currentShowIds, messagesByThread, threads } = get();
     if (currentShowIds.length === 0) return;
     let newest = '';
@@ -102,7 +146,7 @@ export function createMessageSubscriptions(
       const { data, error } = (await db('show_messages')
         .select(MESSAGE_COLUMNS)
         .in('show_id', currentShowIds)
-        .gt('created_at', newest)
+        .gte('created_at', newest)
         .order('created_at', { ascending: true })) as {
         data: DbMessage[] | null;
         error: Error | null;

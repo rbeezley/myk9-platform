@@ -32,6 +32,7 @@ const db = vi.hoisted(() => ({
   messages: [] as DbMessage[],
   single: vi.fn(),
   newer: vi.fn(),
+  threadReads: 0,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -40,13 +41,14 @@ vi.mock('@/services/database/supabaseClient', () => ({
         eq: (column: string) => {
           if (table === 'show_messages' && column === 'id') return { maybeSingle: db.single };
           if (table === 'show_messages' && column === 'thread_id') {
+            db.threadReads += 1;
             return { order: async () => ({ data: db.messages, error: null }) };
           }
           return { order: async () => ({ data: db.threads, error: null }) };
         },
         in: (column: string) => {
           if (table === 'people') return Promise.resolve({ data: [], error: null });
-          if (column === 'show_id') return { gt: () => ({ order: db.newer }) };
+          if (column === 'show_id') return { gte: () => ({ order: db.newer }) };
           return { order: async () => ({ data: db.messages, error: null }) };
         },
       }),
@@ -94,6 +96,7 @@ describe('message live signals', () => {
     db.threads = [thread];
     db.messages = [];
     db.single.mockReset();
+    db.threadReads = 0;
     db.newer.mockReset().mockResolvedValue({ data: [], error: null });
   });
 
@@ -153,17 +156,67 @@ describe('message live signals', () => {
     vi.useFakeTimers();
     try {
       await useMessageStore.getState().subscribe(['show-1']);
-      const fetchMessages = vi.spyOn(useMessageStore.getState(), 'fetchMessages');
-      fetchMessages.mockResolvedValue(undefined);
-      useMessageStore.setState({ fetchMessages });
-
       for (let i = 0; i < 5; i += 1) live.subs[0]!.listener(signal(`m${i}`, 'UPDATE'));
       await vi.advanceTimersByTimeAsync(400);
 
-      expect(fetchMessages).toHaveBeenCalledExactlyOnceWith('thread-1');
+      expect(db.threadReads).toBe(1);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps an in-flight optimistic send when a read-receipt re-read lands', async () => {
+    vi.useFakeTimers();
+    try {
+      db.messages = [message('m1')];
+      await useMessageStore.getState().subscribe(['show-1']);
+      const temp = message('temp-1', { sender_id: 'me', created_at: '2026-12-14T10:05:00.000Z' });
+      useMessageStore.setState(state => ({
+        messagesByThread: {
+          ...state.messagesByThread,
+          'thread-1': [...(state.messagesByThread['thread-1'] ?? []), temp],
+        },
+      }));
+
+      live.subs[0]!.listener(signal('m1', 'UPDATE'));
+      await vi.advanceTimersByTimeAsync(400);
+
+      const ids = useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id);
+      expect(ids).toEqual(['m1', 'temp-1']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads its own message from another device but not while sending here', async () => {
+    await useMessageStore.getState().subscribe(['show-1']);
+    db.single.mockResolvedValue({ data: message('own-1', { sender_id: 'me' }), error: null });
+
+    live.subs[0]!.listener(signal('own-1', 'INSERT', { sender_id: 'me' }));
+    await vi.waitFor(() => expect(db.single).toHaveBeenCalledTimes(1));
+
+    useMessageStore.setState(state => ({
+      messagesByThread: {
+        ...state.messagesByThread,
+        'thread-1': [message('temp-2', { sender_id: 'me' })],
+      },
+    }));
+    live.subs[0]!.listener(signal('own-2', 'INSERT', { sender_id: 'me' }));
+    await Promise.resolve();
+    expect(db.single).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a live message that landed while a threads read was in flight', async () => {
+    await useMessageStore.getState().subscribe(['show-1']);
+    useMessageStore.setState(state => ({
+      messagesByThread: { ...state.messagesByThread, 'thread-1': [message('live-1')] },
+    }));
+    db.messages = [message('m1', { created_at: '2026-12-14T09:00:00.000Z' })];
+
+    await useMessageStore.getState().fetchThreads('show-1');
+
+    const ids = useMessageStore.getState().messagesByThread['thread-1']?.map(m => m.id);
+    expect(ids).toEqual(['m1', 'live-1']);
   });
 
   it('catches up on rows newer than it holds after a join', async () => {

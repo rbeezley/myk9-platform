@@ -27,6 +27,8 @@ describe('MYK9-3021 message broadcast migration', () => {
     expect(migration).toContain('public.is_club_admin(s.club_id)');
     expect(migration).toContain('public.is_platform_admin()');
     expect(migration).toContain('s.club_id IS NOT NULL');
+    // A platform admin reads every thread, so the admin arm sits outside the club guard.
+    expect(migration).toMatch(/\)\s*OR public\.is_platform_admin\(\)\s*\)\s*\)/);
   });
 
   it('only touches NEW, since it never fires on DELETE', () => {

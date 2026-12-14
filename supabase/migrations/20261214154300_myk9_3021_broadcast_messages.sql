@@ -33,10 +33,11 @@ CREATE POLICY "message signals: show staff"
       SELECT 1
       FROM public.shows s
       WHERE s.id::text = split_part(realtime.topic(), ':', 2)
-        AND s.club_id IS NOT NULL
         AND (
-          public.is_trial_secretary(s.club_id)
-          OR public.is_club_admin(s.club_id)
+          (
+            s.club_id IS NOT NULL
+            AND (public.is_trial_secretary(s.club_id) OR public.is_club_admin(s.club_id))
+          )
           OR public.is_platform_admin()
         )
     )

@@ -104,7 +104,14 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
         const others = state.threads.filter(t => t.show_id !== showId);
         const nextMessagesByThread = { ...state.messagesByThread };
         for (const [threadId, messages] of messagesByThread) {
-          nextMessagesByThread[threadId] = messages;
+          // Union by id: a live message that landed while this read was in flight is kept.
+          const merged = new Map(messages.map(m => [m.id, m]));
+          for (const live of state.messagesByThread[threadId] ?? []) {
+            if (!merged.has(live.id)) merged.set(live.id, live);
+          }
+          nextMessagesByThread[threadId] = [...merged.values()].sort((a, b) =>
+            a.created_at.localeCompare(b.created_at)
+          );
         }
         const otherUnread = others.reduce((count, thread) => count + (thread.unread_count ?? 0), 0);
         return {
@@ -113,6 +120,7 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
           unreadCount: otherUnread + unreadCount,
         };
       });
+      get().recalculateUnread();
       return true;
     } catch (err) {
       logger.error('Failed to fetch threads:', 'messages', { data: err });
@@ -306,7 +314,10 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
       // Replace optimistic with real message
       set(state => {
         const existing = state.messagesByThread[threadId] ?? [];
-        const replaced = existing.map(m => (m.id === tempId ? { ...optimistic, ...data } : m));
+        // A live signal may have added the real row first: then just drop the temp one.
+        const replaced = existing.some(m => m.id === data.id)
+          ? existing.filter(m => m.id !== tempId)
+          : existing.map(m => (m.id === tempId ? { ...optimistic, ...data } : m));
         return {
           messagesByThread: {
             ...state.messagesByThread,

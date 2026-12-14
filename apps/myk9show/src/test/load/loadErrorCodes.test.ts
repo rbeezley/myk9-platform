@@ -58,6 +58,7 @@ describe('error tally and merge', () => {
     ]);
     expect(formatApiErrorCounts(merged)).toBe('PGRST003 (HTTP 503) x7, 57014 (HTTP 500) x1');
     expect(formatApiErrorCounts([])).toBe('none');
+    expect(formatApiErrorCounts(undefined)).toContain('not reported');
   });
 });
 

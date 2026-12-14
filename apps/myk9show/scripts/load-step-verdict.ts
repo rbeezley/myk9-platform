@@ -20,6 +20,9 @@ function newestEvidenceFile(): string | undefined {
 
 function emit(passed: boolean, lines: readonly string[]): void {
   const heading = `Step ${sessions} sessions: ${passed ? 'PASS' : 'FAIL'}`;
+  // A failed step ends the series: the job goes red so a stopped series is never mistaken for a
+  // finished one. The workflow's closing step still runs (always()).
+  if (!passed) process.exitCode = 1;
   console.log([heading, ...lines.map(line => `- ${line}`)].join('\n'));
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `passed=${passed}\n`);

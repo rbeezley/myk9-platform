@@ -93,7 +93,9 @@ export function mergeApiErrorCounts(
 }
 
 export function formatApiErrorCounts(counts: readonly ApiErrorCount[] | undefined): string {
-  if (!counts || counts.length === 0) return 'none';
+  // Absent is not zero: a shard that sent no tally leaves the merged one absent (MYK9-3026).
+  if (!counts) return 'not reported (a shard sent no tally)';
+  if (counts.length === 0) return 'none';
   return counts
     .map(
       entry =>

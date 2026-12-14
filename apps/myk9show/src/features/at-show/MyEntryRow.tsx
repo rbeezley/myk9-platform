@@ -64,72 +64,73 @@ export function MyEntryRow({
 
   return (
     <li
-      className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm"
+      className="flex min-h-12 flex-col gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm"
       data-testid={`at-show-my-entry-${detail.entryId}`}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-lg font-bold">{detail.dogName}</span>
-          {detail.armband && (
-            <ArmbandBadge
-              armband={detail.armband}
-              srLabel
-              className="h-6 min-w-6 shrink-0 rounded-md text-xs"
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-lg font-bold">{detail.dogName}</span>
+            {detail.armband && (
+              <ArmbandBadge
+                armband={detail.armband}
+                srLabel
+                className="h-6 min-w-6 shrink-0 rounded-md text-xs"
+              />
+            )}
+          </div>
+          {detail.isCancelled && !detail.isScored ? (
+            // MYK9-1847: the class badge the class list uses, in place of a check-in state that can
+            // no longer change.
+            <StatusBadge family="class" status="cancelled" className="shrink-0 text-xs" />
+          ) : (
+            <StatusBadge
+              family="entry"
+              status={detail.checkInStatus}
+              label={getExhibitorStatusLabel(detail)}
+              className="shrink-0 text-xs"
             />
           )}
         </div>
-        <div className="mt-0.5 truncate text-base text-muted-foreground">
-          {detail.trialLabel ? `${detail.trialLabel} · ` : ''}
+        {/* MYK9-3036: the class and the place in line lead the card, so the class name is its
+            own line and wraps instead of being cut off behind the trial and date. */}
+        <div
+          className="mt-1 break-words text-xl font-extrabold leading-tight"
+          data-testid="at-show-class-name"
+        >
           {detail.className ?? 'Running order not posted yet'}
         </div>
+        {detail.trialLabel && (
+          <div className="mt-0.5 text-sm text-muted-foreground">{detail.trialLabel}</div>
+        )}
         {detail.expectedStartLabel && (
           <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
             <Clock3 className="h-3.5 w-3.5" aria-hidden />
             {detail.isRevisedStart ? 'Expected' : 'Scheduled'} {detail.expectedStartLabel}
           </div>
         )}
-        {detail.isCancelled && !detail.isScored ? (
-          // MYK9-1847: the class badge the class list uses, in place of a check-in state that can
-          // no longer change.
-          <StatusBadge family="class" status="cancelled" className="mt-1 text-xs" />
-        ) : (
-          <StatusBadge
-            family="entry"
-            status={detail.checkInStatus}
-            label={getExhibitorStatusLabel(detail)}
-            className="mt-1 text-xs"
-          />
-        )}
         {queueLine && (
-          <div
-            className={
-              queueLine.kind === 'waiting'
-                ? 'mt-1 text-3xl font-extrabold leading-tight tabular-nums'
-                : 'mt-1 text-base font-semibold'
-            }
-            data-testid="at-show-my-entry-place"
-          >
-            {queueLine.kind === 'pending'
-              ? 'Position pending: running order not posted yet'
-              : queueLine.kind === 'waiting'
-                ? formatDogsAhead(queueLine.place)
-                : formatRunQueueState(queueLine)}
-            {queueLine.kind === 'waiting' && placeUpdatedAt !== null && (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                {formatPlaceUpdatedAt(placeUpdatedAt, detail.trialTimezone)}
-              </span>
+          <div className="mt-3" data-testid="at-show-my-entry-place">
+            {queueLine.kind === 'waiting' ? (
+              <div className="flex items-baseline justify-between gap-2 rounded-lg bg-muted px-3.5 py-2.5">
+                <span className="whitespace-nowrap text-2xl font-extrabold leading-tight tabular-nums">
+                  {formatDogsAhead(queueLine.place)}
+                </span>
+                {placeUpdatedAt !== null && (
+                  <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                    {formatPlaceUpdatedAt(placeUpdatedAt, detail.trialTimezone)}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="text-base font-semibold">
+                {queueLine.kind === 'pending'
+                  ? 'Position pending: running order not posted yet'
+                  : formatRunQueueState(queueLine)}
+              </div>
             )}
             {paperNote && (
-              <div className="text-sm font-normal text-muted-foreground">{paperNote}</div>
-            )}
-            {queueLine.kind === 'waiting' && (
-              // MYK9-3025: a link only. Whether and when an alert is sent depends on the
-              // account's switch, threshold and delivery channels, which this row does not read.
-              <div className="text-sm font-normal">
-                <Link className="underline" to="/account?section=notifications">
-                  Alert settings
-                </Link>
-              </div>
+              <div className="mt-1 text-sm font-normal text-muted-foreground">{paperNote}</div>
             )}
           </div>
         )}
@@ -204,7 +205,7 @@ export function MyEntryRow({
         <Button
           type="button"
           size="sm"
-          className="min-h-12 shrink-0 gap-1.5"
+          className="min-h-12 w-full gap-1.5"
           disabled={checkInPending}
           aria-label={`Check in ${detail.dogName}${detail.className ? `, ${detail.className}` : ''}`}
           onClick={() => onCheckIn(detail)}
@@ -214,7 +215,7 @@ export function MyEntryRow({
         </Button>
       )}
       {action.kind === 'wait-running-order' && (
-        <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+        <span className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
           <Clock3 className="h-4 w-4" aria-hidden />
           Not posted yet
         </span>
@@ -222,15 +223,25 @@ export function MyEntryRow({
       {(action.kind === 'view-class' || action.kind === 'scored') && detail.classId && (
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="min-h-12 shrink-0 gap-1"
+          className="min-h-12 w-full gap-1"
           aria-label={`View class${detail.className ? ` ${detail.className}` : ''} for ${detail.dogName}`}
           onClick={() => detail.classId && onOpenClass(detail.classId)}
         >
           View class
           <ChevronRight className="h-4 w-4" aria-hidden />
         </Button>
+      )}
+      {queueLine?.kind === 'waiting' && (
+        // MYK9-3025: a link only. Whether and when an alert is sent depends on the
+        // account's switch, threshold and delivery channels, which this row does not read.
+        <Link
+          className="-mt-1 self-center text-sm text-muted-foreground underline"
+          to="/account?section=notifications"
+        >
+          Alert settings
+        </Link>
       )}
     </li>
   );

@@ -440,7 +440,8 @@ describe('AtShowMyEntriesToday — row shows trial context (MYK9-800 finding #2)
       />
     );
 
-    expect(await screen.findByText('Trial 2 · Sun, Sep 27 · Novice Container')).toBeInTheDocument();
+    expect(await screen.findByText('Trial 2 · Sun, Sep 27')).toBeInTheDocument();
+    expect(screen.getByText('Novice Container')).toBeInTheDocument();
   });
 
   it('falls back to just the class name when the trial label is not known yet', async () => {

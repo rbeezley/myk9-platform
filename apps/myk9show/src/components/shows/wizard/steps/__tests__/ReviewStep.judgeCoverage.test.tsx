@@ -86,10 +86,9 @@ describe('ReviewStep — judge coverage tile', () => {
   it('counts classes covered, not judges used', () => {
     render(<ReviewStep trialView={trialView} />);
 
-    const tile = screen.getByText(/classes with a judge/i).closest('div') as HTMLElement;
+    const tile = screen.getByText(/classes with a judge/i).closest('.rounded-xl') as HTMLElement;
     // One of two classes has a judge.
-    expect(within(tile).getByText('1')).toBeInTheDocument();
-    expect(within(tile).getByText('/2')).toBeInTheDocument();
+    expect(within(tile).getByText('1/2')).toBeInTheDocument();
   });
 
   it('does not present the old judges-used-over-judges-added ratio as the headline', () => {

@@ -157,12 +157,13 @@ describe('ClassSelectionStep retained cloned classes', () => {
     render(<ReviewStep trialView={currentTrialView()} />);
 
     const classesTile = screen
-      .getByText(/^Classes$/, { selector: 'p' })
-      .closest('div') as HTMLElement;
+      .getByText(/^Classes$/, { selector: 'span' })
+      .closest('.rounded-xl') as HTMLElement;
     expect(within(classesTile).getByText('1')).toBeInTheDocument();
-    const judgesTile = screen.getByText(/classes with a judge/i).closest('div') as HTMLElement;
-    expect(within(judgesTile).getByText('1')).toBeInTheDocument();
-    expect(within(judgesTile).getByText('/1')).toBeInTheDocument();
+    const judgesTile = screen
+      .getByText(/classes with a judge/i)
+      .closest('.rounded-xl') as HTMLElement;
+    expect(within(judgesTile).getByText('1/1')).toBeInTheDocument();
   });
 
   it('hydrates an asynchronously loaded saved template without clearing retained classes', async () => {

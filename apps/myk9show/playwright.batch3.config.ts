@@ -21,6 +21,7 @@ export default defineConfig({
     '**/nationalsLeaderboardWalk.spec.ts',
     '**/showDayLiveSync.spec.ts',
     '**/twoBrowserHandoff.spec.ts',
+    '**/multiAreaScoresheetWalk.spec.ts',
   ],
   projects: [{ name: 'isolated-batch3-proof' }],
   timeout: 6 * 60_000,

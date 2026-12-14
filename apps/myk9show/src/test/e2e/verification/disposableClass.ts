@@ -28,7 +28,9 @@ const DOGS = [
 export async function disposableClass(
   client: ReturnType<typeof isolatedClient>,
   count: 1 | 2 | 4,
-  element = 'Container'
+  element = 'Container',
+  /** `classes.num_areas` for the copy; omit to keep the seed class's (one area). */
+  areas?: number
 ) {
   const seed = await fixture(client);
   const [classRead, entriesRead, judgeRead, armbandRead] = await Promise.all([
@@ -91,6 +93,7 @@ export async function disposableClass(
     actual_start_time: null,
     actual_end_time: null,
     scored_count: 0,
+    ...(areas === undefined ? {} : { num_areas: areas }),
     version: 1,
   });
   if (classError) throw classError;

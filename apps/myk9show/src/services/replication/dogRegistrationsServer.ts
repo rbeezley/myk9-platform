@@ -4,6 +4,7 @@
  */
 import { abortReason } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
+import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import {
   DOG_REGISTRATION_SELECT,
@@ -38,6 +39,7 @@ export async function fetchChangedRegistrations(since: number): Promise<DogRegis
   const rows: DogRegistrationRow[] = [];
   let cursorUpdatedAt: string | null = null;
   let cursorId: string | null = null;
+  let previousPageLength = 0;
   for (;;) {
     let query = supabase.from('dog_registrations').select(DOG_REGISTRATION_SELECT);
     query =
@@ -58,8 +60,12 @@ export async function fetchChangedRegistrations(since: number): Promise<DogRegis
     // cursor already sits on means the server ignored the cursor: stop.
     const last = page[page.length - 1];
     if (!last?.updated_at || !last.id) return rows;
+    if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
     if (String(last.updated_at) === cursorUpdatedAt && String(last.id) === cursorId) return rows;
     rows.push(...page);
+    // A page shorter than a server limit already observed is the last (MYK9-3019).
+    if (isProvablyLastPage(page.length)) return rows;
+    previousPageLength = page.length;
     cursorUpdatedAt = String(last.updated_at);
     cursorId = String(last.id);
   }

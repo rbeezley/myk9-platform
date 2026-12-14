@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { fetchKeysetPages } from '../keysetPager';
+import { notePageHadMoreBehindIt } from '../pagerServerLimit';
 import { createFakePostgrestTable } from '@/test/utils/fakePostgrestTable';
 
 const T0 = Date.parse('2026-01-01T00:00:00.000Z');
@@ -23,9 +24,9 @@ describe('fetchKeysetPages', () => {
 
     const result = await readAll(table);
 
-    // Two full pages, a partial one, then the empty page that ends the read.
+    // Two full pages, then a partial one shorter than the limit they showed (MYK9-3019).
     expect(result.map(row => row.id)).toEqual(rows.map(row => row.id));
-    expect(table.requests).toHaveLength(4);
+    expect(table.requests).toHaveLength(3);
   });
 
   it('skips no row when more than one page shares one updated_at', async () => {
@@ -69,8 +70,39 @@ describe('fetchKeysetPages', () => {
     const result = await readAll(table);
 
     expect(new Set(result.map(row => row.id)).size).toBe(1700);
-    expect(table.requests).toHaveLength(5);
-    expect(table.requests[4]).toMatch(/-> 0$/);
+    // 500 + 500 + 500 + 200: the 200 is shorter than the 500 limit the earlier pages showed.
+    expect(table.requests).toHaveLength(4);
+    expect(table.requests[3]).toMatch(/-> 200$/);
+  });
+
+  // MYK9-3019: a short page ends the read only when the server has shown a limit above it.
+  it('reads a download smaller than one page in one request once the server limit is known', async () => {
+    notePageHadMoreBehindIt(1000);
+    const table = createFakePostgrestTable(makeRows(5, i => new Date(T0 + i).toISOString()));
+
+    expect(await readAll(table)).toHaveLength(5);
+    expect(table.requests).toHaveLength(1);
+  });
+
+  it('still asks again after a short page when no limit has been shown, and learns it from a full one', async () => {
+    const table = createFakePostgrestTable(makeRows(2300, i => new Date(T0 + i).toISOString()));
+    await readAll(table);
+    // 1000 + 1000 + 300: the 300 is below the 1,000 the first pages showed, so no empty request.
+    expect(table.requests).toHaveLength(3);
+
+    const small = createFakePostgrestTable(makeRows(40, i => new Date(T0 + i).toISOString()));
+    await readAll(small);
+    expect(small.requests).toHaveLength(1);
+  });
+
+  it('never ends early on a page that is not below the limit the server showed', async () => {
+    // A server that caps responses at 500 while the pager asks for 1,000.
+    const table = createFakePostgrestTable(
+      makeRows(1700, i => new Date(T0 + i).toISOString()),
+      500
+    );
+    const result = await readAll(table);
+    expect(result).toHaveLength(1700);
   });
 
   it('stops instead of looping when the server ignores the cursor', async () => {

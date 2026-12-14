@@ -1,5 +1,6 @@
 import { abortReason } from '@myk9/replication';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
+import { pageEndsRead } from './pagerServerLimit';
 
 /**
  * MYK9-2252: one keyset pager for replicated tables whose adapter used to fetch
@@ -58,8 +59,9 @@ export interface FetchKeysetPagesOptions<Q extends KeysetQuery<Q>> {
 
 /**
  * Reads every row newer than `since` (callers cast to their row type), oldest
- * first. Only an EMPTY page ends the read (MYK9-2252): the hosted `max_rows` may be
- * lower than `pageSize`, so a short page does not mean the server ran out. A page
+ * first. An EMPTY page ends the read (MYK9-2252), and so does a page shorter than a
+ * server limit already observed (MYK9-3019, `pagerServerLimit`): the hosted
+ * `max_rows` may be lower than `pageSize`, so otherwise a short page proves nothing. A page
  * whose last row has no cursor values throws: returning it would be a silent short read.
  */
 export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
@@ -74,6 +76,7 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
   const rows: KeysetRow[] = [];
   let cursorUpdatedAt: string | null = null;
   let cursorId: string | null = null;
+  let previousPageLength = 0;
 
   for (;;) {
     if (signal?.aborted) throw abortReason(signal);
@@ -104,8 +107,9 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
     if (response.error) throw new Error(`${errorPrefix}: ${response.error.message}`);
 
     const pageRows = (response.data ?? []) as KeysetRow[];
-    // Only an empty page ends the read: a page shorter than `pageSize` can be the
-    // server's `max_rows` being lower than `pageSize`, with more rows still behind it.
+    // An empty page ends the read. A short page ends it only when it is shorter
+    // than a limit this server has shown (MYK9-3019): otherwise it can be the
+    // server's `max_rows` being lower than `pageSize`, with more rows behind it.
     if (pageRows.length === 0) return rows;
 
     const lastRow = pageRows[pageRows.length - 1];
@@ -121,6 +125,8 @@ export async function fetchKeysetPages<Q extends KeysetQuery<Q>>({
       return rows;
     }
     rows.push(...pageRows);
+    if (pageEndsRead(previousPageLength, pageRows.length)) return rows;
+    previousPageLength = pageRows.length;
     cursorUpdatedAt = cursor === 'id' ? null : String(lastRow.updated_at);
     cursorId = String(lastRow.id);
   }

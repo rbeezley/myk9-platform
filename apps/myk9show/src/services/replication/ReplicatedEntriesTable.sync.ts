@@ -2,6 +2,7 @@
  * Entries replica sync: per-show, per-account download, coalescing and the receipt
  * reference refresh (MYK9-2423 split from ReplicatedEntriesTable.ts).
  */
+import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
 import {
   syncReplicatedTable,
   parseUpdatedAtMs,
@@ -208,6 +209,7 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
         const rows: EntryRow[] = [];
         let cursorUpdatedAt: string | null = null;
         let cursorId: string | null = null;
+        let previousPageLength = 0;
 
         for (;;) {
           let query = supabase.from('view_authenticated_entry_results_replication').select('*');
@@ -263,6 +265,10 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
           // returns short pages with more rows behind them.
           const lastRow = pageRows[pageRows.length - 1];
           if (!lastRow?.updated_at || !lastRow.id) return completed(rows);
+          if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
+          // A page shorter than a server limit already observed is the last (MYK9-3019).
+          if (isProvablyLastPage(pageRows.length)) return completed(rows);
+          previousPageLength = pageRows.length;
           cursorUpdatedAt = String(lastRow.updated_at);
           cursorId = String(lastRow.id);
         }

@@ -7,6 +7,7 @@
  * Conflict Resolution: Server-authoritative
  */
 
+import { isProvablyLastPage, notePageHadMoreBehindIt } from './pagerServerLimit';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import {
   abortReason,
@@ -186,6 +187,7 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
           const rows: JudgeAssignmentJoinedRow[] = [];
           let cursorUpdatedAt: string | null = null;
           let cursorId: string | null = null;
+          let previousPageLength = 0;
           for (;;) {
             if (signal?.aborted) throw abortReason(signal);
             let query = supabase.from('judge_assignments').select(JUDGE_ASSIGNMENT_SELECT);
@@ -209,8 +211,12 @@ export class ReplicatedJudgeAssignmentsTable extends ReplicatedTable<ReplicatedJ
             // returns short pages with more rows behind them. A page ending on the row
             // the cursor already sits on means the server ignored the cursor: stop.
             if (!last?.updated_at || !last.id) break;
+            if (previousPageLength > 0) notePageHadMoreBehindIt(previousPageLength);
             if (String(last.updated_at) === cursorUpdatedAt && String(last.id) === cursorId) break;
             rows.push(...page);
+            // A page shorter than a server limit already observed is the last (MYK9-3019).
+            if (isProvablyLastPage(page.length)) break;
+            previousPageLength = page.length;
             cursorUpdatedAt = String(last.updated_at);
             cursorId = String(last.id);
           }

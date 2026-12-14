@@ -115,7 +115,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `VITE_HMR_PORT=${webServerHmrPort} pnpm run dev --host 127.0.0.1 --port ${webServerPort} --strictPort`,
+    command: `pnpm run dev --host 127.0.0.1 --port ${webServerPort} --strictPort`,
+    // Set through `env`, not an inline `VAR=value` prefix: cmd.exe on the Windows
+    // verification lane cannot parse the POSIX form.
+    env: { VITE_HMR_PORT: String(webServerHmrPort) },
     port: webServerPort,
     // Never reuse outside CI. The derived port makes a clash unlikely; this makes
     // one harmless. Reusing a server we did not start is the trap being fixed —

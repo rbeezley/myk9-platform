@@ -602,8 +602,46 @@ async function runScoringEntry(
   const saveButton = page.getByTestId('submit-btn');
   await saveButton.waitFor({ state: 'visible', timeout: 60_000 });
   await submitQualifiedScore(page);
-  await page.waitForURL(new RegExp(`/class/${fixture.classId}`));
+  // The scoresheet's own URL is /class/<id>/score/<entry>, so a bare /class/<id> match is already
+  // true before the save; wait until the page has left the score route for the class page.
+  await page.waitForURL(url => url.pathname.endsWith(`/class/${fixture.classId}`));
   return fixture.entryId;
+}
+
+/**
+ * Runs inside the page (Playwright serialises it), so it must stay self-contained:
+ * no imports and no closure over module scope.
+ */
+export async function clickThroughQualifiedSave(element: Element): Promise<boolean> {
+  if (!(element instanceof HTMLElement)) return false;
+  const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  let saveClicked = false;
+  const maxTimeClicked = new Set<HTMLButtonElement>();
+  element.click();
+
+  for (let frame = 0; frame < 30; frame += 1) {
+    await nextFrame();
+    // A Qualified needs a time to save (MYK9-3026). The scoresheet offers one
+    // "Use max time" button per area; a handler timing the dog at the class
+    // limit is the cheapest valid time, and the limit itself is not over it.
+    for (const button of document.querySelectorAll<HTMLButtonElement>('button')) {
+      if (button.textContent?.trim() !== 'Use max time') continue;
+      if (maxTimeClicked.has(button) || button.disabled) continue;
+      maxTimeClicked.add(button);
+      button.click();
+    }
+    const confirm = document.querySelector<HTMLButtonElement>('[data-testid="confirm-submit-btn"]');
+    if (confirm && !confirm.disabled) {
+      confirm.click();
+      return true;
+    }
+    const save = document.querySelector<HTMLButtonElement>('[data-testid="submit-btn"]');
+    if (!saveClicked && save && !save.disabled) {
+      save.click();
+      saveClicked = true;
+    }
+  }
+  return false;
 }
 
 async function submitQualifiedScore(page: Page): Promise<void> {
@@ -619,29 +657,7 @@ async function submitQualifiedScore(page: Page): Promise<void> {
     const qualifiedButtonHandle = await qualifiedButton.elementHandle();
     if (!qualifiedButtonHandle) continue;
 
-    const submitted = await qualifiedButtonHandle.evaluate(async element => {
-      if (!(element instanceof HTMLElement)) return false;
-      const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      let saveClicked = false;
-      element.click();
-
-      for (let frame = 0; frame < 30; frame += 1) {
-        await nextFrame();
-        const confirm = document.querySelector<HTMLButtonElement>(
-          '[data-testid="confirm-submit-btn"]'
-        );
-        if (confirm && !confirm.disabled) {
-          confirm.click();
-          return true;
-        }
-        const save = document.querySelector<HTMLButtonElement>('[data-testid="submit-btn"]');
-        if (!saveClicked && save && !save.disabled) {
-          save.click();
-          saveClicked = true;
-        }
-      }
-      return false;
-    });
+    const submitted = await qualifiedButtonHandle.evaluate(clickThroughQualifiedSave);
     if (submitted) return;
     await delay(100);
   }

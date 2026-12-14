@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Show } from '@/types/show-types';
 import { useWizardStore } from '@/store/wizardStore';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 
 const mockGetClassesByTrialId = vi.hoisted(() => vi.fn());
 const queryState = vi.hoisted(() => ({
@@ -216,6 +217,33 @@ describe('CloneStatusBanner', () => {
     document.body.appendChild(target);
     await user.click(screen.getByRole('button', { name: 'Check judges' }));
     expect(target).toHaveFocus();
+    target.remove();
+  });
+
+  it('the judges control opens Officials, then focuses the judges field once it mounts (MYK9-3047)', async () => {
+    mockGetClassesByTrialId.mockResolvedValueOnce({ data: [], error: null });
+    queryState.current = {
+      data: [
+        {
+          ...sourceShow,
+          assignedJudges: [{ judgeId: 'j1', judgeName: 'Ann Judge', assignedClasses: [] }],
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    };
+    const { user } = await pickSourceShow();
+    await waitFor(() => expect(cloneStatus()).toBe('ready'));
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.BASICS);
+
+    await user.click(screen.getByRole('button', { name: 'Check judges' }));
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.OFFICIALS);
+
+    // The Officials step renders the picker after the step change.
+    const target = document.createElement('button');
+    target.id = 'judges-picker-trigger';
+    document.body.appendChild(target);
+    await waitFor(() => expect(target).toHaveFocus());
     target.remove();
   });
 

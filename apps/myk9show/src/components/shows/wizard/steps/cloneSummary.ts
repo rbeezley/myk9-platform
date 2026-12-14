@@ -5,11 +5,14 @@
  */
 import type { CloneHydrationSnapshot, WizardState } from '@/store/wizardStore';
 import { countLabel } from '@/utils/pluralize';
+import { WIZARD_STEP, type WizardStepIndex } from '@/store/wizardSteps';
 
 export interface CloneSummaryItem {
   text: string;
-  /** DOM id of the existing field this item is about, on the same wizard step. */
+  /** DOM id of the existing field this item is about. */
   targetId?: string;
+  /** The wizard step that holds `targetId` (MYK9-3047: judges are on Officials, not Basics). */
+  targetStep?: WizardStepIndex;
   /** Short button label for `targetId`, e.g. "Check judges". */
   fieldLabel?: string;
 }
@@ -115,6 +118,7 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
     items.push({
       text: `Judges: ${judgeCount} carried forward. Confirm they are judging this year.`,
       targetId: JUDGES_TARGET_ID,
+      targetStep: WIZARD_STEP.OFFICIALS,
       fieldLabel: 'Check judges',
     });
   }
@@ -124,6 +128,7 @@ function confirmItems(source: CloneSummarySource, live: CloneSummaryLiveDraft): 
     items.push({
       text: `Show name copied as '${name}'. Check the year or date in it.`,
       targetId: SHOW_NAME_TARGET_ID,
+      targetStep: WIZARD_STEP.BASICS,
       fieldLabel: 'Check show name',
     });
   }

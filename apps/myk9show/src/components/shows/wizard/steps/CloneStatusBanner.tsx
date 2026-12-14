@@ -14,12 +14,27 @@ import { useWizardStore } from '@/store/wizardStore';
 import { useCloneFromShow } from './useCloneFromShow';
 import { summarizeClone, type CloneSummary, type CloneSummaryItem } from './cloneSummary';
 
-/** Bring an existing field on this step into view and focus it (no new navigation). */
-function goToField(targetId: string) {
+/** Frames to wait for a field on another step to mount after the step changes. */
+const FIELD_MOUNT_FRAMES = 30;
+
+function focusField(targetId: string, framesLeft: number) {
   const el = document.getElementById(targetId);
-  if (!el) return;
+  if (!el) {
+    if (framesLeft > 0) requestAnimationFrame(() => focusField(targetId, framesLeft - 1));
+    return;
+  }
   el.scrollIntoView?.({ block: 'center' });
   el.focus({ preventScroll: true });
+}
+
+/**
+ * Bring an existing field into view and focus it. A field on another step (the judges are on
+ * Officials while the banner is on Basics, MYK9-3047) opens that step first.
+ */
+function goToField(targetId: string, targetStep: number | undefined) {
+  const { currentStep, setCurrentStep } = useWizardStore.getState();
+  if (targetStep !== undefined && targetStep !== currentStep) setCurrentStep(targetStep);
+  focusField(targetId, FIELD_MOUNT_FRAMES);
 }
 
 const SummaryGroup: React.FC<{
@@ -32,7 +47,7 @@ const SummaryGroup: React.FC<{
     <div data-testid={testId} className="space-y-1">
       <h3 className="text-sm font-medium text-foreground">{title}</h3>
       <ul className="space-y-1 text-sm text-muted-foreground">
-        {items.map(({ text, targetId, fieldLabel }) => (
+        {items.map(({ text, targetId, targetStep, fieldLabel }) => (
           <li key={text} className="flex flex-col items-start gap-1">
             {text}
             {targetId && (
@@ -40,7 +55,7 @@ const SummaryGroup: React.FC<{
                 type="button"
                 variant="outline"
                 size="touch"
-                onClick={() => goToField(targetId)}
+                onClick={() => goToField(targetId, targetStep)}
               >
                 {fieldLabel}
               </Button>

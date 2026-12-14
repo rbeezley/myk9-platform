@@ -151,31 +151,25 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     );
   });
 
-  test('cloning over a typed name and fee asks first and keeps them on cancel (MYK9-2958)', async ({
+  // A clone hides the picker until Start fresh, and the fee is on Entries while the picker is on
+  // Basics (MYK9-3047), so this walk types the name only. The fee half (the dialog names the exact
+  // fee, and Keep starts no clone) is CloneFromShowCombobox.test.tsx, "a form with entries of her
+  // own (MYK9-2958)".
+  test('cloning over a typed name asks first and keeps it on cancel (MYK9-2958)', async ({
     page,
   }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
 
-    // The fee is on Entries and the clone picker on Basics (MYK9-3047), so reach Entries through a
-    // first clone, type the fee there, then type the name back on Basics.
-    const { sourceName } = await cloneAndOpenEntries(page);
-    const preEntryFee = page.getByLabel(/Pre-Entry Fee/i);
-    await preEntryFee.fill('47');
-    await preEntryFee.blur();
-    await openWizardStep(page, 'Basics');
     const showName = page.getByLabel(/Show Name/i);
+    await expect(showName).toBeVisible({ timeout: 15000 });
     await showName.fill('Autumn Test Trial');
 
-    await selectFirstShowToClone(page);
+    const sourceName = await selectFirstShowToClone(page);
 
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText('Autumn Test Trial');
-    await expect(confirm).toContainText('$47.00');
     await confirm.getByRole('button', { name: "Keep what I've entered" }).click();
     await expect(showName).toHaveValue('Autumn Test Trial');
-    await openWizardStep(page, 'Entries');
-    await expect(page.getByLabel(/Pre-Entry Fee/i)).toHaveValue(/47/);
-    await openWizardStep(page, 'Basics');
 
     await selectFirstShowToClone(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace with clone' }).click();

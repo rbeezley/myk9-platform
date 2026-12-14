@@ -54,8 +54,6 @@ export const JudgeDayLimitsCard: React.FC = () => {
                         ariaLabel={`Entry limit for ${judgeDetails[judgeId]?.name || 'judge'} on ${dayLabel(date)}`}
                         value={judgeDayLimits?.[judgeDayKey(judgeId, date)]}
                         placeholder={`${DEFAULT_JUDGE_DAY_CAPACITY} (default)`}
-                        blankMeans={`to use the default of ${DEFAULT_JUDGE_DAY_CAPACITY}`}
-                        blankLabel="the default"
                         onCommit={limit =>
                           useWizardStore.setState(state =>
                             judgeDayLimitPatch(state.judgeDayLimits, judgeId, date, limit)

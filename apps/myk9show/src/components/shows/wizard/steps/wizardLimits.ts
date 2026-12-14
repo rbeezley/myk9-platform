@@ -11,7 +11,7 @@
 import { getWizardClassIdentityKey, type WizardClassItem } from './ClassSelectionStep.helpers';
 
 /** The most an entry limit may be; the database column is an integer. */
-export const MAX_ENTRY_LIMIT = 100000;
+export const MAX_ENTRY_LIMIT = 99999;
 
 /**
  * What a judge with no daily limit gets: `get_judge_day_capacity_live` falls back to the show's
@@ -22,10 +22,9 @@ export const DEFAULT_JUDGE_DAY_CAPACITY = 125;
 export type LimitInput =
   { kind: 'blank' } | { kind: 'set'; value: number } | { kind: 'error'; message: string };
 
-/** Reads what the secretary typed in a limit box. */
-/** `blankMeans` finishes "or leave empty ..." in the refusal (a judge's blank is the default). */
-export function parseLimitInput(text: string, blankMeans = 'for no limit'): LimitInput {
-  const WHOLE_NUMBER = `Enter a whole number of 1 or more, or leave empty ${blankMeans}.`;
+/** Reads what the secretary typed in the Fill box (the limit boxes only accept valid numbers). */
+export function parseLimitInput(text: string): LimitInput {
+  const WHOLE_NUMBER = 'Enter a whole number of 1 or more, or leave empty for no limit.';
   const raw = text.trim();
   if (raw === '') return { kind: 'blank' };
   if (!/^\d+$/.test(raw)) return { kind: 'error', message: WHOLE_NUMBER };

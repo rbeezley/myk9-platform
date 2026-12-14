@@ -1,6 +1,6 @@
 /**
  * MYK9-3043: the Limits step writes a class limit to one trial only, a judge-day limit by judge
- * and day, refuses 0 beside the field, fills and copies with a preview and Undo, and Clear all
+ * and day, fills and copies with a preview and Undo, and Clear all
  * limits is undoable. Nothing on the step blocks Next.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,8 +10,6 @@ import { useWizardStore } from '@/store/wizardStore';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import LimitsStep from '../LimitsStep';
 import { judgeDayKey } from '../wizardLimits';
-import { getValidationIssuesForStep } from '@/pages/secretary/ShowCreationWizard/showCreationWizardValidation';
-import { WIZARD_STEP } from '@/store/wizardSteps';
 
 const cls = (element: string, level: string, section: string, judgeId = 'j1') => ({
   templateId: 'tpl',
@@ -72,44 +70,19 @@ describe('LimitsStep', () => {
     expect(screen.getByText('0 judge limits and 1 class limit set.')).toBeInTheDocument();
   });
 
-  it('refuses 0 beside the field and keeps the limit it had', () => {
+  it('never accepts 0, a leading zero or more than 99999 into a box', () => {
     render(<LimitsStep trialView={trialView} />);
     const box = screen.getByLabelText('Entry limit for Detective, Fri Trial 1');
     fireEvent.change(box, { target: { value: '25' } });
+    for (const bad of ['0', '025', '100000', '2x']) {
+      fireEvent.change(box, { target: { value: bad } });
+      expect(box).toHaveValue('25');
+    }
     fireEvent.blur(box);
-    fireEvent.change(box, { target: { value: '0' } });
-    fireEvent.blur(box);
-    expect(screen.getByText(/Enter a whole number of 1 or more.*Kept 25\./)).toBeInTheDocument();
     expect(limitsOf(0)![2]).toBe(25);
-  });
-
-  it('blocks Next while a refused limit is showing, and clears once it is fixed', () => {
-    render(<LimitsStep trialView={trialView} />);
-    const box = screen.getByLabelText('Entry limit for Detective, Fri Trial 1');
-    const issues = () => getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView);
-    fireEvent.change(box, { target: { value: '0' } });
+    fireEvent.change(box, { target: { value: '99999' } });
     fireEvent.blur(box);
-    expect(issues()).toHaveLength(1);
-    expect(issues()[0]?.message).toMatch(/Enter a whole number of 1 or more/);
-    fireEvent.change(box, { target: { value: '30' } });
-    fireEvent.blur(box);
-    expect(issues()).toHaveLength(0);
-  });
-
-  it('keeps a refusal after its box unmounts, and ends it on Clear all', () => {
-    const { unmount } = render(<LimitsStep trialView={trialView} />);
-    const box = screen.getByLabelText('Entry limit for Detective, Fri Trial 1');
-    fireEvent.change(box, { target: { value: '0' } });
-    fireEvent.blur(box);
-    // The accordion unmounting the box (opening another trial) must not clear the refusal.
-    expect(getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView)).toHaveLength(
-      1
-    );
-    unmount();
-    // Leaving the step ends it.
-    expect(getValidationIssuesForStep(WIZARD_STEP.LIMITS, {} as never, [], trialView)).toHaveLength(
-      0
-    );
+    expect(limitsOf(0)![2]).toBe(99999);
   });
 
   it('saves a judge-day limit by judge and day', () => {
@@ -186,15 +159,10 @@ describe('LimitsStep', () => {
     ).toBeInTheDocument();
   });
 
-  it('says a blank judge day uses the default, never "no limit", when a judge box is refused', () => {
+  it('shows the default of 125 as the placeholder on a judge day with no limit', () => {
     render(<LimitsStep trialView={trialView} />);
     const box = screen.getByLabelText('Entry limit for Heather Ferrier on Thu Feb 19');
     expect(box).toHaveAttribute('placeholder', '125 (default)');
-    fireEvent.change(box, { target: { value: '0' } });
-    fireEvent.blur(box);
-    expect(
-      screen.getByText(/leave empty to use the default of 125\. Kept the default\./)
-    ).toBeInTheDocument();
   });
 
   it('Clear all drops an earlier Fill undo, leaving only the Clear all Undo', () => {

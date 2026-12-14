@@ -12,7 +12,6 @@ import {
   type PersistedClassIdentity,
 } from './classConfigurationValidation';
 import { juniorHandlerFeeError, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
-import { limitRefusalIssues } from '@/components/shows/wizard/steps/limitRefusals';
 import { classFeeIssues } from '@/components/shows/wizard/steps/classFeeIssues';
 import { SHOW_FIELD, trialClassesFieldId, trialFieldId } from './wizardFieldIds';
 
@@ -355,9 +354,6 @@ export function getValidationIssuesForStep(
         // MYK9-3044: the fee grid is on this step in full scope only (not add-classes).
         ...(scope === 'full' ? classFeeIssues(trials, wizardJuniorHandlerFee(show)) : []),
       ];
-    case WIZARD_STEP.LIMITS:
-      // A refused limit (0, too large) stays on screen and blocks Next until it is fixed.
-      return limitRefusalIssues();
     default:
       // Review shows its own validation
       return [];

@@ -1,4 +1,3 @@
-import { clearLimitRefusals } from './limitRefusals';
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -52,7 +51,6 @@ export const ClassLimitsGrid: React.FC<{ trialView: WizardTrialView }> = ({ tria
   const fillError = fill.kind === 'error' && fillText.trim() !== '' ? fill.message : null;
 
   const writeAll = (changed: Array<{ id: string; classes: LimitTrial['classes'] }>) => {
-    clearLimitRefusals(); // a bulk write replaces whatever a refused box was keeping
     for (const { id, classes } of changed) updateTrial(id, { classes });
   };
 

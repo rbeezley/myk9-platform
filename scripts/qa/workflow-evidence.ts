@@ -16,7 +16,7 @@
  *
  * Bot evidence is accepted for the `codex` reviewer only and never for the
  * `owner` override, which stays an OWNER/MEMBER decision (review-gate.ts).
- * Everything here fails closed: any error means "not verified".
+ * Errors from GitHub propagate (see verifyWorkflowEvidence) so the gate fails red.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -51,28 +51,31 @@ interface ArtifactList {
   artifacts?: Array<{ name?: string; expired?: boolean }>;
 }
 
+/**
+ * True when the comment is proven to come from a real review run. False when it
+ * is DEFINITIVELY not (wrong author, no run line, other workflow or event, no
+ * matching artifact). THROWS when GitHub could not answer: a transient API error
+ * must fail the whole evaluation, because treating it as "not evidence" would
+ * silently drop a newer withdrawal and let an older clean comment stand.
+ */
 export function verifyWorkflowEvidence(
   run: WorkflowGh,
   repo: string,
   comment: { body: string; login?: string }
 ): boolean {
-  try {
-    if (comment.login !== WORKFLOW_BOT_LOGIN) return false;
-    if (!comment.body.startsWith('Review gate:')) return false;
-    const named = workflowRunOf(comment.body);
-    if (!named || named.repo.toLowerCase() !== repo.toLowerCase()) return false;
-    const info = JSON.parse(run(['api', `repos/${repo}/actions/runs/${named.runId}`])) as RunInfo;
-    if (info.repository?.full_name?.toLowerCase() !== repo.toLowerCase()) return false;
-    if (info.event !== REVIEW_WORKFLOW_EVENT) return false;
-    if (!REVIEW_WORKFLOW_PATH.test(info.path ?? '')) return false;
-    const list = JSON.parse(
-      run(['api', `repos/${repo}/actions/runs/${named.runId}/artifacts?per_page=100`])
-    ) as ArtifactList;
-    const want = evidenceArtifactName(comment.body);
-    return (list.artifacts ?? []).some(a => a.name === want && a.expired !== true);
-  } catch {
-    return false;
-  }
+  if (comment.login !== WORKFLOW_BOT_LOGIN) return false;
+  if (!comment.body.startsWith('Review gate:')) return false;
+  const named = workflowRunOf(comment.body);
+  if (!named || named.repo.toLowerCase() !== repo.toLowerCase()) return false;
+  const info = JSON.parse(run(['api', `repos/${repo}/actions/runs/${named.runId}`])) as RunInfo;
+  if (info.repository?.full_name?.toLowerCase() !== repo.toLowerCase()) return false;
+  if (info.event !== REVIEW_WORKFLOW_EVENT) return false;
+  if (!REVIEW_WORKFLOW_PATH.test(info.path ?? '')) return false;
+  const list = JSON.parse(
+    run(['api', `repos/${repo}/actions/runs/${named.runId}/artifacts?per_page=100`])
+  ) as ArtifactList;
+  const want = evidenceArtifactName(comment.body);
+  return (list.artifacts ?? []).some(a => a.name === want && a.expired !== true);
 }
 
 /** CLI for the workflow: print the artifact name for this run's newest bot evidence comment. */

@@ -81,11 +81,15 @@ describe('verifyWorkflowEvidence', () => {
     const other = BODY.replace('github.com/o/r/', 'github.com/evil/repo/');
     expect(verifyWorkflowEvidence(fakeGh(), REPO, bot(other))).toBe(false);
   });
-  it('fails closed on API errors and bodies without a run line', () => {
+  it('throws on API errors so a withdrawal is never silently dropped', () => {
     const boom: WorkflowGh = () => {
-      throw new Error('404');
+      throw new Error('502');
     };
-    expect(verifyWorkflowEvidence(boom, REPO, bot())).toBe(false);
+    expect(() => verifyWorkflowEvidence(boom, REPO, bot())).toThrow('502');
+    const junk: WorkflowGh = () => 'not json';
+    expect(() => verifyWorkflowEvidence(junk, REPO, bot())).toThrow();
+  });
+  it('rejects, without calling GitHub, bodies without a run line', () => {
     expect(verifyWorkflowEvidence(fakeGh(), REPO, bot(BODY.split('\n')[0] ?? ''))).toBe(false);
   });
   it('requires the evidence line first, like the gate does', () => {

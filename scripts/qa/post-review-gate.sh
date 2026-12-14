@@ -583,5 +583,11 @@ if [ "$WITHDRAW" != 1 ] && { [ -n "${PHONE_WALK_BIN:-}" ] || [ -z "${GH_BIN:-}" 
     exit 2
   fi
 fi
+# MYK9-3041: the Codex review workflow records the exact body it posts, so the
+# evidence artifact is derived from this writer's own output, never from a
+# search of the PR's comments.
+if [ -n "${POST_REVIEW_GATE_BODY_OUT:-}" ]; then
+  printf '%s' "$BODY" > "$POST_REVIEW_GATE_BODY_OUT"
+fi
 "$GH" pr comment "$PR" --body "$BODY"
 echo "post-review-gate: posted '$VERDICT' for ${HEAD:0:9} on #$PR (log sha256 ${HASH:0:12})"

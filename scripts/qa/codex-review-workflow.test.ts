@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -55,9 +58,7 @@ describe('codex-review workflow guardrails', () => {
       expect(step.text, step.name).not.toMatch(
         /(^|[\s"'=])(\.\/)?pr\/(scripts|node_modules|\.github)/m
       );
-      expect(step.text, step.name).not.toMatch(
-        /\bpnpm\b|\bnpx\b|\bnpm (ci|run|test)\b|\bnpm install(?! -g @openai\/codex@)/
-      );
+      expect(step.text, step.name).not.toMatch(/\bnpx\b|\bnpm\b|\bpnpm (?!add -g @openai\/codex@)/);
       expect(step.text, step.name).not.toMatch(/\bsource\s+pr\//);
     }
     // The only `cd pr` is the review step, which then runs the BASE copy of the script.
@@ -88,7 +89,7 @@ describe('codex-review workflow guardrails', () => {
   });
   it('pins third-party action major versions and the Codex CLI version', () => {
     for (const step of steps.filter(s => s.uses)) expect(step.uses).toMatch(/@v\d+$/);
-    expect(source).toMatch(/npm install -g @openai\/codex@\d+\.\d+\.\d+/);
+    expect(source).toMatch(/pnpm add -g @openai\/codex@\d+\.\d+\.\d+/);
   });
   it('grants no more than the gate and the poster need', () => {
     const block = /^permissions:\n((?:  .+\n)+)/m.exec(source)?.[1] ?? '';
@@ -109,5 +110,48 @@ describe('codex-review workflow guardrails', () => {
   it('uploads the artifact with the name the gate verifies and re-runs the base gate script', () => {
     expect(source).toContain('base/scripts/qa/workflow-evidence.ts');
     expect(source).toContain('base/scripts/qa/review-gate.ts');
+  });
+});
+
+describe('ci-gh-shim.sh', () => {
+  const shim = resolve(process.cwd(), 'scripts/qa/ci-gh-shim.sh');
+  function run(args: string[], env: Record<string, string>): { code: number; calls: string } {
+    const dir = mkdtempSync(join(tmpdir(), 'shim-'));
+    const calls = join(dir, 'calls');
+    writeFileSync(join(dir, 'gh'), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >> '${calls}'\n`);
+    chmodSync(join(dir, 'gh'), 0o755);
+    try {
+      execFileSync('bash', [shim, ...args], {
+        env: { PATH: `${dir}:${process.env.PATH}`, REVIEW_PR_NUMBER: '7', ...env },
+        stdio: 'pipe',
+      });
+      return { code: 0, calls: readFileSync(calls, 'utf8') };
+    } catch (e) {
+      let text = '';
+      try {
+        text = readFileSync(calls, 'utf8');
+      } catch {
+        // nothing was called
+      }
+      return { code: (e as { status: number }).status, calls: text };
+    }
+  }
+  it('refuses a comment that contains either credential', () => {
+    for (const env of [
+      { OPENAI_API_KEY: 'sk-secret-123456' },
+      { GH_TOKEN: 'ghs_secret_123456' },
+    ] as Record<string, string>[]) {
+      const secret = Object.values(env)[0] ?? '';
+      const r = run(['pr', 'comment', '7', '--body', `oops ${secret} oops`], env);
+      expect(r.code).toBe(97);
+      expect(r.calls).toBe('');
+    }
+  });
+  it('passes an ordinary comment through and adds the PR number to a bare pr view', () => {
+    expect(
+      run(['pr', 'comment', '7', '--body', 'fine'], { GH_TOKEN: 'ghs_secret_123456' }).code
+    ).toBe(0);
+    const view = run(['pr', 'view', '--json', 'number'], {});
+    expect(view.calls.split('\n').slice(0, 3)).toEqual(['pr', 'view', '7']);
   });
 });

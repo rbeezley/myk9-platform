@@ -78,7 +78,15 @@ jobs:
       - name: Install the Codex CLI
         timeout-minutes: 3
         shell: bash
-        run: npm install -g @openai/codex@0.177.1
+        working-directory: base
+        run: |
+          set -euo pipefail
+          corepack enable
+          export PNPM_HOME="$RUNNER_TEMP/pnpm"
+          mkdir -p "$PNPM_HOME"
+          echo "PNPM_HOME=$PNPM_HOME" >> "$GITHUB_ENV"
+          echo "$PNPM_HOME" >> "$GITHUB_PATH"
+          pnpm add -g @openai/codex@0.177.1
 
       - name: Configure Codex (read-only, no project docs, stripped env)
         timeout-minutes: 2
@@ -113,11 +121,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_BIN: ${{ github.workspace }}/base/scripts/ci/gh-pr-shim.sh
-          PHONE_WALK_BIN: ${{ github.workspace }}/base/scripts/ci/phone-walk-trusted.sh
+          GH_BIN: ${{ github.workspace }}/base/scripts/qa/ci-gh-shim.sh
+          PHONE_WALK_BIN: ${{ github.workspace }}/base/scripts/qa/ci-phone-walk.sh
           CODEX_REVIEW_LOG: ${{ runner.temp }}/codex-review.log
+          POST_REVIEW_GATE_BODY_OUT: ${{ runner.temp }}/evidence-body.txt
         run: |
           set -uo pipefail
+          rm -f "$POST_REVIEW_GATE_BODY_OUT"
           cd pr
           git config user.name "codex-review[bot]"
           git config user.email "codex-review@users.noreply.github.com"
@@ -126,8 +136,10 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$HEAD_SHA" ] || { echo "::error::checkout is not the labeled head"; exit 1; }
           current="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)"
           [ "$current" = "$HEAD_SHA" ] || { echo "::error::PR head moved to $current; re-apply the label"; exit 1; }
-          bash "$GITHUB_WORKSPACE/base/scripts/qa/codex-review.sh" origin/main --post
-          code=$?
+          # `bash -e` is on for this step: capture the code with an explicit
+          # conditional so a findings exit (1) still reaches the lines below.
+          code=0
+          bash "$GITHUB_WORKSPACE/base/scripts/qa/codex-review.sh" origin/main --post || code=$?
           echo "codex-review exit code: $code"
           # 0 clean and posted, 1 findings posted. Both are a finished review.
           # 2 means the review did not run (usage limit etc.): not a verdict.
@@ -143,12 +155,17 @@ jobs:
         shell: bash
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
           CODEX_REVIEW_LOG: ${{ runner.temp }}/codex-review.log
         run: |
-          if [ -f "$CODEX_REVIEW_LOG" ] && [ -n "${OPENAI_API_KEY:-}" ] && grep -qF -- "$OPENAI_API_KEY" "$CODEX_REVIEW_LOG"; then
-            echo "::error::the review log contains the OpenAI key; deleting the log and the PR comments from this run is the owner's job"
-            exit 1
-          fi
+          # Backstop only: scripts/qa/ci-gh-shim.sh already refuses to POST a comment
+          # carrying either credential.
+          for secret in "${OPENAI_API_KEY:-}" "${GH_TOKEN:-}"; do
+            if [ -f "$CODEX_REVIEW_LOG" ] && [ "${#secret}" -ge 8 ] && grep -qF -- "$secret" "$CODEX_REVIEW_LOG"; then
+              echo "::error::the review log contains a credential; delete this run's PR comments and rotate the key"
+              exit 1
+            fi
+          done
 
       - name: Record the evidence artifact for the gate
         id: evidence
@@ -160,13 +177,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # The newest bot comment of THIS run that starts with the evidence line.
-          gh api --paginate --slurp "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" > "$RUNNER_TEMP/comments.json"
-          jq -r --arg url "Workflow run: $RUN_URL" '
-            [.[][] | select(.user.login == "github-actions[bot]")
-                   | select(.body | startswith("Review gate:"))
-                   | select(.body | split("\n") | any(. == $url))]
-            | last // empty | .body' "$RUNNER_TEMP/comments.json" > "$RUNNER_TEMP/evidence-body.txt"
+          # The exact body post-review-gate.sh posted (POST_REVIEW_GATE_BODY_OUT).
+          # No comment search: another workflow sharing the bot identity cannot
+          # supply a body for this artifact.
           if [ ! -s "$RUNNER_TEMP/evidence-body.txt" ]; then
             echo "no evidence comment from this run"
             echo "name=" >> "$GITHUB_OUTPUT"

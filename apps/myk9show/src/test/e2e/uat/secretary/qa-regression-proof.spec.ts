@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SECRETARY_USER, signInAsSecretary } from '../shared/auth';
 import { currentMonthWizardDates } from '../../shared/wizardDates';
+import { WIZARD_STEP, openWizardStep } from '../../shared/wizardStep';
 import {
   installSecretaryFixture,
   SECRETARY_FIXTURE_SHOW_ID,
@@ -71,6 +72,18 @@ test.describe('Secretary QA regression proof', () => {
     });
     await expect(page).toHaveURL(/\/secretary\/create-show\/wizard/);
 
+    const dates = currentMonthWizardDates();
+    await selectRange(page, page.getByRole('button', { name: /Show Dates/i }), {
+      start: dates.show.start.pick,
+      end: dates.show.end.pick,
+    });
+    const showRange = new RegExp(`${dates.show.start.display}.*${dates.show.end.display}`, 'i');
+    await expect(page.locator('#show-dates')).toContainText(showRange);
+
+    // The entry period and More options are on the Entries step (MYK9-3047).
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expect(page.getByRole('heading', { name: 'Entry dates and fees' })).toBeVisible();
+
     // Premium List Style is collapsed by default under "More options".
     await page.getByRole('button', { name: /More options/i }).click();
     await page.getByLabel('Premium List Style').click();
@@ -89,21 +102,16 @@ test.describe('Secretary QA regression proof', () => {
     }
     await page.keyboard.press('Escape');
 
-    const dates = currentMonthWizardDates();
-    await selectRange(page, page.getByRole('button', { name: /Show Dates/i }), {
-      start: dates.show.start.pick,
-      end: dates.show.end.pick,
-    });
-    const showRange = new RegExp(`${dates.show.start.display}.*${dates.show.end.display}`, 'i');
-    await expect(page.locator('#show-dates')).toContainText(showRange);
-
     await selectRange(page, page.getByRole('button', { name: /Entry Period/i }), {
       start: dates.entry.start.pick,
       end: dates.entry.end.pick,
     });
     const entryRange = new RegExp(`${dates.entry.start.display}.*${dates.entry.end.display}`, 'i');
-    await expect(page.locator('#show-dates')).toContainText(showRange);
     await expect(page.locator('#show-entry-period')).toContainText(entryRange);
+
+    // Picking the entry period left the show dates alone.
+    await openWizardStep(page, WIZARD_STEP.BASICS);
+    await expect(page.locator('#show-dates')).toContainText(showRange);
   });
 
   test('trial configuration uses human AKC labels and required event numbers', async ({ page }) => {

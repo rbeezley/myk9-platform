@@ -3,6 +3,7 @@ import { signInAsSecretary } from '../uat/shared/auth';
 import { currentMonthWizardDates } from '../shared/wizardDates';
 import { ADD_TRIALS_SHOW_ID } from '../uat/shared/seededShows';
 import { PHONE_AT_150_PERCENT_ZOOM, expectNoHorizontalScroll } from '../shared/horizontalOverflow';
+import { WIZARD_STEP, openWizardStep } from '../shared/wizardStep';
 
 test.describe('Trial Secretary - Show Creation Wizard', () => {
   test('secretary can open the show creation wizard', async ({ page }) => {
@@ -26,6 +27,13 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByRole('button', { name: /Entry Period/i })).toHaveCount(0);
     await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toHaveCount(0);
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
+
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expect(page.getByRole('button', { name: /Entry Period/i })).toBeVisible();
+    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
+    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
+    await expect(page.getByLabel(/^Secretary[\s*]*\(required\)/)).toBeVisible();
+    await openWizardStep(page, WIZARD_STEP.BASICS);
 
     await page.getByRole('button', { name: /^Next$/ }).click();
     await expect(
@@ -57,13 +65,13 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
       'Show Dates': page.getByRole('button', { name: /Show Dates/i }),
       'Locate address': page.getByRole('button', { name: /Locate address/i }),
     };
-    for (const [name, control] of Object.entries(controls)) {
-      const box = await control.boundingBox();
-      expect(box, `${name} must be rendered`).not.toBeNull();
-      // Rounded: layout lands a 44px box on 43.99997 after sub-pixel scaling.
-      const height = Math.round(box!.height);
-      expect(height, `${name} is ${Math.round(box!.width)}x${height}`).toBeGreaterThanOrEqual(44);
-    }
+    await expectTouchFloor(controls);
+
+    // The fields that moved off Basics keep the floor on their own steps (MYK9-3047).
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expectTouchFloor({ 'Entry Period': page.getByRole('button', { name: /Entry Period/i }) });
+    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
+    await expectTouchFloor({ Chair: page.getByRole('button', { name: /^(?:Select )?Chair\b/i }) });
   });
 
   test('Basics and Entries expose the date ranges and premium style options', async ({ page }) => {
@@ -108,6 +116,11 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     });
     const entryRange = new RegExp(`${dates.entry.start.display}.*${dates.entry.end.display}`, 'i');
     await expect(page.locator('#show-entry-period')).toContainText(entryRange);
+
+    // The two ranges stay independent: picking the entry period left the show dates alone.
+    await openWizardStep(page, WIZARD_STEP.BASICS);
+    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
+    await expect(page.locator('#show-dates')).toContainText(showRange);
   });
 
   test('secretary can clone a previous show into the wizard and continue reviewing fields', async ({
@@ -121,11 +134,15 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/Show Name/i)).toHaveValue(sourceName);
     await expect(page.locator('#show-dates')).toContainText(/select show start and end dates/i);
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
+
+    // A clone leaves the entry window empty too; it is on Entries now (MYK9-3047).
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expect(page.locator('#show-entry-period')).toContainText(
+      /select entry open and close dates/i
+    );
   });
 
-  // The fee half of MYK9-2958 is pinned in cloneOverwrite's unit tests: fees are on Entries and
-  // the clone picker on Basics (MYK9-3047), so a fee needs a full Basics to reach.
-  test('cloning over a typed name asks first and keeps it on cancel (MYK9-2958)', async ({
+  test('cloning over a typed name and fee asks first and keeps them on cancel (MYK9-2958)', async ({
     page,
   }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
@@ -133,13 +150,23 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     const showName = page.getByLabel(/Show Name/i);
     await expect(showName).toBeVisible({ timeout: 15000 });
     await showName.fill('Autumn Test Trial');
+    // The fee is on Entries and the clone picker on Basics (MYK9-3047).
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    const preEntryFee = page.getByLabel(/Pre-Entry Fee/i);
+    await preEntryFee.fill('47');
+    await preEntryFee.blur();
+    await openWizardStep(page, WIZARD_STEP.BASICS);
 
     const sourceName = await selectFirstShowToClone(page);
 
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText('Autumn Test Trial');
+    await expect(confirm).toContainText('$47.00');
     await confirm.getByRole('button', { name: "Keep what I've entered" }).click();
     await expect(showName).toHaveValue('Autumn Test Trial');
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expect(page.getByLabel(/Pre-Entry Fee/i)).toHaveValue(/47/);
+    await openWizardStep(page, WIZARD_STEP.BASICS);
 
     await selectFirstShowToClone(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace with clone' }).click();
@@ -537,3 +564,13 @@ test.describe('Show Creation Wizard - compact progress strip (MYK9-2972)', () =>
     expect(height).toBeLessThan(90);
   });
 });
+
+async function expectTouchFloor(controls: Record<string, Locator>): Promise<void> {
+  for (const [name, control] of Object.entries(controls)) {
+    const box = await control.boundingBox();
+    expect(box, `${name} must be rendered`).not.toBeNull();
+    // Rounded: layout lands a 44px box on 43.99997 after sub-pixel scaling.
+    const height = Math.round(box!.height);
+    expect(height, `${name} is ${Math.round(box!.width)}x${height}`).toBeGreaterThanOrEqual(44);
+  }
+}

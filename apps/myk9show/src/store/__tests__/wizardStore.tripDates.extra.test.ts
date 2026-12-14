@@ -32,6 +32,21 @@ describe('step header navigation realigns like Next (MYK9-884)', () => {
     expect(store().trialsMovedCount).toBe(1);
   });
 
+  it('still lands on Trials when the jump past it starts from Entries or Officials', () => {
+    seedOldTrial();
+    store().updateShowData({ startDate: local(2026, 8, 15) });
+    store().updateShowData({ endDate: local(2026, 8, 15) });
+    store().setCurrentStep(WIZARD_STEP.ENTRIES);
+    expect(store().currentStep).toBe(WIZARD_STEP.ENTRIES);
+
+    store().goToStep(WIZARD_STEP.REVIEW);
+    expect(store().currentStep).toBe(WIZARD_STEP.TRIALS);
+
+    store().setCurrentStep(WIZARD_STEP.OFFICIALS);
+    store().goToStep(WIZARD_STEP.CLASSES);
+    expect(store().currentStep).toBe(WIZARD_STEP.CLASSES);
+  });
+
   it('goes to the requested step when no trial moved', () => {
     seedOldTrial();
 

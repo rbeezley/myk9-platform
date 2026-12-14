@@ -34,12 +34,16 @@ export function stepTransitionPatch(state: WizardState, step: number): Partial<W
   const seeded = offBasics ? seededTrialsPatch(state) : undefined;
   const aligned = offBasics && !seeded ? alignedTrialsPatch(state) : undefined;
   const leavingTrials = state.currentStep === WIZARD_STEP.TRIALS && step !== WIZARD_STEP.TRIALS;
+  // A notice from an earlier move off Basics is still unseen while she is before Trials.
+  const unseenMove =
+    !!aligned || (state.trialsMovedCount > 0 && state.currentStep < WIZARD_STEP.TRIALS);
   return {
     ...seeded,
     ...aligned,
     ...(!aligned && leavingTrials ? { trialsMovedCount: 0 } : {}),
-    // Moved dates are seen, not skipped: a jump past Trials lands on it. Next from Basics
-    // goes on to Entries as usual; the notice waits for the Trials step (MYK9-3047).
-    currentStep: aligned && step > WIZARD_STEP.TRIALS ? WIZARD_STEP.TRIALS : step,
+    // Moved dates are seen, not skipped: a jump past Trials lands on it, from Basics or from
+    // Entries and Officials. Next from Basics goes on to Entries as usual; the notice waits
+    // for the Trials step (MYK9-3047).
+    currentStep: unseenMove && step > WIZARD_STEP.TRIALS ? WIZARD_STEP.TRIALS : step,
   };
 }

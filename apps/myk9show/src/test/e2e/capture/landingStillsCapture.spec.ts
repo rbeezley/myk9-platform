@@ -239,10 +239,10 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       await desk.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await desk.mouse.move(0, 0);
       await desk.waitForTimeout(1200);
-      // The four steps are whole in the window, first label to last. The labels sit in the step
+      // The six steps are whole in the window, first label to last. The labels sit in the step
       // list; the current step's name is repeated beside the count, so scope to the list.
       const stepList = desk.getByTestId('wizard-step-list');
-      for (const step of ['Show Details', 'Trials', 'Classes', 'Review']) {
+      for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
         expectInside(
           `the ${step} step`,
           await textBox(stepList.getByText(step, { exact: true })),

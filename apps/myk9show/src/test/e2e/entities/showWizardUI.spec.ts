@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
+import { WIZARD_STEP, openWizardStep } from '../shared/wizardStep';
 
 /**
  * UI-driven e2e walk through the secretary's Show Creation Wizard.
  *
  * Strategy:
  *   - Sign in fresh per test (per-worker auth state isn't shared in Playwright).
- *   - Walk all four wizard steps end-to-end and create a real show.
+ *   - Walk the wizard's steps end-to-end and create a real show.
  *   - The timezone-display regression suite is the guard for the
  *     /qa-feature walk that found `MAY 14` rendering for shows starting
  *     `2026-05-15`. Postgres `DATE` columns return `…T00:00:00+00:00`, which
@@ -35,15 +36,24 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     // the field is labelled AND required, not a literal "Show Name *" text node.
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
-    // Secretary auto-set to the signed-in user.
-    await expect(page.getByText('You', { exact: true })).toBeVisible();
+    // The six steps, in order (MYK9-3047).
+    const stepList = page.getByTestId('wizard-step-list');
+    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
+      await expect(stepList.getByText(step, { exact: true })).toBeVisible();
+    }
 
     // Next stays enabled with required fields missing; pressing it lists what
     // is missing (ShowCreationWizardPage.validationFeedback.test.tsx).
     await expect(page.getByRole('button', { name: /^Next$/ })).toBeEnabled();
+
+    // The entry period is on Entries, and the officials on Officials.
+    await openWizardStep(page, WIZARD_STEP.ENTRIES);
+    await expect(page.getByText('Entry Period', { exact: true })).toBeVisible();
+    await openWizardStep(page, WIZARD_STEP.OFFICIALS);
+    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
+    // Secretary auto-set to the signed-in user.
+    await expect(page.getByText('You', { exact: true })).toBeVisible();
   });
 
   test('clone affordance is present (Phase 1 — Quiet the Noise)', async ({ page }) => {

@@ -504,7 +504,9 @@ workflow or its author does:
    fulfilled; do not dispatch until it reads 200. Then run step 50 first: `prepare` refuses to seed
    unless the sandbox has that one enabled endpoint, the spec refuses to open a browser otherwise,
    and `reconcile` fails any payment that was never fulfilled.
-4. After the run, remove the endpoint so Nightly's paid journeys run again.
+4. After the run, remove ONLY an endpoint you created for the rush, so Nightly's paid journeys run
+   again. An endpoint you reused (step 0) stays: deleting it stops checkout fulfillment. Put back
+   any subscription you changed on it.
    If you replaced `STRIPE_WEBHOOK_SECRET` in step 2, put the saved old value back now, or
    checkouts that rely on the old secret stay unverifiable.
 

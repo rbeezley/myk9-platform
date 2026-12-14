@@ -28,7 +28,7 @@ import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
  * scored (the eight-ring show first), so a small run concentrates on the show
  * that is the real contention hot spot rather than thinning every show.
  */
-export const G9_SESSION_SIZES = [50, 100, 200, 358] as const;
+export const G9_SESSION_SIZES = [50, 100, 150, 200, 250, 300, 358] as const;
 export type G9SessionSize = (typeof G9_SESSION_SIZES)[number];
 
 /** Env var the workflow's `sessions` input is threaded through. */

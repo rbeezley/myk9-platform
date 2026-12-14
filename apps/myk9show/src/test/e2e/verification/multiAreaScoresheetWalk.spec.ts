@@ -55,6 +55,18 @@ async function textFits(input: Locator) {
       paddingLeft: parseFloat(style.paddingLeft),
       paddingRight: parseFloat(style.paddingRight),
       font: style.font,
+      chain: Array.from({ length: 5 }, (_, n) => {
+        let node: HTMLElement | null = field;
+        for (let k = 0; k <= n; k += 1) node = node?.parentElement ?? null;
+        if (!node) return null;
+        const cs = getComputedStyle(node);
+        return {
+          cls: node.className.slice(0, 60),
+          width: Math.round(node.getBoundingClientRect().width),
+          minWidth: cs.minWidth,
+          display: cs.display,
+        };
+      }),
     };
   });
 }

@@ -352,4 +352,50 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith(payload));
     }
   );
+
+  describe('how entries are accepted (MYK9-3045)', () => {
+    it('saves random draw on its own, touching only entry_method', async () => {
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ entry_method: 'random_draw' }));
+    });
+
+    it('does not offer random draw while spots are held for mail-in entries', async () => {
+      mockSingle.mockResolvedValue({
+        data: makeRow({ mail_in_strategy: 'fixed', mail_in_value: 10 }),
+        error: null,
+      });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+
+      expect(await screen.findByRole('option', { name: 'Random draw' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.getByText(/Set the mail-in reservation to None first/)).toBeVisible();
+    });
+
+    it('says why the method cannot change once the show has entries', async () => {
+      mockUpdateEq.mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/can no longer change/);
+    });
+  });
 });

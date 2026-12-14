@@ -9643,6 +9643,7 @@ export type Database = {
           description: string | null
           end_date: string
           entry_close_date: string | null
+          entry_method: string
           entry_close_time: string
           entry_open_date: string | null
           entry_open_time: string
@@ -9732,6 +9733,7 @@ export type Database = {
           description?: string | null
           end_date: string
           entry_close_date?: string | null
+          entry_method?: string
           entry_close_time?: string
           entry_open_date?: string | null
           entry_open_time?: string
@@ -9820,6 +9822,7 @@ export type Database = {
           description?: string | null
           end_date?: string
           entry_close_date?: string | null
+          entry_method?: string
           entry_close_time?: string
           entry_open_date?: string | null
           entry_open_time?: string
@@ -15308,6 +15311,7 @@ export type Database = {
           description: string | null
           end_date: string
           entry_close_date: string | null
+          entry_method: string
           entry_close_time: string
           entry_open_date: string | null
           entry_open_time: string
@@ -16522,6 +16526,37 @@ export type Database = {
         Args: { p_kind: string; p_show_id?: string }
         Returns: string
       }
+      request_entry_draw: {
+        Args: {
+          p_class_id: string
+          p_dog_id: string
+          p_exhibitor_id: string
+          p_handler_id?: string
+          p_handler_name?: string
+          p_joined_via?: string
+        }
+        Returns: {
+          class_id: string
+          created_at: string
+          dog_id: string
+          draw_position: number | null
+          draw_run_id: string | null
+          exhibitor_id: string
+          handler_id: string | null
+          handler_name: string | null
+          id: string
+          joined_via: string
+          show_id: string
+          status: string
+          waitlist_entry_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "entry_draw_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       request_access_request_email_dispatch: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined
@@ -16794,6 +16829,7 @@ export type Database = {
           description: string | null
           end_date: string
           entry_close_date: string | null
+          entry_method: string
           entry_close_time: string
           entry_open_date: string | null
           entry_open_time: string
@@ -17381,6 +17417,30 @@ export type Database = {
       waitlist_offer_to_refill: {
         Args: { p_class_id: string; p_offered_at: string }
         Returns: string
+      }
+      withdraw_entry_draw_request: {
+        Args: { p_request_id: string }
+        Returns: {
+          class_id: string
+          created_at: string
+          dog_id: string
+          draw_position: number | null
+          draw_run_id: string | null
+          exhibitor_id: string
+          handler_id: string | null
+          handler_name: string | null
+          id: string
+          joined_via: string
+          show_id: string
+          status: string
+          waitlist_entry_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "entry_draw_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       withdraw_own_entry: {
         Args: {

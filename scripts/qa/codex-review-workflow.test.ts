@@ -66,14 +66,11 @@ describe('codex-review workflow guardrails', () => {
     expect(cds.map(s => s.name)).toEqual(['Review the PR head with Codex and post the evidence']);
     expect(cds[0]?.text).toContain('bash "$GITHUB_WORKSPACE/base/scripts/qa/codex-review.sh"');
   });
-  it('gives the OpenAI secret only to the configure, review and secret-scan steps', () => {
-    const holders = steps.filter(s => s.text.includes('secrets.OPENAI_API_KEY')).map(s => s.name);
-    expect(holders).toEqual([
-      'Configure Codex (read-only, no project docs, stripped env)',
-      'Review the PR head with Codex and post the evidence',
-      'Refuse a log that contains a secret',
-    ]);
-    expect(source.match(/secrets\./g)?.length).toBe(3);
+  it('gives the Codex login secret only to the configure step', () => {
+    const holders = steps.filter(s => s.text.includes('${{ secrets.')).map(s => s.name);
+    expect(holders).toEqual(['Configure Codex (read-only, no project docs, stripped env)']);
+    expect(source.match(/\$\{\{\s*secrets\./g)?.length).toBe(1);
+    expect(source).toContain('secrets.CODEX_AUTH_JSON');
   });
   it('runs Codex read-only, without approvals or project docs, with a stripped env', () => {
     expect(source).toContain('sandbox_mode = "read-only"');
@@ -146,6 +143,14 @@ describe('ci-gh-shim.sh', () => {
       expect(r.code).toBe(97);
       expect(r.calls).toBe('');
     }
+  });
+  it('refuses a comment containing a value from the secrets file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shim-secrets-'));
+    writeFileSync(join(dir, 's.txt'), 'refresh-token-value-abcdef\n');
+    const r = run(['pr', 'comment', '7', '--body', 'x refresh-token-value-abcdef y'], {
+      CI_SHIM_SECRETS_FILE: join(dir, 's.txt'),
+    });
+    expect(r.code).toBe(97);
   });
   it('passes an ordinary comment through and adds the PR number to a bare pr view', () => {
     expect(

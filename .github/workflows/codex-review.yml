@@ -92,16 +92,22 @@ jobs:
         timeout-minutes: 2
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
         run: |
           set -euo pipefail
-          if [ -z "${OPENAI_API_KEY:-}" ]; then
-            echo "::error::Repository secret OPENAI_API_KEY is not set; the Codex review cannot run."
+          if [ -z "${CODEX_AUTH_JSON:-}" ]; then
+            echo "::error::Repository secret CODEX_AUTH_JSON is not set (the contents of ~/.codex/auth.json after codex login); the Codex review cannot run."
             exit 1
           fi
           export CODEX_HOME="$RUNNER_TEMP/codex-home"
           mkdir -p "$CODEX_HOME"
           chmod 700 "$CODEX_HOME"
+          umask 077
+          printf '%s' "$CODEX_AUTH_JSON" > "$CODEX_HOME/auth.json"
+          # Every string value in the login file, so scripts/qa/ci-gh-shim.sh can
+          # refuse any PR comment that quotes one of them.
+          jq -r '.. | strings | select(length >= 16)' "$CODEX_HOME/auth.json" > "$RUNNER_TEMP/ci-secrets.txt"
+          echo "CI_SHIM_SECRETS_FILE=$RUNNER_TEMP/ci-secrets.txt" >> "$GITHUB_ENV"
           cat > "$CODEX_HOME/config.toml" <<'TOML'
           sandbox_mode = "read-only"
           approval_policy = "never"
@@ -117,7 +123,6 @@ jobs:
         timeout-minutes: 60
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -154,18 +159,19 @@ jobs:
         timeout-minutes: 2
         shell: bash
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           CODEX_REVIEW_LOG: ${{ runner.temp }}/codex-review.log
         run: |
           # Backstop only: scripts/qa/ci-gh-shim.sh already refuses to POST a comment
-          # carrying either credential.
-          for secret in "${OPENAI_API_KEY:-}" "${GH_TOKEN:-}"; do
-            if [ -f "$CODEX_REVIEW_LOG" ] && [ "${#secret}" -ge 8 ] && grep -qF -- "$secret" "$CODEX_REVIEW_LOG"; then
-              echo "::error::the review log contains a credential; delete this run's PR comments and rotate the key"
+          # carrying the GitHub token or any value from the Codex login file.
+          if [ -f "$CODEX_REVIEW_LOG" ]; then
+            if [ -n "${GH_TOKEN:-}" ] && grep -qF -- "$GH_TOKEN" "$CODEX_REVIEW_LOG"; then bad=1; fi
+            if [ -s "${CI_SHIM_SECRETS_FILE:-}" ] && grep -qF -f "$CI_SHIM_SECRETS_FILE" "$CODEX_REVIEW_LOG"; then bad=1; fi
+            if [ "${bad:-0}" = 1 ]; then
+              echo "::error::the review log contains a credential; delete this run's PR comments and sign Codex in again"
               exit 1
             fi
-          done
+          fi
 
       - name: Record the evidence artifact for the gate
         id: evidence

@@ -34,3 +34,7 @@ Round cap, convergence rule, owner overrides (owner or maintainer only), agent o
 - `scripts/qa/codex-review-workflow.test.ts`: pins the trigger, same-repo condition, base-only scripts, secret holders, read-only Codex, step timeouts.
 - `scripts/qa/post-review-gate.test.ts`: run line only inside GitHub Actions.
 - First real run: a label on a harmless PR, then check the gate status turns green with the bot comment.
+
+## Credential (owner decision, 2026-12-14)
+
+The review signs in with the owner's ChatGPT login (the $20 plan), stored as the repo secret `CODEX_AUTH_JSON` (the contents of `~/.codex/auth.json` after `codex login`). The login can expire or be rotated; when a run fails with "Codex review did not complete", sign in again on the Mac and update the secret. Every string in the login file is also listed for `ci-gh-shim.sh`, which refuses to post any comment that contains one.

@@ -43,6 +43,9 @@ import {
   parseEditMode,
 } from './ShowCreationWizard';
 import { useShowCreationWizardActions } from './ShowCreationWizard/useShowCreationWizardActions';
+import { useHasUnsavedCreateWork } from './ShowCreationWizard/useHasUnsavedCreateWork';
+import { WizardSelfNavigationContext } from './ShowCreationWizard/WizardSelfNavigationContext';
+import { WizardCreateLeaveGuard } from './ShowCreationWizard/WizardCreateLeaveGuard';
 import { applyReturnedClubId } from './ShowCreationWizard/applyReturnedClubId';
 import { useAddTrialsExistingTrials } from './ShowCreationWizard/useAddTrialsExistingTrials';
 import {
@@ -185,6 +188,11 @@ const ShowCreationWizardPageContent: React.FC = () => {
     trials,
     persistedClasses: retainedClasses,
   });
+  // Create mode: work worth a leave prompt (never while the success overlay is up).
+  const hasUnsavedCreate = useHasUnsavedCreateWork({
+    isEditMode: Boolean(editMode),
+    created: createdShow !== null,
+  });
   const { people, loadPeople } = useUserStore();
 
   // Initialize wizard actions
@@ -285,7 +293,14 @@ const ShowCreationWizardPageContent: React.FC = () => {
     if (!isEditMode && hasDraftContent({ showName: show.name, trialCount: trials.length })) {
       notifications.info('We kept this show so you can finish it later.');
     }
-    navigate(closeTarget);
+    // Cancel / Back is the deliberate exit (MYK9-1793): the toast above says the show is kept,
+    // so it never opens the leave prompt that sidebar links and browser Back get.
+    selfNavigationRef.current += 1;
+    try {
+      navigate(closeTarget);
+    } finally {
+      selfNavigationRef.current -= 1;
+    }
   }, [hasUnsavedWork, isEditMode, show.name, trials.length, navigate, closeTarget]);
 
   // Create mode persists as she types, so once she leaves nothing is "unsaved". Clearing the
@@ -441,7 +456,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // users don't lose work if they briefly leave the page (only the dirty flag is cleared).
 
   return (
-    <>
+    <WizardSelfNavigationContext.Provider value={selfNavigationRef}>
       <div className="min-h-screen bg-background">
         {/* Success overlay — shown after show creation, before navigating away */}
         {createdShow && (
@@ -451,11 +466,20 @@ const ShowCreationWizardPageContent: React.FC = () => {
               const createdShowId = createdShow.id;
               setCreatedShow(null);
               resetWizard();
-              navigate(`/shows/${createdShowId}`);
+              selfNavigationRef.current += 1;
+              try {
+                navigate(`/shows/${createdShowId}`);
+              } finally {
+                selfNavigationRef.current -= 1;
+              }
             }}
           />
         )}
 
+        <WizardCreateLeaveGuard
+          hasUnsavedWork={hasUnsavedCreate}
+          selfNavigationRef={selfNavigationRef}
+        />
         <WizardEditModeGuard
           editMode={editMode}
           hasUnsavedWork={hasUnsavedWork}
@@ -617,13 +641,13 @@ const ShowCreationWizardPageContent: React.FC = () => {
         </div>
       </div>
 
-      {/* Edit modes only: create mode keeps its draft and never asks. */}
+      {/* Edit modes only: Cancel in create mode keeps the draft and never asks. */}
       <DiscardChangesDialog
         open={showConfirmDialog}
         onOpenChange={setShowConfirmDialog}
         onDiscard={handleConfirmClose}
       />
-    </>
+    </WizardSelfNavigationContext.Provider>
   );
 };
 

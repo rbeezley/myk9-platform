@@ -184,29 +184,26 @@ export function renderRushEvidence(result: RushStepResult): string {
   return lines.join('\n');
 }
 
-/** Capacity for one compute tier from the saved results of every step attempted on it. */
+/**
+ * Capacity for one compute tier from the saved results of every step attempted on it. The report
+ * states facts only: every step's own result (pass, FAIL, or not run) and the highest step proven,
+ * which needs that step and every lower one to have passed. It never guesses why nothing is proven.
+ */
 export function renderRushCapacity(results: readonly RushStepResult[]): string {
   const best = highestPassingRushStep(results);
   const tier = results[0]?.computeTier ?? 'unknown';
-  // A step above the first gap says nothing about capacity: name the gap instead of "none passed".
-  const given = new Set(results.map(result => result.step));
-  const top = Math.max(0, ...results.map(result => result.step));
-  const missing = RUSH_STEPS.filter(step => step < top && !given.has(step));
-  const rows = [...results]
-    .sort((left, right) => left.step - right.step)
-    .map(result => `| ${result.step} | ${result.evaluation.pass ? 'pass' : 'FAIL'} |`);
+  const byStep = new Map(results.map(result => [result.step, result]));
+  const rows = RUSH_STEPS.map(step => {
+    const result = byStep.get(step);
+    const state = result ? (result.evaluation.pass ? 'pass' : 'FAIL') : 'not run';
+    return `| ${step} | ${state} |`;
+  });
   return [
     `## Entry rush capacity on ${tier}`,
     '',
     best === null
-      ? 'No step has been proven: either none passed or the lowest step was not run.'
-      : `Highest step that passed with every lower step also passing: ${best} exhibitors.`,
-    ...(missing.length > 0
-      ? [
-          '',
-          `Missing results for step ${missing.join(', ')}: capacity above the first gap is not stated until every lower step has been run.`,
-        ]
-      : []),
+      ? 'Highest step proven: none (a step is proven only when it and every lower step passed).'
+      : `Highest step proven: ${best} exhibitors (it and every lower step passed).`,
     '',
     '| Step | Result |',
     '| --- | --- |',

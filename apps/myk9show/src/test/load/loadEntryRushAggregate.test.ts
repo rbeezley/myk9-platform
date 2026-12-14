@@ -191,24 +191,26 @@ describe('entry rush capacity and telemetry reports', () => {
     );
   });
 
-  it('reports the highest step and each result for one tier', () => {
+  it('lists every step with its own result and states only the proven capacity', () => {
     const text = renderRushCapacity([passed(100), passed(50), passed(200, false)]);
     expect(text).toContain('capacity on Micro');
-    expect(text).toContain('passed with every lower step also passing: 100 exhibitors');
+    expect(text).toContain('Highest step proven: 100 exhibitors');
+    expect(text).toContain('| 50 | pass |');
     expect(text).toContain('| 200 | FAIL |');
+    expect(text).toContain('| 300 | not run |');
   });
 
-  it('names a missing lower step and keeps the capacity already proven below it', () => {
-    const text = renderRushCapacity([passed(50), passed(200)]);
-    expect(text).toContain('passed with every lower step also passing: 50 exhibitors');
-    expect(text).toContain('Missing results for step 100');
-    const noBaseline = renderRushCapacity([passed(100), passed(200)]);
-    expect(noBaseline).toContain('No step has been proven');
-    expect(noBaseline).toContain('Missing results for step 50');
-  });
-
-  it('says plainly when no step passed', () => {
-    expect(renderRushCapacity([passed(50, false)])).toContain('none passed');
+  it('proves nothing above a failed or missing baseline, whichever it is', () => {
+    const failedBaseline = renderRushCapacity([passed(50, false), passed(100)]);
+    expect(failedBaseline).toContain('Highest step proven: none');
+    expect(failedBaseline).toContain('| 50 | FAIL |');
+    expect(failedBaseline).toContain('| 100 | pass |');
+    const missingBaseline = renderRushCapacity([passed(100), passed(200)]);
+    expect(missingBaseline).toContain('Highest step proven: none');
+    expect(missingBaseline).toContain('| 50 | not run |');
+    const gap = renderRushCapacity([passed(50), passed(200)]);
+    expect(gap).toContain('Highest step proven: 50 exhibitors');
+    expect(gap).toContain('| 100 | not run |');
   });
 
   it('renders the slowest statements and marks missing measurements', () => {

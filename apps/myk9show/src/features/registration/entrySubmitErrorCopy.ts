@@ -26,11 +26,15 @@ export class PlainEntryError extends Error {
  * - `exhibitorSubmit`: an exhibitor sending their own entry without a card.
  * - `organizerSubmit`: a secretary or club admin saving an entry for someone.
  * - `waitlistJoin`: an exhibitor's "Join waitlist", where every class is a waitlist request.
+ * - `drawRequest`: an exhibitor's "Enter the draw" on a random-draw show (MYK9-3045).
  */
 export type EntrySubmitPath =
-  'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit' | 'waitlistJoin';
+  'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit' | 'waitlistJoin' | 'drawRequest';
 
 export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
+  // MYK9-3045: no money moves; a retry is safe because a request is filed once per dog and class.
+  drawRequest:
+    'We could not enter you in the draw. Your choices are still here, and nothing was charged. Try again.',
   // MYK9-2685: "Join waitlist" takes no money; the cart is emptied when the join fails.
   waitlistJoin: 'We could not add you to the waitlist. Your choices are still here. Try again.',
   cardCheckout:

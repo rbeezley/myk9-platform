@@ -350,7 +350,7 @@ describe('WaitlistManagementPage', () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
     expect(
-      screen.getByText(/Waitlist settings: automatic offers, judge-day capacity, offer window/)
+      screen.getByText(/Entry and waitlist settings: how entries are accepted, automatic offers/)
     ).toBeVisible();
     expect(screen.getByTestId('waitlist-settings-card')).toHaveTextContent('settings for show-1');
   });

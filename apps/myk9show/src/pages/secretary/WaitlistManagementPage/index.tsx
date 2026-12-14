@@ -126,7 +126,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           the tab is showing. The card also holds the show's automatic-offer switch (MYK9-1003). */}
       <details className="rounded-lg border bg-card" data-testid="waitlist-settings-disclosure">
         <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
-          Waitlist settings: automatic offers, judge-day capacity, offer window, mail-in hold
+          Entry and waitlist settings: how entries are accepted, automatic offers, judge-day capacity, offer window, mail-in hold
         </summary>
         <div className="px-4 pb-4">
           <WaitListSettingsCard key={showId} showId={showId} />

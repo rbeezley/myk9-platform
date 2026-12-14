@@ -17,6 +17,7 @@ import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
 import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
+import { DrawRequestsCard } from './modules/DrawRequestsCard';
 import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
@@ -345,6 +346,7 @@ const MyEntriesPage: React.FC = () => {
               since HomeRedirect keeps them off Home (where the banner also mounts). */}
             <ShowTodayCard items={todayCardItems} />
             <FinishSetupLine />
+            <DrawRequestsCard />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, an empty dog-strip gap, and an

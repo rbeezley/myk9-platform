@@ -76,6 +76,7 @@ import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { getRegistrationCapacityState } from './registrationCapacity';
+import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 
 const EMPTY_CLASS_IDS: ReadonlySet<string> = new Set();
 
@@ -436,9 +437,14 @@ export function useRegistrationWizardState() {
     () => new Set(registrationData.selectedDogs),
     [registrationData.selectedDogs]
   );
+  // MYK9-3045: an exhibitor entering a random-draw show asks for places; nothing is paid or
+  // waitlisted until the secretary runs the draw.
+  const entryMethod = useShowEntryMethod(showId, currentWorkflowMode === 'exhibitor');
+  const drawEntry = currentWorkflowMode === 'exhibitor' && entryMethod === 'random_draw';
   const registrationCapacity = useMemo(
-    () => getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds),
-    [classSelections, availabilityClasses, selectedDogIds]
+    () =>
+      getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds, drawEntry),
+    [classSelections, availabilityClasses, selectedDogIds, drawEntry]
   );
   const { capacityReady, capacityUnavailable } = resolveRegistrationCapacityGate({
     enabled: capacityCheckEnabled,
@@ -821,6 +827,7 @@ export function useRegistrationWizardState() {
     // MYK9-2673: the exhibitor's own entry only; staff keep their recording choices.
     waitlistOnly:
       capacityReady && registrationCapacity.waitlistOnly && currentWorkflowMode === 'exhibitor',
+    drawEntry,
     entryCloseAvailability,
     entryWindowTimezone,
     entryWindowTimezoneReady,

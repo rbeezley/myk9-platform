@@ -24,6 +24,7 @@ import {
   PlainEntryError,
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
+import { submitEntryDrawRequests } from '@/features/registration/submitEntryDrawRequests';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -106,6 +107,11 @@ export interface SubmitPaymentStepContext {
    * room by now stops it before anything is filed, and she stays on this step.
    */
   waitlistOnly?: boolean | undefined;
+  /**
+   * MYK9-3045: the exhibitor is entering a random-draw show. Each dog and class is filed as a
+   * draw request: no cart, no payment method, nothing charged until the draw has run.
+   */
+  drawEntry?: boolean | undefined;
   /** The dogs still selected; `waitlistOnly` is decided over these alone. */
   selectedDogIds?: ReadonlySet<string> | undefined;
   /** MYK9-2685: re-read class availability, so a class that opened shows its price. */
@@ -224,6 +230,10 @@ async function clearOwnCartAfterSubmit(
   await ctx.cart.clearCart();
 }
 
+function isExhibitorDrawEntry(ctx: SubmitPaymentStepContext): boolean {
+  return ctx.drawEntry === true && ctx.currentWorkflowMode === 'exhibitor';
+}
+
 function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
   return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
 }
@@ -240,6 +250,7 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
 
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
+  if (isExhibitorDrawEntry(ctx)) return 'drawRequest';
   if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
   if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') {
     return 'cardCheckout';
@@ -278,6 +289,24 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       STAFF_ONLY_PAYMENT_METHODS.has(ctx.paymentMethod)
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
+    }
+    if (isExhibitorDrawEntry(ctx)) {
+      const drawSelections = selectionsOfSelectedDogs(ctx);
+      await submitEntryDrawRequests({
+        exhibitorProfileId: ctx.exhibitorProfileId,
+        classSelections: drawSelections,
+        handlerAssignments: ctx.handlerAssignments,
+      });
+      // Filed, so the draft is done: retire it and send her to her entries, where the requests
+      // are listed and can be withdrawn.
+      ctx.invalidateOwnTodayEntries();
+      ctx.discardDraftsWithoutFinalSave(handledClasses(drawSelections));
+      notifications.success(
+        'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in you will get a payment link.',
+        { duration: Infinity, action: { label: 'Dismiss', onClick: () => {} } }
+      );
+      ctx.navigate('/exhibitor/entries');
+      return false;
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
     // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved

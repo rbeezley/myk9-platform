@@ -1,0 +1,126 @@
+/**
+ * MYK9-3045: the exhibitor's random-draw requests, on My Shows.
+ *
+ * A request is not an entry: nothing is charged and no place is held until the secretary runs
+ * the draw. This lists each request with what happens next, and lets the exhibitor withdraw one
+ * before the draw. Hidden when there are none, so a show that does not use a draw never sees it.
+ */
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
+import { supabase } from '@/lib/supabase';
+
+interface DrawRequestLine {
+  id: string;
+  status: string;
+  dogName: string;
+  className: string;
+  showName: string;
+}
+
+const STATUS_COPY: Record<string, string> = {
+  requested: 'In the draw. Nothing is charged unless you are drawn in.',
+  drawn_in: 'Drawn in. Check your payment link to keep your place.',
+  waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
+};
+
+export const drawRequestsKey = (exhibitorId: string | undefined) =>
+  ['entry-draw-requests', exhibitorId ?? ''] as const;
+
+async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]> {
+  const { data: requests, error } = await supabase
+    .from('entry_draw_requests')
+    .select('id, status, class_id, dog_id')
+    .eq('exhibitor_id', exhibitorId)
+    .in('status', ['requested', 'drawn_in', 'waitlisted'])
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  if (!requests || requests.length === 0) return [];
+
+  const classIds = [...new Set(requests.map(r => r.class_id))];
+  const dogIds = [...new Set(requests.map(r => r.dog_id))];
+  const [classes, dogs] = await Promise.all([
+    supabase.from('classes').select('id, name, trials(name, shows(name))').in('id', classIds),
+    supabase.from('dogs').select('id, call_name, name').in('id', dogIds),
+  ]);
+  if (classes.error) throw classes.error;
+  if (dogs.error) throw dogs.error;
+  const classById = new Map((classes.data ?? []).map(c => [c.id, c]));
+  const dogById = new Map((dogs.data ?? []).map(d => [d.id, d]));
+
+  return requests.map(r => {
+    const cls = classById.get(r.class_id);
+    const dog = dogById.get(r.dog_id);
+    return {
+      id: r.id,
+      status: r.status,
+      dogName: dog?.call_name || dog?.name || 'Your dog',
+      className: cls?.name ?? 'A class',
+      showName: cls?.trials?.shows?.name ?? 'the show',
+    };
+  });
+}
+
+export function DrawRequestsCard() {
+  const { profile } = useExhibitorProfile();
+  const exhibitorId = profile?.id;
+  const queryClient = useQueryClient();
+
+  const { data: lines = [] } = useQuery({
+    queryKey: drawRequestsKey(exhibitorId),
+    enabled: !!exhibitorId,
+    queryFn: () => readDrawRequests(exhibitorId as string),
+  });
+
+  const withdraw = useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await supabase.rpc('withdraw_entry_draw_request', {
+        p_request_id: requestId,
+      });
+      if (error) throw error;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: drawRequestsKey(exhibitorId) }),
+  });
+
+  if (lines.length === 0) return null;
+
+  return (
+    <section
+      data-testid="draw-requests-card"
+      aria-label="Your draw entries"
+      className="myk9-entries-strip flex-col items-stretch gap-2"
+    >
+      <h2 className="text-base font-semibold">Your draw entries</h2>
+      <ul className="space-y-2">
+        {lines.map(line => (
+          <li key={line.id} className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-medium">
+                {line.dogName}: {line.className}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {line.showName}. {STATUS_COPY[line.status] ?? ''}
+              </p>
+            </div>
+            {line.status === 'requested' && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={withdraw.isPending}
+                onClick={() => withdraw.mutate(line.id)}
+              >
+                Withdraw
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {withdraw.isError && (
+        <p className="text-sm text-destructive" role="alert">
+          Couldn't withdraw that entry. Check your connection and try again.
+        </p>
+      )}
+    </section>
+  );
+}

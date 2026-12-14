@@ -95,6 +95,66 @@ describe('Trial 1 on every show day (MYK9-3046)', () => {
     expect(store().trials).toHaveLength(2);
   });
 
+  it('does not recreate a removed first, last or only trial on the way back through Basics', () => {
+    setShowDates([2027, 3, 12], [2027, 3, 14]);
+    nextOffBasics();
+    store().removeTrial(store().trials[0]!.id);
+    backToBasics();
+    nextOffBasics();
+    expect(days()).toEqual(['2027-03-13', '2027-03-14']);
+
+    store().removeTrial(store().trials[1]!.id);
+    backToBasics();
+    nextOffBasics();
+    expect(days()).toEqual(['2027-03-13']);
+
+    store().removeTrial(store().trials[0]!.id);
+    backToBasics();
+    setShowDates([2027, 4, 2], [2027, 4, 3]);
+    nextOffBasics();
+    expect(store().trials).toEqual([]);
+  });
+
+  it('refreshes the trial type of unedited trials when the registry changes', () => {
+    setShowDates([2027, 3, 12], [2027, 3, 13]);
+    nextOffBasics();
+    const akcType = store().trials[0]!.trialType;
+    backToBasics();
+
+    store().updateShowData({ organization: 'UKC' });
+    nextOffBasics();
+
+    const ukcType = store().trials.map(t => t.trialType);
+    expect(ukcType).toEqual([ukcType[0], ukcType[0]]);
+    expect(ukcType[0]).toBeDefined();
+    expect(ukcType[0]).not.toBe(akcType);
+    expect(days()).toEqual(['2027-03-12', '2027-03-13']);
+  });
+
+  it('never seeds a cloned draft, even one that brought no trials', () => {
+    const generation = store().beginCloneHydration('source-1', 'Empty show');
+    store().completeCloneHydration(generation, {
+      sourceShowId: 'source-1',
+      sourceShowName: 'Empty show',
+      show: { name: 'Empty show', organization: 'AKC' },
+      judgeDetails: {},
+      trials: [],
+    });
+    setShowDates([2027, 3, 12], [2027, 3, 13]);
+    nextOffBasics();
+
+    expect(store().trials).toEqual([]);
+  });
+
+  it('starts seeding again after the wizard is reset', () => {
+    useWizardStore.setState({ seededTrialIds: [] });
+    store().resetWizard();
+    setShowDates([2027, 3, 12], [2027, 3, 12]);
+    nextOffBasics();
+
+    expect(days()).toEqual(['2027-03-12']);
+  });
+
   it('leaves trials she added herself alone', () => {
     setShowDates([2027, 3, 12], [2027, 3, 12]);
     nextOffBasics();

@@ -27,48 +27,53 @@ export function showDays(startDate: string, endDate: string): string[] {
   return Array.from({ length: count }, (_, i) => format(addDays(start, i), 'yyyy-MM-dd'));
 }
 
-/** Only wizard-added, unedited trials, one on each of a run of consecutive days: what a seed leaves. */
-function isUntouchedSeedSet(trials: WizardTrial[]): boolean {
-  const days = trials.map(trial => (trial.autoAdded ? parseWizardDay(trial.trialDate) : undefined));
-  return days.every(
-    (day, i) => day !== undefined && (i === 0 || differenceInCalendarDays(day, days[i - 1]!) === 1)
+/**
+ * The draft still holds exactly the trials the last seed made, none edited:
+ * same ids (nothing removed or added) and every one still marked `autoAdded`.
+ */
+function isUntouchedSeedSet(trials: WizardTrial[], seededIds: string[]): boolean {
+  return (
+    trials.length === seededIds.length &&
+    trials.every((trial, i) => trial.autoAdded && trial.id === seededIds[i])
   );
 }
 
 /**
- * Trial 1 on every show day for a new show (MYK9-3046). It applies when the
- * draft has no trials yet, or when it still holds only the trials a previous
- * seed made and the show days have since changed: those follow the new days.
- * A trial she added or edited (updateTrial clears `autoAdded`), or a removed
- * neighbour, stops it; the existing realignment handles those trials.
- * Undefined when nothing applies.
+ * Trial 1 on every show day for a new show (MYK9-3046). The first seed runs
+ * once per draft, when it has no trials and was never seeded or cloned
+ * (`seededTrialIds` null; a clone sets []). Later it re-seeds only while the
+ * draft holds exactly the seeded trials, unedited, and the show days or the
+ * registry's default trial type changed. A trial she edited (updateTrial
+ * clears `autoAdded`), added or removed stops it for good; the existing date
+ * realignment handles those trials. Undefined when nothing applies.
  */
 export function seededTrialsPatch(
-  state: Pick<WizardState, 'show' | 'trials' | 'editBaselineJudgeIds'>
-): Pick<WizardState, 'trials' | 'trialsMovedCount'> | undefined {
+  state: Pick<WizardState, 'show' | 'trials' | 'editBaselineJudgeIds' | 'seededTrialIds'>
+): Pick<WizardState, 'trials' | 'trialsMovedCount' | 'seededTrialIds'> | undefined {
   if (state.editBaselineJudgeIds !== null) return undefined;
   const { show, trials } = state;
+  const seededIds = state.seededTrialIds ?? null;
   const days = showDays(show.startDate, show.endDate);
   if (days.length === 0) return undefined;
-  if (trials.length > 0) {
-    if (!isUntouchedSeedSet(trials)) return undefined;
-    const current = trials.map(trial => trial.trialDate);
-    if (current.length === days.length && current.every((day, i) => day === days[i])) {
-      return undefined;
-    }
-  }
   const trialType = defaultTrialType(show.organization);
-  return {
-    trials: days.map(trialDate => ({
-      id: newWizardTrialId(),
-      nameOverride: undefined,
-      trialDate,
-      eventNumber: '',
-      trialType,
-      classes: [],
-      autoAdded: true,
-    })),
-    // Nothing she set was moved, so no "we moved" notice.
-    trialsMovedCount: 0,
-  };
+  if (seededIds === null) {
+    if (trials.length > 0) return undefined;
+  } else {
+    if (seededIds.length === 0 || !isUntouchedSeedSet(trials, seededIds)) return undefined;
+    const unchanged =
+      trials.length === days.length &&
+      trials.every((trial, i) => trial.trialDate === days[i] && trial.trialType === trialType);
+    if (unchanged) return undefined;
+  }
+  const seeded = days.map(trialDate => ({
+    id: newWizardTrialId(),
+    nameOverride: undefined,
+    trialDate,
+    eventNumber: '',
+    trialType,
+    classes: [],
+    autoAdded: true as const,
+  }));
+  // Nothing she set was moved, so no "we moved" notice.
+  return { trials: seeded, trialsMovedCount: 0, seededTrialIds: seeded.map(trial => trial.id) };
 }

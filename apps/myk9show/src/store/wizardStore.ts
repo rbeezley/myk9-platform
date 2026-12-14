@@ -49,6 +49,8 @@ export interface WizardState {
    * edits a trial (MYK9-884).
    */
   trialsMovedCount: number;
+  /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
+  seededTrialIds?: string[] | null | undefined;
   /** The new-show draft set aside while Add trials / Add classes is open (wizardStore.draft). */
   parkedCreateDraft: PersistedWizardDraft | null;
   /** `suggestedShowName` of the parked draft, kept off disk like the flag itself. */
@@ -196,6 +198,7 @@ const initialState: WizardState = {
   editBaselineJudgeIds: null,
   editBaselineEntryWindow: null,
   trialsMovedCount: 0,
+  seededTrialIds: null,
   parkedCreateDraft: null,
   parkedSuggestedShowName: null,
   draftReadFailed: false,
@@ -409,6 +412,7 @@ export const useWizardStore = create<WizardState & WizardActions>()(
             },
             show,
             judgeDetails: snapshot.judgeDetails,
+            seededTrialIds: [], // A clone brings its own trials, even none: never seeded.
             // Same default addTrial applies: a legacy source trial without a type.
             trials: snapshot.trials.map(trial => ({
               ...trial,

@@ -57,14 +57,19 @@ vi.mock('@/services/database/supabaseClient', () => ({
     from: vi.fn((table: string) => ({
       select: () => ({
         eq: () => ({ order: table === 'show_messages' ? readMessages : readThreads }),
-        in: () =>
+        in: (_column: string, values: string[]) =>
           table === 'people'
             ? readPeople()
             : {
                 order: readMessages,
                 // The live refresh awaits the by-id read directly.
                 then: (done: (value: unknown) => unknown, fail: (reason: unknown) => unknown) =>
-                  readMessages().then(done, fail),
+                  readMessages()
+                    .then(result => ({
+                      ...result,
+                      data: result.data.filter(row => values.includes(row.id)),
+                    }))
+                    .then(done, fail),
               },
       }),
     })),

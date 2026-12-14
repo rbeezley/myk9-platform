@@ -22,6 +22,7 @@ const REFRESH_DELAY_MS = 300;
 /** Ids per read, to keep the request URL short. */
 const ID_CHUNK = 100;
 const LIVE_UPDATES_ERROR = 'Live message updates are unavailable';
+const LOAD_ERROR = 'Failed to load message threads';
 
 /**
  * Message live updates ride private Broadcast signals (MYK9-3021): `user:<uid>:messages` for the
@@ -129,13 +130,19 @@ export function createMessageSubscriptions(
       notifyNew(before, touched);
     } catch (err) {
       logger.error('Failed to refresh changed messages:', 'messages', { data: err });
+      // One retry path: a failed live read is a load error, so the hook's online/replica retry
+      // re-subscribes and re-reads everything (merge by id), instead of tracking lost ids here.
+      if (isCurrent()) set({ error: LOAD_ERROR });
     }
   };
 
   const hydrateShows = async (showIds: readonly string[], isCurrent: () => boolean) => {
     const before = knownMessageIds();
     const results = await Promise.all(showIds.map(id => get().fetchThreads(id, isCurrent)));
-    if (isCurrent()) notifyNew(before);
+    if (isCurrent()) {
+      notifyNew(before);
+      if (!results.every(Boolean)) set({ error: LOAD_ERROR });
+    }
     return results;
   };
 
@@ -288,7 +295,7 @@ export function createMessageSubscriptions(
             ? get().error === LIVE_UPDATES_ERROR
               ? LIVE_UPDATES_ERROR
               : null
-            : 'Failed to load message threads',
+            : LOAD_ERROR,
         });
       } catch (err) {
         if (!isCurrent()) return;

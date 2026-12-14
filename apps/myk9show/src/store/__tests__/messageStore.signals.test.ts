@@ -32,6 +32,8 @@ const db = vi.hoisted(() => ({
   messages: [] as DbMessage[],
   threadReads: 0,
   showReads: 0,
+  requestedIds: [] as string[][],
+  failIdReads: false,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -45,12 +47,17 @@ vi.mock('@/services/database/supabaseClient', () => ({
           db.showReads += 1;
           return { order: async () => ({ data: db.threads, error: null }) };
         },
-        in: (column: string) => {
+        in: (column: string, values: string[]) => {
           if (table === 'people') return Promise.resolve({ data: [], error: null });
           if (table === 'show_messages' && column === 'id') {
             // The live refresh reads the changed rows by id.
             db.threadReads += 1;
-            return Promise.resolve({ data: db.messages, error: null });
+            db.requestedIds.push(values);
+            if (db.failIdReads) return Promise.resolve({ data: null, error: new Error('down') });
+            return Promise.resolve({
+              data: db.messages.filter(m => values.includes(m.id)),
+              error: null,
+            });
           }
           return { order: async () => ({ data: db.messages, error: null }) };
         },
@@ -100,6 +107,8 @@ describe('message live signals', () => {
     db.messages = [];
     db.threadReads = 0;
     db.showReads = 0;
+    db.requestedIds = [];
+    db.failIdReads = false;
     toasts.addToast.mockReset();
   });
 
@@ -187,8 +196,11 @@ describe('message live signals', () => {
     ];
 
     sub.listener(signal('known', 'UPDATE'));
+    sub.listener(signal('mine'));
+    sub.listener(signal('seen'));
     await settle();
 
+    expect(db.requestedIds).toEqual([['known', 'mine', 'seen']]);
     expect(toasts.addToast).not.toHaveBeenCalled();
     expect(useMessageStore.getState().messagesByThread['thread-1']).toHaveLength(3);
   });
@@ -337,6 +349,31 @@ describe('message live signals', () => {
 
     expect(db.threadReads).toBe(1);
     expect(db.showReads).toBe(1);
+  });
+
+  it('turns a failed live read into a load error so the retry path re-reads', async () => {
+    const sub = await joined();
+    db.failIdReads = true;
+
+    sub.listener(signal('m1'));
+    await settle();
+
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
+  it('keeps a load error when the reconnect recovery read fails', async () => {
+    const sub = await joined();
+    sub.onStatus?.('CHANNEL_ERROR');
+    db.threads = [];
+    useMessageStore.setState({ currentShowIds: ['show-1'] });
+    const original = useMessageStore.getState().fetchThreads;
+    useMessageStore.setState({ fetchThreads: vi.fn(async () => false) });
+
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+    useMessageStore.setState({ fetchThreads: original });
   });
 
   it('ignores a status from a subscription that was replaced', async () => {

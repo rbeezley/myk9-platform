@@ -145,6 +145,17 @@ describe('entry rush target', () => {
     );
   });
 
+  it('refuses a denied local target', () => {
+    expect(() =>
+      assertRushTargetAgrees({
+        projectRef: 'local',
+        dbUrl: local,
+        supabaseUrlOverride: auth,
+        deniedRefs: ['local'],
+      })
+    ).toThrow(/DENIED_PROJECT_REFS/);
+  });
+
   it('refuses a multi-host database URL for a local run', () => {
     expect(() =>
       assertRushTargetAgrees({

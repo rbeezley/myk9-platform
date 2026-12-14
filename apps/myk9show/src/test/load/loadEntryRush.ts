@@ -339,6 +339,10 @@ export interface RushPsqlConnection {
  */
 export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnection {
   const { projectRef, dbUrl, supabaseUrlOverride } = config;
+  // Denial wins over everything, local included, as in loadTarget.ts.
+  if (config.deniedRefs?.includes(projectRef)) {
+    throw new Error(`Project ${projectRef} is on LOAD_TEST_DENIED_PROJECT_REFS.`);
+  }
   const db = parseUrl(dbUrl, 'SUPABASE_DB_URL');
   if (db.protocol !== 'postgresql:' && db.protocol !== 'postgres:') {
     throw new Error('SUPABASE_DB_URL must be a postgresql:// URL.');
@@ -369,9 +373,6 @@ export function assertRushTargetAgrees(config: RushTargetConfig): RushPsqlConnec
     throw new Error(
       'LOAD_TEST_PROJECT_REF must be "local" or a 20 character Supabase project ref.'
     );
-  }
-  if (config.deniedRefs?.includes(projectRef)) {
-    throw new Error(`Project ${projectRef} is on LOAD_TEST_DENIED_PROJECT_REFS.`);
   }
   if (!config.cloudApproved) {
     throw new Error('A hosted rush run needs LOAD_TEST_CLOUD_APPROVED=true.');

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { MembersTable } from './ClubMemberTables';
-import { TYPE_BADGE_CLASSES, STATUS_BADGE_CLASSES } from './ClubMemberDialogs';
+import { STATUS_BADGE_CLASSES } from './ClubMemberDialogs';
 import type { ClubMember, ClubOfficer } from '@/types/club-membership-types';
 import { memberRow, noopRoleActions } from './__tests__/clubPersonRowFixtures';
 
@@ -167,7 +167,7 @@ describe('MembersTable officer rows (the old Officers table, MYK9-2364)', () => 
 });
 
 describe('membership badge tokens', () => {
-  const ALL = [...Object.values(TYPE_BADGE_CLASSES), ...Object.values(STATUS_BADGE_CLASSES)];
+  const ALL = Object.values(STATUS_BADGE_CLASSES);
 
   it('maps every badge to a semantic token class (no raw palette)', () => {
     ALL.forEach(cls => {
@@ -201,15 +201,6 @@ describe('membership badge tokens', () => {
     // keeping the semantic text colour - 1.15:1 to 2.58:1 depending on chip.
     ALL.forEach(cls => {
       expect(cls).toMatch(/hover:bg-/);
-    });
-  });
-
-  it('does not key a membership category to the user-selectable accent', () => {
-    // bg-primary/10 + text-primary measures 4.13:1 on Dusk and 3.91:1 on
-    // Heather in dark mode - below AA. A category must not be legible for some
-    // accent choices and not others.
-    Object.values(TYPE_BADGE_CLASSES).forEach(cls => {
-      expect(cls).not.toMatch(/text-primary\b/);
     });
   });
 });

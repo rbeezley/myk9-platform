@@ -164,7 +164,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
         <ClubRequestsCard membership={membershipRequests.listProps} secretary={roleRequestsProps} />
 
         <Card className="border border-border rounded-2xl shadow-sm ">
-          <CardContent className="space-y-4 p-6">
+          <CardContent className="space-y-4 p-4 sm:p-6">
             <p className="text-sm text-muted-foreground">{ROLE_EXPLAINER}</p>
             <ClubRoleNotices
               showAccessUnavailable={showAccessUnavailable}
@@ -193,7 +193,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
               <ListFilterBar
                 searchValue={searchQuery}
                 onSearchChange={setSearchQuery}
-                searchPlaceholder="Search people by name or email..."
+                searchPlaceholder="Search people"
                 fields={[list.statusField]}
               />
             )}

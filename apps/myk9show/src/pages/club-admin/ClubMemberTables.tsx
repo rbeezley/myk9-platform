@@ -18,12 +18,13 @@ import {
   type MembershipStatus,
   type ClubOfficer,
 } from '@/types/club-membership-types';
-import { TYPE_BADGE_CLASSES, STATUS_BADGE_CLASSES } from './ClubMemberDialogs';
+import { STATUS_BADGE_CLASSES } from './ClubMemberDialogs';
 import { MemberActionMenu, type RoleActions } from './MemberActionMenu';
 import type { ClubPersonRow } from './clubMemberRows';
 
 /** Placeholder for an empty table cell (ASCII hyphen — no em dash in UI copy). */
 const EMPTY_CELL = '-';
+const NOT_A_MEMBER = 'Not a club member';
 
 /** "Jun 2025 - Jun 2027", "From Jun 2025" or the empty cell. */
 function termLabel(officer: ClubOfficer): string {
@@ -115,16 +116,22 @@ export const MembersTable: React.FC<MembersTableProps> = ({
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-[color:var(--chip-stone-bg)]">
-            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Name</th>
-            <th className="text-left px-4 py-3 font-semibold text-muted-foreground hidden sm:table-cell">
+            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground">
+              Name
+            </th>
+            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden sm:table-cell">
               Email
             </th>
-            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Type</th>
-            <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Status</th>
-            <th className="text-left px-4 py-3 font-semibold text-muted-foreground hidden md:table-cell">
+            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden md:table-cell">
+              Type
+            </th>
+            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground">
+              Status
+            </th>
+            <th className="text-left px-2 py-3 md:px-4 font-semibold text-muted-foreground hidden md:table-cell">
               Joined
             </th>
-            <th className="text-right px-4 py-3 font-semibold text-muted-foreground">
+            <th className="text-right px-2 py-3 md:px-4 font-semibold text-muted-foreground">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -132,39 +139,41 @@ export const MembersTable: React.FC<MembersTableProps> = ({
         <tbody>
           {rows.map(row => (
             <tr key={row.key} className="border-b border-border hover:bg-accent transition-colors">
-              <td className="px-4 py-3 font-medium text-foreground">
+              <td className="px-2 py-3 md:px-4 font-medium text-foreground [overflow-wrap:anywhere]">
                 <span className="flex flex-wrap items-center gap-2">
                   {row.name}
                   <RoleBadges row={row} />
                 </span>
+                {/* Below md the Type column is hidden: type sits under the name, as plain text. */}
+                <span className="mt-0.5 block text-xs font-normal text-muted-foreground md:hidden">
+                  {row.member ? MEMBERSHIP_TYPE_LABELS[row.member.membershipType] : 'Not a member'}
+                </span>
               </td>
-              <td className="px-4 py-3 text-muted-foreground hidden sm:table-cell">
+              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden sm:table-cell">
                 {row.email || EMPTY_CELL}
               </td>
-              <td className="px-4 py-3">
-                {row.member ? (
-                  <Badge className={TYPE_BADGE_CLASSES[row.member.membershipType]}>
-                    {MEMBERSHIP_TYPE_LABELS[row.member.membershipType]}
-                  </Badge>
-                ) : (
-                  <span className="text-muted-foreground">Not a club member</span>
-                )}
+              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden md:table-cell whitespace-nowrap">
+                {row.member ? MEMBERSHIP_TYPE_LABELS[row.member.membershipType] : NOT_A_MEMBER}
               </td>
-              <td className="px-4 py-3">
-                {row.member ? (
+              <td className="px-2 py-3 md:px-4 whitespace-nowrap">
+                {row.member?.membershipStatus === 'active' && (
+                  <span className="text-foreground">
+                    {MEMBERSHIP_STATUS_LABELS[row.member.membershipStatus]}
+                  </span>
+                )}
+                {row.member && row.member.membershipStatus !== 'active' && (
                   <Badge className={STATUS_BADGE_CLASSES[row.member.membershipStatus]}>
                     {MEMBERSHIP_STATUS_LABELS[row.member.membershipStatus]}
                   </Badge>
-                ) : (
-                  EMPTY_CELL
                 )}
+                {!row.member && EMPTY_CELL}
               </td>
-              <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">
+              <td className="px-2 py-3 md:px-4 text-muted-foreground hidden md:table-cell">
                 {row.member?.joinedDate
                   ? formatShortCalendarDate(row.member.joinedDate)
                   : EMPTY_CELL}
               </td>
-              <td className="px-4 py-3 text-right">
+              <td className="px-2 py-3 md:px-4 text-right">
                 <MemberActionMenu
                   row={row}
                   onChangeType={onChangeType}

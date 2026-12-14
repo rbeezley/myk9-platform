@@ -125,18 +125,25 @@ test.describe('Club-admin responsive Members', () => {
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
 
-      // Horizontal table scrolling is allowed, but it must not pan the page.
-      await table.evaluate(el => {
-        el.parentElement!.scrollLeft = el.parentElement!.scrollWidth;
-      });
+      // MYK9-3011: each row's action button is on screen beside its name with no table scrolling.
       const actions = table.getByRole('button', { name: 'Actions for Jordan Ellis' });
+      // Bring the row on screen vertically only, in whichever pane scrolls (window or the detail
+      // pane): the name cell sits at the table's left edge, so inline "nearest" never pans it.
+      await actions.evaluate(el => {
+        el.closest('tr')!
+          .querySelector('td')!
+          .scrollIntoView({ block: 'center', inline: 'nearest' });
+      });
+      expect(await table.evaluate(el => el.parentElement!.scrollLeft)).toBe(0);
+      await expect(actions).toBeInViewport({ ratio: 1 });
+      if (viewport.width < 768) await expect(actions).toContainText('Actions');
       await actions.click();
       await expect(page.getByRole('menuitem', { name: 'Revoke show secretary' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
-      await page.getByPlaceholder('Search people by name or email...').fill('Jordan');
+      await page.getByPlaceholder('Search people').fill('Jordan');
       await expect(table.getByRole('row')).toHaveCount(2);
-      await page.getByPlaceholder('Search people by name or email...').fill('');
+      await page.getByPlaceholder('Search people').fill('');
       await expect(table.getByRole('row')).toHaveCount(6);
       await page.getByRole('button', { name: 'Add', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Add member', exact: true }).click();

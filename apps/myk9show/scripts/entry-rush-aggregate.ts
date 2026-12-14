@@ -1,7 +1,7 @@
 /**
  * Judges one entry-rush step from the shard artifacts every runner wrote (MYK9-3024).
  *
- *   pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json> <compute-tier> [platform.txt]
+ *   pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json> <compute-tier> [platform.json]
  *
  * <reconcile.json> is the report `entry-rush-fixture.ts reconcile` writes when
  * RUSH_RECONCILE_OUT is set: its violations plus a fingerprint of the ledgers it checked, which
@@ -9,9 +9,14 @@
  * `entry-rush-result.json` and `entry-rush-evidence.md` next to the shards, prints the evidence,
  * and exits 1 when the step failed or the set is not one complete run.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aggregateRushStep, renderRushEvidence } from '../src/test/load/loadEntryRushAggregate';
+import {
+  aggregateRushStep,
+  renderRushEvidence,
+  rushPlatformLines,
+} from '../src/test/load/loadEntryRushAggregate';
+import { readUsablePlatformArtifact } from '../src/test/load/loadPlatformArtifact';
 import type { RushReconcileReport } from '../src/test/load/loadEntryRushReconcile';
 import type { RushShardArtifact } from '../src/test/load/loadEntryRushRun';
 
@@ -30,7 +35,7 @@ function main(): number {
   const [dir, reconcilePath, computeTier, platformPath] = process.argv.slice(2);
   if (!dir || !reconcilePath || !computeTier) {
     console.error(
-      'Usage: entry-rush-aggregate.ts <shard-dir> <reconcile.json> <compute-tier> [platform.txt]'
+      'Usage: entry-rush-aggregate.ts <shard-dir> <reconcile.json> <compute-tier> [platform.json]'
     );
     return 2;
   }
@@ -46,10 +51,18 @@ function main(): number {
       `${reconcilePath} is not a reconcile report (run reconcile with RUSH_RECONCILE_OUT).`
     );
   }
-  const platform =
-    platformPath && existsSync(platformPath)
-      ? readFileSync(platformPath, 'utf8').split('\n').filter(Boolean)
-      : [];
+  // Read through the existing run-identity validation: another run's telemetry never counts.
+  let unavailable = 'no platform artifact was given';
+  const sampled = platformPath
+    ? readUsablePlatformArtifact(
+        platformPath,
+        { runId: artifacts[0]?.runId ?? '', startAtMs: artifacts[0]?.startAtMs ?? 0 },
+        reason => {
+          unavailable = reason;
+        }
+      )
+    : undefined;
+  const platform = rushPlatformLines(sampled?.platform, unavailable);
   const result = aggregateRushStep(artifacts, report, computeTier, platform);
   const markdown = renderRushEvidence(result);
   writeFileSync(join(dir, 'entry-rush-result.json'), JSON.stringify(result, null, 2));

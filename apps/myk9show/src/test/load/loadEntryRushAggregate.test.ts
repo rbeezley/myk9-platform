@@ -4,7 +4,9 @@ import {
   aggregateRushStep,
   assertRushShardSet,
   highestPassingRushStep,
+  renderRushCapacity,
   renderRushEvidence,
+  rushPlatformLines,
   type RushStepResult,
 } from './loadEntryRushAggregate';
 import { rushLedgerFingerprint, type RushReconcileReport } from './loadEntryRushReconcile';
@@ -171,5 +173,69 @@ describe('highest passing step', () => {
     expect(highestPassingRushStep([result(50, false), result(100, true)])).toBeNull();
     expect(highestPassingRushStep([result(50, true), result(200, true)])).toBe(50);
     expect(highestPassingRushStep([])).toBeNull();
+  });
+});
+
+describe('entry rush capacity and telemetry reports', () => {
+  const passed = (step: RushStepResult['step'], pass = true): RushStepResult => ({
+    ...aggregateRushStep(twoShards(), report(twoShards(), pass ? [] : ['x']), 'Micro'),
+    step,
+  });
+
+  it('refuses two results for one step instead of letting input order decide', () => {
+    expect(() => highestPassingRushStep([passed(50, false), passed(50, true)])).toThrow(
+      /same step/
+    );
+    expect(() => highestPassingRushStep([passed(50, true), passed(50, false)])).toThrow(
+      /same step/
+    );
+  });
+
+  it('lists every step with its own result and states only the proven capacity', () => {
+    const text = renderRushCapacity([passed(100), passed(50), passed(200, false)]);
+    expect(text).toContain('capacity on Micro');
+    expect(text).toContain('Highest step proven: 100 exhibitors');
+    expect(text).toContain('| 50 | pass |');
+    expect(text).toContain('| 200 | FAIL |');
+    expect(text).toContain('| 300 | not run |');
+  });
+
+  it('proves nothing above a failed or missing baseline, whichever it is', () => {
+    const failedBaseline = renderRushCapacity([passed(50, false), passed(100)]);
+    expect(failedBaseline).toContain('Highest step proven: none');
+    expect(failedBaseline).toContain('| 50 | FAIL |');
+    expect(failedBaseline).toContain('| 100 | pass |');
+    const missingBaseline = renderRushCapacity([passed(100), passed(200)]);
+    expect(missingBaseline).toContain('Highest step proven: none');
+    expect(missingBaseline).toContain('| 50 | not run |');
+    const gap = renderRushCapacity([passed(50), passed(200)]);
+    expect(gap).toContain('Highest step proven: 50 exhibitors');
+    expect(gap).toContain('| 100 | not run |');
+  });
+
+  it('renders the slowest statements and marks missing measurements', () => {
+    const lines = rushPlatformLines({
+      peakCpuPercent: 91,
+      peakIoPercent: Number.NaN,
+      peakConnections: 40,
+      statementDeltas: [
+        { queryId: 'a', calls: 1, rows: 1, totalExecTimeMs: 10, meanExecTimeMs: 10 },
+        { queryId: 'b', calls: 2, rows: 2, totalExecTimeMs: 900, meanExecTimeMs: 450 },
+      ],
+    } as never);
+    expect(lines[0]).toBe('Peak CPU 91%');
+    expect(lines[1]).toBe('Peak IO not sampled');
+    expect(lines[3]).toContain('Statement b');
+    const partial = rushPlatformLines({
+      peakCpuPercent: 50,
+      peakIoPercent: 5,
+      peakConnections: Number.NaN,
+      observedPeakConnections: 88,
+      statementDeltas: [],
+    } as never);
+    expect(partial[2]).toBe('Peak connections observed 88 (some probes missed)');
+    expect(rushPlatformLines(undefined)).toEqual([
+      'Database telemetry unavailable: the sampler artifact was missing or did not match this run.',
+    ]);
   });
 });

@@ -454,9 +454,53 @@ Set `RUSH_RECONCILE_OUT=<file>` on `reconcile` to also write a report: its viola
 fingerprint of the ledgers it checked (the exit status is unchanged). The aggregate refuses a report
 whose fingerprint is not these shards' ledgers, shards that do not share one start time and ramp,
 and results that span more than one compute tier. `pnpm exec tsx scripts/entry-rush-aggregate.ts <shard-dir> <reconcile.json>
-<compute-tier> [platform.txt]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
+<compute-tier> [platform.json]` then reads every runner's `entry-rush-*-shard<n>.json`, refuses
 anything but one complete run of one step (every shard exactly once, the planned exhibitors adding
 up to the step), judges it with `evaluateRushStep`, writes `entry-rush-result.json` and
 `entry-rush-evidence.md`, and exits 1 on a failed step. `highestPassingRushStep` reports the highest
 step that passed with every lower step also passing: a pass above a failure is not capacity
-evidence. The GitHub workflow that dispatches the runners is PR 3c.
+evidence.
+
+### The workflow (PR 3c)
+
+`.github/workflows/entry-rush-rehearsal.yml` (manual only) runs one step per dispatch: pick the
+step (50 to 400) and the compute size the project is on now (it labels the evidence, nothing more).
+It needs the `load-rehearsal` environment's reviewer approval and the project ref typed as the
+confirmation, and shares the show-day rehearsal's concurrency group, so the two never run together.
+Jobs: prepare (checks the secrets and that the Stripe key is `sk_test_`, the runner headroom, and
+that the fixture starts empty; seeds the rush fixture), the platform sampler (window = the step's
+ramp plus ten minutes, `LOAD_TEST_PLATFORM_DURATION_MS`), 16 real-browser runners at one barrier,
+aggregate (reconcile, then judge; evidence goes to the job summary and the `rush-evidence`
+artifact), and cleanup, which always runs: `teardown` then `verify-clean`.
+
+Secrets it needs beyond the show-day rehearsal's: `STRIPE_TEST_SECRET_KEY` (the app's Stripe test
+sandbox key, the one Nightly uses; the workflow refuses anything but `sk_test_`) and
+`RUSH_EXHIBITOR_PASSWORD` (the shared password of the test exhibitors).
+
+The rush runs on the app's Stripe test sandbox (owner decision 2026-12-14) and needs exactly one
+ENABLED webhook endpoint there, which the Nightly paid journeys refuse to run beside
+(`stripeWebhookEndpointGuard.ts`). So Nightly's paid runs fail while the endpoint exists: the owner
+adds it just before a rush run and removes it right after. Owner setup, none of which this
+workflow or its author does:
+
+1. In the sandbox register exactly one endpoint,
+   `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, subscribed to
+   `checkout.session.completed` (the payments) and `customer.created` (only so step 3 can send a
+   signed event the app ignores).
+2. Set the production project's `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret
+   (`stripe-webhook` needs it and `STRIPE_SECRET_KEY`; an old signing secret cannot verify the new
+   endpoint's deliveries, so payments would succeed and never be fulfilled). Its `STRIPE_SECRET_KEY`
+   must be this sandbox's key.
+3. In the Stripe dashboard send a test event of a type the app ignores (for example
+   `customer.created`) to the endpoint. The delivery must show HTTP 200 with `{"received":true}`:
+   that is a signed event the function verified with the signing secret. A 400 "signature
+   verification failed" means the secret is wrong, and payments would succeed and never be
+   fulfilled; do not dispatch until it reads 200. Then run step 50 first: `prepare` refuses to seed
+   unless the sandbox has that one enabled endpoint, the spec refuses to open a browser otherwise,
+   and `reconcile` fails any payment that was never fulfilled.
+4. After the run, remove the endpoint so Nightly's paid journeys run again.
+
+`scripts/entry-rush-capacity.ts <entry-rush-result.json>...` turns one tier's saved step results
+(the `rush-evidence` artifacts) into the per-tier capacity report; it refuses two results for one
+step or results from two tiers. Nothing here runs without the owner's go, and only the owner
+resizes the database.

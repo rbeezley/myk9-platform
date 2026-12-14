@@ -1,3 +1,4 @@
+import { NO_ERROR_CODE } from './loadErrorCodes';
 import type { LoadEvaluation, LoadObservation } from './loadEvaluation';
 
 /**
@@ -111,6 +112,16 @@ export function evaluateStepVerdict(
   const timeouts = (observation.apiErrorCounts ?? [])
     .filter(entry => entry.code === STATEMENT_TIMEOUT_CODE)
     .reduce((sum, entry) => sum + entry.count, 0);
+  // An HTTP 5xx whose body carried no readable code could have been a statement timeout, so it
+  // cannot be counted as zero timeouts.
+  const unreadable = (observation.apiErrorCounts ?? [])
+    .filter(entry => entry.status >= 500 && entry.code === NO_ERROR_CODE)
+    .reduce((sum, entry) => sum + entry.count, 0);
+  if (unreadable > 0) {
+    failures.push(
+      `${unreadable} server error${unreadable === 1 ? '' : 's'} had no readable error code, so a statement timeout cannot be ruled out.`
+    );
+  }
   if (timeouts > 0) {
     failures.push(`${timeouts} statement timeout${timeouts === 1 ? '' : 's'} (57014) occurred.`);
   }

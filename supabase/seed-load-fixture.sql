@@ -757,6 +757,12 @@ SET start_date       = (((now() AT TIME ZONE 'America/Chicago')::date)::timestam
     updated_at       = now()
 WHERE id = 'dededede-0000-0000-0000-000000000010'::uuid;
 
+-- Moving a published show's trial dates would queue automatic "show changed" emails to its
+-- entrants about 5 minutes later (trg_queue_show_changed_email_trial). A rehearsal re-date is not
+-- a real change, so the trigger is off for this one statement (inside this transaction, so a
+-- failure restores it) and the check below proves nothing was queued.
+ALTER TABLE public.trials DISABLE TRIGGER trg_queue_show_changed_email_trial;
+
 UPDATE public.trials
 SET date = (((now() AT TIME ZONE 'America/Chicago')::date) + CASE WHEN id = 'dededede-0000-0000-0000-000000000021'::uuid THEN 0 ELSE 1 END),
     updated_at = now()
@@ -768,9 +774,12 @@ WHERE show_id = 'dededede-0000-0000-0000-000000000010'::uuid
     'dededede-0000-0000-0000-000000000024'::uuid
   );
 
+ALTER TABLE public.trials ENABLE TRIGGER trg_queue_show_changed_email_trial;
+
 DO $$
 DECLARE
   v_moved integer;
+  v_queued integer;
 BEGIN
   SELECT count(*) INTO v_moved
   FROM public.trials t
@@ -780,6 +789,15 @@ BEGIN
     AND t.date >= (((now() AT TIME ZONE 'America/Chicago')::date));
   IF v_moved <> 4 THEN
     RAISE EXCEPTION 'MYK9-3026 expected the demo show''s 4 trials on show day, found %', v_moved;
+  END IF;
+  SELECT count(*) INTO v_queued
+  FROM public.show_lifecycle_email_jobs j
+  WHERE j.show_id = 'dededede-0000-0000-0000-000000000010'::uuid
+    AND j.step_type = 'show_changed'
+    AND j.status = 'ready'
+    AND j.due_at > now();
+  IF v_queued <> 0 THEN
+    RAISE EXCEPTION 'MYK9-3026 the date move queued % show-changed email job(s)', v_queued;
   END IF;
 END $$;
 

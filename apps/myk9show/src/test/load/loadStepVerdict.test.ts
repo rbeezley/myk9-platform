@@ -140,6 +140,15 @@ describe('step verdict', () => {
     expect(older.passed).toBe(false);
   });
 
+  it('refuses an HTTP 500 with no readable code, since a timeout cannot be ruled out', () => {
+    const verdict = evaluateStepVerdict(
+      { ...passing(), apiErrorCounts: [{ status: 500, code: 'none', count: 1 }] },
+      OK
+    );
+    expect(verdict.passed).toBe(false);
+    expect(verdict.failures.join(' ')).toContain('no readable error code');
+  });
+
   it('treats absent error-code evidence as a miss, not zero timeouts', () => {
     const verdict = evaluateStepVerdict({ ...passing(), apiErrorCounts: undefined }, OK);
     expect(verdict.passed).toBe(false);

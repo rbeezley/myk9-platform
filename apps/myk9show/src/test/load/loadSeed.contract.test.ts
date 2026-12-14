@@ -267,6 +267,12 @@ describe('multi-show seed agrees with the fixture', () => {
     expect(block).not.toMatch(/INSERT INTO|DELETE FROM/);
     for (const trial of PRIMARY_LOAD_SHOW.trials) expect(block).toContain(trial.trialId);
     expect(block).toContain("expected the demo show''s 4 trials on show day");
+    // The re-date must not queue "show changed" emails to the show's entrants (MYK9-3026).
+    expect(block).toContain('DISABLE TRIGGER trg_queue_show_changed_email_trial');
+    expect(block).toContain('ENABLE TRIGGER trg_queue_show_changed_email_trial');
+    expect(block.indexOf('DISABLE TRIGGER')).toBeLessThan(block.indexOf('UPDATE public.trials'));
+    expect(block.indexOf('ENABLE TRIGGER')).toBeGreaterThan(block.indexOf('UPDATE public.trials'));
+    expect(block).toContain('show-changed email job');
   });
 
   it('leaves the original show untouched by the multi-show block', () => {

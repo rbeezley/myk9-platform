@@ -47,12 +47,12 @@ describe('pagers stop on an empty page, not a short one (MYK9-2252)', () => {
     expect(server.table.requests.at(-1)).toMatch(/-> 300$/);
   });
 
-  it('fetchVisibleRegistrationIds returns the whole id set', async () => {
+  it('fetchVisibleRegistrationIds returns the whole id set and still ends on an empty page (pruning scan)', async () => {
     server.table = createFakePostgrestTable(makeRows(), 500);
 
     const ids = await fetchVisibleRegistrationIds();
 
     expect(ids?.size).toBe(COUNT);
-    expect(server.table.requests.at(-1)).toMatch(/-> 300$/);
+    expect(server.table.requests.at(-1)).toMatch(/-> 0$/);
   });
 });

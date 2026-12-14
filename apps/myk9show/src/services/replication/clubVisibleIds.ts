@@ -3,7 +3,6 @@
  * prune (MYK9-2252, MYK9-2168). Returns null on any failure or a partial read,
  * so the caller prunes nothing.
  */
-import { pageEndsRead } from './pagerServerLimit';
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
@@ -25,7 +24,6 @@ export async function readVisibleClubIds(
   // so a set past one response (or a hosted max_rows below 1,000) is read whole.
   const liveIds = new Set<string>();
   let lastId: string | undefined;
-  let previousPageLength = 0;
   for (;;) {
     let idsQuery = supabase.from('clubs').select('id');
     if (signal) idsQuery = idsQuery.abortSignal(signal);
@@ -41,9 +39,6 @@ export async function readVisibleClubIds(
     // A page ending on the id the cursor already sits on means the server ignored it;
     // the count check below then refuses to prune against whatever was read.
     if (pageLastId === lastId) break;
-    // A page shorter than a server limit already observed is the last (MYK9-3019).
-    if (pageEndsRead(previousPageLength, data.length, POSTGREST_MAX_ROWS)) break;
-    previousPageLength = data.length;
     lastId = pageLastId;
   }
 

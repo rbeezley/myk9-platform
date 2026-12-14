@@ -8,7 +8,9 @@
  * provably the last one only when it is shorter than BOTH that floor and the page
  * size it was requested at: a full page of a smaller request is not a final page.
  * Until a page has been seen to be followed by more rows nothing is known, and
- * every pager keeps asking for the empty page, exactly as before.
+ * every pager keeps asking for the empty page, exactly as before. The id scans that
+ * drive pruning never use this: a truncated id set must not look complete, so they
+ * always end on an empty page.
  */
 export interface PagerServerLimit {
   /**

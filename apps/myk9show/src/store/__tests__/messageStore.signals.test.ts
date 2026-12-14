@@ -376,6 +376,45 @@ describe('message live signals', () => {
     useMessageStore.setState({ fetchThreads: original });
   });
 
+  it('clears a live-read load error after a full recovery, but not while a channel is down', async () => {
+    const sub = await joined();
+    db.failIdReads = true;
+    sub.listener(signal('m1'));
+    await settle();
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+
+    sub.onStatus?.('CLOSED');
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    expect(useMessageStore.getState().error).toBeNull();
+  });
+
+  it('recovers when the first join lands after the initial read, not before', async () => {
+    const sub = await joined();
+    db.showReads = 0;
+    sub.onStatus?.('SUBSCRIBED');
+    await settle();
+    expect(db.showReads).toBe(1);
+
+    useMessageStore.getState().unsubscribe();
+    live.subs.length = 0;
+    db.showReads = 0;
+    const loading = useMessageStore.getState().subscribe(['show-1']);
+    live.subs[0]!.onStatus?.('SUBSCRIBED');
+    await loading;
+    await settle();
+    expect(db.showReads).toBe(1);
+  });
+
+  it('keeps a live-read error recorded during the initial load', async () => {
+    const loading = useMessageStore.getState().subscribe(['show-1']);
+    // A live read that failed while the initial load was still running.
+    useMessageStore.setState({ error: 'Failed to load message threads' });
+    await vi.advanceTimersByTimeAsync(400);
+    await loading;
+    expect(useMessageStore.getState().error).toBe('Failed to load message threads');
+  });
+
   it('ignores a status from a subscription that was replaced', async () => {
     const sub = await joined();
     useMessageStore.getState().unsubscribe();

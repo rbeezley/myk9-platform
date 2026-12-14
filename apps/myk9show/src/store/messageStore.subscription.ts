@@ -42,6 +42,8 @@ export function createMessageSubscriptions(
   let dirty = new Map<string, { threadId: string; showId: string }>();
   let recoverPending = false;
   const downTopics = new Set<string>();
+  const joinedTopics = new Set<string>();
+  let initialReadDone = false;
 
   const stopStaffTopics = () => {
     for (const stop of staffStops.values()) stop();
@@ -54,6 +56,8 @@ export function createMessageSubscriptions(
     dirty = new Map();
     recoverPending = false;
     downTopics.clear();
+    joinedTopics.clear();
+    initialReadDone = false;
   };
 
   const knownMessageIds = () =>
@@ -136,12 +140,20 @@ export function createMessageSubscriptions(
     }
   };
 
-  const hydrateShows = async (showIds: readonly string[], isCurrent: () => boolean) => {
+  /** `full` = every subscribed show was re-read, so a success also clears an earlier live-read error. */
+  const hydrateShows = async (
+    showIds: readonly string[],
+    isCurrent: () => boolean,
+    full = false
+  ) => {
     const before = knownMessageIds();
     const results = await Promise.all(showIds.map(id => get().fetchThreads(id, isCurrent)));
     if (isCurrent()) {
       notifyNew(before);
       if (!results.every(Boolean)) set({ error: LOAD_ERROR });
+      else if (full && get().error === LOAD_ERROR) {
+        set({ error: downTopics.size > 0 ? LIVE_UPDATES_ERROR : null });
+      }
     }
     return results;
   };
@@ -155,7 +167,7 @@ export function createMessageSubscriptions(
     recoverPending = false;
     if (!isCurrent()) return;
     if (recover) {
-      void hydrateShows(get().currentShowIds, isCurrent);
+      void hydrateShows(get().currentShowIds, isCurrent, true);
       return;
     }
     const knownThreads = new Set(get().threads.map(t => t.id));
@@ -201,7 +213,12 @@ export function createMessageSubscriptions(
       (status: LiveSignalStatus) => {
         if (!isCurrent()) return;
         if (status === 'SUBSCRIBED') {
-          if (!downTopics.delete(topic)) return;
+          const wasDown = downTopics.delete(topic);
+          const firstJoin = !joinedTopics.has(topic);
+          joinedTopics.add(topic);
+          // A first join that lands after the initial read finished may have missed what came
+          // between the snapshot and the join, so it recovers like a rejoin.
+          if (!wasDown && !(firstJoin && initialReadDone)) return;
           recoverPending = true;
           schedule(isCurrent);
           if (downTopics.size === 0 && get().error === LIVE_UPDATES_ERROR) set({ error: null });
@@ -288,14 +305,12 @@ export function createMessageSubscriptions(
         );
         if (!isCurrent()) return;
 
+        initialReadDone = true;
         set({
           isLoading: false,
-          // A live channel that already failed keeps its own error; only a clean join clears it.
-          error: hydrated.every(Boolean)
-            ? get().error === LIVE_UPDATES_ERROR
-              ? LIVE_UPDATES_ERROR
-              : null
-            : LOAD_ERROR,
+          // subscribe() cleared the error first, so any error now was recorded by a live channel
+          // or a live read during this load; a clean read must not erase it.
+          error: hydrated.every(Boolean) ? get().error : LOAD_ERROR,
         });
       } catch (err) {
         if (!isCurrent()) return;

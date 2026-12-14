@@ -136,19 +136,26 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
   return (
     <>
       <div className="space-y-6" aria-label={`${clubName} members`}>
+        {/* The task, named for the club: a link here lands with this at the top (MYK9-3004). */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Badge className="bg-primary/10 text-primary border-primary/20">
-              {activeMemberCount} active member{activeMemberCount !== 1 ? 's' : ''}
-            </Badge>
-            {/* No count while the officers query is failed: `officers`
-                falls back to [] there, and "0 officers" is a claim we
-                cannot support. */}
-            <Badge className="bg-[color:var(--chip-stone-bg)] text-[color:var(--chip-stone-fg)] border-transparent hover:bg-[color:var(--chip-stone-bg)]">
-              {officersUnavailable
-                ? 'Officers unavailable'
-                : `${officers.length} officer${officers.length !== 1 ? 's' : ''}`}
-            </Badge>
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold text-foreground">{clubName} members</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="bg-primary/10 text-primary border-primary/20">
+                {activeMemberCount} active member{activeMemberCount !== 1 ? 's' : ''}
+              </Badge>
+              {/* No count while the officers query is failed: `officers`
+                  falls back to [] there, and "0 officers" is a claim we
+                  cannot support. */}
+              <Badge className="bg-[color:var(--chip-stone-bg)] text-[color:var(--chip-stone-fg)] border-transparent hover:bg-[color:var(--chip-stone-bg)]">
+                {officersUnavailable
+                  ? 'Officers unavailable'
+                  : `${officers.length} officer${officers.length !== 1 ? 's' : ''}`}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Use Add to bring someone in as a member, club admin, show secretary or officer.
+            </p>
           </div>
           <ClubAddMenu
             onAddMember={() => setShowAddMember(true)}

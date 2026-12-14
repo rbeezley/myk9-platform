@@ -1,4 +1,4 @@
-import React, { Suspense, useMemo } from 'react';
+import React, { Suspense, useMemo, useRef } from 'react';
 import { Calendar, Info, Users, CreditCard } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
@@ -18,6 +18,7 @@ import { AdminTabFallback } from './AdminTabFallback';
 import { ClubDialogs } from './ClubDialogs';
 import { ClubShowsPanel } from './ClubShowsPanel';
 import { useClubDetailsState } from './useClubDetailsState';
+import { useLandOnClubTask } from './useLandOnClubTask';
 import { RevokeClubAuthorizationDialog } from './RevokeClubAuthorizationDialog';
 
 export type { ClubDetailsProps };
@@ -42,6 +43,16 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
   const embedded = useEmbeddedDetail();
   const [searchParams] = useSearchParams();
   const closeTo = `/clubs${clubsFilterQuery(searchParams.get('search') ?? '')}`;
+  // MYK9-3004: a link to Members or Payments lands with that task at the top of the screen.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  useLandOnClubTask(
+    searchParams.get('tab') ?? '',
+    state.activeTab,
+    !state.rbacLoading,
+    tabsRef,
+    headerRef
+  );
 
   // Build tab definitions — must be before early returns (rules of hooks)
   const { upcomingShows, pastShows, showsStatus } = state;
@@ -87,13 +98,15 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
         />
 
         {/* The hero: logo, name, badges, facts, officials */}
-        <ClubHeader
-          club={selectedClub}
-          onEditPhoto={state.handleEditPhoto}
-          canEditBranding={state.canEditBranding}
-          canAuthorizeClub={state.canAuthorizeClub}
-          isClubAuthorized={state.isClubAuthorized}
-        />
+        <div ref={headerRef}>
+          <ClubHeader
+            club={selectedClub}
+            onEditPhoto={state.handleEditPhoto}
+            canEditBranding={state.canEditBranding}
+            canAuthorizeClub={state.canAuthorizeClub}
+            isClubAuthorized={state.isClubAuthorized}
+          />
+        </div>
         <RevokeClubAuthorizationDialog
           open={state.showRevokeConfirm}
           onOpenChange={state.setShowRevokeConfirm}
@@ -108,7 +121,10 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
         )}
 
         {/* Tabs Section */}
-        <div>
+        <div
+          ref={tabsRef}
+          className="scroll-mt-[calc(var(--app-top-inset,3rem)+4.5rem)] md:scroll-mt-[calc(var(--app-top-inset,3rem)+1rem)]"
+        >
           <PrimaryTabs
             fit
             ariaLabel="Club sections"
@@ -158,7 +174,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
             {state.canManageClubAdmin && (
               <TabsContent value="payments" className="pt-4">
                 <Suspense fallback={<AdminTabFallback label="Loading club payments" />}>
-                  <ClubPaymentsTab clubId={selectedClub.id} />
+                  <ClubPaymentsTab clubId={selectedClub.id} clubName={selectedClub.name} />
                 </Suspense>
               </TabsContent>
             )}

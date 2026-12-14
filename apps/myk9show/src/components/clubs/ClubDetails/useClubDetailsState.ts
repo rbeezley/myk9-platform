@@ -342,6 +342,7 @@ export function useClubDetailsState(selectedClub: Club | null) {
   return {
     // Tab
     activeTab: visibleActiveTab,
+    rbacLoading,
     setActiveTab,
     // Shows (useClubShows: replica when signed in, server for guests)
     upcomingShows: clubShows.upcoming,

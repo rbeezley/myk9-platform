@@ -131,6 +131,8 @@ describe('the header Add menu', () => {
     const item = await screen.findByRole('menuitem', { name: /Appoint show secretary/ });
     expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveTextContent('(list unavailable)');
+    // The reason stays in the accessible description (the name is the plain action).
+    expect(item).toHaveAccessibleDescription(/list unavailable/);
   });
 
   it('Add member adds the chosen person with the chosen type', async () => {
@@ -230,6 +232,7 @@ describe('the header Add menu', () => {
       await user.click(await screen.findByRole('button', { name: 'Add' }));
       const item = await screen.findByRole('menuitem', { name: /Add admin by email/ });
       expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).toHaveAccessibleDescription(/offline/);
     } finally {
       onLine.mockRestore();
     }

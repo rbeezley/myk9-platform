@@ -50,6 +50,41 @@ test.describe('Club-admin membership + staffing journey', () => {
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
+  // MYK9-3004: a My Club link lands with the selected task on screen, before Playwright's own
+  // auto-scroll could hide a miss, so every assertion here is toBeInViewport.
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 820, height: 1024 },
+    { width: 1440, height: 800 },
+  ]) {
+    for (const task of ['members', 'payments'] as const) {
+      test(`/club-admin/${task} lands on the ${task} task at ${viewport.width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await signInAsAdmin(page, `/club-admin/${task}`);
+        await expect(page).toHaveURL(new RegExp(`/clubs/[^/?]+\\?.*tab=${task}`), {
+          timeout: 20_000,
+        });
+        const heading = page.getByRole('heading', { name: new RegExp(`${task}$`, 'i'), level: 2 });
+        await expect(heading).toBeVisible({ timeout: 15_000 });
+        // The panel names the club, and its first action or status is on screen on arrival.
+        await expect(heading).toBeInViewport();
+        // Landed near the top, not merely somewhere on screen (the strip sits under the app bar).
+        await expect
+          .poll(async () => (await heading.boundingBox())?.y ?? Infinity, { timeout: 10_000 })
+          .toBeLessThan(viewport.height / 2);
+        if (task === 'members') {
+          await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeInViewport();
+        } else {
+          await expect(
+            page.getByText(/How (your|this) club receives entry fees/).first()
+          ).toBeInViewport();
+        }
+      });
+    }
+  }
+
   test('Add > Add officer by name shows the Assign Officer dialog with a position field', async ({
     page,
   }) => {

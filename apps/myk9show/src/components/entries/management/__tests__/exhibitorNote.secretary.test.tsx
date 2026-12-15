@@ -52,7 +52,10 @@ const NOTE: ExhibitorNote = {
 
 function groupsWithNote() {
   return groupEntriesByShowRegistration(
-    [entry('e1', 'form-1', 'person-1'), entry('e2', 'form-2', 'person-2')],
+    [
+      { ...entry('e1', 'form-1', 'person-1'), enrollmentPayerId: 'person-1' },
+      { ...entry('e2', 'form-2', 'person-2'), enrollmentPayerId: 'person-2' },
+    ],
     new Map([['person-1', NOTE]])
   );
 }
@@ -77,6 +80,15 @@ describe('a note from the exhibitor in Entry Management (MYK9-3095)', () => {
   it("never shows a dog owner's note on a form someone else placed for her dog", () => {
     const [group] = groupEntriesByShowRegistration(
       [{ ...entry('e1', 'form-1', 'owner-x'), enrollmentPayerId: 'person-1' }],
+      new Map([['owner-x', NOTE]])
+    );
+
+    expect(group?.exhibitorNote).toBeNull();
+  });
+
+  it("shows no note when the form's payer is unknown (the enrollment read failed)", () => {
+    const [group] = groupEntriesByShowRegistration(
+      [{ ...entry('e1', 'form-1', 'owner-x'), enrollmentPayerId: null }],
       new Map([['owner-x', NOTE]])
     );
 

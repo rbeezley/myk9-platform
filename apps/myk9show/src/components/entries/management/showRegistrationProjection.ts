@@ -110,9 +110,9 @@ function getRecommendedAction(
 export type FormExhibitorNote = ExhibitorNote & { authorId: string };
 
 /**
- * MYK9-3095: the note left by the person whose form this is: the form's payer
- * (`enrollments.handler_id`). Only when no payer is known does a dog's owner stand in, so an owner's
- * note never lands on a form someone else placed for her dog.
+ * MYK9-3095: the note left by the person who placed this form (`enrollments.handler_id`). Only the
+ * payer counts: when the payer is unknown (the enrollment read failed) the form shows no note, so a
+ * dog owner's note can never land on a form someone else placed for her dog.
  */
 function formExhibitorNote(
   entries: readonly EntryManagementEntry[],
@@ -120,12 +120,8 @@ function formExhibitorNote(
 ): FormExhibitorNote | null {
   if (!notes || notes.size === 0) return null;
   const payerId = entries.find(entry => entry.enrollmentPayerId)?.enrollmentPayerId;
-  const candidates = payerId ? [payerId] : entries.map(entry => entry.ownerId);
-  for (const personId of candidates) {
-    const note = personId ? notes.get(personId) : undefined;
-    if (note && personId) return { ...note, authorId: personId };
-  }
-  return null;
+  const note = payerId ? notes.get(payerId) : undefined;
+  return note && payerId ? { ...note, authorId: payerId } : null;
 }
 
 export function groupEntriesByShowRegistration(

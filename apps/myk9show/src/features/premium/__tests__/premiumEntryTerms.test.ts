@@ -187,6 +187,17 @@ describe('premiumDayOfEntryText (MYK9-3065)', () => {
     );
   });
 
+  it('states when the early-entry discount ends, only while they are on (MYK9-3085)', () => {
+    expect(
+      premiumDayOfEntryText({ acceptsDayOfEntries: true }, closes, 'Saturday, February 20, 2027')
+    ).toBe(
+      'Day-of-trial entries are accepted. Entries close Saturday, March 6, 2027, 8:00 AM Central, on the day of the trial. The early-entry discount ends Saturday, February 20, 2027.'
+    );
+    expect(
+      premiumDayOfEntryText({ acceptsDayOfEntries: false }, closes, 'Saturday, February 20, 2027')
+    ).toBe('Pre-entry only. No entries are taken on the day of the trial.');
+  });
+
   it('prints nothing on a premium generated before the setting', () => {
     expect(premiumDayOfEntryText({}, closes)).toBeNull();
     expect(premiumDayOfEntryText({ acceptsDayOfEntries: null }, closes)).toBeNull();

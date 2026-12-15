@@ -90,7 +90,7 @@ handle<GeneratePremiumPayload>(
         id, name, organization, start_date, end_date, location, venue_name, address, city, state, zip_code, ${SHOW_STYLE_COLUMN},
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
-        allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, waitlist_limit, waitlist_close_date, waitlist_close_time,
+        allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, early_discount_ends_on, waitlist_limit, waitlist_close_date, waitlist_close_time,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
         ${PREMIUM_SHOW_WITHDRAWAL_COLUMNS},
         clubs(name, logo_url, ${PREMIUM_CLUB_WITHDRAWAL_COLUMNS}),
@@ -273,6 +273,7 @@ handle<GeneratePremiumPayload>(
         allowClassChangesAfterClose: show.allow_class_changes_after_close ?? null,
         // MYK9-3065: whether the club takes day-of-trial entries (off prints "pre-entry only").
         acceptsDayOfEntries: show.accepts_day_of_entries ?? null,
+        earlyDiscountEndsOn: show.early_discount_ends_on ?? null,
         // MYK9-3059: the wait list's size and closing moment (AKC Scent Work Ch. 3 s.20); null = unstated.
         waitlistLimit: show.waitlist_limit ?? null,
         waitlistCloseDate: show.waitlist_close_date ?? null,

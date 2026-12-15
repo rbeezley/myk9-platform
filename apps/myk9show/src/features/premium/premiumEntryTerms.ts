@@ -106,16 +106,19 @@ export function premiumTrialClassFeeText(
  * `closes` is the already-formatted closing moment, so the sentence never repeats a stale one.
  */
 export function premiumDayOfEntryText(
-  show: Pick<PremiumShow, 'acceptsDayOfEntries'>,
-  closes: string | null
+  show: Pick<PremiumShow, 'acceptsDayOfEntries'> & { earlyDiscountEndsOn?: string | null },
+  closes: string | null,
+  discountEnds: string | null = null
 ): string | null {
   if (typeof show.acceptsDayOfEntries !== 'boolean') return null;
   if (!show.acceptsDayOfEntries) {
     return 'Pre-entry only. No entries are taken on the day of the trial.';
   }
-  return closes
+  const base = closes
     ? `Day-of-trial entries are accepted. Entries close ${closes}, on the day of the trial.`
     : 'Day-of-trial entries are accepted.';
+  // MYK9-3085: AKC s.11, a club that discounts early entries states when the discount ends.
+  return discountEnds ? `${base} The early-entry discount ends ${discountEnds}.` : base;
 }
 
 /** The owner's exact wording; null (no line) on a premium generated before the column. */

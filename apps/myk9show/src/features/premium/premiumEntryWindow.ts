@@ -68,12 +68,17 @@ export function buildEntryWindowFacts(show: {
   entryCloseTime?: string | null;
   entryWindowTimeZone?: string | null;
   acceptsDayOfEntries?: boolean | null;
+  earlyDiscountEndsOn?: string | null;
 }): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
   const zone = show.entryWindowTimeZone;
   const closes = formatPremiumEntryMoment(show.entryCloseDate, show.entryCloseTime, zone);
   return {
     opens: formatPremiumEntryMoment(show.entryOpenDate, show.entryOpenTime, zone),
     closes,
-    dayOfEntries: premiumDayOfEntryText(show, closes),
+    dayOfEntries: premiumDayOfEntryText(
+      show,
+      closes,
+      formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
+    ),
   };
 }

@@ -34,6 +34,7 @@ vi.mock('@/lib/supabase', () => ({
 function makeRow(overrides: Record<string, unknown> = {}) {
   return {
     accepts_day_of_entries: false,
+    early_discount_ends_on: null,
     entry_close_date: '2027-03-06T00:00:00+00:00',
     entry_close_time: '12:00:00',
     trials: [{ date: '2027-03-06', planned_start_time: '9:00 AM', deleted_at: null }],
@@ -57,7 +58,7 @@ describe('DayOfEntryCard', () => {
     await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
     expect(toggle).not.toBeChecked();
     expect(mockSelect).toHaveBeenCalledWith(
-      'accepts_day_of_entries, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
+      'accepts_day_of_entries, early_discount_ends_on, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
     );
     await userEvent.click(toggle);
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: true }));
@@ -101,7 +102,12 @@ describe('DayOfEntryCard', () => {
     await waitFor(() => expect(toggle).toBeChecked());
     expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(toggle);
-    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: false }));
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        accepts_day_of_entries: false,
+        early_discount_ends_on: null,
+      })
+    );
   });
 
   it('names the database refusal when a save is refused anyway', async () => {
@@ -129,5 +135,32 @@ describe('DayOfEntryCard', () => {
       'aria-disabled',
       'true'
     );
+  });
+
+  it('saves the early-discount end date alone and clears it when turned off (MYK9-3085)', async () => {
+    mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
+    render(<DayOfEntryCard showId="show-1" />);
+    const field = await screen.findByLabelText('Early-entry discount ends (optional)');
+    await userEvent.type(field, '2027-02-20');
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({ early_discount_ends_on: '2027-02-20' })
+    );
+    // The field never runs past the first trial day.
+    expect(field).toHaveAttribute('max', '2027-03-06');
+
+    await userEvent.click(screen.getByRole('switch', { name: SWITCH }));
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        accepts_day_of_entries: false,
+        early_discount_ends_on: null,
+      })
+    );
+  });
+
+  it('shows no discount field while day-of entries are off (MYK9-3085)', async () => {
+    render(<DayOfEntryCard showId="show-1" />);
+    await screen.findByRole('switch', { name: SWITCH });
+    expect(screen.queryByLabelText('Early-entry discount ends (optional)')).toBeNull();
   });
 });

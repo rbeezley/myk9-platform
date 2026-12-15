@@ -83,44 +83,53 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   showCloseButton?: boolean;
 }
 
-/** Visible, enabled tab stops inside the dialog, in DOM order. */
-function tabStopsIn(popup: HTMLElement): HTMLElement[] {
+/** Marks the Close button DialogContent draws itself: always the last tab stop in the popup. */
+const BUILT_IN_CLOSE_ATTRIBUTE = 'data-dialog-built-in-close';
+
+/** The first control Tab should reach when it wraps: visible, enabled, not the built-in Close. */
+function firstTabStop(popup: HTMLElement): HTMLElement | undefined {
+  const isVisible = (el: HTMLElement) =>
+    typeof el.checkVisibility === 'function'
+      ? el.checkVisibility({ visibilityProperty: true })
+      : getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
   return Array.from(
     popup.querySelectorAll<HTMLElement>(
-      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      'a[href], button, input, select, textarea, iframe, [tabindex]:not([tabindex="-1"])'
     )
-  ).filter(
+  ).find(
     el =>
+      !el.hasAttribute(BUILT_IN_CLOSE_ATTRIBUTE) &&
       !el.hasAttribute('disabled') &&
       el.tabIndex >= 0 &&
       !el.closest('[hidden],[inert]') &&
-      getComputedStyle(el).display !== 'none' &&
-      getComputedStyle(el).visibility !== 'hidden'
+      isVisible(el)
   );
 }
 
 /**
- * Wraps Tab and Shift+Tab at the dialog's ends (MYK9-3117). Base UI's end focus guard let focus
- * fall to a bare SPAN and then <body> before wrapping, so a keyboard user left the dialog for a
- * moment. Only the key events the dialog's own DOM raised count: a popup rendered in a portal
- * bubbles through React but is not inside this popup.
+ * Tab from the built-in Close button wraps to the dialog's first control, and Shift+Tab from the first control wraps back to it (MYK9-3117). Close is
+ * the last element in the popup, and Base UI's end focus guard let focus fall to a bare SPAN and
+ * then <body> before wrapping. Nothing else is touched: every other Tab keeps the browser's own
+ * order, so a dialog's iframes, radio groups and portaled popovers behave as before.
  */
-function wrapTabAtEnds(event: React.KeyboardEvent<HTMLElement>) {
+function wrapTabFromBuiltInClose(event: React.KeyboardEvent<HTMLElement>) {
   if (event.key !== 'Tab' || event.defaultPrevented) return;
   const popup = event.currentTarget;
-  const target = event.target as Node;
-  if (!popup.contains(target)) return;
-  const stops = tabStopsIn(popup);
-  const first = stops[0];
-  const last = stops[stops.length - 1];
-  if (!first || !last) return;
-  if (!event.shiftKey && target === last) {
+  const target = event.target as HTMLElement;
+  if (!event.shiftKey) {
+    if (!target.hasAttribute?.(BUILT_IN_CLOSE_ATTRIBUTE)) return;
+    const first = firstTabStop(popup);
+    if (!first) return;
     event.preventDefault();
     first.focus();
-  } else if (event.shiftKey && target === first) {
-    event.preventDefault();
-    last.focus();
+    return;
   }
+  // Shift+Tab from the first control (or the popup itself) wraps back to the built-in Close.
+  if (target !== popup && target !== firstTabStop(popup)) return;
+  const close = popup.querySelector<HTMLElement>(`[${BUILT_IN_CLOSE_ATTRIBUTE}]`);
+  if (!close) return;
+  event.preventDefault();
+  close.focus();
 }
 
 const DialogContent = React.forwardRef<
@@ -150,7 +159,7 @@ const DialogContent = React.forwardRef<
       )}
       onKeyDown={event => {
         onKeyDown?.(event);
-        wrapTabAtEnds(event);
+        wrapTabFromBuiltInClose(event);
       }}
       {...props}
     >
@@ -159,7 +168,10 @@ const DialogContent = React.forwardRef<
       {/* p-3.5/-m-3.5: the padding carries a 44px touch target around the
           16px icon without moving it. */}
       {showCloseButton && (
-        <DialogPrimitive.Close className="absolute right-4 top-4 p-3.5 -m-3.5 box-content rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[open]:bg-accent data-[open]:text-muted-foreground">
+        <DialogPrimitive.Close
+          {...{ [BUILT_IN_CLOSE_ATTRIBUTE]: '' }}
+          className="absolute right-4 top-4 p-3.5 -m-3.5 box-content rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[open]:bg-accent data-[open]:text-muted-foreground"
+        >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

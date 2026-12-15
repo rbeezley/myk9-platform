@@ -450,6 +450,48 @@ describe('useTrialRowActions row actions with a cold trial store', () => {
     );
   });
 
+  it('finds the trigger by trial id when a saved rename changed its label', async () => {
+    useTrialStore.setState({ loadTrials: vi.fn(async () => undefined) });
+    seedStore();
+    const { user, rerender } = renderTab();
+
+    await user.click(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit Trial' }));
+    await screen.findByRole('dialog');
+    (document.activeElement as HTMLElement | null)?.blur();
+    rerender(
+      <Harness trials={trials.map(t => (t.id === 't2' ? { ...t, name: 'Renamed Trial' } : t))} />
+    );
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Trial actions for Renamed Trial' })).toHaveFocus()
+    );
+  });
+
+  it('returns focus to the trigger when loading the trial fails', async () => {
+    let failSync: (error: Error) => void = () => undefined;
+    replicatedTrialsSync.mockReturnValue(
+      new Promise((_, reject) => {
+        failSync = reject;
+      })
+    );
+    useTrialStore.setState({ loadTrials: vi.fn(async () => undefined) });
+    const { user } = renderTab();
+
+    await user.click(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit Trial' }));
+    await waitFor(() => expect(replicatedTrialsSync).toHaveBeenCalled());
+    // A browser blurs a button the moment it is disabled.
+    (document.activeElement as HTMLElement | null)?.blur();
+    failSync(new Error('offline'));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' })).toHaveFocus()
+    );
+  });
+
   it('a failed sync (offline) shows the error and opens nothing', async () => {
     replicatedTrialsSync.mockRejectedValue(new Error('offline'));
     useTrialStore.setState({ loadTrials: vi.fn(async () => undefined) });

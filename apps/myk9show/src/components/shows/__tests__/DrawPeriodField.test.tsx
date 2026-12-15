@@ -3,6 +3,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DrawPeriodField } from '../DrawPeriodField';
 import { drawPeriodProblem } from '../drawPeriodProblem';
+import type { DrawPeriodSettings } from '../useWaitListSwitch';
 
 const { mockUpdate, mockUpdateResult } = vi.hoisted(() => {
   const mockUpdateResult = vi.fn();
@@ -24,14 +25,14 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
-const stored = {
+const stored: DrawPeriodSettings = {
   closeDate: null,
   closeTime: null,
   entryOpenDate: '2027-02-01',
   entryOpenTime: '08:00',
 };
 
-function renderField(overrides: Partial<typeof stored> = {}) {
+function renderField(overrides: Partial<DrawPeriodSettings> = {}) {
   return render(
     <DrawPeriodField
       showId="show-1"

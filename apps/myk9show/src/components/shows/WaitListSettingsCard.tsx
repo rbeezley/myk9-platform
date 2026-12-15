@@ -231,7 +231,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </Select>
           <p className="text-sm text-muted-foreground">
             {entryMethod === 'random_draw'
-              ? 'Exhibitors ask for a place without paying. When the draw period ends you run the draw: dogs drawn in get a payment link and the rest wait in drawn order. After the draw, entries are taken in the order received until entries close.'
+              ? 'Exhibitors ask for a place without paying. When the draw period ends you run the draw: dogs drawn in get a payment link and the rest join the waitlist in drawn order while it has room (see Waitlist size). After the draw, entries are taken in the order received until entries close.'
               : 'Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.'}
           </p>
           {mailInHeld && entryMethod !== 'random_draw' && (

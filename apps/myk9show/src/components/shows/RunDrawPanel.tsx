@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { reconfirmShowPhase } from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
+import { UnplacedDrawRequests } from './UnplacedDrawRequests';
 
 interface DrawState {
   waitingRequests: number;
@@ -27,6 +28,7 @@ interface DrawState {
     drawnIn: number;
     waitlisted: number;
     void: number;
+    unplaced: number;
   } | null;
 }
 
@@ -41,7 +43,9 @@ async function readDrawState(showId: string): Promise<DrawState> {
       .eq('status', 'requested'),
     supabase
       .from('draw_runs')
-      .select('run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count')
+      .select(
+        'run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count'
+      )
       .eq('show_id', showId)
       .maybeSingle(),
   ]);
@@ -57,6 +61,7 @@ async function readDrawState(showId: string): Promise<DrawState> {
           drawnIn: run.data.drawn_in_count,
           waitlisted: run.data.waitlisted_count,
           void: run.data.void_count,
+          unplaced: run.data.unplaced_count,
         }
       : null,
   };
@@ -134,8 +139,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         <CardTitle>Random draw</CardTitle>
         <CardDescription>
           {run
-            ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order.'
-            : 'Run the draw once the draw period has ended, which can be before entries close. It can only be run once. After it, entries are taken in the order received until entries close.'}
+            ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order, as far as the waitlist size allows.'
+            : 'Run the draw once the draw period has ended, which can be before entries close. It can only be run once. Mailed entries are keyed in from the registration wizard and go into the draw with the online ones. After the draw, entries are taken in the order received until entries close.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -144,7 +149,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
             <p>
               {run.requestCount} requests: {run.drawnIn} drawn in, {run.waitlisted} waiting,{' '}
               {run.void} not eligible.
+              {run.unplaced > 0
+                ? ` ${run.unplaced} could not join the waitlist because it was full.`
+                : ''}
             </p>
+            {run.unplaced > 0 && <UnplacedDrawRequests showId={showId} total={run.unplaced} />}
             <p className="text-muted-foreground">
               Run {new Date(run.runAt).toLocaleString()}. Seed {run.seed}
             </p>

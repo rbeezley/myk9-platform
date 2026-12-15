@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CART_OPEN_FAILED_REASON,
+  CLASS_COPY_BUSY_REASON,
   proceedBlockedReason,
   type ProceedGatingContext,
 } from './proceedGating';
@@ -65,6 +66,19 @@ describe('proceedBlockedReason', () => {
     it('proceeds once every same-class handler question is answered', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', unansweredHandlerClashCount: 0 }))
+      ).toBeNull();
+    });
+
+    it('holds Next while a class copy is still writing (MYK9-3092)', () => {
+      expect(
+        proceedBlockedReason(
+          ctx({ stepId: 'class-selection', hasSelectedClasses: true, classCopyBusy: true })
+        )
+      ).toBe(CLASS_COPY_BUSY_REASON);
+      expect(
+        proceedBlockedReason(
+          ctx({ stepId: 'class-selection', hasSelectedClasses: true, classCopyBusy: false })
+        )
       ).toBeNull();
     });
 

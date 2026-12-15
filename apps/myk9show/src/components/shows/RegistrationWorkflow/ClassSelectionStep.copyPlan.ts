@@ -125,6 +125,21 @@ function classify(
   return { addition: { trialId, classId: level.classId, fee: target.fee, label } };
 }
 
+function ambiguityReason(candidates: Candidate[], source: Candidate): string {
+  const label = norm(source.level.displayLabel);
+  return candidates.filter(c => norm(c.level.displayLabel) === label).length > 1
+    ? 'More than one class here matches, so pick it yourself.'
+    : 'This class is named differently here, so pick it yourself.';
+}
+
+/** One skip per trial, class and reason: two source classes can fail the same way. */
+function pushSkip(plan: CopyPlan, skip: CopySkip): void {
+  const duplicate = plan.skipped.some(
+    k => k.trialId === skip.trialId && k.label === skip.label && k.kind === skip.kind
+  );
+  if (!duplicate) plan.skipped.push(skip);
+}
+
 export function planCopy(params: {
   sourceTrialId: string;
   targetTrialIds: readonly string[];
@@ -133,6 +148,7 @@ export function planCopy(params: {
   const { sourceTrialId, targetTrialIds, groupsByTrial } = params;
   const sources = sourceClasses(groupsByTrial.get(sourceTrialId) ?? []);
   const plan: CopyPlan = { additions: [], skipped: [], alreadySelected: 0 };
+  // Two source classes can resolve to one target; each target is counted once.
   const claimed = new Set<string>();
 
   for (const trialId of targetTrialIds) {
@@ -145,34 +161,24 @@ export function planCopy(params: {
       );
       const target = pickMatch(candidates, source);
       if (!target) {
-        plan.skipped.push(
+        pushSkip(
+          plan,
           candidates && candidates.length > 0
-            ? {
-                trialId,
-                label,
-                kind: 'ambiguous',
-                reason: 'This class is named differently here, so pick it yourself.',
-              }
+            ? { trialId, label, kind: 'ambiguous', reason: ambiguityReason(candidates, source) }
             : { trialId, label, kind: 'not-offered', reason: 'Not offered in this trial.' }
         );
         continue;
       }
       const result = classify(trialId, target);
-      if ('addition' in result) {
-        // Two source classes can resolve to one target; it is added once.
-        if (!claimed.has(result.addition.classId)) {
-          claimed.add(result.addition.classId);
-          plan.additions.push(result.addition);
-        }
-      } else if ('skip' in result) {
-        const duplicate = plan.skipped.some(
-          k =>
-            k.trialId === result.skip.trialId &&
-            k.label === result.skip.label &&
-            k.kind === result.skip.kind
-        );
-        if (!duplicate) plan.skipped.push(result.skip);
-      } else plan.alreadySelected += 1;
+      if ('skip' in result) {
+        pushSkip(plan, result.skip);
+        continue;
+      }
+      const classId = target.level.classId;
+      if (claimed.has(classId)) continue;
+      claimed.add(classId);
+      if ('addition' in result) plan.additions.push(result.addition);
+      else plan.alreadySelected += 1;
     }
   }
   return plan;

@@ -4,7 +4,7 @@
  * undo takes back exactly the rows the copy added.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import type { Dog } from '@/types/dog-types';
 import type { ElementGroup, LevelInfo } from './ClassSelectionStep.types';
 
@@ -152,6 +152,30 @@ describe('useClassCopy cart flow (MYK9-3092)', () => {
       selectedClasses: { classId: string }[];
     }[];
     expect(written[0]!.selectedClasses.map(c => c.classId)).toEqual(['a1', 'b1']);
+  });
+
+  it('keeps cart and selections in step when the step closes mid-copy', async () => {
+    let release: (ok: boolean) => void = () => undefined;
+    const addItem = vi.fn(async (item: { classId: string }) =>
+      item.classId === 'b1' ? true : new Promise<boolean>(resolve => (release = resolve))
+    );
+    const { hook, removeItem, onSelectionChange } = setup(addItem);
+
+    let running: Promise<void> = Promise.resolve();
+    act(() => {
+      running = hook.result.current.run('dog', 't1', 'all', ['t1', 't2', 't3']);
+    });
+    await waitFor(() => expect(addItem).toHaveBeenCalledTimes(2));
+    cartItems.push({ id: 'row-c1', dog_id: 'dog', class_id: 'c1' });
+    hook.unmount();
+    await act(async () => {
+      release(true);
+      await running;
+    });
+
+    // b1 was written and recorded while the step was open; the in-flight c1 was taken back off.
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    expect(removeItem).toHaveBeenCalledWith('row-c1');
   });
 
   it('does nothing while the cart is still opening', async () => {

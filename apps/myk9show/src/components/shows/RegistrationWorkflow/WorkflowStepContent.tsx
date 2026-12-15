@@ -97,6 +97,7 @@ interface WorkflowStepContentProps {
   handlerClash?: HandlerClashControl | undefined;
   /** MYK9-2985: the entry cart failed to open (Classes step). */
   onCartOpenFailedChange?: ((failed: boolean) => void) | undefined;
+  onClassCopyBusyChange?: ((busy: boolean) => void) | undefined;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   onPaymentMethodClear?: (() => void) | undefined;
   onPaymentDetailsChange?: ((details: PaymentDetails) => void) | undefined;
@@ -148,6 +149,7 @@ export function WorkflowStepContent({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onClassCopyBusyChange,
   onPaymentMethodChange,
   onPaymentMethodClear,
   onPaymentDetailsChange,
@@ -406,6 +408,7 @@ export function WorkflowStepContent({
               onHandlerAssignmentChange={onHandlerAssignmentChange}
               handlerClash={handlerClash}
               onCartOpenFailedChange={onCartOpenFailedChange}
+              onClassCopyBusyChange={onClassCopyBusyChange}
             />
           </>
         ))}

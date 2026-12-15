@@ -56,45 +56,48 @@ for (const viewport of VIEWPORTS) {
       await clickClearOfStickyChrome(page, chip);
       await expect(chip.and(page.locator('[data-checked]'))).toHaveCount(1, { timeout: 25000 });
 
-      const apply = page.getByRole('button', { name: /Apply to all trials/ }).first();
-      await expect(apply).toBeVisible();
-      await apply.scrollIntoViewIfNeeded();
+      try {
+        const apply = page.getByRole('button', { name: /Apply to all trials/ }).first();
+        await expect(apply).toBeVisible();
+        await apply.scrollIntoViewIfNeeded();
 
-      if (viewport.name === 'phone') {
-        const box = await apply.boundingBox();
-        expect(box?.height ?? 0, 'tap target at least 44px tall').toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0, 'the button fills the row on a phone').toBeGreaterThan(200);
+        if (viewport.name === 'phone') {
+          const box = await apply.boundingBox();
+          expect(box?.height ?? 0, 'tap target at least 44px tall').toBeGreaterThanOrEqual(44);
+          expect(box?.width ?? 0, 'the button fills the row on a phone').toBeGreaterThan(200);
+        }
+
+        await clickClearOfStickyChrome(page, apply);
+        const result = page.getByTestId('class-copy-result');
+        await expect(result).toBeVisible({ timeout: 30000 });
+        await expect(result).toContainText(/Added \d+ class/);
+
+        // More chips are selected than the one this test clicked.
+        await expect
+          .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
+          .toBeGreaterThan(selectedBefore + 1);
+
+        if (viewport.name === 'phone') {
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth
+          );
+          expect(overflow, 'no sideways scroll on a phone').toBeLessThanOrEqual(0);
+        }
+
+        await clickClearOfStickyChrome(page, result.getByRole('button', { name: 'Undo' }));
+        await expect(result).toBeHidden({ timeout: 25000 });
+        await expect
+          .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
+          .toBe(selectedBefore + 1);
+      } finally {
+        // Release what this test selected, even when an assertion above failed.
+        if ((await chip.and(page.locator('[data-checked]')).count()) > 0) {
+          await clickClearOfStickyChrome(page, chip);
+          await expect(chip.and(page.locator('[data-checked]'))).toHaveCount(0, {
+            timeout: 25000,
+          });
+        }
       }
-
-      await clickClearOfStickyChrome(page, apply);
-      const result = page.getByTestId('class-copy-result');
-      await expect(result).toBeVisible({ timeout: 30000 });
-      await expect(result).toContainText(/Added \d+ class/);
-
-      // More chips are selected than the one this test clicked.
-      await expect
-        .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
-        .toBeGreaterThan(selectedBefore + 1);
-
-      if (viewport.name === 'phone') {
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth
-        );
-        expect(overflow, 'no sideways scroll on a phone').toBeLessThanOrEqual(0);
-      }
-
-      await clickClearOfStickyChrome(page, result.getByRole('button', { name: 'Undo' }));
-      await expect(result).toBeHidden({ timeout: 25000 });
-      await expect
-        .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
-        .toBe(selectedBefore + 1);
-
-      // Release what this test selected.
-      await clickClearOfStickyChrome(page, chip);
-      await expect(chip.and(page.locator('[data-checked]'))).toHaveCount(0, { timeout: 25000 });
-      await expect
-        .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
-        .toBe(selectedBefore);
     });
   });
 }

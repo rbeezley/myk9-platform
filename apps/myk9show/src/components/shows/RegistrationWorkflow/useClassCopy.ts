@@ -66,6 +66,8 @@ const currentCartItems = (): CartItemWithDetails[] => useCartStore.getState().ca
 export function useClassCopy(params: UseClassCopyParams) {
   const [result, setResult] = useState<ClassCopyResult | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The trial whose button started the work in flight, so only it shows the progress line. */
+  const [busyTrialId, setBusyTrialId] = useState<string | null>(null);
   const busyRef = useRef(false);
   // The selections prop moves while the awaits below run; always write against the latest.
   const selectionsRef = useRef(params.classSelections);
@@ -93,6 +95,7 @@ export function useClassCopy(params: UseClassCopyParams) {
       // Held for the whole copy so a chip tap cannot interleave with its cart writes.
       p.addingItemRef.current = COPY_IN_FLIGHT;
       setBusy(true);
+      setBusyTrialId(mode === 'previous' ? (targetIds[0] ?? sourceTrialId) : sourceTrialId);
       try {
         const ctx = p.getContext();
         const dog = p.dogs.find(d => d.id === dogId);
@@ -110,9 +113,27 @@ export function useClassCopy(params: UseClassCopyParams) {
 
         const added: CopyAddition[] = [];
         const skipped = [...plan.skipped];
+        // Selections are written after EVERY row, never at the end, so the cart and the wizard
+        // agree at each instant even if the exhibitor leaves the step mid-copy.
+        let selections = selectionsRef.current;
+        const record = (addition: CopyAddition) => {
+          const already = getSelectionForDog(selections, dogId).selectedClasses.some(
+            c => c.classId === addition.classId
+          );
+          if (!already) {
+            selections = addClassToSelections(
+              selections,
+              dogId,
+              addition.trialId,
+              addition.classId
+            );
+            p.onSelectionChange(selections);
+          }
+          added.push(addition);
+        };
         for (const addition of plan.additions) {
           if (!p.useCartFlow) {
-            added.push(addition);
+            record(addition);
             continue;
           }
           if (!mountedRef.current) break;
@@ -127,7 +148,7 @@ export function useClassCopy(params: UseClassCopyParams) {
             if (row) await p.removeItem(row.id);
             break;
           }
-          if (ok) added.push(addition);
+          if (ok) record(addition);
           else
             skipped.push({
               trialId: addition.trialId,
@@ -138,18 +159,7 @@ export function useClassCopy(params: UseClassCopyParams) {
         }
 
         if (!mountedRef.current) return;
-        let next = selectionsRef.current;
-        for (const addition of added) {
-          const already = getSelectionForDog(next, dogId).selectedClasses.some(
-            c => c.classId === addition.classId
-          );
-          if (!already)
-            next = addClassToSelections(next, dogId, addition.trialId, addition.classId);
-        }
-        if (added.length > 0) {
-          p.onSelectionChange(next);
-          p.expandTrials([...new Set(added.map(a => a.trialId))]);
-        }
+        if (added.length > 0) p.expandTrials([...new Set(added.map(a => a.trialId))]);
         setResult({
           dogId,
           // The result belongs where the button was pressed: the target for "previous".
@@ -162,7 +172,10 @@ export function useClassCopy(params: UseClassCopyParams) {
       } finally {
         busyRef.current = false;
         p.addingItemRef.current = null;
-        if (mountedRef.current) setBusy(false);
+        if (mountedRef.current) {
+          setBusy(false);
+          setBusyTrialId(null);
+        }
       }
     },
     []
@@ -179,8 +192,9 @@ export function useClassCopy(params: UseClassCopyParams) {
     busyRef.current = true;
     p.addingItemRef.current = COPY_IN_FLIGHT;
     setBusy(true);
+    setBusyTrialId(current.originTrialId);
     try {
-      const removed: string[] = [];
+      let selections = selectionsRef.current;
       let failures = 0;
       for (const addition of current.added) {
         if (!mountedRef.current) return;
@@ -191,13 +205,11 @@ export function useClassCopy(params: UseClassCopyParams) {
             continue;
           }
         }
-        removed.push(addition.classId);
+        // Written as each row goes, so the cart and the wizard never disagree.
+        selections = removeClassFromSelections(selections, current.dogId, addition.classId);
+        p.onSelectionChange(selections);
       }
       if (!mountedRef.current) return;
-      // Read at the end, not the start: the selections move while the deletes run.
-      let next = selectionsRef.current;
-      for (const classId of removed) next = removeClassFromSelections(next, current.dogId, classId);
-      p.onSelectionChange(next);
       if (failures > 0) {
         toast.error(
           `We couldn't take ${failures} class${failures === 1 ? '' : 'es'} back off. Uncheck them in the list.`
@@ -207,11 +219,14 @@ export function useClassCopy(params: UseClassCopyParams) {
     } finally {
       busyRef.current = false;
       p.addingItemRef.current = null;
-      if (mountedRef.current) setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+        setBusyTrialId(null);
+      }
     }
   }, [result]);
 
   const dismiss = useCallback(() => setResult(null), []);
 
-  return { result, busy, run, undo, dismiss };
+  return { result, busy, busyTrialId, run, undo, dismiss };
 }

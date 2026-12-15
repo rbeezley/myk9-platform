@@ -341,6 +341,7 @@ export function useRegistrationWizardState() {
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
   const [handlerClashPending, setHandlerClashPending] = useState(0);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
+  const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(PaymentStatus.PENDING);
@@ -705,6 +706,7 @@ export function useRegistrationWizardState() {
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
     cartOpenFailed,
+    classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
@@ -796,6 +798,7 @@ export function useRegistrationWizardState() {
     setHandlerClashDeferred,
     setHandlerClashPending,
     setCartOpenFailed,
+    setClassCopyBusy,
     registrationId,
     setRegistrationId,
     registrationNumber,

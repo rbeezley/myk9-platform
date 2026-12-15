@@ -248,6 +248,37 @@ describe('planCopy (MYK9-3092)', () => {
     expect(plan.additions.map(a => a.classId)).toEqual(['b1']);
   });
 
+  it('reports a not-offered class once and counts a shared selected target once', () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2', 't3'],
+      groupsByTrial: trials({
+        t1: [
+          group('Interior', [
+            level('a1', { isSelected: true }),
+            level('a2', { displayLabel: 'Novice', isSelected: true }),
+          ]),
+        ],
+        t2: [group('Exterior', [level('x1')])],
+        t3: [group('Interior', [level('c1', { isSelected: true })])],
+      }),
+    });
+    expect(plan.skipped).toHaveLength(1);
+    expect(plan.alreadySelected).toBe(1);
+  });
+
+  it('says several identical classes match, not that the name differs', () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2'],
+      groupsByTrial: trials({
+        t1: [group('Interior', [level('a1', { isSelected: true })])],
+        t2: [group('Interior', [level('b1'), level('b2')])],
+      }),
+    });
+    expect(plan.skipped[0]?.reason).toBe('More than one class here matches, so pick it yourself.');
+  });
+
   it('copies nothing when the source holds nothing', () => {
     const plan = planCopy({
       sourceTrialId: 't1',

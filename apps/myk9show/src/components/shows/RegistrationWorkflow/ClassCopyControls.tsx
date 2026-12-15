@@ -15,6 +15,8 @@ interface ClassCopyControlsProps {
   /** False hides "Apply to all trials" (nothing selected here, or no other trial to copy to). */
   canApplyToAll: boolean;
   busy: boolean;
+  /** True only on the trial whose action is running, so one progress line is announced. */
+  showWorking: boolean;
   /** Why no class may change right now (the cart is still opening); disables both buttons. */
   blockedReason: string | null;
   onCopyPrevious: () => void;
@@ -53,6 +55,7 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
   previousTrialName,
   canApplyToAll,
   busy,
+  showWorking,
   blockedReason,
   onCopyPrevious,
   onApplyToAll,
@@ -101,7 +104,7 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
           )}
         </div>
       )}
-      {busy && (
+      {showWorking && (
         <p role="status" className="text-sm text-muted-foreground">
           Working on it. Please stay on this page.
         </p>

@@ -79,6 +79,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onClassCopyBusyChange,
   workflowMode,
   ownerAddressWarnOnly = false,
 }) => {
@@ -568,6 +569,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     expandTrials: ids => setExpandedTrials(prev => new Set([...prev, ...ids])),
   });
 
+  const copyBusy = copy.busy;
+  useEffect(() => {
+    onClassCopyBusyChange?.(copyBusy);
+    return () => onClassCopyBusyChange?.(false);
+  }, [copyBusy, onClassCopyBusyChange]);
+
   if (selectedDogs.length === 0) {
     return (
       <Alert>
@@ -718,6 +725,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                   sourceClasses(elementGroups).length > 0
                                 }
                                 busy={copy.busy}
+                                showWorking={copy.busyTrialId === trial.id}
                                 blockedReason={useCartFlow ? blockedReason : null}
                                 onCopyPrevious={() =>
                                   previousId &&

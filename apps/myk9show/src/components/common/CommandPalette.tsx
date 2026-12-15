@@ -157,6 +157,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        // Backdrop between the install banner (z-60) and the panel (z-70), so the banner dims too.
+        overlayClassName="z-[65]"
         initialFocus={inputRef}
         data-testid="launcher"
         style={drag.offset > 0 ? { transform: `translateY(${drag.offset}px)` } : undefined}

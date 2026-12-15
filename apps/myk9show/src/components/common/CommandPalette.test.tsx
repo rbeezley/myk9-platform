@@ -230,6 +230,8 @@ describe('CommandPalette stacking', () => {
     const panel = screen.getByTestId('launcher');
     expect(panel).toHaveClass('z-[70]');
     expect(panel).not.toHaveClass('z-50');
+    // The backdrop must also clear the banner, or the banner paints undimmed over the scrim.
+    expect(document.body.querySelector('.z-\\[65\\]')).not.toBeNull();
   });
 });
 

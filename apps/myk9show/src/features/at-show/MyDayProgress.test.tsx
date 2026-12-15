@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
+import { MyDayProgress } from './MyDayProgress';
+import { summarizeMyDay } from './myDaySummary';
+import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
+import type { QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
+
+function entry(o: Partial<AtShowEntryDetail> & { entryId: string }): AtShowEntryDetail {
+  return {
+    classId: 'c1',
+    dogName: 'Rue',
+    armband: '101',
+    checkInStatus: 'checked-in',
+    className: 'Container Novice A',
+    expectedStartLabel: null,
+    isRevisedStart: false,
+    hasRunOrder: true,
+    isScored: false,
+    resultStatus: null,
+    resultTimeSeconds: null,
+    resultFaults: null,
+    isPreliminary: false,
+    selfCheckinState: 'allowed',
+    trialLabel: null,
+    ...o,
+  };
+}
+const live = (entryId: string, place: number): QueuePlaces =>
+  new Map([[entryId, { place, claimState: 'live' as const }]]);
+
+describe('summarizeMyDay', () => {
+  it('counts finished runs and leads with the first unfinished one', () => {
+    const s = summarizeMyDay(
+      [
+        entry({ entryId: 'a', isScored: true }),
+        entry({ entryId: 'b' }),
+        entry({ entryId: 'c', isCancelled: true }),
+      ],
+      live('b', 5)
+    );
+    expect(s).toMatchObject({ totalRuns: 2, doneRuns: 1, allDone: false });
+    expect(s.next).toMatchObject({ entryId: 'b', dogsAhead: 4 });
+  });
+  it('reads no dogs ahead without a live place (offline)', () => {
+    const s = summarizeMyDay([entry({ entryId: 'b' })], undefined);
+    expect(s.next?.dogsAhead).toBeNull();
+  });
+  it('is the same whatever the finished result was', () => {
+    const q = summarizeMyDay(
+      [entry({ entryId: 'a', isScored: true, resultStatus: 'qualified' })],
+      undefined
+    );
+    const nq = summarizeMyDay(
+      [entry({ entryId: 'a', isScored: true, resultStatus: 'nq' })],
+      undefined
+    );
+    expect(q).toEqual(nq);
+    expect(q.allDone).toBe(true);
+  });
+});
+
+describe('MyDayProgress', () => {
+  const props = { leadDogs: 3, dataCurrent: true, ringConflict: false };
+  it('says Waiting, never a count, when places are unknown', () => {
+    render(
+      <MyDayProgress {...props} summary={summarizeMyDay([entry({ entryId: 'b' })], undefined)} />
+    );
+    expect(screen.getByTestId('my-day-how-soon')).toHaveTextContent('Waiting');
+  });
+  it('shows amber when approaching and You are next at the front', () => {
+    const { rerender } = render(
+      <MyDayProgress {...props} summary={summarizeMyDay([entry({ entryId: 'b' })], live('b', 3))} />
+    );
+    expect(screen.getByTestId('my-day-progress')).toHaveAttribute('data-proximity', 'approaching');
+    expect(screen.getByTestId('my-day-how-soon')).toHaveTextContent('2 dogs ahead');
+    rerender(
+      <MyDayProgress {...props} summary={summarizeMyDay([entry({ entryId: 'b' })], live('b', 1))} />
+    );
+    expect(screen.getByTestId('my-day-how-soon')).toHaveTextContent("You're next");
+  });
+  it('claims finished only with current data', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', isScored: true })], undefined);
+    const { rerender } = render(<MyDayProgress {...props} summary={s} />);
+    expect(screen.getByText('All your runs are finished for today')).toBeInTheDocument();
+    rerender(<MyDayProgress {...props} dataCurrent={false} summary={s} />);
+    expect(screen.queryByText('All your runs are finished for today')).not.toBeInTheDocument();
+  });
+  it('lets a two-ring warning lead', () => {
+    render(
+      <MyDayProgress
+        {...props}
+        ringConflict
+        summary={summarizeMyDay([entry({ entryId: 'b' })], live('b', 2))}
+      />
+    );
+    expect(screen.getByTestId('my-day-progress')).toHaveAttribute('data-proximity', 'conflict');
+  });
+});

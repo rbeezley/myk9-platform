@@ -32,6 +32,8 @@ import {
   summarizeDogs,
 } from './orderMyEntriesToday';
 import { detectPlaceRingConflicts } from './placeRingConflicts';
+import { MyDayProgress } from './MyDayProgress';
+import { summarizeMyDay } from './myDaySummary';
 import { useNotificationStore } from '@/store/notificationStore';
 
 /** Reserved id for the unfiltered view; a dog key is a dog id or call name. */
@@ -164,6 +166,13 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
     [displayEntries, places, placesUpdatedAt, leadDogs]
   );
 
+  // MYK9-3068: the day summary reads the whole day, never the dog filter. A saved or stale list
+  // never claims "finished"; a two-ring warning outranks the summary (the cards carry it).
+  const daySummary = useMemo(
+    () => summarizeMyDay(orderedEntries, placesUpdatedAt === null ? undefined : places),
+    [orderedEntries, places, placesUpdatedAt]
+  );
+
   const handleOpenClass = useCallback(
     (classId: string) => {
       navigate(`/at-show/${showId}/class/${classId}`);
@@ -274,6 +283,12 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
               </Button>
             </div>
           )}
+          <MyDayProgress
+            summary={daySummary}
+            leadDogs={leadDogs}
+            dataCurrent={isOnline && !loadFailed}
+            ringConflict={conflicts.size > 0}
+          />
           {dogs.length >= 2 && (
             <ListViewTabs
               className="mt-3"

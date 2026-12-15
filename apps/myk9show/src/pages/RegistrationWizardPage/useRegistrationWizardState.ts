@@ -443,9 +443,10 @@ export function useRegistrationWizardState() {
     [registrationData.selectedDogs]
   );
   // MYK9-3045: an exhibitor entering a random-draw show asks for places; nothing is paid or
-  // waitlisted until the secretary runs the draw.
+  // waitlisted until the secretary runs the draw. MYK9-3072: the desk keys a mailed entry the
+  // same way, as a mailed draw request; the secretary records the check if it is drawn in.
   const entryMethod = useShowEntryMethod(showId);
-  const drawEntry = currentWorkflowMode === 'exhibitor' && entryMethod === 'random_draw';
+  const drawEntry = entryMethod === 'random_draw';
   const registrationCapacity = useMemo(
     () =>
       getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds, drawEntry),

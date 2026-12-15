@@ -3571,7 +3571,7 @@ export type Database = {
           dog_id: string
           draw_position: number | null
           draw_run_id: string | null
-          exhibitor_id: string
+          exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
           joined_via: string
@@ -3587,7 +3587,7 @@ export type Database = {
           dog_id: string
           draw_position?: number | null
           draw_run_id?: string | null
-          exhibitor_id: string
+          exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
           joined_via?: string
@@ -3602,7 +3602,7 @@ export type Database = {
           dog_id?: string
           draw_position?: number | null
           draw_run_id?: string | null
-          exhibitor_id?: string
+          exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
           joined_via?: string
@@ -12577,7 +12577,7 @@ export type Database = {
           class_id: string
           created_at: string | null
           dog_id: string
-          exhibitor_id: string
+          exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
           id: string
@@ -12596,7 +12596,7 @@ export type Database = {
           class_id: string
           created_at?: string | null
           dog_id: string
-          exhibitor_id: string
+          exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
           id?: string
@@ -12614,7 +12614,7 @@ export type Database = {
           class_id?: string
           created_at?: string | null
           dog_id?: string
-          exhibitor_id?: string
+          exhibitor_id?: string | null
           handler_id?: string | null
           handler_name?: string | null
           id?: string
@@ -14428,7 +14428,7 @@ export type Database = {
           class_id: string
           created_at: string | null
           dog_id: string
-          exhibitor_id: string
+          exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
           id: string
@@ -16089,6 +16089,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_show_waitlist_state_for_manager: {
+        Args: { p_show_id: string }
+        Returns: {
+          waitlist_closes_at: string
+          waitlist_limit: number
+          waitlist_state: string
+          waitlist_taken: number
+        }[]
+      }
       get_show_waivers: {
         Args: { p_show_id: string }
         Returns: {
@@ -16907,7 +16916,7 @@ export type Database = {
         Args: {
           p_class_id: string
           p_dog_id: string
-          p_exhibitor_id: string
+          p_exhibitor_id: string | null
           p_handler_id?: string
           p_handler_name?: string
           p_joined_via?: string
@@ -16918,7 +16927,7 @@ export type Database = {
           dog_id: string
           draw_position: number | null
           draw_run_id: string | null
-          exhibitor_id: string
+          exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
           id: string
@@ -17839,7 +17848,7 @@ export type Database = {
           dog_id: string
           draw_position: number | null
           draw_run_id: string | null
-          exhibitor_id: string
+          exhibitor_id: string | null
           handler_id: string | null
           handler_name: string | null
           id: string

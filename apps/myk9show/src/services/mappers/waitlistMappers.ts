@@ -24,7 +24,7 @@ export function mapWaitlistEntry(
     id: entry.id,
     class_id: entry.classId,
     dog_id: entry.dogId,
-    exhibitor_id: entry.exhibitorId ?? '',
+    exhibitor_id: entry.exhibitorId ?? null,
     handler_id: entry.handlerId ?? null,
     position: entry.position,
     status: entry.status,

@@ -3,10 +3,10 @@ import { submitDrawEntryIfRequired, type DrawSubmitContext } from './submitDrawE
 
 const fetchShowEntryMethod = vi.fn();
 const submitEntryDrawRequests = vi.fn();
-const lastKnownShowPhase = vi.fn();
+const confirmedShowPhase = vi.fn();
 vi.mock('@/features/registration/useShowEntryMethod', () => ({
   fetchShowEntryMethod: (...args: unknown[]) => fetchShowEntryMethod(...args),
-  lastKnownShowPhase: (...args: unknown[]) => lastKnownShowPhase(...args),
+  confirmedShowPhase: (...args: unknown[]) => confirmedShowPhase(...args),
 }));
 vi.mock('@/features/registration/submitEntryDrawRequests', () => ({
   DISMISS_ACTION: {},
@@ -54,27 +54,85 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
-  it('refuses the offline desk on a show last seen as a draw show', async () => {
+  it('refuses the offline desk on a show the server last confirmed as a draw show', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    lastKnownShowPhase.mockReturnValue('random_draw');
+    confirmedShowPhase.mockReturnValue({
+      phase: 'random_draw',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
       /random draw/
     );
   });
 
-  it('lets the offline desk carry on for a show never seen as a draw show', async () => {
+  it('refuses the offline desk when this device never got a confirmed answer', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    lastKnownShowPhase.mockReturnValue(null);
+    confirmedShowPhase.mockReturnValue(null);
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
+      /not confirmed how this show takes entries/
+    );
+  });
+
+  it('lets the offline desk carry on when the server last confirmed first-received', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
       false
     );
   });
 
-  it('refuses to key a draw show directly for staff', async () => {
-    fetchShowEntryMethod.mockResolvedValue('random_draw');
-    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
-      /random draw/
+  it('refuses an offline desk submit from a draw screen even if the last answer says first-received', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
+    const c = { ...ctx('organizer'), drawEntry: true };
+    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow(/random draw/);
+  });
+
+  it('refuses a desk draw screen once the show no longer takes entries by draw', async () => {
+    fetchShowEntryMethod.mockResolvedValue('first_received');
+    const c = { ...ctx('organizer'), drawEntry: true };
+    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow(
+      /no longer takes entries by draw/
     );
+    expect(submitEntryDrawRequests).not.toHaveBeenCalled();
+  });
+
+  it('files a desk entry on a draw show as mailed requests with no exhibitor (MYK9-3072)', async () => {
+    fetchShowEntryMethod.mockResolvedValue('random_draw');
+    submitEntryDrawRequests.mockImplementation(async ({ onFiled }) => {
+      onFiled('d1', 'c1');
+    });
+    const c = ctx('organizer');
+    await expect(submitDrawEntryIfRequired(c, selections as never)).resolves.toBe(true);
+    expect(submitEntryDrawRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ exhibitorProfileId: null, joinedVia: 'mail_in' })
+    );
+    expect(c.navigate).toHaveBeenCalledWith('/shows/s1/entries?tab=waitlist');
+  });
+
+  it("never files the organizer's own profile for a desk entry", async () => {
+    fetchShowEntryMethod.mockResolvedValue('random_draw');
+    submitEntryDrawRequests.mockResolvedValue(undefined);
+    await submitDrawEntryIfRequired(ctx('organizer'), selections as never);
+    expect(submitEntryDrawRequests.mock.calls[0]?.[0]).not.toHaveProperty(
+      'exhibitorProfileId',
+      'x1'
+    );
+  });
+
+  it("files an exhibitor's own entry online under her profile", async () => {
+    fetchShowEntryMethod.mockResolvedValue('random_draw');
+    submitEntryDrawRequests.mockResolvedValue(undefined);
+    await submitDrawEntryIfRequired(ctx(), selections as never);
+    const args = submitEntryDrawRequests.mock.calls[0]?.[0];
+    expect(args).toMatchObject({ exhibitorProfileId: 'x1' });
+    expect(args).not.toHaveProperty('joinedVia');
   });
 
   it('files requests, clears the draft, then leaves', async () => {

@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { rememberShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
+import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
 import { saveEntryMethod } from './saveEntryMethod';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
@@ -140,8 +140,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
 
   const entryMethodMutation = useMutation({
     mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
-    onSuccess: (_result, method) => {
-      rememberShowPhase(showId, method);
+    onSuccess: () => {
+      void reconfirmShowPhase(showId, { changed: true });
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
     },

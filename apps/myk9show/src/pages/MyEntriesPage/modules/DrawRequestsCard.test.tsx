@@ -18,10 +18,20 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('@/hooks/useExhibitorProfile', () => ({
-  useExhibitorProfile: () => ({ profile: { id: 'ex-1' } }),
+  useExhibitorProfile: () => ({ profile: { id: 'ex-1' }, isLoading: false, refetch: vi.fn() }),
 }));
 
-import { DrawRequestsCard } from './DrawRequestsCard';
+vi.mock('@/services/database/persistedAuthUserId', () => ({
+  readPersistedAuthUserId: () => 'auth-1',
+}));
+
+import { DrawRequestsCard as Card } from './DrawRequestsCard';
+import { useDrawRequests } from './useDrawRequests';
+import { readHasDrawRequestsFlag } from './useDrawRequests';
+
+function DrawRequestsCard() {
+  return <Card draw={useDrawRequests()} />;
+}
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
@@ -53,6 +63,7 @@ describe('DrawRequestsCard', () => {
     fromMock.mockReset();
     rpcMock.mockReset();
     rpcMock.mockResolvedValue({ error: null });
+    window.localStorage.clear();
   });
 
   it('renders nothing when the exhibitor has no draw requests', async () => {
@@ -80,5 +91,42 @@ describe('DrawRequestsCard', () => {
     render(<DrawRequestsCard />);
     expect(await screen.findByText(/You are on the waitlist/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
+  });
+
+  it('remembers on this device that requests exist, and clears it only on a fresh empty read', async () => {
+    mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
+    const first = render(<DrawRequestsCard />);
+    await screen.findByText(/Juno: Interior Novice/);
+    expect(readHasDrawRequestsFlag()).toBe(true);
+    first.unmount();
+
+    mockTables([]);
+    render(<DrawRequestsCard />);
+    await waitFor(() => expect(readHasDrawRequestsFlag()).toBe(false));
+  });
+
+  it('says it could not load, and retries, when the read fails for an exhibitor who has requests', async () => {
+    window.localStorage.setItem('myk9:has-draw-requests:auth-1', '1');
+    fromMock.mockImplementation(() => chain({ data: null, error: { message: 'boom' } }));
+    const user = userEvent.setup();
+    render(<DrawRequestsCard />);
+
+    expect(await screen.findByTestId('draw-requests-unavailable')).toBeVisible();
+    expect(screen.getByText(/could not load your draw entries/)).toBeVisible();
+    // A failed read never clears what the device remembers.
+    expect(readHasDrawRequestsFlag()).toBe(true);
+
+    mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Juno: Interior Novice/)).toBeVisible();
+    expect(screen.queryByTestId('draw-requests-unavailable')).not.toBeInTheDocument();
+  });
+
+  it('stays hidden when the read fails and the device has no sign of any requests', async () => {
+    fromMock.mockImplementation(() => chain({ data: null, error: { message: 'boom' } }));
+    render(<DrawRequestsCard />);
+    await waitFor(() => expect(fromMock).toHaveBeenCalled());
+    expect(screen.queryByTestId('draw-requests-unavailable')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('draw-requests-card')).not.toBeInTheDocument();
   });
 });

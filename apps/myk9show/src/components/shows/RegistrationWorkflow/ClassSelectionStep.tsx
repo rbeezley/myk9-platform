@@ -52,7 +52,8 @@ import { Skeleton } from '@/components/common/SkeletonLoaders';
 import AddRegistrationPanel from '@/components/dogs/DogDetails/Registrations/AddRegistrationPanel';
 import { useInlineDogRegistration } from './useInlineDogRegistration';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
-import { OwnerAddressAction } from './OwnerAddressFix';
+import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
+import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
 import '@/styles/myk9-registration-workflow.css';
 import {
@@ -181,6 +182,23 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
         }),
     [trials, showId]
   );
+
+  const readinessByDog = useMemo(() => {
+    const byDog = new Map<string, ReturnType<typeof getDogReadinessItems>>();
+    for (const dogId of selectedDogs) {
+      byDog.set(
+        dogId,
+        getDogReadinessItems({
+          dog: getDogById(dogs, dogId),
+          trials: showTrials,
+          isOwnAddress,
+          ownerAddressWarnOnly,
+          managerExemption: isStaff,
+        })
+      );
+    }
+    return byDog;
+  }, [selectedDogs, dogs, showTrials, isOwnAddress, ownerAddressWarnOnly, isStaff]);
 
   const [expandedTrials, setExpandedTrials] = useState<Set<string>>(
     () => new Set(showTrials.map(t => t.id))
@@ -589,6 +607,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               isActive={activeTab === dogId}
               existingEntryCount={getEntriesForDog(dogId).length}
               cartCount={getCartCountForDog(cartItems, dogId)}
+              readinessText={dogReadinessChipText(readinessByDog.get(dogId) ?? [])}
+              readinessDetail={(readinessByDog.get(dogId) ?? []).map(i => i.label).join(', ')}
             />
           ))}
         </TabsList>
@@ -597,6 +617,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           const existingEntryCount = getEntriesForDog(dogId).length;
           const dog = getDogById(dogs, dogId);
           const dogName = dog?.callName || dog?.name || 'This dog';
+          const readinessItems = readinessByDog.get(dogId) ?? [];
 
           return (
             <TabsContent key={dogId} value={dogId}>
@@ -608,6 +629,39 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                       dogName={dogName}
                       workflowMode={workflowMode}
                     />
+                  )}
+                  {readinessItems.length > 0 && (
+                    <div
+                      className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
+                      data-testid="dog-readiness-note"
+                    >
+                      <span className="basis-full font-medium">
+                        {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
+                        classes can be picked.
+                      </span>
+                      {readinessItems.map(item => (
+                        <Button
+                          key={item.fix}
+                          type="button"
+                          variant="outline"
+                          size="touch"
+                          onClick={() => {
+                            if (item.fix === 'registration') {
+                              setRegistrationRegistryId(
+                                resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                              );
+                              openRegistrationEditor(dogId);
+                            } else if (isOwnAddress) {
+                              window.open(OWN_ADDRESS_HREF, '_blank', 'noopener,noreferrer');
+                            } else if (dog?.owner) {
+                              setAddressTarget({ dogId, owner: dog.owner });
+                            }
+                          }}
+                        >
+                          {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
+                        </Button>
+                      ))}
+                    </div>
                   )}
                   {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}
                   {showTrials.length === 0 && isTrialsSyncing ? (

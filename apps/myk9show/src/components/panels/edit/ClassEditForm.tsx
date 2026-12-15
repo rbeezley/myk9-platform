@@ -184,7 +184,7 @@ export const ClassEditForm: React.FC<{
             className="gap-2 rounded-lg transition-all duration-300"
           >
             <ClipboardList className="h-4 w-4" />
-            Requirements
+            Fee and requirements
           </TabsTrigger>
         </TabsList>
 

@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { TabsContent } from '@/components/ui/tabs';
@@ -18,6 +19,7 @@ import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ownFeeClassesNote } from './classEntryFeeCopy';
 import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import { useShowClassOwnFees } from '@/components/classes/useShowClassOwnFees';
+import { getJudgeLimitsHref } from '@/components/entries/management/entryManagementViews';
 
 interface ShowEditFeesTabProps {
   data: ShowEditFormData;
@@ -98,7 +100,8 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
 
           <p className="text-sm text-muted-foreground">
             These fees will be used as defaults for each class and can be adjusted per class as
-            needed.
+            needed: open a class and use its Fee and requirements tab, or pick several classes and
+            Set entry fee.
           </p>
           {ownFeeCount !== undefined && ownFeeCount > 0 && (
             <p className="text-sm text-muted-foreground">{ownFeeClassesNote(ownFeeCount)}</p>
@@ -139,6 +142,19 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
             <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
               Entry Limits (Optional)
             </h4>
+            {data.id && (
+              <p className="text-sm text-muted-foreground">
+                Daily limit per judge:{' '}
+                <Link
+                  className="underline"
+                  to={getJudgeLimitsHref(data.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Judge limits
+                </Link>
+              </p>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-md">
               <FormField

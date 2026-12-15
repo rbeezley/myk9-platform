@@ -5,6 +5,10 @@ import {
   type ShowRegistrationQueue,
 } from './showRegistrationProjection';
 
+/** Query param that scrolls the Waitlist tab to the judge-day limits (MYK9-3054). */
+export const JUDGE_LIMITS_FOCUS_PARAM = 'focus';
+export const JUDGE_LIMITS_FOCUS_VALUE = 'judge-limits';
+
 export const ENTRY_MANAGEMENT_COCKPIT_TABS = ['registrations', 'exceptions'] as const;
 export type EntryManagementCockpitTab = (typeof ENTRY_MANAGEMENT_COCKPIT_TABS)[number];
 
@@ -219,6 +223,14 @@ export function normalizeEntryManagementCockpitParams(
     // The Check-in desk's "not checked in" filter (a link the Overview chip can target).
     if (exception === 'check-in' && source.get('checkin') === 'pending') {
       params.set('checkin', 'pending');
+    }
+    // The Waitlist tab's scroll target ("Entry limits" in the Show tools): kept so it survives
+    // this rewrite, which runs before the judge-day cards have loaded.
+    if (
+      exception === 'waitlist' &&
+      source.get(JUDGE_LIMITS_FOCUS_PARAM) === JUDGE_LIMITS_FOCUS_VALUE
+    ) {
+      params.set(JUDGE_LIMITS_FOCUS_PARAM, JUDGE_LIMITS_FOCUS_VALUE);
     }
   } else {
     if (queuesNamed) setListParam(params, 'queue', queues);

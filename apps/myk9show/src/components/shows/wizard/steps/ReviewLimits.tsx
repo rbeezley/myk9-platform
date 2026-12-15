@@ -66,8 +66,8 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
         {none ? (
           <p className="text-muted-foreground">
             No limits set. Every judge day takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries (the
-            show default) and no class has a cap. You can add limits later from Show Desk and Edit
-            class.
+            show default) and no class has a cap. You can add limits later from Show tools (Entry
+            limits) and Edit class.
           </p>
         ) : (
           <>

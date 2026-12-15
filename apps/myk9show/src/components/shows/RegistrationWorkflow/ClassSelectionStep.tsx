@@ -22,6 +22,7 @@ import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { toast } from 'sonner';
 import { HandlerClashSection } from './HandlerClashSection';
+import { DogHandlerSection } from './DogHandlerSection';
 import type {
   ClassSelectionStepProps,
   ElementGroup,
@@ -747,6 +748,15 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           );
         })}
       </Tabs>
+
+      {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
+        <DogHandlerSection
+          selectedDogs={selectedDogs}
+          classSelections={classSelections}
+          handlerAssignments={handlerAssignments}
+          onHandlerAssignmentChange={onHandlerAssignmentChange}
+        />
+      )}
 
       {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
         <HandlerClashSection

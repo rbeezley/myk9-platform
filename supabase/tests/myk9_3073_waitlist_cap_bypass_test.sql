@@ -9,6 +9,8 @@
 -- W4  the show holds exactly one 'waiting' row (the cap), and the unplaced request has none
 -- W5  draw_runs records the unplaced count; the request status is 'unplaced'
 -- W6  a show with no cap files every leftover (control: 1 drawn in, 2 waitlisted)
+-- W7  a dog already on the wait list that wins its class in the draw does not keep a slot: with a cap of 1,
+--     one leftover is still filed (2 drawn in, 1 waitlisted, 0 unplaced), whatever the drawn order
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -92,19 +94,24 @@ SELECT v.id, v.name, 'AKC',
        true, true, true, 30, 35, true, true, 125, 'random_draw', v.wl_limit
 FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
      (VALUES (pg_temp.id('101'), 'MYK9-3073 Capped Draw', 1),
-             (pg_temp.id('102'), 'MYK9-3073 Uncapped Draw', NULL::integer)) AS v(id, name, wl_limit);
+             (pg_temp.id('102'), 'MYK9-3073 Uncapped Draw', NULL::integer),
+             (pg_temp.id('103'), 'MYK9-3073 Existing Row Draw', 1)) AS v(id, name, wl_limit);
 
 INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
 VALUES (pg_temp.id('201'), pg_temp.id('101'), 'MYK9-3073 Trial A',
         (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
        (pg_temp.id('202'), pg_temp.id('102'), 'MYK9-3073 Trial B',
+        (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('203'), pg_temp.id('103'), 'MYK9-3073 Trial C',
         (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC');
 
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee,
                             max_entries, allow_waitlist)
 VALUES
   (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true),
-  (pg_temp.id('302'), pg_temp.id('202'), 'Interior Novice B', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true);
+  (pg_temp.id('302'), pg_temp.id('202'), 'Interior Novice B', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true),
+  (pg_temp.id('303'), pg_temp.id('203'), 'Interior Novice C', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true),
+  (pg_temp.id('304'), pg_temp.id('203'), 'Container Novice C', 'Container', 'Novice', 'upcoming', 'manual', 30, 1, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-3073 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
@@ -118,7 +125,14 @@ VALUES
   (pg_temp.id('503'), pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('403')),
   (pg_temp.id('511'), pg_temp.id('102'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('401')),
   (pg_temp.id('512'), pg_temp.id('102'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('402')),
-  (pg_temp.id('513'), pg_temp.id('102'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('403'));
+  (pg_temp.id('513'), pg_temp.id('102'), pg_temp.id('302'), pg_temp.profile(), pg_temp.id('403')),
+  (pg_temp.id('521'), pg_temp.id('103'), pg_temp.id('303'), pg_temp.profile(), pg_temp.id('401')),
+  (pg_temp.id('522'), pg_temp.id('103'), pg_temp.id('304'), pg_temp.profile(), pg_temp.id('402')),
+  (pg_temp.id('523'), pg_temp.id('103'), pg_temp.id('304'), pg_temp.profile(), pg_temp.id('403'));
+
+-- The secretary already waitlisted dog 401 in class 303 (empty), which fills the cap of 1 on its own.
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+VALUES (pg_temp.id('303'), pg_temp.profile(), pg_temp.id('401'), 1, 'mail_in');
 
 -- W1: an exhibitor, a direct insert for their own dog.
 SET LOCAL ROLE authenticated;
@@ -146,6 +160,7 @@ SELECT pg_temp.expect_sqlstate(
 -- W3: the draws.
 SELECT set_config('myk9.draw_capped', public.run_entry_draw(pg_temp.id('101'))::text, true);
 SELECT set_config('myk9.draw_open', public.run_entry_draw(pg_temp.id('102'))::text, true);
+SELECT set_config('myk9.draw_existing', public.run_entry_draw(pg_temp.id('103'))::text, true);
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(
@@ -170,5 +185,10 @@ SELECT pg_temp.expect_eq(
   (SELECT (r->>'drawn_in') || '/' || (r->>'waitlisted') || '/' || (r->>'unplaced')
      FROM (SELECT current_setting('myk9.draw_open')::jsonb AS r) x),
   '1/2/0', 'W6 an uncapped show files every leftover');
+
+SELECT pg_temp.expect_eq(
+  (SELECT (r->>'drawn_in') || '/' || (r->>'waitlisted') || '/' || (r->>'unplaced')
+     FROM (SELECT current_setting('myk9.draw_existing')::jsonb AS r) x),
+  '2/1/0', 'W7 a dog already waitlisted that wins its class leaves its slot free');
 
 ROLLBACK;

@@ -41,7 +41,9 @@ async function readDrawState(showId: string): Promise<DrawState> {
       .eq('status', 'requested'),
     supabase
       .from('draw_runs')
-      .select('run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count')
+      .select(
+        'run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count'
+      )
       .eq('show_id', showId)
       .maybeSingle(),
   ]);

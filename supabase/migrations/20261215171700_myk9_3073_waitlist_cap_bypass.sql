@@ -54,6 +54,9 @@ DECLARE
   v_limit integer;
   v_inserted boolean;
   v_waiting_rows integer;
+  v_filed uuid[] := ARRAY[]::uuid[];
+  v_excess integer;
+  v_cut record;
   v_order jsonb := '[]'::jsonb;
 BEGIN
   SELECT s.entry_method, w.closes_at, s.status
@@ -179,25 +182,8 @@ BEGIN
       END;
     END IF;
 
-    -- MYK9-3073: a leftover the full wait list has no room for is not filed. Offered rows are winners
-    -- waiting to pay, not leftovers, so only 'waiting' rows count toward the size. A row that was
-    -- already on the list before the draw stays.
-    IF v_status = 'waitlisted' AND v_inserted AND v_limit IS NOT NULL THEN
-      SELECT COUNT(*)::integer
-      INTO v_waiting_rows
-      FROM public.waitlist_entries w
-      JOIN public.classes c ON c.id = w.class_id AND c.deleted_at IS NULL
-      JOIN public.trials t ON t.id = c.trial_id AND t.deleted_at IS NULL
-      WHERE t.show_id = p_show_id
-        AND w.status = 'waiting';
-      IF v_waiting_rows > v_limit THEN
-        DELETE FROM public.waitlist_entries WHERE id = v_wl.id;
-        UPDATE public.entry_draw_requests
-        SET status = 'unplaced', draw_run_id = v_run_id, draw_position = v_i
-        WHERE id = v_req.id;
-        v_unplaced := v_unplaced + 1;
-        CONTINUE;
-      END IF;
+    IF v_status = 'waitlisted' AND v_inserted THEN
+      v_filed := v_filed || v_wl.id;
     END IF;
 
     UPDATE public.entry_draw_requests
@@ -210,6 +196,39 @@ BEGIN
       v_waiting := v_waiting + 1;
     END IF;
   END LOOP;
+
+  -- MYK9-3073: the wait-list size, applied AFTER every promotion has been decided, so a dog that wins one
+  -- class does not leave a slot taken by its own row. The leftovers this run filed are kept in drawn order and
+  -- the last-drawn ones past the size are not filed. Offered rows are winners waiting to pay, not leftovers, so
+  -- only 'waiting' rows count. A row that was on the list before the draw stays.
+  IF v_limit IS NOT NULL THEN
+    SELECT COUNT(*)::integer
+    INTO v_waiting_rows
+    FROM public.waitlist_entries w
+    JOIN public.classes c ON c.id = w.class_id AND c.deleted_at IS NULL
+    JOIN public.trials t ON t.id = c.trial_id AND t.deleted_at IS NULL
+    WHERE t.show_id = p_show_id
+      AND w.status = 'waiting';
+    v_excess := v_waiting_rows - v_limit;
+    IF v_excess > 0 THEN
+      FOR v_cut IN
+        SELECT r.id AS request_id, r.waitlist_entry_id
+        FROM public.entry_draw_requests r
+        WHERE r.draw_run_id = v_run_id
+          AND r.status = 'waitlisted'
+          AND r.waitlist_entry_id = ANY (v_filed)
+        ORDER BY r.draw_position DESC
+        LIMIT v_excess
+      LOOP
+        UPDATE public.entry_draw_requests
+        SET status = 'unplaced', waitlist_entry_id = NULL
+        WHERE id = v_cut.request_id;
+        DELETE FROM public.waitlist_entries WHERE id = v_cut.waitlist_entry_id;
+        v_waiting := v_waiting - 1;
+        v_unplaced := v_unplaced + 1;
+      END LOOP;
+    END IF;
+  END IF;
 
   INSERT INTO public.draw_runs (
     id, show_id, seed, run_by, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count, ordered_request_ids

@@ -53,8 +53,7 @@ const STATUS_COPY: Record<string, string> = {
   drawn_in:
     'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
   waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
-  unplaced:
-    'Not drawn in, and the waitlist was full, so you are not on it. Nothing was charged.',
+  unplaced: 'Not drawn in, and the waitlist was full, so you are not on it. Nothing was charged.',
 };
 
 const drawRequestsKey = (exhibitorId: string | undefined) =>

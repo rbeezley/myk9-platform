@@ -1,10 +1,10 @@
 import { ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import DelightfulError from '@/components/ui/DelightfulError';
-import { namesForWaiver } from '@/features/waivers/clubWaivers';
+import { joinTitles, namesForWaiver } from '@/features/waivers/clubWaivers';
 import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 
 export interface ClubWaiversSectionProps {
@@ -15,16 +15,16 @@ export interface ClubWaiversSectionProps {
 }
 
 /**
- * MYK9-3064: one box per club waiver, naming every dog in the entry. Never pre-ticked: the
- * exhibitor reads the version shown and ticks it herself, and that exact version is what is
- * recorded when she submits or pays.
+ * MYK9-3064: the club waivers, then one typed-name signature that accepts all of them for every
+ * dog in the entry (Richard, 2026-12-15). Never pre-filled: she types her own name, and only the
+ * exact versions shown here are recorded when she submits or pays.
  */
 export const ClubWaiversSection = ({
   clubWaivers,
   dogNames,
   hostingClubName,
 }: ClubWaiversSectionProps) => {
-  const { status, waivers, isAccepted, setAccepted, retry } = clubWaivers;
+  const { status, waivers, signedName, setSignedName, retry } = clubWaivers;
   if (status === 'none') return null;
 
   if (status === 'loading') {
@@ -60,37 +60,39 @@ export const ClubWaiversSection = ({
           {dogs}. Open each one to read it.
         </p>
       </div>
-      {waivers.map(waiver => {
-        const checkboxId = `club-waiver-${waiver.versionId}`;
-        return (
-          <div key={waiver.versionId} className="space-y-3">
-            <Collapsible>
-              <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between rounded-md border bg-muted/50 px-4 py-3 text-base font-medium hover:bg-muted transition-colors">
-                <span>
-                  {waiver.title} (version {waiver.version})
-                </span>
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="mt-2 max-h-[300px] overflow-y-auto rounded-md border bg-background p-4 text-base leading-relaxed whitespace-pre-line">
-                  {waiver.body}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-            <div className="flex min-h-11 items-start gap-3">
-              <Checkbox
-                id={checkboxId}
-                checked={isAccepted(waiver.versionId)}
-                onCheckedChange={checked => setAccepted(waiver.versionId, checked === true)}
-                className="mt-1"
-              />
-              <Label htmlFor={checkboxId} className="text-base leading-snug font-normal">
-                I have read {waiver.title} and accept it for {dogs}.
-              </Label>
+      {waivers.map(waiver => (
+        <Collapsible key={waiver.versionId}>
+          <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between rounded-md border bg-muted/50 px-4 py-3 text-base font-medium hover:bg-muted transition-colors">
+            <span>
+              {waiver.title} (version {waiver.version})
+            </span>
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="mt-2 max-h-[300px] overflow-y-auto rounded-md border bg-background p-4 text-base leading-relaxed whitespace-pre-line">
+              {waiver.body}
             </div>
-          </div>
-        );
-      })}
+          </CollapsibleContent>
+        </Collapsible>
+      ))}
+      <div className="space-y-2">
+        <Label htmlFor="club-waiver-signature" className="text-base font-medium">
+          Type your full name to sign
+        </Label>
+        <p id="club-waiver-signature-meaning" className="text-base text-muted-foreground">
+          By typing your name, you accept {joinTitles(waivers)} for {dogs}.
+        </p>
+        <Input
+          id="club-waiver-signature"
+          value={signedName}
+          onChange={event => setSignedName(event.target.value)}
+          // Never filled in by the browser: the exhibitor types the signature themselves (Codex PR 5299 r1).
+          autoComplete="off"
+          maxLength={200}
+          aria-describedby="club-waiver-signature-meaning"
+          className="min-h-11 text-base"
+        />
+      </div>
     </section>
   );
 };

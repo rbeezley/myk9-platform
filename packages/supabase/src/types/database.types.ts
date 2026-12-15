@@ -12820,6 +12820,7 @@ export type Database = {
           method: string
           recorded_by: string | null
           show_id: string
+          signed_name: string | null
           signer_person_id: string | null
           waiver_id: string
           waiver_version_id: string
@@ -12831,6 +12832,7 @@ export type Database = {
           method: string
           recorded_by?: string | null
           show_id: string
+          signed_name?: string | null
           signer_person_id?: string | null
           waiver_id: string
           waiver_version_id: string
@@ -12842,6 +12844,7 @@ export type Database = {
           method?: string
           recorded_by?: string | null
           show_id?: string
+          signed_name?: string | null
           signer_person_id?: string | null
           waiver_id?: string
           waiver_version_id?: string
@@ -16815,6 +16818,7 @@ export type Database = {
           p_dog_ids: string[]
           p_method?: string
           p_show_id: string
+          p_signed_name?: string
           p_signer_person_id?: string
           p_waiver_version_ids: string[]
         }

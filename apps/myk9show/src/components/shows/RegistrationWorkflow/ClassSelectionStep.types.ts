@@ -14,6 +14,8 @@ export interface ClassSelectionStepProps {
   classSelections: ClassSelectionData[];
   onSelectionChange: (selections: ClassSelectionData[]) => void;
   showId: string;
+  /** MYK9-3045: a random-draw show takes a request for any class, full or not. */
+  drawEntry?: boolean;
   /** With the next two: asks who handles the second dog when one owner has two dogs in a class (MYK9-2021). Used by every workflow, since there is no Handlers step. */
   handlerAssignments?: Record<string, HandlerInfo>;
   onHandlerAssignmentChange?: (assignments: Record<string, HandlerInfo>) => void;

@@ -14,6 +14,22 @@ function params(value = ''): URLSearchParams {
   return new URLSearchParams(value);
 }
 
+describe('normalizeEntryManagementCockpitParams: judge limits focus (MYK9-3054)', () => {
+  it('keeps focus=judge-limits on the Waitlist tab so the scroll target survives', () => {
+    const { params: out } = normalizeEntryManagementCockpitParams(
+      params('tab=exceptions&exception=waitlist&focus=judge-limits')
+    );
+    expect(out.toString()).toBe('tab=exceptions&exception=waitlist&focus=judge-limits');
+  });
+
+  it('drops it from any other tab', () => {
+    const { params: out } = normalizeEntryManagementCockpitParams(
+      params('tab=exceptions&exception=pulls&focus=judge-limits')
+    );
+    expect(out.toString()).toBe('tab=exceptions&exception=pulls');
+  });
+});
+
 describe('normalizeEntryManagementCockpitParams', () => {
   it.each([
     ['', { queues: ['all'], tab: 'registrations', exception: 'move-ups' }, ''],

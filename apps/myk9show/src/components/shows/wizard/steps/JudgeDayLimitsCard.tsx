@@ -37,7 +37,7 @@ export const JudgeDayLimitsCard: React.FC = () => {
         {judgeIds.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No class has a judge yet, so there is no judge day to limit. Assign judges on the
-            Classes step, or set a limit later from Show Desk.
+            Classes step, or set a limit later from Show tools (Entry limits).
           </p>
         ) : (
           judgeIds.map(judgeId => (

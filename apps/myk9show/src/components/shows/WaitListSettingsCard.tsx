@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { rememberShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
+import { saveEntryMethod } from './saveEntryMethod';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -28,7 +30,12 @@ import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicatio
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
 import type { TablesUpdate } from '@/types/supabase';
 import { waitListSettingsQueryOptions } from './waitListSettingsQuery';
-import { useWaitListSwitch, waitListSettingsKey, type WaitListSwitch } from './useWaitListSwitch';
+import {
+  useWaitListSwitch,
+  waitListSettingsKey,
+  type EntryMethod,
+  type WaitListSwitch,
+} from './useWaitListSwitch';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -131,6 +138,21 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   );
   const autoOffer = useWaitListSwitch(showId, 'autoOffer', data?.autoOffer, true);
 
+  const entryMethodMutation = useMutation({
+    mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
+    onSuccess: (_result, method) => {
+      rememberShowPhase(showId, method);
+      queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
+    },
+  });
+  const entryMethodErrorCode = (entryMethodMutation.error as { code?: string } | null)?.code;
+  const entryMethodSaved = data?.entryMethod ?? 'first_received';
+  const entryMethod = entryMethodMutation.isPending
+    ? (entryMethodMutation.variables ?? entryMethodSaved)
+    : entryMethodSaved;
+  const mailInHeld = (data?.config.mailInStrategy ?? 'none') !== 'none';
+
   const mutation = useMutation({
     mutationFn: async (config: WaitListShowConfig) => {
       const payload: TablesUpdate<'shows'> = {
@@ -182,6 +204,46 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* How entries are accepted (MYK9-3045) */}
+        <div className="space-y-1">
+          <Label htmlFor="entry-method">How entries are accepted</Label>
+          <Select
+            value={entryMethod}
+            onValueChange={value => entryMethodMutation.mutate(value as EntryMethod)}
+            disabled={isLoading || entryMethodMutation.isPending}
+          >
+            <SelectTrigger id="entry-method">
+              <SelectValue placeholder="Select a method" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="first_received">First received</SelectItem>
+              <SelectItem value="random_draw" disabled={mailInHeld}>
+                Random draw
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">
+            {entryMethod === 'random_draw'
+              ? 'Exhibitors ask for a place without paying. When entries close you run the draw: dogs drawn in get a payment link and the rest wait in drawn order.'
+              : 'Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.'}
+          </p>
+          {mailInHeld && entryMethod !== 'random_draw' && (
+            <p className="text-sm text-muted-foreground">
+              Random draw is not available while spots are held for mail-in entries. Set the mail-in
+              reservation to None first.
+            </p>
+          )}
+          {entryMethodMutation.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              {entryMethodErrorCode === '55000'
+                ? 'This show already has entries, a waitlist or draw requests, so how entries are accepted can no longer change.'
+                : entryMethodErrorCode === '23514'
+                  ? 'Random draw is not available while spots are held for mail-in entries. Set the mail-in reservation to None first.'
+                  : "Couldn't save that change. Check your connection and try again."}
+            </p>
+          )}
+        </div>
+
         {/* The show-wide waitlist switch (MYK9-1019) */}
         <SettingSwitch
           id="allow-waitlists"
@@ -233,16 +295,22 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
-              <SelectItem value="fixed">Fixed Count</SelectItem>
-              <SelectItem value="percentage">Percentage</SelectItem>
+              <SelectItem value="fixed" disabled={entryMethod === 'random_draw'}>
+                Fixed Count
+              </SelectItem>
+              <SelectItem value="percentage" disabled={entryMethod === 'random_draw'}>
+                Percentage
+              </SelectItem>
             </SelectContent>
           </Select>
           <p className="text-sm text-muted-foreground">
-            {strategy === 'fixed'
-              ? 'Hold this many spots per judge day for mail-in entries. Online entries cannot use them.'
-              : strategy === 'percentage'
-                ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Online entries cannot use them.'
-                : 'No spots are reserved for mail-in entries.'}
+            {entryMethod === 'random_draw'
+              ? 'A random-draw show takes no mail-in reservation: the secretary keys mailed entries into the same draw.'
+              : strategy === 'fixed'
+                ? 'Hold this many spots per judge day for mail-in entries. Online entries cannot use them.'
+                : strategy === 'percentage'
+                  ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Online entries cannot use them.'
+                  : 'No spots are reserved for mail-in entries.'}
           </p>
           {strategy === 'deadline' && (
             <p className="text-sm text-muted-foreground">
@@ -382,6 +450,12 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             onChange={e => updateForm({ waitlistPaymentDeadlineHours: Number(e.target.value) })}
           />
         </div>
+
+        {mutation.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            Couldn't save these settings. Check your connection and try again.
+          </p>
+        )}
 
         <Button onClick={handleSave} disabled={mutation.isPending || limitInvalid || !data}>
           {mutation.isPending ? 'Saving…' : 'Save'}

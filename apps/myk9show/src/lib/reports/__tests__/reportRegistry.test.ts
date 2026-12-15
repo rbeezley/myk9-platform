@@ -24,12 +24,12 @@ describe('reportRegistry', () => {
   // UKC Nosework Trial Report was split from the legacy dynamic report id. 39 since
   // MYK9-1078 added the UKC and AKC judge setup cheat sheets. 40 since MYK9-1695 added
   // the hospitality plan report.
-  it('has 41 total entries', () => {
-    expect(reportRegistry).toHaveLength(41);
+  it('has 42 total entries', () => {
+    expect(reportRegistry).toHaveLength(42);
   });
 
-  it('has exactly 41 enabled entries', () => {
-    expect(getEnabledReports()).toHaveLength(41);
+  it('has exactly 42 enabled entries', () => {
+    expect(getEnabledReports()).toHaveLength(42);
   });
 
   // MYK9-661: under the show-phase headings a registry form sits beside generic
@@ -239,6 +239,7 @@ describe('reportRegistry', () => {
       'trial-entry-counts',
       'breed-entry-counts',
       'judge-entry-counts',
+      'ribbon-counts',
       'financial-report',
       'waitlist-report',
       'steward-report',
@@ -333,5 +334,13 @@ describe('reportRegistry', () => {
         expect(renderReport(report!), `${id} component should render content`).not.toBe('');
       }
     });
+  });
+
+  it('ribbon-counts renders one page per trial, never merged across judge-days (MYK9-3067)', async () => {
+    const { getReportRenderingMode } =
+      await import('@/pages/secretary/ReportsPage/reportRenderingMode');
+    const report = getReportById('ribbon-counts')!;
+    expect(report.scopes).toEqual(['trial']);
+    expect(getReportRenderingMode(report)).toBe('trial');
   });
 });

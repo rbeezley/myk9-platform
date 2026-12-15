@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { selectMessageShows } from '@/features/messages/messageShowScope';
 import { useMessageStore } from '@/store/messageStore';
+import { useNotificationStore } from '@/store/notificationStore';
 import { useMessageMutations } from '@/hooks/mutations/useMessageMutations';
 import { useShowStore } from '@/store/showStore';
 import { ThreadList } from '@/features/messages/components/ThreadList';
@@ -76,6 +77,24 @@ export default function SecretaryMessagesPage() {
   }, [allShowIdsKey, subscribeMessages]);
 
   const { sendMessage, isSending } = useMessageMutations();
+
+  // "Message exhibitors" lands here with ?compose=1: open the Message Center composer on this show
+  // (this page stays a history list with no compose control of its own), then drop the one-shot
+  // param so a refresh or a shared link does not reopen it.
+  const openComposeFor = useNotificationStore(s => s.openComposeFor);
+  const composeParam = searchParams.get('compose');
+  useEffect(() => {
+    if (composeParam !== '1') return;
+    if (showIdParam) openComposeFor({ showId: showIdParam });
+    setSearchParams(
+      prev => {
+        const next = new URLSearchParams(prev);
+        next.delete('compose');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [composeParam, showIdParam, openComposeFor, setSearchParams]);
 
   const selectedShowId = filterShowId === ALL_SHOWS ? null : filterShowId;
 

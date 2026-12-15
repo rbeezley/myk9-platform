@@ -23,7 +23,11 @@ export interface WaitListSettings {
   autoOffer: boolean;
   /** shows.allow_waitlist; the database default (false) turns full entries away. */
   allowWaitlists: boolean;
+  /** shows.entry_method (MYK9-3045); the database default is first_received. */
+  entryMethod: EntryMethod;
 }
+
+export type EntryMethod = 'first_received' | 'random_draw';
 
 export type WaitListSwitchName = 'autoOffer' | 'allowWaitlists';
 

@@ -52,6 +52,8 @@ export function MessageCenterComposeForm({
   composeRequest,
 }: MessageCenterComposeFormProps) {
   const [pickedShowId, setPickedShowId] = useState('');
+  // A request with a person is the one-person composer; one without is just a show to open on.
+  const personRequest = composeRequest?.personId ? composeRequest : null;
   const { selected, locked } = resolveComposeShow(
     options,
     composeRequest?.showId ?? routeShowId,
@@ -61,7 +63,7 @@ export function MessageCenterComposeForm({
   const isJudgeLane = selected?.lane === 'judge';
   const recipients = isJudgeLane ? JUDGE_RECIPIENTS : manageRecipients;
   // Only a class message needs the class list; a show-wide-only lane never reads it.
-  const needsClasses = !composeRequest && !!selectedShowId && recipients.includes('class');
+  const needsClasses = !personRequest && !!selectedShowId && recipients.includes('class');
   const {
     data: classes = [],
     isError: classesError,
@@ -110,8 +112,8 @@ export function MessageCenterComposeForm({
     // rejects a club admin, whose composer is limited to show-wide announcements.
     const canSendTargeted = manageRecipients.includes('class');
     if (
-      composeRequest &&
-      (!selected || selected.id !== composeRequest.showId || isJudgeLane || !canSendTargeted)
+      personRequest &&
+      (!selected || selected.id !== personRequest.showId || isJudgeLane || !canSendTargeted)
     ) {
       return (
         <p className="text-sm text-muted-foreground">
@@ -148,14 +150,14 @@ export function MessageCenterComposeForm({
       // Keyed by show: the composer keeps its recipient choice in local state, and a
       // judged-only show allows fewer lanes than a managed one.
       <MessageShowComposer
-        key={`${selectedShowId}:${composeRequest?.personId ?? ''}`}
+        key={`${selectedShowId}:${personRequest?.personId ?? ''}`}
         showId={selectedShowId}
         classes={classes}
         allowedRecipients={recipients}
         showWideDeliveryLane={isJudgeLane ? 'announcement' : manageShowWideLane}
         allowEmail={!isJudgeLane}
-        {...(composeRequest
-          ? { person: { id: composeRequest.personId, name: composeRequest.personName } }
+        {...(personRequest
+          ? { person: { id: personRequest.personId, name: personRequest.personName } }
           : {})}
         showHistoryLink={false}
         onSent={onSent}
@@ -166,8 +168,8 @@ export function MessageCenterComposeForm({
   return (
     <div className="space-y-4 p-3">
       <p className="text-sm text-muted-foreground">
-        {composeRequest
-          ? `Send a message to ${composeRequest.personName}.`
+        {personRequest
+          ? `Send a message to ${personRequest.personName}.`
           : 'Send a show message to everyone, a class, or checked-in exhibitors.'}
       </p>
       {pendingMessage && <p className="text-sm text-muted-foreground">{pendingMessage}</p>}

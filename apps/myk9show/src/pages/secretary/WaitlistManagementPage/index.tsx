@@ -8,7 +8,8 @@
  * again are listed above it (MYK9-1988).
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, ListOrdered } from 'lucide-react';
@@ -25,6 +26,7 @@ import { formatTrialLabel } from './trialLabel';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
 import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
+import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { AccessRestrictedState } from './EmptyStates';
 import { JudgeCapacityOverview } from '@/components/waitlist/JudgeCapacityOverview';
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
+import { JUDGE_LIMITS_ELEMENT_ID } from '@/components/entries/management/entryManagementViews';
+import {
+  JUDGE_LIMITS_FOCUS_PARAM,
+  JUDGE_LIMITS_FOCUS_VALUE,
+} from '@/components/entries/management/entryManagementCockpitParams';
 
 interface WaitlistManagementPageProps {
   showId: string;
@@ -65,6 +72,15 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     handleRemoveFromWaitlist,
     handleWithdrawOffer,
   } = useWaitlistManagementData(showId);
+
+  // "Entry limits" in the Show tools lands here: scroll to the judge-day limits once they render.
+  const [searchParams] = useSearchParams();
+  const wantsJudgeLimits = searchParams.get(JUDGE_LIMITS_FOCUS_PARAM) === JUDGE_LIMITS_FOCUS_VALUE;
+  const hasJudgeDays = judgeDays.length > 0;
+  useEffect(() => {
+    if (!wantsJudgeLimits || !hasJudgeDays) return;
+    document.getElementById(JUDGE_LIMITS_ELEMENT_ID)?.scrollIntoView?.({ block: 'start' });
+  }, [wantsJudgeLimits, hasJudgeDays]);
 
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));
@@ -122,11 +138,14 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
   return (
     <div className="space-y-6">
+      {waitListSettings?.entryMethod === 'random_draw' && <RunDrawPanel showId={showId} />}
+
       {/* MYK9-999: judge-day capacity, offer window and mail-in hold live here, scoped to the show
           the tab is showing. The card also holds the show's automatic-offer switch (MYK9-1003). */}
       <details className="rounded-lg border bg-card" data-testid="waitlist-settings-disclosure">
         <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
-          Waitlist settings: automatic offers, judge-day capacity, offer window, mail-in hold
+          Waitlist settings: how entries are accepted, automatic offers, judge-day capacity, offer
+          window, mail-in hold
         </summary>
         <div className="px-4 pb-4">
           <WaitListSettingsCard key={showId} showId={showId} />
@@ -176,11 +195,13 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
       )}
 
       {judgeDays.length > 0 && (
-        <JudgeCapacityOverview
-          judgeDays={judgeDays}
-          onViewWaitList={viewJudgeDay}
-          capacityShowId={showId}
-        />
+        <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20">
+          <JudgeCapacityOverview
+            judgeDays={judgeDays}
+            onViewWaitList={viewJudgeDay}
+            capacityShowId={showId}
+          />
+        </div>
       )}
 
       {selectedJudgeDay && (

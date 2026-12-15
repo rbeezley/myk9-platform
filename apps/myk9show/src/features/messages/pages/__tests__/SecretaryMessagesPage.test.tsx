@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SecretaryMessagesPage from '../SecretaryMessagesPage';
+import { useNotificationStore } from '@/store/notificationStore';
 
 const baseStoreState = {
   threads: [
@@ -140,6 +141,11 @@ vi.mock('@/lib/supabase-client', () => ({
   },
 }));
 
+function LocationProbe() {
+  const { search } = useLocation();
+  return <div data-testid="location">{search}</div>;
+}
+
 function renderAtUrl(url: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -148,6 +154,7 @@ function renderAtUrl(url: string) {
         <Routes>
           <Route path="/secretary/messages" element={<SecretaryMessagesPage />} />
         </Routes>
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -377,6 +384,29 @@ describe('SecretaryMessagesPage — filtered mode', () => {
     expect(screen.getByRole('combobox', { name: 'View: Communication view' })).toHaveTextContent(
       'Inbox (1)'
     );
+  });
+});
+
+describe('SecretaryMessagesPage — ?compose=1 from Message exhibitors (MYK9-3054)', () => {
+  beforeEach(() => {
+    mockStoreState = baseStoreState;
+    useNotificationStore.setState({ isCenterOpen: false, composeRequest: null });
+  });
+
+  it('opens the Message Center composer on the show, then drops the one-shot param', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&compose=1');
+    await waitFor(() =>
+      expect(useNotificationStore.getState().composeRequest).toEqual({ showId: 'show-1' })
+    );
+    expect(useNotificationStore.getState().isCenterOpen).toBe(true);
+    expect(screen.getByTestId('location')).toHaveTextContent('?showId=show-1');
+    expect(screen.getByTestId('location')).not.toHaveTextContent('compose');
+  });
+
+  it('does not open the composer for the plain history link', () => {
+    renderAtUrl('/secretary/messages?showId=show-1');
+    expect(useNotificationStore.getState().composeRequest).toBeNull();
+    expect(useNotificationStore.getState().isCenterOpen).toBe(false);
   });
 });
 

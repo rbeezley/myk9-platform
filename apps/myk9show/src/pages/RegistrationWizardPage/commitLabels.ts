@@ -27,8 +27,10 @@ export function getPaymentSubmitLabel(
   paymentMethod: PaymentMethod | undefined,
   amountDueCents: number | null = null,
   waitlistOnly = false,
-  staffWorkflow = false
+  staffWorkflow = false,
+  drawEntry = false
 ): string {
+  if (drawEntry) return 'Enter the draw';
   if (waitlistOnly) return 'Join waitlist';
   switch (paymentMethod) {
     case 'credit_card':

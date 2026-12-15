@@ -38,7 +38,9 @@ const subscriptionEntitlementFixture = readFileSync(
 const launchCriticalSqlTests = [
   'myk9_939_nullable_entry_ownership_test.sql',
   'myk9_3045_entry_draw_test.sql',
+  'myk9_3064_club_waivers_test.sql',
   'myk9_3045_entry_draw_intake_test.sql',
+  'myk9_3045_enforce_draw_admission_test.sql',
   'admin_soft_deleted_show_visibility_test.sql',
   'anonymous_session_read_scope_test.sql',
   'askq_quota_reservation_test.sql',

@@ -12,6 +12,8 @@
  */
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import {
+  JUDGE_LIMITS_FOCUS_PARAM,
+  JUDGE_LIMITS_FOCUS_VALUE,
   writeCockpitException,
   type EntryManagementException,
 } from './entryManagementCockpitParams';
@@ -64,6 +66,14 @@ export interface EntryListCounts {
 export function getEntryListHref(showId: string, exception: EntryManagementException): string {
   const query = writeCockpitException(new URLSearchParams(), exception).toString();
   return `/shows/${encodeURIComponent(showId)}/entries?${query}`;
+}
+
+/** The element id the Waitlist tab gives the judge-day limits section. */
+export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
+
+/** The Waitlist tab, scrolled to where the daily limit per judge is set. */
+export function getJudgeLimitsHref(showId: string): string {
+  return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
 }
 
 function countBadge(count: number | undefined): { attentionLabel?: string } {

@@ -17109,6 +17109,10 @@ export type Database = {
         Args: { p_show_id: string }
         Returns: Json
       }
+      show_entry_phase: {
+        Args: { p_show_id: string }
+        Returns: string
+      }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>
         Returns: Json

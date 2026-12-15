@@ -47,7 +47,8 @@ VALUES (pg_temp.id('021'), 'MYK9-3045 Enforce Club', now());
 UPDATE public.clubs SET is_demo = true WHERE id = pg_temp.id('021');
 
 INSERT INTO public.people (id, first_name, last_name, email)
-VALUES (pg_temp.id('011'), 'Pat', 'OwnerE3045', 'myk9-3045e-a@example.test');
+VALUES (pg_temp.id('011'), 'Pat', 'OwnerE3045', 'myk9-3045e-a@example.test'),
+       (pg_temp.id('013'), 'Sam', 'SecretaryE3045', 'myk9-3045e-sec@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -55,8 +56,16 @@ INSERT INTO auth.users (
   is_super_admin, is_sso_user, is_anonymous
 )
 VALUES (pg_temp.id('012'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-   'myk9-3045e-a@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+   'myk9-3045e-a@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+  (pg_temp.id('014'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+   'myk9-3045e-sec@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 UPDATE public.people SET auth_user_id = pg_temp.id('012') WHERE id = pg_temp.id('011');
+UPDATE public.people SET auth_user_id = pg_temp.id('014') WHERE id = pg_temp.id('013');
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT pg_temp.id('013'), r.id, pg_temp.id('021'), true, pg_temp.id('014')
+FROM public.roles r
+WHERE r.name = 'secretary';
 
 INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
 SELECT pg_temp.id('011'), pg_temp.id('012')
@@ -145,7 +154,10 @@ SELECT pg_temp.expect_eq(
 -- E5: the draw promotes a winner into an entry through the seeded runner.
 INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, exhibitor_id, status)
 VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.id('401'), pg_temp.profile(), 'requested');
-SELECT private.run_entry_draw_seeded(pg_temp.id('101'), 'seed-e5');
+SELECT set_config('request.jwt.claim.sub', pg_temp.id('014')::text, true);
+SELECT set_config('request.jwt.claims',
+  jsonb_build_object('sub', pg_temp.id('014'), 'role', 'authenticated')::text, true);
+SELECT public.run_entry_draw(pg_temp.id('101'));
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries
    WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('401')), '1',

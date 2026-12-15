@@ -22,7 +22,7 @@ import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-
 
 // MYK9-3072: the desk files a mailed entry into the draw, which needs the server; offline it waits.
 const DESK_DRAW_OFFLINE_MESSAGE =
-  'This show uses a random draw. A mailed entry goes into the draw on the server, so connect to the internet and submit again.';
+  'This show uses a random draw. A mailed entry goes into the draw through myK9Show, so connect to the internet and submit again.';
 
 export const DESK_DRAW_FILED_MESSAGE =
   'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it waits there in the order drawn.';
@@ -74,7 +74,7 @@ export async function submitDrawEntryIfRequired(
       throw new PlainEntryError(
         exhibitor
           ? 'This show no longer takes entries by draw. Nothing was charged. Restart the app and choose your classes again.'
-          : 'This show no longer takes entries by draw (the draw has run or the method changed). Nothing was filed. Reload the page and key the entry again.'
+          : 'This show no longer takes entries by draw (the draw has run or the method changed). Nothing was filed. Restart the app and key the entry again.'
       );
     }
     return false;

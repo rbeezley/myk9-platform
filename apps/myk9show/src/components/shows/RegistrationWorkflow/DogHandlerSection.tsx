@@ -15,6 +15,7 @@ import { readDogHandler, typedHandlerName, writeHandlerToClasses } from './dogHa
 import { useHandlerClassInfo } from './useHandlerClassInfo';
 
 export interface DogHandlerSectionProps {
+  showId: string;
   selectedDogs: string[];
   classSelections: ClassSelectionData[];
   handlerAssignments: Record<string, HandlerInfo>;
@@ -28,6 +29,7 @@ export interface DogHandlerSectionProps {
  * answered by whatever is typed here and still asks when a pair is unresolved.
  */
 export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
+  showId,
   selectedDogs,
   classSelections,
   handlerAssignments,
@@ -35,7 +37,20 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
 }) => {
   const { dogs } = useDogStoreCompat();
   const classInfo = useHandlerClassInfo();
-  const trials = useTrialStore(s => s.trials);
+  const allTrials = useTrialStore(s => s.trials);
+  // The show's own trials in the class selector's order, so ordinals match what is shown above.
+  const trials = useMemo(
+    () =>
+      allTrials
+        .filter(t => t.showId === showId)
+        .sort((a, b) => {
+          const orderA = a.order ? parseInt(a.order, 10) : Infinity;
+          const orderB = b.order ? parseInt(b.order, 10) : Infinity;
+          if (orderA !== orderB) return orderA - orderB;
+          return (a.trialDate || '').localeCompare(b.trialDate || '');
+        }),
+    [allTrials, showId]
+  );
   const [openDogs, setOpenDogs] = useState<ReadonlySet<string>>(() => new Set());
 
   const rows = useMemo(

@@ -751,6 +751,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
       {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
         <DogHandlerSection
+          showId={showId}
           selectedDogs={selectedDogs}
           classSelections={classSelections}
           handlerAssignments={handlerAssignments}

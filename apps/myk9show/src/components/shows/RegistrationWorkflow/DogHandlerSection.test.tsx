@@ -61,6 +61,7 @@ function Harness({
   });
   return (
     <DogHandlerSection
+      showId="s1"
       selectedDogs={['willow']}
       classSelections={picks}
       handlerAssignments={assignments}
@@ -117,8 +118,10 @@ describe('DogHandlerSection (MYK9-3094)', () => {
   it('tells the same class in two trials apart by trial', async () => {
     useTrialStore.setState({
       trials: [
-        fromPartial({ id: 't1', trialDate: '2026-12-19', trialNumber: '1' }),
-        fromPartial({ id: 't2', trialDate: '2026-12-20', trialNumber: '2' }),
+        fromPartial({ id: 't1', showId: 's1', trialDate: '2026-12-19', trialNumber: '1' }),
+        fromPartial({ id: 't2', showId: 's1', trialDate: '2026-12-20', trialNumber: '2' }),
+        // Another show's trial with the same date and number must not add an ordinal.
+        fromPartial({ id: 'x1', showId: 's2', trialDate: '2026-12-19', trialNumber: '1' }),
       ],
     });
     const both: ClassSelectionData[] = [
@@ -142,8 +145,8 @@ describe('DogHandlerSection (MYK9-3094)', () => {
   it('still tells two same-day trials apart when their numbers repeat', async () => {
     useTrialStore.setState({
       trials: [
-        fromPartial({ id: 't1', trialDate: '2026-12-19', trialNumber: '1' }),
-        fromPartial({ id: 't2', trialDate: '2026-12-19', trialNumber: '1' }),
+        fromPartial({ id: 't1', showId: 's1', trialDate: '2026-12-19', trialNumber: '1' }),
+        fromPartial({ id: 't2', showId: 's1', trialDate: '2026-12-19', trialNumber: '1' }),
       ],
     });
     const both: ClassSelectionData[] = [

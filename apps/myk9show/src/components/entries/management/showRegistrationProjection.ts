@@ -2,6 +2,7 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
 import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
+import type { ExhibitorNote } from '@/features/exhibitor-notes/exhibitorNotes';
 import {
   classifyEntryAttention,
   type EntryAttentionReason,
@@ -11,6 +12,8 @@ export const SHOW_REGISTRATION_QUEUES = [
   'needs-review',
   'missing-information',
   'payment-due',
+  // MYK9-3095: forms whose exhibitor left a note for the secretary.
+  'has-note',
   'all',
 ] as const;
 
@@ -36,6 +39,8 @@ export interface ShowRegistrationGroup extends EnrollmentGroup {
   classCount: number;
   attentionReasons: EntryAttentionReason[];
   recommendedAction: ShowRegistrationRecommendedAction;
+  /** MYK9-3095: the note the form's exhibitor left for the secretary at checkout, if any. */
+  exhibitorNote: FormExhibitorNote | null;
 }
 
 export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
@@ -101,8 +106,27 @@ function getRecommendedAction(
   };
 }
 
+/** MYK9-3095: an exhibitor's note as a form shows it, with who wrote it. */
+export type FormExhibitorNote = ExhibitorNote & { authorId: string };
+
+/**
+ * MYK9-3095: the note left by the person who placed this form (`enrollments.handler_id`). Only the
+ * payer counts: when the payer is unknown (the enrollment read failed) the form shows no note, so a
+ * dog owner's note can never land on a form someone else placed for her dog.
+ */
+function formExhibitorNote(
+  entries: readonly EntryManagementEntry[],
+  notes: ReadonlyMap<string, ExhibitorNote> | undefined
+): FormExhibitorNote | null {
+  if (!notes || notes.size === 0) return null;
+  const payerId = entries.find(entry => entry.enrollmentPayerId)?.enrollmentPayerId;
+  const note = payerId ? notes.get(payerId) : undefined;
+  return note && payerId ? { ...note, authorId: payerId } : null;
+}
+
 export function groupEntriesByShowRegistration(
-  entries: EntryManagementEntry[]
+  entries: EntryManagementEntry[],
+  exhibitorNotes?: ReadonlyMap<string, ExhibitorNote>
 ): ShowRegistrationGroup[] {
   return groupEntriesByEnrollment(entries).map(group => {
     const firstEntry = group.entries[0];
@@ -127,6 +151,7 @@ export function groupEntriesByShowRegistration(
       classCount: group.entries.reduce((total, item) => total + item.classes.length, 0),
       attentionReasons,
       recommendedAction: getRecommendedAction(group.entries, paymentCovered),
+      exhibitorNote: formExhibitorNote(group.entries, exhibitorNotes),
     };
   });
 }
@@ -137,6 +162,7 @@ function groupMatchesQueue(group: ShowRegistrationGroup, queue: ShowRegistration
   if (queue === 'missing-information') {
     return group.attentionReasons.includes('missing_information');
   }
+  if (queue === 'has-note') return group.exhibitorNote !== null;
   return group.attentionReasons.includes('payment_due');
 }
 
@@ -215,6 +241,7 @@ export function getShowRegistrationQueueCounts(
     'missing-information': groups.filter(group => groupMatchesQueue(group, 'missing-information'))
       .length,
     'payment-due': groups.filter(group => groupMatchesQueue(group, 'payment-due')).length,
+    'has-note': groups.filter(group => groupMatchesQueue(group, 'has-note')).length,
     all: groups.length,
   };
 }

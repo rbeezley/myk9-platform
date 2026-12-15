@@ -46,6 +46,7 @@ import {
 } from '@/components/entries/management/entryManagementCockpitParams';
 import { parseListParam } from '@/components/list-toolkit';
 import { groupEntriesByShowRegistration } from '@/components/entries/management/showRegistrationProjection';
+import { useShowExhibitorNotes } from '@/features/exhibitor-notes/useShowExhibitorNotes';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import { EntryManagementUnresolvedShow } from './EntryManagementUnresolvedShow';
 import { EntryManagementExceptionPanes } from './EntryManagementExceptionPanes';
@@ -101,7 +102,11 @@ const EntryManagementPage: React.FC = () => {
     setEntries,
     useCallback(() => loadEntries(selectedShowId), [loadEntries, selectedShowId])
   );
-  const registrationGroups = useMemo(() => groupEntriesByShowRegistration(entries), [entries]);
+  const exhibitorNotes = useShowExhibitorNotes(selectedShowId, entries); // MYK9-3095
+  const registrationGroups = useMemo(
+    () => groupEntriesByShowRegistration(entries, exhibitorNotes),
+    [entries, exhibitorNotes]
+  );
   // MYK9-632 / MYK9-2099: the Pulls list is every pull and withdrawal an
   // exhibitor left, plus every secretary removal and no-show whose refund is
   // still to decide; its menu count is the refunds to decide alone.

@@ -38,6 +38,7 @@ const KEEPS_HELD = [
   'trial-entry-counts',
   'breed-entry-counts',
   'judge-entry-counts',
+  'ribbon-counts',
   'waitlist-report',
   'trial-secretary-report',
   'trial-chairman-report',

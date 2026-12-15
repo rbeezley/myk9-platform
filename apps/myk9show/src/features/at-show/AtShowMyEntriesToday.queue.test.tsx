@@ -1,6 +1,6 @@
 import '@/test/utils/pageRenderWait';
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { AtShowMyEntriesToday } from './AtShowMyEntriesToday';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
@@ -71,6 +71,9 @@ function renderRow(detail: AtShowEntryDetail) {
   );
 }
 
+// MYK9-3068: the day summary repeats the next dog's place, so the row's own line is read here.
+const placeLine = () => screen.getByTestId('at-show-my-entry-place');
+
 describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
   it('explains a checked-in, unscored dog with no posted order, and keeps View class', () => {
     mockPlaces.current = new Map();
@@ -84,7 +87,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     mockPlaces.current = new Map([['entry-1', live(3)]]);
     renderRow(entry({}));
 
-    expect(screen.getByText('2 dogs ahead')).toBeInTheDocument();
+    expect(within(placeLine()).getByText('2 dogs ahead')).toBeInTheDocument();
     expect(screen.getByText('updated 12:05 PM')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /view class/i })).toBeInTheDocument();
     expect(mockPlaceRequests).toHaveBeenLastCalledWith(['entry-1']);
@@ -142,7 +145,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     mockPlaces.current = new Map();
     renderRow(entry({}));
 
-    expect(screen.getByText('Waiting')).toBeInTheDocument();
+    expect(within(placeLine()).getByText('Waiting')).toBeInTheDocument();
     expect(screen.queryByText(/\bup$/)).not.toBeInTheDocument();
   });
 
@@ -167,7 +170,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
     mockPlaces.current = new Map([['entry-1', live(place)]]);
     renderRow(entry({}));
 
-    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(within(placeLine()).getByText(text)).toBeInTheDocument();
     expect(screen.getByText('updated 12:05 PM')).toBeInTheDocument();
   });
 
@@ -179,7 +182,7 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
 
       expect(screen.queryByText('2 dogs ahead')).not.toBeInTheDocument();
       expect(screen.queryByText(/updated/)).not.toBeInTheDocument();
-      expect(screen.getByText('Waiting')).toBeInTheDocument();
+      expect(within(placeLine()).getByText('Waiting')).toBeInTheDocument();
     } finally {
       mockUpdatedAt.current = 1_761_325_500_000;
     }

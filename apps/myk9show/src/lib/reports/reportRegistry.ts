@@ -16,6 +16,7 @@ import { ShowEntryCounts } from '@/components/reports/ShowEntryCounts';
 import { TrialEntryCounts } from '@/components/reports/TrialEntryCounts';
 import { BreedEntryCounts } from '@/components/reports/BreedEntryCounts';
 import { JudgeEntryCounts } from '@/components/reports/JudgeEntryCounts';
+import { RibbonCountsReport } from '@/components/reports/RibbonCountsReport';
 import { WaitlistReport } from '@/components/reports/WaitlistReport';
 import { StewardReport } from '@/components/reports/StewardReport';
 import { AKCJudgeReport } from '@/components/reports/AKCJudgeReport';
@@ -477,6 +478,16 @@ export const reportRegistry: ReportDefinition[] = [
     ],
     defaultSort: 'standard',
     component: JudgeEntryCounts,
+    enabled: true,
+  },
+  {
+    id: 'ribbon-counts',
+    name: 'Ribbon Counts',
+    phase: 'after',
+    scopes: ['show', 'trial'],
+    sortOptions: [],
+    defaultSort: '',
+    component: RibbonCountsReport,
     enabled: true,
   },
   {

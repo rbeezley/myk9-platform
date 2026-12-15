@@ -65,6 +65,9 @@ export async function submitDrawEntryIfRequired(
     }
     // Offline desk: only an answer the server gave this device counts. A draw show, or no answer at all,
     // is refused so no local entry or payment is recorded that the server would only reject at sync.
+    // A screen that hides the payment choices (a draw screen) cannot key an ordinary entry, whatever this
+    // device last heard: filing into the draw needs the server.
+    if (ctx.drawEntry === true) throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
     const confirmed = confirmedShowPhase(ctx.showId);
     if (!confirmed) throw new PlainEntryError(DESK_UNCONFIRMED_MESSAGE);
     if (confirmed.phase === 'random_draw') throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);

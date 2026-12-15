@@ -115,4 +115,15 @@ describe('RunDrawPanel', () => {
     );
     expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
   });
+
+  it('asks the server for the phase again each time the draw state reads successfully', async () => {
+    mockState(3, null);
+    const user = userEvent.setup();
+    render(<RunDrawPanel showId="show-1" />);
+    const phaseCalls = () => rpcMock.mock.calls.filter(c => c[0] === 'show_entry_phase').length;
+    await waitFor(() => expect(phaseCalls()).toBeGreaterThan(0));
+    const first = phaseCalls();
+    await user.click(await screen.findByRole('button', { name: 'Refresh count' }));
+    await waitFor(() => expect(phaseCalls()).toBeGreaterThan(first));
+  });
 });

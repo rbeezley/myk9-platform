@@ -73,7 +73,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
 
-  const { data, isError, isFetching, refetch } = useQuery({
+  const { data, dataUpdatedAt, isError, isFetching, refetch } = useQuery({
     queryKey: drawStateKey(showId),
     queryFn: () => readDrawState(showId),
     // Requests arrive and are withdrawn while this page sits open: never show an old count.
@@ -81,10 +81,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     refetchOnMount: 'always',
   });
   // Another device may have changed the method: this device's old answer is not trusted until the
-  // server confirms again (a failed refresh leaves the desk closed offline).
+  // server confirms again (a failed refresh leaves the desk closed offline). Every successful draw-state
+  // read means the server was reachable, so it asks again; the cached data itself is never the answer.
   useEffect(() => {
     void reconfirmShowPhase(showId);
-  }, [showId]);
+  }, [showId, dataUpdatedAt]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({

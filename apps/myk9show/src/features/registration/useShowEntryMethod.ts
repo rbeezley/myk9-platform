@@ -43,6 +43,13 @@ export function confirmedShowPhase(showId: string): ConfirmedShowPhase | null {
   }
 }
 
+/**
+ * Per-show generation, advanced whenever the stored answer is dropped. A read that started before the drop
+ * must not write its (older) answer back, so it only records when the generation is unchanged.
+ */
+const generations = new Map<string, number>();
+const generationOf = (showId: string) => generations.get(showId) ?? 0;
+
 function recordConfirmedPhase(showId: string, phase: ShowEntryMethod): void {
   try {
     const record: ConfirmedShowPhase = { phase, confirmedAt: new Date().toISOString() };
@@ -54,14 +61,17 @@ function recordConfirmedPhase(showId: string, phase: ShowEntryMethod): void {
 
 export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMethod> {
   // The phase, not the setting: a draw show behaves as first-received once its draw has run.
+  const startedAt = generationOf(showId);
   const { data, error } = await supabase.rpc('show_entry_phase', { p_show_id: showId });
   if (error) throw error;
   const phase = data === 'random_draw' ? 'random_draw' : 'first_received';
-  recordConfirmedPhase(showId, phase);
+  // The caller still gets the answer; it is only stored when nothing invalidated the record meanwhile.
+  if (generationOf(showId) === startedAt) recordConfirmedPhase(showId, phase);
   return phase;
 }
 
 function dropConfirmedPhase(showId: string): void {
+  generations.set(showId, generationOf(showId) + 1);
   try {
     window.localStorage.removeItem(phaseKey(showId));
   } catch {

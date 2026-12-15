@@ -84,6 +84,16 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
+  it('refuses an offline desk submit from a draw screen even if the last answer says first-received', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
+    const c = { ...ctx('organizer'), drawEntry: true };
+    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow(/random draw/);
+  });
+
   it('refuses a desk draw screen once the show no longer takes entries by draw', async () => {
     fetchShowEntryMethod.mockResolvedValue('first_received');
     const c = { ...ctx('organizer'), drawEntry: true };

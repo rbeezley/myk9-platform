@@ -74,4 +74,16 @@ describe('confirmed show phase', () => {
     vi.restoreAllMocks();
     expect(confirmedShowPhase('s1')).toBeNull();
   });
+
+  it('does not let an older in-flight read restore a dropped answer', async () => {
+    let release: (v: unknown) => void = () => {};
+    rpc.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+    const inFlight = fetchShowEntryMethod('s1');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await reconfirmShowPhase('s1', { changed: true });
+    vi.restoreAllMocks();
+    release({ data: 'first_received', error: null });
+    await expect(inFlight).resolves.toBe('first_received');
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
 });

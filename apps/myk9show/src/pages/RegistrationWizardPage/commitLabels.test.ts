@@ -68,4 +68,9 @@ describe('getPaymentSubmitLabel for a waitlist-only selection (MYK9-2673)', () =
     );
     expect(getPaymentSubmitLabel('check', null, false, true)).toBe('Submit, bring check to show');
   });
+
+  it('says Enter the draw for a random-draw show, whatever else is selected', () => {
+    expect(getPaymentSubmitLabel('credit_card', 3210, true, false, true)).toBe('Enter the draw');
+    expect(getPaymentSubmitLabel(undefined, null, false, false, true)).toBe('Enter the draw');
+  });
 });

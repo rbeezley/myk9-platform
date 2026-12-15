@@ -73,6 +73,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   classSelections,
   onSelectionChange,
   showId,
+  drawEntry = false,
   handlerAssignments,
   onHandlerAssignmentChange,
   handlerClash,
@@ -395,7 +396,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // club admin who also has an exhibitor profile, so another exhibitor's dog went into THEIR
   // cart. `workflowMode` is derived from the same role flags plus club admin.
   const isStaffWorkflow = (workflowMode ?? 'exhibitor') !== 'exhibitor';
-  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow;
+  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow && !drawEntry;
   // Staff entries ignore any personal cart the signed-in user holds: a leftover item there
   // would show a chip checked that the local-selection toggle can never uncheck.
   const cartItems = useMemo(
@@ -445,8 +446,13 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     rowCount: availabilityClasses.length,
   });
   const availabilityMap = useMemo(
-    () => buildAvailabilityMap(availabilityClasses),
-    [availabilityClasses]
+    () =>
+      buildAvailabilityMap(
+        drawEntry
+          ? availabilityClasses.map(cls => ({ ...cls, isFull: false }))
+          : availabilityClasses
+      ),
+    [availabilityClasses, drawEntry]
   );
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
@@ -568,9 +574,10 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           keying in a form that already names them (MYK9-2020). */}
       {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
 
-      {availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
-        <WaitlistFreeNote />
-      )}
+      {!drawEntry &&
+        availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
+          <WaitlistFreeNote />
+        )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex gap-0 border-0 border-b border-border bg-transparent h-auto p-0 overflow-x-auto">

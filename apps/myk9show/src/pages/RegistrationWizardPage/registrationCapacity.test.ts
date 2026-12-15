@@ -188,4 +188,39 @@ describe('getRegistrationCapacityState', () => {
     const empty = getRegistrationCapacityState([], [fullWaitlist], new Set(['dog-1']));
     expect(empty.waitlistOnly).toBe(false);
   });
+
+  // MYK9-3045: a random-draw show takes a request for any class, full or not.
+  it('neither waitlists nor blocks a full class in a random-draw show', () => {
+    const full = {
+      classId: 'waitlist',
+      status: 'upcoming' as const,
+      hasStarted: false,
+      className: 'Full',
+      element: null,
+      level: 'Open',
+      section: null,
+      trialId: 'trial-1',
+      trialName: 'Trial',
+      trialDate: '2026-09-01',
+      entryLimit: 1,
+      currentEntries: 1,
+      spotsAvailable: 0,
+      waitlistCount: 0,
+      isFull: true,
+      hasWaitlist: false,
+      allowsWaitlist: false,
+      judgeId: null,
+      judgeDayFull: false,
+      judgeDayAvailable: 0,
+    };
+    const state = getRegistrationCapacityState(
+      [{ dogId: 'dog-1', trialId: 'trial-1', selectedClasses: [{ classId: 'waitlist' }] }],
+      [full],
+      new Set(['dog-1']),
+      true
+    );
+    expect(state.blockedClassIds.size).toBe(0);
+    expect(state.waitlistClassIds.size).toBe(0);
+    expect(state.waitlistOnly).toBe(false);
+  });
 });

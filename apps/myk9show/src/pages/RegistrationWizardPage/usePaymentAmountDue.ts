@@ -51,6 +51,8 @@ export interface PaymentSubmitLabelInput extends Omit<PaymentAmountDueInput, 'pa
   effectiveMethod: PaymentMethod | '';
   staffWorkflow: boolean;
   waitlistOnly: boolean;
+  /** MYK9-3045: a random-draw show; the button asks for a place in the draw. */
+  drawEntry?: boolean;
 }
 
 /**
@@ -62,11 +64,18 @@ export function usePaymentSubmitLabel({
   effectiveMethod,
   staffWorkflow,
   waitlistOnly,
+  drawEntry = false,
   ...amountInput
 }: PaymentSubmitLabelInput): string {
   const amountDueCents = usePaymentAmountDueCents({
     ...amountInput,
     paymentMethod: staffWorkflow ? '' : effectiveMethod,
   });
-  return getPaymentSubmitLabel(selectedMethod, amountDueCents, waitlistOnly, staffWorkflow);
+  return getPaymentSubmitLabel(
+    selectedMethod,
+    amountDueCents,
+    waitlistOnly,
+    staffWorkflow,
+    drawEntry
+  );
 }

@@ -255,7 +255,7 @@ function ShowWorkbenchShowDeskBody() {
   const allShowDeskTools = useMemo<ShowDeskToolSection[]>(() => {
     if (!currentShow) return [];
 
-    const doors = buildShowDeskDoorTools(currentShow.id, secretaryOnlyReason);
+    const doors = buildShowDeskDoorTools(currentShow.id);
     return [
       {
         id: 'check-in-desk',

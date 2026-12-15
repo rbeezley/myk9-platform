@@ -7,15 +7,12 @@ import type { ShowDeskToolSection } from '@/features/show-map/ShowDeskToolsSheet
  * (`content: null`), the row goes straight to `href`. One concern, one page.
  */
 export function buildShowDeskDoorTools(
-  showId: string,
-  secretaryOnlyReason: string | undefined
+  showId: string
 ): Record<
   'messageExhibitors' | 'sentMessages' | 'emailDelivery' | 'entryFees' | 'entryLimits',
   ShowDeskToolSection
 > {
   const messages = `/secretary/messages?showId=${encodeURIComponent(showId)}`;
-  const secretaryOnly =
-    secretaryOnlyReason !== undefined ? { disabledReason: secretaryOnlyReason } : {};
   return {
     // Opens the Message Center composer on this show, to everyone (MYK9-3054).
     messageExhibitors: {
@@ -44,6 +41,7 @@ export function buildShowDeskDoorTools(
       href: `${messages}&view=email`,
       content: null,
     },
+    // Open to club admins too (Edit show and the Waitlist tab admit them), so never secretary-only.
     // The Fees tab of Edit show owns the show fee and says how many classes charge their own.
     entryFees: {
       id: 'entry-fees',
@@ -51,7 +49,6 @@ export function buildShowDeskDoorTools(
       title: 'Entry fees',
       summary: 'Show fees, and which classes charge their own',
       href: getShowEditHref(showId, 'fees'),
-      ...secretaryOnly,
       content: null,
     },
     // Judge limits live on the Waitlist tab of Entry Forms.
@@ -61,7 +58,6 @@ export function buildShowDeskDoorTools(
       title: 'Entry limits',
       summary: 'Daily limit per judge, and the waitlist that follows',
       href: getJudgeLimitsHref(showId),
-      ...secretaryOnly,
       content: null,
     },
   };

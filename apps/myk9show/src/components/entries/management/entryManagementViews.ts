@@ -12,6 +12,8 @@
  */
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import {
+  JUDGE_LIMITS_FOCUS_PARAM,
+  JUDGE_LIMITS_FOCUS_VALUE,
   writeCockpitException,
   type EntryManagementException,
 } from './entryManagementCockpitParams';
@@ -66,9 +68,6 @@ export function getEntryListHref(showId: string, exception: EntryManagementExcep
   return `/shows/${encodeURIComponent(showId)}/entries?${query}`;
 }
 
-/** Query param that scrolls the Waitlist tab to the judge-day limits (MYK9-3054). */
-export const JUDGE_LIMITS_FOCUS_PARAM = 'focus';
-export const JUDGE_LIMITS_FOCUS_VALUE = 'judge-limits';
 /** The element id the Waitlist tab gives the judge-day limits section. */
 export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
 

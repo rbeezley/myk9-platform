@@ -529,13 +529,15 @@ describe('secretary who also judges', () => {
 
 describe('Message exhibitors: the composer opened for a whole show (MYK9-3054)', () => {
   it('opens straight into compose on that show with no person, then returns to the list', () => {
-    render(<MessageCenterPanel />, { initialRoute: '/secretary/entries/heartland-ukc' });
+    // The route is another show: the request's show wins, not the page the viewer is on.
+    render(<MessageCenterPanel />, { initialRoute: '/secretary/entries/blue-sky-weekend' });
     act(() => useNotificationStore.getState().openComposeFor({ showId: 'heartland-ukc' }));
 
     const dialog = screen.getByRole('dialog', { name: /compose show message/i });
     const composer = within(dialog).getByTestId('message-show-composer');
     expect(composer).toHaveAttribute('data-mounted-for', 'heartland-ukc');
     expect(composer).toHaveAttribute('data-person-id', '');
+    expect(classOptions.hook).toHaveBeenCalledWith('heartland-ukc', expect.anything());
     expect(
       within(dialog).getByText(
         'Send a show message to everyone, a class, or checked-in exhibitors.'

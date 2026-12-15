@@ -145,7 +145,12 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
             {data.id && (
               <p className="text-sm text-muted-foreground">
                 Daily limit per judge:{' '}
-                <Link className="underline" to={getJudgeLimitsHref(data.id)}>
+                <Link
+                  className="underline"
+                  to={getJudgeLimitsHref(data.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   Judge limits
                 </Link>
               </p>

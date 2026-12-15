@@ -33,11 +33,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
+import { JUDGE_LIMITS_ELEMENT_ID } from '@/components/entries/management/entryManagementViews';
 import {
-  JUDGE_LIMITS_ELEMENT_ID,
   JUDGE_LIMITS_FOCUS_PARAM,
   JUDGE_LIMITS_FOCUS_VALUE,
-} from '@/components/entries/management/entryManagementViews';
+} from '@/components/entries/management/entryManagementCockpitParams';
 
 interface WaitlistManagementPageProps {
   showId: string;

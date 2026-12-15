@@ -214,14 +214,32 @@ describe('ReportPhaseSections', () => {
       expect(cardIds()).not.toContain('armband-labels');
     });
 
+    it('finds a report by the scope its card shows', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'per class');
+      expect(cardIds()).toContain('check-in-sheet');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('opens every phase while searching on a phone, with no toggle left to fight it', async () => {
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'labels');
+      expect(screen.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      const card = document.querySelector('[data-report-id="armband-labels"]') as HTMLElement;
+      expect(card.closest('ul')).not.toHaveClass('hidden');
+    });
+
     it('finds a report by a menu search word, and says so when nothing matches', async () => {
       render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
       const box = screen.getByRole('searchbox', { name: 'Search reports' });
       await userEvent.type(box, 'owe');
       expect(cardIds()).toContain('financial-report');
+      expect(cardIds()).not.toContain('armband-labels');
       await userEvent.clear(box);
       await userEvent.type(box, 'zzzz');
       expect(screen.getByRole('status')).toHaveTextContent('No report matches "zzzz".');
+      expect(cardIds()).toEqual(['scoresheet']);
     });
   });
 

@@ -233,7 +233,7 @@ export function ReportPhaseSections({
             >
               <div className="relative flex min-h-11 items-center gap-2 border-b px-3">
                 <h2 id={headingId} className="text-base font-semibold">
-                  {isDesktop ? (
+                  {isDesktop || searching ? (
                     PHASE_COPY[phase].label
                   ) : (
                     // The button's ::after stretches over the whole header row, so the row is the
@@ -250,7 +250,7 @@ export function ReportPhaseSections({
                   )}
                 </h2>
                 {isNow && <span className="text-xs font-semibold text-primary">Now</span>}
-                {!isDesktop && (
+                {!isDesktop && !searching && (
                   <>
                     <span className="ml-auto text-xs text-muted-foreground">
                       {open

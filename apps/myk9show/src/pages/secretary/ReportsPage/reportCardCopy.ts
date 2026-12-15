@@ -69,7 +69,7 @@ export function reportCardName(report: Pick<ReportDefinition, 'id' | 'name'>): s
 
 /** Does a Reports search match this report by name, reason, scope or the menu's search words? */
 export function reportMatchesSearch(
-  report: Pick<ReportDefinition, 'id' | 'name'>,
+  report: Pick<ReportDefinition, 'id' | 'name' | 'scopes' | 'supportsDogFilter'>,
   query: string
 ): boolean {
   const needle = query.trim().toLowerCase();
@@ -81,6 +81,7 @@ export function reportMatchesSearch(
     report.name,
     reportCardName(report),
     REPORT_WHY[report.id] ?? '',
+    describeReportScope(report),
     ...(aliases ?? []),
   ];
   return haystack.some(text => text.toLowerCase().includes(needle));

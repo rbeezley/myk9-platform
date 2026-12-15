@@ -25,6 +25,7 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -294,6 +295,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
     if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    if (ctx.currentWorkflowMode === 'exhibitor')
+      await saveExhibitorNoteDraft(ctx.userId, ctx.showId);
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }

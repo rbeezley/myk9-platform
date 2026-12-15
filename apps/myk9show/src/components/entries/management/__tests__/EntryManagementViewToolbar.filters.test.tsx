@@ -21,7 +21,13 @@ const BASE_STATE: EntryManagementCockpitState = {
   markedEntryId: null,
 };
 
-const QUEUE_COUNTS = { 'needs-review': 12, 'missing-information': 3, 'payment-due': 5, all: 214 };
+const QUEUE_COUNTS = {
+  'needs-review': 12,
+  'missing-information': 3,
+  'payment-due': 5,
+  'has-note': 2,
+  all: 214,
+};
 
 function renderToolbar(
   overrides: Partial<EntryManagementCockpitState> = {},

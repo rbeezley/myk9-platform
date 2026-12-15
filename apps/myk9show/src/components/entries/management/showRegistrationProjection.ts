@@ -2,6 +2,7 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
 import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
+import type { ExhibitorNote } from '@/features/exhibitor-notes/exhibitorNotes';
 import {
   classifyEntryAttention,
   type EntryAttentionReason,
@@ -11,6 +12,8 @@ export const SHOW_REGISTRATION_QUEUES = [
   'needs-review',
   'missing-information',
   'payment-due',
+  // MYK9-3095: forms whose exhibitor left a note for the secretary.
+  'has-note',
   'all',
 ] as const;
 
@@ -36,6 +39,8 @@ export interface ShowRegistrationGroup extends EnrollmentGroup {
   classCount: number;
   attentionReasons: EntryAttentionReason[];
   recommendedAction: ShowRegistrationRecommendedAction;
+  /** MYK9-3095: the note the form's exhibitor left for the secretary at checkout, if any. */
+  exhibitorNote: ExhibitorNote | null;
 }
 
 export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
@@ -101,8 +106,27 @@ function getRecommendedAction(
   };
 }
 
+/**
+ * MYK9-3095: the note left by the person whose form this is: the dogs' owner, or the form's payer
+ * (`enrollments.handler_id`, the same person for an exhibitor's own entry).
+ */
+function formExhibitorNote(
+  entries: readonly EntryManagementEntry[],
+  notes: ReadonlyMap<string, ExhibitorNote> | undefined
+): ExhibitorNote | null {
+  if (!notes || notes.size === 0) return null;
+  for (const entry of entries) {
+    for (const personId of [entry.ownerId, entry.enrollmentPayerId]) {
+      const note = personId ? notes.get(personId) : undefined;
+      if (note) return note;
+    }
+  }
+  return null;
+}
+
 export function groupEntriesByShowRegistration(
-  entries: EntryManagementEntry[]
+  entries: EntryManagementEntry[],
+  exhibitorNotes?: ReadonlyMap<string, ExhibitorNote>
 ): ShowRegistrationGroup[] {
   return groupEntriesByEnrollment(entries).map(group => {
     const firstEntry = group.entries[0];
@@ -127,6 +151,7 @@ export function groupEntriesByShowRegistration(
       classCount: group.entries.reduce((total, item) => total + item.classes.length, 0),
       attentionReasons,
       recommendedAction: getRecommendedAction(group.entries, paymentCovered),
+      exhibitorNote: formExhibitorNote(group.entries, exhibitorNotes),
     };
   });
 }
@@ -137,6 +162,7 @@ function groupMatchesQueue(group: ShowRegistrationGroup, queue: ShowRegistration
   if (queue === 'missing-information') {
     return group.attentionReasons.includes('missing_information');
   }
+  if (queue === 'has-note') return group.exhibitorNote !== null;
   return group.attentionReasons.includes('payment_due');
 }
 
@@ -215,6 +241,7 @@ export function getShowRegistrationQueueCounts(
     'missing-information': groups.filter(group => groupMatchesQueue(group, 'missing-information'))
       .length,
     'payment-due': groups.filter(group => groupMatchesQueue(group, 'payment-due')).length,
+    'has-note': groups.filter(group => groupMatchesQueue(group, 'has-note')).length,
     all: groups.length,
   };
 }

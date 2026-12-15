@@ -19,7 +19,7 @@ import type {
 } from './showRegistrationProjection';
 
 /** The queues Status offers; All is "no status filter", so it is not a choice. */
-const STATUS_QUEUES = ['needs-review', 'missing-information', 'payment-due'] as const;
+const STATUS_QUEUES = ['needs-review', 'missing-information', 'payment-due', 'has-note'] as const;
 
 function shortTrialLabel(trial: EntryManagementTrial): string {
   return formatTrialLabel({ name: trial.name, trialNumber: trial.trial_number });

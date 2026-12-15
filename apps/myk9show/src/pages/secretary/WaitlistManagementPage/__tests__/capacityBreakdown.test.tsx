@@ -23,9 +23,11 @@ const day = (over: Partial<JudgeDayCapacity> = {}): JudgeDayCapacity => ({
   ...over,
 });
 
+const openWaitlist = { state: 'open' as const, limit: null, taken: 0, closesAt: null };
+
 describe('capacity breakdown', () => {
   it('explains a day that is full online only because of the mail-in hold', () => {
-    expect(availabilitySentence(day(), 'Dec 20')).toBe(
+    expect(availabilitySentence(day(), 'Dec 20', openWaitlist)).toBe(
       'All online spots are taken, so online entries go to the waitlist. 10 spots are reserved for mail-in entries until Dec 20.'
     );
     expect(availabilityTone(day())).toBe('exhausted');
@@ -34,7 +36,7 @@ describe('capacity breakdown', () => {
   it('is open, over, and no-limit as separate states', () => {
     expect(availabilityTone(day({ availableSpots: 7, confirmedCount: 108 }))).toBe('open');
     expect(availabilityTone(day({ confirmedCount: 128 }))).toBe('over');
-    expect(availabilitySentence(day({ capacity: 0 }), null)).toMatch(/limit is 0/);
+    expect(availabilitySentence(day({ capacity: 0 }), null, openWaitlist)).toMatch(/limit is 0/);
     expect(availabilityTone(day({ capacity: 0 }))).toBe('exhausted');
     expect(availabilitySentence(day({ availableSpots: 1, mailInReserved: 0 }), null)).toBe(
       '1 spot is open for online entries.'

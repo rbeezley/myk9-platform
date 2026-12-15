@@ -58,7 +58,8 @@ export function useShowWaitlistState(showId: string | undefined) {
     retry: false,
   });
   const data = query.data ?? null;
-  const closesAt = data?.state === 'open' ? data.closesAt : null;
+  // Open and full both turn into closed at the deadline (closed outranks full).
+  const closesAt = data?.state !== 'closed' ? (data?.closesAt ?? null) : null;
   const refetch = query.refetch;
   // The page can stay open across the closing moment: read again when it passes (one timer, no polling).
   useEffect(() => {

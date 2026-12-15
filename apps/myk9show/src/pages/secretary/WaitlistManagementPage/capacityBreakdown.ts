@@ -43,8 +43,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /**
  * One plain sentence answering "why are dogs being waitlisted?". `releaseLabel` is e.g. "Dec 20".
- * When the show's waitlist itself is full or closed (MYK9-3077) the sentence stops promising a
- * waitlist and the refusal line follows it.
+ * The sentence promises a waitlist only while the show's waitlist is known to be open (MYK9-3077);
+ * when it is full, closed or unread it says no more, and the refusal line follows when known.
  */
 export function availabilitySentence(
   day: JudgeDayCapacity,
@@ -56,7 +56,8 @@ export function availabilitySentence(
     held > 0
       ? ` ${plural(held, 'spot is', 'spots are')} reserved for mail-in entries${releaseLabel ? ` until ${releaseLabel}` : ''}.`
       : '';
-  const refused = waitlistRefused(waitlist);
+  // Promise a waitlist only when the server says it is open; unknown is not open.
+  const refused = waitlist?.state !== 'open';
   if (day.capacity <= 0) {
     return refused
       ? 'The daily limit is 0, so no online entry fits. Set the limit in the waitlist settings.'
@@ -70,10 +71,6 @@ export function availabilitySentence(
     default:
       return `All online spots are taken${refused ? '.' : ', so online entries go to the waitlist.'}${heldText}`;
   }
-}
-
-function waitlistRefused(waitlist: ShowWaitlistState | null): boolean {
-  return waitlist !== null && waitlist.state !== 'open';
 }
 
 /**

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, userEvent } from '@/test/utils/testUtils';
 import { FollowClubButton } from './FollowClubButton';
@@ -136,8 +137,15 @@ describe('UnfollowPage', () => {
   });
 
   it('takes the private token out of the address after reading it', async () => {
-    render(<UnfollowPage />, { initialRoute: `/unfollow?t=${TOKEN}` });
-    await waitFor(() => expect(window.location.search).not.toContain(TOKEN));
+    const Probe: React.FC = () => <output data-testid="search">{useLocation().search}</output>;
+    render(
+      <>
+        <UnfollowPage />
+        <Probe />
+      </>,
+      { initialRoute: `/unfollow?t=${TOKEN}` }
+    );
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
     await userEvent.click(await screen.findByRole('button', { name: /stop these alerts/i }));
     expect(api.unfollowByToken).toHaveBeenCalledWith(TOKEN);
   });

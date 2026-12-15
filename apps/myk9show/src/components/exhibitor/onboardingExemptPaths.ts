@@ -14,6 +14,8 @@ const ONBOARDING_EXEMPT_PATHS = [
   // from the club CTA. Onboarding would replace it with a role page, and the profile
   // steps are not needed to ask a club for access.
   '/request-access',
+  // MYK9-3069: the stop-alerts link in a club follow email must work before onboarding is finished.
+  '/unfollow',
 ];
 
 /**

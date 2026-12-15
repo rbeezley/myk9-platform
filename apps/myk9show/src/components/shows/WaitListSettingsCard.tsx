@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { rememberShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
+import { saveEntryMethod } from './saveEntryMethod';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -135,16 +136,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const autoOffer = useWaitListSwitch(showId, 'autoOffer', data?.autoOffer, true);
 
   const entryMethodMutation = useMutation({
-    mutationFn: async (method: EntryMethod) => {
-      const { data: updated, error } = await supabase
-        .from('shows')
-        .update({ entry_method: method })
-        .eq('id', showId)
-        .select('id');
-      if (error) throw error;
-      // No permission to update returns success with no rows: that is a failed save, not a saved one.
-      if (updated?.length !== 1) throw new Error('The entry method was not saved');
-    },
+    mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
     onSuccess: (_result, method) => {
       rememberShowPhase(showId, method);
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });

@@ -1,59 +1,95 @@
 /**
- * Judge-day statistics cards for WaitlistManagementPage.
+ * Judge-day capacity breakdown for WaitlistManagementPage.
  *
  * The same numbers the judge-day card shows (capacity is per judge-day, not per class), so "View
- * Wait List" on a Full 3/3 card reads Entry Limit 3 / Entered 3 / Available 0 (MYK9-1004).
+ * Wait List" on a Full 3/3 card reads Entry limit 3 / Spots taken 3 / Available online 0
+ * (MYK9-1004). MYK9-3062: Available online leads and a plain sentence says why dogs are waitlisted,
+ * so "limit 125, 115 taken, still waitlisting" is explained by the 10 spots held for mail-in.
  */
 
 import React from 'react';
-import { StatCard, StatsGrid, StatusIcon } from '@myk9/ui';
-import { Users, ArrowUpCircle } from 'lucide-react';
-import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import { StatCard, StatusIcon } from '@myk9/ui';
+import { Users, Mail } from 'lucide-react';
+import { formatMonthDay } from '@/lib/format/dates';
+import { cn } from '@/lib/utils';
 import { OVER_LIMIT_EXPLANATION, overLimitLabel } from '@/utils/overLimitLabel';
+import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import {
+  availabilitySentence,
+  availabilityTone,
+  upcomingReleaseDate,
+  type AvailabilityTone,
+  type MailInRelease,
+} from './capacityBreakdown';
 
 interface JudgeDayStatsCardsProps {
   judgeDay: JudgeDayCapacity;
+  /** The show's mail-in release setting; the capacity row does not carry it. */
+  mailInRelease?: MailInRelease | undefined;
 }
 
-export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({ judgeDay }) => {
-  const percentFull =
-    judgeDay.capacity > 0 ? Math.round((judgeDay.confirmedCount / judgeDay.capacity) * 100) : null;
+const TONE_CLASSES: Record<AvailabilityTone, string> = {
+  open: 'border-emerald-500/60 bg-emerald-500/10',
+  exhausted: 'border-amber-500/60 bg-amber-500/10',
+  over: 'border-destructive/60 bg-destructive/10',
+};
 
+export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
+  judgeDay,
+  mailInRelease,
+}) => {
+  const tone = availabilityTone(judgeDay);
   // Same wording as the judge-day card (MYK9-1006): a day can sit over its limit on purpose.
   const overLimit = overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity);
+  const releaseIso = upcomingReleaseDate(mailInRelease);
+  const releaseLabel = releaseIso ? formatMonthDay(releaseIso) : null;
 
   return (
-    <StatsGrid columns={4}>
-      <StatCard
-        icon={Users}
-        title="Entry Limit"
-        value={judgeDay.capacity}
-        color="primary"
-        subtitle="Maximum entries for this judge-day"
-      />
-      <StatCard
-        icon={<StatusIcon family="entry" status="accepted" decorative />}
-        // MYK9-718: every entry holding a seat, as the server's capacity gate
-        // counts them (not only the ones a secretary has confirmed).
-        title="Entered"
-        value={judgeDay.confirmedCount}
-        color="emerald"
-        subtitle={percentFull !== null ? `${percentFull}% full` : 'No limit set'}
-      />
-      <StatCard
-        icon={<StatusIcon family="entry" status="waitlist" decorative />}
-        title="Waitlist"
-        value={judgeDay.waitlistCount}
-        color="amber"
-        subtitle="Waiting for spots"
-      />
-      <StatCard
-        icon={ArrowUpCircle}
-        title="Available"
-        value={overLimit ?? judgeDay.availableSpots}
-        color="blue"
-        subtitle={overLimit ? OVER_LIMIT_EXPLANATION : 'Open spots'}
-      />
-    </StatsGrid>
+    <div className="space-y-3" data-testid="judge-day-capacity-breakdown">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          icon={Users}
+          title="Entry limit"
+          value={judgeDay.capacity}
+          color="primary"
+          subtitle="Maximum for this judge-day"
+        />
+        <StatCard
+          icon={<StatusIcon family="entry" status="accepted" decorative />}
+          // MYK9-718: every entry holding a seat, as the server's capacity gate counts them,
+          // including checkout holds, so it is "Spots taken", not "Entered".
+          title="Spots taken"
+          value={judgeDay.confirmedCount}
+          color="emerald"
+          subtitle="Entries and checkout holds"
+        />
+        <StatCard
+          icon={Mail}
+          title="Held for mail-in"
+          value={judgeDay.mailInReserved}
+          color="primary"
+          subtitle={releaseLabel ? `Released ${releaseLabel}` : 'Not open to online entries'}
+        />
+        <StatCard
+          icon={<StatusIcon family="entry" status="waitlist" decorative />}
+          title="Waitlist"
+          value={judgeDay.waitlistCount}
+          color="amber"
+          subtitle="Waiting for spots"
+        />
+      </div>
+      <div
+        className={cn('rounded-lg border-2 p-4', TONE_CLASSES[tone])}
+        data-testid="available-online"
+        data-tone={tone}
+      >
+        <p className="text-muted-foreground text-sm font-medium">Available online</p>
+        <p className="text-3xl font-bold tabular-nums">{overLimit ?? judgeDay.availableSpots}</p>
+        <p className="mt-1 text-sm">{availabilitySentence(judgeDay, releaseLabel)}</p>
+        {overLimit && (
+          <p className="text-muted-foreground mt-1 text-xs">{OVER_LIMIT_EXPLANATION}</p>
+        )}
+      </div>
+    </div>
   );
 };

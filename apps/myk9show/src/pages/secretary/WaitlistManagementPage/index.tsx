@@ -215,7 +215,17 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
               Show every class
             </Button>
           </div>
-          <JudgeDayStatsCards judgeDay={selectedJudgeDay} />
+          <JudgeDayStatsCards
+            judgeDay={selectedJudgeDay}
+            mailInRelease={
+              waitListSettings
+                ? {
+                    autoRelease: waitListSettings.config.mailInAutoRelease,
+                    releaseDate: waitListSettings.config.mailInReleaseDate,
+                  }
+                : undefined
+            }
+          />
         </>
       )}
 

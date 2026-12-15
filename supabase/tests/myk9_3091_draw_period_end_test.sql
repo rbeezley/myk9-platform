@@ -12,6 +12,8 @@
 -- P7  a draw period end at or before entries open is ignored: the period ends with entries (Codex r1)
 -- P8  show_draw_period_ended: true between the period end and the draw, false before and after
 -- P9  after the draw the draw period end cannot change (55000); before it, it can
+-- P10 the draw records the deadline it ran under: a default (entry close) deadline is written on the show
+-- P11 an end at the opening minute itself is ignored (Codex r2)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -226,5 +228,35 @@ UPDATE public.shows SET draw_close_time = TIME '12:00' WHERE id = pg_temp.id('10
 SELECT pg_temp.expect_eq(
   (SELECT draw_close_time::text FROM public.shows WHERE id = pg_temp.id('103')),
   '12:00:00', 'P9b before the draw it can change');
+
+-- P10 a draw that ran under the default deadline records it (here: a closed show with no draw period end)
+UPDATE public.shows
+SET entry_close_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC',
+    entry_close_time = TIME '18:30', draw_close_date = NULL, draw_close_time = NULL
+WHERE id = pg_temp.id('103');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as(pg_temp.id('014'));
+SELECT public.run_entry_draw(pg_temp.id('103'));
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT (draw_close_date AT TIME ZONE 'UTC')::date::text || ' ' || draw_close_time::text
+     FROM public.shows WHERE id = pg_temp.id('103')),
+  ((now() AT TIME ZONE 'UTC')::date - 1)::text || ' 18:30:00',
+  'P10a the draw wrote the deadline it ran under');
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.shows SET draw_close_date = NULL WHERE id = %L', pg_temp.id('103')),
+  '55000', 'P10b and keeps it');
+
+-- P11 a draw period end at the opening minute is ignored
+UPDATE public.shows
+SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date + 4)::timestamp AT TIME ZONE 'UTC',
+    entry_open_time = TIME '09:00',
+    draw_close_date = ((now() AT TIME ZONE 'UTC')::date + 4)::timestamp AT TIME ZONE 'UTC',
+    draw_close_time = TIME '09:00'
+WHERE id = pg_temp.id('102');
+SELECT pg_temp.expect_eq(
+  private.show_draw_closes_at(pg_temp.id('102'))::text,
+  ((((now() AT TIME ZONE 'UTC')::date + 10) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
+  'P11 an end at the opening minute is ignored');
 
 ROLLBACK;

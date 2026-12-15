@@ -17,55 +17,8 @@ import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { reconfirmShowPhase } from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
+import { drawStateKey, readDrawState } from './drawState';
 import { UnplacedDrawRequests } from './UnplacedDrawRequests';
-
-interface DrawState {
-  waitingRequests: number;
-  run: {
-    runAt: string;
-    seed: string;
-    requestCount: number;
-    drawnIn: number;
-    waitlisted: number;
-    void: number;
-    unplaced: number;
-  } | null;
-}
-
-const drawStateKey = (showId: string) => ['entry-draw-state', showId] as const;
-
-async function readDrawState(showId: string): Promise<DrawState> {
-  const [requests, run] = await Promise.all([
-    supabase
-      .from('entry_draw_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('show_id', showId)
-      .eq('status', 'requested'),
-    supabase
-      .from('draw_runs')
-      .select(
-        'run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count'
-      )
-      .eq('show_id', showId)
-      .maybeSingle(),
-  ]);
-  if (requests.error) throw requests.error;
-  if (run.error) throw run.error;
-  return {
-    waitingRequests: requests.count ?? 0,
-    run: run.data
-      ? {
-          runAt: run.data.run_at,
-          seed: run.data.seed,
-          requestCount: run.data.request_count,
-          drawnIn: run.data.drawn_in_count,
-          waitlisted: run.data.waitlisted_count,
-          void: run.data.void_count,
-          unplaced: run.data.unplaced_count,
-        }
-      : null,
-  };
-}
 
 /** The refusals the draw raises are written for the secretary; anything else gets a fixed line. */
 function drawErrorMessage(error: unknown): string {

@@ -15,6 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type DrawPeriodSettings } from './useWaitListSwitch';
 import { drawPeriodProblem } from './drawPeriodProblem';
+import { drawStateKey, readDrawState } from './drawState';
 
 export function DrawPeriodField({
   showId,
@@ -32,21 +33,15 @@ export function DrawPeriodField({
   const [time, setTime] = useState<string | null>(stored.closeTime);
   const [badInput, setBadInput] = useState(false);
 
-  // Once the draw has run its period end is a record (the server refuses a change, Codex PR 5303 r1).
+  // Once the draw has run its period end is a record (the server refuses a change, Codex PR 5303 r1). The
+  // same read as the Run the draw panel's, so running the draw on this page locks the field at once (r2).
   // Unknown (loading or a failed read) also keeps the inputs shut; the server is the final guard.
-  const drawRun = useQuery({
-    queryKey: ['draw-period-locked', showId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('draw_runs')
-        .select('id')
-        .eq('show_id', showId)
-        .maybeSingle();
-      if (error) throw error;
-      return data !== null;
-    },
+  const drawState = useQuery({
+    queryKey: drawStateKey(showId),
+    queryFn: () => readDrawState(showId),
   });
-  const locked = drawRun.data !== false;
+  const drawRan = drawState.data ? drawState.data.run !== null : undefined;
+  const locked = drawRan !== false;
 
   const save = useMutation({
     mutationFn: async (next: { date: string | null; time: string | null }) => {
@@ -130,7 +125,7 @@ export function DrawPeriodField({
         role={problem ? 'alert' : undefined}
       >
         {problem ??
-          (drawRun.data === true
+          (drawRan === true
             ? 'The draw has run, so its draw period end is kept as it was.'
             : date
               ? "Exhibitors can enter the draw until this moment, in the show's time zone. Then you can run the draw, even before entries close. Entries after the draw are taken in the order received until entries close. The premium states it."

@@ -23,7 +23,13 @@ vi.mock('@/lib/supabase', () => ({
               eq: () => ({ maybeSingle: () => mockDrawRun() as Promise<unknown> }),
             }),
           }
-        : { update: mockUpdate },
+        : table === 'entry_draw_requests'
+          ? {
+              select: () => ({
+                eq: () => ({ eq: () => Promise.resolve({ count: 0, error: null }) }),
+              }),
+            }
+          : { update: mockUpdate },
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
       onAuthStateChange: vi
@@ -140,7 +146,18 @@ describe('DrawPeriodField (MYK9-3091)', () => {
   });
 
   it('keeps the draw period end once the draw has run (Codex PR 5303 r1)', async () => {
-    mockDrawRun.mockResolvedValue({ data: { id: 'run-1' }, error: null });
+    mockDrawRun.mockResolvedValue({
+      data: {
+        run_at: '2027-02-16T12:00:00Z',
+        seed: 'seed',
+        request_count: 0,
+        drawn_in_count: 0,
+        waitlisted_count: 0,
+        void_count: 0,
+        unplaced_count: 0,
+      },
+      error: null,
+    });
     renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
     expect(await screen.findByText(/The draw has run/)).toBeVisible();
     expect(screen.getByLabelText('Draw period ends')).toBeDisabled();

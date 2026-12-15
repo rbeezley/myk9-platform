@@ -6,9 +6,10 @@
  * mailed draw entries until the draw runs.
  */
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { EntryCloseAvailability } from '@/pages/RegistrationWizardPage/entryCloseGuard';
+import { showEntryMethodKey } from './useShowEntryMethod';
 
 export const DRAW_PERIOD_ENDED_REASON =
   'The draw period for this show has ended, and the secretary has not run the draw yet. Once it runs, any places left are taken in the order received until entries close, so check back then.';
@@ -20,6 +21,7 @@ export function useDrawPeriodGate(
   availability: EntryCloseAvailability,
   applies: boolean
 ): EntryCloseAvailability {
+  const queryClient = useQueryClient();
   const { data: ended } = useQuery({
     queryKey: drawPeriodEndedKey(showId ?? ''),
     enabled: applies && !!showId && availability.canEnter,
@@ -30,7 +32,13 @@ export function useDrawPeriodGate(
         p_show_id: showId as string,
       });
       if (error) throw error;
-      return data === true;
+      const nowEnded = data === true;
+      // The notice is clearing because the draw has run: the show is first received now. Ask for the
+      // phase again before the wizard reopens, or it would still offer "Enter the draw" (Codex PR 5303 r2).
+      if (showId && !nowEnded && queryClient.getQueryData(drawPeriodEndedKey(showId)) === true) {
+        await queryClient.refetchQueries({ queryKey: showEntryMethodKey(showId) });
+      }
+      return nowEnded;
     },
   });
   return useMemo(

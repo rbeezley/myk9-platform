@@ -17,8 +17,9 @@
 --      and one stale comment changed.
 --   5. public.show_draw_period_ended(show): true between the draw period end and the draw, so the exhibitor
 --      wizard says so before class selection instead of refusing at submit (Codex PR 5303 r1).
---   6. Once the draw has run, the draw period end cannot change (trigger on shows), so a regenerated
---      premium never states a draw period the draw did not run under (Codex PR 5303 r1).
+--   6. The draw records the effective draw period end on the show just before it runs
+--      (run_entry_draw_seeded), and once it has run the draw period end cannot change (trigger on shows),
+--      so a regenerated premium never states a draw period the draw did not run under (Codex r1, r2).
 --
 -- Unchanged: after the draw has run, draw_runs has a row and the show takes entries first received for the
 -- rest of its entry window (20261215031700: the admission triggers and public.show_entry_phase). A full
@@ -56,7 +57,9 @@ AS $$
   -- must not let the irreversible draw run before anyone could enter); NULL when neither is set.
   SELECT CASE
     WHEN s.draw_close_date IS NULL THEN e.closes_at
-    WHEN o.opens_at IS NOT NULL AND d.closes_at <= o.opens_at THEN e.closes_at
+    -- Compare the configured minute (closes_at carries show_entry_window's +1 minute), as the premium and the
+    -- settings field compare it (Codex PR 5303 r2): an end at the opening minute is ignored too.
+    WHEN o.opens_at IS NOT NULL AND d.closes_at - INTERVAL '1 minute' <= o.opens_at THEN e.closes_at
     WHEN e.closes_at IS NULL THEN d.closes_at
     ELSE LEAST(d.closes_at, e.closes_at)
   END
@@ -553,5 +556,50 @@ COMMENT ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) IS
 
 REVOKE ALL ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) TO service_role;
+
+-- The draw records the draw period it ran under (Codex PR 5303 r2). Just before the draw, the effective end
+-- (private.show_draw_closes_at, which may be the entry close) is written into draw_close_date/time, in the
+-- show's zone, so a later change to the entry close cannot move the draw period a regenerated premium states;
+-- the trigger above then keeps it. The wrapper is otherwise unchanged from 20261215031700. The inner function
+-- still checks the caller, the method, the status and the timing, and any refusal rolls this write back.
+CREATE OR REPLACE FUNCTION private.run_entry_draw_seeded(p_show_id uuid, p_seed text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_result jsonb;
+  v_closes timestamptz;
+  v_tz text;
+  v_local timestamp;
+BEGIN
+  v_closes := private.show_draw_closes_at(p_show_id);
+  IF v_closes IS NOT NULL
+     AND pg_catalog.now() >= v_closes
+     AND NOT EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show_id) THEN
+    SELECT w.tz INTO v_tz FROM private.show_entry_window(p_show_id, NULL, NULL, NULL, NULL) w;
+    -- closes_at is the configured minute + 1 (show_entry_window), so the configured minute is one earlier.
+    v_local := (v_closes - INTERVAL '1 minute') AT TIME ZONE v_tz;
+    UPDATE public.shows s
+    SET draw_close_date = (v_local::date)::timestamp AT TIME ZONE 'UTC',
+        draw_close_time = v_local::time
+    WHERE s.id = p_show_id
+      AND (s.draw_close_date IS DISTINCT FROM (v_local::date)::timestamp AT TIME ZONE 'UTC'
+           OR s.draw_close_time IS DISTINCT FROM v_local::time);
+  END IF;
+
+  PERFORM pg_catalog.set_config('myk9.entry_draw_running', 'on', true);
+  v_result := private.run_entry_draw_seeded_inner(p_show_id, p_seed);
+  PERFORM pg_catalog.set_config('myk9.entry_draw_running', '', true);
+  RETURN v_result;
+END;
+$$;
+
+COMMENT ON FUNCTION private.run_entry_draw_seeded(uuid, text) IS
+  'MYK9-3045: the draw itself (wrapper). Raises myk9.entry_draw_running for the transaction so winners can be promoted into entries before draw_runs is written, then calls the draw. MYK9-3091: first records the effective draw period end on the show, so it stays the one the draw ran under.';
+
+REVOKE ALL ON FUNCTION private.run_entry_draw_seeded(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded(uuid, text) TO service_role;
 
 COMMIT;

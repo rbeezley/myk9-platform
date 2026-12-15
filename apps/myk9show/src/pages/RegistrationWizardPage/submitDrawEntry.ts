@@ -56,7 +56,7 @@ export async function submitDrawEntryIfRequired(
     // draw" press into a payment or a direct entry.
     if (exhibitor && ctx.drawEntry === true) {
       throw new PlainEntryError(
-        'This show no longer takes entries by draw. Nothing was charged. Reload the page and choose your classes again.'
+        'This show no longer takes entries by draw. Nothing was charged. Restart the app and choose your classes again.'
       );
     }
     return false;

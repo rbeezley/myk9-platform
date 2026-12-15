@@ -61,21 +61,23 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   return phase;
 }
 
-/** The method changed: the old answer is obsolete and must not let the offline desk through while the new one is fetched. */
-export function forgetConfirmedShowPhase(showId: string): void {
+/**
+ * The one place that decides what happens to this device's answer when the show's method may have changed
+ * (method saved, panel opened). Online: the old answer is dropped, then the server is asked, so a failed
+ * ask leaves the offline desk closed instead of trusting a stale answer. Offline: nothing can be learned
+ * and nothing is lost, so the last server answer stays (a draw that already ran cannot be undone).
+ */
+export async function reconfirmShowPhase(showId: string): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   try {
     window.localStorage.removeItem(phaseKey(showId));
   } catch {
     // Blocked storage holds no record to trust either.
   }
-}
-
-/** After the method is saved or the draw runs: ask the server again so this device's record catches up. */
-export async function refreshConfirmedShowPhase(showId: string): Promise<void> {
   try {
     await fetchShowEntryMethod(showId);
   } catch {
-    // Offline or refused: the record keeps its last server answer and its time.
+    // The record stays dropped until the server answers.
   }
 }
 

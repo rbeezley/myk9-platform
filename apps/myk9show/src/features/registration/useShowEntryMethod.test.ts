@@ -3,12 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
 
-import {
-  confirmedShowPhase,
-  fetchShowEntryMethod,
-  forgetConfirmedShowPhase,
-  refreshConfirmedShowPhase,
-} from './useShowEntryMethod';
+import { confirmedShowPhase, fetchShowEntryMethod, reconfirmShowPhase } from './useShowEntryMethod';
 
 describe('confirmed show phase', () => {
   beforeEach(() => {
@@ -37,16 +32,25 @@ describe('confirmed show phase', () => {
     rpc.mockResolvedValueOnce({ data: 'random_draw', error: null });
     await fetchShowEntryMethod('s1');
     rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
-    await refreshConfirmedShowPhase('s1');
+    await reconfirmShowPhase('s1');
     expect(confirmedShowPhase('s1')?.phase).toBe('first_received');
   });
 
-  it('keeps the last server answer when a refresh fails', async () => {
+  it('drops the old answer when an online refresh fails (fail closed)', async () => {
     rpc.mockResolvedValueOnce({ data: 'random_draw', error: null });
     await fetchShowEntryMethod('s1');
     rpc.mockResolvedValueOnce({ data: null, error: new Error('offline') });
-    await refreshConfirmedShowPhase('s1');
-    expect(confirmedShowPhase('s1')?.phase).toBe('random_draw');
+    await reconfirmShowPhase('s1');
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
+
+  it('keeps the last server answer when the device is offline', async () => {
+    rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
+    await fetchShowEntryMethod('s1');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await reconfirmShowPhase('s1');
+    vi.restoreAllMocks();
+    expect(confirmedShowPhase('s1')?.phase).toBe('first_received');
   });
 
   it('treats corrupt storage as no answer', () => {
@@ -57,9 +61,8 @@ describe('confirmed show phase', () => {
   it('leaves the desk closed when the method changed and the refresh fails', async () => {
     rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
     await fetchShowEntryMethod('s1');
-    forgetConfirmedShowPhase('s1');
     rpc.mockResolvedValueOnce({ data: null, error: new Error('offline') });
-    await refreshConfirmedShowPhase('s1');
+    await reconfirmShowPhase('s1');
     expect(confirmedShowPhase('s1')).toBeNull();
   });
 });

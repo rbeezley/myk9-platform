@@ -14,10 +14,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import {
-  forgetConfirmedShowPhase,
-  refreshConfirmedShowPhase,
-} from '@/features/registration/useShowEntryMethod';
+import { reconfirmShowPhase } from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
 
 interface DrawState {
@@ -86,8 +83,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   // Another device may have changed the method: this device's old answer is not trusted until the
   // server confirms again (a failed refresh leaves the desk closed offline).
   useEffect(() => {
-    forgetConfirmedShowPhase(showId);
-    void refreshConfirmedShowPhase(showId);
+    void reconfirmShowPhase(showId);
   }, [showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -98,7 +94,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
       const { error } = await supabase.rpc('run_entry_draw', { p_show_id: showId });
       if (error) throw error;
     },
-    onSuccess: () => void refreshConfirmedShowPhase(showId),
+    onSuccess: () => void reconfirmShowPhase(showId),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });

@@ -163,6 +163,25 @@ describe('useTrialRowActions row menu', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  // MYK9-3118: the trigger is disabled while the trial resolves, so focus fell to <body> and the
+  // panel had no opener to return to.
+  it.each([
+    ['Sunday Trial 2', '{Escape}'],
+    ['Saturday Trial 1', '{Escape}'],
+  ])('closing an unchanged Edit Trial returns focus to %s actions button', async (name, key) => {
+    const { user } = renderTab();
+    await user.click(screen.getByRole('button', { name: `Trial actions for ${name}` }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit Trial' }));
+    await screen.findByRole('dialog');
+
+    await user.keyboard(key);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: `Trial actions for ${name}` })).toHaveFocus()
+    );
+  });
+
   it('Delete opens the real delete-trial dialog naming that trial, without deleting', async () => {
     const { user } = renderTab();
 
@@ -396,6 +415,39 @@ describe('useTrialRowActions row actions with a cold trial store', () => {
     expect(loadTrials).toHaveBeenCalledTimes(1);
     expect(within(panel).getByDisplayValue('Sunday Trial 2')).toBeVisible();
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  // MYK9-3118: a browser blurs a button the moment it is disabled, so while the trial resolves
+  // focus is on <body> and the panel finds no opener to give focus back to.
+  it('returns focus to the trigger after Escape even though it was blurred while disabled', async () => {
+    let finishLoad: () => void = () => undefined;
+    const loadTrials = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishLoad = () => {
+            useTrialStore.setState({ trials: trials.map(syncable) });
+            resolve();
+          };
+        })
+    );
+    useTrialStore.setState({ loadTrials });
+    const { user } = renderTab();
+    const trigger = screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' });
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit Trial' }));
+    await waitFor(() => expect(loadTrials).toHaveBeenCalled());
+    (document.activeElement as HTMLElement | null)?.blur();
+    finishLoad();
+
+    await screen.findByRole('dialog');
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' })).toHaveFocus()
+    );
   });
 
   it('a failed sync (offline) shows the error and opens nothing', async () => {

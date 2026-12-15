@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, Plus, Printer, Trophy } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -54,6 +54,10 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
   // ONE action in flight: every row menu is locked while one resolves, and a result that is not
   // from the latest request is ignored.
   const latestActionRequest = useRef(0);
+  // The trigger's accessible label, kept so focus can go back to it once the editor unmounts
+  // (MYK9-3118). The trigger is disabled while the trial resolves, which drops focus to <body>
+  // before the panel opens, so the panel has no opener to return to.
+  const returnFocusLabel = useRef<string | null>(null);
   const openTrialAction = useCallback(
     async (trialId: string, action: 'edit' | 'delete') => {
       const request = ++latestActionRequest.current;
@@ -98,6 +102,22 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
   // new function each render replaced the column and closed an open menu on any parent render
   // (Codex review of #2691).
   const actionLocked = hydratingTrialId !== null || pendingTrialAction !== null;
+
+  // After the editor or delete dialog unmounts (and the trigger is enabled again), put focus back
+  // on the invoking trial's actions button when it fell to <body>. A deleted trial has no button.
+  const hasPendingAction = pendingTrialAction !== null;
+  useEffect(() => {
+    if (hasPendingAction) return;
+    const label = returnFocusLabel.current;
+    if (!label) return;
+    returnFocusLabel.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const trigger = Array.from(document.querySelectorAll<HTMLElement>('button[aria-label]')).find(
+      button => button.getAttribute('aria-label') === label
+    );
+    trigger?.focus();
+  }, [hasPendingAction]);
   const trialRowMenu = useCallback(
     (
       trialId: string,
@@ -151,10 +171,20 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
         })}
         busy={hydratingTrialId === trialId}
         locked={actionLocked}
-        onEdit={() => void openTrialAction(trialId, 'edit')}
+        onEdit={() => {
+          returnFocusLabel.current = `Trial actions for ${label}`;
+          void openTrialAction(trialId, 'edit');
+        }}
         // On the show home, Delete is only in the trial edit panel's footer
         // (owner, 2026-10-03; docs/archive/plan-crud-standard.md placement).
-        onDelete={withDetails ? undefined : () => void openTrialAction(trialId, 'delete')}
+        onDelete={
+          withDetails
+            ? undefined
+            : () => {
+                returnFocusLabel.current = `Trial actions for ${label}`;
+                void openTrialAction(trialId, 'delete');
+              }
+        }
       />
     ),
     [actionLocked, hydratingTrialId, navigate, openTrialAction, showId]

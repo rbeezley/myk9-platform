@@ -83,10 +83,50 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   showCloseButton?: boolean;
 }
 
+/** Visible, enabled tab stops inside the dialog, in DOM order. */
+function tabStopsIn(popup: HTMLElement): HTMLElement[] {
+  return Array.from(
+    popup.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter(
+    el =>
+      !el.hasAttribute('disabled') &&
+      el.tabIndex >= 0 &&
+      !el.closest('[hidden],[inert]') &&
+      getComputedStyle(el).display !== 'none' &&
+      getComputedStyle(el).visibility !== 'hidden'
+  );
+}
+
+/**
+ * Wraps Tab and Shift+Tab at the dialog's ends (MYK9-3117). Base UI's end focus guard let focus
+ * fall to a bare SPAN and then <body> before wrapping, so a keyboard user left the dialog for a
+ * moment. Only the key events the dialog's own DOM raised count: a popup rendered in a portal
+ * bubbles through React but is not inside this popup.
+ */
+function wrapTabAtEnds(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
+  const popup = event.currentTarget;
+  const target = event.target as Node;
+  if (!popup.contains(target)) return;
+  const stops = tabStopsIn(popup);
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (!first || !last) return;
+  if (!event.shiftKey && target === last) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && target === first) {
+    event.preventDefault();
+    last.focus();
+  }
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Popup>,
   DialogContentProps
->(({ className, children, showCloseButton = true, ...props }, ref) => (
+>(({ className, children, showCloseButton = true, onKeyDown, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Popup
@@ -108,6 +148,10 @@ const DialogContent = React.forwardRef<
         'fixed left-[50%] top-[50%] z-50 grid grid-cols-[minmax(0,1fr)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-card dark:bg-card text-foreground p-6 shadow-lg duration-200 data-[open]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[open]:fade-in-0 data-[closed]:zoom-out-95 data-[open]:zoom-in-95 data-[closed]:slide-out-to-left-1/2 data-[closed]:slide-out-to-top-[48%] data-[open]:slide-in-from-left-1/2 data-[open]:slide-in-from-top-[48%] sm:rounded-lg',
         className
       )}
+      onKeyDown={event => {
+        onKeyDown?.(event);
+        wrapTabAtEnds(event);
+      }}
       {...props}
     >
       <OverlayStackMarker label="dialog" />

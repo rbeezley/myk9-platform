@@ -32,7 +32,7 @@
     "@myk9/supabase": "workspace:*",
     "@myk9/test-utils": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
-    "fake-indexeddb": "^6.2.8",
+    "fake-indexeddb": "^6.2.9",
     "rimraf": "^6.1.4",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",

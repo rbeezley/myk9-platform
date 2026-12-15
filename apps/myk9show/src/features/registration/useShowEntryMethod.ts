@@ -61,19 +61,29 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   return phase;
 }
 
-/**
- * The one place that decides what happens to this device's answer when the show's method may have changed
- * (method saved, panel opened). Online: the old answer is dropped, then the server is asked, so a failed
- * ask leaves the offline desk closed instead of trusting a stale answer. Offline: nothing can be learned
- * and nothing is lost, so the last server answer stays (a draw that already ran cannot be undone).
- */
-export async function reconfirmShowPhase(showId: string): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+function dropConfirmedPhase(showId: string): void {
   try {
     window.localStorage.removeItem(phaseKey(showId));
   } catch {
     // Blocked storage holds no record to trust either.
   }
+}
+
+/**
+ * The one place that decides what happens to this device's answer when the show's method may have changed.
+ * `changed: true` means the server just accepted a method change: the old answer is certainly obsolete and
+ * is dropped even offline. Otherwise (panel opened) the answer is dropped only when online, then the server
+ * is asked, so a failed ask leaves the offline desk closed. Offline and unchanged, the last server answer
+ * stays (a draw that already ran cannot be undone).
+ */
+export async function reconfirmShowPhase(
+  showId: string,
+  options: { changed?: boolean } = {}
+): Promise<void> {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (options.changed === true) dropConfirmedPhase(showId);
+  if (offline) return;
+  dropConfirmedPhase(showId);
   try {
     await fetchShowEntryMethod(showId);
   } catch {

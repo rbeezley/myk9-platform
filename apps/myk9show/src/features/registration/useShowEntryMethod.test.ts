@@ -65,4 +65,13 @@ describe('confirmed show phase', () => {
     await reconfirmShowPhase('s1');
     expect(confirmedShowPhase('s1')).toBeNull();
   });
+
+  it('drops the old answer after a successful method change even when offline', async () => {
+    rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
+    await fetchShowEntryMethod('s1');
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await reconfirmShowPhase('s1', { changed: true });
+    vi.restoreAllMocks();
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
 });

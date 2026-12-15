@@ -71,61 +71,20 @@ describe('CockpitAttentionStrip', () => {
       'aria-expanded',
       'false'
     );
-    // Folded, only the blocker pill stays; the other pills and their command buttons are gone.
-    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Collect judge's initials" })).toBeNull();
   });
 
-  it('starts open when it holds work besides blockers (MYK9-3056)', () => {
+  it('starts folded at every width, still naming every blocker (MYK9-2968)', () => {
     sessionStorage.clear();
     renderStrip(vi.fn());
     expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
-  });
-
-  it('starts folded when it holds only blockers, still naming every one', () => {
-    sessionStorage.clear();
-    const blockers = items.filter(item => item.id === 'a');
-    render(
-      <CockpitAttentionStrip
-        items={blockers}
-        all={blockers}
-        overflowCount={0}
-        classNameById={new Map([['class-1', 'Container Novice A']])}
-        onCommand={vi.fn()}
-      />
-    );
-    expect(screen.getByRole('button', { name: /needs attention · 1/i })).toHaveAttribute(
       'aria-expanded',
       'false'
     );
     expect(
       screen.getByRole('link', { name: 'Container Novice A · Score sheets not printed' })
     ).toBeInTheDocument();
-  });
-
-  it('keeps its starting state when live updates change the items (MYK9-3056)', () => {
-    sessionStorage.clear();
-    const props = {
-      overflowCount: 0,
-      classNameById: new Map<string, string>(),
-      onCommand: vi.fn(),
-    };
-    const { rerender } = render(<CockpitAttentionStrip {...props} items={items} all={items} />);
-    expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    // The last non-blocker item clears: the strip stays open rather than folding over the news.
-    const blockers = items.filter(item => item.kind === 'blocker');
-    rerender(<CockpitAttentionStrip {...props} items={blockers} all={blockers} />);
-    expect(screen.getByRole('button', { name: /needs attention · 1/i })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
+    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Collect judge's initials" })).toBeNull();
   });
 
   it('remembers the open or closed choice for the session', async () => {
@@ -137,9 +96,9 @@ describe('CockpitAttentionStrip', () => {
     renderStrip();
     expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'true'
     );
-    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
+    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
   });
 
   it('names the class on its pill and links to where the fix happens', () => {

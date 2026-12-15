@@ -484,7 +484,9 @@ export const reportRegistry: ReportDefinition[] = [
     id: 'ribbon-counts',
     name: 'Ribbon Counts',
     phase: 'after',
-    scopes: ['show', 'trial'],
+    // Trial-only on purpose: a show-mode render has no `trial` and would merge every judge-day
+    // into one page. Trial mode prints one page per trial, each dated (MYK9-3067).
+    scopes: ['trial'],
     sortOptions: [],
     defaultSort: '',
     component: RibbonCountsReport,

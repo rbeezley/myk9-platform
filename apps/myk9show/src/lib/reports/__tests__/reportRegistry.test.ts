@@ -335,4 +335,12 @@ describe('reportRegistry', () => {
       }
     });
   });
+
+  it('ribbon-counts renders one page per trial, never merged across judge-days (MYK9-3067)', async () => {
+    const { getReportRenderingMode } =
+      await import('@/pages/secretary/ReportsPage/reportRenderingMode');
+    const report = getReportById('ribbon-counts')!;
+    expect(report.scopes).toEqual(['trial']);
+    expect(getReportRenderingMode(report)).toBe('trial');
+  });
 });

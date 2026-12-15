@@ -67,7 +67,7 @@ Per phase: acceptance criteria in each issue, recovery behavior, regression chec
 
 ## Rollout and rollback
 
-Each item behind its own show or club setting, default off. Additive migrations only. Nothing deploys on merge; Richard says when.
+Each item behind its own show or club setting, default off. Exception: read-only reports in the Reports list (such as Ribbon Counts, MYK9-3067) change no entry, money or checkout behavior and add no setting. Additive migrations only. Nothing deploys on merge; Richard says when.
 
 ## Validation Profile
 

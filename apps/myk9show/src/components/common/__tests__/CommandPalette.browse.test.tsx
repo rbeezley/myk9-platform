@@ -252,10 +252,15 @@ describe('the launcher browse view (MYK9-2754)', () => {
     const columns = Array.from(screen.getByTestId('launcher-columns').children) as HTMLElement[];
     const rowsOf = (column: HTMLElement) => within(column).getAllByRole('option');
 
-    // Right keeps the row position, in the next column; Left goes back.
+    // Down moves within the column; Right keeps the row position, in the next column; Left goes
+    // back to the same position; Up returns to the first row.
+    await user.keyboard('{ArrowDown}');
+    expect(rowsOf(columns[0]!)[1]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowRight}');
-    expect(rowsOf(columns[1]!)[0]).toHaveAttribute('aria-selected', 'true');
+    expect(rowsOf(columns[1]!)[1]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowLeft}');
+    expect(rowsOf(columns[0]!)[1]).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowUp}');
     expect(option('show-add-mail-in-entry')).toHaveAttribute('aria-selected', 'true');
 
     await user.keyboard('{Enter}');

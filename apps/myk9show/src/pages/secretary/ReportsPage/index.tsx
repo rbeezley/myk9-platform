@@ -56,7 +56,6 @@ export function resolveInitialReportId(queryParam: string | null): string {
   return candidate?.enabled ? queryParam : DEFAULT_REPORT_ID;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 const EDIT_PANEL_PARAMS = ['edit', 'editTab', 'editFocus'];
 
 function withoutEditPanelParams(search: string): string {
@@ -65,6 +64,7 @@ function withoutEditPanelParams(search: string): string {
   return params.toString();
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function resolveInitialReportScope(params: URLSearchParams): InitialReportScope {
   return {
     trialId: nonEmptyParam(params, 'trialId') ?? 'all',

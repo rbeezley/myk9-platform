@@ -18,13 +18,13 @@
 -- W8  reads: the exhibitor and the club admin see no acceptance; the secretary sees all three, and can still read the
 --     version-1 text behind an acceptance after the waiver moved to version 2
 -- W9  entries: a signed-in caller cannot file a new entry for a dog with no acceptance (23514, waiver_required);
---     with an acceptance the entry is filed and linked to it; the service role is never refused (card fulfilment);
+--     with an acceptance the entry is filed; the service role is never refused (card fulfilment);
 --     a moved entry and an upsert of an existing entry pass; a show with no waivers is untouched
 -- W10 an acceptance never changes except its signer (a person merge)
 -- W12 Codex PR 5280: a move from another dog's entry, an upsert that swaps the dog, and a restore are checked;
 --     a stranger's direct insert meets the entries policy (42501), never a waiver answer; a paper waiver for a dog
---     with no owner is refused (22023); a paper version 1 recorded after an online version 2 is the one the next
---     entry links to, and recording version 2 again moves the link back to it
+--     with no owner is refused (22023); every acceptance keeps its own version, method, signer and recorder (a second
+--     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none)
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -171,13 +171,11 @@ SELECT pg_temp.id(s), 'AKC', 'SR3064' || s, true FROM unnest(ARRAY['401', '402',
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.expect_eq(
   (SELECT bool_or(has_table_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE'))
-   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances',
-                     'waiver_acceptance_entries']) AS t)::text,
+   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances']) AS t)::text,
   'false', 'W1a anon has no privilege on any waiver table');
 SELECT pg_temp.expect_eq(
   (SELECT bool_or(has_table_privilege('authenticated', 'public.' || t, 'INSERT,UPDATE,DELETE'))
-   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances',
-                     'waiver_acceptance_entries']) AS t)::text,
+   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances']) AS t)::text,
   'false', 'W1b authenticated cannot write any waiver table directly');
 SELECT pg_temp.expect_eq(
   (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text)', 'EXECUTE')
@@ -359,10 +357,8 @@ INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_statu
 VALUES (pg_temp.id('706'), pg_temp.id('404'), pg_temp.id('303'), pg_temp.id('102'), pg_temp.id('202'), 'confirmed');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
-  (SELECT count(*) FROM public.waiver_acceptance_entries l
-   JOIN public.waiver_acceptances a ON a.id = l.acceptance_id
-   WHERE l.entry_id = pg_temp.id('702') AND a.dog_id = pg_temp.id('403'))::text,
-  '1', 'W9b an entry with an acceptance is filed and linked to it');
+  (SELECT count(*) FROM public.entries WHERE id = pg_temp.id('702'))::text,
+  '1', 'W9b an entry for a dog with an acceptance is filed');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.entries WHERE id = pg_temp.id('706'))::text,
   '1', 'W9c a show with no waivers is untouched');
@@ -375,8 +371,8 @@ VALUES (pg_temp.id('703'), pg_temp.id('401'), pg_temp.id('301'), pg_temp.id('101
        (pg_temp.id('704'), pg_temp.id('404'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
-  (SELECT count(*) FROM public.waiver_acceptance_entries WHERE entry_id IN (pg_temp.id('703'), pg_temp.id('704')))::text,
-  '1', 'W9d the service role is never refused; the covered entry is linked, the uncovered one is not');
+  (SELECT count(*) FROM public.entries WHERE id IN (pg_temp.id('703'), pg_temp.id('704')))::text,
+  '2', 'W9d the service role is never refused (card fulfilment after payment)');
 
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('014');
@@ -464,35 +460,40 @@ SELECT pg_temp.expect_sqlstate(
          pg_temp.id('101'), pg_temp.id('405'), current_setting('myk9.w2')::jsonb->>'version_id'),
   '22023', 'W12f a paper waiver for a dog with no owner is refused', 'waiver_signer_missing');
 
--- Dog 402 accepted version 2 online (W6). The desk now records the paper version 1 it showed, then files.
+-- Every acceptance keeps its own people (Codex PR 5280 round 2). Dog 402 accepted version 2 online (W6).
+-- The desk records the paper version 1 it showed: a new row, the online one untouched.
 SELECT count(*) FROM public.record_waiver_acceptances(
   pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
-INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
-VALUES (pg_temp.id('713'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed');
+-- A second staff member (the club admin, a show official) records the same paper version: her own row.
+SELECT pg_temp.as_user('016');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
+-- The same staff member retrying is not a new acceptance.
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
-  (SELECT v.version::text || '/' || a.method FROM public.waiver_acceptance_entries l
-   JOIN public.waiver_acceptances a ON a.id = l.acceptance_id
-   JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
-   WHERE l.entry_id = pg_temp.id('713')),
-  '1/paper', 'W12g the entry links to the paper version 1 recorded for it, not the higher online version 2');
+  (SELECT string_agg(v.version::text || '/' || a.method || '/' || a.signer_person_id::text || '/' || a.recorded_by::text,
+                     ',' ORDER BY a.method, a.recorded_by)
+   FROM public.waiver_acceptances a JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
+   WHERE a.show_id = pg_temp.id('101') AND a.dog_id = pg_temp.id('402')),
+  '2/online/' || pg_temp.id('011') || '/' || pg_temp.id('012') || ',' ||
+  '1/paper/' || pg_temp.id('011') || '/' || pg_temp.id('014') || ',' ||
+  '1/paper/' || pg_temp.id('011') || '/' || pg_temp.id('016'),
+  'W12g every acceptance is kept with its own version, method, signer and recorder; a retry adds none');
 
--- The owner records version 2 online again for a new class: the next entry links to version 2.
+-- A corrected owner accepting the same version online is her own acceptance, not the old owner's.
+UPDATE public.dogs SET owner_id = pg_temp.id('017') WHERE id = pg_temp.id('402');
 SET LOCAL ROLE authenticated;
-SELECT pg_temp.as_user('012');
+SELECT pg_temp.as_user('018');
 SELECT count(*) FROM public.record_waiver_acceptances(
   pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online');
 RESET ROLE;
-INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
-VALUES (pg_temp.id('714'), pg_temp.id('402'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'submitted');
 SELECT pg_temp.expect_eq(
-  (SELECT v.version::text || '/' || a.method FROM public.waiver_acceptance_entries l
-   JOIN public.waiver_acceptances a ON a.id = l.acceptance_id
-   JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
-   WHERE l.entry_id = pg_temp.id('714')),
-  '2/online', 'W12h recording version 2 again makes it the one the next entry links to');
-SELECT pg_temp.expect_eq(
-  (SELECT count(*) FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('402'))::text,
-  '2', 'W12i recording again added no third row');
+  (SELECT count(*) FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('402') AND method = 'online')::text || '/' ||
+  (SELECT count(*) FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('402') AND signer_person_id = pg_temp.id('017'))::text,
+  '2/1', 'W12h a new owner''s acceptance is a new row signed by her');
 
 ROLLBACK;

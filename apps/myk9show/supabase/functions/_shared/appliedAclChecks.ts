@@ -63,7 +63,6 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   club_waiver_versions: 'SELECT',
   show_waivers: 'SELECT',
   waiver_acceptances: 'SELECT',
-  waiver_acceptance_entries: 'SELECT',
   entry_cart_items: 'SELECT,INSERT,UPDATE,DELETE',
   entry_carts: 'SELECT,INSERT,UPDATE,DELETE',
   entry_payment_links: 'SELECT',

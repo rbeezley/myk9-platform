@@ -17,18 +17,24 @@
 --   * public.club_waivers                 the club's waivers (retired, never deleted)
 --   * public.club_waiver_versions         the text of each version; insert-only
 --   * public.show_waivers                 which waivers a show requires (no rows = feature off for the show)
---   * public.waiver_acceptances           one row per show, dog and accepted version: signer, method, recorder
---   * public.waiver_acceptance_entries    which entries each acceptance covered when they were filed
+--   * public.waiver_acceptances           every acceptance of a version for a dog at a show: signer, method,
+--                                           recorder, time. Kept per dog and show, never edited, never removed
 --   * save_club_waiver, retire_club_waiver, set_show_waivers, get_show_waivers, record_waiver_acceptances
 --   * triggers on public.entries: BEFORE INSERT (and BEFORE UPDATE of the dog, the show or a restore) refuses an
 --     uncovered dog when a signed-in caller who could file the entry would put it into a show that requires a waiver
---     it has no acceptance for; AFTER INSERT links the entry to the acceptance most recently recorded for it. One rule
---     in one place, so submit_show_entries, wait-list promotion by staff, desk entries and replicated offline entries
---     all meet it without each restating it. Not enforced (but still linked) when there is no signed-in caller
---     (service role: card fulfilment after Stripe has taken the money must never be refused here; the card path is
---     checked before the Stripe session instead, in PR 2), for an entry moved from an entry of the same dog at the
---     same show (move-up, class change: acceptance already on file), and for an upsert of an existing entry with the
---     same dog and show (BEFORE INSERT fires before ON CONFLICT turns the insert into an update).
+--     it has no acceptance for. One rule in one place, so submit_show_entries, wait-list promotion by staff, desk
+--     entries and replicated offline entries all meet it without each restating it. Not enforced when there is no
+--     signed-in caller (service role: card fulfilment after Stripe has taken the money must never be refused here; the
+--     card path is checked before the Stripe session instead, in PR 2), for an entry moved from an entry of the same
+--     dog at the same show (move-up, class change), and for an upsert of an existing entry with the same dog and show
+--     (BEFORE INSERT fires before ON CONFLICT turns the insert into an update).
+--
+-- Why the record is per dog and show, not per entry (Codex PR 5280 rounds 1-2, restructured at the convergence
+-- stop): which acceptance "belongs" to which entry could only be inferred (by version, then by time), and every
+-- inference misattributed some interleaving of card, desk and offline filings. The acceptances themselves are the
+-- evidence. Every acceptance of every version is kept with its own signer, method, recorder and time, so the
+-- secretary sees, for an entry, every waiver its dog has on file for that show and exactly when and how each was
+-- accepted; nothing is attributed to an entry that the record cannot prove.
 --
 -- No foreign keys to shows or entries on purpose: hard_delete_show's reviewed FK manifest refuses any unclassified
 -- edge into shows/trials/classes, and an accepted copy must outlive what it describes.
@@ -38,7 +44,7 @@
 --
 -- Shared-system change: `supabase db push` needs the owner's typed approval naming this migration.
 -- Behavioral test: supabase/tests/myk9_3064_club_waivers_test.sql.
--- Rollback: a follow-up migration that drops the three triggers on entries, the functions and the five tables.
+-- Rollback: a follow-up migration that drops the two triggers on entries, the functions and the four tables.
 
 BEGIN;
 
@@ -98,11 +104,10 @@ CREATE TABLE public.waiver_acceptances (
   signer_person_id uuid REFERENCES public.people (id),
   method text NOT NULL,
   recorded_by uuid,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  confirmed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT waiver_acceptances_method_check CHECK (method IN ('online', 'paper')),
-  CONSTRAINT waiver_acceptances_paper_has_signer CHECK (method = 'online' OR signer_person_id IS NOT NULL),
-  CONSTRAINT waiver_acceptances_show_dog_version_method_key UNIQUE (show_id, dog_id, waiver_version_id, method)
+  CONSTRAINT waiver_acceptances_signer_check CHECK (signer_person_id IS NOT NULL),
+  CONSTRAINT waiver_acceptances_recorder_check CHECK (recorded_by IS NOT NULL)
 );
 CREATE INDEX waiver_acceptances_show_dog_waiver_idx ON public.waiver_acceptances (show_id, dog_id, waiver_id);
 CREATE INDEX waiver_acceptances_dog_idx ON public.waiver_acceptances (dog_id);
@@ -110,25 +115,14 @@ CREATE INDEX waiver_acceptances_waiver_idx ON public.waiver_acceptances (waiver_
 CREATE INDEX waiver_acceptances_version_idx ON public.waiver_acceptances (waiver_version_id);
 CREATE INDEX waiver_acceptances_signer_idx ON public.waiver_acceptances (signer_person_id)
   WHERE signer_person_id IS NOT NULL;
+CREATE INDEX waiver_acceptances_identity_idx
+  ON public.waiver_acceptances (show_id, dog_id, waiver_version_id, method, signer_person_id, recorded_by);
 
 COMMENT ON COLUMN public.waiver_acceptances.created_at IS
-  'MYK9-3064: when this acceptance was first recorded.';
-COMMENT ON COLUMN public.waiver_acceptances.confirmed_at IS
-  'MYK9-3064: when this acceptance was last recorded for a filing. record_waiver_acceptances runs right before each filing (checkout, desk entry, offline sync) and moves this forward when the same version and method are recorded again, so the entries filed next link to the acceptance used for them, not to whichever version is highest.';
+  'MYK9-3064: when this acceptance was recorded.';
 
 COMMENT ON TABLE public.waiver_acceptances IS
-  'MYK9-3064: a dog''s acceptance of one version of a club waiver for one show. online = the dog''s owner ticked it in the app (signer is the caller); paper = staff recorded a signed paper copy (signer is the dog''s owner, recorded_by is the staff sign-in). Never edited except by a person merge moving the signer.';
-
-CREATE TABLE public.waiver_acceptance_entries (
-  acceptance_id uuid NOT NULL REFERENCES public.waiver_acceptances (id) ON DELETE CASCADE,
-  entry_id uuid NOT NULL,
-  linked_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (acceptance_id, entry_id)
-);
-CREATE INDEX waiver_acceptance_entries_entry_idx ON public.waiver_acceptance_entries (entry_id);
-
-COMMENT ON TABLE public.waiver_acceptance_entries IS
-  'MYK9-3064: the entries an acceptance covered, written when each entry was filed, so the record never depends on today''s entries. No foreign key to entries: it is history.';
+  'MYK9-3064: one acceptance of one version of a club waiver, for one dog at one show. online = the dog''s owner ticked it in the app (signer is the caller); paper = staff recorded a signed paper copy (signer is the dog''s owner, recorded_by is the staff sign-in). Every acceptance is kept: a dog can have several (a new version, a paper copy, another signer), each with its own identity and time. Never edited except by a person merge moving the signer.';
 
 -- ---------------------------------------------------------------------------
 -- Grants and row-level security
@@ -141,26 +135,21 @@ ALTER TABLE public.show_waivers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.show_waivers FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.waiver_acceptances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.waiver_acceptances FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.waiver_acceptance_entries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.waiver_acceptance_entries FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.club_waivers FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.club_waiver_versions FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.show_waivers FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.waiver_acceptances FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON public.waiver_acceptance_entries FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT ON public.club_waivers TO authenticated;
 GRANT SELECT ON public.club_waiver_versions TO authenticated;
 GRANT SELECT ON public.show_waivers TO authenticated;
 GRANT SELECT ON public.waiver_acceptances TO authenticated;
-GRANT SELECT ON public.waiver_acceptance_entries TO authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.club_waivers TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.club_waiver_versions TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.show_waivers TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.waiver_acceptances TO service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.waiver_acceptance_entries TO service_role;
 
 -- Who may manage a club's waiver library: a site admin, the club's secretary, or a club admin.
 -- Reading accepted copies is a different, narrower permission (is_show_secretary, below).
@@ -213,10 +202,6 @@ CREATE POLICY waiver_acceptances_secretary_select ON public.waiver_acceptances
   FOR SELECT TO authenticated
   USING ((SELECT public.is_show_secretary(show_id)));
 
-CREATE POLICY waiver_acceptance_entries_secretary_select ON public.waiver_acceptance_entries
-  FOR SELECT TO authenticated
-  USING (acceptance_id IN (SELECT a.id FROM public.waiver_acceptances a));
-
 -- ---------------------------------------------------------------------------
 -- Insert-only records
 -- ---------------------------------------------------------------------------
@@ -236,17 +221,15 @@ CREATE TRIGGER club_waiver_versions_immutable
   BEFORE UPDATE ON public.club_waiver_versions
   FOR EACH ROW EXECUTE FUNCTION private.club_waiver_versions_immutable();
 
--- Only the signer may change, and only to another person (a person merge moving the signature to the kept person);
--- confirmed_at may only move forward (record_waiver_acceptances recording the same acceptance for a new filing).
+-- Only the signer may change, and only to another person (a person merge moving the signature to the kept person).
 CREATE FUNCTION private.waiver_acceptances_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  IF (to_jsonb(NEW) - 'signer_person_id' - 'confirmed_at') IS DISTINCT FROM (to_jsonb(OLD) - 'signer_person_id' - 'confirmed_at')
-     OR (OLD.signer_person_id IS NOT NULL AND NEW.signer_person_id IS NULL)
-     OR NEW.confirmed_at < OLD.confirmed_at THEN
+  IF (to_jsonb(NEW) - 'signer_person_id') IS DISTINCT FROM (to_jsonb(OLD) - 'signer_person_id')
+     OR NEW.signer_person_id IS NULL THEN
     RAISE EXCEPTION 'A waiver acceptance is a record and is never changed.'
       USING ERRCODE = '55000', HINT = 'waiver_acceptance_immutable';
   END IF;
@@ -465,8 +448,9 @@ GRANT EXECUTE ON FUNCTION public.get_show_waivers(uuid) TO authenticated, servic
 -- p_method 'paper': the caller is a show official (the same rule submit_show_entries uses for desk entries) and
 --   holds a signed paper copy. Any version of a required waiver is accepted (it is the version the desk device
 --   showed, possibly while offline); the signer is the dog's owner and recorded_by is the staff sign-in.
--- Idempotent: recording the same dog, version and method again returns the existing acceptance and moves its
--- confirmed_at forward, so the entries filed next link to it (see link_entry_waivers).
+-- Every acceptance with a different identity (version, method, signer or recorder) is its own row: a second staff
+-- member's paper copy, or a corrected owner's acceptance, never borrows an earlier row's people (Codex PR 5280 r2).
+-- A genuine retry (the same dog, version, method, signer and recorder) returns the existing row and adds none.
 CREATE FUNCTION public.record_waiver_acceptances(
   p_show_id uuid,
   p_dog_ids uuid[],
@@ -565,30 +549,46 @@ BEGIN
     END IF;
   END IF;
 
-  INSERT INTO public.waiver_acceptances
-    (show_id, dog_id, waiver_id, waiver_version_id, signer_person_id, method, recorded_by)
-  SELECT p_show_id,
-         d.id,
-         cv.waiver_id,
-         cv.id,
-         CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE d.owner_id END,
-         p_method,
-         auth.uid()
-  FROM unnest(v_dogs) AS dx(id)
-  JOIN public.dogs d ON d.id = dx.id
-  CROSS JOIN unnest(v_versions) AS vx(id)
-  JOIN public.club_waiver_versions cv ON cv.id = vx.id
-  ON CONFLICT (show_id, dog_id, waiver_version_id, method) DO UPDATE
-    SET confirmed_at = GREATEST(public.waiver_acceptances.confirmed_at, clock_timestamp());
+  IF p_method = 'online' AND v_caller_person_id IS NULL THEN
+    RAISE EXCEPTION 'Your account has no person record, so it cannot accept a waiver.' USING ERRCODE = '42501';
+  END IF;
+
+  -- Serialize recordings for each dog at this show, so two retries cannot both miss the other and insert twice.
+  PERFORM pg_advisory_xact_lock(hashtextextended('waiver:' || p_show_id::text || ':' || x::text, 0))
+  FROM unnest(v_dogs) AS x
+  ORDER BY x;
 
   RETURN QUERY
+  WITH wanted AS (
+    SELECT d.id AS dog_id,
+           cv.waiver_id,
+           cv.id AS waiver_version_id,
+           CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE d.owner_id END AS signer_person_id
+    FROM unnest(v_dogs) AS dx(id)
+    JOIN public.dogs d ON d.id = dx.id
+    CROSS JOIN unnest(v_versions) AS vx(id)
+    JOIN public.club_waiver_versions cv ON cv.id = vx.id
+  ),
+  inserted AS (
+    INSERT INTO public.waiver_acceptances
+      (show_id, dog_id, waiver_id, waiver_version_id, signer_person_id, method, recorded_by)
+    SELECT p_show_id, w.dog_id, w.waiver_id, w.waiver_version_id, w.signer_person_id, p_method, auth.uid()
+    FROM wanted w
+    WHERE NOT EXISTS (
+            SELECT 1 FROM public.waiver_acceptances a
+            WHERE a.show_id = p_show_id AND a.dog_id = w.dog_id AND a.waiver_version_id = w.waiver_version_id
+              AND a.method = p_method AND a.signer_person_id = w.signer_person_id AND a.recorded_by = auth.uid()
+          )
+    RETURNING id, dog_id, waiver_version_id
+  )
+  SELECT i.id, i.dog_id, i.waiver_version_id FROM inserted i
+  UNION ALL
   SELECT a.id, a.dog_id, a.waiver_version_id
-  FROM public.waiver_acceptances a
-  WHERE a.show_id = p_show_id
-    AND a.dog_id = ANY (v_dogs)
-    AND a.waiver_version_id = ANY (v_versions)
-    AND a.method = p_method
-  ORDER BY a.dog_id, a.waiver_version_id;
+  FROM wanted w
+  JOIN public.waiver_acceptances a
+    ON a.show_id = p_show_id AND a.dog_id = w.dog_id AND a.waiver_version_id = w.waiver_version_id
+   AND a.method = p_method AND a.signer_person_id = w.signer_person_id AND a.recorded_by = auth.uid()
+  ORDER BY 2, 3;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.record_waiver_acceptances(uuid, uuid[], uuid[], text) FROM PUBLIC, anon;
@@ -705,46 +705,5 @@ CREATE TRIGGER entries_enforce_waivers
 CREATE TRIGGER entries_enforce_waivers_on_change
   BEFORE UPDATE OF dog_id, show_id, deleted_at ON public.entries
   FOR EACH ROW EXECUTE FUNCTION private.enforce_entry_waivers();
-
--- Link the new entry to the acceptance used for it, for every caller (card fulfilment included), so the accepted
--- copy names the entries it covered at the time they were filed. "Used for it" is the acceptance of each required
--- waiver most recently recorded for this dog and show (confirmed_at): every filing path records its acceptances
--- right before filing, and recording again moves confirmed_at forward. Never inferred from the version number
--- (Codex PR 5280, P1: a paper version 1 recorded after an online version 2 must link to the paper version 1).
-CREATE FUNCTION private.link_entry_waivers()
-RETURNS trigger
-LANGUAGE plpgsql
-VOLATILE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  IF NEW.show_id IS NULL OR NEW.dog_id IS NULL
-     OR NOT EXISTS (SELECT 1 FROM public.show_waivers sw WHERE sw.show_id = NEW.show_id) THEN
-    RETURN NULL;
-  END IF;
-
-  INSERT INTO public.waiver_acceptance_entries (acceptance_id, entry_id)
-  SELECT latest.id, NEW.id
-  FROM public.show_waivers sw
-  JOIN LATERAL (
-    SELECT a.id
-    FROM public.waiver_acceptances a
-    WHERE a.show_id = NEW.show_id AND a.dog_id = NEW.dog_id AND a.waiver_id = sw.waiver_id
-    ORDER BY a.confirmed_at DESC, a.created_at DESC, a.id
-    LIMIT 1
-  ) latest ON true
-  WHERE sw.show_id = NEW.show_id
-  ON CONFLICT (acceptance_id, entry_id) DO NOTHING;
-
-  RETURN NULL;
-END;
-$$;
-REVOKE ALL ON FUNCTION private.link_entry_waivers() FROM PUBLIC, anon, authenticated;
-
-CREATE TRIGGER entries_link_waivers
-  AFTER INSERT ON public.entries
-  FOR EACH ROW EXECUTE FUNCTION private.link_entry_waivers();
-
 
 COMMIT;

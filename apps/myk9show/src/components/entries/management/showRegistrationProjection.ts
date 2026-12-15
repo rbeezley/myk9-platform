@@ -107,8 +107,8 @@ function getRecommendedAction(
 }
 
 /**
- * MYK9-3095: the note left by the person whose form this is: the dogs' owner, or the form's payer
- * (`enrollments.handler_id`, the same person for an exhibitor's own entry).
+ * MYK9-3095: the note left by the person whose form this is: the form's payer
+ * (`enrollments.handler_id`), else a dog's owner (the same person for an exhibitor's own entry).
  */
 function formExhibitorNote(
   entries: readonly EntryManagementEntry[],
@@ -116,7 +116,7 @@ function formExhibitorNote(
 ): ExhibitorNote | null {
   if (!notes || notes.size === 0) return null;
   for (const entry of entries) {
-    for (const personId of [entry.ownerId, entry.enrollmentPayerId]) {
+    for (const personId of [entry.enrollmentPayerId, entry.ownerId]) {
       const note = personId ? notes.get(personId) : undefined;
       if (note) return note;
     }

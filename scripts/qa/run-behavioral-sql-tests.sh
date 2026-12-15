@@ -227,6 +227,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_941_dog_registrations_co_owner_writes_test.sql"
   "$TEST_DIR/myk9_923_entries_refuse_deleted_parent_test.sql"
   "$TEST_DIR/myk9_1596_admin_delete_override_test.sql"
+  "$TEST_DIR/myk9_3114_show_delete_money_guard_test.sql"
   "$TEST_DIR/myk9_1753_flagged_pull_test.sql"
   "$TEST_DIR/myk9_1757_pull_source_test.sql"
   "$TEST_DIR/myk9_1911_self_checkin_expected_status_test.sql"

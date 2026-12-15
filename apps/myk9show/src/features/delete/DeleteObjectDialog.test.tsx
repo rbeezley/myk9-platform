@@ -59,6 +59,7 @@ const counts = (over: Partial<DeletePreview> = {}): DeletePreview => ({
   paid_amount: 0,
   stripe_retained: 0,
   stripe_retained_amount: 0,
+  money: 0,
   ...over,
 });
 

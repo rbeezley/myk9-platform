@@ -164,6 +164,7 @@ describe('blocked scored-entry recovery', () => {
                   paid_amount: 0,
                   stripe_retained: 0,
                   stripe_retained_amount: 0,
+                  money: 0,
                 },
               }}
             />

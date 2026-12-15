@@ -5,6 +5,7 @@ import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
+import { EntryStatusCard } from './cockpit/EntryStatusCard';
 import { isPublishListCollapsed } from './cockpit/publishList';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
@@ -287,6 +288,16 @@ export default function ShowDeskPanel({
       {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
       {canManageShow && (
         <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
+      )}
+      {/* MYK9-3058: one answer to "can exhibitors enter?"; gone once the show-day work starts. */}
+      {canManageShow && !publishListLast && (
+        <EntryStatusCard
+          show={show}
+          trials={trials}
+          classes={classes}
+          now={effectiveScopeNow}
+          judges={judges}
+        />
       )}
       {!publishListLast && publishList}
       {canManageShow && (

@@ -160,7 +160,18 @@ SELECT pg_temp.expect_sqlstate(
 -- W3: the draws.
 SELECT set_config('myk9.draw_capped', public.run_entry_draw(pg_temp.id('101'))::text, true);
 SELECT set_config('myk9.draw_open', public.run_entry_draw(pg_temp.id('102'))::text, true);
-SELECT set_config('myk9.draw_existing', public.run_entry_draw(pg_temp.id('103'))::text, true);
+-- S3 runs with a fixed seed that draws request 521 (the dog already on the wait list) LAST, the order in which an
+-- in-loop cap wrongly refuses the leftover. The seed is searched, so the test never depends on luck.
+RESET ROLE;
+SELECT set_config('myk9.seed_w7', (
+  SELECT 'w7-' || n FROM generate_series(1, 500) n
+   WHERE (SELECT r.id FROM public.entry_draw_requests r WHERE r.show_id = pg_temp.id('103')
+           ORDER BY sha256(convert_to('w7-' || n || ':' || r.id::text, 'UTF8')) DESC, r.id DESC LIMIT 1) = pg_temp.id('521')
+   LIMIT 1), true);
+SELECT pg_temp.expect_eq((current_setting('myk9.seed_w7') IS NOT NULL AND current_setting('myk9.seed_w7') <> '')::text,
+  'true', 'W7 a seed that draws request 521 last exists');
+SELECT set_config('myk9.draw_existing',
+  private.run_entry_draw_seeded(pg_temp.id('103'), current_setting('myk9.seed_w7'))::text, true);
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(

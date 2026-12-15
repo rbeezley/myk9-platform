@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
+import { createPortal } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './dialog';
 
@@ -84,28 +85,31 @@ describe('Dialog Tab wrapping', () => {
     expect(close).toHaveFocus();
   });
 
-  it('ignores a Tab raised by a nested dialog in another dialog', async () => {
-    const { user } = render(
+  it('ignores a Tab raised by a portaled Close outside this dialog', async () => {
+    render(
       <Dialog open>
         <DialogContent showCloseButton={false}>
           <DialogTitle>Outer</DialogTitle>
           <DialogDescription>Outer</DialogDescription>
           <button type="button">Outer control</button>
-          <Dialog open>
-            <DialogContent>
-              <DialogTitle>Inner</DialogTitle>
-              <DialogDescription>Inner</DialogDescription>
-              <button type="button">Inner control</button>
-            </DialogContent>
-          </Dialog>
+          <button type="button" data-dialog-built-in-close="">
+            Own close
+          </button>
+          {createPortal(
+            <button type="button" data-dialog-built-in-close="">
+              Portaled close
+            </button>,
+            document.body
+          )}
         </DialogContent>
       </Dialog>
     );
-    const inner = await screen.findByRole('button', { name: 'Inner control' });
+    const portaled = await screen.findByText('Portaled close');
 
-    screen.getByRole('button', { name: 'Close' }).focus();
-    await user.tab();
+    // React bubbles the event through the portal into the outer dialog; its guard must skip it.
+    const notPrevented = fireEvent.keyDown(portaled, { key: 'Tab' });
 
-    expect(inner).toHaveFocus();
+    expect(notPrevented).toBe(true);
+    expect(screen.getByRole('button', { name: 'Outer control' })).not.toHaveFocus();
   });
 });

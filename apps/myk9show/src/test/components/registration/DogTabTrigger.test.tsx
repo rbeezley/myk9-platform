@@ -35,3 +35,36 @@ describe('DogTabTrigger', () => {
     expect(badge.className).not.toContain('hover:bg-primary');
   });
 });
+
+describe('DogTabTrigger readiness chip (MYK9-3093)', () => {
+  it('shows what is missing when the dog is not ready', () => {
+    render(
+      <Tabs value="d1">
+        <TabsList>
+          <DogTabTrigger
+            dogId="d1"
+            dog={undefined}
+            isActive
+            existingEntryCount={0}
+            cartCount={0}
+            readinessText="1 step to enter"
+            readinessDetail="AKC registration"
+          />
+        </TabsList>
+      </Tabs>
+    );
+    expect(screen.getByText('1 step to enter')).toBeInTheDocument();
+    expect(screen.getByTitle('AKC registration')).toBeInTheDocument();
+  });
+
+  it('shows no chip for a ready dog', () => {
+    render(
+      <Tabs value="d1">
+        <TabsList>
+          <DogTabTrigger dogId="d1" dog={undefined} isActive existingEntryCount={0} cartCount={0} />
+        </TabsList>
+      </Tabs>
+    );
+    expect(screen.queryByText(/to enter/)).not.toBeInTheDocument();
+  });
+});

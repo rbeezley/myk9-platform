@@ -25,6 +25,8 @@ export interface DrawSubmitContext {
   discardDraftsWithoutFinalSave: (handledClasses: HandledDraftClass[]) => void;
   clearOwnCart: () => Promise<void>;
   navigate: (to: string) => void;
+  /** The screen the exhibitor is looking at says this is a draw show ("Enter the draw"). */
+  drawEntry?: boolean | undefined;
 }
 
 /**
@@ -49,7 +51,16 @@ export async function submitDrawEntryIfRequired(
     }
     return false;
   }
-  if (method !== 'random_draw') return false;
+  if (method !== 'random_draw') {
+    // The secretary switched the show back while this page was open: never turn an "Enter the
+    // draw" press into a payment or a direct entry.
+    if (exhibitor && ctx.drawEntry === true) {
+      throw new PlainEntryError(
+        'This show no longer takes entries by draw. Nothing was charged. Reload the page and choose your classes again.'
+      );
+    }
+    return false;
+  }
   if (!exhibitor) {
     throw new PlainEntryError(
       'This show uses a random draw, so a mailed entry cannot be keyed in directly. The owner enters the draw from their own account.'
@@ -69,6 +80,11 @@ export async function submitDrawEntryIfRequired(
     if (filed.length > 0) {
       ctx.invalidateOwnTodayEntries();
       ctx.discardDraftsWithoutFinalSave(filed);
+      // A retry is safe (the server returns a request already filed); say what already went in.
+      const reason = error instanceof PlainEntryError ? ` ${error.message}` : '';
+      throw new PlainEntryError(
+        `${filed.length} of your requests were filed and are under Your draw entries on My Shows. The rest were not.${reason}`
+      );
     }
     throw error;
   }

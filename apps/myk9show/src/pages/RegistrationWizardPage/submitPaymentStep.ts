@@ -288,7 +288,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     if (
       await submitDrawEntryIfRequired(
-        { ...ctx, clearOwnCart: () => clearOwnCartAfterSubmit(ctx) },
+        { ...ctx, clearOwnCart: () => clearOwnCartAfterSubmit(ctx), drawEntry: ctx.drawEntry },
         selectionsOfSelectedDogs(ctx)
       )
     ) {

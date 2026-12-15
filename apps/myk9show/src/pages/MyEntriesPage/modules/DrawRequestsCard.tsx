@@ -17,7 +17,25 @@ interface DrawRequestLine {
   dogName: string;
   className: string;
   trialName: string;
+  /** The linked wait-list row's status: it moves on after the draw (offered, accepted, expired...). */
+  offerStatus: string | null;
   showName: string;
+}
+
+const OFFER_COPY: Record<string, string> = {
+  offered:
+    'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
+  accepted: 'Drawn in and entered. Your entry is under My entries.',
+  declined: 'You declined this place.',
+  expired: 'The offer ran out before it was paid, and the place went to the next dog.',
+  withdrawn: 'This place was withdrawn.',
+  waiting: 'Not drawn in. You are on the waitlist, in drawn order.',
+};
+
+function lineCopy(line: { status: string; offerStatus: string | null }): string {
+  return (
+    (line.offerStatus ? OFFER_COPY[line.offerStatus] : undefined) ?? STATUS_COPY[line.status] ?? ''
+  );
 }
 
 const STATUS_COPY: Record<string, string> = {
@@ -33,7 +51,7 @@ const drawRequestsKey = (exhibitorId: string | undefined) =>
 async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]> {
   const { data: requests, error } = await supabase
     .from('entry_draw_requests')
-    .select('id, status, class_id, dog_id')
+    .select('id, status, class_id, dog_id, waitlist_entry_id')
     .eq('exhibitor_id', exhibitorId)
     .in('status', ['requested', 'drawn_in', 'waitlisted'])
     .order('created_at', { ascending: true });
@@ -42,12 +60,18 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
 
   const classIds = [...new Set(requests.map(r => r.class_id))];
   const dogIds = [...new Set(requests.map(r => r.dog_id))];
-  const [classes, dogs] = await Promise.all([
+  const waitlistIds = requests.flatMap(r => (r.waitlist_entry_id ? [r.waitlist_entry_id] : []));
+  const [classes, dogs, offers] = await Promise.all([
     supabase.from('classes').select('id, name, trials(name, shows(name))').in('id', classIds),
     supabase.from('dogs').select('id, call_name, name').in('id', dogIds),
+    waitlistIds.length > 0
+      ? supabase.from('waitlist_entries').select('id, status').in('id', waitlistIds)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (classes.error) throw classes.error;
   if (dogs.error) throw dogs.error;
+  // An unreadable offer falls back to the request's own wording rather than hiding the line.
+  const offerById = new Map((offers.data ?? []).map(o => [o.id, o.status]));
   const classById = new Map((classes.data ?? []).map(c => [c.id, c]));
   const dogById = new Map((dogs.data ?? []).map(d => [d.id, d]));
 
@@ -60,6 +84,7 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
       dogName: dog?.call_name || dog?.name || 'Your dog',
       className: cls?.name ?? 'A class',
       trialName: cls?.trials?.name ?? '',
+      offerStatus: r.waitlist_entry_id ? (offerById.get(r.waitlist_entry_id) ?? null) : null,
       showName: cls?.trials?.shows?.name ?? 'the show',
     };
   });
@@ -107,7 +132,7 @@ export function DrawRequestsCard() {
                 {line.trialName ? `, ${line.trialName}` : ''}
               </p>
               <p className="text-sm text-muted-foreground">
-                {line.showName}. {STATUS_COPY[line.status] ?? ''}
+                {line.showName}. {lineCopy(line)}
               </p>
             </div>
             {line.status === 'requested' && (

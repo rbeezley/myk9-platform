@@ -39,6 +39,13 @@ describe('submitDrawEntryIfRequired', () => {
     expect(submitEntryDrawRequests).not.toHaveBeenCalled();
   });
 
+  it('stops an Enter the draw press when the show is no longer a draw', async () => {
+    fetchShowEntryMethod.mockResolvedValue('first_received');
+    await expect(
+      submitDrawEntryIfRequired({ ...ctx(), drawEntry: true }, selections as never)
+    ).rejects.toThrow(/no longer takes entries by draw/);
+  });
+
   it('stops an exhibitor whose method cannot be read', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
     await expect(submitDrawEntryIfRequired(ctx(), selections as never)).rejects.toThrow(
@@ -76,7 +83,9 @@ describe('submitDrawEntryIfRequired', () => {
       throw new Error('refused');
     });
     const c = ctx();
-    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow('refused');
+    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow(
+      /1 of your requests were filed/
+    );
     expect(c.discardDraftsWithoutFinalSave).toHaveBeenCalledWith([{ dogId: 'd1', classId: 'c1' }]);
     expect(c.navigate).not.toHaveBeenCalled();
   });

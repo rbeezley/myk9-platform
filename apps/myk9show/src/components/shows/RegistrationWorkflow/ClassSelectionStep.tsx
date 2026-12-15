@@ -396,7 +396,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // club admin who also has an exhibitor profile, so another exhibitor's dog went into THEIR
   // cart. `workflowMode` is derived from the same role flags plus club admin.
   const isStaffWorkflow = (workflowMode ?? 'exhibitor') !== 'exhibitor';
-  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow;
+  const useCartFlow = !!exhibitorId && !isSecretary && !isAdmin && !isStaffWorkflow && !drawEntry;
   // Staff entries ignore any personal cart the signed-in user holds: a leftover item there
   // would show a chip checked that the local-selection toggle can never uncheck.
   const cartItems = useMemo(

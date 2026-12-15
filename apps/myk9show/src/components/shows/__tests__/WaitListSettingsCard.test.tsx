@@ -48,6 +48,9 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     mail_in_auto_release: false,
     mail_in_release_date: null,
     waitlist_payment_deadline_hours: 48,
+    waitlist_limit: null,
+    waitlist_close_date: null,
+    waitlist_close_time: null,
     waitlist_auto_offer: true,
     allow_waitlist: false,
     ...overrides,
@@ -74,6 +77,37 @@ describe('WaitListSettingsCard', () => {
       const input = screen.getByLabelText('Judge Daily Capacity') as HTMLInputElement;
       expect(input.value).toBe('125');
     });
+  });
+
+  it('saves the waitlist size and closing moment, and clears them when blank (MYK9-3059)', async () => {
+    const user = userEvent.setup();
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toHaveValue(null));
+    expect(screen.getByLabelText('Waitlist closing time')).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Waitlist size'), '12');
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Waitlist closing time'), {
+      target: { value: '17:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waitlist_limit: 12,
+          waitlist_close_date: '2027-03-01',
+          waitlist_close_time: '17:00',
+        })
+      );
+    });
+  });
+
+  it('keeps Save off for a size that is not a whole number of 1 or more (MYK9-3059)', async () => {
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '0' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText(/whole number of 1 or more/)).toBeVisible();
   });
 
   it('shows "Reserved Spots" input when strategy is fixed', async () => {

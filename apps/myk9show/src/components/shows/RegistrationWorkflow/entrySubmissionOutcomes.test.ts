@@ -94,6 +94,12 @@ describe('entry submission outcome helpers', () => {
         denialReason: 'dog already on this class wait list for a different exhibitor',
       })
     ).toBe('already has an active waitlist spot for another exhibitor.');
+    expect(getEntrySubmissionDenialMessage({ ...denied, denialReason: 'wait list is full' })).toBe(
+      'could not join the waitlist because the waitlist is full.'
+    );
+    expect(
+      getEntrySubmissionDenialMessage({ ...denied, denialReason: 'wait list has closed' })
+    ).toBe('could not join the waitlist because the waitlist has closed.');
     expect(getEntrySubmissionDenialMessage({ ...denied, denialReason: null })).toBe(
       'could not be entered because the class is full.'
     );

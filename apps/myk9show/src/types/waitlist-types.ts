@@ -10,6 +10,11 @@ export interface WaitListShowConfig {
   mailInAutoRelease: boolean;
   mailInReleaseDate: string | null; // ISO date
   waitlistPaymentDeadlineHours: number;
+  /** MYK9-3059: most entries the show's waitlist holds; null = no limit. */
+  waitlistLimit: number | null;
+  /** MYK9-3059: closing day (YYYY-MM-DD) and clock time (HH:MM); null day = closes with entries. */
+  waitlistCloseDate: string | null;
+  waitlistCloseTime: string | null;
 }
 
 export interface JudgeDayCapacity {

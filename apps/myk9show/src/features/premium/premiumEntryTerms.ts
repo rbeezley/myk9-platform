@@ -1,5 +1,6 @@
 import type { GeneratedPremium } from '@/types/premium-types';
 import { classAllowsWaitlist } from '@/utils/classAllowsWaitlist';
+import { entryPick, formatEntryPick } from '@/features/_shared/entryWindowPick';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 
 /**
@@ -17,7 +18,10 @@ type ClassComparator = (a: PremiumClass, b: PremiumClass) => number;
  */
 export function premiumTrialWaitlistText(
   trial: Pick<PremiumTrial, 'classes'>,
-  show: Pick<PremiumShow, 'allowWaitlist'>,
+  show: Pick<
+    PremiumShow,
+    'allowWaitlist' | 'waitlistLimit' | 'waitlistCloseDate' | 'waitlistCloseTime'
+  >,
   comparator: ClassComparator
 ): string | null {
   const labels = [
@@ -28,7 +32,29 @@ export function premiumTrialWaitlistText(
         .map(formatPremiumClassLabel)
     ),
   ];
-  return labels.length > 0 ? `Classes taking a waitlist: ${labels.join(', ')}.` : null;
+  if (labels.length === 0) {
+    // AKC Scent Work Ch. 3 s.20: the premium says whether a waitlist is offered, so a show that
+    // switched waitlists off says so. A premium generated before the setting existed stays silent.
+    return show.allowWaitlist === false ? 'No waitlist is offered.' : null;
+  }
+  return `Classes taking a waitlist: ${labels.join(', ')}. ${premiumWaitlistRuleText(show)}`;
+}
+
+/**
+ * MYK9-3059 (AKC Scent Work Ch. 3 s.20): a premium that offers a waitlist states its size and its
+ * closing date and time. A blank size says so; a blank closing time says the waitlist ends with entries.
+ */
+export function premiumWaitlistRuleText(
+  show: Pick<PremiumShow, 'waitlistLimit' | 'waitlistCloseDate' | 'waitlistCloseTime'>
+): string {
+  const limit =
+    typeof show.waitlistLimit === 'number' && show.waitlistLimit > 0
+      ? `The waitlist holds up to ${show.waitlistLimit} ${show.waitlistLimit === 1 ? 'entry' : 'entries'}`
+      : 'The waitlist has no size limit';
+  const close = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
+  return close
+    ? `${limit} and closes ${formatEntryPick(close, 'MMMM d, yyyy')}.`
+    : `${limit} and closes when entries close.`;
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

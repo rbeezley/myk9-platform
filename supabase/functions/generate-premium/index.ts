@@ -90,7 +90,7 @@ handle<GeneratePremiumPayload>(
         id, name, organization, start_date, end_date, location, venue_name, address, city, state, zip_code, ${SHOW_STYLE_COLUMN},
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
-        allow_waitlist, allow_class_changes_after_close,
+        allow_waitlist, allow_class_changes_after_close, waitlist_limit, waitlist_close_date, waitlist_close_time,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
         ${PREMIUM_SHOW_WITHDRAWAL_COLUMNS},
         clubs(name, logo_url, ${PREMIUM_CLUB_WITHDRAWAL_COLUMNS}),
@@ -271,6 +271,10 @@ handle<GeneratePremiumPayload>(
         // MYK9-2231: the show's waitlist default and its after-close class-change setting.
         allowWaitlist: show.allow_waitlist ?? null,
         allowClassChangesAfterClose: show.allow_class_changes_after_close ?? null,
+        // MYK9-3059: the wait list's size and closing moment (AKC Scent Work Ch. 3 s.20); null = unstated.
+        waitlistLimit: show.waitlist_limit ?? null,
+        waitlistCloseDate: show.waitlist_close_date ?? null,
+        waitlistCloseTime: show.waitlist_close_time ?? null,
         // MYK9-2290: the ASCA show-level facts (§1.5.2, §1.5.9, §1.5.19, §1.5.24); null prints nothing.
         ascaSanctionStatus: show.asca_sanction_status ?? null,
         scentsByLevel: show.scents_by_level ?? null,

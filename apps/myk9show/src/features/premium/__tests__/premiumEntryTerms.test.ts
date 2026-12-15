@@ -3,6 +3,7 @@ import {
   premiumClassChangeText,
   premiumTrialClassFeeText,
   premiumTrialWaitlistText,
+  premiumWaitlistRuleText,
 } from '../premiumEntryTerms';
 import { makeClassComparator } from '../pdf/bodies/classOrder';
 
@@ -20,15 +21,17 @@ describe('premiumTrialWaitlistText (MYK9-2231)', () => {
     const sunday = { classes: [cls('Containers'), cls('Buried', { allowWaitlist: false })] };
     // Show waitlist off: only the class that opted in.
     expect(premiumTrialWaitlistText(saturday, { allowWaitlist: false }, comparator)).toBe(
-      'Classes taking a waitlist: Containers Novice.'
+      'Classes taking a waitlist: Containers Novice. The waitlist has no size limit and closes when entries close.'
     );
-    expect(premiumTrialWaitlistText(sunday, { allowWaitlist: false }, comparator)).toBeNull();
+    expect(premiumTrialWaitlistText(sunday, { allowWaitlist: false }, comparator)).toBe(
+      'No waitlist is offered.'
+    );
     // Show waitlist on: every class but the one that opted out.
     expect(premiumTrialWaitlistText(saturday, { allowWaitlist: true }, comparator)).toBe(
-      'Classes taking a waitlist: Buried Novice, Containers Novice.'
+      'Classes taking a waitlist: Buried Novice, Containers Novice. The waitlist has no size limit and closes when entries close.'
     );
     expect(premiumTrialWaitlistText(sunday, { allowWaitlist: true }, comparator)).toBe(
-      'Classes taking a waitlist: Containers Novice.'
+      'Classes taking a waitlist: Containers Novice. The waitlist has no size limit and closes when entries close.'
     );
   });
 
@@ -43,6 +46,38 @@ describe('premiumTrialWaitlistText (MYK9-2231)', () => {
       comparator
     );
     expect(text).not.toMatch(/offer|automatic|refund/i);
+  });
+});
+
+describe('premiumWaitlistRuleText (MYK9-3059, AKC Scent Work Ch. 3 s.20)', () => {
+  it('states the size and the closing day and time as set', () => {
+    expect(
+      premiumWaitlistRuleText({
+        waitlistLimit: 12,
+        waitlistCloseDate: '2027-03-01T00:00:00+00:00',
+        waitlistCloseTime: '17:00:00',
+      })
+    ).toBe('The waitlist holds up to 12 entries and closes March 1, 2027 at 5:00 PM.');
+  });
+
+  it('says so when there is no size limit or no separate closing time', () => {
+    expect(premiumWaitlistRuleText({})).toBe(
+      'The waitlist has no size limit and closes when entries close.'
+    );
+    expect(premiumWaitlistRuleText({ waitlistLimit: 1 })).toBe(
+      'The waitlist holds up to 1 entry and closes when entries close.'
+    );
+  });
+
+  it('rides on the line that names the classes taking a waitlist', () => {
+    const text = premiumTrialWaitlistText(
+      { classes: [cls('Buried')] },
+      { allowWaitlist: true, waitlistLimit: 5 },
+      comparator
+    );
+    expect(text).toBe(
+      'Classes taking a waitlist: Buried Novice. The waitlist holds up to 5 entries and closes when entries close.'
+    );
   });
 });
 

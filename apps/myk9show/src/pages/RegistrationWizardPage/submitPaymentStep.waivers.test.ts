@@ -94,6 +94,32 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(refreshWaivers).toHaveBeenCalledTimes(1);
   });
 
+  it('an exhibitor entry follows the club right after the acceptances, a staff entry never does', async () => {
+    const order: string[] = [];
+    const recordWaiverAcceptances = vi.fn(async () => {
+      order.push('record');
+    });
+    const followHostingClub = vi.fn(async () => {
+      order.push('follow');
+    });
+    const { ctx } = makeContextAndOrder({
+      paymentMethod: 'check',
+      recordWaiverAcceptances,
+      followHostingClub,
+    });
+    await submitPaymentStep(ctx);
+    expect(order).toEqual(['record', 'follow']);
+
+    const staffFollow = vi.fn();
+    const { ctx: staffCtx } = makeContextAndOrder({
+      paymentMethod: 'check',
+      currentWorkflowMode: 'secretary_new',
+      followHostingClub: staffFollow,
+    });
+    await submitPaymentStep(staffCtx);
+    expect(staffFollow).not.toHaveBeenCalled();
+  });
+
   it('a staff entry never records an online acceptance', async () => {
     const recordWaiverAcceptances = vi.fn();
     const { ctx } = makeContextAndOrder({

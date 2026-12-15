@@ -31,6 +31,7 @@ import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
@@ -697,6 +698,10 @@ export function useRegistrationWizardState() {
     dogIds: enteredDogIds,
     enabled: currentWorkflowMode === 'exhibitor',
   });
+  const followClub = useWizardFollowClub({
+    clubId: currentShow?.clubId,
+    enabled: currentWorkflowMode === 'exhibitor',
+  });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -748,6 +753,7 @@ export function useRegistrationWizardState() {
     // Stores / data
     dogs,
     clubWaivers,
+    followClub,
     dogsLoading,
     dogsReady,
     dogsError: dogsReady ? null : dogsError || (!exhibitorProfile ? profileError : null),

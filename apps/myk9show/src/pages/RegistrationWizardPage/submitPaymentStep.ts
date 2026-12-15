@@ -112,6 +112,8 @@ export interface SubmitPaymentStepContext {
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
+  /** MYK9-3111: follows the hosting club when the pre-ticked box is still ticked. Never throws. */
+  followHostingClub?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
   refreshWaivers?: (() => void) | undefined;
   /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
@@ -293,7 +295,10 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    if (ctx.currentWorkflowMode === 'exhibitor') {
+      await ctx.recordWaiverAcceptances?.();
+      await ctx.followHostingClub?.();
+    }
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }

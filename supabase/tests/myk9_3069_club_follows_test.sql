@@ -4,7 +4,8 @@
 -- shows for the first club: S1 opened 1 day ago and is open, S2 opens in 5 days.
 --
 -- F1 wiring: anon and authenticated cannot write any table; anon can execute only unfollow_club_by_token
--- F2 following is off by default: follow_club refuses (55000); an exhibitor cannot turn it on (42501); the secretary can
+-- F2 following is ON by default (MYK9-3111: new clubs get a row from a trigger); an exhibitor cannot change it (42501); the
+--    secretary can turn it off (follow_club then refuses, 55000) and back on; no club lacks a settings row
 -- F3 follow_club is idempotent, get_club_follow_state shows it, an account reads only its own follows
 -- F4 the claim: a follower from before the window opened is claimed for S1 only (not S2); a second claim returns
 --    nothing (no double send); a follower who joined AFTER the window opened is not claimed; email turned off is not
@@ -148,15 +149,25 @@ SELECT pg_temp.expect_eq(
   has_function_privilege('anon', 'public.unfollow_club_by_token(uuid)', 'EXECUTE')::text,
   'true', 'F1d anon can use the unsubscribe link');
 
--- F2 off by default
+-- F2 on by default (MYK9-3111)
+SELECT pg_temp.expect_eq(
+  (SELECT enabled::text FROM public.club_follow_settings WHERE club_id = pg_temp.id('021')),
+  'true', 'F2a a new club has following on by default');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text FROM public.clubs c
+   WHERE NOT EXISTS (SELECT 1 FROM public.club_follow_settings s WHERE s.club_id = c.id)),
+  '0', 'F2e no club lacks a following setting');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
-SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '55000',
-  'F2a following is off by default');
-SELECT pg_temp.expect_sqlstate(format($q$SELECT public.set_club_follow_enabled(%L, true)$q$, pg_temp.id('021')), '42501',
-  'F2b an exhibitor cannot turn following on');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.set_club_follow_enabled(%L, false)$q$, pg_temp.id('021')), '42501',
+  'F2b an exhibitor cannot change following');
 SELECT pg_temp.as_user('014');
-SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it on');
+SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), false)::text, 'false', 'F2f the secretary turns it off');
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '55000',
+  'F2g a club with following off cannot be followed');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it back on');
 RESET ROLE;
 
 -- F2d a Ringside passcode (anonymous) session cannot follow

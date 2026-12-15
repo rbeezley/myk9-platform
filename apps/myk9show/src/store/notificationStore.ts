@@ -8,11 +8,13 @@ export interface AlertEntry {
   read: boolean;
 }
 
-export interface ComposeRequest {
-  showId: string;
-  personId: string;
-  personName: string;
-}
+/**
+ * Opens the Message Center composer on one show. With a person it is scoped to them ("Email
+ * exhibitor..."); without one it is the show-wide composer ("Message exhibitors").
+ */
+export type ComposeRequest =
+  | { showId: string; personId: string; personName: string }
+  | { showId: string; personId?: undefined; personName?: undefined };
 
 interface NotificationState {
   preferences: NotificationPreferences;
@@ -21,7 +23,7 @@ interface NotificationState {
   recentAlerts: AlertEntry[];
   unreadCount: number;
   isCenterOpen: boolean;
-  /** Set by "Email exhibitor…": the compose panel opens scoped to this one person. */
+  /** Set by "Email exhibitor..." (one person) or "Message exhibitors" (the whole show). */
   composeRequest: ComposeRequest | null;
 
   updatePreferences: (prefs: Partial<NotificationPreferences>) => void;

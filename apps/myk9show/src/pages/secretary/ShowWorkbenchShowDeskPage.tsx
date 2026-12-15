@@ -56,6 +56,7 @@ import {
 } from './ShowDeskScheduleReadState';
 import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
 import { filterShowDeskTools } from './showDeskToolSwitches';
+import { buildShowDeskDoorTools } from './showDeskDoorTools';
 import { toIncidentEntryOption } from './showDeskIncidentEntryOptions';
 
 /** Stable identities so a missing read does not remint an array each render. */
@@ -254,6 +255,7 @@ function ShowWorkbenchShowDeskBody() {
   const allShowDeskTools = useMemo<ShowDeskToolSection[]>(() => {
     if (!currentShow) return [];
 
+    const doors = buildShowDeskDoorTools(currentShow.id);
     return [
       {
         id: 'check-in-desk',
@@ -299,24 +301,11 @@ function ShowWorkbenchShowDeskBody() {
           />
         ),
       },
-      {
-        id: 'message-exhibitors',
-        group: 'show-day',
-        title: 'Message exhibitors',
-        summary: "Send a message or email to this show's exhibitors",
-        // A door only: the Message Center already owns composing, and honours `showId`.
-        href: `/secretary/messages?showId=${encodeURIComponent(currentShow.id)}`,
-        content: null,
-      },
-      {
-        id: 'email-delivery',
-        group: 'show-day',
-        title: 'Email delivery',
-        summary: "See which of this show's emails arrived and which need attention",
-        // A door only (MYK9-2482): Messages owns the list, and opens it for `view=email`.
-        href: `/secretary/messages?showId=${encodeURIComponent(currentShow.id)}&view=email`,
-        content: null,
-      },
+      doors.messageExhibitors,
+      doors.sentMessages,
+      doors.emailDelivery,
+      doors.entryFees,
+      doors.entryLimits,
       {
         id: 'volunteers',
         group: 'show-logistics',

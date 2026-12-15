@@ -13,6 +13,13 @@ import { useEarlyDiscountEnd } from './useDayOfEntrySettings';
 const firstTrialDay = (trials: { date: string }[]): string | null =>
   trials.map(trial => trial.date.slice(0, 10)).sort()[0] ?? null;
 
+/** The calendar day before `day` (`YYYY-MM-DD`), for the date input's max. */
+const dayBefore = (day: string): string => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+};
+
 export function EarlyDiscountField({
   showId,
   stored,
@@ -31,14 +38,16 @@ export function EarlyDiscountField({
   const [problem, setProblem] = useState<string | null>(null);
   const lastDay = firstTrialDay(trials);
   // A date left after the first trial (the trial moved earlier) is not printed; say so here.
-  const stale = !!stored && !!lastDay && stored > lastDay;
+  // MYK9-3098: the day-of price starts on the first trial day, so a discount can only run
+  // through the day before it. A date left on or after it (the trial moved) is flagged.
+  const stale = !!stored && !!lastDay && stored >= lastDay;
 
   const save = (input: HTMLInputElement) => {
     // A half-typed date reads as empty with badInput: that is not a wish to clear it.
     if (input.validity.badInput) {
       setProblem('Enter the whole date, or clear the field.');
-    } else if (input.value && lastDay && input.value > lastDay) {
-      setProblem('The discount has to end on or before the first trial day.');
+    } else if (input.value && lastDay && input.value >= lastDay) {
+      setProblem('The discount has to end before the first trial day.');
     } else {
       setProblem(null);
       if (input.value !== stored) discount.mutate(input.value || null);
@@ -55,7 +64,7 @@ export function EarlyDiscountField({
         type="date"
         key={stored}
         defaultValue={stored}
-        max={lastDay ?? undefined}
+        max={lastDay ? dayBefore(lastDay) : undefined}
         disabled={!isOnline || discount.isPending}
         aria-describedby="early-discount-ends-on-help"
         onBlur={event => save(event.target)}
@@ -75,7 +84,7 @@ export function EarlyDiscountField({
       {(problem || stale) && (
         <p className="text-sm text-destructive" role="alert">
           {problem ??
-            'The discount end date is after your first trial, so the premium leaves it out. Change it or clear it.'}
+            'The discount end date is not before your first trial, so the premium leaves it out. Change it or clear it.'}
         </p>
       )}
       {discount.isError && (

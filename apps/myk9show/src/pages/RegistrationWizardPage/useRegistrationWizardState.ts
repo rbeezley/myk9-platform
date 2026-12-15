@@ -602,7 +602,9 @@ export function useRegistrationWizardState() {
         classes,
         currentShow && entryWindowTimezoneReady
           ? {
-              preEntryFee: currentShow.preEntryFee || '0',
+              // Blank stays blank: '0' would read as a $0 pre-entry fee and add the whole day-of fee
+              // to a class's own fee, which the server (pre-entry NULL) never charges (MYK9-3098).
+              preEntryFee: currentShow.preEntryFee ?? '',
               dayOfShowFee: currentShow.dayOfShowFee,
               juniorHandlerFee: currentShow.juniorHandlerFee,
               startDate: currentShow.startDate,

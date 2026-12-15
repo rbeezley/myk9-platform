@@ -143,6 +143,7 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
  */
 export function useEarlyDiscountEnd(showId: string) {
   const queryClient = useQueryClient();
+  const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   return useMutation({
     mutationFn: async (endsOn: string | null) => {
       const { error } = await supabase
@@ -153,10 +154,19 @@ export function useEarlyDiscountEnd(showId: string) {
         .single();
       if (error) throw error;
     },
-    onSuccess: (_result, endsOn) => {
+    onSuccess: async (_result, endsOn) => {
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current ? { ...current, earlyDiscountEndsOn: endsOn } : current
       );
+      // MYK9-3098: registration prices from the replicated show, so pull it now, or a desk
+      // that goes offline before the next sync would price with the old date.
+      try {
+        await syncTable?.('shows');
+      } catch {
+        // Offline or failed: the refetch below still runs; the next sync catches up.
+      }
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
     },
   });
 }

@@ -103,6 +103,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     noEntryFeeClassIds,
     blockedClassIds,
     waitlistOnly,
+    drawEntry,
     armbandAssignments,
     entryOutcomes,
     createdEntryOutcomes,
@@ -172,7 +173,8 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     selectedMethod: registrationData.paymentMethod,
     effectiveMethod: paymentResolution.effectivePaymentMethod,
     staffWorkflow: isStaff,
-    waitlistOnly,
+    waitlistOnly: waitlistOnly || drawEntry,
+    drawEntry,
     feeCalculation: liveFeeCalculation,
     capacityReady,
     feeTier: entryWindowTimezoneState,
@@ -218,7 +220,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         capacityUnavailable={capacityUnavailable}
         feeTier={entryWindowTimezoneState}
         waitlistClassIds={waitlistClassIds}
-        waitlistOnly={waitlistOnly}
+        waitlistOnly={waitlistOnly || drawEntry}
         noEntryFeeClassIds={noEntryFeeClassIds}
         staffWorkflow={isStaff}
         {...(isPaymentStep
@@ -413,7 +415,8 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               onRetryAvailability={refetchClassAvailability}
               waitlistClassIds={waitlistClassIds}
               blockedClassIds={blockedClassIds}
-              waitlistOnly={waitlistOnly}
+              waitlistOnly={waitlistOnly || drawEntry}
+              drawEntry={drawEntry}
               armbandAssignments={armbandAssignments}
               entryOutcomes={entryOutcomes}
               createdEntryOutcomes={createdEntryOutcomes}

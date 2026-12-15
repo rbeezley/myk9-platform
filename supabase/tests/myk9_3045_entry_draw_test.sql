@@ -181,8 +181,11 @@ VALUES
   (pg_temp.id('512'), pg_temp.id('101'), pg_temp.id('310'), pg_temp.profile(), pg_temp.id('402'));
 
 -- A dog already scored in C9 means the class has started even though classes.status still says upcoming.
+-- The fixture seeds an entry directly, which the pre-draw admission trigger (20261215031700) would refuse.
+SELECT set_config('myk9.entry_draw_running', 'on', true);
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, is_scored)
 VALUES (pg_temp.id('701'), pg_temp.id('403'), pg_temp.id('309'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed', true);
+SELECT set_config('myk9.entry_draw_running', '', true);
 
 -- A co-owner already waits for dog 403 in C2.
 INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)

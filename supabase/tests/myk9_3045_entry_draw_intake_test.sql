@@ -253,9 +253,12 @@ SELECT pg_temp.expect_eq(
   'random_draw', 'I9b the method can change on an untouched show');
 
 -- I9d entries that still occupy entries_dog_class_unique_idx block a request; withdrawn ones do not
+-- Fixture rows seeded directly; the pre-draw admission trigger (20261215031700) would refuse them.
+SELECT set_config('myk9.entry_draw_running', 'on', true);
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('703'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'promotion-expired'),
        (pg_temp.id('704'), pg_temp.id('405'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'not_accepted');
+SELECT set_config('myk9.entry_draw_running', '', true);
 SELECT pg_temp.expect_sqlstate(
   format('SELECT public.request_entry_draw(%L, %L, %L, NULL, NULL, ''mail_in'')',
          pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('402')),

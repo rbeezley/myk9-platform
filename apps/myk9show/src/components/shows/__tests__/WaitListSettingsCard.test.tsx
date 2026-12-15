@@ -16,7 +16,13 @@ const { mockFrom, mockSingle, mockUpdate, mockUpdateEq } = vi.hoisted(() => {
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
 
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockUpdate = vi.fn(() => ({
+    eq: (...args: unknown[]) => {
+      const result = mockUpdateEq(...args) as Promise<unknown>;
+      // The entry method asks for the updated row back (.select) to confirm it saved.
+      return Object.assign(result, { select: () => result });
+    },
+  }));
 
   const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect, update: mockUpdate }));
 
@@ -64,7 +70,7 @@ describe('WaitListSettingsCard', () => {
     // Default: query returns a show row
     mockSingle.mockResolvedValue({ data: makeRow(), error: null });
     // Default: update succeeds
-    mockUpdateEq.mockResolvedValue({ data: null, error: null });
+    mockUpdateEq.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
   });
 
   it('renders capacity input with value 125 when loaded', async () => {
@@ -352,4 +358,64 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith(payload));
     }
   );
+
+  describe('how entries are accepted (MYK9-3045)', () => {
+    it('saves random draw on its own, touching only entry_method', async () => {
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ entry_method: 'random_draw' }));
+    });
+
+    it('does not offer random draw while spots are held for mail-in entries', async () => {
+      mockSingle.mockResolvedValue({
+        data: makeRow({ mail_in_strategy: 'fixed', mail_in_value: 10 }),
+        error: null,
+      });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+
+      expect(await screen.findByRole('option', { name: 'Random draw' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.getByText(/Set the mail-in reservation to None first/)).toBeVisible();
+    });
+
+    it('treats an update that changed no row as a failed save', async () => {
+      mockUpdateEq.mockResolvedValue({ data: [], error: null });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(window.localStorage.getItem('myk9.showEntryPhase.show-1')).toBeNull();
+    });
+
+    it('says why the method cannot change once the show has entries', async () => {
+      mockUpdateEq.mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/can no longer change/);
+    });
+  });
 });

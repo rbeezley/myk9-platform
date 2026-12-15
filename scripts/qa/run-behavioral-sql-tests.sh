@@ -43,6 +43,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3045_entry_draw_test.sql"
   "$TEST_DIR/myk9_3064_club_waivers_test.sql"
   "$TEST_DIR/myk9_3045_entry_draw_intake_test.sql"
+  "$TEST_DIR/myk9_3045_enforce_draw_admission_test.sql"
   "$TEST_DIR/admin_soft_deleted_show_visibility_test.sql"
   "$TEST_DIR/anonymous_session_read_scope_test.sql"
   "$TEST_DIR/askq_quota_reservation_test.sql"

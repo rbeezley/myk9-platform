@@ -13,12 +13,16 @@ import {
 } from '@/features/registration/submitEntryDrawRequests';
 import {
   fetchShowEntryMethod,
-  lastKnownShowPhase,
+  confirmedShowPhase,
 } from '@/features/registration/useShowEntryMethod';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
+
+// MYK9-3076: the offline desk trusts only an answer the server gave this device.
+const DESK_UNCONFIRMED_MESSAGE =
+  'This device has not confirmed how this show takes entries, so the desk cannot key one while offline. Connect once to check, then you can keep going offline.';
 
 // MYK9-3072: the desk files a mailed entry into the draw, which needs the server; offline it waits.
 const DESK_DRAW_OFFLINE_MESSAGE =
@@ -59,11 +63,14 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
-    // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
-    // is recorded that the server would only reject at sync. A show never seen stays open.
-    if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
-      throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
-    }
+    // Offline desk: only an answer the server gave this device counts. A draw show, or no answer at all,
+    // is refused so no local entry or payment is recorded that the server would only reject at sync.
+    // A screen that hides the payment choices (a draw screen) cannot key an ordinary entry, whatever this
+    // device last heard: filing into the draw needs the server.
+    if (ctx.drawEntry === true) throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
+    const confirmed = confirmedShowPhase(ctx.showId);
+    if (!confirmed) throw new PlainEntryError(DESK_UNCONFIRMED_MESSAGE);
+    if (confirmed.phase === 'random_draw') throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
     return false;
   }
   if (method !== 'random_draw') {

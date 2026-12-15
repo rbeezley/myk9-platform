@@ -7,12 +7,14 @@
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
+import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
+import { rememberShowPhase } from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
 
 interface DrawState {
@@ -78,6 +80,10 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  const drawHasRun = !!data?.run;
+  useEffect(() => {
+    if (drawHasRun) rememberShowPhase(showId, 'first_received');
+  }, [drawHasRun, showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({
@@ -87,11 +93,15 @@ export function RunDrawPanel({ showId }: { showId: string }) {
       const { error } = await supabase.rpc('run_entry_draw', { p_show_id: showId });
       if (error) throw error;
     },
+    onSuccess: () => rememberShowPhase(showId, 'first_received'),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       // The waitlist, offers and capacity below were all changed by the draw.
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
+      void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
+      // The waitlist and entries live in the local replica: ask for a pass so they catch up now.
+      window.dispatchEvent(new Event('replication:sync-requested'));
     },
   });
 
@@ -148,8 +158,10 @@ export function RunDrawPanel({ showId }: { showId: string }) {
                 className="min-h-11"
                 disabled={runDraw.isPending || offline}
                 onClick={async () => {
-                  // Count again first, so the dialog names the total the draw will process.
-                  await refetch();
+                  // Count again first, so the dialog names the total the draw will process. A failed
+                  // refresh, or a draw someone else just ran, must never open the confirmation.
+                  const fresh = await refetch();
+                  if (fresh.isError || !fresh.data || fresh.data.run) return;
                   setConfirming(true);
                 }}
               >
@@ -170,6 +182,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
               </p>
             )}
           </>
+        )}
+        {isError && data && !run && (
+          <p className="text-sm text-destructive" role="alert">
+            Couldn&rsquo;t refresh the count. Check your connection and try again.
+          </p>
         )}
         {runDraw.isError && (
           <p className="text-sm text-destructive" role="alert">

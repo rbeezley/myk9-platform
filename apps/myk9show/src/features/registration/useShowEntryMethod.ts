@@ -25,7 +25,8 @@ export function lastKnownShowPhase(showId: string): ShowEntryMethod | null {
   }
 }
 
-function rememberShowPhase(showId: string, phase: ShowEntryMethod): void {
+/** Called when a secretary changes the method or the draw runs, so this device's desk never lags the server. */
+export function rememberShowPhase(showId: string, phase: ShowEntryMethod): void {
   try {
     window.localStorage.setItem(phaseKey(showId), phase);
   } catch {

@@ -63,6 +63,13 @@ CREATE TRIGGER entries_refuse_before_draw
   BEFORE INSERT ON public.entries
   FOR EACH ROW EXECUTE FUNCTION private.refuse_entry_before_draw();
 
+-- Restoring a soft-deleted entry admits the dog just like an insert does.
+CREATE TRIGGER entries_refuse_restore_before_draw
+  BEFORE UPDATE OF deleted_at ON public.entries
+  FOR EACH ROW
+  WHEN (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL)
+  EXECUTE FUNCTION private.refuse_entry_before_draw();
+
 CREATE OR REPLACE FUNCTION private.refuse_cart_item_before_draw()
 RETURNS trigger
 LANGUAGE plpgsql

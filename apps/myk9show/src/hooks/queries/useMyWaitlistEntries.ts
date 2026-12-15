@@ -107,6 +107,11 @@ export function useMyWaitlistEntries(
   focusedOfferId: string | null = null
 ) {
   const queryClient = useQueryClient();
+  // The draw card on My Shows reads the same offers; refresh it with the waitlist (MYK9-3045).
+  const invalidateMyWaitlist = () => {
+    queryClient.invalidateQueries({ queryKey: [...MY_WAITLIST_KEY, exhibitorId] });
+    queryClient.invalidateQueries({ queryKey: ['entry-draw-requests', exhibitorId ?? ''] });
+  };
 
   const query = useQuery({
     queryKey: [...MY_WAITLIST_KEY, exhibitorId],
@@ -153,11 +158,11 @@ export function useMyWaitlistEntries(
     mutationFn: (waitlistEntryId: string) =>
       deleteWaitlistEntryAndEvict(waitlistEntryId, WAITLIST_ENTRY_CHANGED_MESSAGE),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [...MY_WAITLIST_KEY, exhibitorId] });
+      invalidateMyWaitlist();
     },
     // Refetch so the spot shows where it really stands, and say why.
     onError: error => {
-      queryClient.invalidateQueries({ queryKey: [...MY_WAITLIST_KEY, exhibitorId] });
+      invalidateMyWaitlist();
       toast.error(
         error instanceof WaitlistEntryNotDeletedError
           ? error.message
@@ -167,7 +172,7 @@ export function useMyWaitlistEntries(
   });
 
   const invalidateWaitlistOffer = (waitlistEntryId: string) => {
-    queryClient.invalidateQueries({ queryKey: [...MY_WAITLIST_KEY, exhibitorId] });
+    invalidateMyWaitlist();
     queryClient.invalidateQueries({
       queryKey: [...MY_FOCUSED_WAITLIST_OFFER_KEY, exhibitorId, waitlistEntryId],
     });

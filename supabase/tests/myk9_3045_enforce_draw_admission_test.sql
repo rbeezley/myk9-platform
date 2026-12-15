@@ -123,6 +123,15 @@ SELECT pg_temp.expect_sqlstate(
          pg_temp.id('401'), pg_temp.id('301')),
   '55000', 'E1b an entry found by class alone is refused');
 
+-- E1c: restoring a soft-deleted entry is refused the same way
+SELECT set_config('myk9.entry_draw_running', 'on', true);
+INSERT INTO public.entries (id, dog_id, show_id, class_id, trial_id, entry_status, deleted_at)
+VALUES (pg_temp.id('601'), pg_temp.id('402'), pg_temp.id('101'), pg_temp.id('301'), pg_temp.id('201'), 'confirmed', now());
+SELECT set_config('myk9.entry_draw_running', '', true);
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.entries SET deleted_at = NULL WHERE id = %L', pg_temp.id('601')),
+  '55000', 'E1c restoring an entry on a draw show before the draw is refused');
+
 -- E2
 INSERT INTO public.entry_carts (id, exhibitor_id, show_id)
 VALUES (pg_temp.id('501'), pg_temp.profile(), pg_temp.id('101')),

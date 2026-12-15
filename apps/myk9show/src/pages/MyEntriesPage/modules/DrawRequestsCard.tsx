@@ -20,6 +20,8 @@ interface DrawRequestLine {
   /** The linked wait-list row's status: it moves on after the draw (offered, accepted, expired...). */
   offerStatus: string | null;
   showName: string;
+  /** Void after a draw ran: the class was cancelled before it, so no place was drawn. */
+  unsuccessful: boolean;
 }
 
 const OFFER_COPY: Record<string, string> = {
@@ -33,7 +35,14 @@ const OFFER_COPY: Record<string, string> = {
   waiting: 'Not drawn in. You are on the waitlist, in drawn order.',
 };
 
-function lineCopy(line: { status: string; offerStatus: string | null }): string {
+function lineCopy(line: {
+  status: string;
+  offerStatus: string | null;
+  unsuccessful: boolean;
+}): string {
+  if (line.unsuccessful) {
+    return 'No place was drawn: this class was cancelled before the draw. Nothing was charged.';
+  }
   return (
     (line.offerStatus ? OFFER_COPY[line.offerStatus] : undefined) ?? STATUS_COPY[line.status] ?? ''
   );
@@ -52,16 +61,19 @@ const drawRequestsKey = (exhibitorId: string | undefined) =>
 async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]> {
   const { data: requests, error } = await supabase
     .from('entry_draw_requests')
-    .select('id, status, class_id, dog_id, waitlist_entry_id')
+    .select('id, status, class_id, dog_id, waitlist_entry_id, draw_run_id')
     .eq('exhibitor_id', exhibitorId)
-    .in('status', ['requested', 'drawn_in', 'waitlisted'])
+    .in('status', ['requested', 'drawn_in', 'waitlisted', 'void'])
     .order('created_at', { ascending: true });
   if (error) throw error;
-  if (!requests || requests.length === 0) return [];
+  // A void request with no draw run is the exhibitor's own withdrawal; with one, the class was
+  // cancelled before the draw and the exhibitor needs to be told.
+  const visible = (requests ?? []).filter(r => r.status !== 'void' || r.draw_run_id);
+  if (visible.length === 0) return [];
 
-  const classIds = [...new Set(requests.map(r => r.class_id))];
-  const dogIds = [...new Set(requests.map(r => r.dog_id))];
-  const waitlistIds = requests.flatMap(r => (r.waitlist_entry_id ? [r.waitlist_entry_id] : []));
+  const classIds = [...new Set(visible.map(r => r.class_id))];
+  const dogIds = [...new Set(visible.map(r => r.dog_id))];
+  const waitlistIds = visible.flatMap(r => (r.waitlist_entry_id ? [r.waitlist_entry_id] : []));
   const [classes, dogs, offers] = await Promise.all([
     supabase.from('classes').select('id, name, trials(name, shows(name))').in('id', classIds),
     supabase.from('dogs').select('id, call_name, name').in('id', dogIds),
@@ -76,12 +88,13 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
   const classById = new Map((classes.data ?? []).map(c => [c.id, c]));
   const dogById = new Map((dogs.data ?? []).map(d => [d.id, d]));
 
-  return requests.map(r => {
+  return visible.map(r => {
     const cls = classById.get(r.class_id);
     const dog = dogById.get(r.dog_id);
     return {
       id: r.id,
       status: r.status,
+      unsuccessful: r.status === 'void',
       dogName: dog?.call_name || dog?.name || 'Your dog',
       className: cls?.name ?? 'A class',
       trialName: cls?.trials?.name ?? '',

@@ -163,9 +163,11 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
               latitude: venue.latitude,
               longitude: venue.longitude,
             });
-            if (venue.latitude !== null && venue.longitude !== null) {
-              locator.showExistingPin({ lat: venue.latitude, lng: venue.longitude });
-            }
+            locator.showExistingPin(
+              venue.latitude !== null && venue.longitude !== null
+                ? { lat: venue.latitude, lng: venue.longitude }
+                : null
+            );
           }}
         />
 

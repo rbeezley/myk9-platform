@@ -52,7 +52,8 @@ describe('getPreviousVenues', () => {
         startDate: `2026-01-${String(i + 1).padStart(2, '0')}`,
       })
     );
-    expect(getPreviousVenues(shows, 'c1')).toHaveLength(8);
+    const venues = getPreviousVenues(shows, 'c1');
+    expect(venues.map(v => v.location)).toEqual([11, 10, 9, 8, 7, 6, 5, 4].map(i => `Venue ${i}`));
   });
 
   it('labels name and address', () => {

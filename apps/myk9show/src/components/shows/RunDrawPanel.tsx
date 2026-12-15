@@ -16,18 +16,10 @@ import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { rememberShowPhase } from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
-
-interface UnplacedRequest {
-  id: string;
-  dogName: string;
-  className: string;
-  trialName: string;
-  mailed: boolean;
-}
+import { UnplacedDrawRequests } from './UnplacedDrawRequests';
 
 interface DrawState {
   waitingRequests: number;
-  unplacedRequests: UnplacedRequest[];
   run: {
     runAt: string;
     seed: string;
@@ -58,10 +50,8 @@ async function readDrawState(showId: string): Promise<DrawState> {
   ]);
   if (requests.error) throw requests.error;
   if (run.error) throw run.error;
-  const unplacedRequests = run.data ? await readUnplacedRequests(showId) : [];
   return {
     waitingRequests: requests.count ?? 0,
-    unplacedRequests,
     run: run.data
       ? {
           runAt: run.data.run_at,
@@ -74,51 +64,6 @@ async function readDrawState(showId: string): Promise<DrawState> {
         }
       : null,
   };
-}
-
-/**
- * Requests the draw could not file because the show's waitlist was full. The secretary needs to know
- * which dogs they are, to tell a mailed entry's owner and sort out the payment. The list is the first
- * UNPLACED_LIST_LIMIT in drawn order (one bounded query, so no paging and short ID lists); the run's
- * own count says how many there are in all.
- */
-const UNPLACED_LIST_LIMIT = 50;
-
-async function readUnplacedRequests(showId: string): Promise<UnplacedRequest[]> {
-  const { data: requests, error } = await supabase
-    .from('entry_draw_requests')
-    .select('id, class_id, dog_id, joined_via')
-    .eq('show_id', showId)
-    .eq('status', 'unplaced')
-    .order('draw_position', { ascending: true })
-    .limit(UNPLACED_LIST_LIMIT);
-  if (error) throw error;
-  if (!requests || requests.length === 0) return [];
-  const [classes, dogs] = await Promise.all([
-    supabase
-      .from('classes')
-      .select('id, name, trials(name)')
-      .in('id', [...new Set(requests.map(r => r.class_id))]),
-    supabase
-      .from('dogs')
-      .select('id, call_name, name')
-      .in('id', [...new Set(requests.map(r => r.dog_id))]),
-  ]);
-  if (classes.error) throw classes.error;
-  if (dogs.error) throw dogs.error;
-  const classById = new Map((classes.data ?? []).map(c => [c.id, c]));
-  const dogById = new Map((dogs.data ?? []).map(d => [d.id, d]));
-  return requests.map(r => {
-    const dog = dogById.get(r.dog_id);
-    const cls = classById.get(r.class_id);
-    return {
-      id: r.id,
-      dogName: dog?.call_name || dog?.name || 'A dog',
-      className: cls?.name ?? 'A class',
-      trialName: cls?.trials?.name ?? '',
-      mailed: r.joined_via === 'mail_in',
-    };
-  });
 }
 
 /** The refusals the draw raises are written for the secretary; anything else gets a fixed line. */
@@ -184,7 +129,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     );
   }
   if (!data) return null;
-  const { run, waitingRequests, unplacedRequests } = data;
+  const { run, waitingRequests } = data;
 
   return (
     <Card data-testid="run-draw-panel">
@@ -206,27 +151,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
                 ? ` ${run.unplaced} could not join the waitlist because it was full.`
                 : ''}
             </p>
-            {unplacedRequests.length > 0 && (
-              <div data-testid="unplaced-requests">
-                <p>These were not drawn in and the waitlist was full, so they are not on it:</p>
-                <ul className="list-disc pl-5">
-                  {unplacedRequests.map(u => (
-                    <li key={u.id}>
-                      {u.dogName}, {u.className}
-                      {u.trialName ? ` (${u.trialName})` : ''}
-                      {u.mailed
-                        ? ', mailed entry: check its payment against the classes drawn in'
-                        : ''}
-                    </li>
-                  ))}
-                </ul>
-                {run.unplaced > unplacedRequests.length && (
-                  <p>
-                    Showing the first {unplacedRequests.length} of {run.unplaced}, in drawn order.
-                  </p>
-                )}
-              </div>
-            )}
+            {run.unplaced > 0 && <UnplacedDrawRequests showId={showId} total={run.unplaced} />}
             <p className="text-muted-foreground">
               Run {new Date(run.runAt).toLocaleString()}. Seed {run.seed}
             </p>

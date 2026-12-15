@@ -22,7 +22,7 @@ import { RunDrawPanel } from '../RunDrawPanel';
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'limit']) c[m] = () => c;
+  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gt']) c[m] = () => c;
   c.maybeSingle = () => Promise.resolve(result);
   c.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return c;
@@ -112,9 +112,37 @@ describe('RunDrawPanel', () => {
     );
     render(<RunDrawPanel showId="show-1" />);
     const list = await screen.findByTestId('unplaced-requests');
-    expect(list).toHaveTextContent(
-      'Uno, Interior Novice A (Saturday), mailed entry: check its payment against the classes drawn in'
+    await waitFor(() =>
+      expect(list).toHaveTextContent(
+        'Uno, Interior Novice A (Saturday), mailed entry: check its payment against the classes drawn in'
+      )
     );
+  });
+
+  it('offers Load more when a full page of unplaced dogs came back', async () => {
+    const page = Array.from({ length: 50 }, (_, i) => ({
+      id: `r${i}`,
+      class_id: 'c1',
+      dog_id: 'd1',
+      joined_via: 'online',
+      draw_position: i + 1,
+    }));
+    mockState(
+      0,
+      {
+        run_at: '2026-12-20T15:00:00Z',
+        seed: 'abc',
+        request_count: 80,
+        drawn_in_count: 10,
+        waitlisted_count: 10,
+        void_count: 0,
+        unplaced_count: 60,
+      },
+      page
+    );
+    render(<RunDrawPanel showId="show-1" />);
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeVisible();
+    expect(screen.getByTestId('unplaced-requests')).toHaveTextContent('60 not drawn in');
   });
 
   it('states the result and offers no second run once the draw has run', async () => {

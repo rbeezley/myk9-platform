@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor, createTestQueryClient } from '@/test/utils/testUtils';
 
 const mockRpc = vi.fn();
@@ -161,5 +161,22 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       await result.current.record();
     });
     expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+  });
+
+  // Codex PR 5286 round 2: offline, Submit is refused at once instead of waiting to reconnect.
+  it('refuses at once when offline, even at a show with no waivers', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('none'));
+    mockRpc.mockClear();
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => {
+        await expect(result.current.record()).rejects.toThrow(/You are offline/);
+      });
+      expect(mockRpc).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

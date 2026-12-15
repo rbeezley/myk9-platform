@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import {
   allWaiversAccepted,
@@ -7,6 +7,7 @@ import {
   recordOwnWaiverAcceptances,
   sameWaiverVersions,
   waiverAcceptanceKey,
+  WAIVER_CHECK_OFFLINE_MESSAGE,
   WAIVER_LIST_CHANGED_MESSAGE,
   WAIVER_RECORD_FAILED_MESSAGE,
   type ShowWaiver,
@@ -116,13 +117,16 @@ export function useWizardClubWaivers({
     if (!enabled || !showId) return;
     // The page may hold an old list (cached, or the club changed it since): read it fresh, and
     // record nothing unless she was shown exactly what the show requires now (Codex PR 5286).
+    // Read directly, not through React Query: its online network mode would PAUSE offline and
+    // leave Submit spinning until the connection came back (Codex PR 5286 round 2). Offline is
+    // refused at once; she submits again once connected.
+    if (!onlineManager.isOnline() || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      throw new PlainEntryError(WAIVER_CHECK_OFFLINE_MESSAGE);
+    }
     let current: ShowWaiver[];
     try {
-      current = await queryClient.fetchQuery({
-        queryKey: queryKeys.showWaivers(showId),
-        queryFn: () => fetchShowWaivers(showId),
-        staleTime: 0,
-      });
+      current = await fetchShowWaivers(showId);
+      queryClient.setQueryData(queryKeys.showWaivers(showId), current);
     } catch (error) {
       console.error('Re-reading the club waivers failed:', error);
       throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);

@@ -33,6 +33,10 @@ export function sameWaiverVersions(a: readonly ShowWaiver[], b: readonly ShowWai
   return b.every(waiver => ids.has(waiver.versionId));
 }
 
+/** Submit while offline: the waiver list cannot be confirmed, so nothing is filed. */
+export const WAIVER_CHECK_OFFLINE_MESSAGE =
+  'You are offline, so we could not check the club waivers. Nothing was entered or charged. Connect, then submit again.';
+
 export const WAIVER_RECORD_FAILED_MESSAGE =
   'We could not record your waiver acceptance. Nothing was entered or charged. Try again.';
 

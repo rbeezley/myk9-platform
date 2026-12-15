@@ -59,14 +59,21 @@ async function readUnplacedPage(showId: string, after: number): Promise<Unplaced
 }
 
 export function UnplacedDrawRequests({ showId, total }: { showId: string; total: number }) {
-  const { data, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
-    useInfiniteQuery({
-      queryKey: ['entry-draw-unplaced', showId],
-      initialPageParam: 0,
-      queryFn: ({ pageParam }) => readUnplacedPage(showId, pageParam),
-      getNextPageParam: lastPage =>
-        lastPage.length === PAGE_SIZE ? lastPage[lastPage.length - 1]?.drawPosition : undefined,
-    });
+  const {
+    data,
+    isError,
+    isFetchNextPageError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
+    queryKey: ['entry-draw-unplaced', showId],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => readUnplacedPage(showId, pageParam),
+    getNextPageParam: lastPage =>
+      lastPage.length === PAGE_SIZE ? lastPage[lastPage.length - 1]?.drawPosition : undefined,
+  });
 
   const rows = data?.pages.flat() ?? [];
   // The run's own count says when everything is shown, so an exact multiple of the page size
@@ -88,14 +95,16 @@ export function UnplacedDrawRequests({ showId, total }: { showId: string; total:
       {isError && (
         <div role="alert">
           <p>
-            {rows.length === 0
-              ? 'The list of dogs left off the waitlist did not load.'
-              : 'The next dogs did not load. The ones above are still shown.'}
+            {isFetchNextPageError
+              ? 'The next dogs did not load. The ones above are still shown.'
+              : rows.length === 0
+                ? 'The list of dogs left off the waitlist did not load.'
+                : 'The list could not be refreshed. The dogs above may be out of date.'}
           </p>
           <Button
             variant="outline"
             className="min-h-11"
-            onClick={() => void (rows.length === 0 ? refetch() : fetchNextPage())}
+            onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
           >
             Try again
           </Button>

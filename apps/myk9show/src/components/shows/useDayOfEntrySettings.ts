@@ -6,11 +6,14 @@
  */
 import { useState } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
+import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import { supabase } from '@/lib/supabase';
 import {
   dayOfEntryCloseProblem,
   dayOfEntryProblemFromHint,
   type DayOfEntryProblem,
+  type DayOfEntryTrial,
 } from '@/features/dayOfEntry/dayOfEntryRule';
 
 export interface DayOfEntrySettings {
@@ -19,6 +22,8 @@ export interface DayOfEntrySettings {
   problem: DayOfEntryProblem | undefined;
   entryCloseDate: string | null;
   entryCloseTime: string | null;
+  /** The show's live trials, so the Edit show form can check a moved close before it saves. */
+  trials: DayOfEntryTrial[];
 }
 
 export const dayOfEntrySettingsKey = (showId: string) => ['day-of-entry-settings', showId] as const;
@@ -47,8 +52,11 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
         }),
         entryCloseDate: data.entry_close_date,
         entryCloseTime: data.entry_close_time,
+        trials,
       };
     },
+    // The close is edited on another tab of the same panel: always re-read it.
+    staleTime: 0,
     enabled: !!showId,
   });
 
@@ -63,6 +71,8 @@ export interface DayOfEntrySwitch {
 
 export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined): DayOfEntrySwitch {
   const queryClient = useQueryClient();
+  // Optional: the provider wraps the app; a test without it simply skips the pull.
+  const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   const [pending, setPending] = useState<boolean | null>(null);
   const mutation = useMutation({
     mutationFn: async (enabled: boolean) => {
@@ -81,6 +91,10 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current ? { ...current, accepts: enabled } : current
       );
+      // The Show Flyer and the entry notice read the show from the replica and its caches.
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
+      void syncTable?.('shows');
     },
     onSettled: () => setPending(null),
   });

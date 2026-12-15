@@ -124,6 +124,9 @@ SELECT pg_temp.check_eq('4 24-hour start, 13:30 close is fine',
 SELECT pg_temp.check_eq('4 2:30 PM reads as 14:30',
   pg_temp.attempt($f$SELECT pg_temp.mk_show(5, true, DATE '2027-03-06', TIME '13:29', '2:30 PM')$f$),
   '22023|close_too_early');
+SELECT pg_temp.check_eq('4 start text with seconds reads the same',
+  pg_temp.attempt($f$SELECT pg_temp.mk_show(9, true, DATE '2027-03-06', TIME '07:59', '09:00:00')$f$),
+  '22023|close_too_early');
 SELECT pg_temp.mk_show(6, true, DATE '2027-03-06', TIME '06:00', 'after lunch');
 SELECT pg_temp.check_eq('4 unreadable start cannot be judged',
   (SELECT private.day_of_entry_close_problem(s) FROM public.shows s WHERE s.id = pg_temp.uid(1, 6)), NULL);

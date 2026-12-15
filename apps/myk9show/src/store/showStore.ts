@@ -98,6 +98,7 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
     acceptCashPayments: replicated.acceptCashPayments,
     onlineEntriesEnabled: replicated.onlineEntriesEnabled,
     allowsWaitlist: replicated.allowsWaitlist,
+    acceptsDayOfEntries: replicated.acceptsDayOfEntries,
     usesDeviceScoring: replicated.usesDeviceScoring,
     usesPaperPacket: replicated.usesPaperPacket,
     usesVolunteers: replicated.usesVolunteers,

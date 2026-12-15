@@ -15,7 +15,7 @@
 --                         planned start time on that day
 -- It says NULL when it cannot judge: the setting is off, no close date, no trial yet (a show
 -- is inserted before its trials), or no planned start time that reads as a clock time.
--- planned_start_time is free text ("9:00 AM", "09:00"); anything else reads as unknown.
+-- planned_start_time is free text ("9:00 AM", "09:00", "09:00:00"); anything else reads as unknown.
 --
 -- Backstop: BEFORE INSERT OR UPDATE OF accepts_day_of_entries, entry_close_date, entry_close_time.
 -- A trial date or start time edited later is not re-checked here; the Edit show card re-checks
@@ -45,7 +45,7 @@ AS $$
   ),
   parsed AS (
     SELECT regexp_match(btrim(coalesce(t.planned_start_time, '')),
-                        '^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$') AS m
+                        '^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?$') AS m
       FROM public.trials t
       JOIN first_day f ON t.date = f.day
      WHERE t.show_id = p_show.id AND t.deleted_at IS NULL

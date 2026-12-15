@@ -44,7 +44,7 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
 
   // Turning it off is always allowed. Turning it on waits for a close that works with it. A show
   // already on whose close was moved since still says so, so the premium is never left wrong.
-  const problem = data?.problem ?? control.refusal;
+  const problem = data?.problem;
   const blocked = !control.checked && !!problem;
 
   return (
@@ -84,9 +84,11 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
             {dayOfEntryProblemText(problem)}
           </p>
         )}
-        {control.isError && !control.refusal && (
+        {control.isError && (
           <p className="text-sm text-destructive" role="alert">
-            Couldn't save that change. Check your connection and try again.
+            {control.refusal
+              ? dayOfEntryProblemText(control.refusal)
+              : "Couldn't save that change. Check your connection and try again."}
           </p>
         )}
         {control.checked && (

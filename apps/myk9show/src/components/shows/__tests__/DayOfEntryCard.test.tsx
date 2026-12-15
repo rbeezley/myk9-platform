@@ -115,6 +115,8 @@ describe('DayOfEntryCard', () => {
     await userEvent.click(toggle);
     await screen.findByText(/cannot close earlier than one hour before the first trial starts/);
     expect(toggle).not.toBeChecked();
+    // A refusal never locks the switch: it is the save's own message, not the saved state.
+    expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('needs a connection to change', async () => {

@@ -23,7 +23,6 @@ export interface DrawSubmitContext {
   handlerAssignments: Record<string, HandlerInfo>;
   invalidateOwnTodayEntries: () => void;
   discardDraftsWithoutFinalSave: (handledClasses: HandledDraftClass[]) => void;
-  clearOwnCart: () => Promise<void>;
   navigate: (to: string) => void;
   /** The screen the exhibitor is looking at says this is a draw show ("Enter the draw"). */
   drawEntry?: boolean | undefined;
@@ -90,8 +89,6 @@ export async function submitDrawEntryIfRequired(
   }
   ctx.invalidateOwnTodayEntries();
   ctx.discardDraftsWithoutFinalSave(filed);
-  // The picker put these classes in the shopping cart; a draw request is never paid from it.
-  await ctx.clearOwnCart();
   notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
   ctx.navigate('/exhibitor/entries');
   return true;

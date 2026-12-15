@@ -117,6 +117,30 @@ GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded(uuid, text) TO service_r
 REVOKE ALL ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) TO service_role;
 
+-- What the wizard asks: is this show still taking entries by draw right now? 'random_draw' until the draw
+-- has run, 'first_received' for every other show and for a draw show once its draw is done. Exhibitors cannot
+-- read draw_runs, so the answer comes from here, the same rule the triggers use.
+CREATE OR REPLACE FUNCTION public.show_entry_phase(p_show_id uuid)
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM public.shows s WHERE s.id = p_show_id AND s.entry_method = 'random_draw')
+         AND NOT EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show_id)
+      THEN 'random_draw'
+    ELSE 'first_received'
+  END;
+$$;
+
+COMMENT ON FUNCTION public.show_entry_phase(uuid) IS
+  'MYK9-3045: random_draw while a draw show has not run its draw, first_received otherwise.';
+
+REVOKE ALL ON FUNCTION public.show_entry_phase(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.show_entry_phase(uuid) TO authenticated, service_role;
+
 -- A live cart also locks the method (see the header).
 CREATE OR REPLACE FUNCTION private.guard_entry_method_change()
 RETURNS trigger
@@ -151,7 +175,7 @@ BEGIN
        WHERE t.show_id = NEW.id
      )
      OR EXISTS (
-       SELECT 1 FROM public.entry_carts k WHERE k.show_id = NEW.id AND k.status = 'active'
+       SELECT 1 FROM public.entry_carts k WHERE k.show_id = NEW.id AND k.status IN ('active', 'fulfilling')
      ) THEN
     RAISE EXCEPTION 'The entry method cannot be changed once this show has entries, a wait list, an open cart or draw requests'
       USING ERRCODE = '55000';

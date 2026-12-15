@@ -14,13 +14,10 @@ export const showEntryMethodKey = (showId: string) => ['show-entry-method', show
 
 /** A fresh read, for the moment of submitting: never trust a cached value to decide who is charged. */
 export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMethod> {
-  const { data: row, error } = await supabase
-    .from('shows')
-    .select('entry_method')
-    .eq('id', showId)
-    .single();
+  // The phase, not the setting: a draw show behaves as first-received once its draw has run.
+  const { data, error } = await supabase.rpc('show_entry_phase', { p_show_id: showId });
   if (error) throw error;
-  return row.entry_method === 'random_draw' ? 'random_draw' : 'first_received';
+  return data === 'random_draw' ? 'random_draw' : 'first_received';
 }
 
 export function useShowEntryMethod(showId: string | undefined, enabled = true): ShowEntryMethod {

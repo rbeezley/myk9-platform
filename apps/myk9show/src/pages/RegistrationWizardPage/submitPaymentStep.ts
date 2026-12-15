@@ -286,12 +286,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (
-      await submitDrawEntryIfRequired(
-        { ...ctx, clearOwnCart: () => clearOwnCartAfterSubmit(ctx), drawEntry: ctx.drawEntry },
-        selectionsOfSelectedDogs(ctx)
-      )
-    ) {
+    if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);

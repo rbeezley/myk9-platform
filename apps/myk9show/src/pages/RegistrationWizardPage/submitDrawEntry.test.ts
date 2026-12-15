@@ -23,7 +23,6 @@ function ctx(mode: 'exhibitor' | 'organizer' = 'exhibitor'): DrawSubmitContext {
     handlerAssignments: {},
     invalidateOwnTodayEntries: vi.fn(),
     discardDraftsWithoutFinalSave: vi.fn(),
-    clearOwnCart: vi.fn().mockResolvedValue(undefined),
     navigate: vi.fn(),
   } as unknown as DrawSubmitContext;
 }
@@ -60,7 +59,7 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
-  it('files requests, clears the cart and the draft, then leaves', async () => {
+  it('files requests, clears the draft, then leaves', async () => {
     fetchShowEntryMethod.mockResolvedValue('random_draw');
     submitEntryDrawRequests.mockImplementation(async ({ onFiled }) => {
       onFiled('d1', 'c1');
@@ -68,7 +67,6 @@ describe('submitDrawEntryIfRequired', () => {
     });
     const c = ctx();
     await expect(submitDrawEntryIfRequired(c, selections as never)).resolves.toBe(true);
-    expect(c.clearOwnCart).toHaveBeenCalled();
     expect(c.discardDraftsWithoutFinalSave).toHaveBeenCalledWith([
       { dogId: 'd1', classId: 'c1' },
       { dogId: 'd1', classId: 'c2' },

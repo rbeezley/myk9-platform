@@ -29,6 +29,7 @@ const OFFER_COPY: Record<string, string> = {
   declined: 'You declined this place.',
   expired: 'The offer ran out before it was paid, and the place went to the next dog.',
   withdrawn: 'This place was withdrawn.',
+  removed: 'The secretary took you off the waitlist.',
   waiting: 'Not drawn in. You are on the waitlist, in drawn order.',
 };
 
@@ -84,7 +85,9 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
       dogName: dog?.call_name || dog?.name || 'Your dog',
       className: cls?.name ?? 'A class',
       trialName: cls?.trials?.name ?? '',
-      offerStatus: r.waitlist_entry_id ? (offerById.get(r.waitlist_entry_id) ?? null) : null,
+      offerStatus: r.waitlist_entry_id
+        ? (offerById.get(r.waitlist_entry_id) ?? (offers.error ? null : 'removed'))
+        : null,
       showName: cls?.trials?.shows?.name ?? 'the show',
     };
   });

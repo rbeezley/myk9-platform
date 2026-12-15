@@ -151,6 +151,10 @@ SELECT pg_temp.expect_eq(
   (SELECT entry_method FROM public.shows WHERE id = pg_temp.id('103')), 'random_draw',
   'E4b an abandoned cart does not');
 
+-- E7a: the phase the wizard reads
+SELECT pg_temp.expect_eq(public.show_entry_phase(pg_temp.id('101')), 'random_draw', 'E7a a draw show before its draw');
+SELECT pg_temp.expect_eq(public.show_entry_phase(pg_temp.id('102')), 'first_received', 'E7b a first-received show');
+
 -- E5: the draw promotes a winner into an entry through the seeded runner.
 INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, exhibitor_id, status)
 VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.id('401'), pg_temp.profile(), 'requested');
@@ -162,6 +166,15 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entries
    WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('401')), '1',
   'E5 the draw still admits its winner');
+
+SELECT pg_temp.expect_eq(public.show_entry_phase(pg_temp.id('101')), 'first_received', 'E7c after its draw the show is ordinary');
+
+-- E4c: a cart being fulfilled also locks the method
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+VALUES (pg_temp.id('504'), pg_temp.profile(), pg_temp.id('102'), 'fulfilling');
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.shows SET entry_method = ''random_draw'' WHERE id = %L', pg_temp.id('102')),
+  '55000', 'E4c a cart being fulfilled locks the method');
 
 -- E6: after the draw the show is ordinary.
 INSERT INTO public.entries (dog_id, show_id, class_id, trial_id, entry_status)

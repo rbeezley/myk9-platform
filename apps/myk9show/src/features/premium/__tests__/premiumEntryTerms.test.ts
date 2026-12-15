@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   premiumClassChangeText,
+  premiumDayOfEntryText,
   premiumTrialClassFeeText,
   premiumTrialWaitlistText,
 } from '../premiumEntryTerms';
@@ -104,5 +105,29 @@ describe('premiumClassChangeText (MYK9-2231)', () => {
   it('prints nothing on a premium generated before the column', () => {
     expect(premiumClassChangeText({})).toBeNull();
     expect(premiumClassChangeText({ allowClassChangesAfterClose: null })).toBeNull();
+  });
+});
+
+describe('premiumDayOfEntryText (MYK9-3065)', () => {
+  const closes = 'Saturday, March 6, 2027, 8:00 AM Central';
+
+  it('says the show is pre-entry only when day-of entries are off', () => {
+    expect(premiumDayOfEntryText({ acceptsDayOfEntries: false }, closes)).toBe(
+      'Pre-entry only. No entries are taken on the day of the trial.'
+    );
+  });
+
+  it('states the day-of close when they are on', () => {
+    expect(premiumDayOfEntryText({ acceptsDayOfEntries: true }, closes)).toBe(
+      'Day-of-trial entries are accepted. Entries close Saturday, March 6, 2027, 8:00 AM Central, on the day of the trial.'
+    );
+    expect(premiumDayOfEntryText({ acceptsDayOfEntries: true }, null)).toBe(
+      'Day-of-trial entries are accepted.'
+    );
+  });
+
+  it('prints nothing on a premium generated before the setting', () => {
+    expect(premiumDayOfEntryText({}, closes)).toBeNull();
+    expect(premiumDayOfEntryText({ acceptsDayOfEntries: null }, closes)).toBeNull();
   });
 });

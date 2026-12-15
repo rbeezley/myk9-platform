@@ -374,11 +374,7 @@ export interface PremiumFacts {
   withdrawalPolicy: PremiumWithdrawalPolicyFact | null;
   /** The registry's fixed statement (AKC scouting, ASCA §1.5 statements); null for UKC. */
   scoutingStatement: PremiumRegistryStatementFact | null;
-  entry: {
-    /** Day, time and zone (MYK9-2678), e.g. "Monday, December 5, 2026, 8:00 AM Eastern"; null when unset. */
-    opens: string | null;
-    closes: string | null;
-  };
+  entry: ReturnType<typeof buildEntryWindowFacts>;
   secretary: {
     name: string | null;
     email: string | null;

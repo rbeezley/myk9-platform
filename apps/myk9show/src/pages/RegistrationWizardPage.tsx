@@ -364,6 +364,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
             }
             exitLabel={exitTarget.label}
             onExit={handleExit}
+            dayOfEntries={currentShow?.acceptsDayOfEntries === true}
           />
         ) : (
           <>

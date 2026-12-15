@@ -167,6 +167,8 @@ export interface Show extends ShowAscaFacts {
    * its own follows it (MYK9-1019). Written only by the Waitlist tab's settings card.
    */
   allowsWaitlist?: boolean | undefined;
+  /** `shows.accepts_day_of_entries` (MYK9-3065): the club takes day-of-trial entries. Off is pre-entry only. */
+  acceptsDayOfEntries?: boolean | undefined;
   /** shows.version as last read from the server (MYK9-979). */
   serverVersion?: number | undefined;
 

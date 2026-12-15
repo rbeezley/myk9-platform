@@ -11,9 +11,17 @@ interface FlyerPage1Props {
   showDates?: string | undefined;
   exhibitorCode: string;
   loginUrl: string;
+  dayOfEntry?: ReportProps['dayOfEntry'] | undefined;
 }
 
-function FlyerPage1({ showName, clubName, showDates, exhibitorCode, loginUrl }: FlyerPage1Props) {
+function FlyerPage1({
+  showName,
+  clubName,
+  showDates,
+  exhibitorCode,
+  loginUrl,
+  dayOfEntry,
+}: FlyerPage1Props) {
   const metaParts = [clubName, showDates].filter(Boolean);
 
   return (
@@ -42,6 +50,23 @@ function FlyerPage1({ showName, clubName, showDates, exhibitorCode, loginUrl }: 
           <div className="flyer-passcode-url">myk9show.com/at-show</div>
         </div>
       </div>
+
+      {dayOfEntry && (
+        <div className="flyer-dayof">
+          <div className="flyer-qr-block">
+            <QRCodeSVG value={dayOfEntry.enterUrl} size={160} />
+            <div className="flyer-qr-label">Scan to enter today</div>
+          </div>
+          <div>
+            <h2 className="flyer-dayof-title">Not entered yet? Enter today.</h2>
+            <p className="flyer-dayof-hint">
+              Scan the QR code to open the entry form on your phone. Entries for this show close{' '}
+              {dayOfEntry.closes ?? 'at the published closing time'}. After that, the form no longer
+              takes entries.
+            </p>
+          </div>
+        </div>
+      )}
 
       <hr className="flyer-divider" />
 
@@ -122,6 +147,7 @@ export const ShowFlyerReport: React.FC<ReportProps> = ({
   showName,
   clubName,
   showDates,
+  dayOfEntry,
 }) => {
   if (!showId) {
     return (
@@ -154,6 +180,7 @@ export const ShowFlyerReport: React.FC<ReportProps> = ({
         showDates={showDates ?? undefined}
         exhibitorCode={passcodes.exhibitor}
         loginUrl={loginUrl}
+        dayOfEntry={dayOfEntry}
       />
       <FlyerPage2 />
     </>

@@ -49,6 +49,7 @@ export function PosterBody({ data, tokens }: Props) {
   const entryWindowText = [
     f.entry.opens && `Opens ${f.entry.opens}`,
     f.entry.closes && `Closes ${f.entry.closes}`,
+    f.entry.dayOfEntries,
   ]
     .filter(Boolean)
     .join(' · ');

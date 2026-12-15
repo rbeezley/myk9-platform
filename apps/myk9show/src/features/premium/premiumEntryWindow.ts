@@ -1,4 +1,5 @@
 import { formatEntryDate } from '@/lib/format/dates';
+import { premiumDayOfEntryText } from './premiumEntryTerms';
 
 /**
  * MYK9-2678: how a premium prints an entry opening or closing moment: the day, the clock time
@@ -55,17 +56,24 @@ export function formatPremiumEntryMoment(
   return clock ? `${day}, ${clock} ${formatPremiumZone(timeZone)}` : day;
 }
 
-/** The `entry` facts every style prints: opening and closing moments. */
+/**
+ * The `entry` facts every style prints: opening and closing moments (day, time and zone, e.g.
+ * "Monday, December 5, 2026, 8:00 AM Eastern"; null when unset) and, since MYK9-3065, the
+ * day-of-entry sentence (null on a premium generated before the setting).
+ */
 export function buildEntryWindowFacts(show: {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   entryOpenTime?: string | null;
   entryCloseTime?: string | null;
   entryWindowTimeZone?: string | null;
-}): { opens: string | null; closes: string | null } {
+  acceptsDayOfEntries?: boolean | null;
+}): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
   const zone = show.entryWindowTimeZone;
+  const closes = formatPremiumEntryMoment(show.entryCloseDate, show.entryCloseTime, zone);
   return {
     opens: formatPremiumEntryMoment(show.entryOpenDate, show.entryOpenTime, zone),
-    closes: formatPremiumEntryMoment(show.entryCloseDate, show.entryCloseTime, zone),
+    closes,
+    dayOfEntries: premiumDayOfEntryText(show, closes),
   };
 }

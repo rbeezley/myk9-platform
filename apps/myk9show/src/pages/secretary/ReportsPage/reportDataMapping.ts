@@ -19,6 +19,7 @@ import { resolveDogIdentityForOrganization } from '@/features/dogs/identity';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import { mapCatalogEntryFields } from '@/lib/reports/catalogFields';
+import { buildDayOfEntryFlyerFact } from './dayOfEntryFlyerFact';
 import { computeDayTrialNumber } from './dayTrialNumber';
 import { resolveHandlerJunior } from './reportHandlerJunior';
 import { resolveReportPayer } from './reportPayer';
@@ -400,6 +401,7 @@ export function buildShowReportProps({
   }));
 
   const showDates = formatShowDateRange(show.startDate, show.endDate) || undefined;
+  const dayOfEntry = buildDayOfEntryFlyerFact(show, trials);
 
   return {
     showId: show.id,
@@ -411,6 +413,7 @@ export function buildShowReportProps({
     organization: show.organization ?? undefined,
     clubName: show.clubName ?? undefined,
     ...(showDates ? { showDates } : {}),
+    ...(dayOfEntry ? { dayOfEntry } : {}),
     ...(dogId !== 'all' ? { dogId } : {}),
     ...(trialId !== 'all' ? { trialId } : {}),
     ...hosted,

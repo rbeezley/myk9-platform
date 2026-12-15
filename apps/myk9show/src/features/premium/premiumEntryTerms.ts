@@ -56,6 +56,24 @@ export function premiumTrialClassFeeText(
   return parts.length > 0 ? `Class fees (pre-entry): ${parts.join('; ')}.` : null;
 }
 
+/**
+ * MYK9-3065 (AKC Ch. 3 s.11, UKC "pre-entry only"): whether the club takes day-of-trial entries.
+ * A premium generated before the column (absent or null) prints nothing rather than guess.
+ * `closes` is the already-formatted closing moment, so the sentence never repeats a stale one.
+ */
+export function premiumDayOfEntryText(
+  show: Pick<PremiumShow, 'acceptsDayOfEntries'>,
+  closes: string | null
+): string | null {
+  if (typeof show.acceptsDayOfEntries !== 'boolean') return null;
+  if (!show.acceptsDayOfEntries) {
+    return 'Pre-entry only. No entries are taken on the day of the trial.';
+  }
+  return closes
+    ? `Day-of-trial entries are accepted. Entries close ${closes}, on the day of the trial.`
+    : 'Day-of-trial entries are accepted.';
+}
+
 /** The owner's exact wording; null (no line) on a premium generated before the column. */
 export function premiumClassChangeText(
   show: Pick<PremiumShow, 'allowClassChangesAfterClose'>

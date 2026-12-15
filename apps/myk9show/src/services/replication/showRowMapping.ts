@@ -53,6 +53,7 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     allowsWaitlist: row.allow_waitlist ?? undefined,
     allowsClassChangesAfterClose: row.allow_class_changes_after_close ?? undefined,
     allowsSameDayMoveUps: row.allow_same_day_move_ups ?? undefined,
+    acceptsDayOfEntries: row.accepts_day_of_entries ?? undefined,
     ...showUsesFromRow(row),
     ...showCloseRecordFromRow(row),
     ...showAscaFactsFromRow(row),

@@ -367,6 +367,26 @@ body {
   margin-top: 6px;
 }
 
+.flyer-dayof {
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  margin-bottom: 24px;
+}
+
+.flyer-dayof-title {
+  font-size: 18px;
+  font-weight: bold;
+  margin: 0 0 8px 0;
+}
+
+.flyer-dayof-hint {
+  font-size: 13px;
+  color: #555;
+  max-width: 320px;
+  line-height: 1.5;
+}
+
 .flyer-divider {
   border: none;
   border-top: 1px solid #ddd;

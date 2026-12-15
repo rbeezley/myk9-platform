@@ -40,6 +40,8 @@ export interface CurrentActions {
   showName: string | undefined;
   /** The open show's dates ("May 15-17, 2027"), named beside it in the Show tools header. */
   showDates: string | undefined;
+  /** The viewer manages the open show, so its menu is the show's tools (MYK9-3056). */
+  isShowToolsMenu: boolean;
 }
 
 /** "May 15-17, 2027", or undefined when the show has no renderable dates. */
@@ -247,6 +249,7 @@ export function useCurrentActions(): CurrentActions {
     actions,
     groups,
     showToolsAttention,
+    isShowToolsMenu: scope.status === 'resolved' && scope.canManage && route.kind === 'show',
     canOperateShow,
     showName: canSeeShowSection ? showName?.trim() || undefined : undefined,
     showDates: canSeeShowSection && showName ? showDates : undefined,

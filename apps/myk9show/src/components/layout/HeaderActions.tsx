@@ -31,7 +31,7 @@ interface HeaderActionsProps {
  * magnifier named "Search".
  */
 export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActionsProps) {
-  const { groups, showToolsAttention, route } = useCurrentActions();
+  const { groups, showToolsAttention, isShowToolsMenu } = useCurrentActions();
   const { pathname } = useLocation();
   const hasActions = headerShowsActions(
     groups,
@@ -39,7 +39,7 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
   );
 
   // On a show's pages the menu is the show's tools (MYK9-3056); everywhere else it stays Actions.
-  const label = route.kind === 'show' ? 'Show tools' : 'Actions';
+  const label = isShowToolsMenu ? 'Show tools' : 'Actions';
 
   return (
     <Button

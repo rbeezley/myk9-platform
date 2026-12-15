@@ -503,6 +503,16 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
+  it('keeps the Actions label on a show the viewer does not manage (MYK9-3056)', () => {
+    viewer.canManage = false;
+    viewer.canOperate = false;
+
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    expect(screen.queryByRole('button', { name: /^show tools and search$/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBeInTheDocument();
+  });
+
   it('offers no Actions button rather than a disabled one', () => {
     viewer.canManage = false;
     viewer.canOperate = false;
@@ -510,7 +520,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
 
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(actions|show tools) and search$/i })).toBeNull();
     expect(screen.queryByText('Add entry')).toBeNull();
     expect(screen.queryByText('Open Show Day')).toBeNull();
   });

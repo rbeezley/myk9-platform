@@ -105,10 +105,13 @@ type ShowRef = Pick<Show, 'id' | 'name'> & Partial<Pick<Show, 'startDate' | 'end
 /** "Open show: [name]", for a show the viewer is inside that is not the rail's Current show. */
 function openShowItem(show: ShowRef): NavItem {
   const dates = formatShowDateRange(show.startDate, show.endDate);
+  const title = `Open show: ${show.name}`;
+  // The rail label holds about 18 characters: a longer title shortens the NAME, keeping a lead-in
+  // that still says which item this is, and the full title stays for hover and assistive tech.
+  const fits = truncateRailTitle(title) === title;
   return {
-    title: `Open show: ${show.name}`,
-    railTitle: `Open show: ${truncateRailTitle(show.name)}`,
-    tooltip: `Open show: ${show.name}`,
+    title,
+    ...(fits ? {} : { railTitle: `Open: ${truncateRailTitle(show.name, 12)}`, tooltip: title }),
     href: `/shows/${show.id}`,
     icon: CalendarCheck,
     description: 'The show you are in now',

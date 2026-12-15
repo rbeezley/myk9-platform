@@ -172,9 +172,9 @@ describe('the launcher browse view (MYK9-2754)', () => {
     state.showDates = 'May 15-17, 2027';
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByTestId('launcher-show-name')).toHaveTextContent(
-      'Fall Scent WeekendMay 15-17, 2027'
-    );
+    const heading = screen.getByTestId('launcher-show-name');
+    expect(within(heading).getByText('Fall Scent Weekend')).toBeInTheDocument();
+    expect(within(heading).getByText('May 15-17, 2027')).not.toHaveClass('truncate');
   });
 
   it('gives a page with one short group a single column', () => {

@@ -499,7 +499,9 @@ describe('buildUnifiedSidebarConfig — current show', () => {
     expect(group?.items.map(i => i.href)).toEqual(['/shows/s1', '/shows/s2']);
     expect(group?.items[0].title).toBe('Heartland Spring Nosework Trial');
     expect(group?.items[1].title).toBe('Open show: Heartland Scent Work');
-    expect(group?.items[1].railTitle).toMatch(/^Open show: /);
+    // Too long for the rail, so it shortens and keeps the full name for hover and assistive tech.
+    expect(group?.items[1].railTitle).toMatch(/^Open: .*…$/);
+    expect(group?.items[1].tooltip).toBe('Open show: Heartland Scent Work');
   });
 
   it('adds no open-show item when the open show is the pinned one, or none is open', () => {

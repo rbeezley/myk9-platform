@@ -117,11 +117,16 @@ export function LauncherBrowse({
     <>
       {showName && (
         <p
-          className="sticky top-0 z-10 truncate bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
+          className="sticky top-0 z-10 flex items-baseline gap-2 bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
           data-testid="launcher-show-name"
         >
-          {showName}
-          {showDates && <span className="ml-2 font-normal text-muted-foreground">{showDates}</span>}
+          {/* The name truncates; the dates never clip, so two shows stay told apart. */}
+          <span className="min-w-0 truncate" title={showName}>
+            {showName}
+          </span>
+          {showDates && (
+            <span className="shrink-0 font-normal text-muted-foreground">{showDates}</span>
+          )}
         </p>
       )}
       {folds ? (

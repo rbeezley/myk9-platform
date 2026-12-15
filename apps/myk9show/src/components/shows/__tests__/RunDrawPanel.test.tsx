@@ -94,11 +94,13 @@ describe('RunDrawPanel', () => {
       drawn_in_count: 8,
       waitlisted_count: 3,
       void_count: 1,
+      unplaced_count: 2,
     });
     render(<RunDrawPanel showId="show-1" />);
     expect(
       await screen.findByText(/12 requests: 8 drawn in, 3 waiting, 1 not eligible/)
     ).toBeVisible();
+    expect(screen.getByText(/2 could not join the waitlist because it was full/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Run the draw' })).not.toBeInTheDocument();
   });
 });

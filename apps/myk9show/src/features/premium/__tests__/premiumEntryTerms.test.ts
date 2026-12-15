@@ -4,6 +4,7 @@ import {
   premiumDayOfEntryText,
   premiumTrialClassFeeText,
   premiumTrialWaitlistText,
+  premiumDrawPeriodText,
   premiumWaitlistRuleText,
 } from '../premiumEntryTerms';
 import { makeClassComparator } from '../pdf/bodies/classOrder';
@@ -201,5 +202,43 @@ describe('premiumDayOfEntryText (MYK9-3065)', () => {
   it('prints nothing on a premium generated before the setting', () => {
     expect(premiumDayOfEntryText({}, closes)).toBeNull();
     expect(premiumDayOfEntryText({ acceptsDayOfEntries: null }, closes)).toBeNull();
+  });
+});
+
+describe('premiumDrawPeriodText (MYK9-3091, AKC Scent Work s.26)', () => {
+  const show = {
+    entryMethod: 'random_draw' as const,
+    entryCloseDate: '2027-03-01T00:00:00+00:00',
+    entryCloseTime: '17:00:00',
+    entryWindowTimeZone: 'America/Chicago',
+  };
+
+  it('states the draw period end, the draw after it, and first received until entries close', () => {
+    expect(
+      premiumDrawPeriodText({
+        ...show,
+        drawCloseDate: '2027-02-15T00:00:00+00:00',
+        drawCloseTime: '17:00:00',
+      })
+    ).toBe(
+      'Entries are taken by random draw. The draw period ends Monday, February 15, 2027, 5:00 PM Central: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.'
+    );
+  });
+
+  it('says the draw period ends with entries when it has no end of its own, or a later one', () => {
+    const withEntries =
+      'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
+    expect(premiumDrawPeriodText(show)).toBe(withEntries);
+    expect(
+      premiumDrawPeriodText({ ...show, drawCloseDate: '2027-03-05', drawCloseTime: '17:00' })
+    ).toBe(withEntries);
+    expect(
+      premiumDrawPeriodText({ ...show, drawCloseDate: '2027-03-01', drawCloseTime: '17:00' })
+    ).toBe(withEntries);
+  });
+
+  it('prints nothing on a first-received show or a premium generated before the setting', () => {
+    expect(premiumDrawPeriodText({ ...show, entryMethod: 'first_received' })).toBeNull();
+    expect(premiumDrawPeriodText({ entryCloseDate: show.entryCloseDate })).toBeNull();
   });
 });

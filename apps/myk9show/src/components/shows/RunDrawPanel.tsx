@@ -3,7 +3,8 @@
  *
  * One click runs the show's single draw (`run_entry_draw`): every request is put in a seeded
  * random order, dogs that fit are entered and sent their normal payment-link offer, and the rest
- * wait in drawn order. The server refuses before entries close and a second run, and says why.
+ * wait in drawn order. The server refuses before the draw period ends (MYK9-3091) and a second run,
+ * and says why.
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
@@ -134,7 +135,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         <CardDescription>
           {run
             ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order.'
-            : 'Run the draw once entries have closed. It can only be run once. Mailed entries cannot be added to a draw yet, so the owners enter from their own accounts.'}
+            : 'Run the draw once the draw period has ended, which can be before entries close. It can only be run once. After it, entries are taken in the order received until entries close.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

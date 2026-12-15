@@ -13,7 +13,7 @@ import { realHandlerName } from '@/utils/registrationToCartItems';
 import { PlainEntryError } from './entrySubmitErrorCopy';
 
 export const DRAW_ENTERED_MESSAGE =
-  'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in your place is offered to you to pay for. Watch Waiting for you and your email.';
+  'You are entered in the draw. Nothing was charged. The secretary runs the draw after the draw period ends, and if you are drawn in your place is offered to you to pay for. Watch Waiting for you and your email.';
 
 export const DISMISS_ACTION = { label: 'Dismiss', onClick: () => {} };
 

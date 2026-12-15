@@ -72,6 +72,12 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           <Text style={s.value}>{f.entry.dayOfEntries}</Text>
         </View>
       )}
+      {f.entry.drawPeriod && (
+        <View style={s.row}>
+          <Text style={s.label}>Random Draw</Text>
+          <Text style={s.value}>{f.entry.drawPeriod}</Text>
+        </View>
+      )}
 
       {/* INTENT: Online via myK9Show is the primary (and revenue-generating)
           entry method — the bold value below makes that prominent across every

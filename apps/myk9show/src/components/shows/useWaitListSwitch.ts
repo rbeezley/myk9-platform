@@ -25,6 +25,16 @@ export interface WaitListSettings {
   allowWaitlists: boolean;
   /** shows.entry_method (MYK9-3045); the database default is first_received. */
   entryMethod: EntryMethod;
+  /** MYK9-3091: the draw period end and the entry open it must follow; days YYYY-MM-DD, times HH:MM. */
+  drawPeriod: DrawPeriodSettings;
+}
+
+export interface DrawPeriodSettings {
+  /** shows.draw_close_date; null = the draw period ends when entries close. */
+  closeDate: string | null;
+  closeTime: string | null;
+  entryOpenDate: string | null;
+  entryOpenTime: string | null;
 }
 
 export type EntryMethod = 'first_received' | 'random_draw';

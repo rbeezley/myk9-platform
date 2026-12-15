@@ -9,7 +9,11 @@ import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
 import { entryPickDay } from '@/features/_shared/entryWindowPick';
-import { DEFAULT_ENTRY_CLOSE_TIME, normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
+import {
+  DEFAULT_ENTRY_CLOSE_TIME,
+  DEFAULT_ENTRY_OPEN_TIME,
+  normalizeEntryTime,
+} from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type WaitListSettings } from './useWaitListSwitch';
 
 interface ShowCapacityRow {
@@ -28,6 +32,10 @@ interface ShowCapacityRow {
   waitlist_auto_offer: boolean | null;
   allow_waitlist: boolean | null;
   entry_method: string | null;
+  entry_open_date: string | null;
+  entry_open_time: string | null;
+  draw_close_date: string | null;
+  draw_close_time: string | null;
 }
 
 function rowToConfig(row: ShowCapacityRow): WaitListShowConfig {
@@ -58,7 +66,7 @@ export const waitListSettingsQueryOptions = (showId: string) =>
       const { data: row, error } = await supabase
         .from('shows')
         .select(
-          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_limit, waitlist_close_date, waitlist_close_time, entry_close_date, entry_close_time, waitlist_auto_offer, allow_waitlist, entry_method'
+          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_limit, waitlist_close_date, waitlist_close_time, entry_close_date, entry_close_time, waitlist_auto_offer, allow_waitlist, entry_method, entry_open_date, entry_open_time, draw_close_date, draw_close_time'
         )
         .eq('id', showId)
         .single();
@@ -70,6 +78,16 @@ export const waitListSettingsQueryOptions = (showId: string) =>
         autoOffer: capacityRow.waitlist_auto_offer ?? true,
         allowWaitlists: capacityRow.allow_waitlist ?? false,
         entryMethod: capacityRow.entry_method === 'random_draw' ? 'random_draw' : 'first_received',
+        drawPeriod: {
+          closeDate: entryPickDay(capacityRow.draw_close_date),
+          closeTime: capacityRow.draw_close_time
+            ? normalizeEntryTime(capacityRow.draw_close_time, DEFAULT_ENTRY_CLOSE_TIME)
+            : null,
+          entryOpenDate: entryPickDay(capacityRow.entry_open_date),
+          entryOpenTime: capacityRow.entry_open_time
+            ? normalizeEntryTime(capacityRow.entry_open_time, DEFAULT_ENTRY_OPEN_TIME)
+            : null,
+        },
       };
     },
     enabled: !!showId,

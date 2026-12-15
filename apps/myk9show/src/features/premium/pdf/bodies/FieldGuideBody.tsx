@@ -58,6 +58,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
     f.entry.opens ||
     f.entry.closes ||
     f.entry.dayOfEntries ||
+    f.entry.drawPeriod ||
     f.fees.preEntry ||
     f.fees.dayOf ||
     f.recordingFee ||
@@ -226,6 +227,12 @@ export function FieldGuideBody({ data, tokens }: Props) {
             <View style={rowStyle}>
               <Text style={labelStyle}>Day-of entries</Text>
               <Text style={valueStyle}>{f.entry.dayOfEntries}</Text>
+            </View>
+          )}
+          {f.entry.drawPeriod && (
+            <View style={rowStyle}>
+              <Text style={labelStyle}>Random draw</Text>
+              <Text style={valueStyle}>{f.entry.drawPeriod}</Text>
             </View>
           )}
           {(f.fees.preEntry || f.fees.dayOf) && (

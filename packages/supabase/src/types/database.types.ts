@@ -9856,6 +9856,8 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
+          draw_close_date: string | null
+          draw_close_time: string | null
           end_date: string
           entry_close_date: string | null
           entry_method: string
@@ -9951,6 +9953,8 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          draw_close_date?: string | null
+          draw_close_time?: string | null
           end_date: string
           entry_close_date?: string | null
           entry_method?: string
@@ -10045,6 +10049,8 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          draw_close_date?: string | null
+          draw_close_time?: string | null
           end_date?: string
           entry_close_date?: string | null
           entry_method?: string

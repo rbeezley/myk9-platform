@@ -61,18 +61,58 @@ export function premiumWaitlistRuleText(show: WaitlistRuleFacts): string {
       ? `The waitlist holds up to ${show.waitlistLimit} ${show.waitlistLimit === 1 ? 'entry' : 'entries'}`
       : 'The waitlist has no size limit';
   // The server ends the wait list at the earlier of its own closing time and the entry close.
-  const own = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
-  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
-  const earlier =
-    own && entries
-      ? `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
-        ? entries
-        : own
-      : own;
+  const earlier = earlierThanEntryClose(show.waitlistCloseDate, show.waitlistCloseTime, show);
   const moment = earlier
     ? formatPremiumEntryMoment(earlier.day, earlier.time, show.entryWindowTimeZone)
     : null;
   return moment ? `${limit} and closes ${moment}.` : `${limit} and closes when entries close.`;
+}
+
+/**
+ * A setting's own closing moment held to the entry close, as the server holds it (the wait list,
+ * MYK9-3059; the draw period, MYK9-3091). Undefined when the setting has no day of its own.
+ */
+function earlierThanEntryClose(
+  date: string | null | undefined,
+  time: string | null | undefined,
+  show: Pick<WaitlistRuleFacts, 'entryCloseDate' | 'entryCloseTime'>
+) {
+  const own = entryPick(date, time, 'close');
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  return own && entries && `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
+    ? entries
+    : own;
+}
+
+type DrawPeriodFacts = Partial<
+  Pick<
+    PremiumShow,
+    | 'entryMethod'
+    | 'drawCloseDate'
+    | 'drawCloseTime'
+    | 'entryCloseDate'
+    | 'entryCloseTime'
+    | 'entryWindowTimeZone'
+  >
+>;
+
+/**
+ * MYK9-3091 (AKC Scent Work s.26): a random-draw show states its draw period. Draw entries are taken
+ * until the draw period ends (the earlier of its own end and the entry close); the draw is held after
+ * it, and entries after the draw are first received until entries close. Null on any other show and
+ * on a premium generated before the setting (no entry method to go by).
+ */
+export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
+  if (show.entryMethod !== 'random_draw') return null;
+  const own = earlierThanEntryClose(show.drawCloseDate, show.drawCloseTime, show);
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const ownEndsFirst =
+    !!own && (!entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
+  if (own && ownEndsFirst) {
+    const moment = formatPremiumEntryMoment(own.day, own.time, show.entryWindowTimeZone);
+    return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.`;
+  }
+  return 'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

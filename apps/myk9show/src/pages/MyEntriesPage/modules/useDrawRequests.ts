@@ -23,9 +23,9 @@ export function readHasDrawRequestsFlag(): boolean {
   }
 }
 
-function writeHasDrawRequestsFlag(has: boolean): void {
+function writeHasDrawRequestsFlag(authUserId: string | null, has: boolean): void {
   try {
-    const id = readPersistedAuthUserId();
+    const id = authUserId;
     if (!id) return;
     if (has) window.localStorage.setItem(flagKey(id), '1');
     else window.localStorage.removeItem(flagKey(id));
@@ -45,7 +45,7 @@ export interface DrawRequestsState {
 }
 
 export function useDrawRequests(): DrawRequestsState {
-  const { profile } = useExhibitorProfile();
+  const { profile, isLoading: profileLoading, refetch: refetchProfile } = useExhibitorProfile();
   const exhibitorId = profile?.id;
 
   const query = useQuery({
@@ -55,8 +55,11 @@ export function useDrawRequests(): DrawRequestsState {
     staleTime: 0,
     refetchOnMount: 'always',
     queryFn: async () => {
+      // The account is captured before the read, so a sign-in change mid-read cannot write to
+      // the other account's key.
+      const authUserId = readPersistedAuthUserId();
       const lines = await readDrawRequests(exhibitorId as string);
-      writeHasDrawRequestsFlag(lines.length > 0);
+      writeHasDrawRequestsFlag(authUserId, lines.length > 0);
       return lines;
     },
   });
@@ -65,16 +68,34 @@ export function useDrawRequests(): DrawRequestsState {
   const knownToExist = readHasDrawRequestsFlag();
   // Fresh success is the only answer: an offline read is paused (not an error), a failed one is an
   // error, and a missing profile leaves the query disabled.
-  const unavailable = lines.length === 0 && knownToExist && !query.isFetching && !query.isSuccess;
-  const firstReadRunning = query.isPending && query.fetchStatus === 'fetching';
+  // Settled and not answered: the profile is not loading, no read is running, and the read has not
+  // succeeded (it failed, it waits offline, or there is no profile to ask with).
+  const unavailable =
+    lines.length === 0 && knownToExist && !profileLoading && !query.isFetching && !query.isSuccess;
+  // Not yet known to be absent. A read running over a cached empty list counts too: a request filed
+  // a moment ago must not flash the first-run message while the arrival read is in flight.
+  const mayHaveRequests = lines.length > 0 || knownToExist || profileLoading || query.isFetching;
 
   return {
     exhibitorId,
     lines,
     unavailable,
-    mayHaveRequests: lines.length > 0 || knownToExist || firstReadRunning,
+    mayHaveRequests,
     retry: () => {
-      void query.refetch();
+      // With no profile there is nothing to ask the draw table with: ask for the profile again.
+      void (exhibitorId ? query.refetch() : refetchProfile());
     },
   };
+}
+
+/**
+ * The unfiltered "you haven't entered any shows yet" is false while draw requests may exist. A
+ * filtered empty state explains why a filter matched nothing and stays.
+ */
+export function holdsBackUnfilteredEmptyState(
+  draw: Pick<DrawRequestsState, 'mayHaveRequests'>,
+  tab: string,
+  status: string
+): boolean {
+  return draw.mayHaveRequests && tab === 'all' && status === 'any';
 }

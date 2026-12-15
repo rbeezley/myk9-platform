@@ -18,15 +18,20 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('@/hooks/useExhibitorProfile', () => ({
-  useExhibitorProfile: () => ({ profile: { id: 'ex-1' } }),
+  useExhibitorProfile: () => ({ profile: { id: 'ex-1' }, isLoading: false, refetch: vi.fn() }),
 }));
 
 vi.mock('@/services/database/persistedAuthUserId', () => ({
   readPersistedAuthUserId: () => 'auth-1',
 }));
 
-import { DrawRequestsCard } from './DrawRequestsCard';
+import { DrawRequestsCard as Card } from './DrawRequestsCard';
+import { useDrawRequests } from './useDrawRequests';
 import { readHasDrawRequestsFlag } from './useDrawRequests';
+
+function DrawRequestsCard() {
+  return <Card draw={useDrawRequests()} />;
+}
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};

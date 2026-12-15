@@ -4,9 +4,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 
-const { readMock, profileState } = vi.hoisted(() => ({
+const { readMock, profileState, refetchProfile } = vi.hoisted(() => ({
   readMock: vi.fn(),
-  profileState: { id: 'ex-1' as string | undefined },
+  profileState: { id: 'ex-1' as string | undefined, loading: false },
+  refetchProfile: vi.fn(),
 }));
 
 vi.mock('./drawRequestsRead', async importOriginal => ({
@@ -14,7 +15,11 @@ vi.mock('./drawRequestsRead', async importOriginal => ({
   readDrawRequests: readMock,
 }));
 vi.mock('@/hooks/useExhibitorProfile', () => ({
-  useExhibitorProfile: () => ({ profile: profileState.id ? { id: profileState.id } : null }),
+  useExhibitorProfile: () => ({
+    profile: profileState.id ? { id: profileState.id } : null,
+    isLoading: profileState.loading,
+    refetch: refetchProfile,
+  }),
 }));
 vi.mock('@/services/database/persistedAuthUserId', () => ({
   readPersistedAuthUserId: () => 'auth-1',
@@ -35,7 +40,9 @@ describe('useDrawRequests.mayHaveRequests', () => {
   beforeEach(() => {
     readMock.mockReset();
     window.localStorage.clear();
+    refetchProfile.mockReset();
     profileState.id = 'ex-1';
+    profileState.loading = false;
   });
 
   it('holds back the first-run message while the first read runs, then releases it when empty', async () => {
@@ -65,6 +72,37 @@ describe('useDrawRequests.mayHaveRequests', () => {
     readMock.mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useDrawRequests(), { wrapper: createWrapper() });
     await waitFor(() => expect(readMock).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.mayHaveRequests).toBe(false));
+  });
+
+  it('asks for the profile again, never the draw table with no id, when there is no profile', () => {
+    window.localStorage.setItem(FLAG, '1');
+    profileState.id = undefined;
+    const { result } = renderHook(() => useDrawRequests(), { wrapper: createWrapper() });
+    result.current.retry();
+    expect(refetchProfile).toHaveBeenCalledTimes(1);
+    expect(readMock).not.toHaveBeenCalled();
+  });
+
+  it('does not report unavailable while the profile is still loading', () => {
+    window.localStorage.setItem(FLAG, '1');
+    profileState.id = undefined;
+    profileState.loading = true;
+    const { result } = renderHook(() => useDrawRequests(), { wrapper: createWrapper() });
+    expect(result.current.unavailable).toBe(false);
+    expect(result.current.mayHaveRequests).toBe(true);
+  });
+
+  it('holds the first-run message back while a read refreshes a cached empty list', async () => {
+    readMock.mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useDrawRequests(), { wrapper: createWrapper() });
+    await waitFor(() => expect(result.current.mayHaveRequests).toBe(false));
+
+    let release: (v: unknown[]) => void = () => {};
+    readMock.mockReturnValueOnce(new Promise<unknown[]>(r => (release = r)));
+    result.current.retry();
+    await waitFor(() => expect(result.current.mayHaveRequests).toBe(true));
+    release([]);
     await waitFor(() => expect(result.current.mayHaveRequests).toBe(false));
   });
 });

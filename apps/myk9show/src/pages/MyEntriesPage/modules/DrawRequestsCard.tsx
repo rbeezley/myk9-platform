@@ -10,11 +10,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
 import { drawRequestsKey, lineCopy } from './drawRequestsRead';
-import { useDrawRequests } from './useDrawRequests';
+import type { DrawRequestsState } from './useDrawRequests';
 
-export function DrawRequestsCard() {
+/** The state comes from the page, which also needs it, so the draw read runs once. */
+export function DrawRequestsCard({ draw }: { draw: DrawRequestsState }) {
   const queryClient = useQueryClient();
-  const { exhibitorId, lines, unavailable, retry } = useDrawRequests();
+  const { exhibitorId, lines, unavailable, retry } = draw;
 
   const withdraw = useMutation({
     mutationFn: async (requestId: string) => {

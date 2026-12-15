@@ -18,7 +18,7 @@ import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
-import { useDrawRequests } from './modules/useDrawRequests';
+import { holdsBackUnfilteredEmptyState, useDrawRequests } from './modules/useDrawRequests';
 import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
@@ -349,7 +349,7 @@ const MyEntriesPage: React.FC = () => {
               since HomeRedirect keeps them off Home (where the banner also mounts). */}
             <ShowTodayCard items={todayCardItems} />
             <FinishSetupLine />
-            <DrawRequestsCard />
+            <DrawRequestsCard draw={drawRequests} />
 
             {/* First-run zero-state: a brand-new exhibitor with no entries would
               otherwise see all-zero stat cards, an empty dog-strip gap, and an
@@ -458,7 +458,11 @@ const MyEntriesPage: React.FC = () => {
                       emptyState={
                         filteredEntries.length === 0 &&
                         waitlistSurface.allowEmptyState &&
-                        !drawRequests.mayHaveRequests ? (
+                        !holdsBackUnfilteredEmptyState(
+                          drawRequests,
+                          selectedTab,
+                          selectedStatus
+                        ) ? (
                           <EntriesEmptyState
                             selectedTab={selectedTab}
                             selectedStatus={selectedStatus}

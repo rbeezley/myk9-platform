@@ -190,6 +190,7 @@ TEST_FILES=(
   "$TEST_DIR/submit_entries_day_of_show_flag_test.sql"
   "$TEST_DIR/entry_window_times_test.sql"
   "$TEST_DIR/myk9_3065_day_of_entries_test.sql"
+  "$TEST_DIR/myk9_3098_early_discount_price_test.sql"
   "$TEST_DIR/myk9_2685_one_waitlist_path_test.sql"
   "$TEST_DIR/myk9_3059_waitlist_limit_and_close_test.sql"
   "$TEST_DIR/myk9_3077_manager_waitlist_state_test.sql"

@@ -214,10 +214,12 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           canAssignArmbands,
           canRecordDeskPayment,
           showFeeInfo: {
-            preEntryFee: currentShow.preEntryFee || '0',
+            // Blank stays blank, as the class step and the server read it (MYK9-3098).
+            preEntryFee: currentShow.preEntryFee ?? '',
             dayOfShowFee: currentShow.dayOfShowFee,
             juniorHandlerFee: currentShow.juniorHandlerFee,
             startDate: currentShow.startDate,
+            earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
             entryOpenDate: currentShow.entryOpenDate,
             entryCloseDate: currentShow.entryCloseDate,
             entryOpenTime: currentShow.entryOpenTime,

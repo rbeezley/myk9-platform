@@ -27,6 +27,7 @@ const RULE_A: PricingShow = {
   pre_entry_fee: 25,
   day_of_show_fee: null,
   start_date: '2026-12-12',
+  early_discount_ends_on: null,
   junior_handler_fee: null,
   organization: 'AKC',
   timezone: 'America/Chicago',

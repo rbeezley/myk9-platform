@@ -90,6 +90,8 @@ export interface PaymentStepShowFeeInfo {
   status?: string | undefined;
   entryWindowTimezone?: string | undefined;
   juniorHandlerFee?: string | undefined;
+  /** `shows.early_discount_ends_on` (MYK9-3098): the day-of price starts the day after. */
+  earlyDiscountEndsOn?: string | null | undefined;
 }
 
 export interface SubmitPaymentStepContext {

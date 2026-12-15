@@ -184,6 +184,7 @@ const launchCriticalSqlTests = [
   'submit_entries_day_of_show_flag_test.sql',
   'entry_window_times_test.sql',
   'myk9_3065_day_of_entries_test.sql',
+  'myk9_3098_early_discount_price_test.sql',
   'myk9_2685_one_waitlist_path_test.sql',
   'myk9_3059_waitlist_limit_and_close_test.sql',
   'myk9_3077_manager_waitlist_state_test.sql',

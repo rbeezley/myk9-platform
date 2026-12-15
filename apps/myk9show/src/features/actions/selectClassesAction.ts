@@ -18,7 +18,7 @@ export function buildSelectClassesAction(showId: string, onShowHome = false): Ap
     description: 'Change several classes at once',
     aliases: ['manage classes', 'bulk classes', 'judges'],
     href: onShowHome ? `?select=${SELECT_CLASSES}` : getSelectClassesHref(showId),
-    group: 'show',
+    group: 'tools-setup',
     icon: 'select-classes',
   };
 }

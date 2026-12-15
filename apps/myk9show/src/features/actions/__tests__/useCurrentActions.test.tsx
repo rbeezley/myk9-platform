@@ -38,15 +38,32 @@ vi.mock('@/hooks/useShowManageScope', () => ({
   }),
 }));
 
+// The menu reads the show's own switches (show_visibility_settings) to hide a tool the show does
+// not use; any OTHER read through this client is the publish info the menu must never touch.
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
-    from: vi.fn(() => ({
+    from: vi.fn((table: string) => ({
       select: vi.fn(() => ({
-        eq: vi.fn(() => ({ maybeSingle: publishInfoRead })),
+        eq: vi.fn(() => ({
+          maybeSingle:
+            table === 'show_visibility_settings'
+              ? () => Promise.resolve({ data: null, error: null })
+              : publishInfoRead,
+        })),
       })),
     })),
   },
 }));
+
+const CATALOGUE_HEADINGS = [
+  'Entries and payments',
+  'Show day',
+  'Messages',
+  'Show setup',
+  'Printing and reports',
+  'Logistics',
+  'End of show',
+];
 
 /** The mocked viewer holds every create, so the Create group is on every route; these tests
  * are about the sections above it, which are its own describe's business. */
@@ -121,14 +138,18 @@ describe('useCurrentActions — ownership must be resolved before anything is of
 
   it('offers the show list once the scope resolves (positive control)', () => {
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
-    expect(aboveCreate(result.current.actions).map(action => action.id)).toEqual([
-      'show-settings',
-      'show-add-mail-in-entry',
-      'show-add-new-trial',
-      'show-add-classes',
-      'show-select-classes',
-      'show-close-out',
-    ]);
+    const ids = aboveCreate(result.current.actions).map(action => action.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'show-settings',
+        'show-add-mail-in-entry',
+        'show-add-new-trial',
+        'show-add-classes',
+        'show-select-classes',
+        'show-close-out',
+      ])
+    );
+    expect(ids.length).toBeGreaterThan(20);
   });
 
   it('offers nothing when a resolved scope denies management (faithful negative)', () => {
@@ -203,15 +224,16 @@ describe('useCurrentActions — labelled sections (CRUD standard decision 6)', (
     useShowStore.setState({ shows: [] });
   });
 
-  it('heads the show section with the show name from the replicated store', () => {
+  it('heads the catalogue groups, and names the show from the replicated store', () => {
     useShowStore.setState({
       shows: [{ id: SHOW_ID, name: 'Fall Scent Weekend' }] as never,
     });
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
-    expect(result.current.groups.map(group => [group.id, group.heading])).toEqual([
-      ['show', 'Fall Scent Weekend'],
-      ['create', 'Create new'],
+    expect(result.current.groups.map(group => group.heading)).toEqual([
+      ...CATALOGUE_HEADINGS,
+      'Create new',
     ]);
+    expect(result.current.showName).toBe('Fall Scent Weekend');
   });
 
   it('withholds Close the show once the stored show is completed', () => {
@@ -240,9 +262,10 @@ describe('useCurrentActions — labelled sections (CRUD standard decision 6)', (
     }
   );
 
-  it('falls back to "This show" before the store has the show', () => {
+  it('names no show before the store has it, and the groups keep their headings', () => {
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
-    expect(result.current.groups[0]?.heading).toBe('This show');
+    expect(result.current.showName).toBeUndefined();
+    expect(result.current.groups[0]?.heading).toBe('Entries and payments');
   });
 
   it('heads the page section with the title the page registered', () => {
@@ -260,7 +283,7 @@ describe('useCurrentActions — labelled sections (CRUD standard decision 6)', (
     );
     expect(result.current.groups.map(group => group.heading)).toEqual([
       'Saturday trial 1',
-      'This show',
+      ...CATALOGUE_HEADINGS,
       'Create new',
     ]);
   });

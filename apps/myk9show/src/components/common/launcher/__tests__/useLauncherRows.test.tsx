@@ -71,7 +71,16 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
 
     const rows = result.current.groups.flatMap(group => group.rows);
     expect(labels(rows)).toEqual(expected.map(action => action.label));
-    expect(result.current.groups.map(group => group.id)).toEqual(['show', 'create']);
+    expect(result.current.groups.map(group => group.id)).toEqual([
+      'tools-entries',
+      'tools-show-day',
+      'tools-messages',
+      'tools-setup',
+      'tools-reports',
+      'tools-logistics',
+      'tools-close',
+      'create',
+    ]);
     expect(result.current.groups.at(-1)?.heading).toBe('Create new');
     // There is no premium publish row anywhere: the details-panel card is the one verb.
     expect(rows.some(row => /publish premium/i.test(row.label))).toBe(false);
@@ -87,7 +96,7 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
       );
 
       const rows = result.current.rows.results.flatMap(group => group.rows);
-      const post = rows.find(row => row.id === 'show-post-results');
+      const post = rows.find(row => row.id === 'show-tool-post-results');
       expect(post?.label).toBe('Post results');
       act(() => post?.select?.());
       expect(result.current.location.pathname).toBe('/shows/show-1');
@@ -95,20 +104,22 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     }
   );
 
-  it('offers Post results only to someone who can operate the show, and only on a show', () => {
+  it('greys Post results for someone who cannot operate the show, and omits it off a show', () => {
     viewer.canOperate = false;
     const denied = renderHook(() => useLauncherRows('release', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
     });
-    expect(denied.result.current.results.flatMap(g => g.rows).map(r => r.id)).not.toContain(
-      'show-post-results'
-    );
+    const post = denied.result.current.results
+      .flatMap(g => g.rows)
+      .find(r => r.id === 'show-tool-post-results');
+    expect(post?.disabledReason).toBe('Trial secretary access only');
+    expect(post?.select).toBeUndefined();
     viewer.canOperate = true;
     const off = renderHook(() => useLauncherRows('release', vi.fn()), {
       wrapper: wrapperAt('/dogs'),
     });
     expect(off.result.current.results.flatMap(g => g.rows).map(r => r.id)).not.toContain(
-      'show-post-results'
+      'show-tool-post-results'
     );
   });
 
@@ -215,17 +226,15 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     const { result } = renderHook(() => useLauncherRows('dog', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
     });
-    expect(
-      result.current.results.map(group => [
-        group.heading,
-        group.rows.map(row => [row.kind, row.label]),
-      ])
-    ).toEqual([
-      // "Dogs" starts with the query (MYK9-2764), so Go to leads.
+    const groups = result.current.results.map(group => [
+      group.heading,
+      group.rows.map(row => [row.kind, row.label]),
+    ]);
+    // "Dogs" starts with the query (MYK9-2764), so Go to leads, then the other label match.
+    // Rows that only hold d-o-g in order across their words (cmdk's matching) rank below.
+    expect(groups.slice(0, 2)).toEqual([
       ['Go to', [['navigation', 'Dogs']]],
       ['Create new', [['action', 'Add dog']]],
-      // cmdk's matching: d-o-g in order across "Edit show" and its keywords; it ranks lower.
-      [expect.any(String), [['action', 'Edit show']]],
     ]);
   });
 });

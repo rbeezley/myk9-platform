@@ -6,7 +6,7 @@
 
 import { defaultFilter } from 'cmdk';
 
-/** The most columns the browse view uses: one per show group (This show, Show day, Show logistics). */
+/** The most columns the browse view uses: one per show group at most. */
 export const MAX_LAUNCHER_COLUMNS = 3;
 
 /** Data rows (dogs, people, shows, clubs) a typed search lists at most. */
@@ -15,11 +15,19 @@ export const MAX_DATA_RESULTS = 5;
 /** The group every page shares, drawn as its own bar under the columns rather than a column. */
 export const CREATE_GROUP_ID = 'create';
 
+/**
+ * The show's Close block (MYK9-3055): drawn apart from the routine groups so closing the show is
+ * never read as one more show-day tool.
+ */
+export const CLOSE_GROUP_ID = 'tools-close';
+
 export interface LauncherLayout<G> {
   /** Browse columns, left to right; each holds one or more whole groups in their order. */
   columns: G[][];
   /** The Create new group, when the viewer has one. */
   create: G | null;
+  /** The Close the show block, when the viewer may close this show. */
+  close: G | null;
 }
 
 /**
@@ -33,9 +41,12 @@ export function launcherLayout<G extends { id: string }>(
   rowCount: (group: G) => number
 ): LauncherLayout<G> {
   const create = groups.find(group => group.id === CREATE_GROUP_ID) ?? null;
-  const content = groups.filter(group => group.id !== CREATE_GROUP_ID);
+  const close = groups.find(group => group.id === CLOSE_GROUP_ID) ?? null;
+  const content = groups.filter(
+    group => group.id !== CREATE_GROUP_ID && group.id !== CLOSE_GROUP_ID
+  );
   if (content.length <= MAX_LAUNCHER_COLUMNS) {
-    return { columns: content.map(group => [group]), create };
+    return { columns: content.map(group => [group]), create, close };
   }
 
   // A heading counts as a row: it takes about the same height.
@@ -58,7 +69,7 @@ export function launcherLayout<G extends { id: string }>(
     rows += size(group);
   });
   columns.push(current);
-  return { columns, create };
+  return { columns, create, close };
 }
 
 export type LauncherRowKind = 'action' | 'navigation' | 'data';

@@ -14,7 +14,11 @@ import {
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import type { CommandAction } from '@/features/command-menu/commandPaletteAdapter';
 
-const state = vi.hoisted(() => ({ actions: [] as unknown[], records: [] as unknown[] }));
+const state = vi.hoisted(() => ({
+  actions: [] as unknown[],
+  records: [] as unknown[],
+  showName: undefined as string | undefined,
+}));
 
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
@@ -30,14 +34,18 @@ vi.mock('@/features/actions/useCurrentActions', () => ({
       actions,
       groups: groupActions(actions, {
         page: 'This page',
-        show: 'Fall Scent Weekend',
-        'entry-lists': 'Entry lists',
-        'show-day': 'Show day',
-        'show-logistics': 'Show logistics',
+        'tools-entries': 'Entries and payments',
+        'tools-show-day': 'Show day',
+        'tools-messages': 'Messages',
+        'tools-setup': 'Show setup',
+        'tools-reports': 'Printing and reports',
+        'tools-logistics': 'Logistics',
+        'tools-close': 'End of show',
         list: 'This list',
         create: 'Create new',
       }),
       showToolsAttention: null,
+      showName: state.showName,
     };
   },
 }));
@@ -103,6 +111,7 @@ function Probe() {
 beforeEach(() => {
   state.actions = [];
   state.records = [];
+  state.showName = undefined;
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -117,28 +126,41 @@ async function focusList() {
 }
 
 describe('the launcher browse view (MYK9-2754)', () => {
-  it("lays a show page's three show groups out as three columns, with Create new below", () => {
+  it("lays a show page's groups out in three columns, with Close the show and Create new apart", () => {
     showPage();
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     const columns = screen.getByTestId('launcher-columns');
     expect(columns).toHaveAttribute('data-columns', '3');
-    const [show, day, logistics] = Array.from(columns.children) as HTMLElement[];
-    expect(within(show!).getByText('Fall Scent Weekend')).toBeInTheDocument();
-    expect(within(day!).getByText('Show day')).toBeInTheDocument();
-    expect(within(logistics!).getByText('Show logistics')).toBeInTheDocument();
-    expect(launcherRowLabels(show!)).toEqual([
-      'Edit show',
-      'Add entry',
-      'Add trial',
-      'Add classes',
-      'Select classes',
-      'Close the show',
+    // Six groups share the three columns whole and in order.
+    const headings = Array.from(columns.querySelectorAll('[cmdk-group-heading]')).map(
+      heading => heading.textContent
+    );
+    expect(headings).toEqual([
+      'Entries and payments',
+      'Show day',
+      'Messages',
+      'Show setup',
+      'Printing and reports',
+      'Logistics',
     ]);
-    // Add entry, Add trial and Add classes stay in the show's own group, not Create new.
+    expect(within(columns).getByText('Edit show')).toBeInTheDocument();
+    // Close the show is its own block under the columns, never a row among the routine tools.
+    const close = screen.getByTestId('header-action-group-tools-close');
+    expect(columns).not.toContainElement(close);
+    expect(launcherRowLabels(close)).toEqual(['Close the show']);
+    // Add entry, Add trial and Add classes stay in the show's own groups, not Create new.
     const create = screen.getByTestId('header-action-group-create');
     expect(columns).not.toContainElement(create);
     expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
+  });
+
+  it('names the show on the sheet, so a secretary with two shows knows which one', () => {
+    showPage();
+    state.showName = 'Fall Scent Weekend';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByTestId('launcher-show-name')).toHaveTextContent('Fall Scent Weekend');
   });
 
   it('gives a page with one short group a single column', () => {
@@ -211,7 +233,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
     await waitFor(() => expect(searchInput()).toHaveFocus());
     expect(screen.getByTestId('launcher-columns')).toBeInTheDocument();
-    expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
+    expect(option('show-add-mail-in-entry')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves across columns with Left and Right, and Enter chooses the selected row', async () => {
@@ -226,17 +248,25 @@ describe('the launcher browse view (MYK9-2754)', () => {
     );
     // From the search field, where the launcher opens: the arrows still move the selection.
     await waitFor(() => expect(searchInput()).toHaveFocus());
-    expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
+    expect(option('show-add-mail-in-entry')).toHaveAttribute('aria-selected', 'true');
+    const columns = Array.from(screen.getByTestId('launcher-columns').children) as HTMLElement[];
+    const rowsOf = (column: HTMLElement) => within(column).getAllByRole('option');
 
-    await user.keyboard('{ArrowDown}{ArrowRight}');
-    expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+    // Down moves within the column; Right keeps the row position, in the next column; Left goes
+    // back to the same position; Up returns to the first row.
+    await user.keyboard('{ArrowDown}');
+    expect(rowsOf(columns[0]!)[1]).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowRight}');
-    expect(option('show-tool-incident-log')).toHaveAttribute('aria-selected', 'true');
-    await user.keyboard('{ArrowLeft}{ArrowUp}');
-    expect(option('show-tool-check-in-desk')).toHaveAttribute('aria-selected', 'true');
+    expect(rowsOf(columns[1]!)[1]).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowLeft}');
+    expect(rowsOf(columns[0]!)[1]).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowUp}');
+    expect(option('show-add-mail-in-entry')).toHaveAttribute('aria-selected', 'true');
 
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('/desk'));
+    await waitFor(() =>
+      expect(screen.getByTestId('probe')).toHaveTextContent('/secretary/register/show-1')
+    );
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -250,7 +280,8 @@ describe('the launcher browse view (MYK9-2754)', () => {
     const input = screen.getByPlaceholderText(/search dogs, people, shows/i);
     expect(input).toHaveValue('vol');
     expect(input).toHaveFocus();
-    expect(launcherRowLabels(screen.getByTestId('launcher-results'))).toEqual(['Volunteers']);
+    // The label match leads; rows that only hold v-o-l in their words follow it.
+    expect(launcherRowLabels(screen.getByTestId('launcher-results'))[0]).toBe('Volunteers');
   });
 });
 
@@ -272,7 +303,7 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
         { initialRoute: '/shows/show-1' }
       );
       await focusList();
-      expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
+      expect(option('show-add-mail-in-entry')).toHaveAttribute('aria-selected', 'true');
 
       screen.getByRole('button', { name: 'Close' }).focus();
       await user.keyboard(key);
@@ -314,12 +345,14 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
     const list = launcherList();
     const scrolled = vi.mocked(Element.prototype.scrollIntoView);
 
-    await user.keyboard('{ArrowDown}{ArrowRight}');
-    const accessCodes = option('show-tool-access-codes');
-    expect(accessCodes).toHaveAttribute('aria-selected', 'true');
-    expect(list).toHaveAttribute('aria-activedescendant', accessCodes.id);
-    expect(searchField()).toHaveAttribute('aria-activedescendant', accessCodes.id);
-    expect(scrolled.mock.contexts.at(-1)).toBe(accessCodes);
+    const second = within(
+      Array.from(screen.getByTestId('launcher-columns').children)[1] as HTMLElement
+    ).getAllByRole('option')[0]!;
+    await user.keyboard('{ArrowRight}');
+    expect(second).toHaveAttribute('aria-selected', 'true');
+    expect(list).toHaveAttribute('aria-activedescendant', second.id);
+    expect(searchField()).toHaveAttribute('aria-activedescendant', second.id);
+    expect(scrolled.mock.contexts.at(-1)).toBe(second);
 
     await user.keyboard('{ArrowLeft}');
     const addEntry = option('show-add-mail-in-entry');
@@ -342,13 +375,15 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
       const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />);
       await focusList();
       await user.keyboard('{ArrowDown}{ArrowRight}');
-      expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+      const selectedRow = () => document.querySelector('[cmdk-item][aria-selected="true"]');
+      const before = selectedRow();
+      expect(before).not.toBeNull();
 
       await user.keyboard(keys);
 
       expect(searchField()).toHaveFocus();
       expect(searchField()).toHaveValue('');
-      expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+      expect(selectedRow()).toBe(before);
     }
   );
 
@@ -407,8 +442,8 @@ describe('the launcher search shortcut follows the platform (MYK9-2754 review)',
   it('leaves Ctrl K, Ctrl N and Ctrl P to the Mac text field (no cmdk vim bindings)', async () => {
     const user = await openBrowse(MAC);
     await user.keyboard('{ArrowDown}{ArrowRight}');
-    const selected = option('show-tool-access-codes');
-    expect(selected).toHaveAttribute('aria-selected', 'true');
+    const selected = document.querySelector('[cmdk-item][aria-selected="true"]') as HTMLElement;
+    expect(selected).not.toBeNull();
     searchField().focus();
 
     for (const key of ['k', 'n', 'p']) {
@@ -450,11 +485,11 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
     // A label that starts with the query ranks first, under its own heading. The rest follow in
     // rank order, actions before records, so the records heading appears again. cmdk's matching
     // also finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks below Add trial.
-    expect(resultGroups()).toEqual([
-      ['Dogs, people, shows and clubs', ['Trial by Fire']],
-      ['Fall Scent Weekend', ['Add trial', 'Add entry']],
-      ['Dogs, people, shows and clubs', ['Spring Trial']],
-    ]);
+    const groups = resultGroups();
+    expect(groups[0]).toEqual(['Dogs, people, shows and clubs', ['Trial by Fire']]);
+    const setup = groups.find(([heading]) => heading === 'Show setup');
+    expect(setup?.[1][0]).toBe('Add trial');
+    expect(groups.at(-1)).toEqual(['Dogs, people, shows and clubs', ['Spring Trial']]);
   });
 
   it('tells a show action from a global one by its heading', () => {
@@ -465,12 +500,12 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
 
     const groups = resultGroups();
     const headingOf = (label: string) => groups.find(([, rows]) => rows.includes(label))?.[0];
-    expect(headingOf('Close the show')).toBe('Fall Scent Weekend');
+    expect(headingOf('Close the show')).toBe('End of show');
     expect(headingOf('Add show')).toBe('Create new');
     expect(headingOf('Shows')).toBe('Go to');
   });
 
-  it('ranks first-word prefix matches first: "s" leads with Select classes, Self check-in, Shows', () => {
+  it('ranks first-word prefix matches first: "s" leads with every label that starts with s, Shows among them', () => {
     showPage({
       showTools: [
         ...TOOLS,
@@ -487,12 +522,12 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
     const firstLoose = drawn.findIndex(label => !/^s/i.test(label));
     expect(firstLoose).toBeGreaterThan(0);
     expect(drawn.slice(firstLoose).some(label => /^s/i.test(label))).toBe(false);
-    expect(drawn.slice(0, 3)).toEqual(['Select classes', 'Self check-in', 'Shows']);
+    expect(drawn.slice(0, firstLoose)).toEqual(
+      expect.arrayContaining(['Select classes', 'Self check-in', 'Shows'])
+    );
     // A show row still sits under the show's heading in the loose band.
     const groups = resultGroups();
-    expect(groups.find(([, rows]) => rows.includes('Close the show'))?.[0]).toBe(
-      'Fall Scent Weekend'
-    );
+    expect(groups.find(([, rows]) => rows.includes('Close the show'))?.[0]).toBe('End of show');
   });
 
   it('keeps a greyed action greyed, with its reason, when it matches', () => {
@@ -506,5 +541,123 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
     const row = option('show-add-mail-in-entry');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).toHaveTextContent('Trial secretary access only');
+  });
+});
+
+describe('the launcher sheet on a phone (MYK9-3055)', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string): MediaQueryList =>
+        ({
+          matches: query.includes('max-width: 639px'),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          onchange: null,
+          dispatchEvent: () => false,
+        }) as MediaQueryList
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+  });
+
+  it('folds the six show groups, opening the first, with Close the show and the show name in reach', async () => {
+    showPage();
+    state.showName = 'Fall Scent Weekend';
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    const headings = [
+      'Entries and payments',
+      'Show day',
+      'Messages',
+      'Show setup',
+      'Printing and reports',
+      'Logistics',
+    ];
+    const buttons = headings.map(name => screen.getByRole('button', { name }));
+    expect(buttons.map(button => button.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    // A folded group renders no rows, so the arrow keys never land on a hidden one.
+    expect(screen.getByTestId('launcher-action-show-add-mail-in-entry')).toBeInTheDocument();
+    expect(screen.queryByTestId('launcher-action-show-tool-access-codes')).toBeNull();
+    // Each heading is a touch target of at least 44px.
+    for (const button of buttons) expect(button).toHaveClass('min-h-11');
+
+    await user.click(screen.getByRole('button', { name: 'Show day' }));
+    expect(screen.getByRole('button', { name: 'Show day' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByTestId('launcher-action-show-tool-access-codes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show day' }));
+    expect(screen.queryByTestId('launcher-action-show-tool-access-codes')).toBeNull();
+
+    // The name and the Close block stay in the scrolling list's reach: both are sticky.
+    expect(screen.getByTestId('launcher-show-name').className).toContain('sticky');
+    const close = screen.getByTestId('header-action-group-tools-close');
+    expect(close.className).toContain('max-sm:sticky');
+    expect(launcherRowLabels(close)).toEqual(['Close the show']);
+  });
+
+  it('folds and opens a group from the keyboard without choosing a row, and names the group', async () => {
+    showPage();
+    const onOpenChange = vi.fn();
+    const { user } = render(<CommandPalette open onOpenChange={onOpenChange} />);
+
+    // The launcher puts the cursor in the search field as it opens: let that settle first, or it
+    // takes the focus back from the button under a slow run.
+    await waitFor(() => expect(searchInput()).toHaveFocus());
+    const button = screen.getByRole('button', { name: 'Show day' });
+    button.focus();
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'true'));
+    await user.keyboard(' ');
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'false'));
+    // Enter and Space belong to the fold button, not to the highlighted row behind it.
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(screen.getByRole('group', { name: 'Show day' })).toBeInTheDocument();
+  });
+
+  it('keeps a group the user chose open when the list updates', async () => {
+    showPage();
+    const { user, rerender } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Show day' }));
+
+    showPage();
+    rerender(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Show day' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('keeps typed search results unfolded', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    typeQuery('access');
+
+    expect(screen.queryByRole('button', { name: 'Show day' })).toBeNull();
+    expect(launcherRowLabels(screen.getByTestId('launcher-results')).includes('Access codes')).toBe(
+      true
+    );
   });
 });

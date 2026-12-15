@@ -1,6 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router-dom';
 import ReportsPage, { resolveInitialReportId, resolveInitialReportScope } from '../index';
 import { printIframe } from '../reportPreviewUtils';
 
@@ -331,6 +332,133 @@ describe('ReportsPage', () => {
   it('renders Print button', () => {
     render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
     expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
+  });
+
+  it('follows ?report= when a launcher row changes it while the page is mounted (MYK9-3055)', async () => {
+    function Jump() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('?report=scoresheet&trialId=trial-1')}>
+          jump
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet' }
+    );
+    const pressed = () =>
+      screen
+        .getAllByTestId('report-card')
+        .filter(card => card.querySelector('[aria-pressed="true"]'))
+        .map(card => card.getAttribute('data-report-id'));
+    expect(pressed()).toEqual(['check-in-sheet']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'jump' }));
+
+    await waitFor(() => expect(pressed()).toEqual(['scoresheet']));
+  });
+
+  it('drops the old report scope when a launcher row switches reports, and sees the same row chosen again', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          {to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="/shows/show-1/reports?report=scoresheet" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const trial = () => screen.getByRole('combobox', { name: 'Trial' });
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
+    await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
+
+    const card = (id: string) =>
+      within(
+        screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!
+      ).getByRole('button', { name: /./, pressed: undefined });
+    await userEvent.click(card('check-in-sheet'));
+    await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId('report-card')
+          .find(c => c.getAttribute('data-report-id') === 'scoresheet')!
+          .querySelector('[aria-pressed="true"]')
+      ).not.toBeNull()
+    );
+  });
+
+  it('keeps the trial when a report card is picked on the page, and clears it for a same-report launcher row (MYK9-3055)', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          go-{to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="/shows/show-1/reports?report=check-in-sheet" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const trial = () => screen.getByRole('combobox', { name: 'Trial' });
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    const card = (id: string) =>
+      screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!;
+    await userEvent.click(within(card('scoresheet')).getAllByRole('button')[0]!);
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    // The launcher's row for the report already showing, without a scope, is still a navigation.
+    await userEvent.click(screen.getByRole('button', { name: /go-/ }));
+    await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
+  });
+
+  it('ignores the Edit show panel opening and closing while a report is on the page (MYK9-3055)', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          open-{to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="?report=check-in-sheet&trialId=trial-1&edit=true&editTab=fees" />
+        <Jump to="?report=check-in-sheet&trialId=trial-1" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const card = (id: string) =>
+      screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!;
+    await userEvent.click(within(card('scoresheet')).getAllByRole('button')[0]!);
+    const pressed = () => card('scoresheet').querySelector('[aria-pressed="true"]');
+    expect(pressed()).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /editTab=fees/ }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^open-\?report=check-in-sheet&trialId=trial-1$/ })
+    );
+
+    expect(pressed()).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Trial' })).not.toHaveTextContent('All Trials');
   });
 
   it('shows existing print actor and timestamp with the shared stale vocabulary', () => {

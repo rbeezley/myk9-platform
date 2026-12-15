@@ -236,20 +236,22 @@ describe('AppHeader Actions button — secretary on a show route', () => {
 
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
     expect(screen.queryByRole('menu')).toBeNull();
-    // Item order (MYK9-928): Edit, Add, then navigation, then status; then Create new, which
-    // is on every page (CRUD standard decision 6).
-    expect(launcherRowLabels(launcher)).toEqual([
-      'Edit show',
-      'Add entry',
-      'Add trial',
-      'Add classes',
-      'Select classes',
+    // The show catalogue in a secretary's order (MYK9-3055): entries and payments first, Close the
+    // show in a block of its own after the columns, then Create new, which is on every page
+    // (CRUD standard decision 6).
+    const labels = launcherRowLabels(launcher);
+    const at = (label: string) => labels.indexOf(label);
+    expect(labels.slice(-5)).toEqual([
       'Close the show',
       'Add show',
       'Add dog',
       'Add person',
       'Add club',
     ]);
+    expect(at('Add entry')).toBeGreaterThanOrEqual(0);
+    expect(at('Add entry')).toBeLessThan(at('Edit show'));
+    expect(at('Edit show')).toBeLessThan(at('Run order (check-in sheet)'));
+    expect(at('Run order (check-in sheet)')).toBeLessThan(at('Volunteers'));
   });
 
   it('heads each group, and gives every row an icon', async () => {
@@ -257,9 +259,11 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const launcher = await openActions(user);
-    const show = within(launcher).getByTestId('header-action-group-show');
+    const entries = within(launcher).getByTestId('header-action-group-tools-entries');
+    const setup = within(launcher).getByTestId('header-action-group-tools-setup');
     const create = within(launcher).getByTestId('header-action-group-create');
-    expect(launcherRowLabels(show)[0]).toBe('Edit show');
+    expect(launcherRowLabels(entries)[0]).toBe('Add entry');
+    expect(launcherRowLabels(setup)[0]).toBe('Edit show');
     expect(within(create).getByText('Create new')).toBeInTheDocument();
     expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
     for (const row of within(launcher).getAllByRole('option')) {
@@ -327,6 +331,7 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
   });
 
   it("opens it from the trigger on the page's actions, with the cursor in the search field", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
@@ -338,9 +343,9 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
     // Typing filters straight away.
     await user.keyboard('close');
-    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))).toEqual([
-      'Close the show',
-    ]);
+    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))[0]).toBe(
+      'Close the show'
+    );
   });
 
   it('hints "Ctrl K" on Windows (MYK9-2755)', () => {
@@ -701,7 +706,7 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it('lists the trial group first, then the show group, as two columns, then Create new', async () => {
+  it('lists the trial group first, then the show catalogue, as three columns, then Create new', async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -716,12 +721,12 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
     expect(launcherRowLabels(launcher).slice(0, 3)).toEqual([
       'Edit trial',
       'Add classes',
-      'Edit show',
+      'Add entry',
     ]);
     expect(
       launcherRowLabels(within(launcher).getByTestId('header-action-group-page'))
     ).toHaveLength(2);
-    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '2');
+    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '3');
   });
 
   it('runs the page Edit when the item is chosen', async () => {

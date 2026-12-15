@@ -84,7 +84,9 @@ SELECT v.id, v.name, 'AKC',
 FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
      (VALUES (pg_temp.id('101'), 'MYK9-3045 E Draw', 'random_draw'),
              (pg_temp.id('102'), 'MYK9-3045 E First', 'first_received'),
-             (pg_temp.id('103'), 'MYK9-3045 E Cart Lock', 'first_received')
+             (pg_temp.id('103'), 'MYK9-3045 E Cart Lock', 'first_received'),
+             (pg_temp.id('104'), 'MYK9-3045 E Fulfilling Only', 'first_received'),
+             (pg_temp.id('105'), 'MYK9-3045 E Empty Draw', 'random_draw')
      ) AS v(id, name, method);
 
 INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
@@ -171,10 +173,10 @@ SELECT pg_temp.expect_eq(public.show_entry_phase(pg_temp.id('101')), 'first_rece
 
 -- E4c: a cart being fulfilled also locks the method
 INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
-VALUES (pg_temp.id('504'), pg_temp.profile(), pg_temp.id('102'), 'fulfilling');
+VALUES (pg_temp.id('504'), pg_temp.profile(), pg_temp.id('104'), 'fulfilling');
 SELECT pg_temp.expect_sqlstate(
-  format('UPDATE public.shows SET entry_method = ''random_draw'' WHERE id = %L', pg_temp.id('102')),
-  '55000', 'E4c a cart being fulfilled locks the method');
+  format('UPDATE public.shows SET entry_method = ''random_draw'' WHERE id = %L', pg_temp.id('104')),
+  '55000', 'E4c a cart being fulfilled is the only thing locking the method');
 
 -- E6: after the draw the show is ordinary.
 INSERT INTO public.entries (dog_id, show_id, class_id, trial_id, entry_status)
@@ -184,5 +186,11 @@ VALUES (pg_temp.id('501'), pg_temp.id('403'), pg_temp.id('301'), 3000);
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entry_cart_items WHERE cart_id = pg_temp.id('501')), '1',
   'E6 after the draw the show takes entries and cart lines');
+
+-- E8: a closed draw show with no requests can still run (and so close) its draw.
+SELECT public.run_entry_draw(pg_temp.id('105'));
+SELECT pg_temp.expect_eq(
+  (SELECT request_count::text FROM public.draw_runs WHERE show_id = pg_temp.id('105')), '0',
+  'E8 an empty draw can be run');
 
 ROLLBACK;

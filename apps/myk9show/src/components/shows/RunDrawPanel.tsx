@@ -71,12 +71,18 @@ export function RunDrawPanel({ showId }: { showId: string }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
 
-  const { data } = useQuery({
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: drawStateKey(showId),
     queryFn: () => readDrawState(showId),
+    // Requests arrive and are withdrawn while this page sits open: never show an old count.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({
+    // An irreversible action must not wait in a queue and fire after the secretary has gone.
+    networkMode: 'always',
     mutationFn: async () => {
       const { error } = await supabase.rpc('run_entry_draw', { p_show_id: showId });
       if (error) throw error;
@@ -84,9 +90,28 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // The waitlist, offers and capacity below were all changed by the draw.
+      void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
     },
   });
 
+  if (isError && !data) {
+    return (
+      <Card data-testid="run-draw-panel">
+        <CardHeader>
+          <CardTitle>Random draw</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-destructive" role="alert">
+            Couldn&rsquo;t load the draw. Check your connection and try again.
+          </p>
+          <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
   if (!data) return null;
   const { run, waitingRequests } = data;
 
@@ -96,8 +121,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         <CardTitle>Random draw</CardTitle>
         <CardDescription>
           {run
-            ? 'The draw has run. Dogs drawn in were sent a payment link; the rest wait below in drawn order.'
-            : 'Run the draw once entries have closed and any mailed entries are keyed. It can only be run once.'}
+            ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order.'
+            : 'Run the draw once entries have closed. It can only be run once. Mailed entries cannot be added to a draw yet, so the owners enter from their own accounts.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -115,16 +140,35 @@ export function RunDrawPanel({ showId }: { showId: string }) {
           <>
             <p className="text-sm">
               {waitingRequests === 0
-                ? 'No draw entries yet.'
+                ? 'No draw entries yet. If none are coming, you can still run the draw to close it.'
                 : `${waitingRequests} ${waitingRequests === 1 ? 'entry is' : 'entries are'} waiting for the draw.`}
             </p>
-            <Button
-              className="min-h-11"
-              disabled={waitingRequests === 0 || runDraw.isPending}
-              onClick={() => setConfirming(true)}
-            >
-              {runDraw.isPending ? 'Running the draw…' : 'Run the draw'}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="min-h-11"
+                disabled={runDraw.isPending || offline}
+                onClick={async () => {
+                  // Count again first, so the dialog names the total the draw will process.
+                  await refetch();
+                  setConfirming(true);
+                }}
+              >
+                {runDraw.isPending ? 'Running the draw…' : 'Run the draw'}
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+              >
+                Refresh count
+              </Button>
+            </div>
+            {offline && (
+              <p className="text-sm text-muted-foreground">
+                You are offline. Reconnect to run the draw.
+              </p>
+            )}
           </>
         )}
         {runDraw.isError && (

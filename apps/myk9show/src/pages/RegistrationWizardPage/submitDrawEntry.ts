@@ -11,10 +11,16 @@ import {
   DRAW_ENTERED_MESSAGE,
   submitEntryDrawRequests,
 } from '@/features/registration/submitEntryDrawRequests';
-import { fetchShowEntryMethod } from '@/features/registration/useShowEntryMethod';
+import {
+  fetchShowEntryMethod,
+  lastKnownShowPhase,
+} from '@/features/registration/useShowEntryMethod';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
+
+const DESK_DRAW_MESSAGE =
+  'This show uses a random draw, so an entry cannot be keyed in directly. The owner enters the draw from their own account.';
 
 export interface DrawSubmitContext {
   showId: string;
@@ -48,6 +54,11 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
+    // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
+    // is recorded that the server would only reject at sync. A show never seen stays open.
+    if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
+      throw new PlainEntryError(DESK_DRAW_MESSAGE);
+    }
     return false;
   }
   if (method !== 'random_draw') {
@@ -61,9 +72,7 @@ export async function submitDrawEntryIfRequired(
     return false;
   }
   if (!exhibitor) {
-    throw new PlainEntryError(
-      'This show uses a random draw, so a mailed entry cannot be keyed in directly. The owner enters the draw from their own account.'
-    );
+    throw new PlainEntryError(DESK_DRAW_MESSAGE);
   }
 
   const filed: HandledDraftClass[] = [];

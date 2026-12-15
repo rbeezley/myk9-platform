@@ -3,8 +3,10 @@ import { submitDrawEntryIfRequired, type DrawSubmitContext } from './submitDrawE
 
 const fetchShowEntryMethod = vi.fn();
 const submitEntryDrawRequests = vi.fn();
+const lastKnownShowPhase = vi.fn();
 vi.mock('@/features/registration/useShowEntryMethod', () => ({
   fetchShowEntryMethod: (...args: unknown[]) => fetchShowEntryMethod(...args),
+  lastKnownShowPhase: (...args: unknown[]) => lastKnownShowPhase(...args),
 }));
 vi.mock('@/features/registration/submitEntryDrawRequests', () => ({
   DISMISS_ACTION: {},
@@ -49,6 +51,22 @@ describe('submitDrawEntryIfRequired', () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
     await expect(submitDrawEntryIfRequired(ctx(), selections as never)).rejects.toThrow(
       /could not check how this show takes entries/
+    );
+  });
+
+  it('refuses the offline desk on a show last seen as a draw show', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    lastKnownShowPhase.mockReturnValue('random_draw');
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
+      /random draw/
+    );
+  });
+
+  it('lets the offline desk carry on for a show never seen as a draw show', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    lastKnownShowPhase.mockReturnValue(null);
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
+      false
     );
   });
 

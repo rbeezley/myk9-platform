@@ -59,11 +59,18 @@ describe('RunDrawPanel', () => {
     );
   });
 
-  it('disables the button when nothing is waiting', async () => {
+  it('still lets an empty draw be run to close it', async () => {
     mockState(0, null);
     render(<RunDrawPanel showId="show-1" />);
-    expect(await screen.findByText('No draw entries yet.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeDisabled();
+    expect(await screen.findByText(/No draw entries yet/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Run the draw' })).toBeEnabled();
+  });
+
+  it('says so and offers a retry when the draw state cannot be read', async () => {
+    fromMock.mockImplementation(() => chain({ count: null, data: null, error: new Error('down') }));
+    render(<RunDrawPanel showId="show-1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('load the draw');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
   it('shows the server refusal when entries are still open', async () => {

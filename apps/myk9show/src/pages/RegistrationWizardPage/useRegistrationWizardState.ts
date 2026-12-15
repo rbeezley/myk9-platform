@@ -443,7 +443,7 @@ export function useRegistrationWizardState() {
   );
   // MYK9-3045: an exhibitor entering a random-draw show asks for places; nothing is paid or
   // waitlisted until the secretary runs the draw.
-  const entryMethod = useShowEntryMethod(showId, currentWorkflowMode === 'exhibitor');
+  const entryMethod = useShowEntryMethod(showId);
   const drawEntry = currentWorkflowMode === 'exhibitor' && entryMethod === 'random_draw';
   const registrationCapacity = useMemo(
     () =>

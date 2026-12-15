@@ -286,7 +286,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
           <MyDayProgress
             summary={daySummary}
             leadDogs={leadDogs}
-            dataCurrent={isOnline && !loadFailed && placesUpdatedAt !== null}
+            dataCurrent={isOnline && !loadFailed}
             ringConflict={conflicts.size > 0}
           />
           {dogs.length >= 2 && (

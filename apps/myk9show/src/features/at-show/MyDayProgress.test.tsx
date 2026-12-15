@@ -98,6 +98,38 @@ describe('summarizeMyDay: who leads, who is outstanding', () => {
   });
 });
 
+describe('summarizeMyDay: review round 1 cases', () => {
+  it('a running class outranks first place in a class that has not started', () => {
+    const places: QueuePlaces = new Map([
+      ['later', { place: 1, claimState: 'live' as const }],
+      ['now', { place: 2, claimState: 'live' as const }],
+    ]);
+    const s = summarizeMyDay(
+      [
+        entry({ entryId: 'later', classStatus: 'upcoming' }),
+        entry({ entryId: 'now', classStatus: 'in_progress' }),
+      ],
+      places
+    );
+    expect(s.next?.entryId).toBe('now');
+  });
+  it('leaves out an entry the lifecycle says will not run', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', notRunning: true })], undefined);
+    expect(s.totalRuns).toBe(0);
+  });
+  it('the server claim beats a cached paper flag', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', scoresOnPaper: true })], live('a', 3));
+    expect(s.next?.paper).toBe(false);
+    expect(s.next?.dogsAhead).toBe(2);
+  });
+  it('keeps the not-checked-in and order-not-posted states', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', checkInStatus: 'no-status' })], undefined);
+    expect(s.next?.needsCheckIn).toBe(true);
+    const t = summarizeMyDay([entry({ entryId: 'b', hasRunOrder: false })], undefined);
+    expect(t.next?.orderPending).toBe(true);
+  });
+});
+
 describe('MyDayProgress', () => {
   const props = { leadDogs: 3, dataCurrent: true, ringConflict: false };
   it('says Waiting, never a count, when places are unknown', () => {

@@ -84,11 +84,15 @@ export function MyDayProgress({
     .join(' · ');
   const how = next.inRing
     ? 'In the ring now'
-    : next.paper
-      ? 'Scored on paper. Listen for your number at the ring.'
-      : next.dogsAhead === null
-        ? 'Waiting'
-        : formatDogsAhead(next.dogsAhead + 1);
+    : next.orderPending
+      ? 'Waiting for the running order'
+      : next.paper
+        ? 'Scored on paper. Listen for your number at the ring.'
+        : next.needsCheckIn
+          ? 'Not checked in yet'
+          : next.dogsAhead === null
+            ? 'Waiting'
+            : formatDogsAhead(next.dogsAhead + 1);
 
   return (
     <div

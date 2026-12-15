@@ -10,7 +10,12 @@
  * @module at-show/myAtShowEntryDetails.helpers
  */
 import type { CheckInStatus } from '@myk9/core';
-import { isAwaitingApproval, isPulledEntry } from '@/features/_shared/entryAccounting';
+import {
+  isAwaitingApproval,
+  isExpectedEntry,
+  isNonRunningEntry,
+  isPulledEntry,
+} from '@/features/_shared/entryAccounting';
 import { isFinishedEntry } from '../../../../../supabase/functions/_shared/runOrder';
 import type { ReplicatedEntry } from '@/services/replication';
 import { UserRole } from '@/types/auth-types';
@@ -142,6 +147,8 @@ export interface AtShowEntryDetail {
    * itself still shows only from the masked own read.
    */
   isSettled?: boolean | undefined;
+  /** MYK9-3068: the entry lifecycle says the dog will not run (moved, rejected, absent, scratched); the one accounting predicate. */
+  notRunning?: boolean | undefined;
   /** Not yet approved (Pending): the dog is outside the line, so no place or waiting line (MYK9-2391). */
   awaitingApproval?: boolean | undefined;
   /** The exhibitor's own masked result (MYK9-1026). Null when withheld or not scored. */
@@ -295,6 +302,7 @@ export function buildMyAtShowEntryDetails(
       // result (a reset reads 'pending') does not take the flag at all.
       ...(!pulled && !entry.isScored && isSettledEntry(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
+      ...(!isExpectedEntry(entry) || isNonRunningEntry(entry) ? { notRunning: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:
         hasVisibleResult && typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0

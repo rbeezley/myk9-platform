@@ -19,6 +19,10 @@ export interface MyNextRun {
   inRing: boolean;
   /** A paper class: no countdown, the ring calls the number (MYK9-1970). */
   paper: boolean;
+  /** Not yet checked in: the card's own action comes first. */
+  needsCheckIn: boolean;
+  /** No running order posted yet, so there is no position to give. */
+  orderPending: boolean;
 }
 
 export interface MyDaySummary {
@@ -32,11 +36,23 @@ export interface MyDaySummary {
   allDone: boolean;
 }
 
+const RUNNING_CLASS_STATUSES: ReadonlySet<string | undefined> = new Set([
+  'in_progress',
+  'briefing',
+  'break',
+  'offline-scoring',
+]);
+
+function isClassRunning(classStatus: string | undefined): boolean {
+  return RUNNING_CLASS_STATUSES.has(classStatus);
+}
+
 function isRun(detail: AtShowEntryDetail): boolean {
   if (detail.isScored) return true;
   if (detail.isSettled === true) return true;
   if (detail.isCancelled === true) return false;
   if (detail.awaitingApproval === true) return false;
+  if (detail.notRunning === true) return false;
   return detail.checkInStatus !== 'pulled';
 }
 
@@ -51,12 +67,14 @@ export function summarizeMyDay(
 ): MyDaySummary {
   const runs = ordered.filter(isRun);
   const doneRuns = runs.filter(isDone).length;
-  // The dog closest to the front leads: in the ring, then the fewest dogs ahead. A dog with no
-  // known place keeps its running-order position after every dog that has one.
+  // The dog closest to the front leads: in the ring first, then dogs in a class that is running
+  // (fewest dogs ahead), then the rest in running-order position. A first place in a class that
+  // has not started never outranks a dog in a class already running.
   const rank = (detail: AtShowEntryDetail): number => {
     if (detail.checkInStatus === 'in-ring') return -1;
     const answer = places?.get(detail.entryId);
-    return answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
+    const ahead = answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
+    return isClassRunning(detail.classStatus) ? ahead : ahead + 1_000_000;
   };
   let upcoming: AtShowEntryDetail | undefined;
   for (const detail of runs) {
@@ -76,7 +94,10 @@ export function summarizeMyDay(
       armband: upcoming.armband,
       dogsAhead: answer?.claimState === 'live' ? answer.place - 1 : null,
       inRing: upcoming.checkInStatus === 'in-ring',
-      paper: upcoming.scoresOnPaper === true || answer?.claimState === 'paper',
+      // The server's claim wins over the cached class flag (as withServerPlace does).
+      paper: answer ? answer.claimState === 'paper' : upcoming.scoresOnPaper === true,
+      needsCheckIn: upcoming.checkInStatus === 'no-status',
+      orderPending: !upcoming.hasRunOrder,
     };
   }
   return {

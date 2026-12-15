@@ -60,6 +60,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
     results,
     entriesStatus,
     showName,
+    showDates,
   } = useLauncherRows(search, onOpenChange, open);
   // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
   const entriesNote =
@@ -250,7 +251,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 Type to search dogs, people, shows and clubs.
               </p>
             ) : (
-              <LauncherBrowse layout={layout} showName={showName} />
+              <LauncherBrowse layout={layout} showName={showName} showDates={showDates} />
             )}
           </Command.List>
 

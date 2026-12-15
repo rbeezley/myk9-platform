@@ -76,8 +76,13 @@ export function getJudgeLimitsHref(showId: string): string {
   return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
 }
 
+/** "1 entry" or "3 entries": the badge says what it counts (MYK9-3056). */
+export function entryCountLabel(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? 'entry' : 'entries'}`;
+}
+
 function countBadge(count: number | undefined): { attentionLabel?: string } {
-  return count !== undefined && count > 0 ? { attentionLabel: count.toLocaleString() } : {};
+  return count !== undefined && count > 0 ? { attentionLabel: entryCountLabel(count) } : {};
 }
 
 /** The "Entry lists" rows of the header Actions menu, each badged when its count is not zero. */

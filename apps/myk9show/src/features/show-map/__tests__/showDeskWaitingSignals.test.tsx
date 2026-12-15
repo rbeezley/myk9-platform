@@ -1,7 +1,10 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
-import { buildEntryListTools } from '@/components/entries/management/entryManagementViews';
+import {
+  buildEntryListTools,
+  entryCountLabel,
+} from '@/components/entries/management/entryManagementViews';
 import { findHeldEntries, findRunOutOffers } from '@/features/waiting-for-you';
 import type { RunOutOfferEntry } from '@/features/waiting-for-you';
 import { summarizeWaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
@@ -146,9 +149,9 @@ describe('Show Desk waiting pills (MYK9-1949)', () => {
       waitlist: waiting.count,
     });
     const label = (id: string) => tools.find(tool => tool.id === id)?.attentionLabel;
-    expect(label('entry-list-pulls')).toBe('4');
-    expect(label('entry-list-registration-needed')).toBe(String(held.count));
-    expect(label('entry-list-waitlist')).toBe(String(waiting.count));
+    expect(label('entry-list-pulls')).toBe('4 entries');
+    expect(label('entry-list-registration-needed')).toBe(entryCountLabel(held.count));
+    expect(label('entry-list-waitlist')).toBe(entryCountLabel(waiting.count));
 
     const empty = buildEntryListTools('show-1', {
       pulls: 0,

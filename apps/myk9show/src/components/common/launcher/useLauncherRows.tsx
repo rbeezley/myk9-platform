@@ -119,6 +119,7 @@ export interface LauncherRows {
   entriesStatus: LauncherEntriesStatus;
   /** The show the page's rows act on, when the viewer manages it. */
   showName: string | undefined;
+  showDates: string | undefined;
 }
 
 /**
@@ -134,7 +135,7 @@ export function useLauncherRows(
 ): LauncherRows {
   const navigate = useNavigate();
   const { userWithRoles, hasPermission } = useAuthContext();
-  const { groups: actionGroups, route, showName } = useCurrentActions();
+  const { groups: actionGroups, route, showName, showDates } = useCurrentActions();
   const postShowId = route?.kind === 'show' ? route.showId : undefined;
   const context = useCommandMenuContext();
 
@@ -299,5 +300,5 @@ export function useLauncherRows(
     ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
   }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
 
-  return { groups, results, entriesStatus, showName };
+  return { groups, results, entriesStatus, showName, showDates };
 }

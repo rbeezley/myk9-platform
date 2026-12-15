@@ -196,7 +196,10 @@ describe('EntryManagementPage registration number needed (MYK9-1162)', () => {
     expect(screen.queryByText('Ok')).toBeNull();
 
     // The count is the badge on the header Actions menu's "Entry lists" row (MYK9-1594).
-    expect(listRow()).toMatchObject({ title: 'Registration number needed', attentionLabel: '2' });
+    expect(listRow()).toMatchObject({
+      title: 'Registration number needed',
+      attentionLabel: '2 entries',
+    });
     expect(screen.getByRole('link', { name: 'Back to entry forms' })).toBeInTheDocument();
   });
 
@@ -221,7 +224,7 @@ describe('EntryManagementPage registration number needed (MYK9-1162)', () => {
 
     await waitFor(() => expect(screen.queryByText('Scout')).toBeNull());
     expect(screen.getByText('Juni')).toBeInTheDocument();
-    await waitFor(() => expect(listRow()?.attentionLabel).toBe('1'));
+    await waitFor(() => expect(listRow()?.attentionLabel).toBe('1 entry'));
   });
 
   it('shows no count, never a fake 0, until the dog roster has loaded', async () => {

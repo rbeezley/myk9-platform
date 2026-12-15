@@ -484,6 +484,37 @@ describe('buildUnifiedSidebarConfig — current show', () => {
     expect(group.items[0].railTitle).toBe('Heartland Spring…');
   });
 
+  it('names the open show beside the pinned one when they differ (MYK9-3056)', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
+      currentShow: nav.currentShow,
+      openedShow: {
+        id: 's2',
+        name: 'Heartland Scent Work',
+        startDate: '2027-05-15',
+        endDate: '2027-05-17',
+      } as never,
+    });
+    const group = config.groups.find(g => g.title === 'Current show');
+
+    expect(group?.items.map(i => i.href)).toEqual(['/shows/s1', '/shows/s2']);
+    expect(group?.items[0].title).toBe('Heartland Spring Nosework Trial');
+    expect(group?.items[1].title).toBe('Open show: Heartland Scent Work');
+    expect(group?.items[1].railTitle).toMatch(/^Open show: /);
+  });
+
+  it('adds no open-show item when the open show is the pinned one, or none is open', () => {
+    const same = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
+      currentShow: nav.currentShow,
+      openedShow: nav.currentShow,
+    });
+    expect(same.groups.find(g => g.title === 'Current show')?.items).toHaveLength(1);
+    const none = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, null, {
+      currentShow: nav.currentShow,
+      openedShow: null,
+    });
+    expect(none.groups.find(g => g.title === 'Current show')?.items).toHaveLength(1);
+  });
+
   it('adds nothing without a current show, or for an exhibitor-only account', () => {
     const none = { currentShow: null };
     expect(

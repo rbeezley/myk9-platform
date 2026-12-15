@@ -27,9 +27,10 @@ const CHIP_CLASS =
  * the problem, and opens the place to fix it. The reason is the pill's title (hover) and its
  * accessible description (touch and screen readers), where a title alone is never read.
  *
- * The heading folds the pills away (MYK9-1727). It starts folded at every width (MYK9-2968) with
- * the count showing, and a folded strip still names every blocker, so what stops the show is never
- * hidden. The secretary's choice lasts the session; a new issue never opens it or moves the page.
+ * The heading folds the pills away (MYK9-1727). It starts open when it holds work other than
+ * blockers (MYK9-3056, which supersedes the folded start of MYK9-2968), and folded with the count
+ * showing when it holds only blockers or nothing. A folded strip still names every blocker, so
+ * what stops the show is never hidden. The secretary's choice lasts the session; a new issue never opens it or moves the page.
  */
 export function CockpitAttentionStrip({
   items,
@@ -67,7 +68,9 @@ export function CockpitAttentionStrip({
     writeAttentionOpenChoice(next);
     (onOpenChoiceChange ?? setLocalChoice)(next);
   };
-  const open = openChoice ?? false;
+  // With no choice yet it starts open when anything besides a blocker is waiting (payments due,
+  // entries to review, MYK9-3056); blockers are named even folded, so an empty strip stays folded.
+  const open = openChoice ?? all.some(item => item.kind !== 'blocker');
   const named = all.filter(namedWhenFolded);
   const blockerCount = named.length;
   const visible = open ? (showAll ? all : items) : named;

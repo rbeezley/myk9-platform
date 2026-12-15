@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { formatShowDateRange } from '@/lib/format/dates';
 import { useLocation } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
@@ -37,6 +38,15 @@ export interface CurrentActions {
   canOperateShow: boolean;
   /** The show on screen, when the viewer manages it and its name is known: the sheet names it. */
   showName: string | undefined;
+  /** The open show's dates ("May 15-17, 2027"), named beside it in the Show tools header. */
+  showDates: string | undefined;
+}
+
+/** "May 15-17, 2027", or undefined when the show has no renderable dates. */
+function showDatesLabel(
+  show: { startDate?: string | null; endDate?: string | null } | undefined
+): string | undefined {
+  return formatShowDateRange(show?.startDate, show?.endDate).trim() || undefined;
 }
 
 /**
@@ -87,6 +97,7 @@ export function useCurrentActions(): CurrentActions {
   const replicaShow = useShowStore(state =>
     showId ? state.shows.find(show => show.id === showId) : undefined
   );
+  const showDates = showDatesLabel(replicaShow ?? queriedShow);
   const showSettings = useShowSettings(canSeeShowSection && showId ? showId : null);
   const selfCheckinEnabled = showSettings.data?.selfCheckinEnabled;
   const usesDeviceScoring = replicaShow?.usesDeviceScoring ?? queriedShow?.usesDeviceScoring;
@@ -238,5 +249,6 @@ export function useCurrentActions(): CurrentActions {
     showToolsAttention,
     canOperateShow,
     showName: canSeeShowSection ? showName?.trim() || undefined : undefined,
+    showDates: canSeeShowSection && showName ? showDates : undefined,
   };
 }

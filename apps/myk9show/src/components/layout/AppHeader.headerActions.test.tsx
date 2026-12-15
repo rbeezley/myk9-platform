@@ -211,7 +211,7 @@ afterEach(() => {
 
 /** Click the header's Actions button and return the launcher it opens. */
 async function openActions(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await user.click(screen.getByRole('button', { name: /^actions and search$/i }));
+  await user.click(screen.getByRole('button', { name: /^(actions|show tools) and search$/i }));
   return screen.findByTestId('launcher');
 }
 
@@ -219,7 +219,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
   it('renders one labelled Actions button immediately left of the notifications bell', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
+    const trigger = screen.getByRole('button', { name: /^show tools and search$/i });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     const bell = screen.getByRole('button', { name: /notifications/i });
@@ -231,7 +231,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
+    const trigger = screen.getByRole('button', { name: /^show tools and search$/i });
     const launcher = await openActions(user);
 
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
@@ -304,11 +304,11 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(screen.queryByText('Search...')).toBeNull();
   });
 
-  it('shows the Actions label, the hint and the magnifier in the one trigger', () => {
+  it('shows the Show tools label, the hint and the magnifier in the one trigger', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
-    expect(within(trigger).getByText('Actions')).toBeInTheDocument();
+    expect(within(trigger).getByText('Show tools')).toBeInTheDocument();
     expect(within(trigger).getByText('search dogs, people, or pick a task')).toBeInTheDocument();
     // The magnifier is the phone form's icon; CSS hides it from md up, where the bar is the cue.
     expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
@@ -586,14 +586,14 @@ describe('AppHeader Actions trigger — the wordmark has to fit beside it', () =
 
   // The trigger no longer branches on a media query (MYK9-1729): one DOM at every width, the
   // compact-versus-wide difference is CSS only and header-wordmark-fits.spec.ts measures it.
-  it('shows the written label "Actions" at every width (MYK9-1729)', () => {
+  it('shows the written label "Show tools" on a show page at every width (MYK9-1729, MYK9-3056)', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
     // The label leads; the hint and key hint after it are CSS-hidden below md (MYK9-2764).
-    expect(visibleText(trigger)).toMatch(/^Actions/);
-    expect(within(trigger).getByText('Actions')).not.toHaveClass('hidden');
-    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBe(trigger);
+    expect(visibleText(trigger)).toMatch(/^Show tools/);
+    expect(within(trigger).getByText('Show tools')).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: /^show tools and search$/i })).toBe(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // The "more" glyph that gave a first-time secretary no clue is gone.
     expect(trigger.querySelector('svg.lucide-ellipsis')).toBeNull();

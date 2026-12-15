@@ -73,18 +73,35 @@ describe('CockpitAttentionStrip', () => {
     );
   });
 
-  it('starts folded at every width, still naming every blocker (MYK9-2968)', () => {
+  it('starts open when it holds work besides blockers (MYK9-3056)', () => {
     sessionStorage.clear();
     renderStrip(vi.fn());
     expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
+  });
+
+  it('starts folded when it holds only blockers, still naming every one', () => {
+    sessionStorage.clear();
+    const blockers = items.filter(item => item.id === 'a');
+    render(
+      <CockpitAttentionStrip
+        items={blockers}
+        all={blockers}
+        overflowCount={0}
+        classNameById={new Map([['class-1', 'Container Novice A']])}
+        onCommand={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: /needs attention · 1/i })).toHaveAttribute(
       'aria-expanded',
       'false'
     );
     expect(
       screen.getByRole('link', { name: 'Container Novice A · Score sheets not printed' })
     ).toBeInTheDocument();
-    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Collect judge's initials" })).toBeNull();
   });
 
   it('remembers the open or closed choice for the session', async () => {
@@ -96,9 +113,9 @@ describe('CockpitAttentionStrip', () => {
     renderStrip();
     expect(screen.getByRole('button', { name: /needs attention · 3/i })).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'false'
     );
-    expect(screen.getByText('Closeout unreadable')).toBeInTheDocument();
+    expect(screen.queryByText('Closeout unreadable')).not.toBeInTheDocument();
   });
 
   it('names the class on its pill and links to where the fix happens', () => {

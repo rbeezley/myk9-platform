@@ -111,7 +111,7 @@ test('records the text the secretary screens render', async ({ page }) => {
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
@@ -237,7 +237,7 @@ test('records the text the club admin screens render', async ({ page }) => {
     await page.getByRole('tablist').first().waitFor();
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
@@ -317,7 +317,7 @@ test('records the text the secretary report, label and show desk screens render'
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();

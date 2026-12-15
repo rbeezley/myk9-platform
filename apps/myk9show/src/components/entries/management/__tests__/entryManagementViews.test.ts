@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildEntryListTools, getEntryListHref, sumEntryListCounts } from '../entryManagementViews';
+import {
+  buildEntryListTools,
+  entryCountLabel,
+  getEntryListHref,
+  sumEntryListCounts,
+} from '../entryManagementViews';
 import { normalizeEntryManagementCockpitParams } from '../entryManagementCockpitParams';
 
 describe('buildEntryListTools', () => {
@@ -18,7 +23,19 @@ describe('buildEntryListTools', () => {
 
   it('badges a list with a non-zero count, Waitlist included', () => {
     const tools = buildEntryListTools('show-1', counts);
-    expect(tools.map(tool => tool.attentionLabel)).toEqual(['4', '5', '2', '3', undefined]);
+    expect(tools.map(tool => tool.attentionLabel)).toEqual([
+      '4 entries',
+      '5 entries',
+      '2 entries',
+      '3 entries',
+      undefined,
+    ]);
+  });
+
+  it('says what it counts, in the singular for one (MYK9-3056)', () => {
+    expect(entryCountLabel(1)).toBe('1 entry');
+    expect(entryCountLabel(3)).toBe('3 entries');
+    expect(entryCountLabel(1200)).toBe('1,200 entries');
   });
 
   it('shows no badge for a zero or an unknown count rather than a confident 0', () => {

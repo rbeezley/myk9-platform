@@ -156,7 +156,7 @@ export async function walkClubShowScreens(
     if (lines.length === 0) missed.push(`club show tab: ${tab} (empty)`);
   }
   await page
-    .getByRole('button', { name: /actions and search/i })
+    .getByRole('button', { name: /(actions|show tools) and search/i })
     .first()
     .click();
   await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();

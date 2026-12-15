@@ -20,10 +20,7 @@ export type ShowRegistrationQueue = (typeof SHOW_REGISTRATION_QUEUES)[number];
 export type ShowRegistrationQueueCounts = Record<ShowRegistrationQueue, number>;
 
 export type ShowRegistrationActionId =
-  | 'resolve-missing-information'
-  | 'review-registration'
-  | 'resolve-payment'
-  | 'view-registration';
+  'resolve-missing-information' | 'review-registration' | 'resolve-payment' | 'view-registration';
 
 export interface ShowRegistrationRecommendedAction {
   id: ShowRegistrationActionId;

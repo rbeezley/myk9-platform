@@ -55,6 +55,11 @@ function classify(detail: AtShowEntryDetail): EntryState {
   return 'run';
 }
 
+/** A run that can still happen: the entries whose class progress the day summary may show. */
+export function isOutstandingRun(detail: AtShowEntryDetail): boolean {
+  return classify(detail) === 'run';
+}
+
 /** `ordered` is the day's list in running order (`orderMyEntriesToday`). */
 export function summarizeMyDay(
   ordered: readonly AtShowEntryDetail[],

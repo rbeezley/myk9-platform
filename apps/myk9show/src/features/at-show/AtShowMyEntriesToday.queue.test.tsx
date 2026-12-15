@@ -10,6 +10,9 @@ const mockPlaces = vi.hoisted(() => ({ current: new Map<string, QueuePlace>() })
 const live = (place: number): QueuePlace => ({ place, claimState: 'live' });
 const mockUpdatedAt = vi.hoisted(() => ({ current: 1_761_325_500_000 as number | null }));
 const mockPlaceRequests = vi.hoisted(() => vi.fn());
+const mockProgress = vi.hoisted(() => ({
+  current: new Map<string, { finished: number; total: number; claimState: 'live' }>(),
+}));
 
 // The ringside menu has its own tests; these render the screen on its own.
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
@@ -17,7 +20,11 @@ vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
 vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({
   useMyEntryQueuePlacesWithFreshness: (ids: readonly string[]) => {
     mockPlaceRequests(ids);
-    return { places: mockPlaces.current, updatedAt: mockUpdatedAt.current };
+    return {
+      places: mockPlaces.current,
+      classProgress: mockProgress.current,
+      updatedAt: mockUpdatedAt.current,
+    };
   },
 }));
 
@@ -73,6 +80,20 @@ function renderRow(detail: AtShowEntryDetail) {
 
 // MYK9-3068: the day summary repeats the next dog's place, so the row's own line is read here.
 const placeLine = () => screen.getByTestId('at-show-my-entry-place');
+
+describe('AtShowMyEntriesToday — class progress request (MYK9-3080)', () => {
+  it('asks for an in-ring dog too, and shows the class line while keeping places to waiting dogs', () => {
+    mockPlaces.current = new Map([['entry-1', live(1)]]);
+    mockProgress.current = new Map([['entry-1', { finished: 11, total: 24, claimState: 'live' }]]);
+    renderRow(entry({ checkInStatus: 'in-ring' }));
+
+    expect(mockPlaceRequests).toHaveBeenLastCalledWith(['entry-1']);
+    expect(screen.getByText('11 of 24 dogs have finished this class')).toBeInTheDocument();
+    // the in-ring dog is not in the waiting queue, so its place is not used for the row
+    expect(screen.queryByText(/dogs? ahead/)).not.toBeInTheDocument();
+    mockProgress.current = new Map();
+  });
+});
 
 describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
   it('explains a checked-in, unscored dog with no posted order, and keeps View class', () => {
@@ -150,17 +171,18 @@ describe('AtShowMyEntriesToday — place in line (MYK9-992)', () => {
   });
 
   it.each([
-    ['scored', { isScored: true, checkInStatus: 'completed' as const }],
-    ['in-ring', { checkInStatus: 'in-ring' as const }],
-    ['pulled', { checkInStatus: 'pulled' as const }],
-  ])('keeps a %s dog state-only, with no place and no pending line', (_label, overrides) => {
+    ['scored', { isScored: true, checkInStatus: 'completed' as const }, []],
+    // an in-ring run is still asked for (class progress, MYK9-3080) but its place is never used
+    ['in-ring', { checkInStatus: 'in-ring' as const }, ['entry-1']],
+    ['pulled', { checkInStatus: 'pulled' as const }, []],
+  ])('keeps a %s dog state-only, with no place and no pending line', (_label, overrides, asked) => {
     mockPlaces.current = new Map([['entry-1', live(2)]]);
     mockPlaceRequests.mockClear();
     renderRow(entry(overrides));
 
     expect(screen.queryByText(/\bup$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/not posted|position pending|^Waiting$/i)).not.toBeInTheDocument();
-    expect(mockPlaceRequests).toHaveBeenLastCalledWith([]);
+    expect(mockPlaceRequests).toHaveBeenLastCalledWith(asked);
   });
 
   it.each([

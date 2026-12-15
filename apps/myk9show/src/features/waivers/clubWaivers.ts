@@ -12,7 +12,7 @@
  */
 import { supabase } from '@/services/database/supabaseClient';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
-import { WAIVER_CHANGED_CODE } from './waiverCodes';
+import { WAIVER_CHANGED_CODE, WAIVER_NOT_REQUIRED_CODE } from './waiverCodes';
 
 export interface ShowWaiver {
   waiverId: string;
@@ -20,6 +20,17 @@ export interface ShowWaiver {
   version: number;
   title: string;
   body: string;
+}
+
+/** The show's list of waivers changed (one added or removed) since the exhibitor read it. */
+export const WAIVER_LIST_CHANGED_MESSAGE =
+  'The club changed the waivers for this show while you were entering. Nothing was entered or charged. Read the waivers shown now and tick each box again.';
+
+/** True when the two lists ask for exactly the same waiver versions. */
+export function sameWaiverVersions(a: readonly ShowWaiver[], b: readonly ShowWaiver[]): boolean {
+  if (a.length !== b.length) return false;
+  const ids = new Set(a.map(waiver => waiver.versionId));
+  return b.every(waiver => ids.has(waiver.versionId));
 }
 
 export const WAIVER_RECORD_FAILED_MESSAGE =
@@ -87,6 +98,10 @@ export async function recordOwnWaiverAcceptances(input: {
   if (error.hint === WAIVER_CHANGED_CODE) {
     input.onChanged?.();
     throw new PlainEntryError(waiverChangedMessage(input.waivers.map(waiver => waiver.title)));
+  }
+  if (error.hint === WAIVER_NOT_REQUIRED_CODE) {
+    input.onChanged?.();
+    throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
   }
   console.error('Recording waiver acceptances failed:', error);
   throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);

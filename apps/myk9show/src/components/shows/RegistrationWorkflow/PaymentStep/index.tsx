@@ -277,7 +277,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
       {clubWaivers && (
         <ClubWaiversSection
           clubWaivers={clubWaivers}
-          dogNames={selectedDogs.flatMap(dogId =>
+          dogNames={clubWaivers.dogIds.flatMap(dogId =>
             dogs.filter(dog => dog.id === dogId).map(dog => dog.callName || dog.name || '')
           )}
           hostingClubName={show?.clubName}

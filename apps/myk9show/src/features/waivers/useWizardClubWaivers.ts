@@ -5,9 +5,13 @@ import {
   allWaiversAccepted,
   fetchShowWaivers,
   recordOwnWaiverAcceptances,
+  sameWaiverVersions,
   waiverAcceptanceKey,
+  WAIVER_LIST_CHANGED_MESSAGE,
+  WAIVER_RECORD_FAILED_MESSAGE,
   type ShowWaiver,
 } from '@/features/waivers/clubWaivers';
+import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 
 export const WAIVERS_LOADING_REASON =
   'Loading the club waivers. They will appear here in a moment.';
@@ -27,8 +31,17 @@ export interface WizardClubWaivers {
   retry: () => void;
   /** Why Next is off because of the waivers, or null. */
   blockedReason: string | null;
-  /** Record the ticks right before filing or paying. Throws a worded `PlainEntryError`. */
+  /**
+   * Record the ticks right before filing or paying. Reads the show's list fresh first: a waiver
+   * the club added or removed since she read the page stops here (ticks cleared, list reloaded).
+   * Throws a worded `PlainEntryError`.
+   */
   record: () => Promise<void>;
+  /**
+   * Reload the list after a refusal. A tick belongs to one version and one set of dogs, so a
+   * changed or added waiver asks for its own tick while ticks for unchanged versions stay.
+   */
+  refresh: () => void;
 }
 
 /**
@@ -91,18 +104,41 @@ export function useWizardClubWaivers({
     blockedReason = WAIVERS_UNACCEPTED_REASON;
   }
 
+  const reload = useCallback(() => {
+    if (showId) void queryClient.invalidateQueries({ queryKey: queryKeys.showWaivers(showId) });
+  }, [showId, queryClient]);
+  const reset = useCallback(() => {
+    setAcceptedKeys(new Set());
+    reload();
+  }, [reload]);
+
   const record = useCallback(async () => {
-    if (status !== 'ready' || !showId) return;
+    if (!enabled || !showId) return;
+    // The page may hold an old list (cached, or the club changed it since): read it fresh, and
+    // record nothing unless she was shown exactly what the show requires now (Codex PR 5286).
+    let current: ShowWaiver[];
+    try {
+      current = await queryClient.fetchQuery({
+        queryKey: queryKeys.showWaivers(showId),
+        queryFn: () => fetchShowWaivers(showId),
+        staleTime: 0,
+      });
+    } catch (error) {
+      console.error('Re-reading the club waivers failed:', error);
+      throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
+    }
+    if (!sameWaiverVersions(current, waivers)) {
+      setAcceptedKeys(new Set());
+      throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
+    }
+    if (current.length === 0) return;
     await recordOwnWaiverAcceptances({
       showId,
       dogIds: sortedDogIds,
-      waivers,
-      onChanged: () => {
-        setAcceptedKeys(new Set());
-        void queryClient.invalidateQueries({ queryKey: queryKeys.showWaivers(showId) });
-      },
+      waivers: current,
+      onChanged: reset,
     });
-  }, [status, showId, sortedDogIds, waivers, queryClient]);
+  }, [enabled, showId, sortedDogIds, waivers, queryClient, reset]);
 
   return {
     status,
@@ -113,5 +149,6 @@ export function useWizardClubWaivers({
     retry: () => void query.refetch(),
     blockedReason,
     record,
+    refresh: reload,
   };
 }

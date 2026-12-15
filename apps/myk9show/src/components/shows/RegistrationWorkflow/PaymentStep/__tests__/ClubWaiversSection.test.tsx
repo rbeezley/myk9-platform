@@ -21,6 +21,7 @@ function waivers(overrides: Partial<WizardClubWaivers> = {}): WizardClubWaivers 
     retry: vi.fn(),
     blockedReason: null,
     record: vi.fn(),
+    refresh: vi.fn(),
     ...overrides,
   };
 }

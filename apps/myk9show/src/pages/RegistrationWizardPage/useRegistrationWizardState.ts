@@ -665,10 +665,19 @@ export function useRegistrationWizardState() {
   const allEntryKeys = selectedDogSelections.flatMap(s =>
     s.selectedClasses.map(c => makeHandlerKey(s.dogId, c.classId))
   );
-  // MYK9-3064: club waivers, asked of an exhibitor's own entry only.
+  // MYK9-3064: club waivers, asked of an exhibitor's own entry only, for the dogs that have a
+  // class in it: a ticked dog with no class is not entered, so it accepts nothing (Codex PR 5286).
+  const enteredDogKey = selectedDogSelections
+    .filter(s => s.selectedClasses.length > 0)
+    .map(s => s.dogId)
+    .join(',');
+  const enteredDogIds = useMemo(
+    () => (enteredDogKey ? Array.from(new Set(enteredDogKey.split(','))) : []),
+    [enteredDogKey]
+  );
   const clubWaivers = useWizardClubWaivers({
     showId,
-    dogIds: registrationData.selectedDogs,
+    dogIds: enteredDogIds,
     enabled: currentWorkflowMode === 'exhibitor',
   });
   const proceedBlocked = proceedBlockedReason({

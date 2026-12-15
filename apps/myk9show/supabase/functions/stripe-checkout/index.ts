@@ -41,7 +41,7 @@ import {
   newLineClassIds,
   releasePriorSessionForClassGate,
 } from '../_shared/cartClassGate.ts';
-import { decideCartWaivers } from './waiverGate.ts';
+import { decideCartWaivers, refuseAfterRetiringSession } from './waiverGate.ts';
 import {
   CART_CHANGED_MESSAGE,
   CART_HOLD_UNAVAILABLE_MESSAGE,
@@ -430,8 +430,21 @@ async function checkoutUnderLease(
   const waivers = await decideCartWaivers(() =>
     supabase.rpc('cart_waivers_missing', { p_cart_id: cart_id })
   );
+  if (waivers.kind === 'refuse') {
+    const priorSessionId = cart.stripe_checkout_session_id ?? null;
+    const out = await refuseAfterRetiringSession(waivers, priorSessionId, {
+      release: () => releasePriorSessionForClassGate(priorSessionId, stripe.checkout.sessions),
+      unlink: () =>
+        supabase
+          .from('entry_carts')
+          .update({ stripe_checkout_session_id: null })
+          .eq('id', cart_id)
+          .eq('stripe_checkout_session_id', priorSessionId),
+    });
+    if (out.diagnostic) console.error(`Waiver check for cart ${cart_id}: ${out.diagnostic}`);
+    return corsResponse(corsHeaders, out.body, out.status);
+  }
   if (waivers.diagnostic) console.error(`Waiver check for cart ${cart_id}: ${waivers.diagnostic}`);
-  if (waivers.kind === 'refuse') return corsResponse(corsHeaders, waivers.body, waivers.status);
 
   // Authoritative platform fee: the platform_settings singleton, which a site
   // admin can change with no deploy. Each column falls back to its env var (then

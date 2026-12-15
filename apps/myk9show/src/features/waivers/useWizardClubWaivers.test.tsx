@@ -96,4 +96,70 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     });
     expect(result.current.isAccepted('v-3')).toBe(false);
   });
+
+  // Codex PR 5286: the page may show an old list. Submit reads it fresh and records nothing
+  // unless she saw exactly what the show requires now.
+  it('a waiver the club added since the page loaded stops the record and asks again', async () => {
+    const added = { ...row, waiver_id: 'w-2', version_id: 'v-9', version: 1, title: 'Rules 2' };
+    let reads = 0;
+    mockRpc.mockImplementation(async (fn: string) => {
+      if (fn === 'get_show_waivers') {
+        reads += 1;
+        return { data: reads === 1 ? [row] : [row, added], error: null };
+      }
+      return { data: [], error: null };
+    });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.setAccepted('v-3', true));
+
+    await act(async () => {
+      await expect(result.current.record()).rejects.toThrow(/changed the waivers for this show/);
+    });
+    expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+    await waitFor(() => expect(result.current.waivers).toHaveLength(2));
+    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+  });
+
+  it('a show that gained a waiver after a no-waiver load stops the record', async () => {
+    let reads = 0;
+    mockRpc.mockImplementation(async () => {
+      reads += 1;
+      return { data: reads === 1 ? [] : [row], error: null };
+    });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('none'));
+
+    await act(async () => {
+      await expect(result.current.record()).rejects.toThrow(/changed the waivers for this show/);
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+
+  it('a removed waiver (waiver_not_required) clears the ticks and asks again', async () => {
+    mockRpc.mockImplementation(async (fn: string) =>
+      fn === 'get_show_waivers'
+        ? { data: [row], error: null }
+        : { data: null, error: { code: '22023', hint: 'waiver_not_required', message: 'gone' } }
+    );
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.setAccepted('v-3', true));
+
+    await act(async () => {
+      await expect(result.current.record()).rejects.toThrow(/changed the waivers for this show/);
+    });
+    expect(result.current.isAccepted('v-3')).toBe(false);
+  });
+
+  it('a show with no waivers, still none at submit, records nothing', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('none'));
+    await act(async () => {
+      await result.current.record();
+    });
+    expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+  });
 });

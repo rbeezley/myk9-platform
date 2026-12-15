@@ -77,3 +77,50 @@ export async function decideCartWaivers(read: CartWaiversRead): Promise<CartWaiv
     body: { error: describeMissingWaivers(rows), code: WAIVER_REQUIRED_CODE },
   };
 }
+
+export type WaiverRefusal = Extract<CartWaiverDecision, { kind: 'refuse' }>;
+
+export interface RetireSessionDeps {
+  /** releasePriorSessionForClassGate: expire an open session; refuse when one is paid or Stripe fails. */
+  release: () => Promise<
+    { kind: 'released' } | { kind: 'blocked'; status: number; error: string; diagnostic: string }
+  >;
+  /** Clear the cart's session link, only while it still names the retired session. */
+  unlink: () => PromiseLike<{ error: unknown }>;
+}
+
+const UNSAFE_UPDATE_MESSAGE =
+  'We could not safely update your entry. Please try again in a moment.';
+
+/**
+ * Before refusing, retire a Stripe page an earlier Pay opened for this cart: otherwise the
+ * exhibitor could still pay on it for a dog the refusal names (Codex PR 5286). Same order as the
+ * class gate: expire the session, then clear the link. A paid (processing) session, Stripe being
+ * unreachable, or an unlink that fails answers with that refusal instead, so the link is kept and
+ * nothing can pay twice.
+ */
+export async function refuseAfterRetiringSession(
+  refusal: WaiverRefusal,
+  priorSessionId: string | null,
+  deps: RetireSessionDeps
+): Promise<{ status: number; body: { error: string; code?: string }; diagnostic?: string }> {
+  if (priorSessionId) {
+    const release = await deps.release();
+    if (release.kind === 'blocked') {
+      return {
+        status: release.status,
+        body: { error: release.error },
+        diagnostic: release.diagnostic,
+      };
+    }
+    const { error } = await deps.unlink();
+    if (error) {
+      return {
+        status: 503,
+        body: { error: UNSAFE_UPDATE_MESSAGE },
+        diagnostic: `Could not unlink session ${priorSessionId}: ${JSON.stringify(error)}`,
+      };
+    }
+  }
+  return { status: refusal.status, body: refusal.body, diagnostic: refusal.diagnostic };
+}

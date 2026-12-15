@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   decideCartWaivers,
   describeMissingWaivers,
+  refuseAfterRetiringSession,
+  type WaiverRefusal,
   WAIVER_CHECK_FAILED_MESSAGE,
   WAIVER_REQUIRED_CODE,
   type CartWaiversRead,
@@ -64,5 +66,67 @@ describe('describeMissingWaivers', () => {
     expect(describeMissingWaivers([{ dog_id: 'd', call_name: ' ', waiver_titles: null }])).toBe(
       'Accept the club waiver for your dog before paying. Go back to your entry, read the waiver and tick the box. Nobody has been charged.'
     );
+  });
+});
+
+describe('refuseAfterRetiringSession (Codex PR 5286)', () => {
+  const refusal: WaiverRefusal = {
+    kind: 'refuse',
+    status: 409,
+    body: { error: 'Accept Grounds rules for Biscuit before paying.', code: WAIVER_REQUIRED_CODE },
+  };
+
+  it('with no earlier Stripe page, refuses without touching Stripe', async () => {
+    const release = vi.fn();
+    const unlink = vi.fn();
+    const out = await refuseAfterRetiringSession(refusal, null, { release, unlink });
+    expect(out).toEqual({ status: 409, body: refusal.body, diagnostic: undefined });
+    expect(release).not.toHaveBeenCalled();
+    expect(unlink).not.toHaveBeenCalled();
+  });
+
+  it('expires the earlier page and clears the link before refusing', async () => {
+    const calls: string[] = [];
+    const out = await refuseAfterRetiringSession(refusal, 'cs_1', {
+      release: async () => {
+        calls.push('release');
+        return { kind: 'released' };
+      },
+      unlink: async () => {
+        calls.push('unlink');
+        return { error: null };
+      },
+    });
+    expect(calls).toEqual(['release', 'unlink']);
+    expect(out.status).toBe(409);
+    expect(out.body).toEqual(refusal.body);
+  });
+
+  it('a paid earlier page answers with its own refusal and keeps the link', async () => {
+    const unlink = vi.fn();
+    const out = await refuseAfterRetiringSession(refusal, 'cs_1', {
+      release: async () => ({
+        kind: 'blocked',
+        status: 409,
+        error: 'Your payment for this entry is already processing.',
+        diagnostic: 'Checkout Session cs_1 is complete',
+      }),
+      unlink,
+    });
+    expect(out).toEqual({
+      status: 409,
+      body: { error: 'Your payment for this entry is already processing.' },
+      diagnostic: 'Checkout Session cs_1 is complete',
+    });
+    expect(unlink).not.toHaveBeenCalled();
+  });
+
+  it('a failed unlink answers 503', async () => {
+    const out = await refuseAfterRetiringSession(refusal, 'cs_1', {
+      release: async () => ({ kind: 'released' }),
+      unlink: async () => ({ error: { message: 'down' } }),
+    });
+    expect(out.status).toBe(503);
+    expect(out.diagnostic).toContain('cs_1');
   });
 });

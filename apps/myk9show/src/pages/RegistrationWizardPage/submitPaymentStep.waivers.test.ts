@@ -76,11 +76,13 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
 
   it('a refused acceptance stops the entry and says why', async () => {
     const message = 'The club changed Grounds rules while you were entering.';
+    const refreshWaivers = vi.fn();
     const { ctx } = makeContextAndOrder({
       paymentMethod: 'credit_card',
       recordWaiverAcceptances: vi.fn(async () => {
         throw new PlainEntryError(message);
       }),
+      refreshWaivers,
     });
 
     await submitPaymentStep(ctx);
@@ -88,6 +90,8 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
     expect(submitShowRegistrationMock).not.toHaveBeenCalled();
     expect(notificationErrorMock).toHaveBeenCalledWith(message);
+    // Codex PR 5286: any refusal reloads the list, so a new waiver asks for its tick here.
+    expect(refreshWaivers).toHaveBeenCalledTimes(1);
   });
 
   it('a staff entry never records an online acceptance', async () => {

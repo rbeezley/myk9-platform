@@ -27,6 +27,7 @@
 --     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none, even after the
 --     dog's owner changed between an offline paper copy and its replay, or the signer was merged into another person)
 -- W13 card checkout: cart_waivers_missing names only new lines' uncovered dogs, service role only
+-- W14 wait list: a request needs the dog's acceptances, like an entry (owner, co-owner and managers checked)
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -591,5 +592,44 @@ SELECT pg_temp.expect_eq(
    FROM public.cart_waivers_missing(pg_temp.id('811'))),
   pg_temp.id('404')::text || '/true', 'W13c a new line for a dog with no acceptance is named, once');
 RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- W14 wait list (Codex PR 5286, P1): a wait-list request is held to the entry rule, because checkout files it
+-- before (or instead of) any Stripe session. Inserted directly as the signed-in caller to reach the trigger
+-- (add_to_waitlist refuses a class that still has room).
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.as_user('018');
+SELECT pg_temp.expect_sqlstate(
+  format($q$INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position)
+            SELECT %L, ep.id, %L, 1 FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = %L$q$,
+         pg_temp.id('301'), pg_temp.id('404'), pg_temp.id('012')),
+  '23514', 'W14a the owner cannot wait-list a dog with no acceptance', 'waiver_required');
+INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
+SELECT pg_temp.id('901'), pg_temp.id('301'), ep.id, pg_temp.id('402'), 1
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waitlist_entries WHERE id = pg_temp.id('901'))::text,
+  '1', 'W14b a covered dog joins the wait list');
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.waitlist_entries SET dog_id = %L WHERE id = %L$q$, pg_temp.id('404'), pg_temp.id('901')),
+  '23514', 'W14c swapping in an uncovered dog is refused', 'waiver_required');
+UPDATE public.dogs SET co_owner_id = pg_temp.id('011') WHERE id = pg_temp.id('404');
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format($q$INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position)
+            SELECT %L, ep.id, %L, 2 FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = %L$q$,
+         pg_temp.id('301'), pg_temp.id('404'), pg_temp.id('012')),
+  '23514', 'W14d a co-owner cannot wait-list an uncovered dog either', 'waiver_required');
+SELECT pg_temp.as_user('018');
+INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
+SELECT pg_temp.id('902'), pg_temp.id('303'), ep.id, pg_temp.id('404'), 1
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+SELECT pg_temp.as_service();
+INSERT INTO public.waitlist_entries (id, class_id, exhibitor_id, dog_id, position)
+SELECT pg_temp.id('903'), pg_temp.id('302'), ep.id, pg_temp.id('404'), 1
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waitlist_entries WHERE id IN (pg_temp.id('902'), pg_temp.id('903')))::text,
+  '2', 'W14e a show with no waivers and the service role are not checked');
 
 ROLLBACK;

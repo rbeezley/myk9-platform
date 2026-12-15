@@ -24,7 +24,7 @@ import type {
   WaitlistEntryResult,
   CheckoutResult,
 } from './cartStore.types';
-import { HANDLER_UNAVAILABLE_HINT } from './cartStore.types';
+import { HANDLER_UNAVAILABLE_HINT, WAIVER_REQUIRED_HINT } from './cartStore.types';
 
 import {
   CART_EXPIRATION_MINUTES,
@@ -896,6 +896,16 @@ export const useCartStore = create<CartState>()(
                     confirmed,
                     waitlisted,
                     handlerUnavailable: { className: item.class?.name ?? null, savedItemIds },
+                  };
+                }
+
+                if (rpcError?.hint === WAIVER_REQUIRED_HINT && rpcError.message) {
+                  // MYK9-3064: the dog has not accepted a waiver the show requires; the server's
+                  // sentence names it. Earlier lines stay saved.
+                  return {
+                    confirmed,
+                    waitlisted,
+                    waiverRequired: { message: rpcError.message, savedItemIds },
                   };
                 }
 

@@ -10,6 +10,7 @@ import { PaymentMethodSelector } from './PaymentMethodSelector';
 import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
+import { ClubWaiversSection } from './ClubWaiversSection';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
 
@@ -26,6 +27,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   getPaymentDetails,
   onAgreementChange,
   agreedToEntryAgreement = false,
+  clubWaivers,
   preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
@@ -272,6 +274,16 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           onAgree={handleAgree}
           isOnBehalf={isOnBehalf}
           preTick={preTickAgreement}
+        />
+      )}
+
+      {clubWaivers && (
+        <ClubWaiversSection
+          clubWaivers={clubWaivers}
+          dogNames={clubWaivers.dogIds.flatMap(dogId =>
+            dogs.filter(dog => dog.id === dogId).map(dog => dog.callName || dog.name || '')
+          )}
+          hostingClubName={show?.clubName}
         />
       )}
     </div>

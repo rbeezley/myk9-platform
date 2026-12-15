@@ -283,3 +283,33 @@ describe('proceedBlockedReason', () => {
     expect(proceedBlockedReason(ctx({ stepId: 'mystery-step' }))).not.toBeNull();
   });
 });
+
+describe('club waivers on Payment (MYK9-3064)', () => {
+  it('blocks with the waiver reason once everything else is answered', () => {
+    expect(
+      proceedBlockedReason(
+        ctx({
+          stepId: 'payment',
+          waiversBlockedReason: 'Read and accept each club waiver to continue.',
+        })
+      )
+    ).toBe('Read and accept each club waiver to continue.');
+  });
+
+  it('the entry agreement is asked first', () => {
+    expect(
+      proceedBlockedReason(
+        ctx({
+          stepId: 'payment',
+          needsAgreement: true,
+          agreedToEntryAgreement: false,
+          waiversBlockedReason: 'Read and accept each club waiver to continue.',
+        })
+      )
+    ).toBe('Please review and agree to the entry agreement to continue.');
+  });
+
+  it('no waiver reason, no block', () => {
+    expect(proceedBlockedReason(ctx({ stepId: 'payment', waiversBlockedReason: null }))).toBeNull();
+  });
+});

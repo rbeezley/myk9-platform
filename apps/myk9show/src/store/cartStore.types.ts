@@ -145,6 +145,7 @@ export interface WaitlistEntryResult {
 
 /** MYK9-2903: add_to_waitlist's HINT when a line's handler record was merged out of sight. */
 export const HANDLER_UNAVAILABLE_HINT = 'handler_unavailable';
+export const WAIVER_REQUIRED_HINT = 'waiver_required';
 
 // Result of a checkout that may include waitlisted entries
 export interface CheckoutResult {
@@ -159,6 +160,12 @@ export interface CheckoutResult {
    * `className` names the refused line's class.
    */
   handlerUnavailable?: { className: string | null; savedItemIds: string[] };
+  /**
+   * MYK9-3064: `add_to_waitlist` refused a line because the dog has not accepted a waiver the show
+   * requires (HINT `waiver_required`). Stops like `handlerUnavailable`; `message` is the server's
+   * worded refusal, which names the waivers.
+   */
+  waiverRequired?: { message: string; savedItemIds: string[] };
   /**
    * MYK9-3059: `add_to_waitlist` refused a line because the show's waitlist filled up or closed
    * (an earlier line of this same checkout can take the last place). `message` is the server's

@@ -170,6 +170,31 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
     expect(mockRpc).toHaveBeenCalledTimes(2);
   });
 
+  it('stops at a waiver_required line with the server sentence (MYK9-3064)', async () => {
+    const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
+    const sentence =
+      "Accept the club's waivers for this show before joining the wait list: Liability Release";
+    mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({
+      data: null,
+      error: { code: '23514', message: sentence, hint: 'waiver_required', details: null },
+    });
+    const items = [
+      { ...line('item-a', 'class-1', 'person-owner', null), class: { name: 'Novice A' } },
+      { ...line('item-b', 'class-2', 'person-owner', null), class: { name: 'Novice Container' } },
+    ];
+    seedCart(items as unknown as ReturnType<typeof line>[]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a', 'item-b']));
+
+    expect(result).toEqual({
+      confirmed: [],
+      waitlisted: [{ ...saved, className: 'Novice A' }],
+      waiverRequired: { message: sentence, savedItemIds: ['item-a'] },
+    });
+  });
+
   it('returns the server sentence when the show waitlist fills part-way (MYK9-3059)', async () => {
     const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
     mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({

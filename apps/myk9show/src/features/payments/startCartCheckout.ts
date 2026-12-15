@@ -25,6 +25,7 @@ import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
 import {
   CART_ERROR,
   handlerUnavailableMessage,
+  waiverRequiredMessage,
   waitlistRefusedMessage,
   reportCheckoutFailure,
 } from '@/pages/cartErrorCopy';
@@ -187,6 +188,19 @@ export async function startCartCheckout({
       return failed(
         handlerUnavailableMessage(
           className,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
+    }
+
+    // MYK9-3064: a dog still needs a club waiver. Same stop as above, in the server's words.
+    if (splitResult.waiverRequired) {
+      for (const itemId of splitResult.waiverRequired.savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(
+        waiverRequiredMessage(
+          splitResult.waiverRequired.message,
           splitResult.waitlisted.map(entry => entry.className)
         )
       );

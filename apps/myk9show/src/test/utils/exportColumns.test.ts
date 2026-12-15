@@ -31,7 +31,9 @@ describe('resolveSavedColumns', () => {
 });
 
 describe('saved choice', () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it('round-trips per export', () => {
     saveExportColumns('entries', ['A']);
     expect(loadExportColumns('entries')).toEqual(['A']);

@@ -21,7 +21,9 @@ function setup(onConfirm = vi.fn()) {
 }
 
 describe('ExportColumnsDialog', () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
 
   it('downloads every column by default', async () => {
     const onConfirm = setup();

@@ -755,6 +755,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           classSelections={classSelections}
           handlerAssignments={handlerAssignments}
           onHandlerAssignmentChange={onHandlerAssignmentChange}
+          deferredPairKeys={handlerClash.deferredPairKeys}
+          onDeferredChange={handlerClash.onDeferredChange}
         />
       )}
 

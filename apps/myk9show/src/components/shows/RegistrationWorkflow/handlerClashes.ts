@@ -17,6 +17,8 @@ export interface ClashClassInfo {
   element?: string | null | undefined;
   level?: string | null | undefined;
   section?: string | null | undefined;
+  /** The class's stored name, used only to tell two same-looking classes apart. */
+  name?: string | null | undefined;
 }
 
 export interface ClashDog {
@@ -42,6 +44,11 @@ export interface HandlerClash {
   classLabels: string[];
   /** The subject's classes in THIS entry that clash. The handler is written to each. */
   subjectClassIds: string[];
+  /**
+   * Every (subject class, other dog class) pair that shares a hide. The clash is
+   * resolved only when the two dogs' handlers differ in each of them (MYK9-3094).
+   */
+  conflicts: { subjectClassId: string; otherClassId: string }[];
 }
 
 interface Item {
@@ -134,6 +141,10 @@ export function findHandlerClashes(input: {
         const subject = subjectIsA ? a : b;
         const other = subjectIsA ? b : a;
         const subjectNew = subjectIsA ? newA : newB;
+        const otherItems = keyed.filter(item => item.dogId === other.id);
+        const conflicts = subjectNew.flatMap(s =>
+          otherItems.map(o => ({ subjectClassId: s.classId, otherClassId: o.classId }))
+        );
         const label = labelFor(keyed.filter(item => item.dogId === a.id || item.dogId === b.id));
         // Keyed on the pair AND the dog asked about: when each dog is the newly
         // entered one in a different class, both need asking (Codex, #3949).
@@ -148,10 +159,12 @@ export function findHandlerClashes(input: {
             otherName: other.name,
             classLabels: [label],
             subjectClassIds: subjectNew.map(item => item.classId),
+            conflicts,
           });
         } else {
           existing.classLabels.push(label);
           existing.subjectClassIds.push(...subjectNew.map(item => item.classId));
+          existing.conflicts.push(...conflicts);
         }
       }
     }
@@ -184,12 +197,36 @@ export function clashHandlerName(
     : '';
 }
 
+/** Who actually handles an entry: a typed name, or the owner. */
+function effectiveHandler(
+  handlerAssignments: Readonly<Record<string, HandlerInfo>>,
+  dogId: string,
+  classId: string
+): string {
+  const handler = handlerAssignments[makeHandlerKey(dogId, classId)];
+  if (!handler || handler.isOwner || !handler.handlerName.trim()) return 'owner';
+  return `name:${handler.handlerName.trim().toLowerCase()}`;
+}
+
+/**
+ * Answered when the owner is not asked to run both dogs in any shared hide:
+ * in each pair of classes the two dogs' final handlers differ. An entry the dog
+ * already has is the owner's. "Decide at the show" also answers it.
+ */
 export function isClashAnswered(
   clash: HandlerClash,
   handlerAssignments: Readonly<Record<string, HandlerInfo>>,
   deferredPairKeys: readonly string[]
 ): boolean {
-  return (
-    deferredPairKeys.includes(clash.pairKey) || clashHandlerName(clash, handlerAssignments) !== ''
+  if (deferredPairKeys.includes(clash.pairKey)) return true;
+  return clash.conflicts.every(
+    ({ subjectClassId, otherClassId }) =>
+      effectiveHandler(handlerAssignments, clash.subjectDogId, subjectClassId) !==
+      effectiveHandler(handlerAssignments, clash.otherDogId, otherClassId)
   );
+}
+
+/** Dogs a pair key names (`a+b>subject`). */
+export function pairKeyDogIds(pairKey: string): string[] {
+  return (pairKey.split('>')[0] ?? '').split('+');
 }

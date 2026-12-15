@@ -15,6 +15,7 @@ export function useHandlerClassInfo(): Map<string, ClashClassInfo> {
         element: cls.element,
         level: cls.level,
         section: cls.section,
+        name: cls.className,
       });
     }
     for (const [trialId, list] of Object.entries(trialClasses || {})) {

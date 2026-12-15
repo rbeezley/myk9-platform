@@ -197,6 +197,24 @@ describe('class progress (MYK9-3080)', () => {
   it('carries the class count for a live class', () => {
     expect(summary(progress('live')).next?.classProgress).toEqual({ finished: 11, total: 24 });
   });
+  it('the class claim beats a stale cached paper flag when the dog has no place', () => {
+    // paper -> device: the replica still says paper, the server says live
+    const toDevice = summarizeMyDay(
+      [entry({ entryId: 'a', checkInStatus: 'no-status', scoresOnPaper: true })],
+      undefined,
+      progress('live')
+    );
+    expect(toDevice.next?.paper).toBe(false);
+    expect(toDevice.next?.classProgress).toEqual({ finished: 11, total: 24 });
+    // device -> paper: the replica says device, the server says paper (no count shown)
+    const toPaper = summarizeMyDay(
+      [entry({ entryId: 'a', checkInStatus: 'no-status', scoresOnPaper: false })],
+      undefined,
+      progress('paper')
+    );
+    expect(toPaper.next?.paper).toBe(true);
+    expect(toPaper.next?.classProgress).toBeNull();
+  });
   it('claims no number for a paper or quiet class, or without a server answer', () => {
     expect(summary(progress('paper')).next?.classProgress).toBeNull();
     expect(summary(progress('stale')).next?.classProgress).toBeNull();

@@ -93,7 +93,13 @@ export function summarizeMyDay(
       dogsAhead: answer?.claimState === 'live' ? answer.place - 1 : null,
       inRing: upcoming.checkInStatus === 'in-ring',
       // The server's claim wins over the cached class flag (as withServerPlace does).
-      paper: answer ? answer.claimState === 'paper' : upcoming.scoresOnPaper === true,
+      // The server's claim wins over the cached class flag, from the place when the dog waits,
+      // else from the class's own claim (an in-ring or not-yet-checked-in dog has no place).
+      paper: answer
+        ? answer.claimState === 'paper'
+        : progress
+          ? progress.claimState === 'paper'
+          : upcoming.scoresOnPaper === true,
       needsCheckIn: upcoming.checkInStatus === 'no-status',
       orderPending: !upcoming.hasRunOrder,
       classProgress:

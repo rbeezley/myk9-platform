@@ -77,6 +77,8 @@ const REGRESSION_SPECS = [
   // MYK9-2415: walks the secretary screens and records the text they render; read-only, skips unless isolated.
   '**/guides/renderedTextWalk.spec.ts',
   '**/registration/fullClassCheckoutRefused.spec.ts',
+  // MYK9-3092: "Apply to all trials" on the class step at desktop and phone width, with Undo.
+  '**/registration/copyClassesAcrossTrials.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it
   // is credential-eligible for PR smoke, but it depends on the Heartland seed

@@ -1,0 +1,92 @@
+/**
+ * The chip state for one dog in one trial: selection, entered, closed, full, and the
+ * registration or address blocks. Extracted from ClassSelectionStep so the step's render and
+ * "Apply to all trials" (MYK9-3092) read the same verdicts instead of two copies of them.
+ */
+import type { CartItemWithDetails } from '@/store/cartStore';
+import type { ClassSelectionData } from '@/types/show-registration-types';
+import type { Dog } from '@/types/dog-types';
+import type { ClassAvailability } from '@/hooks/useClassAvailability';
+import { resolveConfiguredRegistryId } from '@/features/registries';
+import type { ElementGroup } from './ClassSelectionStep.types';
+import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
+import { isClassSelected } from './ClassSelectionStep.helpers';
+import { buildFullChipReason } from './ClassSelectionStep.fullReason';
+import { getRegistrationPrerequisite } from './registrationPrerequisite';
+import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
+
+export interface EnrichContext {
+  availabilityMap: ReadonlyMap<string, ClassAvailabilityEntry>;
+  availabilityClasses: readonly ClassAvailability[];
+  availabilityLoading: boolean;
+  cartItems: CartItemWithDetails[];
+  classSelections: ClassSelectionData[];
+  isStaff: boolean;
+  isOwnAddress: boolean;
+  ownerAddressWarnOnly: boolean;
+  secretaryContact: string | null | undefined;
+  getExistingEntry: (dogId: string, classId: string) => unknown;
+  getReEntryBlockReason: (dogId: string, classId: string) => string | null;
+}
+
+interface EnrichTrial {
+  registryId?: string | null | undefined;
+  trialType?: string | undefined;
+}
+
+export function enrichElementGroups(
+  ctx: EnrichContext,
+  dogId: string,
+  dog: Dog | undefined,
+  trial: EnrichTrial,
+  groups: readonly ElementGroup[]
+): ElementGroup[] {
+  // Depends only on the trial, so it is resolved once rather than per level.
+  const trialRegistryId = resolveConfiguredRegistryId(trial.registryId);
+  const addressPrerequisite = getOwnerAddressPrerequisite({
+    owner: dog?.owner,
+    registryId: trial.registryId,
+    isOwnAddress: ctx.isOwnAddress,
+    warnOnly: ctx.ownerAddressWarnOnly,
+  });
+
+  return groups.map(group => ({
+    ...group,
+    levels: group.levels.map(l => {
+      const avail = ctx.availabilityMap.get(l.classId);
+      const prerequisite = getRegistrationPrerequisite({
+        registrations: dog?.registrations,
+        registryId: trialRegistryId,
+        trialType: trial.trialType,
+        className: l.className,
+        element: group.element,
+        level: l.level,
+        managerExemption: ctx.isStaff,
+      });
+      // Anyone but this show's own staff cannot re-enter a class the dog withdrew from
+      // (MYK9-982). `isStaff` is club-scoped, so another club's secretary stays blocked.
+      const reEntryBlock = ctx.isStaff ? null : ctx.getReEntryBlockReason(dogId, l.classId);
+      return {
+        ...l,
+        ...(reEntryBlock !== null && { isClassClosed: true, classClosedReason: reEntryBlock }),
+        isSelected: isClassSelected(dogId, l.classId, ctx.cartItems, ctx.classSelections),
+        isAlreadyEntered: !!ctx.getExistingEntry(dogId, l.classId),
+        ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
+        isAvailabilityUnknown: ctx.availabilityLoading || avail === undefined,
+        ...(avail !== undefined && {
+          isFull: avail.isFull,
+          waitlistCount: avail.waitlistCount,
+          allowsWaitlist: avail.allowsWaitlist,
+          // A "Full" badge with no explanation is a dead end; the sentence comes from the
+          // server's own payload (MYK9-515).
+          fullReason: buildFullChipReason({
+            classId: l.classId,
+            availability: ctx.availabilityClasses,
+            secretaryContact: ctx.secretaryContact,
+            forStaff: !ctx.isOwnAddress,
+          }),
+        }),
+      };
+    }),
+  }));
+}

@@ -1,4 +1,4 @@
--- MYK9-3114 (migration 20261215231700): a secretary may delete a show only while
+-- MYK9-3114 (migration 20261215234100): a secretary may delete a show only while
 -- no money has touched it.
 --
 -- Asserted here:

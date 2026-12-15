@@ -50,7 +50,7 @@ describe('RunDrawPanel', () => {
 
     expect(await screen.findByText('12 entries are waiting for the draw.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Run the draw' }));
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(rpcMock).not.toHaveBeenCalledWith('run_entry_draw', expect.anything());
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent("It can't be run again");
     await user.click(screen.getAllByRole('button', { name: 'Run the draw' }).at(-1)!);
@@ -100,5 +100,19 @@ describe('RunDrawPanel', () => {
       await screen.findByText(/12 requests: 8 drawn in, 3 waiting, 1 not eligible/)
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Run the draw' })).not.toBeInTheDocument();
+  });
+
+  it("drops this device's old confirmation and asks the server again when it loads", async () => {
+    window.localStorage.setItem(
+      'myk9.showEntryPhase.v2.show-1',
+      JSON.stringify({ phase: 'first_received', confirmedAt: '2026-12-15T10:00:00Z' })
+    );
+    rpcMock.mockResolvedValue({ data: null, error: new Error('offline') });
+    mockState(3, null);
+    render(<RunDrawPanel showId="show-1" />);
+    await waitFor(() =>
+      expect(rpcMock).toHaveBeenCalledWith('show_entry_phase', { p_show_id: 'show-1' })
+    );
+    expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
   });
 });

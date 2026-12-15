@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: { rpc: (...args: unknown[]) => rpc(
 import {
   confirmedShowPhase,
   fetchShowEntryMethod,
+  forgetConfirmedShowPhase,
   refreshConfirmedShowPhase,
 } from './useShowEntryMethod';
 
@@ -50,6 +51,15 @@ describe('confirmed show phase', () => {
 
   it('treats corrupt storage as no answer', () => {
     window.localStorage.setItem('myk9.showEntryPhase.v2.s1', '{"phase":"nope"}');
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
+
+  it('leaves the desk closed when the method changed and the refresh fails', async () => {
+    rpc.mockResolvedValueOnce({ data: 'first_received', error: null });
+    await fetchShowEntryMethod('s1');
+    forgetConfirmedShowPhase('s1');
+    rpc.mockResolvedValueOnce({ data: null, error: new Error('offline') });
+    await refreshConfirmedShowPhase('s1');
     expect(confirmedShowPhase('s1')).toBeNull();
   });
 });

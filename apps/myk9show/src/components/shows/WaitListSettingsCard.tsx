@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  forgetConfirmedShowPhase,
   refreshConfirmedShowPhase,
   showEntryMethodKey,
 } from '@/features/registration/useShowEntryMethod';
@@ -144,6 +145,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const entryMethodMutation = useMutation({
     mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
     onSuccess: () => {
+      forgetConfirmedShowPhase(showId);
       void refreshConfirmedShowPhase(showId);
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });

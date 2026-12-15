@@ -61,6 +61,15 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   return phase;
 }
 
+/** The method changed: the old answer is obsolete and must not let the offline desk through while the new one is fetched. */
+export function forgetConfirmedShowPhase(showId: string): void {
+  try {
+    window.localStorage.removeItem(phaseKey(showId));
+  } catch {
+    // Blocked storage holds no record to trust either.
+  }
+}
+
 /** After the method is saved or the draw runs: ask the server again so this device's record catches up. */
 export async function refreshConfirmedShowPhase(showId: string): Promise<void> {
   try {

@@ -7,14 +7,17 @@
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import { refreshConfirmedShowPhase } from '@/features/registration/useShowEntryMethod';
+import {
+  forgetConfirmedShowPhase,
+  refreshConfirmedShowPhase,
+} from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
 
 interface DrawState {
@@ -80,6 +83,12 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  // Another device may have changed the method: this device's old answer is not trusted until the
+  // server confirms again (a failed refresh leaves the desk closed offline).
+  useEffect(() => {
+    forgetConfirmedShowPhase(showId);
+    void refreshConfirmedShowPhase(showId);
+  }, [showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({

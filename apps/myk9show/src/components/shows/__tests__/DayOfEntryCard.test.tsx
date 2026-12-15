@@ -158,6 +158,25 @@ describe('DayOfEntryCard', () => {
     );
   });
 
+  it('refuses a date after the first trial and says so, without saving (MYK9-3085)', async () => {
+    mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
+    render(<DayOfEntryCard showId="show-1" />);
+    const field = await screen.findByLabelText('Early-entry discount ends (optional)');
+    await userEvent.type(field, '2027-03-09');
+    await userEvent.tab();
+    expect(await screen.findByText(/on or before the first trial day/)).toBeInTheDocument();
+    expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-09' });
+  });
+
+  it('flags a stored date that is now after the first trial (MYK9-3085)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-04-01' }),
+      error: null,
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    expect(await screen.findByText(/premium leaves it out/)).toBeInTheDocument();
+  });
+
   it('shows no discount field while day-of entries are off (MYK9-3085)', async () => {
     render(<DayOfEntryCard showId="show-1" />);
     await screen.findByRole('switch', { name: SWITCH });

@@ -449,7 +449,13 @@ export function buildPremiumFacts(
         : [],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
-    entry: buildEntryWindowFacts(show),
+    entry: buildEntryWindowFacts({
+      ...show,
+      firstTrialDate: (data.trials ?? [])
+        .map(trial => trial.date?.slice(0, 10))
+        .filter((day): day is string => !!day)
+        .sort()[0],
+    }),
     secretary: {
       name: secretary.name,
       email: secretary.email,

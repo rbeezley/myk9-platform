@@ -69,6 +69,8 @@ export function buildEntryWindowFacts(show: {
   entryWindowTimeZone?: string | null;
   acceptsDayOfEntries?: boolean | null;
   earlyDiscountEndsOn?: string | null;
+  /** The earliest trial day, `YYYY-MM-DD`; a discount end after it is stale and not printed. */
+  firstTrialDate?: string | null;
 }): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
   const zone = show.entryWindowTimeZone;
   const closes = formatPremiumEntryMoment(show.entryCloseDate, show.entryCloseTime, zone);
@@ -78,7 +80,12 @@ export function buildEntryWindowFacts(show: {
     dayOfEntries: premiumDayOfEntryText(
       show,
       closes,
-      formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
+      // MYK9-3085: a date left behind after the first trial moved earlier would state a discount
+      // that cannot exist, so it prints nothing; the settings card flags it for the secretary.
+      show.earlyDiscountEndsOn &&
+        (!show.firstTrialDate || show.earlyDiscountEndsOn.slice(0, 10) <= show.firstTrialDate)
+        ? formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
+        : null
     ),
   };
 }

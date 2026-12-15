@@ -7,6 +7,7 @@
  * published close like every other online entry. Rendered by the Edit show panel's Venue &
  * policies tab, beside the other entry rules.
  */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -59,9 +60,19 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
   // MYK9-3085: a statement of when an early discount ends, so it cannot run past the trial.
   const lastDay = firstTrialDay(data?.trials);
   const stored = data?.earlyDiscountEndsOn?.slice(0, 10) ?? '';
-  const saveDiscount = (value: string) => {
-    if (value && lastDay && value > lastDay) return;
-    discount.mutate(value || null);
+  const [discountProblem, setDiscountProblem] = useState<string | null>(null);
+  // A date left after the first trial (the trial moved earlier) is not printed; say so here.
+  const staleDiscount = !!stored && !!lastDay && stored > lastDay;
+  const saveDiscount = (input: HTMLInputElement) => {
+    // A half-typed date reads as empty with badInput: that is not a wish to clear it.
+    if (input.validity.badInput) {
+      setDiscountProblem('Enter the whole date, or clear the field.');
+    } else if (input.value && lastDay && input.value > lastDay) {
+      setDiscountProblem('The discount has to end on or before the first trial day.');
+    } else {
+      setDiscountProblem(null);
+      if (input.value !== stored) discount.mutate(input.value || null);
+    }
   };
 
   return (
@@ -121,7 +132,7 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
               max={lastDay ?? undefined}
               disabled={!isOnline || discount.isPending}
               aria-describedby="early-discount-ends-on-help"
-              onBlur={event => saveDiscount(event.target.value)}
+              onBlur={event => saveDiscount(event.target)}
               className="min-h-11 max-w-xs"
             />
             <p className="text-sm text-muted-foreground" id="early-discount-ends-on-help">
@@ -129,6 +140,12 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
               discount. Leave it blank if you do not. myK9 does not apply the discount; you handle
               it yourself.
             </p>
+            {(discountProblem || staleDiscount) && (
+              <p className="text-sm text-destructive" role="alert">
+                {discountProblem ??
+                  'The discount end date is after your first trial, so the premium leaves it out. Change it or clear it.'}
+              </p>
+            )}
             {discount.isError && (
               <p className="text-sm text-destructive" role="alert">
                 Couldn't save that date. Check your connection and try again.

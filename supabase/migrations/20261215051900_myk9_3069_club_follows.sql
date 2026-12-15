@@ -13,7 +13,7 @@
 --   * cron job club-follow-alerts every 10 minutes (only once packet_cron_secret exists in Vault)
 --
 -- Who gets an alert: an account that followed the club BEFORE the entry window opened, whose
--- notification_preferences do not turn email off (no row = on, the column default), for a publicly visible show
+-- notification_preferences do not turn email off (no row = on, the column default), for a published or upcoming show
 -- whose window opened in the last 2 days and has not closed. Followers who joined after it opened can already see
 -- the show open. Moving the dates later never re-sends: the (show, account) row is permanent.
 --
@@ -191,7 +191,9 @@ AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
 BEGIN
-  IF v_uid IS NULL THEN
+  -- A Ringside passcode session is an anonymous Supabase sign-in with its own uid. It has no email, is cleaned up
+  -- later, and (with no foreign key here) would leave a follow behind that nobody can ever be mailed for.
+  IF v_uid IS NULL OR COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) THEN
     RAISE EXCEPTION 'Sign in to follow a club.' USING ERRCODE = '42501';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.club_follow_settings s
@@ -296,7 +298,9 @@ AS $$
         s.id, s.entry_open_date, s.entry_open_time, s.entry_close_date, s.entry_close_time) w
       LEFT JOIN public.notification_preferences np ON np.auth_user_id = f.auth_user_id
      WHERE s.deleted_at IS NULL
-       AND private.show_status_is_public(s.status)
+       -- The same statuses entries are taken in (request_entry_draw, submit): a show that is running or finished is
+       -- not "open for entries" even while its configured window still is.
+       AND s.status IN ('published', 'upcoming')
        AND s.online_entries_enabled IS TRUE
        AND w.opens_at IS NOT NULL
        AND w.opens_at <= now()

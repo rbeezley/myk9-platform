@@ -159,6 +159,14 @@ SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it on');
 RESET ROLE;
 
+-- F2d a Ringside passcode (anonymous) session cannot follow
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  jsonb_build_object('sub', pg_temp.id('012'), 'role', 'authenticated', 'is_anonymous', true)::text, true);
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '42501',
+  'F2d an anonymous session cannot follow');
+RESET ROLE;
+
 -- F3 following
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
@@ -229,6 +237,12 @@ UPDATE public.shows SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date - 1)
 UPDATE public.club_follows SET created_at = now() - interval '30 days';
 SET LOCAL ROLE service_role;
 SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100) WHERE show_id = pg_temp.id('102'))::text, '0', 'F6b a draft show is never claimed');
+RESET ROLE;
+UPDATE public.shows SET status = 'in_progress', entry_open_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC',
+                        entry_close_date = ((now() AT TIME ZONE 'UTC')::date + 5)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.id('102');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100) WHERE show_id = pg_temp.id('102'))::text, '0', 'F6d a running show is never claimed even with its window open');
 RESET ROLE;
 UPDATE public.shows SET status = 'published', entry_close_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC'
  WHERE id = pg_temp.id('102');

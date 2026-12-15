@@ -78,6 +78,15 @@ describe('runClubFollowAlerts', () => {
   });
 });
 
+describe('follower privacy', () => {
+  it('logs the attempt against no show, so the show activity report never lists the follower', async () => {
+    const source = await import('node:fs').then(fs =>
+      fs.readFileSync(new URL('./run.ts', import.meta.url), 'utf8')
+    );
+    expect(source).toMatch(/showId: null,\s+relatedId: showId/);
+  });
+});
+
 describe('follow alert email', () => {
   it('escapes names, links the one-tap stop page, and reads the close time in the show zone', () => {
     const html = buildFollowAlertHtml(alert(), 'https://myk9show.com');

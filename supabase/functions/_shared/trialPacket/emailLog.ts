@@ -31,7 +31,8 @@ export interface EmailLogContext {
     | 'judge_record'
     | 'registry_deadline_reminder'
     | 'club_follow_alert';
-  showId: string;
+  /** Null for mail that must not appear in a show's activity report (a follower's address is not the show's). */
+  showId: string | null;
   /** The snapshot the mail refers to, so a row can be traced to its PDF. */
   relatedId: string;
 }

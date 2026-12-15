@@ -147,7 +147,9 @@ export async function runWithSupabase(supabase: SupabaseClient): Promise<RunSumm
     logAttempt: (showId, attempt) =>
       recordEmailLog(supabase, [attempt], {
         emailType: 'club_follow_alert',
-        showId,
+        // No show_id: the show activity report lists every email logged for a show with its recipient, and a
+        // follower who never entered is not the show's business. related_id still ties the row to the show.
+        showId: null,
         relatedId: showId,
       }),
     apiKey,

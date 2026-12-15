@@ -194,14 +194,15 @@ VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('402
 INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
 VALUES (pg_temp.id('301'), pg_temp.profile(), pg_temp.id('407'), 1, 'online');
 
--- W setup: the club adds a waiver to the show. Dogs 402, 403, 404 and 405 have it on paper; 407 and 408 do not.
+-- W setup: the club adds a waiver to the show. Dogs 402, 403, 404, 405 and 407 have it on paper; only 408 does
+-- not, so D2 (407) reaches the exhibitor comparison and W2 (408) is the only waiver void.
 INSERT INTO public.club_waivers (id, club_id) VALUES (pg_temp.id('601'), pg_temp.id('021'));
 INSERT INTO public.club_waiver_versions (id, waiver_id, version, title, body)
 VALUES (pg_temp.id('611'), pg_temp.id('601'), 1, 'MYK9-3072 Release', 'I release the club.');
 INSERT INTO public.show_waivers (show_id, waiver_id) VALUES (pg_temp.id('101'), pg_temp.id('601'));
 INSERT INTO public.waiver_acceptances (show_id, dog_id, waiver_id, waiver_version_id, signer_person_id, method, recorded_by)
 SELECT pg_temp.id('101'), d, pg_temp.id('601'), pg_temp.id('611'), pg_temp.id('015'), 'paper', pg_temp.id('014')
-FROM unnest(ARRAY[pg_temp.id('402'), pg_temp.id('403'), pg_temp.id('404'), pg_temp.id('405')]) AS d;
+FROM unnest(ARRAY[pg_temp.id('402'), pg_temp.id('403'), pg_temp.id('404'), pg_temp.id('405'), pg_temp.id('407')]) AS d;
 
 -- W1: with the waiver in place, intake asks for it, mailed or online.
 SELECT pg_temp.expect_sqlstate(

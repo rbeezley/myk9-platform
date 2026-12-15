@@ -70,6 +70,15 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
+  it('refuses a desk draw screen once the show no longer takes entries by draw', async () => {
+    fetchShowEntryMethod.mockResolvedValue('first_received');
+    const c = { ...ctx('organizer'), drawEntry: true };
+    await expect(submitDrawEntryIfRequired(c, selections as never)).rejects.toThrow(
+      /no longer takes entries by draw/
+    );
+    expect(submitEntryDrawRequests).not.toHaveBeenCalled();
+  });
+
   it('files a desk entry on a draw show as mailed requests with no exhibitor (MYK9-3072)', async () => {
     fetchShowEntryMethod.mockResolvedValue('random_draw');
     submitEntryDrawRequests.mockImplementation(async ({ onFiled }) => {

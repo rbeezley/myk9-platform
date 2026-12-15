@@ -67,11 +67,14 @@ export async function submitDrawEntryIfRequired(
     return false;
   }
   if (method !== 'random_draw') {
-    // The secretary switched the show back while this page was open: never turn an "Enter the
-    // draw" press into a payment or a direct entry.
-    if (exhibitor && ctx.drawEntry === true) {
+    // The secretary switched the show back, or ran the draw, while this page was open: never turn
+    // an "Enter the draw" press into a payment or a direct entry. MYK9-3072: the desk too, whose
+    // draw screen hides the payment choices (Codex PR 5293 r2).
+    if (ctx.drawEntry === true) {
       throw new PlainEntryError(
-        'This show no longer takes entries by draw. Nothing was charged. Restart the app and choose your classes again.'
+        exhibitor
+          ? 'This show no longer takes entries by draw. Nothing was charged. Restart the app and choose your classes again.'
+          : 'This show no longer takes entries by draw (the draw has run or the method changed). Nothing was filed. Reload the page and key the entry again.'
       );
     }
     return false;

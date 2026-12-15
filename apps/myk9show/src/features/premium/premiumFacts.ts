@@ -449,7 +449,7 @@ export function buildPremiumFacts(
         : [],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
-    entry: buildEntryWindowFacts(show),
+    entry: buildEntryWindowFacts(show, data.trials),
     secretary: {
       name: secretary.name,
       email: secretary.email,

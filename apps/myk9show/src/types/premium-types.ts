@@ -124,6 +124,8 @@ export interface GeneratedPremium {
     allowClassChangesAfterClose?: boolean | null;
     /** MYK9-3065: shows.accepts_day_of_entries; absent on an older premium (prints no line). */
     acceptsDayOfEntries?: boolean | null;
+    /** MYK9-3085: shows.early_discount_ends_on (YYYY-MM-DD); absent or null prints no discount sentence. */
+    earlyDiscountEndsOn?: string | null;
     /** MYK9-3059: shows.waitlist_limit / waitlist_close_date / waitlist_close_time; absent or null = not stated. */
     waitlistLimit?: number | null;
     waitlistCloseDate?: string | null;

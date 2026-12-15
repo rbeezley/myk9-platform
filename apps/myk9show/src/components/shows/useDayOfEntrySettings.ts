@@ -18,6 +18,8 @@ import {
 
 export interface DayOfEntrySettings {
   accepts: boolean;
+  /** MYK9-3085: the last day of the early-entry discount the premium states; null = none. */
+  earlyDiscountEndsOn: string | null;
   /** The problem with turning it on right now, undefined when fine or unknown. */
   problem: DayOfEntryProblem | undefined;
   entryCloseDate: string | null;
@@ -35,7 +37,7 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
       const { data, error } = await supabase
         .from('shows')
         .select(
-          'accepts_day_of_entries, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
+          'accepts_day_of_entries, early_discount_ends_on, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
         )
         .eq('id', showId)
         .single();
@@ -45,6 +47,7 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
         .map(trial => ({ date: trial.date, plannedStartTime: trial.planned_start_time }));
       return {
         accepts: data.accepts_day_of_entries,
+        earlyDiscountEndsOn: data.early_discount_ends_on,
         problem: dayOfEntryCloseProblem({
           entryCloseDate: data.entry_close_date,
           entryCloseTime: data.entry_close_time,
@@ -80,7 +83,12 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
       // back: `.single()` fails unless exactly this show was saved.
       const { error } = await supabase
         .from('shows')
-        .update({ accepts_day_of_entries: enabled })
+        // Off clears the early-discount date in the same write: the table refuses one without it.
+        .update(
+          enabled
+            ? { accepts_day_of_entries: true }
+            : { accepts_day_of_entries: false, early_discount_ends_on: null }
+        )
         .eq('id', showId)
         .select('id')
         .single();
@@ -89,7 +97,13 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
     onMutate: enabled => setPending(enabled),
     onSuccess: async (_result, enabled) => {
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
-        current ? { ...current, accepts: enabled } : current
+        current
+          ? {
+              ...current,
+              accepts: enabled,
+              earlyDiscountEndsOn: enabled ? current.earlyDiscountEndsOn : null,
+            }
+          : current
       );
       // The Show Flyer and the entry notice read the show from the replica: pull it first, so
       // the refetch below cannot write the old value back into the caches.
@@ -112,4 +126,25 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
     refusal: dayOfEntryProblemFromHint(hint),
     save: mutation.mutate,
   };
+}
+
+/** MYK9-3085: saves the early-discount end date alone (null clears it). Statement only. */
+export function useEarlyDiscountEnd(showId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (endsOn: string | null) => {
+      const { error } = await supabase
+        .from('shows')
+        .update({ early_discount_ends_on: endsOn })
+        .eq('id', showId)
+        .select('id')
+        .single();
+      if (error) throw error;
+    },
+    onSuccess: (_result, endsOn) => {
+      queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
+        current ? { ...current, earlyDiscountEndsOn: endsOn } : current
+      );
+    },
+  });
 }

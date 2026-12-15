@@ -61,19 +61,37 @@ export function formatPremiumEntryMoment(
  * "Monday, December 5, 2026, 8:00 AM Eastern"; null when unset) and, since MYK9-3065, the
  * day-of-entry sentence (null on a premium generated before the setting).
  */
-export function buildEntryWindowFacts(show: {
-  entryOpenDate: string | null;
-  entryCloseDate: string | null;
-  entryOpenTime?: string | null;
-  entryCloseTime?: string | null;
-  entryWindowTimeZone?: string | null;
-  acceptsDayOfEntries?: boolean | null;
-}): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
+export function buildEntryWindowFacts(
+  show: {
+    entryOpenDate: string | null;
+    entryCloseDate: string | null;
+    entryOpenTime?: string | null;
+    entryCloseTime?: string | null;
+    entryWindowTimeZone?: string | null;
+    acceptsDayOfEntries?: boolean | null;
+    earlyDiscountEndsOn?: string | null;
+  },
+  trials: { date?: string | null }[] = []
+): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
   const zone = show.entryWindowTimeZone;
+  // The earliest trial day: a discount end after it is stale and not printed.
+  const firstTrialDate = trials
+    .map(trial => trial.date?.slice(0, 10))
+    .filter((day): day is string => !!day)
+    .sort()[0];
   const closes = formatPremiumEntryMoment(show.entryCloseDate, show.entryCloseTime, zone);
   return {
     opens: formatPremiumEntryMoment(show.entryOpenDate, show.entryOpenTime, zone),
     closes,
-    dayOfEntries: premiumDayOfEntryText(show, closes),
+    dayOfEntries: premiumDayOfEntryText(
+      show,
+      closes,
+      // MYK9-3085: a date left behind after the first trial moved earlier would state a discount
+      // that cannot exist, so it prints nothing; the settings card flags it for the secretary.
+      show.earlyDiscountEndsOn &&
+        (!firstTrialDate || show.earlyDiscountEndsOn.slice(0, 10) <= firstTrialDate)
+        ? formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
+        : null
+    ),
   };
 }

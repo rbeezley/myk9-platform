@@ -291,6 +291,44 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
     expect(entry.closes).toBe('Saturday, December 5, 2026');
   });
 
+  it('states the early-discount end day beside the day-of entry line (MYK9-3085)', () => {
+    const premium = withWindow('09:00', '17:00', 'America/Chicago');
+    premium.show.acceptsDayOfEntries = true;
+    premium.show.earlyDiscountEndsOn = '2026-11-20';
+    premium.trials = [
+      {
+        name: 'Saturday',
+        date: '2026-12-12',
+        startTime: null,
+        eventNumber: null,
+        type: 'Scent Work',
+        judges: [],
+        classes: [],
+      },
+    ];
+    expect(buildPremiumFacts(premium).entry.dayOfEntries).toMatch(
+      /^Day-of-trial entries are accepted\..* The early-entry discount ends Friday, November 20, 2026\.$/
+    );
+  });
+
+  it('leaves out an early-discount end that falls after the first trial (MYK9-3085)', () => {
+    const premium = withWindow('09:00', '17:00', 'America/Chicago');
+    premium.show.acceptsDayOfEntries = true;
+    premium.show.earlyDiscountEndsOn = '2026-12-20';
+    premium.trials = [
+      {
+        name: 'Saturday',
+        date: '2026-12-12',
+        startTime: null,
+        eventNumber: null,
+        type: 'Scent Work',
+        judges: [],
+        classes: [],
+      },
+    ];
+    expect(buildPremiumFacts(premium).entry.dayOfEntries).not.toMatch(/discount/);
+  });
+
   it('has nothing to print without a date', () => {
     const premium = withWindow('09:00', '17:00', 'America/Chicago');
     premium.show.entryOpenDate = null;

@@ -9836,6 +9836,7 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
+          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
@@ -9930,6 +9931,7 @@ export type Database = {
           accept_cash_payments?: boolean
           accept_check_payments?: boolean
           accepts_day_of_entries?: boolean
+          early_discount_ends_on?: string | null
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
@@ -10023,6 +10025,7 @@ export type Database = {
           accept_cash_payments?: boolean
           accept_check_payments?: boolean
           accepts_day_of_entries?: boolean
+          early_discount_ends_on?: string | null
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
@@ -15627,6 +15630,7 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
+          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
@@ -17191,6 +17195,7 @@ export type Database = {
           accept_cash_payments: boolean
           accept_check_payments: boolean
           accepts_day_of_entries: boolean
+          early_discount_ends_on: string | null
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null

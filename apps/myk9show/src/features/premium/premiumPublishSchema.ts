@@ -49,6 +49,8 @@ const generatedPremiumSchema = z.object({
     allowClassChangesAfterClose: z.boolean().nullable().optional(),
     // MYK9-3065: optional and nullable, so an older premium parses and zod keeps it.
     acceptsDayOfEntries: z.boolean().nullable().optional(),
+    // MYK9-3085: the last day of the early-entry discount, stated on the premium.
+    earlyDiscountEndsOn: nullableText.optional(),
     // MYK9-3059: optional and nullable, so an older premium parses and zod keeps them.
     waitlistLimit: nullableAmount.optional(),
     waitlistCloseDate: nullableText.optional(),

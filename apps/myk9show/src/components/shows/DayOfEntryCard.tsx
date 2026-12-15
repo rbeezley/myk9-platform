@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { dayOfEntryProblemText } from '@/features/dayOfEntry/dayOfEntryRule';
+import { EarlyDiscountField } from './EarlyDiscountField';
 import { dayOfEntrySettingsQueryOptions, useDayOfEntrySwitch } from './useDayOfEntrySettings';
 
 export function DayOfEntryCard({ showId }: { showId: string }) {
@@ -46,7 +47,6 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
   // already on whose close was moved since still says so, so the premium is never left wrong.
   const problem = data?.problem;
   const blocked = !control.checked && !!problem;
-
   return (
     <Card>
       <CardHeader>
@@ -90,6 +90,14 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
               ? dayOfEntryProblemText(control.refusal)
               : "Couldn't save that change. Check your connection and try again."}
           </p>
+        )}
+        {control.checked && data && (
+          <EarlyDiscountField
+            showId={showId}
+            stored={data.earlyDiscountEndsOn?.slice(0, 10) ?? ''}
+            trials={data.trials}
+            isOnline={isOnline}
+          />
         )}
         {control.checked && (
           <Button asChild variant="outline" className="min-h-11">

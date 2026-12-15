@@ -8,7 +8,8 @@
 -- Cases: 0 wiring (column, default, grants); 1 setting off never refuses; 2 close on the first
 -- trial day at and after the one-hour line is fine, a minute before is refused; 3 close on
 -- another day is refused; 4 12-hour start text and an unreadable start text; 5 a show with no
--- trial yet cannot be judged; 6 turning the setting on later re-checks the stored close.
+-- trial yet cannot be judged; 6 turning the setting on later re-checks the stored close; 7 an early-discount end date
+-- (MYK9-3085) needs the setting on and is cleared when it goes off.
 --
 -- Run against a database where all migrations are applied:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/myk9_3065_day_of_entries_test.sql
@@ -141,5 +142,19 @@ SELECT pg_temp.mk_show(8, false, DATE '2027-03-02', TIME '12:00', '9:00 AM');
 SELECT pg_temp.check_eq('6 turning on with a stored early close',
   pg_temp.attempt(format($f$UPDATE public.shows SET accepts_day_of_entries = true WHERE id = %L$f$, pg_temp.uid(1, 8))),
   '22023|close_not_event_day');
+
+-- 7. MYK9-3085: an early-discount end date needs the setting on, and turning it off clears it.
+SELECT pg_temp.check_eq('7 a date with the setting off',
+  pg_temp.attempt(format($f$UPDATE public.shows SET early_discount_ends_on = DATE '2027-03-01' WHERE id = %L$f$, pg_temp.uid(1, 8))),
+  '23514|');
+SELECT pg_temp.check_eq('7 a date with the setting on',
+  pg_temp.attempt(format($f$UPDATE public.shows SET early_discount_ends_on = DATE '2027-03-01' WHERE id = %L$f$, pg_temp.uid(1, 4))),
+  'ok');
+SELECT pg_temp.check_eq('7 turning off and keeping the date',
+  pg_temp.attempt(format($f$UPDATE public.shows SET accepts_day_of_entries = false WHERE id = %L$f$, pg_temp.uid(1, 4))),
+  '23514|');
+SELECT pg_temp.check_eq('7 turning off and clearing the date',
+  pg_temp.attempt(format($f$UPDATE public.shows SET accepts_day_of_entries = false, early_discount_ends_on = NULL WHERE id = %L$f$, pg_temp.uid(1, 4))),
+  'ok');
 
 ROLLBACK;

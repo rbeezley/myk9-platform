@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { fetchShowExhibitorNotes, type ExhibitorNote } from './exhibitorNotes';
 
 const EMPTY: ReadonlyMap<string, ExhibitorNote> = new Map();
@@ -9,8 +9,9 @@ const EMPTY: ReadonlyMap<string, ExhibitorNote> = new Map();
  * while loading, offline or after a failed read it answers with no notes, so Entry Management
  * keeps working and simply shows no note markers until the read succeeds.
  *
- * It re-reads the notes whenever the page's entries change (a new form arrives, a sync lands), so a new form never shows up without its note. The previous notes
- * stay on screen while the new read runs.
+ * It re-reads the notes whenever the page's entries change (a new form arrives, a sync lands), so
+ * a new form never shows up without its note. The previous notes of the same show stay on screen
+ * while the new read runs.
  */
 export function useShowExhibitorNotes(
   showId: string | null | undefined,
@@ -23,7 +24,9 @@ export function useShowExhibitorNotes(
     enabled: !!showId,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
-    placeholderData: keepPreviousData,
+    // Keep the last notes on screen during a re-read of the SAME show only, never across shows.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === showId ? previous : undefined,
   });
   return query.data ?? EMPTY;
 }

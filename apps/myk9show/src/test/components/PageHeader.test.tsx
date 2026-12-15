@@ -30,6 +30,23 @@ describe('PageHeader', () => {
     expect(screen.getAllByText('Shows')).toHaveLength(2);
   });
 
+  it('shows one Home link, not an icon and a Home crumb (MYK9-3106)', () => {
+    renderWithRouter(
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Home', href: '/secretary/dashboard' },
+          { label: 'Fall Trial', href: '/shows/1' },
+        ]}
+        title="Fall Trial"
+      />
+    );
+    expect(screen.getAllByRole('link', { name: 'Home' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'href',
+      '/secretary/dashboard'
+    );
+  });
+
   it('renders sr-only title for accessibility', () => {
     renderWithRouter(
       <PageHeader breadcrumbs={[{ label: 'Shows', href: '/shows' }]} title="Shows" />

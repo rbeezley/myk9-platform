@@ -12,7 +12,7 @@ describe('check-in wording (MYK9-2963)', () => {
   it('reads correctly at 1 and many runs', () => {
     expect(checkInDogLabel(1)).toBe('Check in 1 run today');
     expect(checkInDogLabel(3)).toBe('Check in 3 runs today');
-    expect(checkInAllRunsLabel(1)).toBe('Check in all 1 run today');
+    expect(checkInAllRunsLabel(1)).toBe('Check in 1 run today');
     expect(checkInAllRunsLabel(4)).toBe('Check in all 4 runs today');
   });
 

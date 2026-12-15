@@ -28,7 +28,7 @@ const PAPERWORK_STATE: Record<SecretaryCockpitPaperwork['state'], ClassChecklist
 /** The three documents that are usually printed together, in the order they are used. */
 export const BUNDLED_DOCUMENTS = [
   { reportId: 'armband-labels', name: 'Armband labels' },
-  { reportId: 'check-in-sheet', name: 'Check-in sheet' },
+  { reportId: 'check-in-sheet', name: 'Run order (check-in sheet)' },
   { reportId: 'scoresheet', name: 'Score sheets' },
 ] as const;
 

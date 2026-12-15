@@ -49,7 +49,7 @@ export function ResultsJudgeDayRow({
     step === 'initialled'
       ? `All ${doneWord}`
       : step === 'so-far'
-        ? `${finished} of ${record.classCount} classes done`
+        ? `${finished} of ${record.classCount} ${record.classCount === 1 ? 'class' : 'classes'} done`
         : `${record.classCount === 1 ? 'Class' : 'All classes'} done · ${wording.needsStatusLabel}`;
   // Why the initials cannot be recorded yet, when the day is done but nothing is recordable.
   const blocked =

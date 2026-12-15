@@ -68,7 +68,7 @@ describe('EntryStatusCard', () => {
     expect(copy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
       'href',
-      expect.stringContaining('returnTo=')
+      '/shows/s1?preview=public&returnTo=%2Fshows%2Fs1'
     );
   });
 

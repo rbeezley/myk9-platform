@@ -44,8 +44,12 @@ describe('usePublishSteps', () => {
     Object.assign(premium, { items: [], loading: false });
     Object.assign(blockers, { state: 'offline', blockers: [] });
     expect(run().result.current.steps).toEqual({ state: 'unavailable', offline: true });
-    Object.assign(blockers, { state: 'failed', retry: () => undefined });
-    expect(run().result.current.steps).toEqual({ state: 'unavailable', offline: false });
+    const retry = vi.fn();
+    Object.assign(blockers, { state: 'failed', retry });
+    const failed = run().result.current;
+    expect(failed.steps).toEqual({ state: 'unavailable', offline: false });
+    failed.retry();
+    expect(retry).toHaveBeenCalledTimes(1);
     expect(run({ id: 's1', status: 'published' } as unknown as Show).result.current.steps).toEqual({
       state: 'ready',
       count: 0,

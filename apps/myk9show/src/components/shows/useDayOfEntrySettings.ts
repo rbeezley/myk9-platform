@@ -87,14 +87,19 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
       if (error) throw error;
     },
     onMutate: enabled => setPending(enabled),
-    onSuccess: (_result, enabled) => {
+    onSuccess: async (_result, enabled) => {
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current ? { ...current, accepts: enabled } : current
       );
-      // The Show Flyer and the entry notice read the show from the replica and its caches.
+      // The Show Flyer and the entry notice read the show from the replica: pull it first, so
+      // the refetch below cannot write the old value back into the caches.
+      try {
+        await syncTable?.('shows');
+      } catch {
+        // Offline or failed: the refetch below still runs; the next sync catches up.
+      }
       void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
       void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
-      void syncTable?.('shows');
     },
     onSettled: () => setPending(null),
   });

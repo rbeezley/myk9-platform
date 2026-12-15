@@ -167,7 +167,8 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
     () =>
       withDayOfEntryClose(
         withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-        dayOfEntry
+        dayOfEntry,
+        openedFormData
       ),
     [initialShowData?.status, openedFormData, dayOfEntry]
   );

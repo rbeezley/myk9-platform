@@ -14,10 +14,18 @@ const WHY = 'This show takes day-of entries, so entries have to close';
  */
 export function withDayOfEntryClose(
   schema: z.ZodSchema<ShowEditFormData>,
-  settings: Pick<DayOfEntrySettings, 'accepts' | 'trials'> | undefined
+  settings: Pick<DayOfEntrySettings, 'accepts' | 'trials'> | undefined,
+  opened: Pick<ShowEditFormData, 'entryCloseDate' | 'entryCloseTime'>
 ): z.ZodSchema<ShowEditFormData> {
   if (!settings?.accepts) return schema;
   return (schema as z.ZodType<ShowEditFormData>).superRefine((data, ctx) => {
+    // The trigger fires only when the close changes, so an untouched close never blocks an
+    // unrelated edit (the trial may have moved since).
+    if (
+      data.entryCloseDate === opened.entryCloseDate &&
+      data.entryCloseTime === opened.entryCloseTime
+    )
+      return;
     const problem = dayOfEntryCloseProblem({
       entryCloseDate: data.entryCloseDate,
       entryCloseTime: data.entryCloseTime,

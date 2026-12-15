@@ -166,6 +166,14 @@ describe('DayOfEntryCard', () => {
     await userEvent.tab();
     expect(await screen.findByText(/on or before the first trial day/)).toBeInTheDocument();
     expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-09' });
+
+    // Switching off removes the field and its message; switching back on starts clean.
+    const toggle = screen.getByRole('switch', { name: SWITCH });
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await userEvent.click(toggle);
+    await screen.findByLabelText('Early-entry discount ends (optional)');
+    expect(screen.queryByText(/on or before the first trial day/)).toBeNull();
   });
 
   it('flags a stored date that is now after the first trial (MYK9-3085)', async () => {

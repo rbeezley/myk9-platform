@@ -105,7 +105,7 @@ export const RibbonCountsReport: React.FC<ReportProps> = ({
                   <RibbonCells counts={counts} />
                 </tr>
               ))}
-              <tr className="report-total-row">
+              <tr className="total-row">
                 <td>{judge} total</td>
                 <RibbonCells counts={subtotal} />
               </tr>

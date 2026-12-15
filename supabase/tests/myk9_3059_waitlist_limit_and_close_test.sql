@@ -1,5 +1,5 @@
 -- MYK9-3059: a wait-list size and closing time for the show, enforced by the server.
--- Behavioural contract for 20261215031700_myk9_3059_waitlist_limit_and_close.sql.
+-- Behavioural contract for 20261215043300_myk9_3059_waitlist_limit_and_close.sql.
 --
 -- One published show, one trial, three classes with an entry limit of one, all full (dog 9),
 -- wait lists on. The exhibitor joins one add_to_waitlist call at a time.

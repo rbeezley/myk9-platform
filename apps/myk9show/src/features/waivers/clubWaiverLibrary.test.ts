@@ -74,7 +74,9 @@ describe('waiverStatusLine', () => {
 });
 
 describe('fetchClubWaiverLibrary', () => {
-  beforeEach(() => rpc.mockReset());
+  beforeEach(() => {
+    rpc.mockReset();
+  });
 
   it('maps the server payload', async () => {
     rpc.mockResolvedValue({

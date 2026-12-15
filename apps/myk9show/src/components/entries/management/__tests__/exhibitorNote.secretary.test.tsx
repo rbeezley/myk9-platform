@@ -61,7 +61,7 @@ describe('a note from the exhibitor in Entry Management (MYK9-3095)', () => {
   it('rides on the form of the person who wrote it, and on no other', () => {
     const [first, second] = groupsWithNote();
 
-    expect(first?.exhibitorNote).toEqual(NOTE);
+    expect(first?.exhibitorNote).toEqual({ ...NOTE, authorId: 'person-1' });
     expect(second?.exhibitorNote).toBeNull();
   });
 
@@ -71,7 +71,16 @@ describe('a note from the exhibitor in Entry Management (MYK9-3095)', () => {
       new Map([['person-1', NOTE]])
     );
 
-    expect(group?.exhibitorNote).toEqual(NOTE);
+    expect(group?.exhibitorNote).toEqual({ ...NOTE, authorId: 'person-1' });
+  });
+
+  it("never shows a dog owner's note on a form someone else placed for her dog", () => {
+    const [group] = groupEntriesByShowRegistration(
+      [{ ...entry('e1', 'form-1', 'owner-x'), enrollmentPayerId: 'person-1' }],
+      new Map([['owner-x', NOTE]])
+    );
+
+    expect(group?.exhibitorNote).toBeNull();
   });
 
   it('the Has a note filter lists exactly the forms with a note, and counts them', () => {
@@ -123,5 +132,14 @@ describe('a note from the exhibitor in Entry Management (MYK9-3095)', () => {
 
     const region = screen.getByRole('region', { name: 'Note from the exhibitor' });
     expect(region.textContent).toContain('Arriving late on Saturday.\nPlease run Poppy last.');
+    expect(region.textContent).not.toContain("not the dog's owner");
+  });
+
+  it("says so when the note's author placed the form but does not own the dogs", () => {
+    render(<ExhibitorNoteCallout note={NOTE} notByDogOwner />);
+
+    expect(screen.getByRole('region', { name: 'Note from the exhibitor' }).textContent).toContain(
+      "Left by the person who placed this form, not the dog's owner."
+    );
   });
 });

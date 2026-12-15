@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
+import { queryClient } from '@/lib/queryClient';
 
 const saveOwnExhibitorNoteMock = vi.hoisted(() => vi.fn());
 vi.mock('../exhibitorNotes', async importOriginal => ({
@@ -41,6 +42,18 @@ describe('saveExhibitorNoteDraft (MYK9-3095)', () => {
       known: true,
       edited: false,
     });
+  });
+
+  it("puts the saved note in the Payment field's cache, so a stale read can't bring back the old one", async () => {
+    const ownKey = ['exhibitor-note', 'own', 'show-1', 'person-1'];
+    queryClient.setQueryData(ownKey, 'Run my dog first');
+    store().setLoaded(KEY, 'Run my dog first');
+    store().setText(KEY, '');
+
+    await saveExhibitorNoteDraft('user-1', 'show-1');
+
+    expect(queryClient.getQueryData(ownKey)).toBeNull();
+    queryClient.removeQueries({ queryKey: ['exhibitor-note'] });
   });
 
   it('saves nothing when the note is unchanged or was never touched', async () => {

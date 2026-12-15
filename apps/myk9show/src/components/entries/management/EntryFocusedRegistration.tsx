@@ -184,7 +184,10 @@ export function EntryFocusedRegistration({
       <div className="px-5 pb-2">
         {registration.exhibitorNote && (
           <div className="pb-2">
-            <ExhibitorNoteCallout note={registration.exhibitorNote} />
+            <ExhibitorNoteCallout
+              note={registration.exhibitorNote}
+              notByDogOwner={!!ownerId && registration.exhibitorNote.authorId !== ownerId}
+            />
           </div>
         )}
         <div className="border-t border-border/60 py-2">

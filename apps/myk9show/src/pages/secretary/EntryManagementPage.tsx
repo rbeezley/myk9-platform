@@ -102,7 +102,7 @@ const EntryManagementPage: React.FC = () => {
     setEntries,
     useCallback(() => loadEntries(selectedShowId), [loadEntries, selectedShowId])
   );
-  const exhibitorNotes = useShowExhibitorNotes(selectedShowId); // MYK9-3095
+  const exhibitorNotes = useShowExhibitorNotes(selectedShowId, entries); // MYK9-3095
   const registrationGroups = useMemo(
     () => groupEntriesByShowRegistration(entries, exhibitorNotes),
     [entries, exhibitorNotes]

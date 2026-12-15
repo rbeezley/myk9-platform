@@ -53,18 +53,29 @@ export async function saveOwnExhibitorNote(showId: string, note: string): Promis
   return data ?? null;
 }
 
+/** Rows per request; at or under the API's 1,000-row cap. */
+export const NOTE_PAGE_SIZE = 1000;
+
 /**
  * Every note the caller may read for this show, by the person who wrote it. Staff read them all;
  * anyone else reads only their own. Newest wins when a person merge left two.
  */
 export async function fetchShowExhibitorNotes(showId: string): Promise<Map<string, ExhibitorNote>> {
-  const { data, error } = await supabase
-    .from('show_exhibitor_notes')
-    .select('person_id, note, updated_at')
-    .eq('show_id', showId)
-    .order('updated_at', { ascending: false });
-  if (error) throw error;
-  return notesByPerson((data ?? []) as NoteRow[]);
+  // PostgREST answers at most 1,000 rows a request: read page by page in a fixed order.
+  const rows: NoteRow[] = [];
+  for (let from = 0; ; from += NOTE_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('show_exhibitor_notes')
+      .select('person_id, note, updated_at')
+      .eq('show_id', showId)
+      .order('id', { ascending: true })
+      .range(from, from + NOTE_PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as NoteRow[];
+    rows.push(...page);
+    if (page.length < NOTE_PAGE_SIZE) break;
+  }
+  return notesByPerson(rows);
 }
 
 export function notesByPerson(rows: readonly NoteRow[]): Map<string, ExhibitorNote> {

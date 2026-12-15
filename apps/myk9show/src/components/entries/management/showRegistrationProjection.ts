@@ -40,7 +40,7 @@ export interface ShowRegistrationGroup extends EnrollmentGroup {
   attentionReasons: EntryAttentionReason[];
   recommendedAction: ShowRegistrationRecommendedAction;
   /** MYK9-3095: the note the form's exhibitor left for the secretary at checkout, if any. */
-  exhibitorNote: ExhibitorNote | null;
+  exhibitorNote: FormExhibitorNote | null;
 }
 
 export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
@@ -106,20 +106,24 @@ function getRecommendedAction(
   };
 }
 
+/** MYK9-3095: an exhibitor's note as a form shows it, with who wrote it. */
+export type FormExhibitorNote = ExhibitorNote & { authorId: string };
+
 /**
  * MYK9-3095: the note left by the person whose form this is: the form's payer
- * (`enrollments.handler_id`), else a dog's owner (the same person for an exhibitor's own entry).
+ * (`enrollments.handler_id`). Only when no payer is known does a dog's owner stand in, so an owner's
+ * note never lands on a form someone else placed for her dog.
  */
 function formExhibitorNote(
   entries: readonly EntryManagementEntry[],
   notes: ReadonlyMap<string, ExhibitorNote> | undefined
-): ExhibitorNote | null {
+): FormExhibitorNote | null {
   if (!notes || notes.size === 0) return null;
-  for (const entry of entries) {
-    for (const personId of [entry.enrollmentPayerId, entry.ownerId]) {
-      const note = personId ? notes.get(personId) : undefined;
-      if (note) return note;
-    }
+  const payerId = entries.find(entry => entry.enrollmentPayerId)?.enrollmentPayerId;
+  const candidates = payerId ? [payerId] : entries.map(entry => entry.ownerId);
+  for (const personId of candidates) {
+    const note = personId ? notes.get(personId) : undefined;
+    if (note && personId) return { ...note, authorId: personId };
   }
   return null;
 }

@@ -19,7 +19,14 @@ function formatLeftAt(iso: string): string | null {
  * their opened entry form. Read-only: it is the exhibitor's words (a reply goes through Email
  * exhibitor; the secretary's own notes are the private notes further down).
  */
-export function ExhibitorNoteCallout({ note }: { note: ExhibitorNote }) {
+export function ExhibitorNoteCallout({
+  note,
+  notByDogOwner = false,
+}: {
+  note: ExhibitorNote;
+  /** The note's author placed this form but does not own its dogs (Email exhibitor reaches the owner). */
+  notByDogOwner?: boolean;
+}) {
   const leftAt = formatLeftAt(note.updatedAt);
   return (
     <section
@@ -31,6 +38,11 @@ export function ExhibitorNoteCallout({ note }: { note: ExhibitorNote }) {
         {EXHIBITOR_NOTE_HEADING}
       </h3>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm">{note.note}</p>
+      {notByDogOwner && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Left by the person who placed this form, not the dog&apos;s owner.
+        </p>
+      )}
       {leftAt && <p className="mt-1 text-xs text-muted-foreground">Left {leftAt}</p>}
     </section>
   );

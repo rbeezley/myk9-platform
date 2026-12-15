@@ -8,6 +8,7 @@
  * wizard's props.
  */
 import { create } from 'zustand';
+import { queryClient } from '@/lib/queryClient';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   EXHIBITOR_NOTE_MAX_LENGTH,
@@ -103,4 +104,7 @@ export async function saveExhibitorNoteDraft(userId: string, showId: string): Pr
     throw new PlainEntryError(EXHIBITOR_NOTE_SAVE_FAILED_MESSAGE);
   }
   useExhibitorNoteDraftStore.getState().setSaved(key, saved);
+  // The Payment field re-reads its cached note when she comes back; keep it on the saved value so
+  // a stale read can't put back a note she just changed or removed.
+  queryClient.setQueriesData<string | null>({ queryKey: ['exhibitor-note', 'own', showId] }, saved);
 }

@@ -2,11 +2,11 @@ import { useCallback, useMemo, useState } from 'react';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import {
-  allWaiversAccepted,
   fetchShowWaivers,
+  isSignedNameValid,
   recordOwnWaiverAcceptances,
   sameWaiverVersions,
-  waiverAcceptanceKey,
+  signatureKey,
   WAIVER_CHECK_OFFLINE_MESSAGE,
   WAIVER_LIST_CHANGED_MESSAGE,
   WAIVER_RECORD_FAILED_MESSAGE,
@@ -18,29 +18,32 @@ export const WAIVERS_LOADING_REASON =
   'Loading the club waivers. They will appear here in a moment.';
 export const WAIVERS_UNAVAILABLE_REASON =
   'We could not load the club waivers, so we cannot take this entry yet. Check your connection, then use Try again in the message above.';
-export const WAIVERS_UNACCEPTED_REASON = 'Read and accept each club waiver to continue.';
+export const WAIVERS_UNACCEPTED_REASON =
+  'Read the club waivers, then type your full name to accept them.';
 
 export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'ready';
 
 export interface WizardClubWaivers {
   status: ClubWaiversStatus;
   waivers: ShowWaiver[];
-  /** The dogs one tick covers: every dog in this entry. */
+  /** The dogs the signature covers: every dog with a class in this entry. */
   dogIds: string[];
-  isAccepted: (versionId: string) => boolean;
-  setAccepted: (versionId: string, accepted: boolean) => void;
+  /** Her typed full name, the one signature for every waiver shown (Richard, 2026-12-15). */
+  signedName: string;
+  setSignedName: (name: string) => void;
   retry: () => void;
   /** Why Next is off because of the waivers, or null. */
   blockedReason: string | null;
   /**
-   * Record the ticks right before filing or paying. Reads the show's list fresh first: a waiver
-   * the club added or removed since she read the page stops here (ticks cleared, list reloaded).
+   * Record the signature right before filing or paying. Reads the show's list fresh first: a
+   * waiver the club added or removed since she read the page stops here (name cleared, list
+   * reloaded).
    * Throws a worded `PlainEntryError`.
    */
   record: () => Promise<void>;
   /**
-   * Reload the list after a refusal. A tick belongs to one version and one set of dogs, so a
-   * changed or added waiver asks for its own tick while ticks for unchanged versions stay.
+   * Reload the list after a refusal. The signature belongs to the exact versions and dogs shown,
+   * so a changed list clears it and she signs again; an unchanged list keeps it.
    */
   refresh: () => void;
 }
@@ -68,17 +71,6 @@ export function useWizardClubWaivers({
     ...cacheStrategies.moderate,
   });
   const sortedDogIds = useMemo(() => [...dogIds].sort(), [dogIds]);
-  // A tick is consent for this entry's dogs as they are now. Any change to the set (a dog added,
-  // removed, or the entry emptied) drops every tick, so nothing comes back pre-ticked when she
-  // rebuilds an entry (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope's untick).
-  // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
-  const dogKey = sortedDogIds.join(',');
-  const [acceptedKeys, setAcceptedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const [ticksForDogs, setTicksForDogs] = useState(dogKey);
-  if (ticksForDogs !== dogKey) {
-    setTicksForDogs(dogKey);
-    setAcceptedKeys(new Set());
-  }
 
   // A global placeholder can carry another show's answer across a key change; only this
   // show's own answer counts.
@@ -91,27 +83,23 @@ export function useWizardClubWaivers({
   else if (query.isError || query.fetchStatus === 'paused') status = 'unavailable';
   else status = 'loading';
 
-  const isAccepted = useCallback(
-    (versionId: string) => acceptedKeys.has(waiverAcceptanceKey(versionId, sortedDogIds)),
-    [acceptedKeys, sortedDogIds]
-  );
-  const setAccepted = useCallback(
-    (versionId: string, accepted: boolean) => {
-      setAcceptedKeys(prev => {
-        const next = new Set(prev);
-        const key = waiverAcceptanceKey(versionId, sortedDogIds);
-        if (accepted) next.add(key);
-        else next.delete(key);
-        return next;
-      });
-    },
-    [sortedDogIds]
-  );
+  // The typed name signs exactly the versions shown for exactly these dogs. Any change to either
+  // (a dog added or removed, the entry emptied, the club changing the list) clears it, so nothing
+  // comes back pre-signed (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope).
+  // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
+  const key = signatureKey(waivers, sortedDogIds);
+  const [signedName, setSignedNameState] = useState('');
+  const [signedFor, setSignedFor] = useState(key);
+  if (signedFor !== key) {
+    setSignedFor(key);
+    setSignedNameState('');
+  }
+  const setSignedName = useCallback((name: string) => setSignedNameState(name), []);
 
   let blockedReason: string | null = null;
   if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
-  else if (status === 'ready' && !allWaiversAccepted(waivers, sortedDogIds, acceptedKeys)) {
+  else if (status === 'ready' && !isSignedNameValid(signedName)) {
     blockedReason = WAIVERS_UNACCEPTED_REASON;
   }
 
@@ -119,7 +107,7 @@ export function useWizardClubWaivers({
     if (showId) void queryClient.invalidateQueries({ queryKey: queryKeys.showWaivers(showId) });
   }, [showId, queryClient]);
   const reset = useCallback(() => {
-    setAcceptedKeys(new Set());
+    setSignedNameState('');
     reload();
   }, [reload]);
 
@@ -142,7 +130,7 @@ export function useWizardClubWaivers({
       throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
     }
     if (!sameWaiverVersions(current, waivers)) {
-      setAcceptedKeys(new Set());
+      setSignedNameState('');
       throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
     }
     if (current.length === 0) return;
@@ -150,16 +138,17 @@ export function useWizardClubWaivers({
       showId,
       dogIds: sortedDogIds,
       waivers: current,
+      signedName,
       onChanged: reset,
     });
-  }, [enabled, showId, sortedDogIds, waivers, queryClient, reset]);
+  }, [enabled, showId, sortedDogIds, waivers, signedName, queryClient, reset]);
 
   return {
     status,
     waivers,
     dogIds: sortedDogIds,
-    isAccepted,
-    setAccepted,
+    signedName,
+    setSignedName,
     retry: () => void query.refetch(),
     blockedReason,
     record,

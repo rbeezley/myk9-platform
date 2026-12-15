@@ -4,7 +4,8 @@ import { Info } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
 import { buildClassDisambiguator } from '@/features/_shared/classLabel';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
@@ -22,6 +23,7 @@ import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { toast } from 'sonner';
 import { HandlerClashSection } from './HandlerClashSection';
+import { DogHandlerSection } from './DogHandlerSection';
 import type {
   ClassSelectionStepProps,
   ElementGroup,
@@ -52,7 +54,8 @@ import { Skeleton } from '@/components/common/SkeletonLoaders';
 import AddRegistrationPanel from '@/components/dogs/DogDetails/Registrations/AddRegistrationPanel';
 import { useInlineDogRegistration } from './useInlineDogRegistration';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
-import { OwnerAddressAction } from './OwnerAddressFix';
+import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
+import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
 import '@/styles/myk9-registration-workflow.css';
 import {
@@ -377,6 +380,41 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     entryWindowTimezoneReady,
     isStaff,
   ]);
+  const readinessByDog = useMemo(() => {
+    const byDog = new Map<string, ReturnType<typeof getDogReadinessItems>>();
+    for (const dogId of selectedDogs) {
+      byDog.set(
+        dogId,
+        getDogReadinessItems({
+          dog: getDogById(dogs, dogId),
+          trials: showTrials.map(trial => ({
+            registryId: trial.registryId,
+            trialType: trial.trialType,
+            classes: (classesByTrialElement.get(trial.id) ?? []).flatMap(group =>
+              group.levels.map(l => ({
+                className: l.className,
+                element: group.element,
+                level: l.level,
+              }))
+            ),
+          })),
+          isOwnAddress,
+          ownerAddressWarnOnly,
+          managerExemption: isStaff,
+        })
+      );
+    }
+    return byDog;
+  }, [
+    selectedDogs,
+    dogs,
+    showTrials,
+    classesByTrialElement,
+    isOwnAddress,
+    ownerAddressWarnOnly,
+    isStaff,
+  ]);
+
   const hasClassGroups = useMemo(
     () => Array.from(classesByTrialElement.values()).some(groups => groups.length > 0),
     [classesByTrialElement]
@@ -589,6 +627,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               isActive={activeTab === dogId}
               existingEntryCount={getEntriesForDog(dogId).length}
               cartCount={getCartCountForDog(cartItems, dogId)}
+              readinessText={dogReadinessChipText(readinessByDog.get(dogId) ?? [])}
+              readinessDetail={(readinessByDog.get(dogId) ?? []).map(i => i.label).join(', ')}
             />
           ))}
         </TabsList>
@@ -597,6 +637,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           const existingEntryCount = getEntriesForDog(dogId).length;
           const dog = getDogById(dogs, dogId);
           const dogName = dog?.callName || dog?.name || 'This dog';
+          const readinessItems = readinessByDog.get(dogId) ?? [];
 
           return (
             <TabsContent key={dogId} value={dogId}>
@@ -608,6 +649,49 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                       dogName={dogName}
                       workflowMode={workflowMode}
                     />
+                  )}
+                  {readinessItems.length > 0 && (
+                    <div
+                      className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
+                      data-testid="dog-readiness-note"
+                    >
+                      <span className="basis-full font-medium">
+                        {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
+                        classes can be picked.
+                      </span>
+                      {readinessItems.map(item =>
+                        item.fix === 'owner-address' && isOwnAddress ? (
+                          <Link
+                            key={item.fix}
+                            to={OWN_ADDRESS_HREF}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={buttonVariants({ variant: 'outline', size: 'touch' })}
+                          >
+                            Fix address
+                          </Link>
+                        ) : (
+                          <Button
+                            key={item.fix}
+                            type="button"
+                            variant="outline"
+                            size="touch"
+                            onClick={() => {
+                              if (item.fix === 'registration') {
+                                setRegistrationRegistryId(
+                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                                );
+                                openRegistrationEditor(dogId);
+                              } else if (dog?.owner) {
+                                setAddressTarget({ dogId, owner: dog.owner });
+                              }
+                            }}
+                          >
+                            {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
+                          </Button>
+                        )
+                      )}
+                    </div>
                   )}
                   {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}
                   {showTrials.length === 0 && isTrialsSyncing ? (
@@ -747,6 +831,16 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           );
         })}
       </Tabs>
+
+      {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
+        <DogHandlerSection
+          showId={showId}
+          selectedDogs={selectedDogs}
+          classSelections={classSelections}
+          handlerAssignments={handlerAssignments}
+          onHandlerAssignmentChange={onHandlerAssignmentChange}
+        />
+      )}
 
       {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
         <HandlerClashSection

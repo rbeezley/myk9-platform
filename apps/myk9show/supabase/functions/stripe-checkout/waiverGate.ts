@@ -46,7 +46,7 @@ export function describeMissingWaivers(rows: readonly MissingWaiverRow[]): strin
     const titles = row.waiver_titles?.trim() || 'the club waiver';
     return `${titles} for ${dog}`;
   });
-  return `Accept ${lines.join('; ')} before paying. Go back to your entry, read the waiver and tick the box. Nobody has been charged.`;
+  return `Accept ${lines.join('; ')} before paying. Go back to your entry, read the waivers and type your full name to sign. Nobody has been charged.`;
 }
 
 export async function decideCartWaivers(read: CartWaiversRead): Promise<CartWaiverDecision> {

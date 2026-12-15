@@ -16,8 +16,8 @@ function waivers(overrides: Partial<WizardClubWaivers> = {}): WizardClubWaivers 
       },
     ],
     dogIds: ['dog-a', 'dog-b'],
-    isAccepted: () => false,
-    setAccepted: vi.fn(),
+    signedName: '',
+    setSignedName: vi.fn(),
     retry: vi.fn(),
     blockedReason: null,
     record: vi.fn(),
@@ -27,7 +27,7 @@ function waivers(overrides: Partial<WizardClubWaivers> = {}): WizardClubWaivers 
 }
 
 describe('ClubWaiversSection (MYK9-3064)', () => {
-  it('one unticked box per waiver, naming every dog in the entry', async () => {
+  it('shows each waiver, then one empty name field that signs them all for every dog', async () => {
     const clubWaivers = waivers();
     render(
       <ClubWaiversSection
@@ -37,14 +37,18 @@ describe('ClubWaiversSection (MYK9-3064)', () => {
       />
     );
 
-    const box = screen.getByRole('checkbox', {
-      name: 'I have read Facility and grounds rules and accept it for Biscuit and Pepper.',
-    });
-    expect(box).not.toBeChecked();
     expect(screen.getByText(/Facility and grounds rules \(version 3\)/)).toBeInTheDocument();
+    const field = screen.getByRole('textbox', { name: 'Type your full name to sign' });
+    expect(field).toHaveValue('');
+    // The browser never fills the signature in from a saved profile.
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    expect(field).toHaveAccessibleDescription(
+      'By typing your name, you accept Facility and grounds rules for Biscuit and Pepper.'
+    );
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
-    await userEvent.click(box);
-    expect(clubWaivers.setAccepted).toHaveBeenCalledWith('v-3', true);
+    await userEvent.type(field, 'P');
+    expect(clubWaivers.setSignedName).toHaveBeenCalledWith('P');
   });
 
   it('renders nothing when the show asks for no waiver', () => {
@@ -54,10 +58,10 @@ describe('ClubWaiversSection (MYK9-3064)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('a failed read offers Try again instead of the boxes', () => {
+  it('a failed read offers Try again instead of the signature', () => {
     const clubWaivers = waivers({ status: 'unavailable' });
     render(<ClubWaiversSection clubWaivers={clubWaivers} dogNames={['Biscuit']} />);
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText(/could not load the club waivers/)).toBeInTheDocument();
   });
 });

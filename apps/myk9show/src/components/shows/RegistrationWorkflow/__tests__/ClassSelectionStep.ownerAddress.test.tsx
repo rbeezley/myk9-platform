@@ -249,6 +249,30 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     );
   });
 
+  it('puts a "1 step to enter" chip on the dog tab and a fix button in its panel (MYK9-3093)', async () => {
+    setupStepMocks({ owner: NO_STREET_OR_ZIP });
+    renderStep({ workflowMode: 'exhibitor' });
+
+    expect(await screen.findByText('1 step to enter')).toBeInTheDocument();
+    expect(screen.getByTestId('dog-readiness-note')).toHaveTextContent(/needs your address/i);
+    const fix = screen.getByRole('link', { name: 'Fix address' });
+    expect(fix).toHaveAttribute('href', '/account?section=profile');
+    expect(fix).toHaveAttribute('target', '_blank');
+  });
+
+  it('opens the staff address dialog from the readiness note, and shows no chip for a complete address', async () => {
+    setupStepMocks({ owner: NO_STREET_OR_ZIP, isStaff: true });
+    const staff = renderStep({ workflowMode: 'secretary_new' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix address' }));
+    expect(await screen.findByRole('dialog', { name: "Add Pat Owner's address" })).toBeVisible();
+    staff.unmount();
+
+    setupStepMocks({ owner: COMPLETE });
+    renderStep({ workflowMode: 'exhibitor' });
+    await screen.findByRole('checkbox');
+    expect(screen.queryByText(/to enter/)).not.toBeInTheDocument();
+  });
+
   it('opens the profile in a new tab and re-reads the owner and dogs when the exhibitor returns', async () => {
     mockRefetchProfile.mockResolvedValue(undefined);
     setupStepMocks({ owner: NO_STREET_OR_ZIP });

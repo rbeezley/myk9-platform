@@ -108,13 +108,13 @@ describe('RunDrawPanel', () => {
         void_count: 0,
         unplaced_count: 1,
       },
-      [{ id: 'r1', class_id: 'c1', dog_id: 'd1', joined_via: 'mail_in' }]
+      [{ id: 'r1', class_id: 'c1', dog_id: 'd1', joined_via: 'mail_in', draw_position: 7 }]
     );
     render(<RunDrawPanel showId="show-1" />);
     const list = await screen.findByTestId('unplaced-requests');
     await waitFor(() =>
       expect(list).toHaveTextContent(
-        'Uno, Interior Novice A (Saturday), mailed entry: check its payment against the classes drawn in'
+        'Uno (Uno Dog), Interior Novice A (Saturday), draw #7, mailed entry: check its payment against the classes drawn in'
       )
     );
   });

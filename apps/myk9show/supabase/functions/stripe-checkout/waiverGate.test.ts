@@ -33,7 +33,7 @@ describe('decideCartWaivers (MYK9-3064)', () => {
       body: {
         code: WAIVER_REQUIRED_CODE,
         error:
-          'Accept Facility and grounds rules for Biscuit; Facility and grounds rules for Pepper before paying. Go back to your entry, read the waiver and tick the box. Nobody has been charged.',
+          'Accept Facility and grounds rules for Biscuit; Facility and grounds rules for Pepper before paying. Go back to your entry, read the waivers and type your full name to sign. Nobody has been charged.',
       },
     });
   });
@@ -61,7 +61,7 @@ describe('decideCartWaivers (MYK9-3064)', () => {
 describe('describeMissingWaivers', () => {
   it('never prints a blank name or title', () => {
     expect(describeMissingWaivers([{ dog_id: 'd', call_name: ' ', waiver_titles: null }])).toBe(
-      'Accept the club waiver for your dog before paying. Go back to your entry, read the waiver and tick the box. Nobody has been charged.'
+      'Accept the club waiver for your dog before paying. Go back to your entry, read the waivers and type your full name to sign. Nobody has been charged.'
     );
   });
 });

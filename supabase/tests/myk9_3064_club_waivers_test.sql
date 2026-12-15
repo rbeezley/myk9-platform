@@ -28,6 +28,7 @@
 --     dog's owner changed between an offline paper copy and its replay, or the signer was merged into another person)
 -- W13 card checkout: cart_waivers_missing names only new lines' uncovered dogs, service role only
 -- W14 wait list: a request needs the dog's acceptances, like an entry (owner, co-owner and managers checked)
+-- W15 typed-name signature: required online, stored trimmed, part of the identity, immutable
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -184,7 +185,7 @@ SELECT pg_temp.expect_eq(
   (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.set_show_waivers(uuid, uuid[])', 'EXECUTE')
    OR has_function_privilege('anon', 'public.get_show_waivers(uuid)', 'EXECUTE')
-   OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid, text)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.retire_club_waiver(uuid)', 'EXECUTE'))::text,
   'false', 'W1c anon cannot execute the waiver functions');
 
@@ -275,22 +276,22 @@ SELECT pg_temp.expect_eq(
 -- W6 online acceptance
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online')$q$,
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, 'Pat Owner')$q$,
          pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w1')::jsonb->>'version_id'),
   '55000', 'W6a a stale version is refused: never record text the exhibitor did not see', 'waiver_changed');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online')$q$,
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, 'Pat Owner')$q$,
          pg_temp.id('101'), pg_temp.id('403'), current_setting('myk9.w2')::jsonb->>'version_id'),
   '42501', 'W6b a dog the caller does not own is refused');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.record_waiver_acceptances(
      pg_temp.id('101'), ARRAY[pg_temp.id('401'), pg_temp.id('402')],
-     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online'))::text,
+     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online', NULL, 'Pat Owner'))::text,
   '2', 'W6c one checkout records one acceptance per dog');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.record_waiver_acceptances(
      pg_temp.id('101'), ARRAY[pg_temp.id('401'), pg_temp.id('402')],
-     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online'))::text,
+     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online', NULL, 'Pat Owner'))::text,
   '2', 'W6d recording again returns the same two acceptances');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
@@ -469,7 +470,7 @@ SELECT pg_temp.expect_sqlstate(
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', %L)$q$,
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', %L, 'Pat Owner')$q$,
          pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id', pg_temp.id('017')),
   '42501', 'W12f3 an online acceptance cannot name someone else as the signer');
 SELECT pg_temp.as_user('014');
@@ -504,7 +505,7 @@ UPDATE public.dogs SET owner_id = pg_temp.id('017') WHERE id = pg_temp.id('402')
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('018');
 SELECT count(*) FROM public.record_waiver_acceptances(
-  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online');
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online', NULL, 'Jo Other');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.waiver_acceptances
@@ -631,5 +632,61 @@ FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.waitlist_entries WHERE id IN (pg_temp.id('902'), pg_temp.id('903')))::text,
   '2', 'W14e a show with no waivers and the service role are not checked');
+
+-- ---------------------------------------------------------------------------
+-- W15 typed-name signature (PR 3a, Richard 2026-12-15): an online acceptance is the exhibitor's typed full name.
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online')$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
+  '22023', 'W15a an online acceptance with no typed name is refused', 'waiver_name_missing');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, E'\t P\t')$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
+  '22023', 'W15b a one-letter name is not a signature', 'waiver_name_missing');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, %L)$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id', repeat('a', 201)),
+  '22023', 'W15c a name over 200 characters is refused', 'waiver_name_missing');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
+  'online', NULL, '  Pat    Owner  ');
+-- The same name again, spaced differently: a retry under the same signer, not a new acceptance.
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
+  'online', NULL, E'Pat\tOwner');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text || '/' || string_agg(DISTINCT signed_name, ',') FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('401') AND method = 'online'
+     AND signer_person_id = pg_temp.id('011')),
+  '1/Pat Owner', 'W15d the typed name is stored trimmed, and the same name again adds no row');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
+  'online', NULL, 'Patricia Owner');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('401') AND method = 'online'
+     AND signer_person_id = pg_temp.id('011'))::text,
+  '2', 'W15e a different typed name is its own acceptance');
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.waiver_acceptances SET signed_name = 'Someone Else' WHERE dog_id = %L AND method = 'online'$q$,
+         pg_temp.id('401')),
+  '55000', 'W15f a typed name is never changed', 'waiver_acceptance_immutable');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
+  'paper', pg_temp.id('017'), 'Jo Other');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptances
+   WHERE dog_id = pg_temp.id('402') AND method = 'paper' AND signed_name = 'Jo Other')::text,
+  '1', 'W15g a paper copy can carry the name printed on it');
 
 ROLLBACK;

@@ -1,9 +1,9 @@
 /**
  * MYK9-3064: the club waivers a show requires, and recording an exhibitor's acceptance.
  *
- * The exhibitor ticks one box per waiver, and that one box covers every dog in the entry, so a
- * tick belongs to the exact version she read AND the exact set of dogs it named. Adding or
- * removing a dog, or the club publishing a new version, clears it (the key no longer matches).
+ * The exhibitor signs once per checkout by typing her full name (Richard, 2026-12-15), and that
+ * one signature covers every waiver shown and every dog in the entry. So a signature belongs to
+ * the exact versions she read AND the exact set of dogs named: a change to either clears it.
  *
  * The acceptance is recorded right before anything is filed or paid. The server records only
  * the waiver's CURRENT version for an online acceptance: when the club changed it after the
@@ -12,7 +12,11 @@
  */
 import { supabase } from '@/services/database/supabaseClient';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
-import { WAIVER_CHANGED_CODE, WAIVER_NOT_REQUIRED_CODE } from './waiverCodes';
+import {
+  WAIVER_CHANGED_CODE,
+  WAIVER_NAME_MISSING_CODE,
+  WAIVER_NOT_REQUIRED_CODE,
+} from './waiverCodes';
 
 export interface ShowWaiver {
   waiverId: string;
@@ -24,7 +28,7 @@ export interface ShowWaiver {
 
 /** The show's list of waivers changed (one added or removed) since the exhibitor read it. */
 export const WAIVER_LIST_CHANGED_MESSAGE =
-  'The club changed the waivers for this show while you were entering. Nothing was entered or charged. Read the waivers shown now and tick each box again.';
+  'The club changed the waivers for this show while you were entering. Nothing was entered or charged. Read the waivers shown now and type your name again.';
 
 /** True when the two lists ask for exactly the same waiver versions. */
 export function sameWaiverVersions(a: readonly ShowWaiver[], b: readonly ShowWaiver[]): boolean {
@@ -42,20 +46,29 @@ export const WAIVER_RECORD_FAILED_MESSAGE =
 
 export function waiverChangedMessage(titles: readonly string[]): string {
   const named = titles.length > 0 ? titles.join(', ') : 'a waiver';
-  return `The club changed ${named} while you were entering. Nothing was entered or charged. Read the new version and tick the box again.`;
+  return `The club changed ${named} while you were entering. Nothing was entered or charged. Read the new version and type your name again.`;
 }
 
-/** The tick for this version covering exactly these dogs. */
-export function waiverAcceptanceKey(versionId: string, dogIds: readonly string[]): string {
-  return `${versionId}|${[...dogIds].sort().join(',')}`;
+/** What one signature covers: these exact versions for exactly these dogs. */
+export function signatureKey(waivers: readonly ShowWaiver[], dogIds: readonly string[]): string {
+  const versions = waivers.map(waiver => waiver.versionId).sort();
+  return `${versions.join(',')}|${[...dogIds].sort().join(',')}`;
 }
 
-export function allWaiversAccepted(
-  waivers: readonly ShowWaiver[],
-  dogIds: readonly string[],
-  acceptedKeys: ReadonlySet<string>
-): boolean {
-  return waivers.every(waiver => acceptedKeys.has(waiverAcceptanceKey(waiver.versionId, dogIds)));
+/** The name as the server stores it: trimmed, inner runs of spaces collapsed. */
+export function normalizeSignedName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+/** The server accepts 2 to 200 characters after normalizing. */
+export function isSignedNameValid(name: string): boolean {
+  const length = normalizeSignedName(name).length;
+  return length >= 2 && length <= 200;
+}
+
+/** "Grounds rules", "Grounds rules and Liability", "A, B and C". */
+export function joinTitles(waivers: readonly ShowWaiver[]): string {
+  return namesForWaiver(waivers.map(waiver => waiver.title));
 }
 
 /** "Biscuit", "Biscuit and Pepper", "Biscuit, Pepper and Rex". */
@@ -83,12 +96,14 @@ export async function fetchShowWaivers(showId: string): Promise<ShowWaiver[]> {
  * Record the signed-in exhibitor's acceptance of these versions for these dogs. Throws a
  * `PlainEntryError` worded for her: the club changed a waiver (`onChanged` runs first, so the
  * caller can reload the text), or the acceptance could not be recorded. Retrying is safe: the
- * server adds no second row for the same dog, version and person.
+ * server adds no second row for the same dog, version, person and typed name.
  */
 export async function recordOwnWaiverAcceptances(input: {
   showId: string;
   dogIds: readonly string[];
   waivers: readonly ShowWaiver[];
+  /** The full name she typed as her signature. */
+  signedName: string;
   onChanged?: () => void;
 }): Promise<void> {
   if (input.waivers.length === 0 || input.dogIds.length === 0) return;
@@ -97,6 +112,7 @@ export async function recordOwnWaiverAcceptances(input: {
     p_dog_ids: [...input.dogIds],
     p_waiver_version_ids: input.waivers.map(waiver => waiver.versionId),
     p_method: 'online',
+    p_signed_name: normalizeSignedName(input.signedName),
   });
   if (!error) return;
   if (error.hint === WAIVER_CHANGED_CODE) {
@@ -106,6 +122,9 @@ export async function recordOwnWaiverAcceptances(input: {
   if (error.hint === WAIVER_NOT_REQUIRED_CODE) {
     input.onChanged?.();
     throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
+  }
+  if (error.hint === WAIVER_NAME_MISSING_CODE && error.message) {
+    throw new PlainEntryError(error.message);
   }
   console.error('Recording waiver acceptances failed:', error);
   throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);

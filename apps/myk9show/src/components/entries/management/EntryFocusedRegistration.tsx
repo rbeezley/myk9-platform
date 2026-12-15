@@ -10,6 +10,7 @@ import { formatConfirmationNumberLabel } from '@/features/registration/confirmat
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { EntryStatus } from '@/types/show-registration-types';
 import { EntryFormNotes } from '@/features/entry-form-notes/EntryFormNotes';
+import { ExhibitorNoteCallout } from '@/features/exhibitor-notes/ExhibitorNoteCallout';
 import { EnrollmentCard } from './EnrollmentCard';
 import type { EnrollmentCardProps } from './EnrollmentCard.types';
 import type { ShowRegistrationGroup } from './showRegistrationProjection';
@@ -181,6 +182,14 @@ export function EntryFocusedRegistration({
       </header>
 
       <div className="px-5 pb-2">
+        {registration.exhibitorNote && (
+          <div className="pb-2">
+            <ExhibitorNoteCallout
+              note={registration.exhibitorNote}
+              notByDogOwner={!!ownerId && registration.exhibitorNote.authorId !== ownerId}
+            />
+          </div>
+        )}
         <div className="border-t border-border/60 py-2">
           <EntryFormChecklist
             checklist={checklist}

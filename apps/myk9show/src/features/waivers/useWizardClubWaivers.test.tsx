@@ -53,18 +53,18 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     expect(result.current.blockedReason).toBeNull();
   });
 
-  it('blocks until ticked, and a dog added afterwards needs a new tick', async () => {
+  it('blocks until signed, and a dog added afterwards needs a new signature', async () => {
     mockRpc.mockResolvedValue({ data: [row], error: null });
     const { result, rerender } = setup({ dogIds: ['dog-a'] });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
 
-    act(() => result.current.setAccepted('v-3', true));
-    expect(result.current.isAccepted('v-3')).toBe(true);
+    act(() => result.current.setSignedName('Pat Owner'));
+    expect(result.current.signedName).toBe('Pat Owner');
     expect(result.current.blockedReason).toBeNull();
 
     rerender({ dogIds: ['dog-a', 'dog-b'], enabled: true });
-    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.signedName).toBe('');
     expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
   });
 
@@ -75,7 +75,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     expect(result.current.blockedReason).toBe(WAIVERS_UNAVAILABLE_REASON);
   });
 
-  it('records the ticked versions for every dog; a changed waiver clears the ticks', async () => {
+  it('records the signed versions for every dog with the typed name; a changed waiver clears it', async () => {
     mockRpc.mockImplementation(async (fn: string) =>
       fn === 'get_show_waivers'
         ? { data: [row], error: null }
@@ -83,7 +83,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     );
     const { result } = setup({ dogIds: ['dog-b', 'dog-a'] });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    act(() => result.current.setAccepted('v-3', true));
+    act(() => result.current.setSignedName('Pat Owner'));
 
     await act(async () => {
       await expect(result.current.record()).rejects.toThrow(/changed Grounds rules/);
@@ -93,8 +93,9 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       p_dog_ids: ['dog-a', 'dog-b'],
       p_waiver_version_ids: ['v-3'],
       p_method: 'online',
+      p_signed_name: 'Pat Owner',
     });
-    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.signedName).toBe('');
   });
 
   // Codex PR 5286: the page may show an old list. Submit reads it fresh and records nothing
@@ -111,14 +112,14 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     });
     const { result } = setup({ dogIds: ['dog-a'] });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    act(() => result.current.setAccepted('v-3', true));
+    act(() => result.current.setSignedName('Pat Owner'));
 
     await act(async () => {
       await expect(result.current.record()).rejects.toThrow(/changed the waivers for this show/);
     });
     expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
     await waitFor(() => expect(result.current.waivers).toHaveLength(2));
-    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.signedName).toBe('');
     expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
   });
 
@@ -137,7 +138,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
   });
 
-  it('a removed waiver (waiver_not_required) clears the ticks and asks again', async () => {
+  it('a removed waiver (waiver_not_required) clears the signature and asks again', async () => {
     mockRpc.mockImplementation(async (fn: string) =>
       fn === 'get_show_waivers'
         ? { data: [row], error: null }
@@ -145,12 +146,12 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
     );
     const { result } = setup({ dogIds: ['dog-a'] });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    act(() => result.current.setAccepted('v-3', true));
+    act(() => result.current.setSignedName('Pat Owner'));
 
     await act(async () => {
       await expect(result.current.record()).rejects.toThrow(/changed the waivers for this show/);
     });
-    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.signedName).toBe('');
   });
 
   it('a show with no waivers, still none at submit, records nothing', async () => {
@@ -181,16 +182,26 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
   });
 
   // Codex PR 5286 round 4: emptying the entry and building it again asks again.
-  it('an emptied entry rebuilt for the same dog is not pre-ticked', async () => {
+  it('an emptied entry rebuilt for the same dog is not pre-signed', async () => {
     mockRpc.mockResolvedValue({ data: [row], error: null });
     const { result, rerender } = setup({ dogIds: ['dog-a'] });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    act(() => result.current.setAccepted('v-3', true));
-    expect(result.current.isAccepted('v-3')).toBe(true);
+    act(() => result.current.setSignedName('Pat Owner'));
+    expect(result.current.signedName).toBe('Pat Owner');
 
     rerender({ dogIds: [], enabled: true });
     rerender({ dogIds: ['dog-a'], enabled: true });
-    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.signedName).toBe('');
     expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+  });
+
+  it('a one-letter name does not unblock the entry', async () => {
+    mockRpc.mockResolvedValue({ data: [row], error: null });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.setSignedName(' P '));
+    expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+    act(() => result.current.setSignedName('Pat Owner'));
+    expect(result.current.blockedReason).toBeNull();
   });
 });

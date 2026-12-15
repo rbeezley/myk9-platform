@@ -471,7 +471,7 @@ describe('CartPage split checkout wiring', () => {
 
     await waitFor(() =>
       expect(setErrorMock).toHaveBeenCalledWith(
-        "Your waitlist request for Other Class is saved. Accept the club's waivers for this show before joining the wait list: Liability Release. Nothing was charged. Open your entry, tick each waiver, then try again."
+        "Your waitlist request for Other Class is saved. Accept the club's waivers for this show before joining the wait list: Liability Release. Nothing was charged. Open your entry, read the waivers and type your full name, then try again."
       )
     );
     expect(removeItemMock).toHaveBeenCalledWith('item-other');

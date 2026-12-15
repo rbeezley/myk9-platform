@@ -14,6 +14,7 @@ interface UnplacedRequest {
   id: string;
   drawPosition: number;
   dogName: string;
+  registeredName: string;
   className: string;
   trialName: string;
   mailed: boolean;
@@ -51,6 +52,7 @@ async function readUnplacedPage(showId: string, after: number): Promise<Unplaced
       id: r.id,
       drawPosition: r.draw_position ?? 0,
       dogName: dog?.call_name || dog?.name || 'A dog',
+      registeredName: dog?.call_name && dog.name && dog.name !== dog.call_name ? dog.name : '',
       className: cls?.name ?? 'A class',
       trialName: cls?.trials?.name ?? '',
       mailed: r.joined_via === 'mail_in',
@@ -86,8 +88,9 @@ export function UnplacedDrawRequests({ showId, total }: { showId: string; total:
       <ul className="list-disc pl-5">
         {rows.map(u => (
           <li key={u.id}>
-            {u.dogName}, {u.className}
-            {u.trialName ? ` (${u.trialName})` : ''}
+            {u.dogName}
+            {u.registeredName ? ` (${u.registeredName})` : ''}, {u.className}
+            {u.trialName ? ` (${u.trialName})` : ''}, draw #{u.drawPosition}
             {u.mailed ? ', mailed entry: check its payment against the classes drawn in' : ''}
           </li>
         ))}

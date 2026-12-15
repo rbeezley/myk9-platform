@@ -86,4 +86,22 @@ describe('confirmed show phase', () => {
     await expect(inFlight).resolves.toBe('first_received');
     expect(confirmedShowPhase('s1')).toBeNull();
   });
+
+  it('does not let a read started before another tab dropped the answer write it back', async () => {
+    let release: (v: unknown) => void = () => {};
+    rpc.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+    const inFlight = fetchShowEntryMethod('s1');
+    // Another tab drops the answer: it only touches shared storage, never this tab's memory.
+    window.localStorage.setItem('myk9.showEntryPhaseGen.v2.s1', '1');
+    release({ data: 'first_received', error: null });
+    await expect(inFlight).resolves.toBe('first_received');
+    expect(confirmedShowPhase('s1')).toBeNull();
+  });
+
+  it('advances the shared generation when this tab drops the answer', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await reconfirmShowPhase('s1', { changed: true });
+    vi.restoreAllMocks();
+    expect(Number(window.localStorage.getItem('myk9.showEntryPhaseGen.v2.s1'))).toBeGreaterThan(0);
+  });
 });

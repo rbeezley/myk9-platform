@@ -166,4 +166,44 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     );
     expect(screen.getByText(/Willow and Scout are both in/)).toBeInTheDocument();
   });
+
+  it('drops a "decide at the show" choice when a handler is typed for the dog elsewhere', async () => {
+    render(<StaleDeferralHarness onPending={vi.fn()} />);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Give Scout Sam' }));
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
 });
+
+function StaleDeferralHarness({ onPending }: { onPending: (count: number) => void }) {
+  const [assignments, setAssignments] = useState<Record<string, HandlerInfo>>({
+    'willow|cNovA': owner,
+    'scout|cNovA': owner,
+  });
+  const [deferred, setDeferred] = useState<string[]>(['scout+willow>scout']);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setAssignments(prev => ({
+            ...prev,
+            'scout|cNovA': { handlerId: '', handlerName: 'Sam', isOwner: false },
+          }))
+        }
+      >
+        Give Scout Sam
+      </button>
+      <HandlerClashSection
+        selectedDogs={['willow', 'scout']}
+        classSelections={[pick('willow', 'cNovA'), pick('scout', 'cNovA')]}
+        existingEntries={[]}
+        handlerAssignments={assignments}
+        onHandlerAssignmentChange={setAssignments}
+        deferredPairKeys={deferred}
+        onDeferredChange={setDeferred}
+        onPendingChange={onPending}
+      />
+    </>
+  );
+}

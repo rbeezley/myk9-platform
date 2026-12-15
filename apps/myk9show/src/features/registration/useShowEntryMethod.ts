@@ -46,9 +46,33 @@ export function confirmedShowPhase(showId: string): ConfirmedShowPhase | null {
 /**
  * Per-show generation, advanced whenever the stored answer is dropped. A read that started before the drop
  * must not write its (older) answer back, so it only records when the generation is unchanged.
+ *
+ * Kept in shared storage because the answer is: a drop in another tab must stop this tab's in-flight read
+ * too. The in-memory copy covers blocked storage. The check-then-write is not atomic across tabs, but both
+ * steps are synchronous, which leaves only a same-instant race (and the server refuses the entry at sync).
  */
-const generations = new Map<string, number>();
-const generationOf = (showId: string) => generations.get(showId) ?? 0;
+const memoryGenerations = new Map<string, number>();
+const generationKey = (showId: string) => `myk9.showEntryPhaseGen.v2.${showId}`;
+
+function generationOf(showId: string): string {
+  let stored = '';
+  try {
+    stored = window.localStorage.getItem(generationKey(showId)) ?? '';
+  } catch {
+    // Blocked storage: the in-memory count still guards this tab.
+  }
+  return `${stored}|${memoryGenerations.get(showId) ?? 0}`;
+}
+
+function advanceGeneration(showId: string): void {
+  memoryGenerations.set(showId, (memoryGenerations.get(showId) ?? 0) + 1);
+  try {
+    const current = Number(window.localStorage.getItem(generationKey(showId))) || 0;
+    window.localStorage.setItem(generationKey(showId), String(current + 1));
+  } catch {
+    // Blocked storage holds no record to trust either.
+  }
+}
 
 function recordConfirmedPhase(showId: string, phase: ShowEntryMethod): void {
   try {
@@ -71,7 +95,7 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
 }
 
 function dropConfirmedPhase(showId: string): void {
-  generations.set(showId, generationOf(showId) + 1);
+  advanceGeneration(showId);
   try {
     window.localStorage.removeItem(phaseKey(showId));
   } catch {

@@ -66,6 +66,17 @@ export function getEntryListHref(showId: string, exception: EntryManagementExcep
   return `/shows/${encodeURIComponent(showId)}/entries?${query}`;
 }
 
+/** Query param that scrolls the Waitlist tab to the judge-day limits (MYK9-3054). */
+export const JUDGE_LIMITS_FOCUS_PARAM = 'focus';
+export const JUDGE_LIMITS_FOCUS_VALUE = 'judge-limits';
+/** The element id the Waitlist tab gives the judge-day limits section. */
+export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
+
+/** The Waitlist tab, scrolled to where the daily limit per judge is set. */
+export function getJudgeLimitsHref(showId: string): string {
+  return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
+}
+
 function countBadge(count: number | undefined): { attentionLabel?: string } {
   return count !== undefined && count > 0 ? { attentionLabel: count.toLocaleString() } : {};
 }

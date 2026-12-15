@@ -8,7 +8,8 @@
  * again are listed above it (MYK9-1988).
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertCircle, ListOrdered } from 'lucide-react';
@@ -32,6 +33,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
+import {
+  JUDGE_LIMITS_ELEMENT_ID,
+  JUDGE_LIMITS_FOCUS_PARAM,
+  JUDGE_LIMITS_FOCUS_VALUE,
+} from '@/components/entries/management/entryManagementViews';
 
 interface WaitlistManagementPageProps {
   showId: string;
@@ -65,6 +71,15 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     handleRemoveFromWaitlist,
     handleWithdrawOffer,
   } = useWaitlistManagementData(showId);
+
+  // "Entry limits" in the Show tools lands here: scroll to the judge-day limits once they render.
+  const [searchParams] = useSearchParams();
+  const wantsJudgeLimits = searchParams.get(JUDGE_LIMITS_FOCUS_PARAM) === JUDGE_LIMITS_FOCUS_VALUE;
+  const hasJudgeDays = judgeDays.length > 0;
+  useEffect(() => {
+    if (!wantsJudgeLimits || !hasJudgeDays) return;
+    document.getElementById(JUDGE_LIMITS_ELEMENT_ID)?.scrollIntoView?.({ block: 'start' });
+  }, [wantsJudgeLimits, hasJudgeDays]);
 
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));
@@ -176,11 +191,13 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
       )}
 
       {judgeDays.length > 0 && (
-        <JudgeCapacityOverview
-          judgeDays={judgeDays}
-          onViewWaitList={viewJudgeDay}
-          capacityShowId={showId}
-        />
+        <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20">
+          <JudgeCapacityOverview
+            judgeDays={judgeDays}
+            onViewWaitList={viewJudgeDay}
+            capacityShowId={showId}
+          />
+        </div>
       )}
 
       {selectedJudgeDay && (

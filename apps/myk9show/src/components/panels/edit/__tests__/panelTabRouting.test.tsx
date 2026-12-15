@@ -89,7 +89,7 @@ describe('failed Save on a hidden tab', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('Class: switches to Requirements and focuses the invalid class entry fee', async () => {
+  it('Class: switches to Fee and requirements and focuses the invalid class entry fee', async () => {
     const onSave = vi.fn();
     const { user } = render(
       <ClassEditPanel
@@ -115,7 +115,7 @@ describe('failed Save on a hidden tab', () => {
     await user.click(await screen.findByRole('option', { name: 'Completed' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(selected()).toMatch(/Requirements/));
+    await waitFor(() => expect(selected()).toMatch(/Fee and requirements/));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'classEntryFee'));
     expect(onSave).not.toHaveBeenCalled();
   });

@@ -159,6 +159,7 @@ export default defineConfig({
       '../../supabase/functions/generate-trial-packet/*.test.ts',
       '../../supabase/functions/remind-print-trial-packet/*.test.ts',
       '../../supabase/functions/remind-registry-deadline/*.test.ts',
+      '../../supabase/functions/send-club-follow-alerts/*.test.ts',
       '../../supabase/functions/_shared/showCloseout/*.test.ts',
       '../../supabase/functions/_shared/registrySelectors.test.ts',
       '../../supabase/functions/send-access-request-emails/*.test.ts',

@@ -305,7 +305,9 @@ BEGIN
     ('public.get_show_officials(uuid)'),
     ('public.shows_card_entries_paused(uuid[])'),
     ('public.tv_board_entries(uuid,uuid[])'),
-    ('public.tv_class_entry_counts(uuid,uuid[])')
+    ('public.tv_class_entry_counts(uuid,uuid[])'),
+    -- MYK9-3069: the unsubscribe link in a club-follow email works signed out (random uuid token, deletes one follow):
+    ('public.unfollow_club_by_token(uuid)')
   ),
   allowed_oid AS (
     SELECT sig, pg_catalog.to_regprocedure(sig)::oid AS fn_oid FROM anon_allowed

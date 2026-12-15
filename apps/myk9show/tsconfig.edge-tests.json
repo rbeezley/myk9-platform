@@ -71,6 +71,7 @@
     "../../supabase/functions/generate-trial-packet/*.test.ts",
     "../../supabase/functions/remind-print-trial-packet/*.test.ts",
     "../../supabase/functions/remind-registry-deadline/*.test.ts",
+    "../../supabase/functions/send-club-follow-alerts/*.test.ts",
     "../../supabase/functions/_shared/support/*.test.ts",
     "../../supabase/functions/send-support-digest/*.test.ts",
     "../../supabase/functions/_shared/showCloseout/*.test.ts",

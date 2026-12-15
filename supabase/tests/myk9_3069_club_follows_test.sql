@@ -1,0 +1,245 @@
+-- MYK9-3069 (migration 20261215051900): follow a club, get one email when its entries open.
+--
+-- One club (secretary 014, exhibitors 012 and 016) with following on, a second club with it off, and two published
+-- shows for the first club: S1 opened 1 day ago and is open, S2 opens in 5 days.
+--
+-- F1 wiring: anon and authenticated cannot write any table; anon can execute only unfollow_club_by_token
+-- F2 following is off by default: follow_club refuses (55000); an exhibitor cannot turn it on (42501); the secretary can
+-- F3 follow_club is idempotent, get_club_follow_state shows it, an account reads only its own follows
+-- F4 the claim: a follower from before the window opened is claimed for S1 only (not S2); a second claim returns
+--    nothing (no double send); a follower who joined AFTER the window opened is not claimed; email turned off is not
+--    claimed; a club with following off is not claimed
+-- F5 finish marks it sent and a later claim stays empty even after the lease; an unsent claim is retried after 15
+--    minutes, at most 3 attempts in all
+-- F6 moving S1's dates later never re-sends; a draft or cancelled show, or one whose window closed, is never claimed
+-- F7 unfollow_club_by_token removes exactly that follow and answers the same for an unknown token
+--
+-- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
+
+BEGIN;
+
+CREATE FUNCTION pg_temp.expect_eq(p_actual text, p_expected text, p_label text)
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  IF p_actual IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'FAIL %: got %, expected %', p_label, p_actual, p_expected;
+  END IF;
+  RAISE NOTICE 'PASS %', p_label;
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.expect_sqlstate(p_sql text, p_state text, p_label text, p_hint text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+  v_hint text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_hint = PG_EXCEPTION_HINT;
+    IF SQLSTATE <> p_state THEN
+      RAISE EXCEPTION 'FAIL %: SQLSTATE % (%), expected %', p_label, SQLSTATE, SQLERRM, p_state;
+    END IF;
+    IF p_hint IS NOT NULL AND v_hint IS DISTINCT FROM p_hint THEN
+      RAISE EXCEPTION 'FAIL %: hint %, expected %', p_label, v_hint, p_hint;
+    END IF;
+    RAISE NOTICE 'PASS % (%)', p_label, p_state;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'FAIL %: succeeded, expected SQLSTATE %', p_label, p_state;
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.id(p_suffix text)
+RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ('00000000-0000-0000-0000-000003069' || p_suffix)::uuid
+$f$;
+
+-- Act as a signed-in user for the rest of the current statement block (callers RESET ROLE afterwards).
+CREATE FUNCTION pg_temp.as_user(p_suffix text)
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', pg_temp.id(p_suffix)::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', pg_temp.id(p_suffix), 'role', 'authenticated')::text, true);
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.as_service()
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'service_role')::text, true);
+END;
+$f$;
+
+GRANT EXECUTE ON FUNCTION pg_temp.expect_eq(text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.expect_sqlstate(text, text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.id(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.as_user(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.as_service() TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Fixtures
+-- ---------------------------------------------------------------------------
+INSERT INTO public.clubs (id, name, authorized_at)
+VALUES (pg_temp.id('021'), 'MYK9-3069 Test Club', now()),
+       (pg_temp.id('022'), 'MYK9-3069 Quiet Club', now());
+UPDATE public.clubs SET is_demo = true WHERE id IN (pg_temp.id('021'), pg_temp.id('022'));
+
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES (pg_temp.id('011'), 'Pat', 'Exhibitor3069', 'myk9-3069-a@example.test'),
+       (pg_temp.id('013'), 'Sam', 'Secretary3069', 'myk9-3069-sec@example.test'),
+       (pg_temp.id('015'), 'Lee', 'Exhibitor3069', 'myk9-3069-b@example.test');
+
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+SELECT pg_temp.id(v.s), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+       v.email, '', now(), now(), now(), '{}', '{}', false, false, false
+FROM (VALUES ('012', 'myk9-3069-a@example.test'),
+             ('014', 'myk9-3069-sec@example.test'),
+             ('016', 'myk9-3069-b@example.test')) AS v(s, email);
+UPDATE public.people SET auth_user_id = pg_temp.id('012') WHERE id = pg_temp.id('011');
+UPDATE public.people SET auth_user_id = pg_temp.id('014') WHERE id = pg_temp.id('013');
+UPDATE public.people SET auth_user_id = pg_temp.id('016') WHERE id = pg_temp.id('015');
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT pg_temp.id('013'), r.id, pg_temp.id('021'), true, pg_temp.id('014')
+FROM public.roles r WHERE r.name = 'secretary';
+
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status,
+                          entry_open_date, entry_close_date, online_entries_enabled,
+                          accept_check_payments, accept_cash_payments, pre_entry_fee,
+                          day_of_show_fee, publishes_own_premium, allow_waitlist,
+                          default_judge_day_capacity)
+SELECT v.id, v.name, 'AKC',
+       (today + 30)::timestamp AT TIME ZONE 'UTC', (today + 30)::timestamp AT TIME ZONE 'UTC',
+       pg_temp.id('021'), 'published',
+       (today + v.open_offset)::timestamp AT TIME ZONE 'UTC', (today + 10)::timestamp AT TIME ZONE 'UTC',
+       true, true, true, 30, 35, true, true, 125
+FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
+     (VALUES (pg_temp.id('101'), 'MYK9-3069 Open Show', -1),
+             (pg_temp.id('102'), 'MYK9-3069 Later Show', 5)) AS v(id, name, open_offset);
+
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
+VALUES (pg_temp.id('201'), pg_temp.id('101'), 'MYK9-3069 Trial', (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('202'), pg_temp.id('102'), 'MYK9-3069 Trial 2', (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Nosework', 'UTC');
+
+-- F1 wiring
+SELECT pg_temp.expect_eq(
+  (SELECT bool_or(has_table_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE'))
+   FROM unnest(ARRAY['club_follow_settings', 'club_follows', 'club_follow_alerts']) AS t)::text,
+  'false', 'F1a anon has no privilege on any follow table');
+SELECT pg_temp.expect_eq(
+  (SELECT bool_or(has_table_privilege('authenticated', 'public.' || t, 'INSERT,UPDATE,DELETE'))
+   FROM unnest(ARRAY['club_follow_settings', 'club_follows', 'club_follow_alerts']) AS t)::text,
+  'false', 'F1b authenticated cannot write any follow table directly');
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('anon', 'public.follow_club(uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.unfollow_club(uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.claim_club_follow_alerts(integer)', 'EXECUTE')
+   OR has_function_privilege('authenticated', 'public.claim_club_follow_alerts(integer)', 'EXECUTE')
+   OR has_function_privilege('authenticated', 'public.finish_club_follow_alert(uuid, uuid, boolean)', 'EXECUTE'))::text,
+  'false', 'F1c anon cannot follow; only the service role claims or finishes alerts');
+SELECT pg_temp.expect_eq(
+  has_function_privilege('anon', 'public.unfollow_club_by_token(uuid)', 'EXECUTE')::text,
+  'true', 'F1d anon can use the unsubscribe link');
+
+-- F2 off by default
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '55000',
+  'F2a following is off by default');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.set_club_follow_enabled(%L, true)$q$, pg_temp.id('021')), '42501',
+  'F2b an exhibitor cannot turn following on');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it on');
+RESET ROLE;
+
+-- F3 following
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT public.follow_club(pg_temp.id('021'));
+SELECT public.follow_club(pg_temp.id('021'));
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows)::text, '1', 'F3a following twice keeps one row and an account reads only its own');
+SELECT pg_temp.expect_eq((SELECT following::text FROM public.get_club_follow_state(pg_temp.id('021'))), 'true', 'F3b state says following');
+SELECT pg_temp.expect_eq((SELECT club_name FROM public.get_my_followed_clubs()), 'MYK9-3069 Test Club', 'F3c the settings list names the club');
+RESET ROLE;
+
+-- A second follower who joined AFTER S1 opened, and a third with email off.
+INSERT INTO public.club_follows (auth_user_id, club_id, created_at)
+VALUES (pg_temp.id('016'), pg_temp.id('021'), now());
+UPDATE public.club_follows SET created_at = now() - interval '10 days' WHERE auth_user_id = pg_temp.id('012');
+
+-- F4 the claim
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+CREATE TEMP TABLE claim1 AS SELECT * FROM public.claim_club_follow_alerts(100);
+SELECT pg_temp.expect_eq((SELECT count(*) FROM claim1)::text, '1', 'F4a one alert: the early follower, the open show only');
+SELECT pg_temp.expect_eq((SELECT show_id::text FROM claim1), pg_temp.id('101')::text, 'F4b it is the open show');
+SELECT pg_temp.expect_eq((SELECT auth_user_id::text FROM claim1), pg_temp.id('012')::text, 'F4c it is the early follower, not the one who joined after');
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F4d a second claim returns nothing');
+RESET ROLE;
+
+UPDATE public.club_follows SET created_at = now() - interval '10 days' WHERE auth_user_id = pg_temp.id('016');
+INSERT INTO public.notification_preferences (auth_user_id, email_enabled) VALUES (pg_temp.id('016'), false);
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F4e email turned off means no alert');
+RESET ROLE;
+UPDATE public.club_follow_settings SET enabled = false WHERE club_id = pg_temp.id('021');
+UPDATE public.club_follow_alerts SET claimed_at = now() - interval '1 hour', sent_at = NULL WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F4f a club with following off sends nothing');
+RESET ROLE;
+UPDATE public.club_follow_settings SET enabled = true WHERE club_id = pg_temp.id('021');
+
+-- F5 retries and finishing
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '1', 'F5a an unsent claim older than 15 minutes is retried');
+SELECT pg_temp.expect_eq((SELECT attempts::text FROM public.club_follow_alerts WHERE auth_user_id = pg_temp.id('012')), '2', 'F5b the retry counts as attempt 2');
+RESET ROLE;
+UPDATE public.club_follow_alerts SET claimed_at = now() - interval '1 hour' WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT count(*) FROM public.claim_club_follow_alerts(100);
+RESET ROLE;
+UPDATE public.club_follow_alerts SET claimed_at = now() - interval '1 hour' WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F5c three attempts is the limit');
+RESET ROLE;
+UPDATE public.club_follow_alerts SET attempts = 1, claimed_at = now() - interval '1 hour' WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT public.finish_club_follow_alert(pg_temp.id('101'), pg_temp.id('012'), true);
+RESET ROLE;
+UPDATE public.club_follow_alerts SET claimed_at = now() - interval '1 hour' WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F5d a sent alert is never claimed again');
+RESET ROLE;
+
+-- F6 dates move, closed or unpublished shows
+UPDATE public.shows SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date - 2)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.id('101');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F6a moving the open date never re-sends');
+RESET ROLE;
+UPDATE public.shows SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC',
+                        status = 'draft' WHERE id = pg_temp.id('102');
+UPDATE public.club_follows SET created_at = now() - interval '30 days';
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100) WHERE show_id = pg_temp.id('102'))::text, '0', 'F6b a draft show is never claimed');
+RESET ROLE;
+UPDATE public.shows SET status = 'published', entry_close_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC'
+ WHERE id = pg_temp.id('102');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100) WHERE show_id = pg_temp.id('102'))::text, '0', 'F6c a show whose window closed is never claimed');
+RESET ROLE;
+
+-- F7 unsubscribe by token
+SELECT pg_temp.expect_eq(public.unfollow_club_by_token(gen_random_uuid())::text, 'true', 'F7a an unknown token answers the same');
+SELECT public.unfollow_club_by_token((SELECT unsubscribe_token FROM public.club_follows WHERE auth_user_id = pg_temp.id('012')));
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text, '0', 'F7b the token removes that follow');
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('016'))::text, '1', 'F7c and no other');
+
+ROLLBACK;

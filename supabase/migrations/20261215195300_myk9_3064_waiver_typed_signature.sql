@@ -56,8 +56,8 @@ DECLARE
   v_signer uuid := private.person_merge_resolve(p_signer_person_id);
   v_is_official boolean;
   v_bad uuid;
-  -- The name as typed, trimmed, inner runs of spaces collapsed; blank is no name.
-  v_name text := NULLIF(regexp_replace(btrim(COALESCE(p_signed_name, '')), '\s+', ' ', 'g'), '');
+  -- The name as typed: every run of whitespace collapsed to one space, then trimmed; blank is no name.
+  v_name text := NULLIF(btrim(regexp_replace(COALESCE(p_signed_name, ''), '\s+', ' ', 'g')), '');
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Sign in to accept a waiver.' USING ERRCODE = '42501';

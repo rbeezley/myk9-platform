@@ -86,7 +86,8 @@ export const ClubWaiversSection = ({
           id="club-waiver-signature"
           value={signedName}
           onChange={event => setSignedName(event.target.value)}
-          autoComplete="name"
+          // Never filled in by the browser: the exhibitor types the signature themselves (Codex PR 5299 r1).
+          autoComplete="off"
           maxLength={200}
           aria-describedby="club-waiver-signature-meaning"
           className="min-h-11 text-base"

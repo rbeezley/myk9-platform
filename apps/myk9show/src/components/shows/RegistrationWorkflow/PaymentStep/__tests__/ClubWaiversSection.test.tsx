@@ -40,6 +40,8 @@ describe('ClubWaiversSection (MYK9-3064)', () => {
     expect(screen.getByText(/Facility and grounds rules \(version 3\)/)).toBeInTheDocument();
     const field = screen.getByRole('textbox', { name: 'Type your full name to sign' });
     expect(field).toHaveValue('');
+    // The browser never fills the signature in from a saved profile.
+    expect(field).toHaveAttribute('autocomplete', 'off');
     expect(field).toHaveAccessibleDescription(
       'By typing your name, you accept Facility and grounds rules for Biscuit and Pepper.'
     );

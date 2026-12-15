@@ -643,7 +643,7 @@ SELECT pg_temp.expect_sqlstate(
          pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
   '22023', 'W15a an online acceptance with no typed name is refused', 'waiver_name_missing');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, '  P ')$q$,
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', NULL, E'\t P\t')$q$,
          pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
   '22023', 'W15b a one-letter name is not a signature', 'waiver_name_missing');
 SELECT pg_temp.expect_sqlstate(
@@ -653,6 +653,10 @@ SELECT pg_temp.expect_sqlstate(
 SELECT count(*) FROM public.record_waiver_acceptances(
   pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
   'online', NULL, '  Pat    Owner  ');
+-- The same name again, spaced differently: a retry under the same signer, not a new acceptance.
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid],
+  'online', NULL, E'Pat\tOwner');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text || '/' || string_agg(DISTINCT signed_name, ',') FROM public.waiver_acceptances

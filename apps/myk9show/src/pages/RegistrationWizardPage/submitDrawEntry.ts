@@ -11,7 +11,10 @@ import {
   DRAW_ENTERED_MESSAGE,
   submitEntryDrawRequests,
 } from '@/features/registration/submitEntryDrawRequests';
-import { fetchShowEntryMethod, offlineShowPhase } from '@/features/registration/useShowEntryMethod';
+import {
+  fetchShowEntryMethod,
+  lastKnownShowPhase,
+} from '@/features/registration/useShowEntryMethod';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
@@ -51,10 +54,9 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
-    // Offline desk: refuse a show still before its draw, by the replicated show row (every staff
-    // device, MYK9-3072) or this device's last confirmed answer, so no local entry or payment is
-    // recorded that the server would only reject at sync. A show neither source knows stays open.
-    if ((await offlineShowPhase(ctx.showId)) === 'random_draw') {
+    // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
+    // is recorded that the server would only reject at sync. A show never seen stays open.
+    if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
       throw new PlainEntryError(DESK_DRAW_MESSAGE);
     }
     return false;

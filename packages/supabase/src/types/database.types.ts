@@ -9857,7 +9857,6 @@ export type Database = {
           end_date: string
           entry_close_date: string | null
           entry_method: string
-          entry_draw_ran_at: string | null
           entry_close_time: string
           entry_open_date: string | null
           entry_open_time: string
@@ -9951,7 +9950,6 @@ export type Database = {
           end_date: string
           entry_close_date?: string | null
           entry_method?: string
-          entry_draw_ran_at?: string | null
           entry_close_time?: string
           entry_open_date?: string | null
           entry_open_time?: string
@@ -10044,7 +10042,6 @@ export type Database = {
           end_date?: string
           entry_close_date?: string | null
           entry_method?: string
-          entry_draw_ran_at?: string | null
           entry_close_time?: string
           entry_open_date?: string | null
           entry_open_time?: string

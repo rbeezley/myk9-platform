@@ -1,11 +1,9 @@
--- MYK9-3072 (migration 20261215104700): two ways a draw show could be entered before its draw.
+-- MYK9-3072 (migration 20261215104700): an expired cart cannot pay for a draw show before its draw.
 --
 -- C1 an expired cart with items on a draw show cannot be reactivated or fulfilled before the draw (55000)
 -- C2 an expired empty cart on a draw show can be reactivated
 -- C3 a first-received show recovers expired carts as before
 -- C4 after the draw an expired cart on that show recovers
--- P1 shows.entry_draw_ran_at cannot be written or inserted by anyone but the draw (42501)
--- P2 the draw stamps it with draw_runs.run_at; unrelated edits keep it; clearing is refused
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -154,19 +152,7 @@ SELECT pg_temp.expect_eq(
   (SELECT status FROM public.entry_carts WHERE id = pg_temp.id('503')), 'active',
   'C3 a first-received show recovers an expired cart');
 
--- P1: nobody but the draw writes shows.entry_draw_ran_at.
-SELECT pg_temp.expect_sqlstate(
-  format('UPDATE public.shows SET entry_draw_ran_at = now() WHERE id = %L', pg_temp.id('101')),
-  '42501', 'P1a a direct write of the draw-ran time is refused');
-SELECT pg_temp.expect_sqlstate(
-  format('INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status, entry_draw_ran_at) VALUES (%L, ''X'', ''AKC'', now(), now(), %L, ''draft'', now())',
-         pg_temp.id('109'), pg_temp.id('021')),
-  '42501', 'P1b a new show cannot start with a draw-ran time');
-SELECT pg_temp.expect_eq(
-  (SELECT (entry_draw_ran_at IS NULL)::text FROM public.shows WHERE id = pg_temp.id('101')), 'true',
-  'P1c a draw show starts with no draw-ran time');
-
--- P2: the draw stamps the show with its run time, and an unrelated show edit keeps it.
+-- C4: after the draw, an expired cart with items on that show recovers.
 INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, exhibitor_id, status)
 VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.id('403'), pg_temp.profile(), 'requested');
 SELECT set_config('request.jwt.claim.sub', pg_temp.id('014')::text, true);
@@ -174,22 +160,8 @@ SELECT set_config('request.jwt.claims',
   jsonb_build_object('sub', pg_temp.id('014'), 'role', 'authenticated')::text, true);
 SELECT public.run_entry_draw(pg_temp.id('101'));
 SELECT pg_temp.expect_eq(
-  (SELECT (s.entry_draw_ran_at = d.run_at)::text
-   FROM public.shows s JOIN public.draw_runs d ON d.show_id = s.id
-   WHERE s.id = pg_temp.id('101')),
-  'true', 'P2a the draw copies its run time to the show');
-SELECT pg_temp.expect_eq(
-  current_setting('myk9.entry_draw_running', true), '',
-  'P2b the draw lowers its setting afterwards');
-UPDATE public.shows SET name = 'MYK9-3072 X Draw renamed' WHERE id = pg_temp.id('101');
-SELECT pg_temp.expect_eq(
-  (SELECT (entry_draw_ran_at IS NOT NULL)::text FROM public.shows WHERE id = pg_temp.id('101')), 'true',
-  'P2c an unrelated edit keeps the draw-ran time');
-SELECT pg_temp.expect_sqlstate(
-  format('UPDATE public.shows SET entry_draw_ran_at = NULL WHERE id = %L', pg_temp.id('101')),
-  '42501', 'P2d clearing it is refused');
-
--- C4: after the draw, an expired cart with items on that show recovers.
+  (SELECT count(*)::text FROM public.draw_runs WHERE show_id = pg_temp.id('101')), '1',
+  'C4 setup the draw ran');
 UPDATE public.entry_carts SET status = 'abandoned' WHERE id = pg_temp.id('502');
 INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
 VALUES (pg_temp.id('504'), pg_temp.profile(), pg_temp.id('101'), 'active');

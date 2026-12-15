@@ -39,7 +39,6 @@ import { showCloseRecordColumns, stripUnsetCloseRecordColumns } from './showClos
 import { showAscaFactColumns } from './showAscaFactColumns';
 import { mapShowStatusToDb } from './showStatusMapping';
 import { SHOW_DIRTY_ROW_COMPARE_POLICY } from './showsDirtyRowComparePolicy';
-import { needsEntryPhaseRefresh } from './showEntryDrawPhase';
 import { formatDateLocal } from '@/utils/dateLocal';
 import type { ReplicatedShow, ReplicatedShowCreateInput } from './replicatedShowTypes';
 
@@ -244,9 +243,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       adapter,
       { value: syncScopeId },
       {
-        forceFullSync:
-          options?.forceFullSync === true ||
-          needsEntryPhaseRefresh(await this.getAllOrThrow().catch(() => [])),
+        forceFullSync: options?.forceFullSync === true,
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
         ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),

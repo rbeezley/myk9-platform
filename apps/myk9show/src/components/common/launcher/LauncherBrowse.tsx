@@ -95,10 +95,13 @@ function FoldableGroup({
 export function LauncherBrowse({
   layout,
   showName,
+  showDates,
 }: {
   layout: LauncherLayout<LauncherGroupData>;
   /** The show these rows act on, named at the top so a secretary with two shows knows which. */
   showName?: string | undefined;
+  /** Its dates, beside the name, so two shows of one club are never mistaken (MYK9-3056). */
+  showDates?: string | undefined;
 }) {
   const { columns, create, close } = layout;
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -114,10 +117,16 @@ export function LauncherBrowse({
     <>
       {showName && (
         <p
-          className="sticky top-0 z-10 truncate bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
+          className="sticky top-0 z-10 flex items-baseline gap-2 bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
           data-testid="launcher-show-name"
         >
-          {showName}
+          {/* The name truncates; the dates never clip, so two shows stay told apart. */}
+          <span className="min-w-0 truncate" title={showName}>
+            {showName}
+          </span>
+          {showDates && (
+            <span className="shrink-0 font-normal text-muted-foreground">{showDates}</span>
+          )}
         </p>
       )}
       {folds ? (

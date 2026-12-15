@@ -472,12 +472,12 @@ describe('HeaderActions trigger badge', () => {
     expect(greyed).toHaveClass('min-h-12');
   });
 
-  it('names the trigger Actions with the badge text inside it', () => {
+  it('names the trigger Show tools with the badge text inside it', () => {
     register({ count: 2, tone: 'urgent', incomplete: false });
-    const trigger = screen.getByRole('button', { name: /^Actions and search/ });
+    const trigger = screen.getByRole('button', { name: /^Show tools and search/ });
     expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
     expect(trigger).toContainElement(screen.getByTestId('header-actions-badge'));
-    expect(trigger).toHaveAccessibleName(/Actions.*2 items need attention/);
+    expect(trigger).toHaveAccessibleName(/Show tools.*2 items need attention/);
   });
 
   it('shows no badge off a show route, even with a registration in the store', () => {

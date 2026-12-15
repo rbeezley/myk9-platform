@@ -47,14 +47,20 @@ export const UnifiedAppLayout: React.FC = () => {
       clubName: validatedClubContext.clubName,
     };
   }, [validatedClubContext]);
-  const { currentShow } = useCurrentShow();
+  const { currentShow, openedShow } = useCurrentShow();
   // MYK9-2529: the Admin menu's Onboarding count is the length of Onboarding's own list.
   const isSiteAdmin = roles.includes(UserRole.SITE_ADMIN);
   const { count: clubsWaiting } = useWaitingClubs({ enabled: isSiteAdmin });
   const sidebarConfig = useMemo(
     () =>
-      buildUnifiedSidebarConfig(roles, clubContext, firstName, { currentShow }, { clubsWaiting }),
-    [roles, clubContext, firstName, currentShow, clubsWaiting]
+      buildUnifiedSidebarConfig(
+        roles,
+        clubContext,
+        firstName,
+        { currentShow, openedShow },
+        { clubsWaiting }
+      ),
+    [roles, clubContext, firstName, currentShow, openedShow, clubsWaiting]
   );
   useRememberBrowseList(sidebarConfig);
   const { mobileOpen, setMobileOpen } = useSidebarLayoutState();

@@ -31,6 +31,8 @@ interface ShowHeaderProps {
    * 44px chevron beside the name takes its place. Home stays in the menu.
    */
   backHref?: string | undefined;
+  /** The chevron's accessible name; "Back to Shows" when the list is where it goes. */
+  backLabel?: string | undefined;
   /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
   wrapName?: boolean;
 }
@@ -55,6 +57,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   status,
   wrapName = false,
   backHref,
+  backLabel = 'Back to Shows',
 }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
@@ -87,7 +90,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {backHref && (
             <Link
               to={backHref}
-              aria-label="Back to Shows"
+              aria-label={backLabel}
               className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden />

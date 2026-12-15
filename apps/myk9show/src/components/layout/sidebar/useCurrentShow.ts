@@ -16,6 +16,8 @@ const NO_SHOWS: Show[] = [];
 
 export interface CurrentShowState {
   currentShow: Show | null;
+  /** The managed show the viewer is inside right now, when the route names one (MYK9-3056). */
+  openedShow: Show | null;
   /** Managed shows not yet over, in Managing order; only these can be pinned. */
   managingShows: Show[];
   /** The pinned show's id while it is still in Managing; null means the pick is automatic. */
@@ -88,5 +90,11 @@ export function useCurrentShow(): CurrentShowState {
   const pinnedShowId =
     pinnedId && managingShows.some(show => show.id === pinnedId) ? pinnedId : null;
 
-  return { currentShow, managingShows, pinnedShowId };
+  const openedShow = useMemo(
+    () =>
+      openedManagedId ? (managedShows.find(show => show.id === openedManagedId) ?? null) : null,
+    [managedShows, openedManagedId]
+  );
+
+  return { currentShow, openedShow, managingShows, pinnedShowId };
 }

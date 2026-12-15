@@ -209,7 +209,7 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
       registrationNeeded: undefined,
       waitlist: undefined,
     });
-    expect(tools.find(tool => tool.id === 'entry-list-pulls')?.attentionLabel).toBe('4');
+    expect(tools.find(tool => tool.id === 'entry-list-pulls')?.attentionLabel).toBe('4 entries');
   });
 
   it('shows no pill when nothing is to decide', () => {

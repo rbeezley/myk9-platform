@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   actions: [] as unknown[],
   records: [] as unknown[],
   showName: undefined as string | undefined,
+  showDates: undefined as string | undefined,
 }));
 
 // Entry results have their own test (launcher/__tests__/useLauncherEntryRows.test.tsx).
@@ -46,6 +47,7 @@ vi.mock('@/features/actions/useCurrentActions', () => ({
       }),
       showToolsAttention: null,
       showName: state.showName,
+      showDates: state.showDates,
     };
   },
 }));
@@ -112,6 +114,7 @@ beforeEach(() => {
   state.actions = [];
   state.records = [];
   state.showName = undefined;
+  state.showDates = undefined;
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -161,6 +164,17 @@ describe('the launcher browse view (MYK9-2754)', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(screen.getByTestId('launcher-show-name')).toHaveTextContent('Fall Scent Weekend');
+  });
+
+  it('names the show dates beside the name (MYK9-3056)', () => {
+    showPage();
+    state.showName = 'Fall Scent Weekend';
+    state.showDates = 'May 15-17, 2027';
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    const heading = screen.getByTestId('launcher-show-name');
+    expect(within(heading).getByText('Fall Scent Weekend')).toBeInTheDocument();
+    expect(within(heading).getByText('May 15-17, 2027')).not.toHaveClass('truncate');
   });
 
   it('gives a page with one short group a single column', () => {

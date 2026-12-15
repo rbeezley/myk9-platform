@@ -312,7 +312,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       onlineManager.setOnline(false);
       try {
         const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
-        await waitFor(() => expect(result.current.status).toBe('offline'));
+        await waitFor(() => expect(result.current.status).toBe('unread'));
         expect(result.current.blockedReason).toBeNull();
         expect(mockRpc).not.toHaveBeenCalled();
       } finally {
@@ -331,7 +331,7 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       onlineManager.setOnline(false);
       try {
         const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
-        await waitFor(() => expect(result.current.status).toBe('offline'));
+        await waitFor(() => expect(result.current.status).toBe('unread'));
         expect(result.current.blockedReason).toBe(PAPER_WAIVER_OFFLINE_MESSAGE);
         await act(async () => {
           await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
@@ -348,11 +348,42 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
       try {
         const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
-        expect(result.current.status).toBe('offline');
+        expect(result.current.status).toBe('unread');
         expect(result.current.blockedReason).toBeNull();
       } finally {
         onLine.mockRestore();
       }
+    });
+
+    // Codex PR 5309 r3: venue Wi-Fi without an uplink leaves both online flags true.
+    it('an unreachable server at submit lets the desk key a show without known waivers', async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'TypeError: Failed to fetch' } });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(result.current.status).toBe('unread'));
+      expect(result.current.blockedReason).toBeNull();
+      await act(async () => {
+        await result.current.record();
+      });
+      expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+    });
+
+    it('an unreachable server at a show known to need waivers asks the desk to reconnect', async () => {
+      window.localStorage.setItem('myk9.showWaiversRequired.v1.show-1', '1');
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'Load failed' } });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(result.current.blockedReason).toBe(PAPER_WAIVER_OFFLINE_MESSAGE));
+      await act(async () => {
+        await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
+      });
+    });
+
+    it('a genuine server error at submit stops the entry with a worded error', async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { code: '500', message: 'internal error' } });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(result.current.status).toBe('unread'));
+      await act(async () => {
+        await expect(result.current.record()).rejects.toThrow(/could not record the paper waivers/);
+      });
     });
   });
 });

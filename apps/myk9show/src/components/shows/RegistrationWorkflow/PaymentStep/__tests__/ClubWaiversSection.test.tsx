@@ -80,19 +80,20 @@ describe('ClubWaiversSection (MYK9-3064)', () => {
     );
 
     const box = screen.getByRole('checkbox', {
-      name: "I have Jane Smith's signed paper copy of this waiver.",
+      name: "I have Jane Smith's signed paper copy of Facility and grounds rules (version 3).",
     });
     expect(box).not.toBeChecked();
+    expect(screen.getByText("I have Jane Smith's signed paper copy of this waiver.")).toBeVisible();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await userEvent.click(box);
     expect(clubWaivers.setTicked).toHaveBeenCalledWith('v-3', true);
   });
 
-  it('a desk offline before the list loaded shows nothing and blocks nothing', () => {
+  it('a desk that has not read the list shows nothing', () => {
     const { container } = render(
       <ClubWaiversSection
-        clubWaivers={waivers({ mode: 'paper', status: 'offline' })}
+        clubWaivers={waivers({ mode: 'paper', status: 'unread' })}
         dogNames={[]}
       />
     );

@@ -35,7 +35,7 @@ export const ClubWaiversSection = ({
   const { mode, status, waivers, signedName, setSignedName, tickedVersionIds, setTicked, retry } =
     clubWaivers;
   const paper = mode === 'paper';
-  if (status === 'none' || status === 'offline') return null;
+  if (status === 'none' || status === 'unread') return null;
 
   if (status === 'loading') {
     return (
@@ -101,6 +101,8 @@ export const ClubWaiversSection = ({
                 id={`paper-waiver-${waiver.versionId}`}
                 checked={tickedVersionIds.includes(waiver.versionId)}
                 onCheckedChange={value => setTicked(waiver.versionId, value === true)}
+                // Each box names its own waiver for a screen reader (Codex PR 5309 r3).
+                aria-label={`I have ${owner}'s signed paper copy of ${waiver.title} (version ${waiver.version}).`}
                 className="mt-0.5"
               />
               <span className="text-base">

@@ -9,8 +9,11 @@
 -- Read-only. Counts only: no acceptance, signer or dog is returned, so a club admin who manages the library learns
 -- how many entries an edit leaves on the older version, never who they are (acceptances stay secretary-only).
 --
--- Behavioral test: supabase/tests/myk9_3064_club_waivers_test.sql (W16).
--- Rollback: DROP FUNCTION public.get_club_waiver_library(uuid).
+-- Behavioral test: supabase/tests/myk9_3064_club_waivers_test.sql (W16, W17).
+-- Also the secretary's read of the copies on file: get_show_waiver_acceptances and get_waiver_acceptance_text
+-- (W17).
+-- Rollback: DROP FUNCTION public.get_club_waiver_library(uuid), public.get_show_waiver_acceptances(uuid),
+-- public.get_waiver_acceptance_text(uuid).
 
 BEGIN;
 
@@ -83,5 +86,83 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.get_club_waiver_library(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_club_waiver_library(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- The secretary's view of the copies on file (Entry Management, each exhibitor's entry card). Same
+-- permission as reading waiver_acceptances: the show's secretary only, never other club admins or staff.
+-- The list carries no waiver text; the exact accepted text is read one acceptance at a time.
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION public.get_show_waiver_acceptances(p_show_id uuid)
+RETURNS TABLE (
+  acceptance_id uuid,
+  dog_id uuid,
+  waiver_id uuid,
+  waiver_version_id uuid,
+  title text,
+  version integer,
+  current_version integer,
+  method text,
+  signer_person_id uuid,
+  signer_name text,
+  signed_name text,
+  recorded_by_name text,
+  accepted_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT (SELECT public.is_show_secretary(p_show_id)) THEN
+    RAISE EXCEPTION 'Only the show''s secretary can see accepted waivers.' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT a.id, a.dog_id, a.waiver_id, a.waiver_version_id, v.title, v.version,
+         (SELECT max(cv.version) FROM public.club_waiver_versions cv WHERE cv.waiver_id = a.waiver_id),
+         a.method, a.signer_person_id,
+         (SELECT NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), '')
+          FROM public.people p WHERE p.id = a.signer_person_id),
+         a.signed_name,
+         (SELECT NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), '')
+          FROM public.people p WHERE p.auth_user_id = a.recorded_by LIMIT 1),
+         a.created_at
+  FROM public.waiver_acceptances a
+  JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
+  WHERE a.show_id = p_show_id
+  ORDER BY a.dog_id, v.title, a.created_at;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_show_waiver_acceptances(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_waiver_acceptances(uuid) TO authenticated, service_role;
+
+-- The exact text behind one acceptance ("View accepted text"), even after the club moved the waiver on.
+CREATE FUNCTION public.get_waiver_acceptance_text(p_acceptance_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_result jsonb;
+  v_show_id uuid;
+BEGIN
+  SELECT a.show_id INTO v_show_id FROM public.waiver_acceptances a WHERE a.id = p_acceptance_id;
+  IF NOT FOUND OR NOT (SELECT public.is_show_secretary(v_show_id)) THEN
+    RAISE EXCEPTION 'Only the show''s secretary can see accepted waivers.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT jsonb_build_object('title', v.title, 'version', v.version, 'body', v.body)
+    INTO v_result
+  FROM public.waiver_acceptances a
+  JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
+  WHERE a.id = p_acceptance_id;
+  RETURN v_result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_waiver_acceptance_text(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_waiver_acceptance_text(uuid) TO authenticated, service_role;
 
 COMMIT;

@@ -33,6 +33,9 @@
 -- W16 get_club_waiver_library (PR 3b-2, the show's settings card): an exhibitor is refused; the secretary gets her
 --     club's waivers only, with the current version, who changed it, the open shows requiring it and a COUNT of the
 --     entries left on that version (never a name, dog or signature); a show that requires nothing says so
+-- W17 the secretary's view of the copies on file: get_show_waiver_acceptances lists every acceptance with its own
+--     version, the current version, method, signer and recorder; get_waiver_acceptance_text returns the exact old
+--     text; the exhibitor and the club admin are refused both (42501)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -730,5 +733,49 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   has_function_privilege('anon', 'public.get_club_waiver_library(uuid)', 'EXECUTE')::text,
   'false', 'W16g anon cannot execute get_club_waiver_library');
+
+-- ---------------------------------------------------------------------------
+-- W17 the secretary's view of the copies on file (Entry Management).
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT * FROM public.get_show_waiver_acceptances(%L)', pg_temp.id('101')),
+  '42501', 'W17a an exhibitor cannot list accepted waivers');
+SELECT pg_temp.as_user('016');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT * FROM public.get_show_waiver_acceptances(%L)', pg_temp.id('101')),
+  '42501', 'W17b a club admin who is not the secretary cannot list them either');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.get_waiver_acceptance_text(%L)',
+         (SELECT id FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101') LIMIT 1)),
+  '42501', 'W17c nor read an accepted text');
+SELECT pg_temp.as_user('014');
+CREATE TEMP TABLE w17 ON COMMIT DROP AS SELECT * FROM public.get_show_waiver_acceptances(pg_temp.id('101'));
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM w17)::text,
+  (SELECT count(*) FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101'))::text,
+  'W17d the secretary sees every acceptance at the show');
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', version, current_version, method, signer_name, recorded_by_name)
+   FROM w17 WHERE dog_id = pg_temp.id('403') AND version = 1 LIMIT 1),
+  '1/2/paper/Jo Other3064/Sam Secretary3064',
+  'W17e an old paper copy keeps its version beside the current one, with signer and recorder');
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(DISTINCT signed_name, ',' ORDER BY signed_name) FROM w17
+   WHERE dog_id = pg_temp.id('401') AND method = 'online' AND signed_name IS NOT NULL),
+  'Pat Owner,Patricia Owner', 'W17f each typed name is listed as signed');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(
+  (SELECT public.get_waiver_acceptance_text(acceptance_id)->>'body'
+   FROM w17 WHERE dog_id = pg_temp.id('403') AND version = 1 LIMIT 1),
+  'Version one text.', 'W17g the secretary reads the exact version-1 text that was accepted');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('anon', 'public.get_show_waiver_acceptances(uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.get_waiver_acceptance_text(uuid)', 'EXECUTE'))::text,
+  'false', 'W17h anon cannot execute either');
 
 ROLLBACK;

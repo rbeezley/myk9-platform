@@ -36,6 +36,7 @@ import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
 import { EnrollmentCommunicationSection } from './EnrollmentCommunicationSection';
+import { EnrollmentWaiversSection } from './EnrollmentWaiversSection';
 import { groupEntriesByEmailRecipient, latestDecisionEmailedAt } from '@/features/lifecycle-emails';
 import { joinNames } from '@/features/lifecycle-emails/multiEntryDecision';
 
@@ -105,6 +106,17 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   const reachable = emailRecipients.filter(recipient => recipient.email);
   const reachableNames = reachable.flatMap(recipient => (recipient.name ? [recipient.name] : []));
   const dogGroups = useMemo(() => groupEnrollmentEntriesByDog(group.entries), [group.entries]);
+  // MYK9-3064: the club waivers on file are per dog.
+  const waiverSection = useMemo(
+    () => ({
+      showId: group.entries[0]?.showId,
+      dogs: dogGroups.flatMap(dogGroup => {
+        const dogId = dogGroup.entries[0]?.dogId;
+        return dogId ? [{ dogId, dogName: dogGroup.dogName }] : [];
+      }),
+    }),
+    [group.entries, dogGroups]
+  );
   // Partial payment is a fact about the MONEY, not about the headline label: a
   // group can read "Paid by check" while only part of the total has arrived, and
   // gating this on the status hid the shortfall exactly when it mattered
@@ -357,6 +369,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
           </div>
         </div>
         <EntryFormClassRefunds entries={group.entries} />
+        <EnrollmentWaiversSection {...waiverSection} />
       </div>
 
       <EnrollmentCommunicationSection

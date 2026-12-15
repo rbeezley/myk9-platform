@@ -406,6 +406,10 @@ async function checkoutUnderLease(
 
     if (recoverError || !recovered) {
       console.error(`Could not recover cart ${cart_id}:`, recoverError);
+      // MYK9-3072: the show switched to random draw while this cart sat expired; trying again cannot help.
+      if (recoverError?.code === '55000') {
+        return corsResponse(corsHeaders, { error: recoverError.message }, 409);
+      }
       if (recoverError?.code === '23505') {
         await supabase
           .from('entry_carts')

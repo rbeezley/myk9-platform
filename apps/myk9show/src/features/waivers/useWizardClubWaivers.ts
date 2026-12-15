@@ -17,6 +17,11 @@ import {
   type ShowWaiver,
 } from '@/features/waivers/clubWaivers';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
+import {
+  deviceIsOffline,
+  knownShowRequiresWaivers,
+  rememberShowRequiresWaivers,
+} from '@/features/waivers/knownShowWaivers';
 import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
 
 export const WAIVERS_LOADING_REASON =
@@ -69,6 +74,12 @@ export interface WizardClubWaivers {
   refresh: () => void;
 }
 
+async function fetchAndRemember(showId: string): Promise<ShowWaiver[]> {
+  const list = await fetchShowWaivers(showId);
+  rememberShowRequiresWaivers(showId, list.length > 0);
+  return list;
+}
+
 /**
  * Who signs: the exhibitor online on her own entry; on an entry staff key, the dogs' owner on
  * paper (the wizard already refuses dogs of more than one owner).
@@ -105,7 +116,7 @@ export function useWizardClubWaivers({
   const queryKey = queryKeys.showWaivers(showId ?? '');
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchShowWaivers(showId as string),
+    queryFn: () => fetchAndRemember(showId as string),
     enabled: enabled && !!showId,
     ...cacheStrategies.moderate,
   });
@@ -119,7 +130,7 @@ export function useWizardClubWaivers({
   let status: ClubWaiversStatus;
   if (!enabled || !showId) status = 'none';
   else if (answered) status = waivers.length > 0 ? 'ready' : 'none';
-  else if (mode === 'paper' && query.fetchStatus === 'paused') status = 'offline';
+  else if (mode === 'paper' && deviceIsOffline(onlineManager.isOnline())) status = 'offline';
   else if (query.isError || query.fetchStatus === 'paused') status = 'unavailable';
   else status = 'loading';
 
@@ -127,6 +138,10 @@ export function useWizardClubWaivers({
   // (a dog added or removed, the entry emptied, the club changing the list) clears it, so nothing
   // comes back pre-signed (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope).
   // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
+  // Offline and unread: a show this device last saw require waivers asks the desk to reconnect.
+  const offlineRequired =
+    status === 'offline' && !!showId && knownShowRequiresWaivers(showId) === true;
+
   // Paper ticks belong to the owner who signed, too.
   const key = `${signatureKey(waivers, sortedDogIds)}|${mode === 'paper' ? (signerPersonId ?? '') : ''}`;
   const [signedName, setSignedNameState] = useState('');
@@ -150,7 +165,8 @@ export function useWizardClubWaivers({
   const allTicked = waivers.every(waiver => tickedVersionIds.includes(waiver.versionId));
 
   let blockedReason: string | null = null;
-  if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
+  if (offlineRequired) blockedReason = PAPER_WAIVER_OFFLINE_MESSAGE;
+  else if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
   else if (status === 'ready' && mode === 'paper') {
     if (!allTicked || !signerPersonId) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;
@@ -175,18 +191,18 @@ export function useWizardClubWaivers({
     // leave Submit spinning until the connection came back (Codex PR 5286 round 2). Offline is
     // refused at once; she submits again once connected.
     const paper = mode === 'paper';
-    if (!onlineManager.isOnline() || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    if (deviceIsOffline(onlineManager.isOnline())) {
       // Staff keep keying entries offline at a show with no waivers (as far as this device
       // knows); the server refuses an uncovered entry when it files. A known waiver show asks
       // the desk to reconnect (Richard, 2026-12-15).
-      if (paper && waivers.length === 0) return;
+      if (paper && waivers.length === 0 && knownShowRequiresWaivers(showId) !== true) return;
       throw new PlainEntryError(
         paper ? PAPER_WAIVER_OFFLINE_MESSAGE : WAIVER_CHECK_OFFLINE_MESSAGE
       );
     }
     let current: ShowWaiver[];
     try {
-      current = await fetchShowWaivers(showId);
+      current = await fetchAndRemember(showId);
       queryClient.setQueryData(queryKeys.showWaivers(showId), current);
     } catch (error) {
       console.error('Re-reading the club waivers failed:', error);

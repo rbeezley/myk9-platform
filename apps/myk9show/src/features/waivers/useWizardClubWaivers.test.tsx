@@ -8,6 +8,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
 }));
 
+import { PAPER_WAIVER_OFFLINE_MESSAGE } from './clubWaivers';
 import {
   PAPER_WAIVERS_UNTICKED_REASON,
   useWizardClubWaivers,
@@ -38,6 +39,7 @@ function setup(props: { dogIds: string[]; enabled?: boolean }) {
 describe('useWizardClubWaivers (MYK9-3064)', () => {
   beforeEach(() => {
     mockRpc.mockReset();
+    window.localStorage.clear();
   });
 
   it('asks nothing of a staff entry', () => {
@@ -315,6 +317,41 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
         expect(mockRpc).not.toHaveBeenCalled();
       } finally {
         onlineManager.setOnline(true);
+      }
+    });
+
+    // Codex PR 5309 r1: the query cache is gone after a while; this device still remembers.
+    it('a waiver show seen online earlier asks an offline desk to reconnect, even after the cache is gone', async () => {
+      mockRpc.mockResolvedValue({ data: [row], error: null });
+      const first = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(first.result.current.status).toBe('ready'));
+      first.unmount();
+      mockRpc.mockClear();
+
+      onlineManager.setOnline(false);
+      try {
+        const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+        await waitFor(() => expect(result.current.status).toBe('offline'));
+        expect(result.current.blockedReason).toBe(PAPER_WAIVER_OFFLINE_MESSAGE);
+        await act(async () => {
+          await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
+        });
+        expect(mockRpc).not.toHaveBeenCalled();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+
+    // Codex PR 5309 r1: on a cold offline boot TanStack still thinks it is online.
+    it('a cold offline boot (browser offline, TanStack online) does not block a show without known waivers', async () => {
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
+      try {
+        const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+        expect(result.current.status).toBe('offline');
+        expect(result.current.blockedReason).toBeNull();
+      } finally {
+        onLine.mockRestore();
       }
     });
   });

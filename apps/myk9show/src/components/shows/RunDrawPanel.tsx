@@ -7,7 +7,7 @@
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -78,16 +78,16 @@ export function RunDrawPanel({ showId }: { showId: string }) {
 
   const { data, isError, isFetching, refetch } = useQuery({
     queryKey: drawStateKey(showId),
-    queryFn: () => readDrawState(showId),
+    // Only a fresh read is a confirmation for the offline desk; cached data never is.
+    queryFn: async () => {
+      const state = await readDrawState(showId);
+      rememberShowPhase(showId, state.run ? 'first_received' : 'random_draw');
+      return state;
+    },
     // Requests arrive and are withdrawn while this page sits open: never show an old count.
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  // Only a confirmed read counts: loading and failed reads leave what this device already knew.
-  const drawPhase = data ? (data.run ? 'first_received' : 'random_draw') : null;
-  useEffect(() => {
-    if (drawPhase) rememberShowPhase(showId, drawPhase);
-  }, [drawPhase, showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({

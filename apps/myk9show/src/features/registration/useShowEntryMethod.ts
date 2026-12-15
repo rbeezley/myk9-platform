@@ -17,46 +17,62 @@ export type ShowEntryMethod = 'first_received' | 'random_draw';
 
 export const showEntryMethodKey = (showId: string) => ['show-entry-method', showId] as const;
 
-/** What this device last learned from the server about the show (a confirmed read, method save or draw). */
+/** What this device last learned from the server about the show, and when (ms since epoch). */
 const phaseKey = (showId: string) => `myk9.showEntryPhase.${showId}`;
 
-function lastConfirmedShowPhase(showId: string): ShowEntryMethod | null {
+interface ConfirmedPhase {
+  phase: ShowEntryMethod;
+  at: number;
+}
+
+function lastConfirmedShowPhase(showId: string): ConfirmedPhase | null {
   try {
-    const value = window.localStorage.getItem(phaseKey(showId));
-    return value === 'random_draw' || value === 'first_received' ? value : null;
+    const raw = window.localStorage.getItem(phaseKey(showId));
+    if (raw === 'random_draw' || raw === 'first_received') return { phase: raw, at: 0 };
+    const parsed = raw ? (JSON.parse(raw) as Partial<ConfirmedPhase>) : null;
+    if (parsed && (parsed.phase === 'random_draw' || parsed.phase === 'first_received')) {
+      return { phase: parsed.phase, at: typeof parsed.at === 'number' ? parsed.at : 0 };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-/** Called on every confirmed server answer, so this device's desk never lags what it was told. */
+/** Called on every fresh server answer (never a cached one), with the time it was confirmed. */
 export function rememberShowPhase(showId: string, phase: ShowEntryMethod): void {
   try {
-    window.localStorage.setItem(phaseKey(showId), phase);
+    window.localStorage.setItem(phaseKey(showId), JSON.stringify({ phase, at: Date.now() }));
   } catch {
     // Storage full or blocked: the replicated show row still answers offline.
   }
 }
 
 /**
- * MYK9-3072: the phase an offline desk goes by, from two sources. The replicated show row reaches
- * every staff device; this device's own last confirmed answer covers the time before its copy of
- * the row catches up. Either saying "before the draw" refuses, unless the replicated row records
- * that the draw has run: a draw runs once and never un-runs, so that record outranks an older
- * answer. `null` when neither source knows the show.
+ * MYK9-3072: the phase an offline desk goes by. Two sources, and the NEWER one wins: the replicated
+ * show row (reaches every staff device; dated by when this device last synced it) and this device's
+ * own last fresh server answer (dated when it was read). So a device told "draw" keeps refusing until
+ * a later sync says otherwise, and a later sync of a method switched back lets it through again. One
+ * exception: a replicated record that the draw ran always wins, because a draw never un-runs.
+ * `null` when neither source knows the show.
  */
 export async function offlineShowPhase(showId: string): Promise<ShowEntryMethod | null> {
   let replica: ShowEntryDrawFacts | null = null;
+  let syncedAt = 0;
   try {
-    replica = await replicatedShowsTable.getShowById(showId);
+    const row = await replicatedShowsTable.getReplicatedRow(showId);
+    if (row) {
+      replica = row.data;
+      syncedAt = row.lastSyncedAt ?? 0;
+    }
   } catch {
     replica = null;
   }
   if (replica?.entryMethod === 'random_draw' && replica.entryDrawRanAt) return 'first_received';
   const fromReplica = replica ? entryPhaseFromFacts(replica) : null;
   const fromDevice = lastConfirmedShowPhase(showId);
-  if (fromReplica === 'random_draw' || fromDevice === 'random_draw') return 'random_draw';
-  return fromReplica ?? fromDevice;
+  if (fromReplica && fromDevice) return syncedAt > fromDevice.at ? fromReplica : fromDevice.phase;
+  return fromReplica ?? fromDevice?.phase ?? null;
 }
 
 /**

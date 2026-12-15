@@ -51,6 +51,7 @@ export const REPLICATED_SHOW_ROW_FIELDS = {
   allow_class_changes_after_close: 'allowsClassChangesAfterClose',
   allow_same_day_move_ups: 'allowsSameDayMoveUps',
   accepts_day_of_entries: 'acceptsDayOfEntries',
+  early_discount_ends_on: 'earlyDiscountEndsOn',
   asca_sanction_status: 'ascaSanctionStatus',
   scents_by_level: 'scentsByLevel',
   spectators_policy: 'spectatorsPolicy',

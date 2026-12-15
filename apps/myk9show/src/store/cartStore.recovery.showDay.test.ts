@@ -120,6 +120,35 @@ describe('the day-of fee switches at midnight in the show zone', () => {
   });
 });
 
+describe('the early-entry discount end date (MYK9-3098)', () => {
+  useLosAngelesDevice();
+
+  // The discount's last day is Nov 2 in New York.
+  const ended = row({ show_early_discount_ends_on: '2026-11-02' });
+
+  it('quotes the early price through its last day in the show zone', () => {
+    // 2026-11-03T04:30Z = Nov 2 23:30 in New York.
+    vi.setSystemTime(new Date('2026-11-03T04:30:00Z'));
+    expect(getAuthoritativeEntryFeeCents(ended)).toBe(2500);
+  });
+
+  it('quotes the day-of price from the next day there', () => {
+    // 2026-11-03T05:30Z = Nov 3 00:30 in New York, still Nov 2 on the device.
+    vi.setSystemTime(new Date('2026-11-03T05:30:00Z'));
+    expect(getAuthoritativeEntryFeeCents(ended)).toBe(3500);
+  });
+
+  it('changes nothing when the day-of fee is not higher', () => {
+    vi.setSystemTime(new Date('2026-11-03T05:30:00Z'));
+    expect(getAuthoritativeEntryFeeCents({ ...ended, show_day_of_show_fee: 20 })).toBe(2500);
+  });
+
+  it('never re-prices a frozen entry fee', () => {
+    vi.setSystemTime(new Date('2026-11-03T05:30:00Z'));
+    expect(getAuthoritativeEntryFeeCents({ ...ended, entry_fee: 25 })).toBe(2500);
+  });
+});
+
 describe('findRecoverableEntries carries the show zone to the quote', () => {
   useLosAngelesDevice();
   beforeEach(() => {
@@ -167,6 +196,7 @@ describe('findRecoverableEntries carries the show zone to the quote', () => {
     vi.setSystemTime(new Date(JUST_AFTER_MIDNIGHT_IN_NEW_YORK));
     expect(await lookupFee()).toBe(3500);
     expect(tables.selectedEntryColumns).toMatch(/trials\(id, date, timezone\)/);
+    expect(tables.selectedEntryColumns).toMatch(/early_discount_ends_on/);
   });
 
   it('a show with no trials uses America/New_York', async () => {

@@ -202,7 +202,7 @@ export async function handleEntryPaymentCompleted(
     .from('shows')
     // MYK9-1198: the trials carry the show's zone, which decides the day-of tier.
     .select(
-      'pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, trials(id, date, timezone)'
+      'pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, trials(id, date, timezone)'
     )
     .eq('id', cart.show_id)
     .single();

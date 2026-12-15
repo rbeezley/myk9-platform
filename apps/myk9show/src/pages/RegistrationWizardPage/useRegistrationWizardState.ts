@@ -474,6 +474,7 @@ export function useRegistrationWizardState() {
               dayOfShowFee: currentShow.dayOfShowFee,
               startDate: currentShow.startDate,
               entryCloseDate: currentShow.entryCloseDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               entryWindowTimezone,
             },
             capacityReady ? registrationCapacity.waitlistClassIds : new Set()
@@ -605,6 +606,7 @@ export function useRegistrationWizardState() {
               dayOfShowFee: currentShow.dayOfShowFee,
               juniorHandlerFee: currentShow.juniorHandlerFee,
               startDate: currentShow.startDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               // The running total on screen must be the tier the submission
               // will actually charge. Without the close date and the show's
               // timezone this hook applied the OLD start-date-only rule while

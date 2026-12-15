@@ -2,6 +2,7 @@ import type { ClassSelectionData, PaymentMethod } from '@/types/show-registratio
 import type { FeeCalculationResult, FeeBreakdownItem } from './types';
 import { getDogDisplayName } from '@/types/dog-types';
 import { isDayOfShowEntry, type DayOfShowEntryContext } from '@/features/_shared/isDayOfShowEntry';
+import { isEarlyDiscountOver } from '@/features/_shared/earlyDiscountPrice';
 
 /**
  * Minimal subset of Dog used by fee calculation.
@@ -37,6 +38,11 @@ export interface ShowFeeInfo {
   entryWindowTimezone?: string | undefined;
   /** `shows.junior_handler_fee`. Blank, 0 or unparseable = no junior tier. */
   juniorHandlerFee?: string | undefined;
+  /**
+   * `shows.early_discount_ends_on` (MYK9-3098): the last day of the early-entry discount.
+   * From the next day a new entry pays the day-of price (when it is above the pre-entry fee).
+   */
+  earlyDiscountEndsOn?: string | null | undefined;
 }
 
 /**
@@ -79,9 +85,11 @@ const DEFAULT_ENTRY_FEE = 25;
  * run through both).
  *
  * Priority:
- * 1. The class's own fee, when it is set and above 0. On a day-of entry the show's
+ * 1. The class's own fee, when it is set and above 0. On the day-of price the show's
  *    day-of surcharge (day-of fee minus pre-entry fee, when above it) is added.
- * 2. Otherwise the show's fee tier based on date (pre-entry vs day-of-show).
+ * 2. Otherwise the show's fee tier based on date (pre-entry vs day-of-show). The day-of
+ *    price applies to a day-of entry, and to any entry once the club's early-entry
+ *    discount has ended (MYK9-3098, `isEarlyDiscountOver`).
  * 3. Otherwise $0 when the show is known: no show fee and no class fee of its own
  *    is free, exactly as the server's COALESCE(..., 0) prices it.
  * 4. With no show at all: the class fee as given (0 stays 0), else DEFAULT_ENTRY_FEE ($25).
@@ -125,6 +133,15 @@ function getNormalEntryFee(
     // `isDayOfShowEntry`, which the server restates in `submit_show_entries`.
     const dayOfShow = isDayOfShow ?? isDayOfShowEntry(showDayOfShowContext(show));
     const dayFee = show.dayOfShowFee ? parseFloat(show.dayOfShowFee.replace(/[$,]/g, '')) : NaN;
+    const parsedPre = parseFloat(show.preEntryFee.replace(/[$,]/g, ''));
+    const preFee = !isNaN(parsedPre) && parsedPre >= 0 ? parsedPre : null;
+    // MYK9-3098: once the club's early-entry discount has ended, a new entry pays the day-of
+    // price. Only the price: `dayOfShow` (the registry bucket the caller records) is unchanged.
+    const discountOver = isEarlyDiscountOver(
+      { earlyDiscountEndsOn: show.earlyDiscountEndsOn, timeZone: show.entryWindowTimezone },
+      preFee,
+      isNaN(dayFee) ? null : dayFee
+    );
     // Zero means "no day-of tier", NOT "free". Leaving Day-of-Show Fee blank in
     // the creation wizard persists "0.00" rather than NULL, so there is nothing
     // else to distinguish "unset" from "deliberately free" -- and a day-of tier
@@ -132,9 +149,7 @@ function getNormalEntryFee(
     // the pre-entry fee for every entry taken from the show's start date onward
     // and stored it `payment_status: paid`, so no downstream check ever flagged
     // the missing money. Any positive amount still wins, even below pre-entry.
-    const dayOfTier = dayOfShow && !isNaN(dayFee) && dayFee > 0;
-    const parsedPre = parseFloat(show.preEntryFee.replace(/[$,]/g, ''));
-    const preFee = !isNaN(parsedPre) && parsedPre >= 0 ? parsedPre : null;
+    const dayOfTier = (dayOfShow || discountOver) && !isNaN(dayFee) && dayFee > 0;
 
     // MYK9-1931: a class's own fee wins. A day-of entry adds the show's surcharge.
     if (ownFee !== null) {

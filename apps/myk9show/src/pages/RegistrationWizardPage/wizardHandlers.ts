@@ -218,6 +218,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             dayOfShowFee: currentShow.dayOfShowFee,
             juniorHandlerFee: currentShow.juniorHandlerFee,
             startDate: currentShow.startDate,
+            earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
             entryOpenDate: currentShow.entryOpenDate,
             entryCloseDate: currentShow.entryCloseDate,
             entryOpenTime: currentShow.entryOpenTime,

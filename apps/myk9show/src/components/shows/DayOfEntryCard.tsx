@@ -97,6 +97,7 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
             stored={data.earlyDiscountEndsOn?.slice(0, 10) ?? ''}
             trials={data.trials}
             isOnline={isOnline}
+            hasHigherPrice={data.discountHasHigherPrice}
           />
         )}
         {control.checked && (

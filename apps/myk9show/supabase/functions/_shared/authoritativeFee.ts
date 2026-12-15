@@ -11,7 +11,9 @@
 //      the show's day-of surcharge (day-of fee minus pre-entry fee, when above
 //      it) is added. 0 or none means "charge the show's fee".
 //   2. Show-level fee, date-tiered: day-of-show fee once the show has
-//      started, else pre-entry fee.
+//      started, or once the club's early-entry discount has ended (MYK9-3098:
+//      the day after `shows.early_discount_ends_on` in the show's zone, only
+//      when the day-of fee is above the pre-entry fee), else pre-entry fee.
 //   3. Otherwise $0, exactly as private.price_entry_fee's COALESCE(..., 0): a
 //      show with no pre-entry fee and a class with no fee of its own (NULL or 0)
 //      is free. The server prices the entry, so checkout must not invent a fee.
@@ -31,6 +33,12 @@ export interface AuthoritativeFeeInput {
   showDayOfShowFee: number | string | null;
   /** shows.start_date — 'YYYY-MM-DD' (or full ISO) */
   showStartDate: string | null;
+  /**
+   * shows.early_discount_ends_on — 'YYYY-MM-DD' (MYK9-3098). The last day of the
+   * early-entry discount; from the next day (show's zone) the day-of price applies.
+   * Required so no caller can drop the date by omission; null = no discount date.
+   */
+  showEarlyDiscountEndsOn: string | null;
   /** classes.entry_fee — DECIMAL dollars */
   classEntryFee: number | string | null;
   /** evaluation clock, ISO — injected so the function stays pure/testable */
@@ -80,17 +88,23 @@ function normalEntryFeeCents(input: AuthoritativeFeeInput): number {
   const classFee = parseDollars(input.classEntryFee);
   const ownFee = classFee != null && classFee > 0 ? classFee : null;
 
-  let dayOfTier = false;
-  if (input.showStartDate) {
-    const startDay = input.showStartDate.slice(0, 10);
-    const nowDay = calendarDateInTimeZone(
-      new Date(input.nowIso),
-      resolveShowTimeZone(input.showTimeZone)
-    );
-    // A day-of fee of 0 or NULL is "no day-of tier" (a blank one is stored as 0.00), never a
-    // $0 price: the same rule as private.price_entry_fee and getShowEntryFee (MYK9-1931).
-    dayOfTier = nowDay >= startDay && day != null && day > 0;
-  }
+  const nowDay = calendarDateInTimeZone(
+    new Date(input.nowIso),
+    resolveShowTimeZone(input.showTimeZone)
+  );
+  const showStarted = !!input.showStartDate && nowDay >= input.showStartDate.slice(0, 10);
+  // MYK9-3098: the same rule as private.show_early_discount_over and isEarlyDiscountOver. The
+  // discount is still on its last day; it ends into a HIGHER day-of price or not at all.
+  const discountLastDay = (input.showEarlyDiscountEndsOn ?? '').slice(0, 10);
+  const discountOver =
+    /^\d{4}-\d{2}-\d{2}$/.test(discountLastDay) &&
+    pre != null &&
+    day != null &&
+    day > pre &&
+    nowDay > discountLastDay;
+  // A day-of fee of 0 or NULL is "no day-of tier" (a blank one is stored as 0.00), never a
+  // $0 price: the same rule as private.price_entry_fee and getShowEntryFee (MYK9-1931).
+  const dayOfTier = (showStarted || discountOver) && day != null && day > 0;
 
   // MYK9-1931: a class's own fee wins; on the day it carries the show's surcharge.
   if (ownFee != null) {

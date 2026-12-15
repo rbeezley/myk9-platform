@@ -6,6 +6,7 @@ const base = {
   showPreEntryFee: 30,
   showDayOfShowFee: 35,
   showStartDate: '2026-07-01',
+  showEarlyDiscountEndsOn: null,
   classEntryFee: null,
   nowIso: '2026-06-15T12:00:00Z',
 };

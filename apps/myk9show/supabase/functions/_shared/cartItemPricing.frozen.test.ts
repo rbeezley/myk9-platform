@@ -18,6 +18,7 @@ const show = {
   pre_entry_fee: 30,
   day_of_show_fee: 45,
   start_date: '2026-10-10',
+  early_discount_ends_on: null,
   junior_handler_fee: 15,
   timezone: 'America/New_York',
 };
@@ -132,6 +133,7 @@ describe('ASCA honors no declaration (server side)', () => {
       showPreEntryFee: 30,
       showDayOfShowFee: 45,
       showStartDate: '2026-10-10',
+      showEarlyDiscountEndsOn: null,
       classEntryFee: null,
       nowIso: NOW,
       showJuniorHandlerFee: 15,

@@ -96,6 +96,8 @@ interface EntryRow {
     day_of_show_fee: number | string | null;
     junior_handler_fee: number | string | null;
     start_date: string | null;
+    /** MYK9-3098: the early-entry discount's last day; the day-of price starts after it. */
+    early_discount_ends_on: string | null;
     /** MYK9-1198: the show's trials carry its zone, which decides the day-of tier. */
     trials: ShowTrialZoneRow[] | null;
   } | null;
@@ -207,7 +209,7 @@ Deno.serve(async req => {
         junior_fee_override_by,
         dog:dog_id(call_name),
         class:class_id(name, entry_fee),
-        show:show_id(id, club_id, name, organization, pre_entry_fee, day_of_show_fee, junior_handler_fee, start_date, trials(id, date, timezone))
+        show:show_id(id, club_id, name, organization, pre_entry_fee, day_of_show_fee, junior_handler_fee, start_date, early_discount_ends_on, trials(id, date, timezone))
       `
       )
       .in('id', entry_ids);

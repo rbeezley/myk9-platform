@@ -344,6 +344,7 @@ export const mapDatabaseToShow = (
     acceptCashPayments: dbShow.accept_cash_payments ?? undefined,
     onlineEntriesEnabled: dbShow.online_entries_enabled ?? undefined,
     acceptsDayOfEntries: dbShow.accepts_day_of_entries ?? undefined,
+    earlyDiscountEndsOn: dbShow.early_discount_ends_on ?? null,
     ...showUsesFromRow(dbShow),
     ...showAscaFactsFromRow(dbShow),
     // TODO: Remove cast after regenerating Supabase types (run `supabase gen types`)

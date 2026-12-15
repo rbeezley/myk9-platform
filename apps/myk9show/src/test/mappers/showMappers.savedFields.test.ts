@@ -66,6 +66,14 @@ describe('saved show values reach the Edit show form (MYK9-2565)', () => {
       true
     );
   });
+
+  it('early-entry discount end date reaches the Show registration prices from (MYK9-3098)', () => {
+    expect(rowOf({ earlyDiscountEndsOn: '2027-03-01' }).early_discount_ends_on).toBe('2027-03-01');
+    expect(showOf({ earlyDiscountEndsOn: '2027-03-01' }).earlyDiscountEndsOn).toBe('2027-03-01');
+    expect(
+      replicatedToShow({ ...REPLICATED, earlyDiscountEndsOn: '2027-03-01' }).earlyDiscountEndsOn
+    ).toBe('2027-03-01');
+  });
 });
 
 describe('saving the form unchanged writes nothing back (MYK9-2565)', () => {
@@ -78,6 +86,7 @@ describe('saving the form unchanged writes nothing back (MYK9-2565)', () => {
     allowsClassChangesAfterClose: true,
     allowsSameDayMoveUps: true,
     acceptsDayOfEntries: false,
+    earlyDiscountEndsOn: null,
   };
 
   it('sends no armband number, pin, capacity or settings-card switch', () => {
@@ -96,6 +105,7 @@ describe('saving the form unchanged writes nothing back (MYK9-2565)', () => {
       'allowsClassChangesAfterClose',
       'allowsSameDayMoveUps',
       'acceptsDayOfEntries',
+      'earlyDiscountEndsOn',
       'defaultJudgeDayCapacity',
     ]) {
       expect(sent).not.toHaveProperty(key);

@@ -166,4 +166,33 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     );
     expect(screen.getByText(/Willow and Scout are both in/)).toBeInTheDocument();
   });
+
+  it('drops a "decide at the show" choice once the handlers already differ', async () => {
+    const onPending = vi.fn();
+    render(<StaleDeferralHarness onPending={onPending} />);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    await userEvent.type(screen.getByRole('textbox'), 'Sam');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(onPending).toHaveBeenLastCalledWith(0);
+  });
 });
+
+function StaleDeferralHarness({ onPending }: { onPending: (count: number) => void }) {
+  const [assignments, setAssignments] = useState<Record<string, HandlerInfo>>({
+    'willow|cNovA': owner,
+    'scout|cNovA': owner,
+  });
+  const [deferred, setDeferred] = useState<string[]>(['scout+willow>scout']);
+  return (
+    <HandlerClashSection
+      selectedDogs={['willow', 'scout']}
+      classSelections={[pick('willow', 'cNovA'), pick('scout', 'cNovA')]}
+      existingEntries={[]}
+      handlerAssignments={assignments}
+      onHandlerAssignmentChange={setAssignments}
+      deferredPairKeys={deferred}
+      onDeferredChange={setDeferred}
+      onPendingChange={onPending}
+    />
+  );
+}

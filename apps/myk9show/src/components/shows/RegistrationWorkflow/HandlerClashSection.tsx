@@ -70,6 +70,17 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
     onPendingChange(pending);
   }, [pending, onPendingChange]);
 
+  // A deferral is stale once the handlers themselves already keep the owner off both dogs.
+  useEffect(() => {
+    const stale = clashes.filter(
+      clash =>
+        deferredPairKeys.includes(clash.pairKey) && isClashAnswered(clash, handlerAssignments, [])
+    );
+    if (stale.length === 0) return;
+    const staleKeys = new Set(stale.map(clash => clash.pairKey));
+    onDeferredChange(deferredPairKeys.filter(key => !staleKeys.has(key)));
+  }, [clashes, handlerAssignments, deferredPairKeys, onDeferredChange]);
+
   const writeHandler = useCallback(
     (clash: HandlerClash, handler: HandlerInfo) => {
       const next = { ...handlerAssignments };

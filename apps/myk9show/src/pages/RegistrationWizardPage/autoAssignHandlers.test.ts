@@ -72,8 +72,10 @@ describe('autoAssignHandlers', () => {
       handlerName: 'Pro Handler',
       isOwner: false,
     });
-    // Other entries still get auto-filled.
-    expect(result[makeHandlerKey('dog-1', 'class-b')]?.handlerId).toBe('owner-1');
+    // MYK9-3094: a handler entered once carries to the dog's other entries.
+    expect(result[makeHandlerKey('dog-1', 'class-b')]?.handlerId).toBe('hired-gun');
+    // Other dogs are still auto-filled with their owner.
+    expect(result[makeHandlerKey('dog-2', 'class-a')]?.handlerId).toBe('owner-2');
   });
 
   it('returns the SAME reference when nothing new is assigned (render no-op)', () => {
@@ -376,5 +378,34 @@ describe("handler from the dog's other entries on this show (MYK9-2695)", () => 
     const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
 
     expect(result[key]).toEqual({ handlerId: 'cara', handlerName: 'Dan Fox', isOwner: false });
+  });
+});
+
+describe('autoAssignHandlers carries a handler entered once (MYK9-3094)', () => {
+  const linked: HandlerInfo = { handlerId: 'person-1', handlerName: 'Sam Lee', isOwner: false };
+  const owner: HandlerInfo = { handlerId: 'owner-1', handlerName: 'Pat Owner', isOwner: true };
+  const two = (ids: string[]): ClassSelectionData[] => [
+    { dogId: 'dog-1', trialId: 't-1', selectedClasses: ids.map(classId => ({ classId })) },
+  ];
+
+  it('gives a newly added class the shared handler of the dog, person link intact', () => {
+    const prev = { [makeHandlerKey('dog-1', 'class-a')]: linked };
+    const result = autoAssignHandlers(prev, two(['class-a', 'class-b']), dogs);
+    expect(result[makeHandlerKey('dog-1', 'class-b')]).toEqual(linked);
+  });
+
+  it('falls back to the owner when the existing entries are the owner or differ', () => {
+    const ownerPrev = { [makeHandlerKey('dog-1', 'class-a')]: owner };
+    expect(
+      autoAssignHandlers(ownerPrev, two(['class-a', 'class-b']), dogs)[
+        makeHandlerKey('dog-1', 'class-b')
+      ]?.isOwner
+    ).toBe(true);
+    const mixed = {
+      [makeHandlerKey('dog-1', 'class-a')]: linked,
+      [makeHandlerKey('dog-1', 'class-b')]: { handlerId: '', handlerName: 'Kim', isOwner: false },
+    };
+    const result = autoAssignHandlers(mixed, two(['class-a', 'class-b', 'class-c']), dogs);
+    expect(result[makeHandlerKey('dog-1', 'class-c')]?.isOwner).toBe(true);
   });
 });

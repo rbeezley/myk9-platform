@@ -5,6 +5,7 @@ import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { DogHandlerSection } from './DogHandlerSection';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
+import { useTrialStore } from '@/store/trialStore';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: vi.fn() }));
@@ -26,29 +27,19 @@ const selections: ClassSelectionData[] = [
 function Harness({
   onAssign,
   picks = selections,
-  initialDeferred = [],
-  onDeferred,
 }: {
   onAssign: (a: Record<string, HandlerInfo>) => void;
   picks?: ClassSelectionData[];
-  initialDeferred?: string[];
-  onDeferred?: (keys: string[]) => void;
 }) {
   const [assignments, setAssignments] = useState<Record<string, HandlerInfo>>({
     'willow|c1': owner,
     'willow|c2': owner,
     'willow|c3': owner,
   });
-  const [deferred, setDeferred] = useState<string[]>(initialDeferred);
   return (
     <DogHandlerSection
       selectedDogs={['willow']}
       classSelections={picks}
-      deferredPairKeys={deferred}
-      onDeferredChange={keys => {
-        onDeferred?.(keys);
-        setDeferred(keys);
-      }}
       handlerAssignments={assignments}
       onHandlerAssignmentChange={next => {
         onAssign(next);
@@ -95,46 +86,19 @@ describe('DogHandlerSection (MYK9-3094)', () => {
     expect(screen.queryByLabelText('Interior Novice A')).toBeNull();
   });
 
-  it('clears a "decide at the show" choice for the dog when a handler is typed', async () => {
-    const onDeferred = vi.fn();
-    render(
-      <Harness
-        onAssign={vi.fn()}
-        initialDeferred={['scout+willow>willow']}
-        onDeferred={onDeferred}
-      />
-    );
-    await userEvent.type(screen.getByLabelText(/who handles willow/i), 'S');
-    expect(onDeferred).toHaveBeenLastCalledWith([]);
-  });
-
-  it('gives a class added later the dog-wide handler', async () => {
-    const onAssign = vi.fn();
-    const { rerender } = render(<Harness onAssign={onAssign} />);
-    await userEvent.type(screen.getByLabelText(/who handles willow/i), 'Sam');
-    const more: ClassSelectionData[] = [
-      {
-        dogId: 'willow',
-        trialId: 't1',
-        selectedClasses: [{ classId: 'c1' }, { classId: 'c2' }, { classId: 'c3' }],
-      },
-    ];
-    rerender(<Harness onAssign={onAssign} picks={more} />);
-    const last = onAssign.mock.calls.at(-1)![0] as Record<string, HandlerInfo>;
-    expect(last['willow|c3']?.handlerName).toBe('Sam');
-  });
-
-  it('tells the same class in two trials apart', async () => {
+  it('tells the same class in two trials apart by trial', async () => {
+    useTrialStore.setState({
+      trials: [
+        { id: 't1', trialDate: '2026-12-19', trialNumber: 1 },
+        { id: 't2', trialDate: '2026-12-20', trialNumber: 2 },
+      ] as never,
+    });
     const both: ClassSelectionData[] = [
       { dogId: 'willow', trialId: 't1', selectedClasses: [{ classId: 'c1' }, { classId: 'c3' }] },
     ];
     render(<Harness onAssign={vi.fn()} picks={both} />);
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
-    const labels = screen
-      .getAllByRole('textbox')
-      .map(input => input.getAttribute('id'))
-      .filter(id => id?.startsWith('dog-handler-willow-'));
-    expect(labels).toHaveLength(2);
-    expect(screen.getAllByLabelText(/Container Novice A \(/)).toHaveLength(2);
+    expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Container Novice A (2026-12-20 trial 2)')).toBeInTheDocument();
   });
 });

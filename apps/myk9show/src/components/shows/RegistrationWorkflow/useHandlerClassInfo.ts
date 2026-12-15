@@ -25,6 +25,7 @@ export function useHandlerClassInfo(): Map<string, ClashClassInfo> {
           element: cls.element,
           level: cls.level,
           section: cls.section,
+          name: cls.name,
         });
       }
     }

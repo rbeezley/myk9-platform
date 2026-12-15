@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -7,8 +7,10 @@ import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-regis
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import { getDogDisplayName } from '@/types/dog-types';
 import { useTrialStore } from '@/store/trialStore';
-import { buildClassDisambiguator, buildFullClassLabel } from '@/features/_shared/classLabel';
-import { pairKeyDogIds } from './handlerClashes';
+import {
+  buildClassDisambiguatorsByGroup,
+  buildFullClassLabel,
+} from '@/features/_shared/classLabel';
 import { readDogHandler, typedHandlerName, writeHandlerToClasses } from './dogHandlerAssignments';
 import { useHandlerClassInfo } from './useHandlerClassInfo';
 
@@ -17,9 +19,6 @@ export interface DogHandlerSectionProps {
   classSelections: ClassSelectionData[];
   handlerAssignments: Record<string, HandlerInfo>;
   onHandlerAssignmentChange: (assignments: Record<string, HandlerInfo>) => void;
-  /** "Decide at the show" choices; editing a dog's handler here clears the ones that name it. */
-  deferredPairKeys: string[];
-  onDeferredChange: (pairKeys: string[]) => void;
 }
 
 /**
@@ -33,17 +32,11 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
   classSelections,
   handlerAssignments,
   onHandlerAssignmentChange,
-  deferredPairKeys,
-  onDeferredChange,
 }) => {
   const { dogs } = useDogStoreCompat();
   const classInfo = useHandlerClassInfo();
   const trials = useTrialStore(s => s.trials);
   const [openDogs, setOpenDogs] = useState<ReadonlySet<string>>(() => new Set());
-  // The dog-wide handler last chosen per dog, and the entries already seen, so a
-  // class added later takes it instead of the owner default (MYK9-3094).
-  const dogWide = useRef(new Map<string, string>());
-  const seen = useRef<Set<string> | null>(null);
 
   const rows = useMemo(
     () =>
@@ -56,34 +49,6 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
         .filter(row => row.classIds.length > 0),
     [selectedDogs, classSelections]
   );
-
-  useEffect(() => {
-    const keys = rows.flatMap(row => row.classIds.map(id => makeHandlerKey(row.dogId, id)));
-    if (seen.current === null) {
-      seen.current = new Set(keys);
-      for (const row of rows) {
-        const view = readDogHandler(handlerAssignments, row.dogId, row.classIds);
-        if (!view.mixed && view.sharedName) dogWide.current.set(row.dogId, view.sharedName);
-      }
-      return;
-    }
-    let next = handlerAssignments;
-    for (const row of rows) {
-      const wide = dogWide.current.get(row.dogId) ?? '';
-      const fresh = row.classIds.filter(id => !seen.current!.has(makeHandlerKey(row.dogId, id)));
-      if (fresh.length > 0 && wide.trim()) {
-        const dog = dogs.find(d => d.id === row.dogId);
-        const owner: HandlerInfo = {
-          handlerId: dog?.ownerId ?? '',
-          handlerName: dog?.ownerName || OWNER_HANDLER_FALLBACK_LABEL,
-          isOwner: true,
-        };
-        next = writeHandlerToClasses(next, row.dogId, fresh, wide, owner);
-      }
-    }
-    seen.current = new Set(keys);
-    if (next !== handlerAssignments) onHandlerAssignmentChange(next);
-  }, [rows, handlerAssignments, dogs, onHandlerAssignmentChange]);
 
   const ownerFor = (dogId: string): HandlerInfo => {
     const dog = dogs.find(d => d.id === dogId);
@@ -106,20 +71,23 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
   // then the trial when the same class is entered in more than one trial.
   const labelsFor = (classIds: readonly string[]): Map<string, string> => {
     const infos = classIds.map(id => ({ id, info: classInfo.get(id) }));
-    const disambiguate = buildClassDisambiguator(
+    // buildClassDisambiguator is a single-trial contract: scope it per trial.
+    const disambiguatorFor = buildClassDisambiguatorsByGroup(
       infos.map(({ info }) => ({
         name: info?.name,
         element: info?.element,
         level: info?.level,
         section: info?.section,
-      }))
+        trialId: info?.trialId ?? '',
+      })),
+      cls => cls.trialId
     );
     const base = infos.map(({ id, info }) => ({
       id,
       trialId: info?.trialId,
       label: buildFullClassLabel(
         { element: info?.element, level: info?.level, section: info?.section },
-        disambiguate({
+        disambiguatorFor(info?.trialId ?? '')({
           name: info?.name,
           element: info?.element,
           level: info?.level,
@@ -136,11 +104,6 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
         (counts.get(row.label) ?? 0) > 1 ? `${row.label} (${trialLabel(row.trialId)})` : row.label,
       ])
     );
-  };
-
-  const clearDeferrals = (dogId: string) => {
-    const kept = deferredPairKeys.filter(key => !pairKeyDogIds(key).includes(dogId));
-    if (kept.length !== deferredPairKeys.length) onDeferredChange(kept);
   };
 
   if (rows.length === 0) return null;
@@ -175,8 +138,6 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
               placeholder={view.mixed ? 'Different for some classes' : "Handler's name"}
               value={view.sharedName}
               onChange={event => {
-                dogWide.current.set(dogId, event.target.value);
-                clearDeferrals(dogId);
                 onHandlerAssignmentChange(
                   writeHandlerToClasses(
                     handlerAssignments,
@@ -216,7 +177,6 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
                               handlerAssignments[makeHandlerKey(dogId, classId)]
                             )}
                             onChange={event => {
-                              clearDeferrals(dogId);
                               onHandlerAssignmentChange(
                                 writeHandlerToClasses(
                                   handlerAssignments,

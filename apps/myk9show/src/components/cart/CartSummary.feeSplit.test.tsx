@@ -42,19 +42,25 @@ function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-describe('CartSummary — service fee split', () => {
-  it('splits the fee on a $25 cart, and the parts add back to the charged fee', () => {
+/** The amount printed on the same row as `label`. */
+function amountOn(label: string): string {
+  const row = screen.getByText(label).parentElement;
+  return row?.lastElementChild?.textContent ?? '';
+}
+
+describe('CartSummary — fee lines (MYK9-229, MYK9-3108)', () => {
+  it('splits the fee on a $25 cart, and the two lines add back to the charged fee', () => {
     h.subtotalCents = 2500;
     h.rates = { percent: 7, flatCents: 0, minCents: 0 };
     render(<CartSummary onCheckout={() => {}} />);
 
     const charged = calculatePlatformFeeCents(2500, h.rates);
     expect(charged).toBe(175);
-    expect(screen.getByText(money(charged))).toBeInTheDocument();
-    expect(screen.getByText('about $1.08')).toBeInTheDocument();
-    expect(screen.getByText('about $0.67')).toBeInTheDocument();
-    // 108 + 67 === 175 — the disclosure totals the fee, exactly.
+    expect(amountOn('Card processing')).toBe('$1.08');
+    expect(amountOn('myK9Show fee')).toBe('$0.67');
+    // 108 + 67 === 175 — the two lines total the fee, exactly.
     expect(108 + 67).toBe(charged);
+    expect(amountOn('Total')).toBe(money(2500 + charged));
   });
 
   it('splits the fee on a $500 cart at a different ratio', () => {
@@ -64,8 +70,8 @@ describe('CartSummary — service fee split', () => {
 
     const charged = calculatePlatformFeeCents(50000, h.rates);
     expect(charged).toBe(3500);
-    expect(screen.getByText('about $15.82')).toBeInTheDocument();
-    expect(screen.getByText('about $19.18')).toBeInTheDocument();
+    expect(amountOn('Card processing')).toBe('$15.82');
+    expect(amountOn('myK9Show fee')).toBe('$19.18');
     expect(1582 + 1918).toBe(charged);
     // 62% of the fee at $25 vs 45% here: not a fixed ratio.
     expect(1582 / charged).toBeLessThan(108 / 175);
@@ -78,37 +84,37 @@ describe('CartSummary — service fee split', () => {
 
     const charged = calculatePlatformFeeCents(2500, h.rates);
     expect(charged).toBe(250); // 175 + 30 lifted to the $2.50 floor
-    expect(screen.getByText('Service fee (7% + $0.30, $2.50 minimum)')).toBeInTheDocument();
-    expect(screen.getByText(money(charged))).toBeInTheDocument();
-    expect(screen.getByText('about $1.10')).toBeInTheDocument();
-    expect(screen.getByText('about $1.40')).toBeInTheDocument();
+    expect(amountOn('Card processing')).toBe('$1.10');
+    expect(amountOn('myK9Show fee')).toBe('$1.40');
+    expect(110 + 140).toBe(charged);
+    expect(amountOn('Total')).toBe(money(2500 + charged));
   });
 
-  it('keeps a $30 one-entry cart concise while labelling both estimates approximate', () => {
+  it('keeps a $30 one-entry cart concise, with exact lines and the refund rule', () => {
     h.subtotalCents = 3000;
     h.rates = { percent: 7, flatCents: 0, minCents: 0 };
     render(<CartSummary onCheckout={() => {}} />);
 
     expect(screen.getByText('Entry Fees (1 entry)')).toBeInTheDocument();
-    expect(screen.getByText('$2.10')).toBeInTheDocument();
-    expect(screen.getByText('about $1.23')).toBeInTheDocument();
-    expect(screen.getByText('about $0.87')).toBeInTheDocument();
-    expect(screen.queryByText(/These two amounts are approximate/i)).not.toBeInTheDocument();
+    expect(amountOn('Card processing')).toBe('$1.23');
+    expect(amountOn('myK9Show fee')).toBe('$0.87');
+    expect(screen.queryByText(/about \$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Card processing pays for/)).not.toBeInTheDocument();
     expect(screen.queryByText(/receives 100% of the entry fees/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/A refund returns entry fees/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /how our fees work/i })).toHaveAttribute(
       'href',
       '/fees'
     );
   });
 
-  it('keeps the conditional note when card processing covers the whole fee', () => {
+  it('keeps the conditional note when card processing takes the whole fee', () => {
     h.subtotalCents = 100;
     h.rates = { percent: 7, flatCents: 0, minCents: 0 };
     render(<CartSummary onCheckout={() => {}} />);
 
-    expect(screen.getByText('about $0.00')).toBeInTheDocument();
-    expect(screen.getByText(/entire service fee/i)).toBeInTheDocument();
-    expect(screen.queryByText(/These two amounts are approximate/i)).not.toBeInTheDocument();
+    expect(amountOn('myK9Show fee')).toBe('$0.00');
+    expect(screen.getByText(/takes the whole fee here/i)).toBeInTheDocument();
   });
 
   it('links to the fees page from the cart', () => {

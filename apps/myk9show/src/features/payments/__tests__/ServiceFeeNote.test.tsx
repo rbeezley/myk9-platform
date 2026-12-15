@@ -56,7 +56,8 @@ describe('ServiceFeeNote', () => {
     expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
     expect(screen.getByText(/A service fee applies/)).not.toHaveTextContent('%');
     // The exact figure is for where money changes hands: the Payment step's breakdown.
-    expect(screen.getByText('Service fee (9%)')).toBeInTheDocument();
+    expect(screen.getByText('myK9Show fee')).toBeInTheDocument();
+    expect(screen.getByText('Card processing')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 

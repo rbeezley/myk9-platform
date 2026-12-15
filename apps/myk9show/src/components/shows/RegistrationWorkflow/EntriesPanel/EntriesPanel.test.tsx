@@ -156,27 +156,27 @@ describe('EntriesPanel payment total agrees with the retired PaymentSummaryCard'
     paymentMethod => {
       render(paymentPanel({ paymentMethod: paymentMethod as PaymentMethod | '' }));
       expect(aside().getAllByText('$30.00').length).toBeGreaterThan(0);
-      expect(aside().queryByText(/Service fee/)).not.toBeInTheDocument();
+      expect(aside().queryByText(/myK9Show fee|Card processing/)).not.toBeInTheDocument();
     }
   );
 
   it('keeps a free entry (the waived method) at zero', () => {
     render(paymentPanel({ paymentMethod: 'waived' }));
     expect(aside().getByText('$0.00 (Free entry)')).toBeInTheDocument();
-    expect(aside().queryByText(/Service fee/)).not.toBeInTheDocument();
+    expect(aside().queryByText(/myK9Show fee|Card processing/)).not.toBeInTheDocument();
   });
 
   it('does not charge wait-list-only entries even with a fee floor', () => {
     state.rates = { percent: 7, flatCents: 30, minCents: 250 };
     render(paymentPanel({ groups: groupsFor(2), feeCalculation: fees(2, true) }));
     expect(aside().getAllByText('$0.00').length).toBeGreaterThan(0);
-    expect(aside().queryByText(/Service fee/)).not.toBeInTheDocument();
+    expect(aside().queryByText(/myK9Show fee|Card processing/)).not.toBeInTheDocument();
   });
 
   it('withholds the fee and total while availability is unresolved', () => {
     render(paymentPanel({ capacityReady: false }));
     expect(aside().getAllByText('Checking availability').length).toBeGreaterThan(0);
-    expect(aside().queryByText(/Service fee/)).not.toBeInTheDocument();
+    expect(aside().queryByText(/myK9Show fee|Card processing/)).not.toBeInTheDocument();
     expect(aside().queryByText('$32.10')).not.toBeInTheDocument();
   });
 

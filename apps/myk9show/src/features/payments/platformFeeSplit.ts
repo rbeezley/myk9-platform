@@ -14,12 +14,17 @@
  * restate that expression — a second fee formula is exactly how a disclosure
  * drifts from the charge, which is the failure mode this feature would create.
  *
- * `cardProcessingCents` is an ESTIMATE and must be labelled as one wherever it
- * is shown. Stripe's real fee lands in `stripe_orders.stripe_processing_fee_cents`
- * from the balance transaction and is NULL until the payment settles, so at
- * checkout the exact number does not exist yet. It also varies by card (Amex,
- * international) — which is why the Stripe RECEIPT keeps a single fee line and
- * is never split into these estimated components.
+ * `cardProcessingCents` is an estimate of STRIPE'S cost. Stripe's real fee lands
+ * in `stripe_orders.stripe_processing_fee_cents` from the balance transaction and
+ * is NULL until the payment settles, so at checkout the exact number does not
+ * exist yet. It also varies by card (Amex, international) — which is why the
+ * Stripe RECEIPT keeps a single fee line and is never split into these parts.
+ *
+ * Where it is presented as a description of Stripe's cost (/fees, the club
+ * note), it is labelled an estimate. At CHECKOUT (MYK9-3108, owner decision
+ * 2026-12-15) the two parts are shown as exact lines, because there they are
+ * the exact split of the fee we charge, set at Stripe's standard rate; any gap
+ * from Stripe's real cost is myK9Show's to absorb, not the exhibitor's.
  *
  * ── THE CLAMP IS NOT DEAD CODE, AND IT IS NOT ABOUT ORDER SIZE ────────────
  * The estimate is ~2.9% of the cart; the fee is `percent`% of it plus any flat
@@ -118,6 +123,15 @@ export function splitPlatformFee(subtotalCents: number, rates: PlatformFeeRates)
  */
 export const CARD_PROCESSING_COVERS_FEE_NOTE =
   'Card processing alone is estimated at the entire service fee here, so myK9Show keeps nothing from it.';
+
+/**
+ * The checkout's version (MYK9-3108). The checkout shows the split as two EXACT
+ * lines (owner decision), so the note states the $0.00 line plainly instead of
+ * calling the processing amount an estimate. Like the note above, it describes
+ * the arithmetic, never the order size.
+ */
+export const CARD_PROCESSING_TAKES_WHOLE_FEE_NOTE =
+  'Card processing takes the whole fee here, so the myK9Show fee is $0.00.';
 
 /** The same fact as a table footnote, where the marked rows carry the detail. */
 export const CARD_PROCESSING_COVERS_FEE_FOOTNOTE =

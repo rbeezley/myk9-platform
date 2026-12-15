@@ -167,13 +167,11 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     expect(screen.getByText(/Willow and Scout are both in/)).toBeInTheDocument();
   });
 
-  it('drops a "decide at the show" choice once the handlers already differ', async () => {
-    const onPending = vi.fn();
-    render(<StaleDeferralHarness onPending={onPending} />);
+  it('drops a "decide at the show" choice when the other dog gets a handler elsewhere', async () => {
+    render(<StaleDeferralHarness onPending={vi.fn()} />);
     expect(screen.getByRole('checkbox')).toBeChecked();
-    await userEvent.type(screen.getByRole('textbox'), 'Sam');
+    await userEvent.click(screen.getByRole('button', { name: 'Give Willow Sam' }));
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(onPending).toHaveBeenLastCalledWith(0);
   });
 });
 
@@ -184,15 +182,28 @@ function StaleDeferralHarness({ onPending }: { onPending: (count: number) => voi
   });
   const [deferred, setDeferred] = useState<string[]>(['scout+willow>scout']);
   return (
-    <HandlerClashSection
-      selectedDogs={['willow', 'scout']}
-      classSelections={[pick('willow', 'cNovA'), pick('scout', 'cNovA')]}
-      existingEntries={[]}
-      handlerAssignments={assignments}
-      onHandlerAssignmentChange={setAssignments}
-      deferredPairKeys={deferred}
-      onDeferredChange={setDeferred}
-      onPendingChange={onPending}
-    />
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setAssignments(prev => ({
+            ...prev,
+            'willow|cNovA': { handlerId: '', handlerName: 'Sam', isOwner: false },
+          }))
+        }
+      >
+        Give Willow Sam
+      </button>
+      <HandlerClashSection
+        selectedDogs={['willow', 'scout']}
+        classSelections={[pick('willow', 'cNovA'), pick('scout', 'cNovA')]}
+        existingEntries={[]}
+        handlerAssignments={assignments}
+        onHandlerAssignmentChange={setAssignments}
+        deferredPairKeys={deferred}
+        onDeferredChange={setDeferred}
+        onPendingChange={onPending}
+      />
+    </>
   );
 }

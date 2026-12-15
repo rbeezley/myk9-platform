@@ -71,15 +71,19 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
   // then the trial when the same class is entered in more than one trial.
   const labelsFor = (classIds: readonly string[]): Map<string, string> => {
     const infos = classIds.map(id => ({ id, info: classInfo.get(id) }));
-    // buildClassDisambiguator is a single-trial contract: scope it per trial.
+    // buildClassDisambiguator is a single-trial contract: scope it per trial, and
+    // over every class the trial offers so the label matches the class chip.
+    const trialIds = new Set(infos.map(({ info }) => info?.trialId ?? ''));
     const disambiguatorFor = buildClassDisambiguatorsByGroup(
-      infos.map(({ info }) => ({
-        name: info?.name,
-        element: info?.element,
-        level: info?.level,
-        section: info?.section,
-        trialId: info?.trialId ?? '',
-      })),
+      [...classInfo.values()]
+        .filter(info => trialIds.has(info.trialId))
+        .map(info => ({
+          name: info.name,
+          element: info.element,
+          level: info.level,
+          section: info.section,
+          trialId: info.trialId,
+        })),
       cls => cls.trialId
     );
     const base = infos.map(({ id, info }) => ({

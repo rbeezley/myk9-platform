@@ -28,7 +28,7 @@ export function readDogHandler(
 ): DogHandlerView {
   const names = classIds.map(id => typedHandlerName(assignments[makeHandlerKey(dogId, id)]));
   const first = names[0] ?? '';
-  const same = names.every(name => name.trim() === first.trim());
+  const same = names.every(name => name.trim().toLowerCase() === first.trim().toLowerCase());
   return { sharedName: same ? first : '', mixed: !same };
 }
 

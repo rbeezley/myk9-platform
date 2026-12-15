@@ -225,8 +225,3 @@ export function isClashAnswered(
       effectiveHandler(handlerAssignments, clash.otherDogId, otherClassId)
   );
 }
-
-/** Dogs a pair key names (`a+b>subject`). */
-export function pairKeyDogIds(pairKey: string): string[] {
-  return (pairKey.split('>')[0] ?? '').split('+');
-}

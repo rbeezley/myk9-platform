@@ -80,27 +80,6 @@ export function handlersFromShowEntries(
   return handlers;
 }
 
-/**
- * MYK9-3094: the one typed handler every entry of this dog already in the cart shares, with its
- * person link intact. A class added later takes it instead of the show or owner default, so a
- * handler entered once keeps applying. Entries that differ, or the owner, give nothing to copy.
- */
-function sharedCartHandler(
-  assignments: Readonly<Record<string, HandlerInfo>>,
-  dogId: string,
-  classIds: readonly string[]
-): HandlerInfo | undefined {
-  let shared: HandlerInfo | undefined;
-  for (const classId of classIds) {
-    const existing = assignments[makeHandlerKey(dogId, classId)];
-    if (!existing) continue;
-    if (existing.isOwner || !existing.handlerName.trim()) return undefined;
-    if (!shared) shared = existing;
-    else if (!sameName(shared.handlerName, existing.handlerName)) return undefined;
-  }
-  return shared;
-}
-
 const sameHandler = (a: HandlerInfo, b: HandlerInfo): boolean =>
   a.handlerId === b.handlerId && a.handlerName === b.handlerName && a.isOwner === b.isOwner;
 
@@ -141,17 +120,9 @@ export function autoAssignHandlers(
           isOwner: true,
         };
 
-    const classIds = selection.selectedClasses.map(cls => cls.classId);
-    const carried = sharedCartHandler(prev, selection.dogId, classIds);
-
     selection.selectedClasses.forEach(cls => {
       const key = makeHandlerKey(selection.dogId, cls.classId);
       const current = newAssignments[key];
-      if (!current && carried) {
-        newAssignments[key] = { ...carried };
-        hasNewAssignments = true;
-        return;
-      }
       // A default this function wrote earlier, still unedited, may be upgraded (MYK9-2695: the
       // owner written while the role was resolving, before the show's handler was known).
       const replaceable =

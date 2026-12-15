@@ -214,6 +214,16 @@ describe('ReportPhaseSections', () => {
       expect(cardIds()).not.toContain('armband-labels');
     });
 
+    it('finds the score sheet by the plural the menu uses', async () => {
+      render(<ReportPhaseSections {...defaultProps} trials={[]} />);
+      await userEvent.type(
+        screen.getByRole('searchbox', { name: 'Search reports' }),
+        'score sheets'
+      );
+      expect(cardIds()).toContain('scoresheet');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
     it('finds a report by the scope its card shows', async () => {
       render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'per class');
@@ -226,6 +236,7 @@ describe('ReportPhaseSections', () => {
       render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'labels');
       expect(screen.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(screen.queryAllByRole('button', { expanded: true })).toHaveLength(0);
       const card = document.querySelector('[data-report-id="armband-labels"]') as HTMLElement;
       expect(card.closest('ul')).not.toHaveClass('hidden');
     });

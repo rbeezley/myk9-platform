@@ -11,7 +11,7 @@ export const REPORT_SEARCH_ALIASES = {
     'armband order',
     'order of run',
   ],
-  scoresheet: ['scoresheet', 'score sheet', 'paper', 'judge sheet'],
+  scoresheet: ['scoresheet', 'scoresheets', 'score sheet', 'score sheets', 'paper', 'judge sheet'],
   'results-sheet': ['results report', 'placements'],
   'armband-labels': ['armbands', 'armband numbers', 'labels'],
   'financial-report': ['money', 'owe', 'outstanding', 'revenue', 'payments', 'totals'],

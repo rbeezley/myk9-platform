@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { SavedSearchBar } from '@/components/shows/browse/SavedSearchBar';
 import {
   applySavedSearch,
   parseSavedSearch,
+  pickSavedFields,
   useSavedBrowseSearch,
   type SavedBrowseSearch,
 } from '@/hooks/useSavedBrowseSearch';
@@ -30,10 +31,8 @@ describe('saved Find Shows search (MYK9-3112)', () => {
     const { result, unmount } = renderHook(() => useSavedBrowseSearch());
     act(() =>
       result.current.save({
-        ...BASE,
-        search: 'spring',
-        club: 'club-9',
         discipline: 'scent_work',
+        entryStatus: 'all',
         radius: '100',
         month: '2027-03',
       })
@@ -51,9 +50,9 @@ describe('saved Find Shows search (MYK9-3112)', () => {
 
   it('does not save an empty search, and forget clears it', () => {
     const { result } = renderHook(() => useSavedBrowseSearch());
-    act(() => result.current.save(BASE));
+    act(() => result.current.save(pickSavedFields(BASE)));
     expect(result.current.saved).toBeNull();
-    act(() => result.current.save({ ...BASE, entryStatus: 'open' }));
+    act(() => result.current.save(pickSavedFields({ ...BASE, entryStatus: 'open' })));
     expect(result.current.saved).not.toBeNull();
     act(() => result.current.forget());
     expect(result.current.saved).toBeNull();
@@ -174,5 +173,50 @@ describe('saved Find Shows search (MYK9-3112)', () => {
       />
     );
     expect(screen.getByRole('button', { name: 'Replace saved search' })).toBeInTheDocument();
+  });
+
+  it('typing text or choosing a club never offers Replace, and save drops inert distance', async () => {
+    const user = userEvent.setup();
+    const saved: SavedBrowseSearch = { ...BASE, discipline: 'agility' };
+    const handlers = { onUseSaved: () => {}, onForget: () => {} };
+    const { rerender } = render(
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'agility', club: 'club-9' }}
+        hasLocation
+        saved={saved}
+        onSave={() => {}}
+        {...handlers}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /Replace|Save this/ })).toBeNull();
+
+    const onSave = vi.fn();
+    rerender(
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'rally', radius: '250' }}
+        hasLocation={false}
+        saved={null}
+        onSave={onSave}
+        {...handlers}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Save this search' }));
+    expect(onSave).toHaveBeenCalledWith(pickSavedFields({ ...BASE, discipline: 'rally' }));
+  });
+
+  it('a distance-only saved search without a location is not applied or "showing"', () => {
+    render(
+      <SavedSearchBar
+        filters={BASE}
+        hasLocation={false}
+        saved={{ ...BASE, radius: '100' }}
+        onSave={() => {}}
+        onUseSaved={() => {}}
+        onForget={() => {}}
+      />
+    );
+    expect(screen.queryByText('Showing your saved search')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use my saved search' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Forget saved search' })).toBeInTheDocument();
   });
 });

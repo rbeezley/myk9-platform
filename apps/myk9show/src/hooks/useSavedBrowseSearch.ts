@@ -89,8 +89,7 @@ function readStored(): SavedBrowseSearch | null {
 export function useSavedBrowseSearch() {
   const [saved, setSaved] = useState<SavedBrowseSearch | null>(readStored);
 
-  const save = useCallback((filters: ShowFilters) => {
-    const next = pickSavedFields(filters);
+  const save = useCallback((next: SavedBrowseSearch) => {
     if (isEmptySavedSearch(next)) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

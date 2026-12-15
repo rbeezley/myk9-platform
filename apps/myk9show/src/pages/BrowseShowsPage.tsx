@@ -554,7 +554,7 @@ const BrowseShowsPage: React.FC = () => {
                 filters={filters}
                 hasLocation={origin !== null}
                 saved={savedSearch.saved}
-                onSave={() => savedSearch.save(filters)}
+                onSave={savedSearch.save}
                 onUseSaved={saved => setFilters(prev => applySavedSearch(prev, saved))}
                 onForget={savedSearch.forget}
               />

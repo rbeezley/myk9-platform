@@ -30,6 +30,33 @@ describe('launcherLayout: columns follow the content (MYK9-2754)', () => {
     expect(layout.create?.id).toBe('create');
   });
 
+  it('keeps the show catalogue to three columns and draws Close the show apart (MYK9-3055)', () => {
+    const layout = launcherLayout(
+      [
+        group('tools-entries', 8),
+        group('tools-show-day', 5),
+        group('tools-messages', 3),
+        group('tools-setup', 7),
+        group('tools-reports', 5),
+        group('tools-logistics', 5),
+        group('tools-close', 1),
+        group('create', 4),
+      ],
+      g => g.size
+    );
+    expect(layout.columns.length).toBeLessThanOrEqual(3);
+    expect(layout.columns.flat().map(g => g.id)).toEqual([
+      'tools-entries',
+      'tools-show-day',
+      'tools-messages',
+      'tools-setup',
+      'tools-reports',
+      'tools-logistics',
+    ]);
+    expect(layout.close?.id).toBe('tools-close');
+    expect(layout.create?.id).toBe('create');
+  });
+
   it('gives a page with one short group a single column', () => {
     expect(layoutOf([group('page', 2), group('create', 1)])).toEqual([['page']]);
   });

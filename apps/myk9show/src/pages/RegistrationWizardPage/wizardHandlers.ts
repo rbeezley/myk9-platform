@@ -196,6 +196,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           currentWorkflowMode,
           paymentMethod: registrationData.paymentMethod,
           waitlistOnly: state.waitlistOnly,
+          recordWaiverAcceptances: state.clubWaivers.record,
+          refreshWaivers: state.clubWaivers.refresh,
           drawEntry: state.drawEntry,
           selectedDogIds: new Set(registrationData.selectedDogs),
           refreshCapacity: () => void state.refetchClassAvailability(),

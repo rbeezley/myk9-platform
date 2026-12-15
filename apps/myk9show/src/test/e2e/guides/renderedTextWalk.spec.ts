@@ -111,7 +111,7 @@ test('records the text the secretary screens render', async ({ page }) => {
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
@@ -149,7 +149,11 @@ test('records the text the secretary screens render', async ({ page }) => {
 
   // Email delivery's scheduled-email settings sit in a slide-out since MYK9-2863.
   await openPalette();
-  await page.getByRole('dialog').getByText('Email delivery', { exact: true }).first().click();
+  await page
+    .getByRole('dialog')
+    .getByText('Email delivery status', { exact: true })
+    .first()
+    .click();
   await settle(page);
   await page
     .getByRole('button', { name: /scheduled email settings/i })
@@ -237,7 +241,7 @@ test('records the text the club admin screens render', async ({ page }) => {
     await page.getByRole('tablist').first().waitFor();
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
@@ -317,11 +321,11 @@ test('records the text the secretary report, label and show desk screens render'
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
     await settle(page);
     await page
-      .getByRole('button', { name: /actions and search/i })
+      .getByRole('button', { name: /(actions|show tools) and search/i })
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
-    await page.getByRole('dialog').getByText('Edit show', { exact: true }).first().click();
+    await page.getByRole('dialog').getByText('Show details', { exact: true }).first().click();
     const editTabs = page.getByRole('dialog').getByRole('tab');
     await editTabs.first().waitFor();
     for (let index = 0; index < (await editTabs.count()); index += 1) {

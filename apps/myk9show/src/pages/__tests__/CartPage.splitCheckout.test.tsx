@@ -441,6 +441,43 @@ describe('CartPage split checkout wiring', () => {
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
+  // MYK9-3064 (Codex P1 on #5286): add_to_waitlist refused a dog with no waiver on file. The
+  // server's sentence names the waiver, a request saved before it is named, and nothing is paid.
+  it('a wait-list line refused for a missing waiver says so and opens no payment', async () => {
+    checkoutWithWaitlistMock.mockResolvedValue({
+      confirmed: ['class-open'],
+      waitlisted: [
+        {
+          id: 'wait-1',
+          class_id: 'class-other',
+          dog_id: 'dog-1',
+          exhibitor_id: 'exhibitor-1',
+          handler_id: null,
+          position: 2,
+          status: 'waiting',
+          className: 'Other Class',
+        },
+      ],
+      waiverRequired: {
+        message:
+          "Accept the club's waivers for this show before joining the wait list: Liability Release",
+        savedItemIds: ['item-other'],
+      },
+    });
+
+    const { user } = render(<CartPage />, { initialRoute: '/cart' });
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+
+    await waitFor(() =>
+      expect(setErrorMock).toHaveBeenCalledWith(
+        "Your waitlist request for Other Class is saved. Accept the club's waivers for this show before joining the wait list: Liability Release. Nothing was charged. Open your entry, tick each waiver, then try again."
+      )
+    );
+    expect(removeItemMock).toHaveBeenCalledWith('item-other');
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
   // MYK9-1019 (Codex P2 on #2778): the cart never resolves "takes a waitlist" itself. The
   // secretary turns the show's waitlists on while this cart is open; checkout's fresh read
   // reports it, and the full line joins the waitlist instead of being blocked.

@@ -55,7 +55,7 @@ describe('splitGuideIntoBlocks (MYK9-2823)', () => {
     const hit = getGuideBlocks(guide).filter(b => b.display.includes('Add trial'));
     const answer = hit.find(b => b.display.startsWith('- Add trial:'))!;
     expect(answer.display).toBe(
-      '- Add trial: open the show, then Actions → Add trial (Actions is in the top bar).'
+      '- Add trial: open the show, then Show tools → Add trial (Show tools is in the top bar).'
     );
     for (const other of ['Judge Qualifications', 'Delete trial', 'Assign judge (1 of 2)']) {
       expect(answer.display).not.toContain(other);

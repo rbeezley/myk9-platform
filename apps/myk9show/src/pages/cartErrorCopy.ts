@@ -43,6 +43,27 @@ export function handlerUnavailableMessage(
 ): string {
   const where = className?.trim() ? ` for ${className.trim()}` : '';
   const refused = `The handler you chose${where} is no longer available, and nothing was charged. Remove that class, add it again and choose the handler, then try again.`;
+  return withSavedWaitlistRequests(refused, savedClassNames);
+}
+
+/**
+ * MYK9-3064: add_to_waitlist refused a line because the dog has not accepted a waiver the show
+ * requires (HINT waiver_required). `serverSentence` names the waivers.
+ */
+export function waiverRequiredMessage(
+  serverSentence: string,
+  savedClassNames: readonly (string | null | undefined)[] = []
+): string {
+  const sentence = serverSentence.trim().replace(/\.?$/, '.');
+  const refused = `${sentence} Nothing was charged. Open your entry, tick each waiver, then try again.`;
+  return withSavedWaitlistRequests(refused, savedClassNames);
+}
+
+/** Names wait-list requests saved before a refusal, which have left the cart. */
+function withSavedWaitlistRequests(
+  refused: string,
+  savedClassNames: readonly (string | null | undefined)[]
+): string {
   if (savedClassNames.length === 0) return refused;
   const names = Array.from(
     new Set(savedClassNames.map(name => name?.trim()).filter((name): name is string => !!name))
@@ -54,6 +75,25 @@ export function handlerUnavailableMessage(
       : names.length === 1
         ? ` for ${names[0]}`
         : ` for ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${plural ? 'Your waitlist requests' : 'Your waitlist request'}${forClasses} ${plural ? 'are' : 'is'} saved. ${refused}`;
+}
+
+/**
+ * MYK9-3059: the show's waitlist filled or closed part-way through a checkout. `serverMessage` is
+ * add_to_waitlist's sentence (its ": <class>" tail is dropped); requests saved before it left the
+ * cart and are named so the exhibitor knows they are placed.
+ */
+export function waitlistRefusedMessage(
+  serverMessage: string,
+  savedClassNames: readonly (string | null | undefined)[] = []
+): string {
+  const refused = `${serverMessage.replace(/:.*$/s, '').replace(/\.$/, '')}. Nothing was charged.`;
+  const names = Array.from(
+    new Set(savedClassNames.map(name => name?.trim()).filter((name): name is string => !!name))
+  );
+  if (savedClassNames.length === 0) return refused;
+  const plural = savedClassNames.length > 1;
+  const forClasses = names.length === 0 ? '' : ` for ${names.join(', ')}`;
   return `${plural ? 'Your waitlist requests' : 'Your waitlist request'}${forClasses} ${plural ? 'are' : 'is'} saved. ${refused}`;
 }
 

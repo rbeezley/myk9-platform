@@ -11,6 +11,7 @@ import type { DbEntryInsert, DbEntryUpdate } from '../../../types/database-mappi
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import { OWNER_ADDRESS_REQUIRED_CODE } from '@/features/registration/ownerAddress';
 import { DESK_PAYMENT_NOT_ALLOWED_CODE } from '@/features/registration/entrySubmitErrorCopy';
+import { WAIVER_REQUIRED_CODE } from '@/features/waivers/waiverCodes';
 import { removeEntryAsManager, setEntryLifecycleStatus } from './lifecycle';
 import { withdrawOwnEntry } from './withdrawOwnEntry';
 import type {
@@ -407,7 +408,9 @@ export async function submitShowEntries(params: {
     // already the exhibitor-facing sentence (dog and missing parts). MYK9-2520:
     // so is the 42501 refusing a desk payment the caller may not record.
     const refusal =
-      error.hint === OWNER_ADDRESS_REQUIRED_CODE || error.hint === DESK_PAYMENT_NOT_ALLOWED_CODE
+      error.hint === OWNER_ADDRESS_REQUIRED_CODE ||
+      error.hint === DESK_PAYMENT_NOT_ALLOWED_CODE ||
+      error.hint === WAIVER_REQUIRED_CODE
         ? { ...error, code: error.hint }
         : error;
     throw createDatabaseError(refusal, 'entry_submissions', 'rpc_submit');

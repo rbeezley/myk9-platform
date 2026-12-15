@@ -1964,6 +1964,79 @@ export type Database = {
           },
         ]
       }
+      club_waiver_versions: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          title: string
+          version: number
+          waiver_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          title: string
+          version: number
+          waiver_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          title?: string
+          version?: number
+          waiver_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_waiver_versions_waiver_id_fkey"
+            columns: ["waiver_id"]
+            isOneToOne: false
+            referencedRelation: "club_waivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_waivers: {
+        Row: {
+          club_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          retired_at: string | null
+          retired_by: string | null
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          retired_at?: string | null
+          retired_by?: string | null
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          retired_at?: string | null
+          retired_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_waivers_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clubs: {
         Row: {
           accent_color: string | null
@@ -9728,6 +9801,35 @@ export type Database = {
           },
         ]
       }
+      show_waivers: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          show_id: string
+          waiver_id: string
+        }
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          show_id: string
+          waiver_id: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          show_id?: string
+          waiver_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "show_waivers_waiver_id_fkey"
+            columns: ["waiver_id"]
+            isOneToOne: false
+            referencedRelation: "club_waivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shows: {
         Row: {
           accent_color: string | null
@@ -9810,6 +9912,9 @@ export type Database = {
           venue_wifi_password: string | null
           version: number
           waitlist_auto_offer: boolean
+          waitlist_close_date: string | null
+          waitlist_close_time: string | null
+          waitlist_limit: number | null
           waitlist_payment_deadline_hours: number
           withdrawal_cutoff_date: string | null
           withdrawal_policy_notes: string | null
@@ -9900,6 +10005,9 @@ export type Database = {
           venue_wifi_password?: string | null
           version?: number
           waitlist_auto_offer?: boolean
+          waitlist_close_date?: string | null
+          waitlist_close_time?: string | null
+          waitlist_limit?: number | null
           waitlist_payment_deadline_hours?: number
           withdrawal_cutoff_date?: string | null
           withdrawal_policy_notes?: string | null
@@ -9989,6 +10097,9 @@ export type Database = {
           venue_wifi_password?: string | null
           version?: number
           waitlist_auto_offer?: boolean
+          waitlist_close_date?: string | null
+          waitlist_close_time?: string | null
+          waitlist_limit?: number | null
           waitlist_payment_deadline_hours?: number
           withdrawal_cutoff_date?: string | null
           withdrawal_policy_notes?: string | null
@@ -12692,6 +12803,71 @@ export type Database = {
           },
         ]
       }
+      waiver_acceptances: {
+        Row: {
+          created_at: string
+          dog_id: string
+          id: string
+          method: string
+          recorded_by: string | null
+          show_id: string
+          signer_person_id: string | null
+          waiver_id: string
+          waiver_version_id: string
+        }
+        Insert: {
+          created_at?: string
+          dog_id: string
+          id?: string
+          method: string
+          recorded_by?: string | null
+          show_id: string
+          signer_person_id?: string | null
+          waiver_id: string
+          waiver_version_id: string
+        }
+        Update: {
+          created_at?: string
+          dog_id?: string
+          id?: string
+          method?: string
+          recorded_by?: string | null
+          show_id?: string
+          signer_person_id?: string | null
+          waiver_id?: string
+          waiver_version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "waiver_acceptances_dog_id_fkey"
+            columns: ["dog_id"]
+            isOneToOne: false
+            referencedRelation: "dogs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_acceptances_signer_person_id_fkey"
+            columns: ["signer_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_acceptances_waiver_id_fkey"
+            columns: ["waiver_id"]
+            isOneToOne: false
+            referencedRelation: "club_waivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "waiver_acceptances_waiver_version_id_fkey"
+            columns: ["waiver_version_id"]
+            isOneToOne: false
+            referencedRelation: "club_waiver_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       judge_day_summary: {
@@ -14408,6 +14584,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      cart_waivers_missing: {
+        Args: { p_cart_id: string }
+        Returns: {
+          call_name: string
+          dog_id: string
+          waiver_titles: string
+        }[]
+      }
       check_and_record_premium_generation_attempt: {
         Args: { p_auth_user_id: string; p_show_id: string }
         Returns: {
@@ -15851,6 +16035,16 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_show_waivers: {
+        Args: { p_show_id: string }
+        Returns: {
+          body: string
+          title: string
+          version: number
+          version_id: string
+          waiver_id: string
+        }[]
+      }
       get_shows_class_hide_counts: {
         Args: { p_show_ids: string[] }
         Returns: {
@@ -16550,6 +16744,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      record_waiver_acceptances: {
+        Args: {
+          p_dog_ids: string[]
+          p_method?: string
+          p_show_id: string
+          p_signer_person_id?: string
+          p_waiver_version_ids: string[]
+        }
+        Returns: {
+          acceptance_id: string
+          dog_id: string
+          waiver_version_id: string
+        }[]
+      }
       recorded_entry_handler_junior_flags: {
         Args: { p_entry_ids: string[] }
         Returns: {
@@ -17018,6 +17226,7 @@ export type Database = {
           name: string
         }[]
       }
+      retire_club_waiver: { Args: { p_waiver_id: string }; Returns: undefined }
       reverse_move_up_entry: {
         Args: { p_destination_entry_id: string }
         Returns: string
@@ -17109,6 +17318,15 @@ export type Database = {
         Returns: Json
       }
       sample_app_presence: { Args: Record<PropertyKey, never>; Returns: number }
+      save_club_waiver: {
+        Args: {
+          p_body: string
+          p_club_id: string
+          p_title: string
+          p_waiver_id: string
+        }
+        Returns: Json
+      }
       seed_demo_assert_date_coherence: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -17214,6 +17432,10 @@ export type Database = {
       }
       set_show_online_entries: {
         Args: { p_enabled: boolean; p_show_id: string }
+        Returns: number
+      }
+      set_show_waivers: {
+        Args: { p_show_id: string; p_waiver_ids: string[] }
         Returns: number
       }
       settle_refund_attempt: {

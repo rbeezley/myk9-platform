@@ -13,7 +13,12 @@ import {
   watchBrowserHealth,
   writeUatFinding,
 } from '../shared/artifacts';
-import { launcherOption, launcherPageOption } from '../../helpers/actionsMenu';
+import {
+  expectLauncherOption,
+  launcherOption,
+  launcherPageOption,
+  openActionsMenu,
+} from '../../helpers/actionsMenu';
 import { expandReportPhases } from '../../helpers/reportPhases';
 
 test.describe.configure({ mode: 'serial' });
@@ -150,16 +155,15 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /^Filter/ })).toBeVisible();
 
-    const actions = page.getByTestId('header-actions-trigger');
-    await actions.click();
+    await openActionsMenu(page);
     // The show's own "Add entry": not the exhibitor's "Add entry for my dog", not Create new's.
     await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
-    await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
-    await expect(launcherOption(page, /^Add late entry/)).toBeVisible();
-    await expect(launcherOption(page, /^Check-in desk/)).toBeVisible();
+    await expectLauncherOption(page, /^Export CSV/);
+    await expectLauncherOption(page, /^Add late entry/);
+    await expectLauncherOption(page, /^Check-in desk/);
     // A link to the page you are on is not an action.
     await expect(launcherOption(page, /^Open Entry Forms/)).toHaveCount(0);
-    await expect(launcherOption(page, /^Waitlist/)).toBeVisible();
+    await expectLauncherOption(page, /^Waitlist/);
     await launcherOption(page, /^Waitlist/).click();
 
     // The list opens as its own titled view, with the way back.

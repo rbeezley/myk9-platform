@@ -42,9 +42,10 @@ const show = (organization: string) =>
   }) as unknown as Show;
 
 function Probe({ org }: { org: string }) {
-  const { items, registry } = usePremiumRequirements(show(org), [], [], [], true);
+  const { items, registry, loading } = usePremiumRequirements(show(org), [], [], [], true);
   return (
     <div>
+      <span data-testid="loading">{String(loading === true)}</span>
       <span data-testid="registry">{registry ?? 'none'}</span>
       <span data-testid="count">{items.length}</span>
       <span data-testid="officers-href">
@@ -116,6 +117,13 @@ describe('usePremiumRequirements (MYK9-2053)', () => {
     render(<Probe org="AKC" />);
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(screen.getByTestId('count')).toHaveTextContent('0');
+    expect(screen.getByTestId('loading')).toHaveTextContent('true');
+  });
+
+  it('is not "loading" for an organization with no registry rules, so nothing waits forever (MYK9-3058)', async () => {
+    render(<Probe org="NACSW" />);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.getByTestId('loading')).toHaveTextContent('false');
   });
 
   it('links a short committee to the show when the show has its own list', async () => {

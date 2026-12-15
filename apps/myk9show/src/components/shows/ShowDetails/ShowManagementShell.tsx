@@ -298,7 +298,10 @@ function AuthorizedShowManagementShell({
             parent={showHeroParent(show, { viewer: heroViewer })}
             entryCount={detailsEntryCount}
             controls={headerControls}
-            backHref="/shows"
+            // Inside a show the chevron climbs one level, to Show Desk (MYK9-3056); Show Desk's own
+            // way up is the Shows list.
+            backHref={isShowDesk ? '/shows' : canonicalShowHref}
+            backLabel={isShowDesk ? 'Back to Shows' : 'Back to Show Desk'}
             status={
               <ShowStatusLine
                 show={show}

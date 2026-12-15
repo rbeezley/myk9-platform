@@ -107,6 +107,13 @@ export interface SubmitPaymentStepContext {
    * room by now stops it before anything is filed, and she stays on this step.
    */
   waitlistOnly?: boolean | undefined;
+  /**
+   * MYK9-3064: records the exhibitor's club waiver ticks; throws a worded `PlainEntryError`.
+   * Runs before anything is filed or paid, so the entries check and the card checkout find them.
+   */
+  recordWaiverAcceptances?: (() => Promise<void>) | undefined;
+  /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
+  refreshWaivers?: (() => void) | undefined;
   /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
   drawEntry?: boolean | undefined;
   /** The dogs still selected; `waitlistOnly` is decided over these alone. */
@@ -286,6 +293,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
+    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }
@@ -462,6 +470,10 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
   } catch (error) {
     // Roll back local registration status so retry starts from correct state
     ctx.updateShowRegistration(ctx.registrationId, { status: ctx.previousStatus });
+    // MYK9-3064: any refusal may be a waiver the page did not show (the entries check, the card
+    // checkout, a wait-list request). Reload the list: she stays here, a new or changed waiver
+    // asks for its own tick, and ticks for unchanged versions stay (Codex PR 5286).
+    if (ctx.currentWorkflowMode === 'exhibitor') ctx.refreshWaivers?.();
     console.error('Registration payment submission failed:', error);
     if (ctx.isMounted() && isWaitlistSpotOpened(error)) {
       // MYK9-2685: nothing was entered. She stays on this step; the re-read shows the class's

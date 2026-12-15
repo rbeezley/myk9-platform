@@ -1,0 +1,18 @@
+/**
+ * The words a secretary types for a report that its name does not carry. One list, used by the
+ * Show tools menu (`showToolsCatalogue`) and the Reports page search box, so the two find the
+ * same report for the same word (MYK9-3057). Search-only, never shown.
+ */
+export const REPORT_SEARCH_ALIASES = {
+  'check-in-sheet': [
+    'running order',
+    'run order',
+    'check-in sheet',
+    'armband order',
+    'order of run',
+  ],
+  scoresheet: ['scoresheet', 'scoresheets', 'score sheet', 'score sheets', 'paper', 'judge sheet'],
+  'results-sheet': ['results report', 'placements'],
+  'armband-labels': ['armbands', 'armband numbers', 'labels'],
+  'financial-report': ['money', 'owe', 'outstanding', 'revenue', 'payments', 'totals'],
+} as const satisfies Record<string, readonly string[]>;

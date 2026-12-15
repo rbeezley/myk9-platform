@@ -107,6 +107,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     mailInAutoRelease: false,
     mailInReleaseDate: null,
     waitlistPaymentDeadlineHours: 48,
+    waitlistLimit: null,
+    waitlistCloseDate: null,
+    waitlistCloseTime: null,
   });
   const isDirty = useRef(false);
 
@@ -160,6 +163,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         mail_in_auto_release: config.mailInAutoRelease,
         mail_in_release_date: config.mailInReleaseDate,
         waitlist_payment_deadline_hours: config.waitlistPaymentDeadlineHours,
+        waitlist_limit: config.waitlistLimit,
+        waitlist_close_date: config.waitlistCloseDate,
+        waitlist_close_time: config.waitlistCloseDate ? config.waitlistCloseTime : null,
       };
       const { error } = await supabase.from('shows').update(payload).eq('id', showId);
       if (error) throw error;
@@ -167,6 +173,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     onSuccess: () => {
       isDirty.current = false;
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // The size and closing time change the server's Full / waitlist decision (MYK9-3059).
+      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
       // The Waitlist tab's Full / spots-available cards are computed from these settings.
       queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
     },
@@ -182,6 +190,15 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   }
 
   const strategy = form.mailInStrategy;
+  const limitInvalid =
+    form.waitlistLimit !== null &&
+    (!Number.isInteger(form.waitlistLimit) || form.waitlistLimit < 1);
+  // The waitlist ends no later than entries do (the server holds it to the entry close).
+  const closeTooLate =
+    !!form.waitlistCloseDate &&
+    !!form.entryCloseDate &&
+    `${form.waitlistCloseDate} ${form.waitlistCloseTime ?? '23:59'}` >
+      `${form.entryCloseDate} ${form.entryCloseTime ?? '23:59'}`;
 
   return (
     <Card>
@@ -366,6 +383,74 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </div>
         )}
 
+        {/* Waitlist size and closing time (MYK9-3059, AKC Scent Work Ch. 3 s.20): the premium states both */}
+        <div className="space-y-1">
+          <Label htmlFor="waitlist-limit">Waitlist size</Label>
+          <Input
+            id="waitlist-limit"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={form.waitlistLimit ?? ''}
+            placeholder="No limit"
+            aria-invalid={limitInvalid}
+            aria-describedby="waitlist-limit-help"
+            onChange={e => {
+              const raw = e.target.value.trim();
+              updateForm({ waitlistLimit: raw === '' ? null : Number(raw) });
+            }}
+          />
+          <p
+            className={limitInvalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            id="waitlist-limit-help"
+          >
+            {limitInvalid
+              ? 'Enter a whole number of 1 or more, or leave it blank for no limit.'
+              : 'The most entries the waitlist holds across the whole show. Once it is full, nobody can join, including you. Blank means no limit. The premium states it.'}
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="waitlist-close-date">Waitlist closes</Label>
+          <div className="flex flex-wrap gap-3">
+            <Input
+              id="waitlist-close-date"
+              type="date"
+              className="w-auto"
+              aria-describedby="waitlist-close-help"
+              aria-invalid={closeTooLate}
+              max={form.entryCloseDate ?? undefined}
+              value={form.waitlistCloseDate ?? ''}
+              onChange={e =>
+                updateForm({
+                  waitlistCloseDate: e.target.value || null,
+                  waitlistCloseTime: e.target.value ? (form.waitlistCloseTime ?? '23:59') : null,
+                })
+              }
+            />
+            <Input
+              id="waitlist-close-time"
+              type="time"
+              className="w-auto"
+              aria-label="Waitlist closing time"
+              disabled={!form.waitlistCloseDate}
+              value={form.waitlistCloseDate ? (form.waitlistCloseTime ?? '23:59') : ''}
+              onChange={e => updateForm({ waitlistCloseTime: e.target.value || '23:59' })}
+            />
+          </div>
+          <p
+            className={closeTooLate ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            id="waitlist-close-help"
+          >
+            {closeTooLate
+              ? 'The waitlist cannot stay open after entries close. Pick that moment or an earlier one.'
+              : form.waitlistCloseDate
+                ? "After this moment, in the show's time zone, nobody can join the waitlist. Dogs already on it keep their place."
+                : 'Blank means the waitlist closes when entries close. The premium states it.'}
+          </p>
+        </div>
+
         {/* Payment deadline */}
         <div className="space-y-1">
           <Label htmlFor="payment-deadline-hours">Payment Deadline (hours)</Label>
@@ -385,7 +470,10 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </p>
         )}
 
-        <Button onClick={handleSave} disabled={mutation.isPending}>
+        <Button
+          onClick={handleSave}
+          disabled={mutation.isPending || limitInvalid || closeTooLate || !data}
+        >
           {mutation.isPending ? 'Saving…' : 'Save'}
         </Button>
       </CardContent>

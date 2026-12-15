@@ -12,7 +12,7 @@ import {
   type ActionViewer,
 } from '@/features/actions/actionRegistry';
 import type { ShowToolItem } from '@/features/actions/showToolActions';
-import { SHOW_DESK_TOOL_GROUPS } from '@/features/actions/showToolActions';
+import { SHOW_CATALOGUE_GROUPS } from '@/features/actions/showToolsCatalogue';
 import { useCurrentActions } from '@/features/actions/useCurrentActions';
 import {
   usePageEditTargetStore,
@@ -111,63 +111,76 @@ beforeEach(() => {
 });
 
 describe('show tool icons (MYK9-1727)', () => {
-  it('gives every tool row its own icon, not the shared wrench', () => {
-    const tools: ShowToolItem[] = [
-      ...TOOLS,
-      { id: 'check-in-desk', group: 'show-day', title: 'Check-in desk' },
-      { id: 'message-exhibitors', group: 'show-day', title: 'Message exhibitors' },
-      { id: 'email-delivery', group: 'show-day', title: 'Email delivery' },
-      { id: 'lunch-orders', group: 'show-logistics', title: 'Lunch orders' },
-      { id: 'tasks-notes', group: 'show-logistics', title: 'Tasks and notes' },
+  it('gives each Show Desk tool its own icon, not the shared wrench', () => {
+    const rows = resolveActions(route, viewer).filter(action => action.id.startsWith('show-tool-'));
+    const iconOf = (id: string) => rows.find(row => row.id === `show-tool-${id}`)?.icon;
+    const deskTools = [
+      'check-in-desk',
+      'self-checkin',
+      'access-codes',
+      'message-exhibitors',
+      'email-delivery',
+      'volunteers',
+      'lunch-orders',
+      'tasks-notes',
+      'incident-log',
     ];
-    const rows = resolveActions(route, { ...viewer, showTools: tools }).filter(action =>
-      action.id.startsWith('show-tool-')
-    );
-    expect(rows).toHaveLength(tools.length);
-    expect(rows.map(row => row.icon)).not.toContain('tool');
-    expect(new Set(rows.map(row => row.icon)).size).toBe(rows.length);
+    expect(deskTools.map(iconOf)).not.toContain('tool');
+    expect(new Set(deskTools.map(iconOf)).size).toBe(deskTools.length);
   });
 
-  it('keeps the generic icon for a tool it has no icon for', () => {
+  it('adds no row for a page tool the catalogue does not hold', () => {
     const rows = resolveActions(route, {
       ...viewer,
       showTools: [{ id: 'some-new-tool', group: 'show-day', title: 'New tool' }],
     });
-    expect(rows.find(row => row.id === 'show-tool-some-new-tool')?.icon).toBe('tool');
+    expect(rows.some(row => row.id === 'show-tool-some-new-tool')).toBe(false);
   });
 });
 
 describe('show tool groups', () => {
-  it('places Entry lists, Show day and Show logistics between the show and list sections', () => {
+  it('places the catalogue groups between the page and list sections, in the order a secretary reaches for them', () => {
     expect(ACTION_GROUP_ORDER).toEqual([
       'page',
-      'show',
-      'entry-lists',
-      'show-day',
-      'show-logistics',
+      'tools-entries',
+      'tools-show-day',
+      'tools-messages',
+      'tools-setup',
+      'tools-reports',
+      'tools-logistics',
+      'tools-close',
       'list',
       'create',
     ]);
-    // Every tool group is a real menu section, in the registry's order.
-    expect(SHOW_DESK_TOOL_GROUPS.map(group => group.id)).toEqual(['show-day', 'show-logistics']);
-    expect(SHOW_DESK_TOOL_GROUPS.map(group => group.label)).toEqual(['Show day', 'Show logistics']);
+    expect(SHOW_CATALOGUE_GROUPS.map(group => group.label)).toEqual([
+      'Entries and payments',
+      'Show day',
+      'Messages',
+      'Show setup',
+      'Printing and reports',
+      'Logistics',
+      'End of show',
+    ]);
   });
 });
 
 describe('resolveActions with registered show tools', () => {
-  it('offers each tool as a ?tool= link in its section, with its attention label as the badge', () => {
-    const tools = resolveActions(route, viewer).filter(a => a.group.startsWith('show-'));
-    expect(tools.map(a => [a.id, a.group, a.href, a.badge])).toEqual([
-      ['show-tool-self-checkin', 'show-day', '?tool=self-checkin', undefined],
-      ['show-tool-access-codes', 'show-day', '?tool=access-codes', undefined],
-      [
-        'show-tool-volunteers',
-        'show-logistics',
-        `/secretary/volunteers?showId=${SHOW_ID}`,
-        undefined,
-      ],
-      ['show-tool-incident-log', 'show-logistics', '?tool=incident-log', '2 urgent'],
-    ]);
+  const toolRows = (actions: ReturnType<typeof resolveActions>) =>
+    actions.filter(a => a.id.startsWith('show-tool-'));
+
+  it('links each Show Desk tool to its own ?tool= address, so every tab can reach it', () => {
+    const rows = toolRows(resolveActions(route, viewer));
+    const rowOf = (id: string) => rows.find(a => a.id === `show-tool-${id}`);
+    expect(rowOf('self-checkin')?.href).toBe(`/shows/${SHOW_ID}?tool=self-checkin`);
+    expect(rowOf('access-codes')?.href).toBe(`/shows/${SHOW_ID}?tool=access-codes`);
+    expect(rowOf('volunteers')?.href).toBe(`/secretary/volunteers?showId=${SHOW_ID}`);
+    expect(rowOf('incident-log')?.href).toBe(`/shows/${SHOW_ID}?tool=incident-log`);
+  });
+
+  it("takes the page's attention label as the row's badge", () => {
+    const rows = toolRows(resolveActions(route, viewer));
+    expect(rows.find(a => a.id === 'show-tool-incident-log')?.badge).toBe('2 urgent');
+    expect(rows.find(a => a.id === 'show-tool-self-checkin')?.badge).toBeUndefined();
   });
 
   it('greys a tool the viewer cannot use, with its reason', () => {
@@ -181,23 +194,32 @@ describe('resolveActions with registered show tools', () => {
   });
 
   it('offers nothing to a viewer who cannot manage the show, or off a show route', () => {
-    const ids = (actions: { group: string }[]) =>
-      actions.filter(a => a.group.startsWith('show-')).length;
-    expect(ids(resolveActions(route, { ...viewer, canManageShow: false }))).toBe(0);
-    expect(ids(resolveActions({ kind: 'global' }, viewer))).toBe(0);
+    expect(toolRows(resolveActions(route, { ...viewer, canManageShow: false }))).toHaveLength(0);
+    expect(toolRows(resolveActions({ kind: 'global' }, viewer))).toHaveLength(0);
   });
 
-  it('groups the rows under their own headings', () => {
+  it('groups the rows under the catalogue headings', () => {
     const groups = groupActions(resolveActions(route, viewer), {
       page: 'p',
-      show: 's',
-      'entry-lists': 'Entry lists',
-      'show-day': 'Show day',
-      'show-logistics': 'Show logistics',
+      'tools-entries': 'Entries and payments',
+      'tools-show-day': 'Show day',
+      'tools-messages': 'Messages',
+      'tools-setup': 'Show setup',
+      'tools-reports': 'Printing and reports',
+      'tools-logistics': 'Logistics',
+      'tools-close': 'End of show',
       list: 'l',
       create: 'c',
     });
-    expect(groups.map(group => group.heading)).toEqual(['s', 'Show day', 'Show logistics']);
+    expect(groups.map(group => group.heading)).toEqual([
+      'Entries and payments',
+      'Show day',
+      'Messages',
+      'Show setup',
+      'Printing and reports',
+      'Logistics',
+      'End of show',
+    ]);
   });
 });
 
@@ -253,7 +275,7 @@ describe('useShowDeskToolsRegistration', () => {
 });
 
 describe('useCurrentActions with registered show tools', () => {
-  it('merges the ?tool= links into the current params and headed sections', () => {
+  it('keeps the current params on a tool link, in the headed sections', () => {
     act(() => {
       usePageEditTargetStore
         .getState()
@@ -261,9 +283,10 @@ describe('useCurrentActions with registered show tools', () => {
     });
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
     const row = result.current.actions.find(a => a.id === 'show-tool-access-codes');
+    // On the show home the link is search-only, so ?trial=t1 survives.
     expect(row?.href).toBe('?trial=t1&tool=access-codes');
     expect(result.current.groups.map(g => g.heading)).toEqual(
-      expect.arrayContaining(['Show day', 'Show logistics'])
+      expect.arrayContaining(['Show day', 'Logistics'])
     );
     expect(result.current.showToolsAttention).toEqual(IDLE);
   });
@@ -280,7 +303,7 @@ describe('useCurrentActions with registered show tools', () => {
     expect(result.current.showToolsAttention).toBeNull();
   });
 
-  it('ignores a registration for another show', () => {
+  it('ignores a registration for another show: the rows stay, with no badge and no attention', () => {
     act(() => {
       usePageEditTargetStore.getState().registerShowTools(Symbol('t'), {
         showId: 'some-other-show',
@@ -289,16 +312,24 @@ describe('useCurrentActions with registered show tools', () => {
       });
     });
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
-    expect(result.current.actions.some(a => a.id.startsWith('show-tool-'))).toBe(false);
+    expect(result.current.actions.some(a => a.id.startsWith('show-tool-'))).toBe(true);
+    expect(
+      result.current.actions.find(a => a.id === 'show-tool-incident-log')?.badge
+    ).toBeUndefined();
     expect(result.current.showToolsAttention).toBeNull();
   });
 
-  it('drops the rows when the show page unmounts', () => {
+  it('keeps the rows but drops their badges when the show page unmounts', () => {
     const page = renderHook(() => useShowDeskToolsRegistration(TOOLS, IDLE, true, SHOW_ID));
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
-    expect(result.current.actions.some(a => a.id === 'show-tool-volunteers')).toBe(true);
+    expect(result.current.actions.find(a => a.id === 'show-tool-incident-log')?.badge).toBe(
+      '2 urgent'
+    );
     page.unmount();
-    expect(result.current.actions.some(a => a.id.startsWith('show-tool-'))).toBe(false);
+    expect(result.current.actions.some(a => a.id === 'show-tool-volunteers')).toBe(true);
+    expect(
+      result.current.actions.find(a => a.id === 'show-tool-incident-log')?.badge
+    ).toBeUndefined();
   });
 });
 
@@ -369,7 +400,7 @@ describe('HeaderActions trigger badge', () => {
     );
   });
 
-  it('lists the Entry lists group under its own heading, each row badged when it has a count (MYK9-1594)', async () => {
+  it('lists the entry lists under Entries and payments, each row badged when it has a count (MYK9-1594)', async () => {
     const lists: ShowToolItem[] = [
       {
         id: 'entry-list-pulls',
@@ -402,8 +433,8 @@ describe('HeaderActions trigger badge', () => {
 
     expect(screen.getByTestId('header-actions-badge')).toHaveTextContent('1 item needs attention');
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
-    const group = await screen.findByTestId('header-action-group-entry-lists');
-    expect(group).toHaveTextContent('Entry lists');
+    const group = await screen.findByTestId('header-action-group-tools-entries');
+    expect(group).toHaveTextContent('Entries and payments');
     const pulls = within(group).getByTestId('launcher-action-show-tool-entry-list-pulls');
     expect(pulls).toHaveTextContent('1');
     // Waitlist has no count today, so no badge.
@@ -441,12 +472,12 @@ describe('HeaderActions trigger badge', () => {
     expect(greyed).toHaveClass('min-h-12');
   });
 
-  it('names the trigger Actions with the badge text inside it', () => {
+  it('names the trigger Show tools with the badge text inside it', () => {
     register({ count: 2, tone: 'urgent', incomplete: false });
-    const trigger = screen.getByRole('button', { name: /^Actions and search/ });
+    const trigger = screen.getByRole('button', { name: /^Show tools and search/ });
     expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
     expect(trigger).toContainElement(screen.getByTestId('header-actions-badge'));
-    expect(trigger).toHaveAccessibleName(/Actions.*2 items need attention/);
+    expect(trigger).toHaveAccessibleName(/Show tools.*2 items need attention/);
   });
 
   it('shows no badge off a show route, even with a registration in the store', () => {

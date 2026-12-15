@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Command } from 'cmdk';
+import { ChevronDown } from 'lucide-react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import type { LauncherLayout } from '@/features/command-menu/launcherModel';
 import { LauncherRow } from './LauncherRow';
+import { keepActivationKeys } from './keepActivationKeys';
 import type { LauncherGroupData } from './launcherTypes';
 
 /** cmdk's heading element, at the 14px caption step (docs/INTENT.md: nothing below 14px). */
@@ -32,28 +36,141 @@ export function LauncherGroup({
   );
 }
 
+/** Below sm the sheet is a phone's: a show's six groups fold, so the sheet is short enough to scan. */
+const PHONE_QUERY = '(max-width: 639px)';
+/** More groups than this fold on a phone; a trial page's two or three stay open. */
+const FOLD_FROM_GROUPS = 4;
+
+/**
+ * One group on a phone sheet: its heading is a 44px button that folds the rows. A folded group
+ * renders no rows, so the arrow keys and the list never land on a hidden one. The heading is
+ * outside the cmdk group because cmdk hides its own heading from assistive technology.
+ */
+function FoldableGroup({
+  group,
+  open,
+  onToggle,
+}: {
+  group: LauncherGroupData;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div data-testid={`header-action-fold-${group.id}`}>
+      <button
+        type="button"
+        onClick={onToggle}
+        onKeyDown={keepActivationKeys}
+        aria-expanded={open}
+        aria-controls={`launcher-fold-${group.id}`}
+        className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span>{group.heading}</span>
+        <ChevronDown
+          className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')}
+          aria-hidden="true"
+        />
+      </button>
+      <div id={`launcher-fold-${group.id}`} hidden={!open}>
+        {open && (
+          // The heading names the group for assistive technology, as a desktop group's does.
+          <Command.Group
+            heading={<span className="sr-only">{group.heading}</span>}
+            data-testid={`header-action-group-${group.id}`}
+          >
+            {group.rows.map(row => (
+              <LauncherRow key={row.id} row={row} />
+            ))}
+          </Command.Group>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The view before typing: the page's groups in columns that follow the content, then Create new.
  * On a desktop Create new is a quiet bar along the bottom; on a phone its rows end the sheet.
  */
-export function LauncherBrowse({ layout }: { layout: LauncherLayout<LauncherGroupData> }) {
-  const { columns, create } = layout;
+export function LauncherBrowse({
+  layout,
+  showName,
+  showDates,
+}: {
+  layout: LauncherLayout<LauncherGroupData>;
+  /** The show these rows act on, named at the top so a secretary with two shows knows which. */
+  showName?: string | undefined;
+  /** Its dates, beside the name, so two shows of one club are never mistaken (MYK9-3056). */
+  showDates?: string | undefined;
+}) {
+  const { columns, create, close } = layout;
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const flat = columns.flat();
+  const folds = isPhone && flat.length >= FOLD_FROM_GROUPS;
+  // The first group starts open; the rest wait to be asked for. Only the viewer's own choices are
+  // kept, so groups that arrive after the sheet opens (access still resolving) follow the default.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const isOpen = (id: string) => chosen.get(id) ?? id === flat[0]?.id;
+  const toggle = (id: string) =>
+    setChosen(current => new Map(current).set(id, !(current.get(id) ?? id === flat[0]?.id)));
   return (
     <>
-      {columns.length > 0 && (
-        <div
-          className={cn('grid grid-cols-1 gap-x-4 gap-y-2', GRID_COLUMNS[columns.length])}
-          data-testid="launcher-columns"
-          data-columns={columns.length}
+      {showName && (
+        <p
+          className="sticky top-0 z-10 flex items-baseline gap-2 bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
+          data-testid="launcher-show-name"
         >
-          {columns.map(column => (
-            <div key={column.map(group => group.id).join('|')} className="min-w-0">
-              {column.map(group => (
-                <LauncherGroup key={group.id} group={group} />
-              ))}
-            </div>
+          {/* The name truncates; the dates never clip, so two shows stay told apart. */}
+          <span className="min-w-0 truncate" title={showName}>
+            {showName}
+          </span>
+          {showDates && (
+            <span className="shrink-0 font-normal text-muted-foreground">{showDates}</span>
+          )}
+        </p>
+      )}
+      {folds ? (
+        <div data-testid="launcher-columns" data-columns={1} className="space-y-1">
+          {flat.map(group => (
+            <FoldableGroup
+              key={group.id}
+              group={group}
+              open={isOpen(group.id)}
+              onToggle={() => toggle(group.id)}
+            />
           ))}
         </div>
+      ) : (
+        columns.length > 0 && (
+          <div
+            className={cn('grid grid-cols-1 gap-x-4 gap-y-2', GRID_COLUMNS[columns.length])}
+            data-testid="launcher-columns"
+            data-columns={columns.length}
+          >
+            {columns.map(column => (
+              <div key={column.map(group => group.id).join('|')} className="min-w-0">
+                {column.map(group => (
+                  <LauncherGroup key={group.id} group={group} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )
+      )}
+      {close && (
+        // Its own block, never a row among the routine tools; on a phone it stays in reach.
+        <Command.Group
+          heading={close.heading}
+          className={cn(
+            LAUNCHER_HEADING_CLASS,
+            'mt-2 border-t border-border pt-1 max-sm:sticky max-sm:bottom-0 max-sm:bg-background'
+          )}
+          data-testid={`header-action-group-${close.id}`}
+        >
+          {close.rows.map(row => (
+            <LauncherRow key={row.id} row={row} />
+          ))}
+        </Command.Group>
       )}
       {create && (
         <Command.Group

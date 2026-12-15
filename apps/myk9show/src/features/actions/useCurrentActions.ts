@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { formatShowDateRange } from '@/lib/format/dates';
 import { useLocation } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
@@ -14,11 +15,17 @@ import {
   type AppAction,
   type ActionRouteContext,
 } from './actionRegistry';
-import { ENTRY_LISTS_GROUP, SHOW_DESK_TOOL_GROUP_HEADINGS } from './showToolActions';
+import { SHOW_CATALOGUE_GROUPS, type ShowCatalogueGroupId } from './showToolsCatalogue';
+import { hiddenShowDeskToolIds } from '@/pages/secretary/showDeskToolSwitches';
+import { useShowSettings } from '@/hooks/queries/useShowSettingsDatabase';
 import { UserRole } from '@/types/auth-types';
 import { useEntryEligibleShows } from './useEntryEligibleShows';
 import { useAddEntryPickerStore } from './addEntryPickerStore';
 import { useShowLifeFacts } from './useShowLifeFacts';
+
+const SHOW_CATALOGUE_HEADINGS = Object.fromEntries(
+  SHOW_CATALOGUE_GROUPS.map(group => [group.id, group.label])
+) as Record<ShowCatalogueGroupId, string>;
 
 export interface CurrentActions {
   route: ActionRouteContext;
@@ -29,6 +36,19 @@ export interface CurrentActions {
   showToolsAttention: ShowToolsRegistration['attention'] | null;
   /** Holds the operational (trial-secretary or site-admin) role over the show on screen (MYK9-2877). */
   canOperateShow: boolean;
+  /** The show on screen, when the viewer manages it and its name is known: the sheet names it. */
+  showName: string | undefined;
+  /** The open show's dates ("May 15-17, 2027"), named beside it in the Show tools header. */
+  showDates: string | undefined;
+  /** The viewer manages the open show, so its menu is the show's tools (MYK9-3056). */
+  isShowToolsMenu: boolean;
+}
+
+/** "May 15-17, 2027", or undefined when the show has no renderable dates. */
+function showDatesLabel(
+  show: { startDate?: string | null; endDate?: string | null } | undefined
+): string | undefined {
+  return formatShowDateRange(show?.startDate, show?.endDate).trim() || undefined;
 }
 
 /**
@@ -74,6 +94,25 @@ export function useCurrentActions(): CurrentActions {
     showId && canSeeShowSection && !storedShowName ? showId : ''
   );
   const showName = storedShowName ?? queriedShow?.name;
+  // MYK9-1685: a "This show uses..." switch hides its tool's row (never its data). The replica row
+  // is read first so a flip shows at once; an unknown value keeps the row.
+  const replicaShow = useShowStore(state =>
+    showId ? state.shows.find(show => show.id === showId) : undefined
+  );
+  const showDates = showDatesLabel(replicaShow ?? queriedShow);
+  const showSettings = useShowSettings(canSeeShowSection && showId ? showId : null);
+  const selfCheckinEnabled = showSettings.data?.selfCheckinEnabled;
+  const usesDeviceScoring = replicaShow?.usesDeviceScoring ?? queriedShow?.usesDeviceScoring;
+  const usesVolunteers = replicaShow?.usesVolunteers ?? queriedShow?.usesVolunteers;
+  const hiddenToolIds = useMemo(
+    () =>
+      hiddenShowDeskToolIds({
+        selfCheckin: selfCheckinEnabled,
+        deviceScoring: usesDeviceScoring,
+        volunteers: usesVolunteers,
+      }),
+    [selfCheckinEnabled, usesDeviceScoring, usesVolunteers]
+  );
   // Where the show is in its life, for close-out (MYK9-1727).
   const { showStatus, showStarted } = useShowLifeFacts(showId, queriedShow);
 
@@ -114,6 +153,7 @@ export function useCurrentActions(): CurrentActions {
           : null,
         pageExports: exportIdList.map(id => ({ id })),
         showTools,
+        hiddenToolIds,
         // Fail closed while ownership is still resolving: an empty list hides
         // the button, which is honest, where a flashed-then-withdrawn menu is
         // the mistake-anxiety bug docs/INTENT.md names.
@@ -148,6 +188,7 @@ export function useCurrentActions(): CurrentActions {
       pageExtras,
       exportIdList,
       showTools,
+      hiddenToolIds,
     ]
   );
 
@@ -188,14 +229,12 @@ export function useCurrentActions(): CurrentActions {
     () =>
       groupActions(actions, {
         page: pageKind ? pageObjectHeading(pageKind, pageTitle) : 'This page',
-        show: showName?.trim() || 'This show',
-        ...SHOW_DESK_TOOL_GROUP_HEADINGS,
-        [ENTRY_LISTS_GROUP.id]: ENTRY_LISTS_GROUP.label,
+        ...SHOW_CATALOGUE_HEADINGS,
         list: listHeading(exportIdList),
         // "Create new", so it never reads like the show's own Add entry or Add trial (MYK9-2754).
         create: 'Create new',
       }),
-    [actions, pageKind, pageTitle, showName, exportIdList]
+    [actions, pageKind, pageTitle, exportIdList]
   );
 
   // Only while the tools' rows are in the menu: the badge and the rows share one gate.
@@ -205,5 +244,14 @@ export function useCurrentActions(): CurrentActions {
       : null;
 
   const canOperateShow = scope.status === 'resolved' && scope.canOperate;
-  return { route, actions, groups, showToolsAttention, canOperateShow };
+  return {
+    route,
+    actions,
+    groups,
+    showToolsAttention,
+    isShowToolsMenu: scope.status === 'resolved' && scope.canManage && route.kind === 'show',
+    canOperateShow,
+    showName: canSeeShowSection ? showName?.trim() || undefined : undefined,
+    showDates: canSeeShowSection && showName ? showDates : undefined,
+  };
 }

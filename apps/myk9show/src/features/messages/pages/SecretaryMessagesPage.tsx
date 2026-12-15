@@ -78,7 +78,7 @@ export default function SecretaryMessagesPage() {
 
   const { sendMessage, isSending } = useMessageMutations();
 
-  // "Message exhibitors" lands here with ?compose=1: open the Message Center composer on this show
+  // "Send a message" lands here with ?compose=1: open the Message Center composer on this show
   // (this page stays a history list with no compose control of its own), then drop the one-shot
   // param so a refresh or a shared link does not reopen it.
   const openComposeFor = useNotificationStore(s => s.openComposeFor);
@@ -193,7 +193,7 @@ export default function SecretaryMessagesPage() {
 
   const views: ListView[] = [
     { id: 'messages', label: 'Inbox', count: visibleThreads.length },
-    { id: 'email', label: 'Email delivery' },
+    { id: 'email', label: 'Email delivery status' },
   ];
 
   if (error) {
@@ -233,7 +233,7 @@ export default function SecretaryMessagesPage() {
         )}
       >
         <div className="p-4 border-b flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">Communication History</h1>
+          <h1 className="text-lg font-semibold">Sent messages</h1>
         </div>
         <div className="border-b px-4 py-3 flex flex-col gap-2">
           <ListViewTabs

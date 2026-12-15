@@ -211,7 +211,7 @@ afterEach(() => {
 
 /** Click the header's Actions button and return the launcher it opens. */
 async function openActions(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await user.click(screen.getByRole('button', { name: /^actions and search$/i }));
+  await user.click(screen.getByRole('button', { name: /^(actions|show tools) and search$/i }));
   return screen.findByTestId('launcher');
 }
 
@@ -219,7 +219,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
   it('renders one labelled Actions button immediately left of the notifications bell', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
+    const trigger = screen.getByRole('button', { name: /^show tools and search$/i });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     const bell = screen.getByRole('button', { name: /notifications/i });
@@ -231,25 +231,27 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
+    const trigger = screen.getByRole('button', { name: /^show tools and search$/i });
     const launcher = await openActions(user);
 
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
     expect(screen.queryByRole('menu')).toBeNull();
-    // Item order (MYK9-928): Edit, Add, then navigation, then status; then Create new, which
-    // is on every page (CRUD standard decision 6).
-    expect(launcherRowLabels(launcher)).toEqual([
-      'Edit show',
-      'Add entry',
-      'Add trial',
-      'Add classes',
-      'Select classes',
+    // The show catalogue in a secretary's order (MYK9-3055): entries and payments first, Close the
+    // show in a block of its own after the columns, then Create new, which is on every page
+    // (CRUD standard decision 6).
+    const labels = launcherRowLabels(launcher);
+    const at = (label: string) => labels.indexOf(label);
+    expect(labels.slice(-5)).toEqual([
       'Close the show',
       'Add show',
       'Add dog',
       'Add person',
       'Add club',
     ]);
+    expect(at('Add entry')).toBeGreaterThanOrEqual(0);
+    expect(at('Add entry')).toBeLessThan(at('Show details'));
+    expect(at('Show details')).toBeLessThan(at('Run order (check-in sheet)'));
+    expect(at('Run order (check-in sheet)')).toBeLessThan(at('Volunteers'));
   });
 
   it('heads each group, and gives every row an icon', async () => {
@@ -257,9 +259,11 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const launcher = await openActions(user);
-    const show = within(launcher).getByTestId('header-action-group-show');
+    const entries = within(launcher).getByTestId('header-action-group-tools-entries');
+    const setup = within(launcher).getByTestId('header-action-group-tools-setup');
     const create = within(launcher).getByTestId('header-action-group-create');
-    expect(launcherRowLabels(show)[0]).toBe('Edit show');
+    expect(launcherRowLabels(entries)[0]).toBe('Add entry');
+    expect(launcherRowLabels(setup)[0]).toBe('Show details');
     expect(within(create).getByText('Create new')).toBeInTheDocument();
     expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
     for (const row of within(launcher).getAllByRole('option')) {
@@ -300,11 +304,11 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(screen.queryByText('Search...')).toBeNull();
   });
 
-  it('shows the Actions label, the hint and the magnifier in the one trigger', () => {
+  it('shows the Show tools label, the hint and the magnifier in the one trigger', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
-    expect(within(trigger).getByText('Actions')).toBeInTheDocument();
+    expect(within(trigger).getByText('Show tools')).toBeInTheDocument();
     expect(within(trigger).getByText('search dogs, people, or pick a task')).toBeInTheDocument();
     // The magnifier is the phone form's icon; CSS hides it from md up, where the bar is the cue.
     expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
@@ -327,6 +331,7 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
   });
 
   it("opens it from the trigger on the page's actions, with the cursor in the search field", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
@@ -338,9 +343,9 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
     // Typing filters straight away.
     await user.keyboard('close');
-    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))).toEqual([
-      'Close the show',
-    ]);
+    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))[0]).toBe(
+      'Close the show'
+    );
   });
 
   it('hints "Ctrl K" on Windows (MYK9-2755)', () => {
@@ -498,6 +503,16 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
+  it('keeps the Actions label on a show the viewer does not manage (MYK9-3056)', () => {
+    viewer.canManage = false;
+    viewer.canOperate = false;
+
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    expect(screen.queryByRole('button', { name: /^show tools and search$/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBeInTheDocument();
+  });
+
   it('offers no Actions button rather than a disabled one', () => {
     viewer.canManage = false;
     viewer.canOperate = false;
@@ -505,7 +520,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
 
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(actions|show tools) and search$/i })).toBeNull();
     expect(screen.queryByText('Add entry')).toBeNull();
     expect(screen.queryByText('Open Show Day')).toBeNull();
   });
@@ -581,14 +596,14 @@ describe('AppHeader Actions trigger — the wordmark has to fit beside it', () =
 
   // The trigger no longer branches on a media query (MYK9-1729): one DOM at every width, the
   // compact-versus-wide difference is CSS only and header-wordmark-fits.spec.ts measures it.
-  it('shows the written label "Actions" at every width (MYK9-1729)', () => {
+  it('shows the written label "Show tools" on a show page at every width (MYK9-1729, MYK9-3056)', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
     // The label leads; the hint and key hint after it are CSS-hidden below md (MYK9-2764).
-    expect(visibleText(trigger)).toMatch(/^Actions/);
-    expect(within(trigger).getByText('Actions')).not.toHaveClass('hidden');
-    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBe(trigger);
+    expect(visibleText(trigger)).toMatch(/^Show tools/);
+    expect(within(trigger).getByText('Show tools')).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: /^show tools and search$/i })).toBe(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // The "more" glyph that gave a first-time secretary no clue is gone.
     expect(trigger.querySelector('svg.lucide-ellipsis')).toBeNull();
@@ -648,7 +663,7 @@ describe('AppHeader Actions launcher — the two items that are not plain destin
 
     const launcher = await openActions(user);
     const editRow = within(launcher).getByTestId('launcher-action-show-settings');
-    expect(editRow).toHaveTextContent('Edit show');
+    expect(editRow).toHaveTextContent('Show details');
     await user.click(editRow);
 
     await waitFor(() => expect(screen.getByTestId('probe-search')).toHaveTextContent('?edit=true'));
@@ -701,7 +716,7 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it('lists the trial group first, then the show group, as two columns, then Create new', async () => {
+  it('lists the trial group first, then the show catalogue, as three columns, then Create new', async () => {
     const user = userEvent.setup();
     render(
       <>
@@ -716,12 +731,12 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
     expect(launcherRowLabels(launcher).slice(0, 3)).toEqual([
       'Edit trial',
       'Add classes',
-      'Edit show',
+      'Add entry',
     ]);
     expect(
       launcherRowLabels(within(launcher).getByTestId('header-action-group-page'))
     ).toHaveLength(2);
-    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '2');
+    expect(within(launcher).getByTestId('launcher-columns')).toHaveAttribute('data-columns', '3');
   });
 
   it('runs the page Edit when the item is chosen', async () => {
@@ -755,6 +770,6 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
 
     expect(within(launcher).queryByRole('option', { name: 'Edit trial' })).not.toBeInTheDocument();
     // Positive control: the show's own list is still there.
-    expect(within(launcher).getByRole('option', { name: 'Edit show' })).toBeInTheDocument();
+    expect(within(launcher).getByRole('option', { name: 'Show details' })).toBeInTheDocument();
   });
 });

@@ -47,6 +47,10 @@ const generatedPremiumSchema = z.object({
     // MYK9-2231: optional and nullable, so an older premium parses and zod keeps them.
     allowWaitlist: z.boolean().nullable().optional(),
     allowClassChangesAfterClose: z.boolean().nullable().optional(),
+    // MYK9-3059: optional and nullable, so an older premium parses and zod keeps them.
+    waitlistLimit: nullableAmount.optional(),
+    waitlistCloseDate: nullableText.optional(),
+    waitlistCloseTime: nullableText.optional(),
     // MYK9-2290: optional and nullable, so an older premium parses and zod keeps them.
     ascaSanctionStatus: z.enum(['pending', 'approved']).nullable().optional(),
     scentsByLevel: nullableText.optional(),

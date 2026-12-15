@@ -7,12 +7,10 @@ import {
   ClipboardList,
   Dog,
   LayoutDashboard,
-  Send,
   Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { PERMISSIONS, UserRole } from '@/types/auth-types';
 import { useCurrentActions } from '@/features/actions/useCurrentActions';
 import { ACTION_ICONS } from '@/features/actions/actionIcons';
@@ -103,18 +101,6 @@ const PLACES: readonly PlaceDef[] = [
   },
 ];
 
-/**
- * MYK9-2877: the app says "Post" (the Show Desk bar's "Post and print results"); staff still say
- * "release". Found by typing only, like the places above, and it lands on Show Desk, where the
- * Post control lives. The button is not renamed and Finish gets no second one.
- */
-const POST_RESULTS_ROW = {
-  id: 'show-post-results',
-  label: 'Post results',
-  description: 'Open Show Desk to post and print a class',
-  keywords: ['release', 'release results', 'publish results', 'post and print results', 'print'],
-} as const;
-
 /** Typed places and a registered page's lists share one heading; records another (MYK9-2764). */
 const GO_TO_GROUP = { id: 'go-to', heading: 'Go to' } as const;
 const ENTRIES_GROUP = { id: 'show-entries', heading: 'Entries in this show' } as const;
@@ -131,6 +117,9 @@ export interface LauncherRows {
   results: LauncherGroupData[];
   /** Whether this show's entries could be searched; 'loading' and 'error' are not "no match". */
   entriesStatus: LauncherEntriesStatus;
+  /** The show the page's rows act on, when the viewer manages it. */
+  showName: string | undefined;
+  showDates: string | undefined;
 }
 
 /**
@@ -146,9 +135,8 @@ export function useLauncherRows(
 ): LauncherRows {
   const navigate = useNavigate();
   const { userWithRoles, hasPermission } = useAuthContext();
-  const { groups: actionGroups, route, canOperateShow } = useCurrentActions();
+  const { groups: actionGroups, route, showName, showDates } = useCurrentActions();
   const postShowId = route?.kind === 'show' ? route.showId : undefined;
-  const canPostResults = postShowId !== undefined && canOperateShow === true;
   const context = useCommandMenuContext();
 
   const roles = userWithRoles?.roles ?? [];
@@ -214,20 +202,7 @@ export function useLauncherRows(
   }, [actionGroups, choose, navigate]);
 
   const places = useMemo<LauncherRowData[]>(() => {
-    const postResults: LauncherRowData[] =
-      canPostResults && postShowId
-        ? [
-            {
-              ...POST_RESULTS_ROW,
-              keywords: [...POST_RESULTS_ROW.keywords],
-              kind: 'navigation',
-              icon: iconOf(Send),
-              select: choose(() => navigate(getShowHomeHref({ showId: postShowId, state: {} }))),
-            },
-          ]
-        : [];
     return [
-      ...postResults,
       ...PLACES.filter(
         place =>
           (place.id !== 'nav-people' || canBrowsePeople) &&
@@ -243,7 +218,7 @@ export function useLauncherRows(
         select: choose(() => navigate(place.href)),
       })),
     ];
-  }, [canBrowsePeople, canPostResults, choose, isShowManagementStaff, navigate, postShowId]);
+  }, [canBrowsePeople, choose, isShowManagementStaff, navigate]);
 
   // The filtered lists a registered page offers (Entry Forms' queues), found by typing.
   const contextual = useMemo<LauncherRowData[]>(
@@ -325,5 +300,5 @@ export function useLauncherRows(
     ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
   }, [actionGroup, contextual, entryRows, groups, places, recordRows, search]);
 
-  return { groups, results, entriesStatus };
+  return { groups, results, entriesStatus, showName, showDates };
 }

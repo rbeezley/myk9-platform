@@ -93,9 +93,31 @@ export interface AdminNavBadges {
 export interface CurrentShowNav {
   /** Changed only by the pin on a Home show card (MYK9-1490); the rail has no Switch. */
   currentShow: ShowRef | null;
+  /**
+   * The show the route is inside. Pinning is deliberate, so the rail keeps pointing at the pinned
+   * show; when the two differ the rail also names the open one (MYK9-3056).
+   */
+  openedShow?: ShowRef | null;
 }
 
 type ShowRef = Pick<Show, 'id' | 'name'> & Partial<Pick<Show, 'startDate' | 'endDate'>>;
+
+/** "Open show: [name]", for a show the viewer is inside that is not the rail's Current show. */
+function openShowItem(show: ShowRef): NavItem {
+  const dates = formatShowDateRange(show.startDate, show.endDate);
+  const title = `Open show: ${show.name}`;
+  // The rail label holds about 18 characters: a longer title shortens the NAME, keeping a lead-in
+  // that still says which item this is, and the full title stays for hover and assistive tech.
+  const fits = truncateRailTitle(title) === title;
+  return {
+    title,
+    ...(fits ? {} : { railTitle: `Open: ${truncateRailTitle(show.name, 12)}`, tooltip: title }),
+    href: `/shows/${show.id}`,
+    icon: CalendarCheck,
+    description: 'The show you are in now',
+    ...(dates ? { subtitle: dates } : {}),
+  };
+}
 
 function currentShowItem(show: ShowRef): NavItem {
   const short = truncateRailTitle(show.name);
@@ -186,7 +208,14 @@ export function buildUnifiedSidebarConfig(
     // 2. The current show, right under Home: a secretary or club admin's way back into the one show
     // being worked for days or weeks (MYK9-1269, moved up by MYK9-1490). Absent when they manage none.
     if (currentShowNav?.currentShow) {
-      groups.push({ title: 'Current show', items: [currentShowItem(currentShowNav.currentShow)] });
+      const { currentShow, openedShow } = currentShowNav;
+      groups.push({
+        title: 'Current show',
+        items: [
+          currentShowItem(currentShow),
+          ...(openedShow && openedShow.id !== currentShow.id ? [openShowItem(openedShow)] : []),
+        ],
+      });
     }
 
     // 3. Show Day — the always-available Ringside entry. Beside the current show, which it is the

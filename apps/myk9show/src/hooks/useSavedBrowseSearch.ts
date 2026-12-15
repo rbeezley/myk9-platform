@@ -38,6 +38,11 @@ export function isSameSavedSearch(a: SavedBrowseSearch, b: SavedBrowseSearch): b
   );
 }
 
+/** Applying a saved search replaces the whole search: typed text and a club filter are cleared. */
+export function applySavedSearch(prev: ShowFilters, saved: SavedBrowseSearch): ShowFilters {
+  return { ...prev, search: '', club: 'all', ...saved };
+}
+
 /** True when every saved field is at its default, so there is nothing worth keeping. */
 export function isEmptySavedSearch(search: SavedBrowseSearch): boolean {
   return isSameSavedSearch(search, NOTHING_SAVED);

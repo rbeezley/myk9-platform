@@ -4,6 +4,7 @@ import { render, screen } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { SavedSearchBar } from '@/components/shows/browse/SavedSearchBar';
 import {
+  applySavedSearch,
   parseSavedSearch,
   useSavedBrowseSearch,
   type SavedBrowseSearch,
@@ -82,21 +83,29 @@ describe('saved Find Shows search (MYK9-3112)', () => {
       onUseSaved: () => (calls += 'use,'),
       onForget: () => (calls += 'forget,'),
     };
-    const { rerender } = render(<SavedSearchBar filters={BASE} saved={null} {...handlers} />);
+    const { rerender } = render(
+      <SavedSearchBar filters={BASE} hasLocation saved={null} {...handlers} />
+    );
     expect(screen.queryByTestId('saved-search')).toBeNull();
 
     rerender(
-      <SavedSearchBar filters={{ ...BASE, discipline: 'rally' }} saved={null} {...handlers} />
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'rally' }}
+        hasLocation
+        saved={null}
+        {...handlers}
+      />
     );
     await user.click(screen.getByRole('button', { name: 'Save this search' }));
 
-    rerender(<SavedSearchBar filters={BASE} saved={saved} {...handlers} />);
+    rerender(<SavedSearchBar filters={BASE} hasLocation saved={saved} {...handlers} />);
     await user.click(screen.getByRole('button', { name: 'Use my saved search' }));
     await user.click(screen.getByRole('button', { name: 'Forget saved search' }));
 
     rerender(
       <SavedSearchBar
         filters={{ ...BASE, discipline: 'agility', entryStatus: 'open' }}
+        hasLocation
         saved={saved}
         {...handlers}
       />
@@ -104,5 +113,66 @@ describe('saved Find Shows search (MYK9-3112)', () => {
     expect(screen.getByText('Showing your saved search')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save|Replace/ })).toBeNull();
     expect(calls).toBe('save,use,forget,');
+  });
+
+  it('applying a saved search clears typed text and club', () => {
+    const saved: SavedBrowseSearch = {
+      discipline: 'agility',
+      entryStatus: 'open',
+      radius: 'all',
+      month: 'all',
+    };
+    expect(applySavedSearch({ ...BASE, search: 'spring', club: 'club-9' }, saved)).toEqual({
+      ...BASE,
+      discipline: 'agility',
+      entryStatus: 'open',
+    });
+  });
+
+  it('is not "showing" the saved search while text or club still narrows it', () => {
+    const saved: SavedBrowseSearch = { ...BASE, discipline: 'agility' };
+    const handlers = { onSave: () => {}, onUseSaved: () => {}, onForget: () => {} };
+    render(
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'agility', search: 'spring' }}
+        hasLocation
+        saved={saved}
+        {...handlers}
+      />
+    );
+    expect(screen.queryByText('Showing your saved search')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use my saved search' })).toBeInTheDocument();
+  });
+
+  it('ignores distance without a location and offers Replace when different', async () => {
+    const handlers = { onSave: () => {}, onUseSaved: () => {}, onForget: () => {} };
+    const saved: SavedBrowseSearch = { ...BASE, discipline: 'agility', radius: '100' };
+    const { rerender } = render(
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'agility', radius: '250' }}
+        hasLocation={false}
+        saved={saved}
+        {...handlers}
+      />
+    );
+    expect(screen.getByText('Showing your saved search')).toBeInTheDocument();
+    rerender(
+      <SavedSearchBar
+        filters={{ ...BASE, radius: '250' }}
+        hasLocation={false}
+        saved={null}
+        {...handlers}
+      />
+    );
+    expect(screen.queryByTestId('saved-search')).toBeNull();
+    rerender(
+      <SavedSearchBar
+        filters={{ ...BASE, discipline: 'rally' }}
+        hasLocation
+        saved={saved}
+        {...handlers}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Replace saved search' })).toBeInTheDocument();
   });
 });

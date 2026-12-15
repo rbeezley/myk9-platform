@@ -66,7 +66,7 @@ import { ShowLocationField } from '@/components/shows/browse/ShowLocationField';
 import { ShowsMapPanel } from '@/components/shows/browse/ShowsMapPanel';
 import { ShowsEmptyState } from '@/components/shows/browse/ShowsEmptyState';
 import { SavedSearchBar } from '@/components/shows/browse/SavedSearchBar';
-import { useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
+import { applySavedSearch, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
 import {
   pastEmptyStateProps,
   summarizePastShows,
@@ -552,9 +552,10 @@ const BrowseShowsPage: React.FC = () => {
             {!isManagingTab && (
               <SavedSearchBar
                 filters={filters}
+                hasLocation={origin !== null}
                 saved={savedSearch.saved}
                 onSave={() => savedSearch.save(filters)}
-                onUseSaved={saved => setFilters(prev => ({ ...prev, ...saved }))}
+                onUseSaved={saved => setFilters(prev => applySavedSearch(prev, saved))}
                 onForget={savedSearch.forget}
               />
             )}

@@ -57,6 +57,7 @@ const LegalPage = lazyWithRetry(() => import('@/pages/LegalPage'));
 const CredentialsHelpPage = lazyWithRetry(() => import('@/pages/CredentialsHelpPage'));
 const FeesPage = lazyWithRetry(() => import('@/pages/FeesPage'));
 const AboutPage = lazyWithRetry(() => import('@/pages/AboutPage'));
+const UnfollowPage = lazyWithRetry(() => import('@/features/club-follows/UnfollowPage'));
 const SupportTicketPage = lazyWithRetry(() => import('@/pages/SupportTicketPage'));
 
 // Account (merged profile + preferences + settings)
@@ -517,6 +518,18 @@ export const PublicRoutes = () => (
         <SuspenseWrapper>
           <PageTransition>
             <AboutPage />
+          </PageTransition>
+        </SuspenseWrapper>
+      }
+    />
+
+    {/* Stop club follow alerts — public: the link in the email works signed out (MYK9-3069) */}
+    <Route
+      path="/unfollow"
+      element={
+        <SuspenseWrapper>
+          <PageTransition>
+            <UnfollowPage />
           </PageTransition>
         </SuspenseWrapper>
       }

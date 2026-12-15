@@ -14670,6 +14670,22 @@ export type Database = {
           outcome: string
         }[]
       }
+      claim_club_follow_alerts: {
+        Args: { p_limit?: number }
+        Returns: {
+          auth_user_id: string
+          closes_at: string
+          club_id: string
+          club_name: string
+          end_date: string
+          opens_at: string
+          show_id: string
+          show_name: string
+          start_date: string
+          tz: string
+          unsubscribe_token: string
+        }[]
+      }
       claim_due_auto_email_jobs: {
         Args: { p_lease_until: string; p_limit: number }
         Returns: {
@@ -15333,6 +15349,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      finish_club_follow_alert: {
+        Args: { p_auth_user_id: string; p_sent: boolean; p_show_id: string }
+        Returns: undefined
+      }
       finish_operator_page: {
         Args: {
           p_alert_id: string
@@ -15358,6 +15378,10 @@ export type Database = {
         Returns: boolean
       }
       force_delete_dog: { Args: { p_dog_id: string }; Returns: undefined }
+      follow_club: {
+        Args: { p_club_id: string }
+        Returns: boolean
+      }
       fulfill_cart_line: {
         Args: { p_cart_item_id: string; p_session_id: string }
         Returns: {
@@ -15423,6 +15447,20 @@ export type Database = {
           person_email: string
           person_id: string
           person_name: string
+        }[]
+      }
+      get_club_follow_admin_state: {
+        Args: { p_club_id: string }
+        Returns: {
+          enabled: boolean
+          follower_count: number
+        }[]
+      }
+      get_club_follow_state: {
+        Args: { p_club_id: string }
+        Returns: {
+          enabled: boolean
+          following: boolean
         }[]
       }
       get_club_officials: {
@@ -15816,6 +15854,14 @@ export type Database = {
           claim_state: string
           entry_id: string
           place: number
+        }[]
+      }
+      get_my_followed_clubs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          club_id: string
+          club_name: string
+          followed_at: string
         }[]
       }
       get_my_handled_dog_ids: {
@@ -16849,6 +16895,10 @@ export type Database = {
         Args: { p_kind: string; p_show_id?: string }
         Returns: string
       }
+      request_club_follow_alerts: {
+        Args: { p_base_url: string; p_secret: string }
+        Returns: undefined
+      }
       request_entry_draw: {
         Args: {
           p_class_id: string
@@ -17314,6 +17364,10 @@ export type Database = {
         Args: { p_show_id: string }
         Returns: Json
       }
+      set_club_follow_enabled: {
+        Args: { p_club_id: string; p_enabled: boolean }
+        Returns: boolean
+      }
       show_entry_phase: {
         Args: { p_show_id: string }
         Returns: string
@@ -17672,6 +17726,14 @@ export type Database = {
         }[]
       }
       unpublish_premium: { Args: { p_show_id: string }; Returns: undefined }
+      unfollow_club: {
+        Args: { p_club_id: string }
+        Returns: boolean
+      }
+      unfollow_club_by_token: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
       update_entry_handler: {
         Args: { p_entry_id: string; p_handler: string }
         Returns: undefined

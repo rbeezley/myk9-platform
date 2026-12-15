@@ -11,6 +11,7 @@ import { clubsFilterQuery } from '@/components/clubs/browse/clubsFilterQuery';
 import { logger } from '@/services/LoggingService';
 import type { ClubDetailsProps, ClubTab } from './types';
 import { ClubHeader } from './ClubHeader';
+import { ClubFollowSettingCard } from '@/features/club-follows/ClubFollowSettingCard';
 import { AboutTab } from './AboutTab';
 import { MembersTab } from './MembersTab';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
@@ -154,7 +155,10 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                   keeps the read-only list. */}
               {state.canManageClubAdmin ? (
                 <Suspense fallback={<AdminTabFallback label="Loading club members" />}>
-                  <ClubMembersManager clubId={selectedClub.id} clubName={selectedClub.name} />
+                  <div className="space-y-6">
+                    <ClubFollowSettingCard clubId={selectedClub.id} />
+                    <ClubMembersManager clubId={selectedClub.id} clubName={selectedClub.name} />
+                  </div>
                 </Suspense>
               ) : (
                 <MembersTab

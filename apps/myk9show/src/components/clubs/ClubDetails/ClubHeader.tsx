@@ -12,6 +12,7 @@ import { useClubOfficials } from './useClubOfficials';
 import { ClubOfficialsLine } from './ClubOfficialsLine';
 import { useClubRegistryNumbers } from '@/hooks/queries/useClubRegistryNumbers';
 import { formatClubRegistryNumbers } from '@/utils/clubRegistryNumbers';
+import { FollowClubButton } from '@/features/club-follows/FollowClubButton';
 
 interface ClubHeaderProps {
   club: Club;
@@ -185,6 +186,7 @@ export const ClubHeader: React.FC<ClubHeaderProps> = ({
           )}
         </div>
       </div>
+      <FollowClubButton clubId={club.id} />
       {details}
     </header>
   );

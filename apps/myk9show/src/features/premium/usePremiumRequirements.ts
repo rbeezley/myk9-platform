@@ -190,6 +190,8 @@ export interface PremiumRequirements {
   items: PremiumRequirementItem[];
   /** The registry the premium is checked against. */
   registry: RegistryId | null;
+  /** True while a source is still being read (items is [] then, which is not "nothing missing"). */
+  loading?: boolean;
 }
 
 const personName = (p: { firstName: string; lastName: string } | undefined) =>
@@ -252,16 +254,15 @@ export function usePremiumRequirements(
   });
 
   // Hold the list until the officials and committee answer, so it does not grow under the reader.
+  if (!enabled || !registry) return { items: [], registry };
   if (
-    !enabled ||
-    !registry ||
     officials.isLoading ||
     committee.isLoading ||
     officers.isLoading ||
     templates.isLoading ||
     affiliations.isLoading
   ) {
-    return { items: [], registry };
+    return { items: [], registry, loading: true };
   }
 
   // A source that has not answered is left out, never reported as empty.

@@ -117,8 +117,8 @@ describe('DogHandlerSection (MYK9-3094)', () => {
   it('tells the same class in two trials apart by trial', async () => {
     useTrialStore.setState({
       trials: [
-        fromPartial({ id: 't1', trialDate: '2026-12-19', trialNumber: 1 }),
-        fromPartial({ id: 't2', trialDate: '2026-12-20', trialNumber: 2 }),
+        fromPartial({ id: 't1', trialDate: '2026-12-19', trialNumber: '1' }),
+        fromPartial({ id: 't2', trialDate: '2026-12-20', trialNumber: '2' }),
       ],
     });
     const both: ClassSelectionData[] = [
@@ -137,5 +137,21 @@ describe('DogHandlerSection (MYK9-3094)', () => {
     render(<Harness onAssign={vi.fn()} picks={one} />);
     await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
     expect(screen.getByLabelText('Interior Advanced Preliminary')).toBeInTheDocument();
+  });
+
+  it('still tells two same-day trials apart when their numbers repeat', async () => {
+    useTrialStore.setState({
+      trials: [
+        fromPartial({ id: 't1', trialDate: '2026-12-19', trialNumber: '1' }),
+        fromPartial({ id: 't2', trialDate: '2026-12-19', trialNumber: '1' }),
+      ],
+    });
+    const both: ClassSelectionData[] = [
+      { dogId: 'willow', trialId: 't1', selectedClasses: [{ classId: 'c1' }, { classId: 'c3' }] },
+    ];
+    render(<Harness onAssign={vi.fn()} picks={both} />);
+    await userEvent.click(screen.getByRole('button', { name: /different handler for one class/i }));
+    expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1 #1)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Container Novice A (2026-12-19 trial 1 #2)')).toBeInTheDocument();
   });
 });

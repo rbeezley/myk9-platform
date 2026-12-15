@@ -70,11 +70,13 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
     onPendingChange(pending);
   }, [pending, onPendingChange]);
 
-  // A deferral is stale once the handlers themselves already keep the owner off both dogs.
+  // A deferral is stale once a handler is typed for the dog asked about (for example in
+  // the per-dog field), so clearing that name later cannot leave it silently bypassing.
   useEffect(() => {
     const stale = clashes.filter(
       clash =>
-        deferredPairKeys.includes(clash.pairKey) && isClashAnswered(clash, handlerAssignments, [])
+        deferredPairKeys.includes(clash.pairKey) &&
+        clashHandlerName(clash, handlerAssignments) !== ''
     );
     if (stale.length === 0) return;
     const staleKeys = new Set(stale.map(clash => clash.pairKey));

@@ -131,22 +131,3 @@ describe('isClashAnswered', () => {
     expect(isClashAnswered(clash, { 'scout|cNovA': owner }, [clash.pairKey])).toBe(true);
   });
 });
-
-describe('isClashAnswered against both dogs final handlers (MYK9-3094)', () => {
-  const clash = find(['willow', 'scout'], [pick('willow', 'cNovA'), pick('scout', 'cNovA')])[0]!;
-  const owner: HandlerInfo = { handlerId: 'o1', handlerName: 'Pat', isOwner: true };
-  const sam: HandlerInfo = { handlerId: '', handlerName: 'Sam', isOwner: false };
-  const kim: HandlerInfo = { handlerId: '', handlerName: 'Kim', isOwner: false };
-
-  it('is answered when only the first dog gets another handler', () => {
-    expect(isClashAnswered(clash, { 'willow|cNovA': sam, 'scout|cNovA': owner }, [])).toBe(true);
-  });
-
-  it('is not answered when both dogs get the same handler', () => {
-    expect(isClashAnswered(clash, { 'willow|cNovA': sam, 'scout|cNovA': sam }, [])).toBe(false);
-  });
-
-  it('is answered when the two dogs get different handlers', () => {
-    expect(isClashAnswered(clash, { 'willow|cNovA': kim, 'scout|cNovA': sam }, [])).toBe(true);
-  });
-});

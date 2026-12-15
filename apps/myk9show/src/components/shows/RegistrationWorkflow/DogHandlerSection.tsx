@@ -59,12 +59,19 @@ export const DogHandlerSection: React.FC<DogHandlerSectionProps> = ({
     };
   };
 
+  // Date and trial number; when those still collide (same-day trials with a
+  // missing or repeated number) the trial's position in the show tells them apart.
   const trialLabel = (trialId: string | undefined): string => {
-    const trial = trials.find(t => t.id === trialId);
-    if (!trial) return 'another trial';
-    return [trial.trialDate, trial.trialNumber ? `trial ${trial.trialNumber}` : '']
-      .filter(Boolean)
-      .join(' ');
+    const base = (id: string | undefined): string => {
+      const trial = trials.find(t => t.id === id);
+      if (!trial) return 'another trial';
+      return [trial.trialDate, trial.trialNumber ? `trial ${trial.trialNumber}` : '']
+        .filter(Boolean)
+        .join(' ');
+    };
+    const label = base(trialId);
+    const same = trials.filter(t => base(t.id) === label);
+    return same.length > 1 ? `${label} #${same.findIndex(t => t.id === trialId) + 1}` : label;
   };
 
   // The class selector's own rule for telling two same-looking classes apart,

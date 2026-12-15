@@ -167,10 +167,10 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     expect(screen.getByText(/Willow and Scout are both in/)).toBeInTheDocument();
   });
 
-  it('drops a "decide at the show" choice when the other dog gets a handler elsewhere', async () => {
+  it('drops a "decide at the show" choice when a handler is typed for the dog elsewhere', async () => {
     render(<StaleDeferralHarness onPending={vi.fn()} />);
     expect(screen.getByRole('checkbox')).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Give Willow Sam' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Give Scout Sam' }));
     expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
 });
@@ -188,11 +188,11 @@ function StaleDeferralHarness({ onPending }: { onPending: (count: number) => voi
         onClick={() =>
           setAssignments(prev => ({
             ...prev,
-            'willow|cNovA': { handlerId: '', handlerName: 'Sam', isOwner: false },
+            'scout|cNovA': { handlerId: '', handlerName: 'Sam', isOwner: false },
           }))
         }
       >
-        Give Willow Sam
+        Give Scout Sam
       </button>
       <HandlerClashSection
         selectedDogs={['willow', 'scout']}

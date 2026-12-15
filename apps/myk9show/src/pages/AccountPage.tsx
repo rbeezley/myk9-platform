@@ -28,6 +28,7 @@ import {
   storeHighContrast,
 } from '@/context/themeClasses';
 import { NotificationSettings } from '@/components/notifications/NotificationSettings';
+import { FollowedClubsCard } from '@/features/club-follows/FollowedClubsCard';
 import { SecuritySettings } from '@/components/preferences/SecuritySettings';
 import { DataSettings } from '@/components/preferences/DataSettings';
 import { InstallAppSettings } from '@/components/preferences/InstallAppSettings';
@@ -371,7 +372,12 @@ export default function AccountPage() {
           />
         );
       case 'notifications':
-        return <NotificationSettings />;
+        return (
+          <div className="space-y-6">
+            <NotificationSettings />
+            <FollowedClubsCard />
+          </div>
+        );
       case 'billing':
         return <BillingSection />;
       case 'security':

@@ -11,6 +11,7 @@ import { clubsFilterQuery } from '@/components/clubs/browse/clubsFilterQuery';
 import { logger } from '@/services/LoggingService';
 import type { ClubDetailsProps, ClubTab } from './types';
 import { ClubHeader } from './ClubHeader';
+import { ClubFollowSettingCard } from '@/features/club-follows/ClubFollowSettingCard';
 import { AboutTab } from './AboutTab';
 import { MembersTab } from './MembersTab';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
@@ -154,20 +155,28 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                   keeps the read-only list. */}
               {state.canManageClubAdmin ? (
                 <Suspense fallback={<AdminTabFallback label="Loading club members" />}>
-                  <ClubMembersManager clubId={selectedClub.id} clubName={selectedClub.name} />
+                  <div className="space-y-6">
+                    <ClubFollowSettingCard clubId={selectedClub.id} />
+                    <ClubMembersManager clubId={selectedClub.id} clubName={selectedClub.name} />
+                  </div>
                 </Suspense>
               ) : (
-                <MembersTab
-                  club={selectedClub}
-                  members={state.activeMembers}
-                  isLoading={state.isMembersLoading}
-                  isRefreshing={state.isMembersRefreshing}
-                  isError={state.isMembersError}
-                  onRetry={() => void state.retryMembers()}
-                  canManageMembers={state.canManageMembers}
-                  canSeeFullRoster={state.canReadRoster}
-                  onAddMember={state.handleAddMember}
-                />
+                <div className="space-y-6">
+                  {/* The club's trial secretary may switch follower alerts without being a club admin;
+                      the card renders nothing for anyone the server refuses. */}
+                  <ClubFollowSettingCard clubId={selectedClub.id} />
+                  <MembersTab
+                    club={selectedClub}
+                    members={state.activeMembers}
+                    isLoading={state.isMembersLoading}
+                    isRefreshing={state.isMembersRefreshing}
+                    isError={state.isMembersError}
+                    onRetry={() => void state.retryMembers()}
+                    canManageMembers={state.canManageMembers}
+                    canSeeFullRoster={state.canReadRoster}
+                    onAddMember={state.handleAddMember}
+                  />
+                </div>
               )}
             </TabsContent>
 

@@ -30,6 +30,8 @@ export const WIZARD_SURFACE_PATHS = [
   '/auth/callback',
   '/account',
   '/help/credentials',
+  // The stop-alerts link in a club follow email (MYK9-3069) must work for any recipient.
+  '/unfollow',
   '/secretary',
   '/secretary/dashboard',
   '/secretary/create-show',

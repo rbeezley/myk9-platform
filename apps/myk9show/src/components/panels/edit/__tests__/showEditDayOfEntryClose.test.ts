@@ -38,6 +38,7 @@ describe('withDayOfEntryClose (MYK9-3065)', () => {
     const schema = withDayOfEntryClose(base, { accepts: true, trials });
     const result = parse(schema, '2027-03-06', '07:59');
     expect(result.success).toBe(false);
-    expect(!result.success && result.error.issues[0]?.path).toEqual(['entryCloseTime']);
+    // Reported on the day field: the Basic Info tab only shows and focuses that one.
+    expect(!result.success && result.error.issues[0]?.path).toEqual(['entryCloseDate']);
   });
 });

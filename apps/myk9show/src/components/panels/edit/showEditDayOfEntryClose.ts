@@ -33,7 +33,8 @@ export function withDayOfEntryClose(
       ctx.addIssue({
         code: 'custom',
         message: `${WHY} no earlier than one hour before the first trial starts. Pick a later time, or turn off day-of entries first.`,
-        path: ['entryCloseTime'],
+        // The Basic Info tab shows and focuses the closing DAY's error; the time has none.
+        path: ['entryCloseDate'],
       });
     }
   });

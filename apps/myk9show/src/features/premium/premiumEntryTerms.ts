@@ -24,6 +24,7 @@ export function premiumTrialWaitlistText(
   >,
   comparator: ClassComparator
 ): string | null {
+  const optedOut = (trial.classes ?? []).some(c => typeof c.allowWaitlist === 'boolean');
   const labels = [
     ...new Set(
       (trial.classes ?? [])
@@ -35,7 +36,7 @@ export function premiumTrialWaitlistText(
   if (labels.length === 0) {
     // AKC Scent Work Ch. 3 s.20: the premium says whether a waitlist is offered, so a show that
     // switched waitlists off says so. A premium generated before the setting existed stays silent.
-    return show.allowWaitlist === false ? 'No waitlist is offered.' : null;
+    return typeof show.allowWaitlist === 'boolean' || optedOut ? 'No waitlist is offered.' : null;
   }
   return `Classes taking a waitlist: ${labels.join(', ')}. ${premiumWaitlistRuleText(show)}`;
 }

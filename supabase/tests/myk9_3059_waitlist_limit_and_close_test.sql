@@ -291,6 +291,30 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 6b. No separate closing time: the wait list closes with entries, for every channel
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_row record;
+BEGIN
+  UPDATE public.shows
+     SET waitlist_close_date = NULL, waitlist_close_time = NULL,
+         entry_close_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC',
+         entry_close_time = '17:00'
+   WHERE id = pg_temp.uid(1, 1);
+  IF public.show_waitlist_state(pg_temp.uid(1, 1)) IS DISTINCT FROM 'closed' THEN
+    RAISE EXCEPTION 'FAIL 6b entries closed yesterday, so the wait list should be closed';
+  END IF;
+  SELECT e.outcome, e.denial_reason INTO v_row
+  FROM public.evaluate_entry_capacity(pg_temp.uid(5, 1), pg_temp.uid(93, 2), pg_temp.profile(), NULL, 'show_desk', false) e;
+  IF v_row.denial_reason IS DISTINCT FROM 'wait list has closed' THEN
+    RAISE EXCEPTION 'FAIL 6b show desk got %', v_row.denial_reason;
+  END IF;
+  RAISE NOTICE 'PASS 6b a blank closing time closes the wait list with entries';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- 8. Wiring
 -- ---------------------------------------------------------------------------
 DO $$

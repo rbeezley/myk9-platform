@@ -35,6 +35,16 @@ describe('premiumTrialWaitlistText (MYK9-2231)', () => {
     );
   });
 
+  it('says no waitlist when the show allows them but every class opted out (MYK9-3059)', () => {
+    expect(
+      premiumTrialWaitlistText(
+        { classes: [cls('Buried', { allowWaitlist: false })] },
+        { allowWaitlist: true },
+        comparator
+      )
+    ).toBe('No waitlist is offered.');
+  });
+
   it('prints nothing when nothing says waitlist (an older premium)', () => {
     expect(premiumTrialWaitlistText({ classes: [cls('Buried')] }, {}, comparator)).toBeNull();
   });

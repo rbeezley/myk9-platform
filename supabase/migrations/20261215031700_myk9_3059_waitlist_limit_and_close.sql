@@ -10,7 +10,7 @@
 --      shows.waitlist_close_date and waitlist_close_time (same shape as entry_close_date and
 --      entry_close_time: a calendar day stored as midnight UTC and a clock time, resolved in the
 --      show's zone by private.show_entry_window; NULL date = no separate closing time, the wait list
---      then ends with entries as it already did; NULL time = 23:59).
+--      then closes at the entry closing moment, for every channel; NULL time = 23:59).
 --   2. public.show_waitlist_state(show_id) returns 'open', 'full' or 'closed'. Full counts every
 --      'waiting' and 'offered' row of the show's live classes. Callable by service_role only.
 --   3. public.class_waitlist_switch(class_id) is the old rule of class_allows_waitlist (the class's
@@ -65,16 +65,26 @@ DECLARE
   v_limit integer;
   v_close_date timestamptz;
   v_close_time time;
+  v_entry_close_date timestamptz;
+  v_entry_close_time time;
   v_closes_at timestamptz;
   v_count integer;
 BEGIN
-  SELECT s.waitlist_limit, s.waitlist_close_date, s.waitlist_close_time
-  INTO v_limit, v_close_date, v_close_time
+  SELECT s.waitlist_limit, s.waitlist_close_date, s.waitlist_close_time,
+         s.entry_close_date, s.entry_close_time
+  INTO v_limit, v_close_date, v_close_time, v_entry_close_date, v_entry_close_time
   FROM public.shows s
   WHERE s.id = p_show_id;
 
   IF NOT FOUND THEN
     RETURN 'open';
+  END IF;
+
+  -- No separate waitlist closing time: the wait list ends when entries close, for every channel, as
+  -- the settings card and the premium say.
+  IF v_close_date IS NULL THEN
+    v_close_date := v_entry_close_date;
+    v_close_time := v_entry_close_time;
   END IF;
 
   IF v_close_date IS NOT NULL THEN

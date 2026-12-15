@@ -151,6 +151,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     onSuccess: () => {
       isDirty.current = false;
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // The size and closing time change the server's Full / waitlist decision (MYK9-3059).
+      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
       // The Waitlist tab's Full / spots-available cards are computed from these settings.
       queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
     },
@@ -331,7 +333,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           >
             {limitInvalid
               ? 'Enter a whole number of 1 or more, or leave it blank for no limit.'
-              : 'The most dogs the waitlist holds across the whole show. Once it is full, nobody can join, including you. Blank means no limit. The premium states it.'}
+              : 'The most entries the waitlist holds across the whole show. Once it is full, nobody can join, including you. Blank means no limit. The premium states it.'}
           </p>
         </div>
 
@@ -381,7 +383,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           />
         </div>
 
-        <Button onClick={handleSave} disabled={mutation.isPending || limitInvalid}>
+        <Button onClick={handleSave} disabled={mutation.isPending || limitInvalid || !data}>
           {mutation.isPending ? 'Saving…' : 'Save'}
         </Button>
       </CardContent>

@@ -94,7 +94,9 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
       >
         <p className="text-muted-foreground text-sm font-medium">Available online</p>
         <p className="text-3xl font-bold tabular-nums">{overLimit ?? judgeDay.availableSpots}</p>
-        <p className="mt-1 text-sm">{availabilitySentence(judgeDay, releaseLabel)}</p>
+        <p className="mt-1 text-sm">
+          {availabilitySentence(judgeDay, releaseLabel, waitlistState)}
+        </p>
         {refusal && (
           <p className="mt-1 text-sm font-medium" data-testid="waitlist-refusal">
             {refusal}

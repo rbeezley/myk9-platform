@@ -182,6 +182,28 @@ BEGIN
 END;
 $$;
 
+-- The closing moment it returns agrees with the gate: closed exactly when now() has passed it.
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    (SELECT (s.waitlist_closes_at IS NOT NULL AND now() >= s.waitlist_closes_at)::text
+       FROM public.get_show_waitlist_state_for_manager(pg_temp.uid(1, 1)) s),
+    'true', '4 closes_at is in the past when the gate says closed');
+END;
+$$;
+RESET ROLE;
+UPDATE public.shows SET waitlist_close_date = (now() + interval '2 days') WHERE id = pg_temp.uid(1, 1);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as(pg_temp.uid(92, 1));
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_eq(
+    (SELECT (s.waitlist_state = 'open' AND s.waitlist_closes_at > now())::text
+       FROM public.get_show_waitlist_state_for_manager(pg_temp.uid(1, 1)) s),
+    'true', '4 closes_at is ahead while the gate says open');
+END;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 5. An outsider
 -- ---------------------------------------------------------------------------

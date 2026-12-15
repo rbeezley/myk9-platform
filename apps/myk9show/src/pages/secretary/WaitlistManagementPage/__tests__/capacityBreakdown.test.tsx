@@ -83,23 +83,28 @@ describe('capacity breakdown', () => {
 
   it('says when the show waitlist is full or closed, and nothing while it is open or unread', () => {
     expect(waitlistRefusalSentence(null)).toBeNull();
-    expect(waitlistRefusalSentence({ state: 'open', limit: 40, taken: 12 })).toBeNull();
-    expect(waitlistRefusalSentence({ state: 'full', limit: 40, taken: 40 })).toBe(
-      'The waitlist for this show is full (40 of 40 dogs for the whole show), so a dog that does not fit is turned away instead of waitlisted.'
+    expect(
+      waitlistRefusalSentence({ state: 'open', limit: 40, taken: 12, closesAt: null })
+    ).toBeNull();
+    expect(waitlistRefusalSentence({ state: 'full', limit: 40, taken: 40, closesAt: null })).toBe(
+      'The waitlist for this show is full (40 of 40 entries for the whole show), so an entry that does not fit is turned away instead of waitlisted.'
     );
-    expect(waitlistRefusalSentence({ state: 'closed', limit: null, taken: 3 })).toMatch(
-      /has closed/
-    );
+    expect(
+      waitlistRefusalSentence({ state: 'closed', limit: null, taken: 3, closesAt: null })
+    ).toMatch(/has closed/);
   });
 
   it('prints the waitlist line in the Available online panel only when refused', () => {
     const { rerender } = render(<JudgeDayStatsCards judgeDay={day()} waitlistState={null} />);
     expect(screen.queryByTestId('waitlist-refusal')).not.toBeInTheDocument();
     rerender(
-      <JudgeDayStatsCards judgeDay={day()} waitlistState={{ state: 'full', limit: 5, taken: 5 }} />
+      <JudgeDayStatsCards
+        judgeDay={day()}
+        waitlistState={{ state: 'full', limit: 5, taken: 5, closesAt: null }}
+      />
     );
     expect(screen.getByTestId('waitlist-refusal')).toHaveTextContent(
-      'The waitlist for this show is full (5 of 5 dogs for the whole show)'
+      'The waitlist for this show is full (5 of 5 entries for the whole show)'
     );
   });
 });

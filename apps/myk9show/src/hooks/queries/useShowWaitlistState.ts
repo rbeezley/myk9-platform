@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { judgeDayCapacityKey } from './useJudgeDayCapacity';
+
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** The show's waitlist, as the server gate (`show_waitlist_state`) reads it. */
 export interface ShowWaitlistState {
@@ -9,6 +12,8 @@ export interface ShowWaitlistState {
   limit: number | null;
   /** Waiting and offered dogs across the show's live classes: what the limit counts. */
   taken: number;
+  /** When the waitlist closes (the gate's own moment); null = no closing time. */
+  closesAt: string | null;
 }
 
 /**
@@ -40,12 +45,31 @@ export function useShowWaitlistState(showId: string | undefined) {
       ) {
         return null;
       }
-      return { state: row.waitlist_state, limit: row.waitlist_limit, taken: row.waitlist_taken };
+      return {
+        state: row.waitlist_state,
+        limit: row.waitlist_limit,
+        taken: row.waitlist_taken,
+        closesAt: row.waitlist_closes_at,
+      };
     },
     enabled: !!showId,
     staleTime: 0,
     refetchOnMount: 'always',
     retry: false,
   });
-  return { waitlistState: query.data ?? null };
+  const data = query.data ?? null;
+  const closesAt = data?.state === 'open' ? data.closesAt : null;
+  const refetch = query.refetch;
+  // The page can stay open across the closing moment: read again when it passes (one timer, no polling).
+  useEffect(() => {
+    if (!closesAt) return;
+    const wait = new Date(closesAt).getTime() - Date.now();
+    if (!Number.isFinite(wait) || wait <= 0 || wait > MAX_TIMER_MS) return;
+    const timer = setTimeout(() => void refetch(), wait + 1000);
+    return () => clearTimeout(timer);
+  }, [closesAt, refetch]);
+
+  // A failed or parked refresh keeps the last answer in the cache; that is not a current answer.
+  const current = query.isError || query.fetchStatus === 'paused' ? null : data;
+  return { waitlistState: current };
 }

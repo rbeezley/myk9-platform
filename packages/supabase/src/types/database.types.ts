@@ -16088,6 +16088,7 @@ export type Database = {
       get_show_waitlist_state_for_manager: {
         Args: { p_show_id: string }
         Returns: {
+          waitlist_closes_at: string
           waitlist_limit: number
           waitlist_state: string
           waitlist_taken: number

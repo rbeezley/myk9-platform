@@ -41,24 +41,39 @@ export function availabilityTone(day: JudgeDayCapacity): AvailabilityTone {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** One plain sentence answering "why are dogs being waitlisted?". `releaseLabel` is e.g. "Dec 20". */
-export function availabilitySentence(day: JudgeDayCapacity, releaseLabel: string | null): string {
+/**
+ * One plain sentence answering "why are dogs being waitlisted?". `releaseLabel` is e.g. "Dec 20".
+ * When the show's waitlist itself is full or closed (MYK9-3077) the sentence stops promising a
+ * waitlist and the refusal line follows it.
+ */
+export function availabilitySentence(
+  day: JudgeDayCapacity,
+  releaseLabel: string | null,
+  waitlist: ShowWaitlistState | null = null
+): string {
   const held = day.mailInReserved;
   const heldText =
     held > 0
       ? ` ${plural(held, 'spot is', 'spots are')} reserved for mail-in entries${releaseLabel ? ` until ${releaseLabel}` : ''}.`
       : '';
+  const refused = waitlistRefused(waitlist);
   if (day.capacity <= 0) {
-    return 'The daily limit is 0, so every online entry goes to the waitlist. Set the limit in the waitlist settings.';
+    return refused
+      ? 'The daily limit is 0, so no online entry fits. Set the limit in the waitlist settings.'
+      : 'The daily limit is 0, so every online entry goes to the waitlist. Set the limit in the waitlist settings.';
   }
   switch (availabilityTone(day)) {
     case 'over':
-      return `This day is over its limit. Online entries go to the waitlist.${heldText}`;
+      return `This day is over its limit.${refused ? '' : ' Online entries go to the waitlist.'}${heldText}`;
     case 'open':
       return `${plural(day.availableSpots, 'spot is', 'spots are')} open for online entries.${heldText}`;
     default:
-      return `All online spots are taken, so online entries go to the waitlist.${heldText}`;
+      return `All online spots are taken${refused ? '.' : ', so online entries go to the waitlist.'}${heldText}`;
   }
+}
+
+function waitlistRefused(waitlist: ShowWaitlistState | null): boolean {
+  return waitlist !== null && waitlist.state !== 'open';
 }
 
 /**
@@ -69,11 +84,11 @@ export function availabilitySentence(day: JudgeDayCapacity, releaseLabel: string
 export function waitlistRefusalSentence(waitlist: ShowWaitlistState | null): string | null {
   if (!waitlist || waitlist.state === 'open') return null;
   if (waitlist.state === 'closed') {
-    return 'The waitlist for this show has closed, so a dog that does not fit is turned away instead of waitlisted.';
+    return 'The waitlist for this show has closed, so an entry that does not fit is turned away instead of waitlisted.';
   }
   const size =
     waitlist.limit === null
       ? ''
-      : ` (${waitlist.taken} of ${plural(waitlist.limit, 'dog', 'dogs')} for the whole show)`;
-  return `The waitlist for this show is full${size}, so a dog that does not fit is turned away instead of waitlisted.`;
+      : ` (${waitlist.taken} of ${plural(waitlist.limit, 'entry', 'entries')} for the whole show)`;
+  return `The waitlist for this show is full${size}, so an entry that does not fit is turned away instead of waitlisted.`;
 }

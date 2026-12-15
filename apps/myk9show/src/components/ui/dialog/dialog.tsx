@@ -116,20 +116,19 @@ function wrapTabFromBuiltInClose(event: React.KeyboardEvent<HTMLElement>) {
   if (event.key !== 'Tab' || event.defaultPrevented) return;
   const popup = event.currentTarget;
   const target = event.target as HTMLElement;
-  if (!event.shiftKey) {
-    if (!target.hasAttribute?.(BUILT_IN_CLOSE_ATTRIBUTE)) return;
-    const first = firstTabStop(popup);
-    if (!first) return;
-    event.preventDefault();
-    first.focus();
-    return;
-  }
-  // Shift+Tab from the first control (or the popup itself) wraps back to the built-in Close.
-  if (target !== popup && target !== firstTabStop(popup)) return;
+  // A nested dialog's events bubble through React into this one; only this popup's own DOM counts.
+  if (!popup.contains(target)) return;
   const close = popup.querySelector<HTMLElement>(`[${BUILT_IN_CLOSE_ATTRIBUTE}]`);
   if (!close) return;
-  event.preventDefault();
-  close.focus();
+  // The loop is [first control, ..., Close]. A dialog with no other control loops on Close alone.
+  const first = firstTabStop(popup) ?? close;
+  if (!event.shiftKey && target === close) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && (target === first || target === popup)) {
+    event.preventDefault();
+    close.focus();
+  }
 }
 
 const DialogContent = React.forwardRef<

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../uat/shared/auth';
-import { chooseAction } from '../helpers/actionsMenu';
+import { chooseAction, expectLauncherOption, openActionsMenu } from '../helpers/actionsMenu';
 
 async function openFirstShowFromBrowse(page: Page): Promise<string> {
   await page.goto('/shows', { waitUntil: 'domcontentloaded' });
@@ -69,13 +69,12 @@ test.describe('Show management workflow', () => {
     // below `sm` and keeps its accessible name there.
     await expect(page.getByRole('button', { name: 'More show actions' })).toHaveCount(0);
     await expect(page.getByTestId('header-actions-trigger')).toBeVisible({ timeout: 15000 });
-    await page.getByTestId('header-actions-trigger').click();
+    const launcher = await openActionsMenu(page);
     // The header Edit button is gone: "Edit show" is a row of the menu's Show setup group
     // (MYK9-736, MYK9-928, MYK9-3055).
     // "Open Entry Forms" is not a row either: the Entry Forms tab is always on the page (MYK9-1727).
-    const launcher = page.getByTestId('launcher');
+    await expectLauncherOption(page, 'Edit show');
     await expect(launcher.getByRole('option', { name: 'Open Entry Forms' })).toHaveCount(0);
-    await expect(launcher.getByRole('option', { name: 'Edit show', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit show', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
 

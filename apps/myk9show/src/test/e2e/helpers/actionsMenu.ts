@@ -35,6 +35,18 @@ export async function expandFoldedGroups(launcher: Locator): Promise<void> {
   }
 }
 
+/**
+ * Wait for one launcher row to be visible, opening any folded phone group (and any that arrives
+ * folded after the show's scope settles) until it is. Use this, not a bare visibility check, for
+ * a row outside the first group.
+ */
+export async function expectLauncherOption(page: Page, name: string | RegExp): Promise<void> {
+  await expect(async () => {
+    await expandFoldedGroups(page.getByTestId('launcher'));
+    await expect(launcherOption(page, name)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+}
+
 /** Open the launcher and choose one row by its accessible name. */
 export async function chooseAction(page: Page, name: string | RegExp): Promise<void> {
   await openActionsMenu(page);

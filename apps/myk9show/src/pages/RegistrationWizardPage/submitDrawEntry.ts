@@ -5,17 +5,13 @@
  * a slow or failed read must not let a draw show take card payment or admit a dog directly.
  */
 import { notifications } from '@/lib/notifications';
-import { rememberDrawRequests } from '@/features/registration/drawRequestsMemory';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   DISMISS_ACTION,
   DRAW_ENTERED_MESSAGE,
   submitEntryDrawRequests,
 } from '@/features/registration/submitEntryDrawRequests';
-import {
-  fetchShowEntryMethod,
-  replicatedShowPhase,
-} from '@/features/registration/useShowEntryMethod';
+import { fetchShowEntryMethod, offlineShowPhase } from '@/features/registration/useShowEntryMethod';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
@@ -55,10 +51,10 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
-    // Offline desk: refuse a show the replicated show row says is still before its draw, so no local
-    // entry or payment is recorded that the server would only reject at sync. The row replicates to
-    // every staff device (MYK9-3072); a show this device holds no copy of stays open.
-    if ((await replicatedShowPhase(ctx.showId)) === 'random_draw') {
+    // Offline desk: refuse a show still before its draw, by the replicated show row (every staff
+    // device, MYK9-3072) or this device's last confirmed answer, so no local entry or payment is
+    // recorded that the server would only reject at sync. A show neither source knows stays open.
+    if ((await offlineShowPhase(ctx.showId)) === 'random_draw') {
       throw new PlainEntryError(DESK_DRAW_MESSAGE);
     }
     return false;
@@ -83,10 +79,7 @@ export async function submitDrawEntryIfRequired(
       exhibitorProfileId: ctx.exhibitorProfileId,
       classSelections: selections,
       handlerAssignments: ctx.handlerAssignments,
-      onFiled: (dogId, classId) => {
-        filed.push({ dogId, classId });
-        rememberDrawRequests(ctx.exhibitorProfileId, true);
-      },
+      onFiled: (dogId, classId) => filed.push({ dogId, classId }),
     });
   } catch (error) {
     // Requests already filed stay filed: take them out of the draft so a retry sends only the rest.

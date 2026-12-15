@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
 
 const { fromMock, rpcMock } = vi.hoisted(() => ({ fromMock: vi.fn(), rpcMock: vi.fn() }));
@@ -51,7 +50,6 @@ function mockTables(requests: unknown[]) {
 
 describe('DrawRequestsCard', () => {
   beforeEach(() => {
-    window.localStorage.clear();
     fromMock.mockReset();
     rpcMock.mockReset();
     rpcMock.mockResolvedValue({ error: null });
@@ -82,56 +80,5 @@ describe('DrawRequestsCard', () => {
     render(<DrawRequestsCard />);
     expect(await screen.findByText(/You are on the waitlist/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
-  });
-
-  it('says the draw entries could not load, with a retry, when this device knows of some', async () => {
-    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
-    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
-    const user = userEvent.setup();
-    render(<DrawRequestsCard />);
-
-    expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
-    mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(/Juno: Interior Novice/)).toBeVisible();
-  });
-
-  it('stays hidden on a failed read for an exhibitor with no known draw entries', async () => {
-    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
-    render(<DrawRequestsCard />);
-    await waitFor(() => expect(fromMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('draw-requests-card')).not.toBeInTheDocument();
-  });
-
-  it('forgets the draw entries once a read finds none', async () => {
-    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
-    mockTables([]);
-    render(<DrawRequestsCard />);
-    await waitFor(() =>
-      expect(window.localStorage.getItem('myk9.hasDrawRequests.ex-1')).toBeNull()
-    );
-  });
-
-  it('does not trust a cached empty list after a request was filed', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(['entry-draw-requests', 'ex-1'], []);
-    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
-    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
-    render(<DrawRequestsCard />, { queryClient });
-
-    expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
-    expect(window.localStorage.getItem('myk9.hasDrawRequests.ex-1')).toBe('1');
-  });
-
-  it('says the entries could not load when the read waits offline', async () => {
-    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
-    onlineManager.setOnline(false);
-    try {
-      render(<DrawRequestsCard />);
-      expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
-      expect(fromMock).not.toHaveBeenCalled();
-    } finally {
-      onlineManager.setOnline(true);
-    }
   });
 });

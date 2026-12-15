@@ -7,14 +7,17 @@
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import { refreshReplicatedShowPhase } from '@/features/registration/useShowEntryMethod';
+import {
+  refreshReplicatedShowPhase,
+  rememberShowPhase,
+} from '@/features/registration/useShowEntryMethod';
 import { waitListSettingsKey } from './useWaitListSwitch';
 
 interface DrawState {
@@ -80,6 +83,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+  // Only a confirmed read counts: loading and failed reads leave what this device already knew.
+  const drawPhase = data ? (data.run ? 'first_received' : 'random_draw') : null;
+  useEffect(() => {
+    if (drawPhase) rememberShowPhase(showId, drawPhase);
+  }, [drawPhase, showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({
@@ -89,7 +97,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
       const { error } = await supabase.rpc('run_entry_draw', { p_show_id: showId });
       if (error) throw error;
     },
-    onSuccess: () => refreshReplicatedShowPhase(showId),
+    onSuccess: () => refreshReplicatedShowPhase(showId, 'first_received'),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });

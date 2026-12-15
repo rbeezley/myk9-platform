@@ -143,8 +143,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
 
   const entryMethodMutation = useMutation({
     mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
-    onSuccess: () => {
-      refreshReplicatedShowPhase(showId);
+    onSuccess: (_result, method) => {
+      refreshReplicatedShowPhase(showId, method);
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
     },

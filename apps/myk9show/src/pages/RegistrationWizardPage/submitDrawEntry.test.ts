@@ -3,10 +3,10 @@ import { submitDrawEntryIfRequired, type DrawSubmitContext } from './submitDrawE
 
 const fetchShowEntryMethod = vi.fn();
 const submitEntryDrawRequests = vi.fn();
-const replicatedShowPhase = vi.fn();
+const offlineShowPhase = vi.fn();
 vi.mock('@/features/registration/useShowEntryMethod', () => ({
   fetchShowEntryMethod: (...args: unknown[]) => fetchShowEntryMethod(...args),
-  replicatedShowPhase: (...args: unknown[]) => replicatedShowPhase(...args),
+  offlineShowPhase: (...args: unknown[]) => offlineShowPhase(...args),
 }));
 vi.mock('@/features/registration/submitEntryDrawRequests', () => ({
   DISMISS_ACTION: {},
@@ -56,7 +56,7 @@ describe('submitDrawEntryIfRequired', () => {
 
   it('refuses the offline desk on a show its replicated row says is before its draw', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    replicatedShowPhase.mockResolvedValue('random_draw');
+    offlineShowPhase.mockResolvedValue('random_draw');
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
       /random draw/
     );
@@ -64,7 +64,7 @@ describe('submitDrawEntryIfRequired', () => {
 
   it('lets the offline desk carry on for a show this device holds no copy of', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    replicatedShowPhase.mockResolvedValue(null);
+    offlineShowPhase.mockResolvedValue(null);
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
       false
     );
@@ -72,11 +72,11 @@ describe('submitDrawEntryIfRequired', () => {
 
   it('lets the offline desk key a draw show once its draw has run', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    replicatedShowPhase.mockResolvedValue('first_received');
+    offlineShowPhase.mockResolvedValue('first_received');
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
       false
     );
-    expect(replicatedShowPhase).toHaveBeenCalledWith('s1');
+    expect(offlineShowPhase).toHaveBeenCalledWith('s1');
   });
 
   it('refuses to key a draw show directly for staff', async () => {

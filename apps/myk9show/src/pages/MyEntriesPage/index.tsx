@@ -18,7 +18,6 @@ import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
-import { useDrawRequests } from './modules/useDrawRequests';
 import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
@@ -102,8 +101,6 @@ const MyEntriesPage: React.FC = () => {
   // table cannot see, and the Waitlist chip counted only the half it could
   // (MYK9-417). `waitlistSurface` reconciles them.
   const { profile: exhibitorProfile } = useExhibitorProfile();
-  const drawRequests = useDrawRequests();
-  const hasDrawRequests = drawRequests.lines.length > 0 || drawRequests.unresolved;
   const focusedWaitlistOfferId = searchParams.get('waitlistOffer');
   const [focusedOfferHandledId, setFocusedOfferHandledId] = React.useState<string | null>(null);
   const {
@@ -396,10 +393,7 @@ const MyEntriesPage: React.FC = () => {
                  at all, and "Welcome! Let's get you set up" printed above a
                  live #1 position is the same contradiction MYK9-417 is about,
                  one branch up. */
-              // MYK9-3072: draw requests are standing too; the draw card above already shows them.
-              hasDrawRequests ? null : (
-                <FirstRunZeroState hasDogs={hasDogs} onAddDog={dialogs.openAddDog} />
-              )
+              <FirstRunZeroState hasDogs={hasDogs} onAddDog={dialogs.openAddDog} />
             ) : (
               <>
                 {/* A wait-list-only exhibitor skips this: an empty dog strip is

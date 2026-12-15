@@ -4,7 +4,11 @@ import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import {
   fetchShowWaivers,
   isSignedNameValid,
+  PAPER_WAIVER_LIST_CHANGED_MESSAGE,
+  PAPER_WAIVER_OFFLINE_MESSAGE,
+  PAPER_WAIVER_RECORD_FAILED_MESSAGE,
   recordOwnWaiverAcceptances,
+  recordPaperWaiverAcceptances,
   sameWaiverVersions,
   signatureKey,
   WAIVER_CHECK_OFFLINE_MESSAGE,
@@ -13,6 +17,7 @@ import {
   type ShowWaiver,
 } from '@/features/waivers/clubWaivers';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
+import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
 
 export const WAIVERS_LOADING_REASON =
   'Loading the club waivers. They will appear here in a moment.';
@@ -21,9 +26,22 @@ export const WAIVERS_UNAVAILABLE_REASON =
 export const WAIVERS_UNACCEPTED_REASON =
   'Read the club waivers, then type your full name to accept them.';
 
-export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'ready';
+/** Staff keying a paper form: one tick per waiver, never pre-ticked (approved mockup). */
+export const PAPER_WAIVERS_UNTICKED_REASON =
+  "Tick each club waiver once you have the owner's signed paper copy.";
+
+/**
+ * 'offline': staff keying an entry while offline before the list was ever read. Not a block: an
+ * entry at a show without waivers keeps working offline, and the server refuses an uncovered
+ * entry when it files (Richard, 2026-12-15: the desk reconnects for waiver shows, for now).
+ */
+export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'offline' | 'ready';
+
+/** online: the exhibitor signs by typing her name. paper: staff tick the owner's signed copies. */
+export type ClubWaiversMode = 'online' | 'paper';
 
 export interface WizardClubWaivers {
+  mode: ClubWaiversMode;
   status: ClubWaiversStatus;
   waivers: ShowWaiver[];
   /** The dogs the signature covers: every dog with a class in this entry. */
@@ -31,6 +49,9 @@ export interface WizardClubWaivers {
   /** Her typed full name, the one signature for every waiver shown (Richard, 2026-12-15). */
   signedName: string;
   setSignedName: (name: string) => void;
+  /** Paper mode: the versions staff ticked as held on paper. */
+  tickedVersionIds: readonly string[];
+  setTicked: (versionId: string, ticked: boolean) => void;
   retry: () => void;
   /** Why Next is off because of the waivers, or null. */
   blockedReason: string | null;
@@ -49,18 +70,36 @@ export interface WizardClubWaivers {
 }
 
 /**
- * MYK9-3064: the club waivers an exhibitor accepts on the Payment step. Only her own entry asks
- * (`enabled`): staff keying an entry hold a paper copy, which the desk records separately.
+ * Who signs: the exhibitor online on her own entry; on an entry staff key, the dogs' owner on
+ * paper (the wizard already refuses dogs of more than one owner).
+ */
+export function clubWaiverSigner(
+  workflowMode: string,
+  owner: SelectedDogsOwnerResult
+): { mode: ClubWaiversMode; signerPersonId: string | undefined } {
+  if (workflowMode === 'exhibitor') return { mode: 'online', signerPersonId: undefined };
+  return { mode: 'paper', signerPersonId: owner.ok ? owner.ownerId : undefined };
+}
+
+/**
+ * MYK9-3064: the club waivers for an entry, on the Payment step. An exhibitor's own entry signs
+ * by typing her full name (mode 'online'); staff keying a mailed or desk entry tick each waiver
+ * they hold the owner's signed paper copy of (mode 'paper', signer = the dogs' owner).
  * A failed or paused read blocks the entry, never waives the requirement.
  */
 export function useWizardClubWaivers({
   showId,
   dogIds,
   enabled,
+  mode = 'online',
+  signerPersonId,
 }: {
   showId: string | undefined;
   dogIds: readonly string[];
   enabled: boolean;
+  mode?: ClubWaiversMode | undefined;
+  /** Paper mode: the dogs' owner, who signed the paper copy. */
+  signerPersonId?: string | undefined;
 }): WizardClubWaivers {
   const queryClient = useQueryClient();
   const queryKey = queryKeys.showWaivers(showId ?? '');
@@ -80,6 +119,7 @@ export function useWizardClubWaivers({
   let status: ClubWaiversStatus;
   if (!enabled || !showId) status = 'none';
   else if (answered) status = waivers.length > 0 ? 'ready' : 'none';
+  else if (mode === 'paper' && query.fetchStatus === 'paused') status = 'offline';
   else if (query.isError || query.fetchStatus === 'paused') status = 'unavailable';
   else status = 'loading';
 
@@ -87,19 +127,34 @@ export function useWizardClubWaivers({
   // (a dog added or removed, the entry emptied, the club changing the list) clears it, so nothing
   // comes back pre-signed (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope).
   // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
-  const key = signatureKey(waivers, sortedDogIds);
+  // Paper ticks belong to the owner who signed, too.
+  const key = `${signatureKey(waivers, sortedDogIds)}|${mode === 'paper' ? (signerPersonId ?? '') : ''}`;
   const [signedName, setSignedNameState] = useState('');
+  const [tickedVersionIds, setTickedVersionIds] = useState<readonly string[]>([]);
   const [signedFor, setSignedFor] = useState(key);
   if (signedFor !== key) {
     setSignedFor(key);
     setSignedNameState('');
+    setTickedVersionIds([]);
   }
   const setSignedName = useCallback((name: string) => setSignedNameState(name), []);
+  const setTicked = useCallback((versionId: string, ticked: boolean) => {
+    setTickedVersionIds(prev =>
+      ticked
+        ? prev.includes(versionId)
+          ? prev
+          : [...prev, versionId]
+        : prev.filter(id => id !== versionId)
+    );
+  }, []);
+  const allTicked = waivers.every(waiver => tickedVersionIds.includes(waiver.versionId));
 
   let blockedReason: string | null = null;
   if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
-  else if (status === 'ready' && !isSignedNameValid(signedName)) {
+  else if (status === 'ready' && mode === 'paper') {
+    if (!allTicked || !signerPersonId) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;
+  } else if (status === 'ready' && !isSignedNameValid(signedName)) {
     blockedReason = WAIVERS_UNACCEPTED_REASON;
   }
 
@@ -108,6 +163,7 @@ export function useWizardClubWaivers({
   }, [showId, queryClient]);
   const reset = useCallback(() => {
     setSignedNameState('');
+    setTickedVersionIds([]);
     reload();
   }, [reload]);
 
@@ -118,8 +174,15 @@ export function useWizardClubWaivers({
     // Read directly, not through React Query: its online network mode would PAUSE offline and
     // leave Submit spinning until the connection came back (Codex PR 5286 round 2). Offline is
     // refused at once; she submits again once connected.
+    const paper = mode === 'paper';
     if (!onlineManager.isOnline() || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-      throw new PlainEntryError(WAIVER_CHECK_OFFLINE_MESSAGE);
+      // Staff keep keying entries offline at a show with no waivers (as far as this device
+      // knows); the server refuses an uncovered entry when it files. A known waiver show asks
+      // the desk to reconnect (Richard, 2026-12-15).
+      if (paper && waivers.length === 0) return;
+      throw new PlainEntryError(
+        paper ? PAPER_WAIVER_OFFLINE_MESSAGE : WAIVER_CHECK_OFFLINE_MESSAGE
+      );
     }
     let current: ShowWaiver[];
     try {
@@ -127,13 +190,36 @@ export function useWizardClubWaivers({
       queryClient.setQueryData(queryKeys.showWaivers(showId), current);
     } catch (error) {
       console.error('Re-reading the club waivers failed:', error);
-      throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
+      throw new PlainEntryError(
+        paper ? PAPER_WAIVER_RECORD_FAILED_MESSAGE : WAIVER_RECORD_FAILED_MESSAGE
+      );
     }
+    // A list read only now (the page was offline before) was never shown: stop and show it.
     if (!sameWaiverVersions(current, waivers)) {
       setSignedNameState('');
-      throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
+      setTickedVersionIds([]);
+      throw new PlainEntryError(
+        paper ? PAPER_WAIVER_LIST_CHANGED_MESSAGE : WAIVER_LIST_CHANGED_MESSAGE
+      );
     }
     if (current.length === 0) return;
+    if (paper) {
+      // Every version ticked, for the owner shown (Next is off otherwise); checked again here.
+      if (
+        !signerPersonId ||
+        !current.every(waiver => tickedVersionIds.includes(waiver.versionId))
+      ) {
+        throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);
+      }
+      await recordPaperWaiverAcceptances({
+        showId,
+        dogIds: sortedDogIds,
+        waivers: current,
+        signerPersonId,
+        onChanged: reset,
+      });
+      return;
+    }
     await recordOwnWaiverAcceptances({
       showId,
       dogIds: sortedDogIds,
@@ -141,14 +227,28 @@ export function useWizardClubWaivers({
       signedName,
       onChanged: reset,
     });
-  }, [enabled, showId, sortedDogIds, waivers, signedName, queryClient, reset]);
+  }, [
+    enabled,
+    showId,
+    mode,
+    sortedDogIds,
+    waivers,
+    signedName,
+    signerPersonId,
+    tickedVersionIds,
+    queryClient,
+    reset,
+  ]);
 
   return {
+    mode,
     status,
     waivers,
     dogIds: sortedDogIds,
     signedName,
     setSignedName,
+    tickedVersionIds,
+    setTicked,
     retry: () => void query.refetch(),
     blockedReason,
     record,

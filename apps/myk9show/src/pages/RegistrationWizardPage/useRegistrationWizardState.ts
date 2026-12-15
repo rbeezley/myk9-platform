@@ -30,7 +30,7 @@ import {
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
-import { useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
@@ -695,7 +695,9 @@ export function useRegistrationWizardState() {
   const clubWaivers = useWizardClubWaivers({
     showId,
     dogIds: enteredDogIds,
-    enabled: currentWorkflowMode === 'exhibitor',
+    enabled: true,
+    // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
+    ...clubWaiverSigner(currentWorkflowMode, ownerResolution),
   });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,

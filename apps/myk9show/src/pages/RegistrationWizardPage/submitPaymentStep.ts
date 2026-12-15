@@ -108,7 +108,8 @@ export interface SubmitPaymentStepContext {
    */
   waitlistOnly?: boolean | undefined;
   /**
-   * MYK9-3064: records the exhibitor's club waiver ticks; throws a worded `PlainEntryError`.
+   * MYK9-3064: records the club waivers (her typed signature, or the desk's paper ticks);
+   * throws a worded `PlainEntryError`.
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
@@ -293,7 +294,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    // Before anything is filed, drawn or paid: her typed signature, or the desk's paper ticks.
+    await ctx.recordWaiverAcceptances?.();
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }
@@ -473,7 +475,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     // MYK9-3064: any refusal may be a waiver the page did not show (the entries check, the card
     // checkout, a wait-list request). Reload the list: she stays here, a new or changed waiver
     // asks for its own tick, and ticks for unchanged versions stay (Codex PR 5286).
-    if (ctx.currentWorkflowMode === 'exhibitor') ctx.refreshWaivers?.();
+    ctx.refreshWaivers?.();
     console.error('Registration payment submission failed:', error);
     if (ctx.isMounted() && isWaitlistSpotOpened(error)) {
       // MYK9-2685: nothing was entered. She stays on this step; the re-read shows the class's

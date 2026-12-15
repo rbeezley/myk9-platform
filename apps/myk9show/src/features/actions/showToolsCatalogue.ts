@@ -118,7 +118,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-entries',
     label: 'Waitlist',
     description: 'Offer open spots',
-    aliases: ['promote', 'wait list', 'offer a spot', 'limit', 'daily limit'],
+    aliases: ['promote', 'offer a spot', 'limit', 'daily limit'],
     icon: 'entry-forms',
     href: showId => getEntryListHref(showId, 'waitlist'),
   },

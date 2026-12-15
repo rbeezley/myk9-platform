@@ -424,6 +424,7 @@ export default function ReportsPage() {
           // Keep the address in step with the card, so choosing that same launcher row again
           // later is a change the page sees.
           setSeenReportParam(value);
+          lastFocusedReport.current = value;
           setSearchParams(
             prev => {
               const next = new URLSearchParams(prev);

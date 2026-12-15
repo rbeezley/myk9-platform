@@ -45,7 +45,17 @@ export function useVenuePinLocator({ address, value, onChange }: UseVenuePinLoca
     [clearNotice, onChange]
   );
 
-  return { isLocating, notice, locate, flyTarget, placeManually };
+  // MYK9-3066: a pin that arrives with a reused venue was already placed, so it
+  // only re-centers the map and clears a stale failure notice.
+  const showExistingPin = useCallback(
+    (pin: VenuePinValue) => {
+      clearNotice();
+      setFlyTarget({ ...pin, nonce: Date.now() });
+    },
+    [clearNotice]
+  );
+
+  return { isLocating, notice, locate, flyTarget, placeManually, showExistingPin };
 }
 
 export type VenuePinLocator = ReturnType<typeof useVenuePinLocator>;

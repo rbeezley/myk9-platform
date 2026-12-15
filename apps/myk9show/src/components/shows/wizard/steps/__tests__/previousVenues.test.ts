@@ -33,8 +33,31 @@ describe('getPreviousVenues', () => {
     ]);
   });
 
+  it('keeps the newest pin when newer and older shows both have one', () => {
+    const venues = getPreviousVenues(
+      [
+        show({ id: '1', location: 'Barn', startDate: '2024-01-01', latitude: 1, longitude: 2 }),
+        show({ id: '2', location: 'Barn', startDate: '2026-01-01', latitude: 3, longitude: 4 }),
+      ],
+      'c1'
+    );
+    expect(venues).toEqual([{ location: 'Barn', latitude: 3, longitude: 4 }]);
+  });
+
+  it('caps the list at eight venues', () => {
+    const shows = Array.from({ length: 12 }, (_, i) =>
+      show({
+        id: String(i),
+        location: `Venue ${i}`,
+        startDate: `2026-01-${String(i + 1).padStart(2, '0')}`,
+      })
+    );
+    expect(getPreviousVenues(shows, 'c1')).toHaveLength(8);
+  });
+
   it('labels name and address', () => {
     expect(venueLabel('Expo\n1 Main\nTopeka')).toBe('Expo (1 Main, Topeka)');
     expect(venueLabel('Barn')).toBe('Barn');
+    expect(venueLabel('Expo\r\n\r\n1 Main\r\nTopeka')).toBe('Expo (1 Main, Topeka)');
   });
 });

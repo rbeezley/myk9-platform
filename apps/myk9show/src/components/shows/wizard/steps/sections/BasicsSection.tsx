@@ -157,13 +157,16 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
         <PreviousVenuePicker
           clubId={show.clubId}
           currentLocation={address}
-          onPick={venue =>
+          onPick={venue => {
             onUpdate({
               location: venue.location,
               latitude: venue.latitude,
               longitude: venue.longitude,
-            })
-          }
+            });
+            if (venue.latitude !== null && venue.longitude !== null) {
+              locator.showExistingPin({ lat: venue.latitude, lng: venue.longitude });
+            }
+          }}
         />
 
         <div className="space-y-2 md:col-span-2">

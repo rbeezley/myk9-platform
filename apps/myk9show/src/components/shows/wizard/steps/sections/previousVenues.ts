@@ -24,13 +24,12 @@ const hasPin = (show: Show) =>
  */
 export function getPreviousVenues(
   shows: readonly Show[],
-  clubId: string | undefined,
-  excludeShowId?: string
+  clubId: string | undefined
 ): PreviousVenue[] {
   if (!clubId) return [];
   const byVenue = new Map<string, PreviousVenue>();
   const newestFirst = shows
-    .filter(show => show.clubId === clubId && show.id !== excludeShowId)
+    .filter(show => show.clubId === clubId)
     .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
   for (const show of newestFirst) {
     const location = (show.location || '').trim();
@@ -53,7 +52,9 @@ export function getPreviousVenues(
 
 /** First line is the venue name; the rest is the address. */
 export function venueLabel(location: string): string {
-  const [first = '', ...rest] = location.split('\n');
-  const tail = rest.join(', ').trim();
-  return tail ? `${first.trim()} (${tail})` : first.trim();
+  const [first = '', ...rest] = location
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  return rest.length ? `${first} (${rest.join(', ')})` : first;
 }

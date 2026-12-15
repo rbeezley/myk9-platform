@@ -41,41 +41,12 @@ export interface MyDaySummary {
 type EntryState = 'done' | 'out' | 'pending' | 'run';
 
 function classify(detail: AtShowEntryDetail): EntryState {
-  if (detail.isScored || detail.isSettled === true) return 'done';
+  if (detail.isScored || detail.isSettled === true || detail.checkInStatus === 'completed')
+    return 'done';
   if (detail.isCancelled === true || detail.notRunning === true) return 'out';
   if (detail.checkInStatus === 'pulled') return 'out';
   if (detail.awaitingApproval === true) return 'pending';
   return 'run';
-}
-
-/** "In progress" in the picker's vocabulary: the ring phases count (MYK9-1513). */
-const RUNNING_CLASS_STATUSES: ReadonlySet<string | undefined> = new Set([
-  'in_progress',
-  'briefing',
-  'break',
-  'offline-scoring',
-]);
-
-/**
- * Closeness to the ring, compared in order: in the ring now, then a class that is running (a
- * first place in a class that has not started never outranks a dog in one that has, whether or
- * not either has a position), then the fewest dogs ahead (unknown last). Ties keep running order.
- */
-function closeness(detail: AtShowEntryDetail, places: QueuePlaces | undefined): number[] {
-  const answer = places?.get(detail.entryId);
-  const ahead = answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
-  return [
-    detail.checkInStatus === 'in-ring' ? 0 : 1,
-    RUNNING_CLASS_STATUSES.has(detail.classStatus) ? 0 : 1,
-    ahead,
-  ];
-}
-
-function isCloser(a: readonly number[], b: readonly number[]): boolean {
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return (a[i] as number) < (b[i] as number);
-  }
-  return false;
 }
 
 /** `ordered` is the day's list in running order (`orderMyEntriesToday`). */
@@ -87,18 +58,14 @@ export function summarizeMyDay(
   let outstanding = 0;
   let pendingApproval = 0;
   let upcoming: AtShowEntryDetail | undefined;
-  let upcomingKey: number[] = [];
   for (const detail of ordered) {
     const state = classify(detail);
     if (state === 'done') doneRuns += 1;
     else if (state === 'pending') pendingApproval += 1;
     else if (state === 'run') {
       outstanding += 1;
-      const key = closeness(detail, places);
-      if (!upcoming || isCloser(key, upcomingKey)) {
-        upcoming = detail;
-        upcomingKey = key;
-      }
+      // The list's own order (class start, then place in line) decides: no second ranking here.
+      upcoming ??= detail;
     }
   }
 

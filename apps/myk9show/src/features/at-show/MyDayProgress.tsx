@@ -37,10 +37,10 @@ export function MyDayProgress({
       >
         <p className="flex items-center gap-2 text-lg font-bold">
           <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden />
-          {dataCurrent ? 'All your runs are finished for today' : 'Your runs look finished'}
+          Your runs look finished for today
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatRunsCompleted(doneRuns, totalRuns)}
+          {formatRunsCompleted(doneRuns, totalRuns)}. Based on the latest information on this device
           {dataCurrent ? '.' : '. Check once you are back online.'}
         </p>
       </div>

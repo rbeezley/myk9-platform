@@ -61,20 +61,6 @@ describe('summarizeMyDay', () => {
 });
 
 describe('summarizeMyDay: who leads, who is outstanding', () => {
-  it('leads with the dog closest to the front, not the earliest class', () => {
-    const s = summarizeMyDay(
-      [entry({ entryId: 'a', dogName: 'Late' }), entry({ entryId: 'b', dogName: 'Close' })],
-      live('b', 1)
-    );
-    expect(s.next?.entryId).toBe('b');
-  });
-  it('leads with a dog in the ring', () => {
-    const s = summarizeMyDay(
-      [entry({ entryId: 'a' }), entry({ entryId: 'b', checkInStatus: 'in-ring' })],
-      live('a', 2)
-    );
-    expect(s.next).toMatchObject({ entryId: 'b', inRing: true });
-  });
   it('is not finished while an entry awaits approval', () => {
     const s = summarizeMyDay(
       [entry({ entryId: 'a', isScored: true }), entry({ entryId: 'b', awaitingApproval: true })],
@@ -98,21 +84,27 @@ describe('summarizeMyDay: who leads, who is outstanding', () => {
   });
 });
 
-describe('summarizeMyDay: review round 1 cases', () => {
-  it('a running class outranks first place in a class that has not started', () => {
-    const places: QueuePlaces = new Map([
-      ['later', { place: 1, claimState: 'live' as const }],
-      ['now', { place: 2, claimState: 'live' as const }],
-    ]);
+describe('summarizeMyDay: list order decides who is next', () => {
+  it('names the first unfinished dog in the list, whatever later places say', () => {
     const s = summarizeMyDay(
       [
-        entry({ entryId: 'later', classStatus: 'upcoming' }),
-        entry({ entryId: 'now', classStatus: 'in_progress' }),
+        entry({ entryId: 'am', dogName: 'Morning' }),
+        entry({ entryId: 'pm', dogName: 'Afternoon' }),
       ],
-      places
+      new Map([
+        ['am', { place: 6, claimState: 'live' as const }],
+        ['pm', { place: 1, claimState: 'live' as const }],
+      ])
     );
-    expect(s.next?.entryId).toBe('now');
+    expect(s.next?.entryId).toBe('am');
   });
+  it('treats a completed check-in as done', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', checkInStatus: 'completed' })], undefined);
+    expect(s).toMatchObject({ doneRuns: 1, allDone: true });
+  });
+});
+
+describe('summarizeMyDay: review round 1 cases', () => {
   it('leaves out an entry the lifecycle says will not run', () => {
     const s = summarizeMyDay([entry({ entryId: 'a', notRunning: true })], undefined);
     expect(s.totalRuns).toBe(0);
@@ -131,16 +123,6 @@ describe('summarizeMyDay: review round 1 cases', () => {
 });
 
 describe('summarizeMyDay: review round 2 cases', () => {
-  it('a running class outranks a later class even when the running dog has no position', () => {
-    const s = summarizeMyDay(
-      [
-        entry({ entryId: 'later', classStatus: 'upcoming' }),
-        entry({ entryId: 'now', classStatus: 'in_progress', checkInStatus: 'no-status' }),
-      ],
-      live('later', 1)
-    );
-    expect(s.next?.entryId).toBe('now');
-  });
   it('does not count a cancelled pending entry as outstanding approval', () => {
     const s = summarizeMyDay(
       [
@@ -183,12 +165,13 @@ describe('MyDayProgress', () => {
     );
     expect(screen.getByTestId('my-day-how-soon')).toHaveTextContent("You're next");
   });
-  it('claims finished only with current data', () => {
+  it('hedges the finished line and asks to recheck when the data is not current', () => {
     const s = summarizeMyDay([entry({ entryId: 'a', isScored: true })], undefined);
     const { rerender } = render(<MyDayProgress {...props} summary={s} />);
-    expect(screen.getByText('All your runs are finished for today')).toBeInTheDocument();
+    expect(screen.getByText('Your runs look finished for today')).toBeInTheDocument();
+    expect(screen.queryByText(/Check once you are back online/)).not.toBeInTheDocument();
     rerender(<MyDayProgress {...props} dataCurrent={false} summary={s} />);
-    expect(screen.queryByText('All your runs are finished for today')).not.toBeInTheDocument();
+    expect(screen.getByText(/Check once you are back online/)).toBeInTheDocument();
   });
   it('lets a two-ring warning lead', () => {
     render(

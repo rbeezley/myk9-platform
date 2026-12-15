@@ -47,6 +47,49 @@ describe('submitEntryDrawRequests', () => {
     expect(result.filedClassIds).toHaveLength(3);
   });
 
+  it('files a desk-keyed mailed entry with no exhibitor (MYK9-3072)', async () => {
+    await submitEntryDrawRequests({
+      exhibitorProfileId: null,
+      joinedVia: 'mail_in',
+      classSelections: [selections[1]!],
+      handlerAssignments: {},
+    });
+    expect(rpc).toHaveBeenCalledWith('request_entry_draw', {
+      p_class_id: 'c1',
+      p_exhibitor_id: null,
+      p_dog_id: 'dog-2',
+      p_joined_via: 'mail_in',
+    });
+  });
+
+  it('refuses an online request with no exhibitor before calling the server', async () => {
+    await expect(
+      submitEntryDrawRequests({
+        exhibitorProfileId: null,
+        classSelections: selections,
+        handlerAssignments: {},
+      })
+    ).rejects.toThrow(/exhibitor profile/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('shows the server sentence for a missing waiver', async () => {
+    rpc.mockResolvedValueOnce({
+      error: {
+        code: '23514',
+        message: "Accept the club's waivers for this show before entering: Release",
+      },
+    });
+    await expect(
+      submitEntryDrawRequests({
+        exhibitorProfileId: null,
+        joinedVia: 'mail_in',
+        classSelections: selections,
+        handlerAssignments: {},
+      })
+    ).rejects.toThrow(/waivers/);
+  });
+
   it('shows the server sentence for an already-entered dog and stops', async () => {
     rpc.mockResolvedValueOnce({ error: null });
     rpc.mockResolvedValueOnce({

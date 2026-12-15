@@ -33,7 +33,7 @@ interface WaitlistEntryRow {
   id: string;
   class_id: string;
   dog_id: string;
-  exhibitor_id: string;
+  exhibitor_id: string | null;
   handler_id: string | null;
   position: number;
   status: string | null;

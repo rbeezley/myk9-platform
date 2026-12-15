@@ -62,7 +62,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   }
 
   const close = () => onOpenChange(false);
-  const { groups: rowGroups, results, entriesStatus } = useLauncherRows(search, onOpenChange, open);
+  const {
+    groups: rowGroups,
+    results,
+    entriesStatus,
+    showName,
+  } = useLauncherRows(search, onOpenChange, open);
   // Entries still loading, or unreadable, must not read as "no match" (MYK9-2890).
   const entriesNote =
     entriesStatus === 'incomplete'
@@ -247,12 +252,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                   </p>
                 )}
               </>
-            ) : layout.columns.length === 0 && !layout.create ? (
+            ) : layout.columns.length === 0 && !layout.create && !layout.close ? (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
                 Type to search dogs, people, shows and clubs.
               </p>
             ) : (
-              <LauncherBrowse layout={layout} />
+              <LauncherBrowse layout={layout} showName={showName} />
             )}
           </Command.List>
 

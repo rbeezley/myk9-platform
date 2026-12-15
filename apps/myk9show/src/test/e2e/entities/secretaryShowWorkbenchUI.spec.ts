@@ -75,7 +75,7 @@ test.describe('Secretary show management UI', () => {
     // MYK9-954: Add entries moved to the Entries tab; the launcher lists every action in one panel.
     await expect(launcherOption(page, /^Incident log/)).toBeVisible();
     await expect(toolsMenu.getByRole('group', { name: 'Show day' })).toBeVisible();
-    await expect(toolsMenu.getByRole('group', { name: 'Show logistics' })).toBeVisible();
+    await expect(toolsMenu.getByRole('group', { name: 'Logistics' })).toBeVisible();
     await expect(toolsMenu.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
     await expect(toolsMenu.getByRole('option', { name: /Add entries/i })).toHaveCount(0);
     await page.keyboard.press('Escape');

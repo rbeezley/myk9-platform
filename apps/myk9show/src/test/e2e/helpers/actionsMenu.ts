@@ -20,7 +20,19 @@ export async function openActionsMenu(page: Page): Promise<Locator> {
   await trigger.click();
   const launcher = page.getByTestId('launcher');
   await expect(launcher).toBeVisible();
+  await expandFoldedGroups(launcher);
   return launcher;
+}
+
+/**
+ * On a phone the show's groups start folded (MYK9-3055): open every one, so a row is found by its
+ * name whatever the width. A no-op where the groups are already open (desktop, a trial page).
+ */
+export async function expandFoldedGroups(launcher: Locator): Promise<void> {
+  const folded = launcher.locator('button[aria-expanded="false"]');
+  for (let count = await folded.count(); count > 0; count = await folded.count()) {
+    await folded.first().click();
+  }
 }
 
 /** Open the launcher and choose one row by its accessible name. */

@@ -6,6 +6,7 @@ import { VenueWifiCard } from '@/components/secretary/VenueWifiCard';
 import { RefundAllEntriesCard } from '@/components/shows/RefundAllEntriesCard';
 import { ClassChangeSettingsCard } from '@/components/shows/ClassChangeSettingsCard';
 import { DayOfEntryCard } from '@/components/shows/DayOfEntryCard';
+import { ClubWaiversCard } from '@/components/shows/ClubWaiversCard';
 import { WithdrawalPolicyCard } from '@/components/shows/WithdrawalPolicyCard';
 import { useVenueWifiMutation } from '@/hooks/mutations/useVenueWifiMutation';
 import { useShowVenueWifi } from '@/hooks/queries/useShowVenueWifi';
@@ -43,7 +44,7 @@ const ShowVenueWifi: React.FC<{ showId: string }> = ({ showId }) => {
 
 /**
  * The show-level settings that used to live on the unlinked /secretary/settings page (IA-1):
- * the venue map pin, the Wi-Fi the armband labels print, the per-show withdrawal policy, the day-of entry switch, the class change switches, and the
+ * the venue map pin, the Wi-Fi the armband labels print, the per-show withdrawal policy, the day-of entry switch, the club waivers (MYK9-3064), the class change switches, and the
  * human-approved refund-all for a cancelled show. Every card is keyed on the show the route
  * opened, never on the store's `selectedShowId`. Managers only. Rendered by the Edit show panel's Venue & policies tab.
  *
@@ -62,6 +63,7 @@ export const ShowSettingsCards: React.FC<{ showId: string; showStatus: string }>
     <ShowVenueWifi showId={showId} />
     <WithdrawalPolicyCard scope="show" entityId={showId} />
     <DayOfEntryCard showId={showId} />
+    <ClubWaiversCard showId={showId} />
     <ClassChangeSettingsCard showId={showId} />
     {showStatus === 'cancelled' && <RefundAllEntriesCard showId={showId} />}
   </div>

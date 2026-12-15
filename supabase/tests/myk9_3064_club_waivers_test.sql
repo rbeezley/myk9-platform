@@ -30,6 +30,9 @@
 -- W14 wait list: a request needs the dog's acceptances, like an entry (owner, co-owner and managers checked)
 -- W15 typed-name signature: required online, stored trimmed, part of the identity, immutable
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
+-- W16 get_club_waiver_library (PR 3b-2, the show's settings card): an exhibitor is refused; the secretary gets her
+--     club's waivers only, with the current version, who changed it, the open shows requiring it and a COUNT of the
+--     entries left on that version (never a name, dog or signature); a show that requires nothing says so
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -688,5 +691,44 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.waiver_acceptances
    WHERE dog_id = pg_temp.id('402') AND method = 'paper' AND signed_name = 'Jo Other')::text,
   '1', 'W15g a paper copy can carry the name printed on it');
+
+-- ---------------------------------------------------------------------------
+-- W16 get_club_waiver_library (PR 3b-2): what the show's Club waivers settings card reads.
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.get_club_waiver_library(%L)', pg_temp.id('101')),
+  '42501', 'W16a an exhibitor cannot read the club waiver library');
+SELECT pg_temp.as_user('014');
+SELECT set_config('myk9.w16', public.get_club_waiver_library(pg_temp.id('101'))::text, true);
+SELECT set_config('myk9.w16b', public.get_club_waiver_library(pg_temp.id('102'))::text, true);
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', l->>'available', l->>'can_edit_library', jsonb_array_length(l->'waivers'))
+   FROM (SELECT current_setting('myk9.w16')::jsonb AS l) x),
+  'true/true/1', 'W16b the secretary gets her own club''s one waiver, never the other club''s');
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', w->>'version', w->>'required_here', w->>'retired', w->>'changed_by_name', w->'open_shows'::text)
+   FROM (SELECT current_setting('myk9.w16')::jsonb->'waivers'->0 AS w) x),
+  '2/true/true/Sam Secretary3064/["MYK9-3064 Waiver Show"]',
+  'W16c the current version, who changed it, and the open show that requires it');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16')::jsonb->'waivers'->0->>'entries_on_current_version'),
+  (SELECT count(*) FROM public.entries e
+   WHERE e.show_id = pg_temp.id('101') AND e.deleted_at IS NULL
+     AND EXISTS (SELECT 1 FROM public.waiver_acceptances a
+                 WHERE a.show_id = e.show_id AND a.dog_id = e.dog_id
+                   AND a.waiver_version_id = (current_setting('myk9.w2')::jsonb->>'version_id')::uuid))::text,
+  'W16d the count of live entries with the current version on file');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16') LIKE '%Pat Owner%' OR current_setting('myk9.w16') LIKE '%' || pg_temp.id('401') || '%')::text,
+  'false', 'W16e the library names no signer and no dog');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16b')::jsonb->'waivers'->0->>'required_here'),
+  'false', 'W16f a show that requires no waiver says so');
+SELECT pg_temp.expect_eq(
+  has_function_privilege('anon', 'public.get_club_waiver_library(uuid)', 'EXECUTE')::text,
+  'false', 'W16g anon cannot execute get_club_waiver_library');
 
 ROLLBACK;

@@ -15537,6 +15537,7 @@ export type Database = {
           person_name: string
         }[]
       }
+      get_club_waiver_library: { Args: { p_show_id: string }; Returns: Json }
       get_deleted_classes: {
         Args: Record<PropertyKey, never>
         Returns: {

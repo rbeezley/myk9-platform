@@ -1,4 +1,4 @@
--- MYK9-3069 (migration 20261215051900): follow a club, get one email when its entries open.
+-- MYK9-3069 (migration 20261215154100): follow a club, get one email when its entries open.
 --
 -- One club (secretary 014, exhibitors 012 and 016) with following on, a second club with it off, and two published
 -- shows for the first club: S1 opened 1 day ago and is open, S2 opens in 5 days.

@@ -378,7 +378,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'packet_cron_secret') THEN
     RAISE WARNING '%',
       'packet_cron_secret is not in Vault, so the club-follow-alerts cron was NOT scheduled. '
-      'Create it, then re-run the cron.schedule call in 20261215051900_myk9_3069_club_follows.sql.';
+      'Create it, then re-run the cron.schedule call in 20261215154100_myk9_3069_club_follows.sql.';
     RETURN;
   END IF;
   PERFORM cron.schedule(

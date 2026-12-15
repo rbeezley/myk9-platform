@@ -36,7 +36,7 @@ const ANON_EXECUTE_KEEP_LIST: Readonly<Record<string, string>> = {
   'get_shows_class_hide_counts(uuid[])':
     'MYK9-1450 (20261027213700): the batched form of get_show_class_hide_counts(uuid), anon-executable since 20260830240000 because anonymous class replication calls it. SECURITY INVOKER over that definer function per show id, so its show-role and judge-assignment checks still decide every row; anon gets none (0 rows on the rolled-back verification, 64 for a secretary, identical to the per-show calls).',
   'unfollow_club_by_token(uuid)':
-    "MYK9-3069 (20261215051900): the 'stop these alerts' link in a club-follow email works signed out. The uuid token is random and lives only in that exhibitor's own email; the function deletes that one follow and answers true for any token, so it cannot be used to probe which tokens exist.",
+    "MYK9-3069 (20261215154100): the 'stop these alerts' link in a club-follow email works signed out. The uuid token is random and lives only in that exhibitor's own email; the function deletes that one follow and answers true for any token, so it cannot be used to probe which tokens exist.",
   'has_role(text, uuid)': 'Anon-readable RLS policies use this role predicate.',
   'is_club_admin(uuid)': 'Anon-readable RLS policies use this club authorization predicate.',
   'is_platform_admin()': 'Anon-readable RLS policies use this platform authorization predicate.',

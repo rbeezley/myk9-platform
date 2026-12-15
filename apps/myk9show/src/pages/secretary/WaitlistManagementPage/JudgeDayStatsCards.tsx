@@ -14,9 +14,11 @@ import { formatMonthDay } from '@/lib/format/dates';
 import { cn } from '@/lib/utils';
 import { OVER_LIMIT_EXPLANATION, overLimitLabel } from '@/utils/overLimitLabel';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import type { ShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import {
   availabilitySentence,
   availabilityTone,
+  waitlistRefusalSentence,
   upcomingReleaseDate,
   type AvailabilityTone,
   type MailInRelease,
@@ -26,6 +28,8 @@ interface JudgeDayStatsCardsProps {
   judgeDay: JudgeDayCapacity;
   /** The show's mail-in release setting; the capacity row does not carry it. */
   mailInRelease?: MailInRelease | undefined;
+  /** The show's waitlist as the server gate reads it; null until read (MYK9-3077). */
+  waitlistState?: ShowWaitlistState | null | undefined;
 }
 
 const TONE_CLASSES: Record<AvailabilityTone, string> = {
@@ -37,11 +41,13 @@ const TONE_CLASSES: Record<AvailabilityTone, string> = {
 export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
   judgeDay,
   mailInRelease,
+  waitlistState = null,
 }) => {
   const tone = availabilityTone(judgeDay);
   // Same wording as the judge-day card (MYK9-1006): a day can sit over its limit on purpose.
   const overLimit =
     judgeDay.capacity > 0 ? overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity) : null;
+  const refusal = waitlistRefusalSentence(waitlistState);
   const releaseIso = upcomingReleaseDate(mailInRelease);
   // Only meaningful while spots are actually held (the setting can outlive the reserve).
   const releaseLabel =
@@ -89,6 +95,11 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
         <p className="text-muted-foreground text-sm font-medium">Available online</p>
         <p className="text-3xl font-bold tabular-nums">{overLimit ?? judgeDay.availableSpots}</p>
         <p className="mt-1 text-sm">{availabilitySentence(judgeDay, releaseLabel)}</p>
+        {refusal && (
+          <p className="mt-1 text-sm font-medium" data-testid="waitlist-refusal">
+            {refusal}
+          </p>
+        )}
         {overLimit && (
           <p className="text-muted-foreground mt-1 text-xs">{OVER_LIMIT_EXPLANATION}</p>
         )}

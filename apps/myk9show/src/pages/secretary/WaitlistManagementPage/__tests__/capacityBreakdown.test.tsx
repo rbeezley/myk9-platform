@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
-import { availabilitySentence, availabilityTone, upcomingReleaseDate } from '../capacityBreakdown';
+import {
+  availabilitySentence,
+  availabilityTone,
+  upcomingReleaseDate,
+  waitlistRefusalSentence,
+} from '../capacityBreakdown';
 import { JudgeDayStatsCards } from '../JudgeDayStatsCards';
 
 const day = (over: Partial<JudgeDayCapacity> = {}): JudgeDayCapacity => ({
@@ -74,5 +79,27 @@ describe('capacity breakdown', () => {
     );
     expect(screen.getByText('Released Jan 1')).toBeInTheDocument();
     expect(screen.getByTestId('available-online')).toHaveTextContent('until Jan 1');
+  });
+
+  it('says when the show waitlist is full or closed, and nothing while it is open or unread', () => {
+    expect(waitlistRefusalSentence(null)).toBeNull();
+    expect(waitlistRefusalSentence({ state: 'open', limit: 40, taken: 12 })).toBeNull();
+    expect(waitlistRefusalSentence({ state: 'full', limit: 40, taken: 40 })).toBe(
+      'The waitlist for this show is full (40 of 40 dogs for the whole show), so a dog that does not fit is turned away instead of waitlisted.'
+    );
+    expect(waitlistRefusalSentence({ state: 'closed', limit: null, taken: 3 })).toMatch(
+      /has closed/
+    );
+  });
+
+  it('prints the waitlist line in the Available online panel only when refused', () => {
+    const { rerender } = render(<JudgeDayStatsCards judgeDay={day()} waitlistState={null} />);
+    expect(screen.queryByTestId('waitlist-refusal')).not.toBeInTheDocument();
+    rerender(
+      <JudgeDayStatsCards judgeDay={day()} waitlistState={{ state: 'full', limit: 5, taken: 5 }} />
+    );
+    expect(screen.getByTestId('waitlist-refusal')).toHaveTextContent(
+      'The waitlist for this show is full (5 of 5 dogs for the whole show)'
+    );
   });
 });

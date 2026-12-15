@@ -5,6 +5,7 @@
  */
 
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import type { ShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { overLimitCount } from '@/utils/overLimitLabel';
 import { getTodayLocal } from '@/utils/dateLocal';
 
@@ -58,4 +59,21 @@ export function availabilitySentence(day: JudgeDayCapacity, releaseLabel: string
     default:
       return `All online spots are taken, so online entries go to the waitlist.${heldText}`;
   }
+}
+
+/**
+ * MYK9-3077: why a dog that does not fit is refused the waitlist too. The limit and the closing
+ * time belong to the whole show, so the line says "show", never a class or judge-day. Null while
+ * the waitlist is open (or not read): nothing to explain.
+ */
+export function waitlistRefusalSentence(waitlist: ShowWaitlistState | null): string | null {
+  if (!waitlist || waitlist.state === 'open') return null;
+  if (waitlist.state === 'closed') {
+    return 'The waitlist for this show has closed, so a dog that does not fit is turned away instead of waitlisted.';
+  }
+  const size =
+    waitlist.limit === null
+      ? ''
+      : ` (${waitlist.taken} of ${plural(waitlist.limit, 'dog', 'dogs')} for the whole show)`;
+  return `The waitlist for this show is full${size}, so a dog that does not fit is turned away instead of waitlisted.`;
 }

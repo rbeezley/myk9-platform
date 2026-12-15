@@ -39,6 +39,8 @@ export async function expandFoldedGroups(launcher: Locator): Promise<void> {
 export async function chooseAction(page: Page, name: string | RegExp): Promise<void> {
   await openActionsMenu(page);
   const item = launcherOption(page, name);
+  // Groups can arrive after the sheet opens, folded: open any that did.
+  await expandFoldedGroups(page.getByTestId('launcher'));
   await expect(item).toBeVisible();
   await item.click();
 }

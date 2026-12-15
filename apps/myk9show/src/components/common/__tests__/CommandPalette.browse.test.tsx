@@ -604,6 +604,42 @@ describe('the launcher sheet on a phone (MYK9-3055)', () => {
     expect(launcherRowLabels(close)).toEqual(['Close the show']);
   });
 
+  it('folds and opens a group from the keyboard without choosing a row, and names the group', async () => {
+    showPage();
+    const onOpenChange = vi.fn();
+    const { user } = render(<CommandPalette open onOpenChange={onOpenChange} />);
+
+    const button = screen.getByRole('button', { name: 'Show day' });
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    // Enter and Space belong to the fold button, not to the highlighted row behind it.
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(screen.getByRole('group', { name: 'Show day' })).toBeInTheDocument();
+  });
+
+  it('opens nothing it was not asked to when later groups arrive, and keeps a group the user chose', async () => {
+    showPage();
+    const { user, rerender } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Show day' }));
+
+    showPage();
+    rerender(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Show day' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
   it('keeps typed search results unfolded', () => {
     showPage();
     render(<CommandPalette open onOpenChange={vi.fn()} />);

@@ -1,6 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
+import { useNavigate } from 'react-router-dom';
 import ReportsPage, { resolveInitialReportId, resolveInitialReportScope } from '../index';
 import { printIframe } from '../reportPreviewUtils';
 
@@ -331,6 +332,34 @@ describe('ReportsPage', () => {
   it('renders Print button', () => {
     render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
     expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
+  });
+
+  it('follows ?report= when a launcher row changes it while the page is mounted (MYK9-3055)', async () => {
+    function Jump() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('?report=scoresheet&trialId=trial-1')}>
+          jump
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet' }
+    );
+    const pressed = () =>
+      screen
+        .getAllByTestId('report-card')
+        .filter(card => card.querySelector('[aria-pressed="true"]'))
+        .map(card => card.getAttribute('data-report-id'));
+    expect(pressed()).toEqual(['check-in-sheet']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'jump' }));
+
+    await waitFor(() => expect(pressed()).toEqual(['scoresheet']));
   });
 
   it('shows existing print actor and timestamp with the shared stale vocabulary', () => {

@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useCallback } from 'react';
+import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
@@ -98,6 +98,25 @@ export default function ReportsPage() {
   const { controlsRef, focusControls } = useFocusReportControls({
     focusOnMount: Boolean(getReportById(searchParams.get('report') ?? '')?.enabled),
   });
+
+  // A launcher row (Run order, Financial report...) changes ?report= while this page is already
+  // mounted: follow it. The first run is the mount, which the initial state above already covers.
+  const lastFocusedReport = useRef(searchParams.get('report'));
+  const reportParam = searchParams.get('report');
+  const [seenReportParam, setSeenReportParam] = useState(reportParam);
+  if (seenReportParam !== reportParam) {
+    setSeenReportParam(reportParam);
+    const requested = getReportById(reportParam ?? '');
+    if (requested?.enabled) {
+      setReportType(requested.id);
+      setSortOrder(requested.defaultSort ?? 'run-order');
+    }
+  }
+  useEffect(() => {
+    if (lastFocusedReport.current === reportParam) return;
+    lastFocusedReport.current = reportParam;
+    if (getReportById(reportParam ?? '')?.enabled) focusControls();
+  }, [reportParam, focusControls]);
 
   const {
     show,

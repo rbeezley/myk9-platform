@@ -57,6 +57,12 @@ export interface ShowCatalogueViewer {
   showTools?: readonly ShowToolItem[] | undefined;
 }
 
+/** Where the viewer stands: a link into a surface that is already mounted stays search-only. */
+interface CatalogueWhere {
+  showHome: boolean;
+  shellMounted: boolean;
+}
+
 interface RowSpec {
   /** The tool id: the action id is `show-tool-<id>`, and a page's registration matches on it. */
   id: string;
@@ -66,13 +72,24 @@ interface RowSpec {
   /** Words a secretary types that the label does not carry. Search-only, never shown. */
   aliases?: readonly string[];
   icon: ActionIconName;
-  href: (showId: string) => string;
+  href: (showId: string, where: CatalogueWhere) => string;
   /** The row is for the trial secretary; a club admin sees it grey with the reason. */
   secretaryOnly?: true;
 }
 
-const deskTool = (id: string) => (showId: string) =>
-  getShowHomeHref({ showId, state: {} }) + `?${SHOW_DESK_TOOL_PARAM}=${encodeURIComponent(id)}`;
+// On Show Desk itself the link is search-only, so its day, filter and focus survive the panel
+// opening (the merge in `useCurrentActions`); from any other tab it goes to Show Desk.
+const deskTool = (id: string) => (showId: string, where: CatalogueWhere) => {
+  const query = `?${SHOW_DESK_TOOL_PARAM}=${encodeURIComponent(id)}`;
+  return where.showHome ? query : getShowHomeHref({ showId, state: {} }) + query;
+};
+// The Edit show panel opens over the tab she is on (search-only) where the shell is mounted.
+const editTab =
+  (tab: 'judges' | 'fees') =>
+  (showId: string, where: CatalogueWhere): string => {
+    const href = getShowEditHref(showId, tab);
+    return where.shellMounted ? href.slice(href.indexOf('?')) : href;
+  };
 const messagesHref = (showId: string) => `/secretary/messages?showId=${encodeURIComponent(showId)}`;
 const reportHref = (report: string) => (showId: string) =>
   `/shows/${encodeURIComponent(showId)}/reports?report=${report}`;
@@ -202,7 +219,7 @@ const ROWS: readonly RowSpec[] = [
     description: 'Assign judges to trials',
     aliases: ['judge roster', 'assign judge', 'officials'],
     icon: 'members',
-    href: showId => getShowEditHref(showId, 'judges'),
+    href: editTab('judges'),
   },
   {
     id: 'entry-fees',
@@ -211,7 +228,7 @@ const ROWS: readonly RowSpec[] = [
     description: 'Show fees, and which classes charge their own',
     aliases: ['fee', 'fees', 'price', 'class fee', 'cost', 'pre-entry fee'],
     icon: 'payments',
-    href: showId => getShowEditHref(showId, 'fees'),
+    href: editTab('fees'),
   },
   {
     id: 'entry-limits',
@@ -331,7 +348,7 @@ export function buildShowToolsCatalogue(
     return {
       id: `show-tool-${row.id}`,
       label: row.label,
-      href: row.href(showId),
+      href: row.href(showId, { showHome, shellMounted }),
       group: row.group,
       icon: row.icon,
       ...(row.description ? { description: row.description } : {}),

@@ -275,7 +275,7 @@ describe('useShowDeskToolsRegistration', () => {
 });
 
 describe('useCurrentActions with registered show tools', () => {
-  it('keeps each tool link absolute, whatever the tab and its params, in the headed sections', () => {
+  it('keeps the current params on a tool link, in the headed sections', () => {
     act(() => {
       usePageEditTargetStore
         .getState()
@@ -283,7 +283,8 @@ describe('useCurrentActions with registered show tools', () => {
     });
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
     const row = result.current.actions.find(a => a.id === 'show-tool-access-codes');
-    expect(row?.href).toBe(`/shows/${SHOW_ID}?tool=access-codes`);
+    // On the show home the link is search-only, so ?trial=t1 survives.
+    expect(row?.href).toBe('?trial=t1&tool=access-codes');
     expect(result.current.groups.map(g => g.heading)).toEqual(
       expect.arrayContaining(['Show day', 'Logistics'])
     );
@@ -386,7 +387,7 @@ describe('HeaderActions trigger badge', () => {
 
     await userEvent.click(row);
     expect(await screen.findByTestId('probe')).toHaveTextContent(
-      `/shows/${SHOW_ID}?tool=incident-log`
+      `/shows/${SHOW_ID}?trial=t1&tool=incident-log`
     );
   });
 

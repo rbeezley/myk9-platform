@@ -38,18 +38,24 @@ const TAB_PATHS = [
 
 describe('the show catalogue is one list on every show tab (MYK9-3055)', () => {
   it('resolves identical rows, in identical positions, on all five tabs', () => {
-    const shape = (path: string) =>
-      resolveAt(path).map(a => [
-        a.id,
-        a.group,
-        a.label,
-        // Select classes is the one row whose link depends on the tab: on the show home it keeps
-        // the cockpit's own query (MYK9-1338).
-        a.id === 'show-select-classes' ? '' : a.href,
-      ]);
+    const shape = (path: string) => resolveAt(path).map(a => [a.id, a.group, a.label]);
     const [first, ...rest] = TAB_PATHS.map(shape);
     expect(first?.length).toBeGreaterThan(20);
     for (const other of rest) expect(other).toEqual(first);
+  });
+
+  it('keeps the page you are on: search-only links where the host is mounted, absolute elsewhere', () => {
+    const href = (path: string, id: string) => resolveAt(path).find(a => a.id === id)?.href;
+    // Show Desk hosts ?tool=, the shell hosts ?edit=true&editTab=.
+    expect(href(TAB_PATHS[0]!, 'show-tool-access-codes')).toBe('?tool=access-codes');
+    expect(href(TAB_PATHS[1]!, 'show-tool-access-codes')).toBe(
+      `/shows/${SHOW_ID}?tool=access-codes`
+    );
+    expect(href(TAB_PATHS[1]!, 'show-tool-judges')).toBe('?edit=true&editTab=judges');
+    expect(href(TAB_PATHS[1]!, 'show-tool-entry-fees')).toBe('?edit=true&editTab=fees');
+    expect(href(`/shows/${SHOW_ID}/trials/t1`, 'show-tool-entry-fees')).toBe(
+      `/shows/${SHOW_ID}?edit=true&editTab=fees`
+    );
   });
 
   it('is the same for a viewer on a sibling route that mounts no shell, apart from where Edit show goes', () => {

@@ -5,6 +5,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import type { LauncherLayout } from '@/features/command-menu/launcherModel';
 import { LauncherRow } from './LauncherRow';
+import { keepActivationKeys } from './keepActivationKeys';
 import type { LauncherGroupData } from './launcherTypes';
 
 /** cmdk's heading element, at the 14px caption step (docs/INTENT.md: nothing below 14px). */
@@ -59,6 +60,7 @@ function FoldableGroup({
       <button
         type="button"
         onClick={onToggle}
+        onKeyDown={keepActivationKeys}
         aria-expanded={open}
         aria-controls={`launcher-fold-${group.id}`}
         className="flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -71,7 +73,11 @@ function FoldableGroup({
       </button>
       <div id={`launcher-fold-${group.id}`} hidden={!open}>
         {open && (
-          <Command.Group data-testid={`header-action-group-${group.id}`}>
+          // The heading names the group for assistive technology, as a desktop group's does.
+          <Command.Group
+            heading={<span className="sr-only">{group.heading}</span>}
+            data-testid={`header-action-group-${group.id}`}
+          >
             {group.rows.map(row => (
               <LauncherRow key={row.id} row={row} />
             ))}
@@ -98,16 +104,12 @@ export function LauncherBrowse({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const flat = columns.flat();
   const folds = isPhone && flat.length >= FOLD_FROM_GROUPS;
-  // The first group starts open; the rest wait to be asked for.
-  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(
-    () => new Set(flat.slice(0, 1).map(g => g.id))
-  );
+  // The first group starts open; the rest wait to be asked for. Only the viewer's own choices are
+  // kept, so groups that arrive after the sheet opens (access still resolving) follow the default.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const isOpen = (id: string) => chosen.get(id) ?? id === flat[0]?.id;
   const toggle = (id: string) =>
-    setOpenIds(current => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    setChosen(current => new Map(current).set(id, !(current.get(id) ?? id === flat[0]?.id)));
   return (
     <>
       {showName && (
@@ -124,7 +126,7 @@ export function LauncherBrowse({
             <FoldableGroup
               key={group.id}
               group={group}
-              open={openIds.has(group.id)}
+              open={isOpen(group.id)}
               onToggle={() => toggle(group.id)}
             />
           ))}

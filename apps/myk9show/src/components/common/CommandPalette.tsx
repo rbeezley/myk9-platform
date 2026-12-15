@@ -9,6 +9,7 @@ import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/lau
 import { useLauncherRows } from './launcher/useLauncherRows';
 import { LauncherBrowse, LauncherGroup } from './launcher/LauncherBrowse';
 import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
+import { keepActivationKeys } from './launcher/keepActivationKeys';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -22,14 +23,6 @@ interface CommandPaletteProps {
 
 /** cmdk's own item-select event: the path its Enter and clicks take to select a row. */
 const CMDK_ITEM_SELECT = 'cmdk-item-select';
-
-/**
- * Enter and Space belong to a focused button (Close, All shortcuts): kept from cmdk, which would
- * choose the selected row instead, and from the type-to-search redirect below.
- */
-const keepActivationKeys = (event: KeyboardEvent<HTMLElement>) => {
-  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
-};
 
 /** Literal classes, so Tailwind sees each one. Index is the column count. */
 const DESKTOP_WIDTH = ['sm:max-w-md', 'sm:max-w-md', 'sm:max-w-3xl', 'sm:max-w-5xl'] as const;

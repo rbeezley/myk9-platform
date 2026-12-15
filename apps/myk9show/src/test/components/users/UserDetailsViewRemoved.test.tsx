@@ -128,7 +128,9 @@ describe('UserDetailsView — removed people', () => {
     };
     renderView(person({ deletedAt: '2026-12-08T12:00:00Z' } as Partial<User>));
 
-    expect(screen.getByRole('status')).toHaveTextContent(/was removed/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/merged into ada king/i);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/was removed/i);
+    expect(screen.getByRole('button', { name: /undo merge/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /restore person/i })).not.toBeInTheDocument();
     expect(usePageEditTargetStore.getState().target?.extras.map(e => e.label)).toEqual([
       'Undo merge…',

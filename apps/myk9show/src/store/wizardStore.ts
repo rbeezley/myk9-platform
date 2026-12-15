@@ -43,11 +43,7 @@ export interface WizardState {
   editBaselineJudgeIds: string[] | null;
   /** Edit mode only: the entry window the draft was built from; the save writes what differs. */
   editBaselineEntryWindow: EntryWindowFields | null;
-  /**
-   * Transient (never persisted): how many trial dates the last realignment
-   * moved, shown once on the trial step and cleared when the user leaves it or
-   * edits a trial (MYK9-884).
-   */
+  /** Transient: trial dates the last realignment moved, shown once on Trials (MYK9-884). */
   trialsMovedCount: number;
   /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
   seededTrialIds?: string[] | null | undefined;
@@ -119,6 +115,9 @@ export interface WizardState {
       judgeId?: string | undefined;
     }>;
   }>;
+
+  /** Daily entry limit per judge and day, keyed `judgeId|yyyy-MM-dd` (MYK9-3043); optional for old drafts. */
+  judgeDayLimits?: Record<string, number> | undefined;
 
   // Judge assignments (from show pool)
   judgeAssignments: Record<string, string>; // classId -> judgeId
@@ -233,6 +232,7 @@ const initialState: WizardState = {
   },
   trials: [],
   judgeAssignments: {},
+  judgeDayLimits: {},
   judgeDetails: {},
 };
 
@@ -262,15 +262,12 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       goToStep: step => {
         const { completedSteps, cloneHydration } = get();
         if (cloneHydration.status === 'hydrating') return;
-        // Only allow navigation to completed steps or the next step
-        const maxAllowedStep = completedSteps.length > 0 ? Math.max(...completedSteps) + 1 : 0;
-
         const { allowedSteps } = get();
         if (allowedSteps !== null && !allowedSteps.includes(step)) return;
-
-        if (step <= maxAllowedStep) {
-          set(state => stepTransitionPatch(state, step));
-        }
+        // Completed steps or the next step that mode allows (skips steps it hides)
+        const top = completedSteps.length > 0 ? Math.max(...completedSteps) : -1;
+        const maxAllowedStep = allowedSteps?.find(id => id > top) ?? top + 1;
+        if (step <= maxAllowedStep) set(state => stepTransitionPatch(state, step));
       },
 
       // Show data

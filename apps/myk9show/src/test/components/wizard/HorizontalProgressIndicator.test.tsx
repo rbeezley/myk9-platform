@@ -323,4 +323,19 @@ describe('HorizontalProgressIndicator — compact variant (MYK9-2972)', () => {
     );
     expect(screen.queryByText('Complete each step in order')).not.toBeInTheDocument();
   });
+
+  it('shows only the steps the mode allows, counting and numbering them that way', () => {
+    render(
+      <HorizontalProgressIndicator
+        steps={STEPS}
+        currentStep={3}
+        completedSteps={[0, 1, 2]}
+        onStepClick={vi.fn()}
+        allowedSteps={[0, 1, 3]}
+      />
+    );
+    expect(screen.queryByText('Classes')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Review/ })).toBeEnabled();
+    expect(screen.getAllByText(/Step 3 of 3/).length).toBeGreaterThan(0);
+  });
 });

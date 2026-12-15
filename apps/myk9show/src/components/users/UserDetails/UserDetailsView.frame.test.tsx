@@ -176,4 +176,14 @@ describe('Person detail page frame (MYK9-930)', () => {
     expect(screen.queryByRole('link', { name: /^call$/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '555-0100' })).toHaveAttribute('href', 'tel:5550100');
   });
+
+  it('shows a phone that arrives for the same person after the page opened (MYK9-3050)', () => {
+    const blank = { ...person, phone: '' };
+    const view = render(<UserDetailsView person={blank} />);
+    expect(screen.queryByRole('link', { name: '555-0100' })).not.toBeInTheDocument();
+
+    // A merge fills the kept record's blank phone; the refetch hands the page the same id.
+    view.rerender(<UserDetailsView person={person} />);
+    expect(screen.getByRole('link', { name: '555-0100' })).toBeInTheDocument();
+  });
 });

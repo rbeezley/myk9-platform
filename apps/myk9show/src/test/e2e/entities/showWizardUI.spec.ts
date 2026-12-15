@@ -36,10 +36,18 @@ test.describe('Show Wizard UI — Step 1 (secretary)', () => {
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Show Dates[\s*]*\(required\)/)).toBeVisible();
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
-    // The six steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
+    // The seven steps, in order (MYK9-3047). Below 640px the labels are hidden, so read each
     // step's accessible name.
     const stepList = page.getByTestId('wizard-step-list');
-    for (const step of ['Basics', 'Entries', 'Officials', 'Trials', 'Classes', 'Review']) {
+    for (const step of [
+      'Basics',
+      'Entries',
+      'Officials',
+      'Trials',
+      'Classes',
+      'Limits',
+      'Review',
+    ]) {
       await expect(stepList.getByRole('button', { name: new RegExp(`^${step}\\b`) })).toHaveCount(
         1
       );

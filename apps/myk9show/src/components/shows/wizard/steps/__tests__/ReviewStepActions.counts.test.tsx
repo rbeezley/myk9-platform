@@ -41,4 +41,23 @@ describe('ReviewStepActions counts', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('2 of 5 classes need judges')).toBeInTheDocument();
   });
+
+  it('names the step Back returns to', () => {
+    const base = {
+      errorCount: 0,
+      showName: 'Spring Classic',
+      totalJudges: 1,
+      trialCount: 1,
+      totalClasses: 1,
+      classesWithJudges: 1,
+      isLoading: false,
+      submitLabel: 'Add Show',
+      onCreateShow: vi.fn(),
+      onBack: vi.fn(),
+    };
+    const { rerender } = render(<ReviewStepActions {...base} />);
+    expect(screen.getByRole('button', { name: /Back to Classes/ })).toBeInTheDocument();
+    rerender(<ReviewStepActions {...base} backLabel="Back to Limits" />);
+    expect(screen.getByRole('button', { name: /Back to Limits/ })).toBeInTheDocument();
+  });
 });

@@ -44,7 +44,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
     await cloneAndOpenEntries(page);
     await expect(
-      page.getByLabel('Wizard progress').getByText('Step 2 of 6', { exact: true })
+      page.getByLabel('Wizard progress').getByText('Step 2 of 7', { exact: true })
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /Entry Period/i })).toBeVisible();
     await expect(page.getByLabel(/Pre-Entry Fee/i)).toBeVisible();
@@ -202,7 +202,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
 
     await page.getByRole('button', { name: /^Next$/ }).click();
     await expect(
-      page.getByLabel('Wizard progress').getByText('Step 4 of 6', { exact: true })
+      page.getByLabel('Wizard progress').getByText('Step 4 of 7', { exact: true })
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Trials \(\d+\)$/ })).toBeVisible();
   });
@@ -520,7 +520,7 @@ test.describe('Show Creation Wizard - compact progress strip (MYK9-2972)', () =>
 
     const steps = page.getByTestId('show-creation-wizard-steps');
     await expect(steps).toBeVisible({ timeout: 30000 });
-    await expect(steps.getByText('Step 1 of 6', { exact: true })).toBeVisible();
+    await expect(steps.getByText('Step 1 of 7', { exact: true })).toBeVisible();
     await expect(steps.getByTestId('wizard-step-current-name')).toHaveText('Basics');
     const height = await steps.evaluate(el => el.getBoundingClientRect().height);
     expect(height).toBeLessThan(90);

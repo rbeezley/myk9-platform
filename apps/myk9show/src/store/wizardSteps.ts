@@ -9,7 +9,8 @@ export const WIZARD_STEP = {
   OFFICIALS: 2,
   TRIALS: 3,
   CLASSES: 4,
-  REVIEW: 5,
+  LIMITS: 5,
+  REVIEW: 6,
 } as const;
 
 export type WizardStepIndex = (typeof WIZARD_STEP)[keyof typeof WIZARD_STEP];

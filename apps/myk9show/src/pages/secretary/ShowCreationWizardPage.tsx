@@ -1,5 +1,8 @@
 import {
   getAllowedWizardSteps,
+  getNextAllowedStep,
+  wizardStepPosition,
+  isWizardRailClickable,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
@@ -40,6 +43,9 @@ import {
   parseEditMode,
 } from './ShowCreationWizard';
 import { useShowCreationWizardActions } from './ShowCreationWizard/useShowCreationWizardActions';
+import { useHasUnsavedCreateWork } from './ShowCreationWizard/useHasUnsavedCreateWork';
+import { WizardSelfNavigationContext } from './ShowCreationWizard/WizardSelfNavigationContext';
+import { WizardCreateLeaveGuard } from './ShowCreationWizard/WizardCreateLeaveGuard';
 import { applyReturnedClubId } from './ShowCreationWizard/applyReturnedClubId';
 import { useAddTrialsExistingTrials } from './ShowCreationWizard/useAddTrialsExistingTrials';
 import {
@@ -182,6 +188,11 @@ const ShowCreationWizardPageContent: React.FC = () => {
     trials,
     persistedClasses: retainedClasses,
   });
+  // Create mode: work worth a leave prompt (never while the success overlay is up).
+  const hasUnsavedCreate = useHasUnsavedCreateWork({
+    isEditMode: Boolean(editMode),
+    created: createdShow !== null,
+  });
   const { people, loadPeople } = useUserStore();
 
   // Initialize wizard actions
@@ -282,7 +293,14 @@ const ShowCreationWizardPageContent: React.FC = () => {
     if (!isEditMode && hasDraftContent({ showName: show.name, trialCount: trials.length })) {
       notifications.info('We kept this show so you can finish it later.');
     }
-    navigate(closeTarget);
+    // Cancel / Back is the deliberate exit (MYK9-1793): the toast above says the show is kept,
+    // so it never opens the leave prompt that sidebar links and browser Back get.
+    selfNavigationRef.current += 1;
+    try {
+      navigate(closeTarget);
+    } finally {
+      selfNavigationRef.current -= 1;
+    }
   }, [hasUnsavedWork, isEditMode, show.name, trials.length, navigate, closeTarget]);
 
   // Create mode persists as she types, so once she leaves nothing is "unsaved". Clearing the
@@ -334,6 +352,9 @@ const ShowCreationWizardPageContent: React.FC = () => {
     [goToStep]
   );
 
+  // The step's number among the steps this mode visits, matching the progress indicator.
+  const stepPosition = wizardStepPosition(modeAllowedSteps, currentStep);
+
   const handleNext = useCallback(async () => {
     if (cloneHydration.status === 'hydrating') return;
     setHasAttemptedNext(true);
@@ -371,8 +392,9 @@ const ShowCreationWizardPageContent: React.FC = () => {
       // Mark step complete only after validation passes
       markStepCompleted(currentStep);
 
-      if (currentStep < WIZARD_STEPS.length - 1) {
-        setCurrentStep(currentStep + 1);
+      const next = getNextAllowedStep(modeAllowedSteps, currentStep);
+      if (next !== null) {
+        setCurrentStep(next);
         setHasAttemptedNext(false); // Reset for next step
       }
     } catch (error) {
@@ -434,7 +456,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // users don't lose work if they briefly leave the page (only the dirty flag is cleared).
 
   return (
-    <>
+    <WizardSelfNavigationContext.Provider value={selfNavigationRef}>
       <div className="min-h-screen bg-background">
         {/* Success overlay — shown after show creation, before navigating away */}
         {createdShow && (
@@ -444,11 +466,20 @@ const ShowCreationWizardPageContent: React.FC = () => {
               const createdShowId = createdShow.id;
               setCreatedShow(null);
               resetWizard();
-              navigate(`/shows/${createdShowId}`);
+              selfNavigationRef.current += 1;
+              try {
+                navigate(`/shows/${createdShowId}`);
+              } finally {
+                selfNavigationRef.current -= 1;
+              }
             }}
           />
         )}
 
+        <WizardCreateLeaveGuard
+          hasUnsavedWork={hasUnsavedCreate}
+          selfNavigationRef={selfNavigationRef}
+        />
         <WizardEditModeGuard
           editMode={editMode}
           hasUnsavedWork={hasUnsavedWork}
@@ -484,8 +515,9 @@ const ShowCreationWizardPageContent: React.FC = () => {
               currentStep={currentStep}
               completedSteps={completedSteps}
               variant="compact"
+              allowedSteps={modeAllowedSteps}
               className="sm:max-w-xl"
-              {...(modeAllowedSteps === null ? { onStepClick: handleStepClick } : {})}
+              {...(isWizardRailClickable(editMode) ? { onStepClick: handleStepClick } : {})}
             />
           </div>
 
@@ -540,7 +572,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
                 onFocus={revealFocusedBelowChrome}
                 className={`animate-in fade-in slide-in-from-right-4 p-4 duration-300 sm:p-8 ${WIZARD_CONTENT_SCROLL_MARGIN_CLASS}`}
                 role="region"
-                aria-label={`Step ${currentStep + 1}: ${WIZARD_STEPS[currentStep]?.label}`}
+                aria-label={`Step ${stepPosition}: ${WIZARD_STEPS[currentStep]?.label}`}
               >
                 {editModeResolution.state === 'loading' ||
                 editModeResolution.state === 'unavailable' ||
@@ -609,13 +641,13 @@ const ShowCreationWizardPageContent: React.FC = () => {
         </div>
       </div>
 
-      {/* Edit modes only: create mode keeps its draft and never asks. */}
+      {/* Edit modes only: Cancel in create mode keeps the draft and never asks. */}
       <DiscardChangesDialog
         open={showConfirmDialog}
         onOpenChange={setShowConfirmDialog}
         onDiscard={handleConfirmClose}
       />
-    </>
+    </WizardSelfNavigationContext.Provider>
   );
 };
 

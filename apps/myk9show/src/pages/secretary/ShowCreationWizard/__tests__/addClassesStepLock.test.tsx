@@ -38,7 +38,15 @@ describe('add-classes step lock', () => {
       WIZARD_STEP.CLASSES,
       WIZARD_STEP.REVIEW,
     ]);
-    expect(getAllowedWizardSteps({ showId: 's', mode: 'add-trials' })).toBeNull();
+    // Limits is for a new show only (MYK9-3043): Add trials skips it.
+    expect(getAllowedWizardSteps({ showId: 's', mode: 'add-trials' })).toEqual([
+      WIZARD_STEP.BASICS,
+      WIZARD_STEP.ENTRIES,
+      WIZARD_STEP.OFFICIALS,
+      WIZARD_STEP.TRIALS,
+      WIZARD_STEP.CLASSES,
+      WIZARD_STEP.REVIEW,
+    ]);
     expect(getAllowedWizardSteps(undefined)).toBeNull();
     expect(isWizardStepAllowed([WIZARD_STEP.CLASSES, WIZARD_STEP.REVIEW], WIZARD_STEP.TRIALS)).toBe(
       false

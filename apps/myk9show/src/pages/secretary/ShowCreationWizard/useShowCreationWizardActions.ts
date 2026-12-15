@@ -45,6 +45,10 @@ import {
   reportShowSaveFailure,
 } from './showSaveErrors';
 import { saveShowAtomicOnline } from './saveShowAtomicOnline';
+import {
+  saveAndReportJudgeDayLimits,
+  warnJudgeDayLimitsNeedConnection,
+} from './saveWizardJudgeDayLimits';
 import { buildRuleMap } from './buildRuleMap';
 import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTime';
 import { createWizardClasses } from './createWizardClasses';
@@ -301,6 +305,9 @@ export function useShowCreationWizardActions({
           });
           invalidateClassCaches(queryClient);
 
+          // MYK9-3043: judge-day entry limits need the judge's assignment rows the RPC just wrote.
+          await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
+
           // A draft save INSERTS a real show, so the wizard releases it whether
           // completion continues through the overlay or directly to show detail.
           // Keeping it resumable would mint a duplicate UUID on the next create.
@@ -414,6 +421,9 @@ export function useShowCreationWizardActions({
           );
         }
 
+        // Offline, the judges' assignment rows are not on the server yet.
+        warnJudgeDayLimitsNeedConnection(trials, notifications);
+
         // Grant official roles scoped to the show. Throws
         // OfficialsNotAssignedError on failure (a PARTIAL success -- the show
         // exists), and defers instead of failing when offline.
@@ -490,6 +500,8 @@ export function useShowCreationWizardActions({
             showId: error.showId,
             failedCount: error.failedCount,
           });
+          // The show and its judge assignments are committed, so the judge limits still apply.
+          await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

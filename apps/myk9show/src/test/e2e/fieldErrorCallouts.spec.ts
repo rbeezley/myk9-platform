@@ -148,7 +148,7 @@ for (const vp of VIEWPORTS) {
             trial('c', 'Sunday AM', [klass]),
             trial('d', 'Sunday PM', [klass]),
           ],
-          currentStep: 4, // Classes (MYK9-3047: six steps)
+          currentStep: 4, // Classes (MYK9-3047: Basics to Classes are steps 0 to 4)
         });
       });
 

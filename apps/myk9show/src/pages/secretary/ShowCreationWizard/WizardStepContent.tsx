@@ -4,6 +4,7 @@ import type { SyncableClassData } from '@/store/classStore';
 import ShowDetailsStep from '@/components/shows/wizard/steps/ShowDetailsStep';
 import TrialConfigurationStep from '@/components/shows/wizard/steps/TrialConfigurationStep';
 import ClassSelectionStep from '@/components/shows/wizard/steps/ClassSelectionStep';
+import LimitsStep from '@/components/shows/wizard/steps/LimitsStep';
 import ReviewStep from '@/components/shows/wizard/steps/ReviewStep';
 import type { ShowDetailsPart } from '@/components/shows/wizard/steps/ShowDetailsStep.types';
 import {
@@ -115,6 +116,8 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
           feeSetup={!editMode}
         />
       );
+    case WIZARD_STEP.LIMITS:
+      return <LimitsStep {...stepProps} trialView={trialView} />;
     case WIZARD_STEP.REVIEW:
       return (
         <ReviewStep

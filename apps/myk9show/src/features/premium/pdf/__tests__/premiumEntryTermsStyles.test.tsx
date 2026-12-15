@@ -87,7 +87,12 @@ describe.each(['AKC', 'UKC', 'ASCA'] as const)(
     it.each(STYLES)('%s: prints each line once, the waitlist by trial', style => {
       const text = textOf(premiumFor(org, style, true));
       expect(occurrences(text, FEE)).toBe(1);
-      expect(occurrences(text, 'Classes taking a waitlist: Containers Novice.')).toBe(1);
+      expect(
+        occurrences(
+          text,
+          'Classes taking a waitlist: Containers Novice. The waitlist has no size limit and closes when entries close.'
+        )
+      ).toBe(1);
       expect(occurrences(text, MOVE_UPS_ON)).toBe(1);
       // The class at the show fee prints no fee line of its own.
       expect(text).not.toContain('Buried Novice $25');

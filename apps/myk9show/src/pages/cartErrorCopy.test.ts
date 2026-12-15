@@ -90,3 +90,17 @@ describe('cartErrorForDisplay (MYK9-1823)', () => {
     }
   });
 });
+
+describe('waitlistRefusedMessage (MYK9-3059)', () => {
+  it('drops the class tail and says what was saved before the refusal', async () => {
+    const { waitlistRefusedMessage } = await import('./cartErrorCopy');
+    expect(waitlistRefusedMessage('The waitlist for this show is full: Novice B')).toBe(
+      'The waitlist for this show is full. Nothing was charged.'
+    );
+    expect(
+      waitlistRefusedMessage('The waitlist for this show is full: Novice B', ['Novice A'])
+    ).toBe(
+      'Your waitlist request for Novice A is saved. The waitlist for this show is full. Nothing was charged.'
+    );
+  });
+});

@@ -25,6 +25,7 @@ import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
 import {
   CART_ERROR,
   handlerUnavailableMessage,
+  waitlistRefusedMessage,
   reportCheckoutFailure,
 } from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
@@ -186,6 +187,20 @@ export async function startCartCheckout({
       return failed(
         handlerUnavailableMessage(
           className,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
+    }
+
+    // MYK9-3059: the show's waitlist filled or closed part-way; same handling, server's words.
+    if (splitResult.waitlistRefused) {
+      const { message, savedItemIds } = splitResult.waitlistRefused;
+      for (const itemId of savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(
+        waitlistRefusedMessage(
+          message,
           splitResult.waitlisted.map(entry => entry.className)
         )
       );

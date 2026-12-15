@@ -17,6 +17,7 @@ export interface WaitListShowConfig {
   waitlistCloseTime: string | null;
   /** The show's entry close day (YYYY-MM-DD), read-only here: the waitlist cannot outlive entries. */
   entryCloseDate?: string | null;
+  entryCloseTime?: string | null;
 }
 
 export interface JudgeDayCapacity {

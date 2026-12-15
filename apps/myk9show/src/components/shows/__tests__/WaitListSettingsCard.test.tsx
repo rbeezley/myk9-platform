@@ -58,6 +58,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     waitlist_close_date: null,
     waitlist_close_time: null,
     entry_close_date: null,
+    entry_close_time: null,
     waitlist_auto_offer: true,
     allow_waitlist: false,
     ...overrides,
@@ -144,6 +145,24 @@ describe('WaitListSettingsCard', () => {
     fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.getByText(/cannot stay open after entries close/)).toBeVisible();
+  });
+
+  it('refuses a same-day waitlist closing time after the entry close time (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({
+        entry_close_date: '2027-02-20T00:00:00+00:00',
+        entry_close_time: '12:00:00',
+      }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-02-20' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Waitlist closing time'), {
+      target: { value: '11:00' },
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('keeps Save off for a size that is not a whole number of 1 or more (MYK9-3059)', async () => {

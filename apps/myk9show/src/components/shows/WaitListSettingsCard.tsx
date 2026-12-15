@@ -197,7 +197,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const closeTooLate =
     !!form.waitlistCloseDate &&
     !!form.entryCloseDate &&
-    form.waitlistCloseDate > form.entryCloseDate;
+    `${form.waitlistCloseDate} ${form.waitlistCloseTime ?? '23:59'}` >
+      `${form.entryCloseDate} ${form.entryCloseTime ?? '23:59'}`;
 
   return (
     <Card>
@@ -443,7 +444,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             id="waitlist-close-help"
           >
             {closeTooLate
-              ? 'The waitlist cannot stay open after entries close. Pick that day or an earlier one.'
+              ? 'The waitlist cannot stay open after entries close. Pick that moment or an earlier one.'
               : form.waitlistCloseDate
                 ? "After this moment, in the show's time zone, nobody can join the waitlist. Dogs already on it keep their place."
                 : 'Blank means the waitlist closes when entries close. The premium states it.'}

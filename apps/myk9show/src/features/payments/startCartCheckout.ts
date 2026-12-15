@@ -25,6 +25,7 @@ import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
 import {
   CART_ERROR,
   handlerUnavailableMessage,
+  waitlistRefusedMessage,
   reportCheckoutFailure,
 } from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
@@ -197,7 +198,12 @@ export async function startCartCheckout({
       for (const itemId of savedItemIds) {
         if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
       }
-      return failed(`${message.replace(/:.*$/s, '.')} Nothing was charged.`);
+      return failed(
+        waitlistRefusedMessage(
+          message,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
     }
 
     for (const itemId of Array.from(splitDecision.waitlistItemIds)) {

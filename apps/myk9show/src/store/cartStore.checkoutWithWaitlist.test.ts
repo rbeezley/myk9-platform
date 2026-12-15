@@ -200,6 +200,24 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
     });
   });
 
+  it('also returns the staff wording when the waitlist is full (MYK9-3059)', async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '42501',
+        message:
+          'The waitlist is full. Raise the waitlist size in Waitlist settings to add this dog: X',
+        hint: null,
+        details: null,
+      },
+    });
+    seedCart([line('item-a', 'class-1', 'person-owner', null)]);
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
+    expect(result?.waitlistRefused?.savedItemIds).toEqual([]);
+  });
+
   it('any other add_to_waitlist failure still returns null', async () => {
     mockRpc.mockResolvedValue({
       data: null,

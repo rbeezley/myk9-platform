@@ -901,7 +901,7 @@ export const useCartStore = create<CartState>()(
 
                 if (
                   rpcError &&
-                  /^The waitlist for this show (is full|has closed):/.test(rpcError.message ?? '')
+                  /^The waitlist (for this show )?(is full|has closed)/.test(rpcError.message ?? '')
                 ) {
                   // MYK9-3059: the waitlist filled or closed part-way through this checkout.
                   logger.warn('Waitlist refused', 'cartStore', { classId: item.class_id });

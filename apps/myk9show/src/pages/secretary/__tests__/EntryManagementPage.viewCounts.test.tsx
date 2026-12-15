@@ -156,7 +156,9 @@ describe('EntryManagementPage view-tab counts (MYK9-810)', () => {
 
     await screen.findByRole('list', { name: 'Entry form work queue' });
     const tools = usePageEditTargetStore.getState().showTools?.tools ?? [];
-    expect(tools.find(tool => tool.id === 'entry-list-move-ups')?.attentionLabel).toBe('5 entries');
+    expect(tools.find(tool => tool.id === 'entry-list-move-ups')?.attentionLabel).toBe(
+      '5 requests'
+    );
     expect(usePageEditTargetStore.getState().showTools?.attention.count).toBe(5);
   });
 });

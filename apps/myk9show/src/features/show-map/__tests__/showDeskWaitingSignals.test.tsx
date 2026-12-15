@@ -151,7 +151,7 @@ describe('Show Desk waiting pills (MYK9-1949)', () => {
     const label = (id: string) => tools.find(tool => tool.id === id)?.attentionLabel;
     expect(label('entry-list-pulls')).toBe('4 entries');
     expect(label('entry-list-registration-needed')).toBe(entryCountLabel(held.count));
-    expect(label('entry-list-waitlist')).toBe(entryCountLabel(waiting.count));
+    expect(label('entry-list-waitlist')).toBe(`${waiting.count} waiting`);
 
     const empty = buildEntryListTools('show-1', {
       pulls: 0,

@@ -25,9 +25,9 @@ describe('buildEntryListTools', () => {
     const tools = buildEntryListTools('show-1', counts);
     expect(tools.map(tool => tool.attentionLabel)).toEqual([
       '4 entries',
-      '5 entries',
+      '5 requests',
       '2 entries',
-      '3 entries',
+      '3 waiting',
       undefined,
     ]);
   });

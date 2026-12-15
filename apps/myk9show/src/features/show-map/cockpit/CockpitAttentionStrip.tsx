@@ -32,6 +32,18 @@ const CHIP_CLASS =
  * showing when it holds only blockers or nothing. A folded strip still names every blocker, so
  * what stops the show is never hidden. The secretary's choice lasts the session; a new issue never opens it or moves the page.
  */
+/**
+ * Whether the strip starts open, decided once from the first items it sees and kept: a refresh
+ * that clears the last item (a sent waitlist offer) must not fold the strip over its "sent" line,
+ * and new work arriving later must not pop it open (MYK9-3056).
+ */
+export function useLatchedDefaultOpen(all: readonly SecretaryCockpitAttention[]): boolean {
+  const [latched, setLatched] = useState<boolean | null>(null);
+  const now = all.length > 0 ? all.some(item => item.kind !== 'blocker') : null;
+  if (latched === null && now !== null) setLatched(now);
+  return latched ?? now ?? false;
+}
+
 export function CockpitAttentionStrip({
   items,
   all,
@@ -39,6 +51,7 @@ export function CockpitAttentionStrip({
   classNameById,
   onCommand,
   openChoice: openChoiceProp,
+  defaultOpen: defaultOpenProp,
   onOpenChoiceChange,
   waitlist,
   waitlistPending = false,
@@ -54,6 +67,8 @@ export function CockpitAttentionStrip({
    */
   openChoice?: boolean | null;
   onOpenChoiceChange?: (open: boolean) => void;
+  /** The latched start state, held by the cockpit so it survives the strip changing slots. */
+  defaultOpen?: boolean;
   /**
    * The waitlist offer (MYK9-2834), shown inside the open strip rather than as a banner of its own
    * (owner, MYK9-2968). Folded, the strip says a spot is waiting and opens on it.
@@ -70,7 +85,8 @@ export function CockpitAttentionStrip({
   };
   // With no choice yet it starts open when anything besides a blocker is waiting (payments due,
   // entries to review, MYK9-3056); blockers are named even folded, so an empty strip stays folded.
-  const open = openChoice ?? all.some(item => item.kind !== 'blocker');
+  const latchedDefault = useLatchedDefaultOpen(all);
+  const open = openChoice ?? defaultOpenProp ?? latchedDefault;
   const named = all.filter(namedWhenFolded);
   const blockerCount = named.length;
   const visible = open ? (showAll ? all : items) : named;

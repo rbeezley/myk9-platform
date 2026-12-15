@@ -80,10 +80,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     staleTime: 0,
     refetchOnMount: 'always',
   });
-  const drawHasRun = !!data?.run;
+  // Only a confirmed read counts: loading and failed reads leave what this device already knew.
+  const drawPhase = data ? (data.run ? 'first_received' : 'random_draw') : null;
   useEffect(() => {
-    if (drawHasRun) rememberShowPhase(showId, 'first_received');
-  }, [drawHasRun, showId]);
+    if (drawPhase) rememberShowPhase(showId, drawPhase);
+  }, [drawPhase, showId]);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   const runDraw = useMutation({

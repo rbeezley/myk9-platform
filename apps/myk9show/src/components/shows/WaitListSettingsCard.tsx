@@ -136,11 +136,14 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
 
   const entryMethodMutation = useMutation({
     mutationFn: async (method: EntryMethod) => {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('shows')
         .update({ entry_method: method })
-        .eq('id', showId);
+        .eq('id', showId)
+        .select('id');
       if (error) throw error;
+      // No permission to update returns success with no rows: that is a failed save, not a saved one.
+      if (updated?.length !== 1) throw new Error('The entry method was not saved');
     },
     onSuccess: (_result, method) => {
       rememberShowPhase(showId, method);

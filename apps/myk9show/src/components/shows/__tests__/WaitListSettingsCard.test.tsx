@@ -16,7 +16,13 @@ const { mockFrom, mockSingle, mockUpdate, mockUpdateEq } = vi.hoisted(() => {
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
 
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockUpdate = vi.fn(() => ({
+    eq: (...args: unknown[]) => {
+      const result = mockUpdateEq(...args) as Promise<unknown>;
+      // The entry method asks for the updated row back (.select) to confirm it saved.
+      return Object.assign(result, { select: () => result });
+    },
+  }));
 
   const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect, update: mockUpdate }));
 
@@ -64,7 +70,7 @@ describe('WaitListSettingsCard', () => {
     // Default: query returns a show row
     mockSingle.mockResolvedValue({ data: makeRow(), error: null });
     // Default: update succeeds
-    mockUpdateEq.mockResolvedValue({ data: null, error: null });
+    mockUpdateEq.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
   });
 
   it('renders capacity input with value 125 when loaded', async () => {
@@ -383,6 +389,20 @@ describe('WaitListSettingsCard', () => {
         'true'
       );
       expect(screen.getByText(/Set the mail-in reservation to None first/)).toBeVisible();
+    });
+
+    it('treats an update that changed no row as a failed save', async () => {
+      mockUpdateEq.mockResolvedValue({ data: [], error: null });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(window.localStorage.getItem('myk9.showEntryPhase.show-1')).toBeNull();
     });
 
     it('says why the method cannot change once the show has entries', async () => {

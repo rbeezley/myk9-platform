@@ -27,6 +27,8 @@ import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeade
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
 import { ArmbandDialog, CompEntryDialog } from '@/components/entries/management';
+import { ExportColumnsDialog } from '@/components/common/ExportColumnsDialog';
+import { ENTRY_EXPORT_HEADERS } from '@/utils/entryExportUtils';
 import { EntryPullProvider } from '@/components/entries/management/entryPull';
 import { EntryManagementCockpit } from '@/components/entries/management/EntryManagementCockpit';
 import { EntryManagementViewToolbar } from '@/components/entries/management/EntryManagementViewToolbar';
@@ -280,9 +282,10 @@ const EntryManagementPage: React.FC = () => {
       Boolean(selectedShowId) &&
       !isProcessing &&
       !(cockpitUrl.state.tab === 'exceptions' && cockpitUrl.state.exception === 'waitlist'),
-    onExport: () => void handleExportCSV(),
+    onExport: () => setExportDialogOpen(true),
   });
 
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [compDialog, setCompDialog] = useState<{
     open: boolean;
     entryId: string;
@@ -568,6 +571,16 @@ const EntryManagementPage: React.FC = () => {
           setDialogState={setArmbandDialog}
           onAssign={handleAssignArmband}
           onNextArmband={handleNextArmband}
+          isProcessing={isProcessing}
+        />
+
+        <ExportColumnsDialog
+          open={exportDialogOpen}
+          onOpenChange={setExportDialogOpen}
+          exportId="entries"
+          title="Export entries"
+          columns={ENTRY_EXPORT_HEADERS}
+          onConfirm={columns => void handleExportCSV(columns)}
           isProcessing={isProcessing}
         />
 

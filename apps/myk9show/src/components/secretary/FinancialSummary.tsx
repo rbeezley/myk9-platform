@@ -24,7 +24,20 @@ import {
 import type { TrialFinancialEntryRow } from './financialSummaryTypes';
 import { filterFinancialEntries } from './financialSummaryFilters';
 import { resolveShowFinancialRows } from './showFinancialSummaryCalc';
+import { ExportColumnsDialog } from '@/components/common/ExportColumnsDialog';
 import { UnresolvedMoneyRootNotice } from './UnresolvedMoneyRootNotice';
+
+const FINANCIAL_EXPORT_COLUMNS = [
+  'Dog',
+  'Owner',
+  'Handler',
+  'Class',
+  'Entry Fee',
+  'Discount',
+  'Payment Status',
+  'Free entry',
+  'Free entry reason',
+] as const;
 
 const PAYMENT_STATUS_OPTIONS: ListOptionsFilterField['options'] = [
   { value: 'paid', label: 'Paid' },
@@ -38,6 +51,7 @@ interface FinancialSummaryProps {
 }
 
 export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) => {
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
@@ -148,18 +162,21 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
     return acc;
   }, [entries]);
 
-  const handleExportCSV = () => {
-    const exportData = filteredEntries.map(e => ({
-      Dog: e.dogName,
-      Owner: e.ownerName,
-      Handler: e.handler || '',
-      Class: e.className,
-      'Entry Fee': e.entryFee.toFixed(2),
-      Discount: e.discountAmount.toFixed(2),
-      'Payment Status': e.comped ? 'Free entry' : e.paymentStatus,
-      'Free entry': e.comped ? 'Yes' : 'No',
-      'Free entry reason': e.compedReason || '',
-    }));
+  const handleExportCSV = (columns: readonly string[]) => {
+    const exportData = filteredEntries.map(e => {
+      const row: Record<string, string> = {
+        Dog: e.dogName,
+        Owner: e.ownerName,
+        Handler: e.handler || '',
+        Class: e.className,
+        'Entry Fee': e.entryFee.toFixed(2),
+        Discount: e.discountAmount.toFixed(2),
+        'Payment Status': e.comped ? 'Free entry' : e.paymentStatus,
+        'Free entry': e.comped ? 'Yes' : 'No',
+        'Free entry reason': e.compedReason || '',
+      };
+      return Object.fromEntries(columns.map(column => [column, row[column] ?? '']));
+    });
     exportToCSV(exportData, `financial-summary-${trialId.slice(0, 8)}`);
   };
 
@@ -185,7 +202,11 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
             Entry fees, discounts, and payment status overview
           </p>
         </div>
-        <Button variant="outline" onClick={handleExportCSV} disabled={entries.length === 0}>
+        <Button
+          variant="outline"
+          onClick={() => setExportDialogOpen(true)}
+          disabled={entries.length === 0}
+        >
           <Download className="h-4 w-4 mr-2" />
           Export CSV
         </Button>
@@ -363,6 +384,14 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
           )}
         </CardContent>
       </Card>
+      <ExportColumnsDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        exportId="financial-summary"
+        title="Export payments"
+        columns={FINANCIAL_EXPORT_COLUMNS}
+        onConfirm={handleExportCSV}
+      />
     </div>
   );
 };

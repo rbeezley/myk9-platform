@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
@@ -71,7 +71,8 @@ export default function ReportsPage() {
   const { show: currentShow } = useFastShowDetails(showId);
   // Sections are ordered nearest-in-time first by the show's own phase; nothing is gated.
   const linkShowId = showId ?? currentShow?.id;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { key: locationKey } = useLocation();
   const [initialScope] = useState(() => resolveInitialReportScope(searchParams));
   // Resolve once on mount so subsequent ?report= changes don't fight the
   // user's manual dropdown selection.
@@ -99,30 +100,30 @@ export default function ReportsPage() {
     focusOnMount: Boolean(getReportById(searchParams.get('report') ?? '')?.enabled),
   });
 
-  // A launcher row (Run order, Financial report...) changes ?report= while this page is already
-  // mounted: follow it. The first run is the mount, which the initial state above already covers.
-  const lastFocusedReport = useRef(searchParams.get('report'));
-  const reportParam = searchParams.get('report');
-  const [seenReportParam, setSeenReportParam] = useState(reportParam);
-  if (seenReportParam !== reportParam) {
-    setSeenReportParam(reportParam);
-    const requested = getReportById(reportParam ?? '');
+  // A launcher row (Run order, Financial report...) navigates here while this page is already
+  // mounted: follow it. Keyed on the navigation itself, not on the address, so choosing the row
+  // already showing (or one whose link names a different scope) still counts, and picking a card
+  // on this page (no navigation) never does.
+  const [seenLocationKey, setSeenLocationKey] = useState(locationKey);
+  const [followedNavigation, setFollowedNavigation] = useState(0);
+  if (seenLocationKey !== locationKey) {
+    setSeenLocationKey(locationKey);
+    const requested = getReportById(searchParams.get('report') ?? '');
     if (requested?.enabled) {
       setReportType(requested.id);
       setSortOrder(requested.defaultSort ?? 'run-order');
-      // A launcher row names its own scope in the link (or none): never keep the old report's
-      // trial, class or dog, which the new report may not even show a control for.
+      // The link names its own scope (or none): never keep the old report's trial, class or dog,
+      // which the new report may not even show a control for.
       const scope = resolveInitialReportScope(searchParams);
       setTrialId(scope.trialId);
       setClassId(scope.classId);
       setDogId(scope.dogId);
+      setFollowedNavigation(count => count + 1);
     }
   }
   useEffect(() => {
-    if (lastFocusedReport.current === reportParam) return;
-    lastFocusedReport.current = reportParam;
-    if (getReportById(reportParam ?? '')?.enabled) focusControls();
-  }, [reportParam, focusControls]);
+    if (followedNavigation > 0) focusControls();
+  }, [followedNavigation, focusControls]);
 
   const {
     show,
@@ -421,18 +422,6 @@ export default function ReportsPage() {
         printChips={printChips}
         onReportTypeChange={value => {
           handleReportTypeChange(value);
-          // Keep the address in step with the card, so choosing that same launcher row again
-          // later is a change the page sees.
-          setSeenReportParam(value);
-          lastFocusedReport.current = value;
-          setSearchParams(
-            prev => {
-              const next = new URLSearchParams(prev);
-              next.set('report', value);
-              return next;
-            },
-            { replace: true }
-          );
           focusControls();
         }}
       />

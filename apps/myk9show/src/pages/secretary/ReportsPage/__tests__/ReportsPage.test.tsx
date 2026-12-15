@@ -401,6 +401,35 @@ describe('ReportsPage', () => {
     );
   });
 
+  it('keeps the trial when a report card is picked on the page, and clears it for a same-report launcher row (MYK9-3055)', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          go-{to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="/shows/show-1/reports?report=check-in-sheet" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const trial = () => screen.getByRole('combobox', { name: 'Trial' });
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    const card = (id: string) =>
+      screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!;
+    await userEvent.click(within(card('scoresheet')).getAllByRole('button')[0]!);
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    // The launcher's row for the report already showing, without a scope, is still a navigation.
+    await userEvent.click(screen.getByRole('button', { name: /go-/ }));
+    await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
+  });
+
   it('shows existing print actor and timestamp with the shared stale vocabulary', () => {
     mockPrintState.records = [
       {

@@ -41,7 +41,8 @@ export interface WaitlistEntry {
   id: string;
   class_id: string;
   dog_id: string;
-  exhibitor_id: string;
+  /** NULL only for a mail-in row the draw filed for an owner with no account (MYK9-3072). */
+  exhibitor_id: string | null;
   handler_id: string | null;
   position: number;
   status: string | null;

@@ -90,7 +90,15 @@ for (const viewport of VIEWPORTS) {
           .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
           .toBe(selectedBefore + 1);
       } finally {
-        // Release what this test selected, even when an assertion above failed.
+        // Release what this test selected, even when an assertion above failed: first take back
+        // anything the copy added, then the chip this test clicked.
+        const leftover = page
+          .getByTestId('class-copy-result')
+          .getByRole('button', { name: 'Undo' });
+        if ((await leftover.count()) > 0) {
+          await clickClearOfStickyChrome(page, leftover);
+          await expect(page.getByTestId('class-copy-result')).toBeHidden({ timeout: 25000 });
+        }
         if ((await chip.and(page.locator('[data-checked]')).count()) > 0) {
           await clickClearOfStickyChrome(page, chip);
           await expect(chip.and(page.locator('[data-checked]'))).toHaveCount(0, {

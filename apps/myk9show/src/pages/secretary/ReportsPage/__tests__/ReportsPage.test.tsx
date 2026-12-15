@@ -384,7 +384,6 @@ describe('ReportsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
     await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
 
-    // Choosing a card on the page moves the address too, so the launcher row is a change again.
     const card = (id: string) =>
       within(
         screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!
@@ -428,6 +427,38 @@ describe('ReportsPage', () => {
     // The launcher's row for the report already showing, without a scope, is still a navigation.
     await userEvent.click(screen.getByRole('button', { name: /go-/ }));
     await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
+  });
+
+  it('ignores the Edit show panel opening and closing while a report is on the page (MYK9-3055)', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          open-{to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="?report=check-in-sheet&trialId=trial-1&edit=true&editTab=fees" />
+        <Jump to="?report=check-in-sheet&trialId=trial-1" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const card = (id: string) =>
+      screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!;
+    await userEvent.click(within(card('scoresheet')).getAllByRole('button')[0]!);
+    const pressed = () => card('scoresheet').querySelector('[aria-pressed="true"]');
+    expect(pressed()).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /editTab=fees/ }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^open-\?report=check-in-sheet&trialId=trial-1$/ })
+    );
+
+    expect(pressed()).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Trial' })).not.toHaveTextContent('All Trials');
   });
 
   it('shows existing print actor and timestamp with the shared stale vocabulary', () => {

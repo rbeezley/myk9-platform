@@ -57,6 +57,14 @@ export function resolveInitialReportId(queryParam: string | null): string {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
+const EDIT_PANEL_PARAMS = ['edit', 'editTab', 'editFocus'];
+
+function withoutEditPanelParams(search: string): string {
+  const params = new URLSearchParams(search);
+  for (const key of EDIT_PANEL_PARAMS) params.delete(key);
+  return params.toString();
+}
+
 export function resolveInitialReportScope(params: URLSearchParams): InitialReportScope {
   return {
     trialId: nonEmptyParam(params, 'trialId') ?? 'all',
@@ -105,10 +113,20 @@ export default function ReportsPage() {
   // already showing (or one whose link names a different scope) still counts, and picking a card
   // on this page (no navigation) never does.
   const [seenLocationKey, setSeenLocationKey] = useState(locationKey);
+  const [seenSearch, setSeenSearch] = useState(searchParams.toString());
   const [followedNavigation, setFollowedNavigation] = useState(0);
   if (seenLocationKey !== locationKey) {
     setSeenLocationKey(locationKey);
-    const requested = getReportById(searchParams.get('report') ?? '');
+    const search = searchParams.toString();
+    setSeenSearch(search);
+    // Opening or closing the Edit show panel moves the address too (and the shell strips its own
+    // params straight after): that is not a request for a report.
+    const onlyEditPanelMoved =
+      search !== seenSearch &&
+      withoutEditPanelParams(search) === withoutEditPanelParams(seenSearch);
+    const requested = onlyEditPanelMoved
+      ? undefined
+      : getReportById(searchParams.get('report') ?? '');
     if (requested?.enabled) {
       setReportType(requested.id);
       setSortOrder(requested.defaultSort ?? 'run-order');

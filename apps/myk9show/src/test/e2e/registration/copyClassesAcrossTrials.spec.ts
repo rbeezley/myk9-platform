@@ -1,10 +1,11 @@
 /**
  * MYK9-3092 — "Apply to all trials" on the exhibitor class step, at desktop and phone width.
  *
- * Heartland (show ...010) runs four trials that offer the same classes. The exhibitor picks one
- * class in the first trial, presses "Apply to all trials", sees what was added (and what was
- * left out and why), and one tap of Undo returns the selection to exactly where it started.
- * The phone run also asserts the stacked layout holds: no sideways scroll, and a tap target
+ * Heartland (show ...010) runs four trials that share no element and level, so the seed cannot
+ * produce a copy. The exhibitor picks one class in the first trial and presses "Apply to all
+ * trials"; the panel says nothing new was added, lists each trial that does not offer the
+ * class, and the selection stays as it was. Adding and Undo are covered by the step-level and
+ * hook unit tests (ClassSelectionStep.copyTrials, useClassCopy.cart). The phone run also asserts the stacked layout holds: no sideways scroll, and a tap target
  * of at least 44px on the new buttons.
  *
  * The test releases every class it selected through the UI before it ends.
@@ -43,7 +44,7 @@ for (const viewport of VIEWPORTS) {
   test.describe(`copy classes across trials, ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test('Apply to all trials adds the class to the other trials and Undo takes it back', async ({
+    test('Apply to all trials explains what it could not copy and changes nothing', async ({
       page,
     }) => {
       await openClassStep(page);
@@ -70,12 +71,14 @@ for (const viewport of VIEWPORTS) {
         await clickClearOfStickyChrome(page, apply);
         const result = page.getByTestId('class-copy-result');
         await expect(result).toBeVisible({ timeout: 30000 });
-        await expect(result).toContainText(/Added \d+ class/);
-
-        // More chips are selected than the one this test clicked.
+        // Heartland's four trials share no element and level, so nothing can be copied: the
+        // panel says so, names each trial that does not offer the class, and offers no Undo.
+        await expect(result).toContainText(/Nothing new to add/);
+        await expect(result).toContainText(/Not offered in this trial/);
+        await expect(result.getByRole('button', { name: 'Undo' })).toHaveCount(0);
         await expect
           .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
-          .toBeGreaterThan(selectedBefore + 1);
+          .toBe(selectedBefore + 1);
 
         if (viewport.name === 'phone') {
           const overflow = await page.evaluate(
@@ -84,11 +87,8 @@ for (const viewport of VIEWPORTS) {
           expect(overflow, 'no sideways scroll on a phone').toBeLessThanOrEqual(0);
         }
 
-        await clickClearOfStickyChrome(page, result.getByRole('button', { name: 'Undo' }));
+        await clickClearOfStickyChrome(page, result.getByRole('button', { name: 'Dismiss' }));
         await expect(result).toBeHidden({ timeout: 25000 });
-        await expect
-          .poll(() => selectedClassChips(page).count(), { timeout: 25000 })
-          .toBe(selectedBefore + 1);
       } finally {
         // Release what this test selected, even when an assertion above failed: first take back
         // anything the copy added, then the chip this test clicked.

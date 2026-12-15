@@ -151,6 +151,20 @@ vi.mock('@/hooks/queries/useMyWaitlistEntries', () => ({
 vi.mock('@/hooks/useExhibitorProfile', () => ({
   useExhibitorProfile: () => ({ profile: { id: 'exhibitor-1' }, isLoading: false }),
 }));
+// MYK9-3075: the draw-request state is driven per test; the default is "none, nothing running".
+const drawState = vi.hoisted(() => ({
+  value: {
+    exhibitorId: 'exhibitor-1' as string | undefined,
+    lines: [] as unknown[],
+    unavailable: false,
+    mayHaveRequests: false,
+    retry: () => {},
+  },
+}));
+vi.mock('@/pages/MyEntriesPage/modules/useDrawRequests', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/pages/MyEntriesPage/modules/useDrawRequests')>()),
+  useDrawRequests: () => drawState.value,
+}));
 
 // Mock entry data
 const mockEntries = [
@@ -1803,5 +1817,60 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       expect(screen.getByRole('button', { name: 'Leave waitlist' })).toBeEnabled();
       expect(screen.getByText('Juni')).toBeInTheDocument();
     });
+  });
+});
+
+describe('Draw requests and the empty states (MYK9-3075)', () => {
+  const noEntries = () =>
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [],
+      error: null,
+      source: 'confirmed',
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockUseDogsByOwnerQuery.mockReturnValue({ data: [], isLoading: false });
+    mockUseCurrentUserPersonId.mockReturnValue(null);
+    seedAuthWithPerson();
+  });
+
+  afterEach(() => {
+    drawState.value = { ...drawState.value, mayHaveRequests: false, unavailable: false };
+  });
+
+  it('keeps the first-run welcome away while draw requests may exist', async () => {
+    noEntries();
+    drawState.value = { ...drawState.value, mayHaveRequests: true };
+    renderWithProviders(<MyEntriesPage />);
+
+    await screen.findByRole('heading', { name: 'My Shows' });
+    expect(screen.queryByText(/Welcome! Let’s get you set up/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/haven't entered any shows yet/)).not.toBeInTheDocument();
+  });
+
+  it('still explains a filter that matches nothing for an exhibitor with draw requests', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: makeShowRows(3, { entry_status: 'submitted' }),
+      error: null,
+    });
+    drawState.value = { ...drawState.value, mayHaveRequests: true };
+    const user = userEvent.setup();
+    renderWithProviders(<MyEntriesPage />);
+
+    const statusAxis = await screen.findByRole('radiogroup', { name: /filter by entry status/i });
+    await user.click(within(statusAxis).getByRole('radio', { name: /waitlist/i }));
+
+    expect(await screen.findByText('No waitlisted entries')).toBeInTheDocument();
+  });
+
+  it('shows the could-not-load note with Try again when the read did not finish', async () => {
+    noEntries();
+    drawState.value = { ...drawState.value, mayHaveRequests: true, unavailable: true };
+    renderWithProviders(<MyEntriesPage />);
+
+    expect(await screen.findByTestId('draw-requests-unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

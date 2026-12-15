@@ -106,6 +106,11 @@ export interface SubmitPaymentStepContext {
    * room by now stops it before anything is filed, and she stays on this step.
    */
   waitlistOnly?: boolean | undefined;
+  /**
+   * MYK9-3064: records the exhibitor's club waiver ticks; throws a worded `PlainEntryError`.
+   * Runs before anything is filed or paid, so the entries check and the card checkout find them.
+   */
+  recordWaiverAcceptances?: (() => Promise<void>) | undefined;
   /** The dogs still selected; `waitlistOnly` is decided over these alone. */
   selectedDogIds?: ReadonlySet<string> | undefined;
   /** MYK9-2685: re-read class availability, so a class that opened shows its price. */
@@ -279,6 +284,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
+    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
     // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved
     // entries (the confirmation step opens it), never through the cart: Stripe cart checkout

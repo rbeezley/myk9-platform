@@ -115,6 +115,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     retryDogLoad,
     agreedToEntryAgreement,
     setAgreedToEntryAgreement,
+    clubWaivers,
     setEntryStatus,
     handleDogSelectionChange,
     handleClassSelectionChange,
@@ -443,6 +444,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               offlineFirstCreate={isLateEntryMode && currentWorkflowMode !== 'exhibitor'}
               agreedToEntryAgreement={agreedToEntryAgreement}
               onAgreementChange={setAgreedToEntryAgreement}
+              clubWaivers={clubWaivers}
               juniorDeclaration={{
                 canDeclare: canDeclareJuniorHandler,
                 dogIds: juniorHandlerDogIds,

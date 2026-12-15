@@ -9,6 +9,7 @@ import { DogSelectionStepEnhanced } from './DogSelectionStepEnhanced';
 import { ClassSelectionStep } from './ClassSelectionStep';
 import type { HandlerClashControl } from './ClassSelectionStep.types';
 import { PaymentStep } from './PaymentStep';
+import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import type { JuniorHandlerDeclaration } from './PaymentStep/JuniorHandlerDeclaration';
 import { ConfirmationStep } from './ConfirmationStep';
 import { SearchErrorBoundary, PaymentErrorBoundary } from '@/components/common/ErrorBoundary';
@@ -113,6 +114,7 @@ interface WorkflowStepContentProps {
   /** Callback when the entry agreement checkbox is toggled on the payment step. */
   onAgreementChange?: ((agreed: boolean) => void) | undefined;
   juniorDeclaration?: JuniorHandlerDeclaration | undefined;
+  clubWaivers?: WizardClubWaivers | undefined;
 }
 
 export function WorkflowStepContent({
@@ -154,6 +156,7 @@ export function WorkflowStepContent({
   agreedToEntryAgreement,
   onAgreementChange,
   juniorDeclaration,
+  clubWaivers,
 }: WorkflowStepContentProps) {
   const hasDogSelectionStep = currentWorkflowConfig.steps.includes('dog-selection');
   const hasCreatedCapacityOutcome = hasCreatedEntryOutcome(entryOutcomes);
@@ -417,6 +420,7 @@ export function WorkflowStepContent({
             registrationId={registrationId}
             agreedToEntryAgreement={agreedToEntryAgreement}
             onAgreementChange={onAgreementChange}
+            clubWaivers={clubWaivers}
             preTickAgreement={currentWorkflowMode !== 'exhibitor'}
             staffWorkflow={currentWorkflowMode !== 'exhibitor'}
             formHeldCents={desk?.formHeldCents ?? null}

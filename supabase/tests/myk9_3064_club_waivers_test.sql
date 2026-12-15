@@ -26,6 +26,7 @@
 --     signer is refused (22023), an online one naming someone else 42501; every acceptance keeps its own version, method, signer and recorder (a second
 --     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none, even after the
 --     dog's owner changed between an offline paper copy and its replay, or the signer was merged into another person)
+-- W13 card checkout: cart_waivers_missing names only new lines' uncovered dogs, service role only
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -557,6 +558,38 @@ SELECT pg_temp.expect_sqlstate(
   format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper', %L)$q$,
          pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w1')::jsonb->>'version_id', pg_temp.id('020')),
   '22023', 'W12k a deleted person who was not merged is not a signer', 'waiver_signer_missing');
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- W13 card checkout (PR 2): cart_waivers_missing names the dogs on a cart's NEW lines that still lack a
+-- required waiver. A Finish Payment line (an entry already filed) is never asked again. Service role only.
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('authenticated', 'public.cart_waivers_missing(uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.cart_waivers_missing(uuid)', 'EXECUTE'))::text,
+  'false', 'W13a only the service role may ask which cart dogs lack a waiver');
+INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+VALUES (pg_temp.id('011'), pg_temp.id('012'))
+ON CONFLICT (auth_user_id) DO NOTHING;
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id)
+SELECT pg_temp.id('811'), ep.id, pg_temp.id('101') FROM public.exhibitor_profiles ep
+WHERE ep.auth_user_id = pg_temp.id('012');
+-- Dog 401 accepted (W12j); dog 404 never did, but its line pays for entry 704, already filed.
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents, entry_id)
+VALUES (pg_temp.id('811'), pg_temp.id('401'), pg_temp.id('302'), 2500, NULL),
+       (pg_temp.id('811'), pg_temp.id('404'), pg_temp.id('302'), 2500, pg_temp.id('704'));
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.cart_waivers_missing(pg_temp.id('811')))::text,
+  '0', 'W13b a covered dog and a Finish Payment line need nothing');
+RESET ROLE;
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents, entry_id)
+VALUES (pg_temp.id('811'), pg_temp.id('404'), pg_temp.id('301'), 2500, NULL);
+SET LOCAL ROLE service_role;
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(dog_id::text || '/' || (waiver_titles IS NOT NULL)::text, ',')
+   FROM public.cart_waivers_missing(pg_temp.id('811'))),
+  pg_temp.id('404')::text || '/true', 'W13c a new line for a dog with no acceptance is named, once');
 RESET ROLE;
 
 ROLLBACK;

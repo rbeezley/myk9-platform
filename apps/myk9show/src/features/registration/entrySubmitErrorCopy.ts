@@ -12,6 +12,7 @@ import {
   STRUCTURE_NOT_LOADED,
 } from './offlineLateEntryCopy';
 import { OWNER_ADDRESS_REQUIRED_CODE } from './ownerAddress';
+import { WAIVER_REQUIRED_CODE } from '@/features/waivers/waiverCodes';
 
 /** A failure worded on purpose for the person submitting; its message is shown as it is. */
 export class PlainEntryError extends Error {
@@ -113,7 +114,9 @@ function serverWordedMessage(error: unknown): string | null {
   if (
     code === OWNER_ADDRESS_REQUIRED_CODE ||
     code === DESK_PAYMENT_NOT_ALLOWED_CODE ||
-    code === WAITLIST_SPOT_OPENED_CODE
+    code === WAITLIST_SPOT_OPENED_CODE ||
+    // MYK9-3064: the entries check names the waivers still to accept.
+    code === WAIVER_REQUIRED_CODE
   ) {
     return message;
   }

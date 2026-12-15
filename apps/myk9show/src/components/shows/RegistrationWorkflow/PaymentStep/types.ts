@@ -2,6 +2,7 @@ import type { PaymentMethodResolution } from './usePaymentMethodResolution';
 import type { JuniorHandlerDeclaration } from './JuniorHandlerDeclaration';
 import type { PaymentMethod, PaymentDetails } from '@/types/show-registration-types';
 import type { GuardShow } from '@/components/rbac/showStaffPermissions';
+import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 
 /** Props for the top-level PaymentStep component. */
 export interface PaymentStepProps {
@@ -20,6 +21,8 @@ export interface PaymentStepProps {
   onAgreementChange?: ((agreed: boolean) => void) | undefined;
   /** Current state of the entry agreement checkbox. */
   agreedToEntryAgreement?: boolean | undefined;
+  /** MYK9-3064: the club waivers the exhibitor accepts here (her own entry only). */
+  clubWaivers?: WizardClubWaivers | undefined;
   /** Staff workflow: the agreement arrives ticked (see EntryAgreementSectionProps.preTick). */
   preTickAgreement?: boolean | undefined;
   /**

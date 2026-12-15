@@ -30,6 +30,7 @@ import {
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
@@ -664,6 +665,12 @@ export function useRegistrationWizardState() {
   const allEntryKeys = selectedDogSelections.flatMap(s =>
     s.selectedClasses.map(c => makeHandlerKey(s.dogId, c.classId))
   );
+  // MYK9-3064: club waivers, asked of an exhibitor's own entry only.
+  const clubWaivers = useWizardClubWaivers({
+    showId,
+    dogIds: registrationData.selectedDogs,
+    enabled: currentWorkflowMode === 'exhibitor',
+  });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -685,6 +692,7 @@ export function useRegistrationWizardState() {
     entryWindowTimezoneUnavailable,
     blockedClassCount: registrationCapacity.blockedClassIds.size,
     capacityUnavailable,
+    waiversBlockedReason: clubWaivers.blockedReason,
   });
   const canProceed = () => proceedBlocked === null;
   const isLastStep = currentStep === steps.length - 1;
@@ -713,6 +721,7 @@ export function useRegistrationWizardState() {
 
     // Stores / data
     dogs,
+    clubWaivers,
     dogsLoading,
     dogsReady,
     dogsError: dogsReady ? null : dogsError || (!exhibitorProfile ? profileError : null),

@@ -1,0 +1,99 @@
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor, createTestQueryClient } from '@/test/utils/testUtils';
+
+const mockRpc = vi.fn();
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
+}));
+
+import {
+  useWizardClubWaivers,
+  WAIVERS_UNACCEPTED_REASON,
+  WAIVERS_UNAVAILABLE_REASON,
+} from './useWizardClubWaivers';
+
+const row = {
+  waiver_id: 'w-1',
+  version_id: 'v-3',
+  version: 3,
+  title: 'Grounds rules',
+  body: 'Text',
+};
+
+function setup(props: { dogIds: string[]; enabled?: boolean }) {
+  const client = createTestQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(
+    ({ dogIds, enabled }: { dogIds: string[]; enabled: boolean }) =>
+      useWizardClubWaivers({ showId: 'show-1', dogIds, enabled }),
+    { wrapper, initialProps: { dogIds: props.dogIds, enabled: props.enabled ?? true } }
+  );
+}
+
+describe('useWizardClubWaivers (MYK9-3064)', () => {
+  beforeEach(() => {
+    mockRpc.mockReset();
+  });
+
+  it('asks nothing of a staff entry', () => {
+    const { result } = setup({ dogIds: ['dog-a'], enabled: false });
+    expect(result.current.status).toBe('none');
+    expect(result.current.blockedReason).toBeNull();
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('a show with no waivers blocks nothing', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('none'));
+    expect(result.current.blockedReason).toBeNull();
+  });
+
+  it('blocks until ticked, and a dog added afterwards needs a new tick', async () => {
+    mockRpc.mockResolvedValue({ data: [row], error: null });
+    const { result, rerender } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+
+    act(() => result.current.setAccepted('v-3', true));
+    expect(result.current.isAccepted('v-3')).toBe(true);
+    expect(result.current.blockedReason).toBeNull();
+
+    rerender({ dogIds: ['dog-a', 'dog-b'], enabled: true });
+    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+  });
+
+  it('a failed read blocks the entry; it never waives the waiver', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    const { result } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    expect(result.current.blockedReason).toBe(WAIVERS_UNAVAILABLE_REASON);
+  });
+
+  it('records the ticked versions for every dog; a changed waiver clears the ticks', async () => {
+    mockRpc.mockImplementation(async (fn: string) =>
+      fn === 'get_show_waivers'
+        ? { data: [row], error: null }
+        : { data: null, error: { code: '55000', hint: 'waiver_changed', message: 'stale' } }
+    );
+    const { result } = setup({ dogIds: ['dog-b', 'dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.setAccepted('v-3', true));
+
+    await act(async () => {
+      await expect(result.current.record()).rejects.toThrow(/changed Grounds rules/);
+    });
+    expect(mockRpc).toHaveBeenCalledWith('record_waiver_acceptances', {
+      p_show_id: 'show-1',
+      p_dog_ids: ['dog-a', 'dog-b'],
+      p_waiver_version_ids: ['v-3'],
+      p_method: 'online',
+    });
+    expect(result.current.isAccepted('v-3')).toBe(false);
+  });
+});

@@ -6,6 +6,7 @@ import {
   entrySubmitErrorMessage,
 } from './entrySubmitErrorCopy';
 import { OWNER_ADDRESS_REQUIRED_CODE } from './ownerAddress';
+import { WAIVER_REQUIRED_CODE } from '@/features/waivers/waiverCodes';
 import { createDatabaseError } from '@/services/database/databaseError';
 
 describe('entrySubmitErrorMessage (MYK9-1823)', () => {
@@ -76,5 +77,17 @@ describe('entrySubmitErrorMessage (MYK9-1823)', () => {
     for (const sentence of Object.values(ENTRY_SUBMIT_FAILED)) {
       expect(sentence).not.toMatch(/—|server|\brequest\b|invalid|session|registration/i);
     }
+  });
+});
+
+describe('the club waiver refusal (MYK9-3064)', () => {
+  it('shows the entries check sentence, which names the waivers to accept', () => {
+    const message = "Accept the club's waivers for this show before entering: Grounds rules";
+    expect(
+      entrySubmitErrorMessage(
+        createDatabaseError({ message, code: WAIVER_REQUIRED_CODE }),
+        'exhibitorSubmit'
+      )
+    ).toBe(message);
   });
 });

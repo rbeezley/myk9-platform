@@ -41,6 +41,7 @@ import {
   newLineClassIds,
   releasePriorSessionForClassGate,
 } from '../_shared/cartClassGate.ts';
+import { decideCartWaivers } from './waiverGate.ts';
 import {
   CART_CHANGED_MESSAGE,
   CART_HOLD_UNAVAILABLE_MESSAGE,
@@ -424,6 +425,13 @@ async function checkoutUnderLease(
     cart.stripe_checkout_session_id = null;
     cart.updated_at = recovered.updated_at;
   }
+
+  // MYK9-3064: card fulfilment skips the entries waiver trigger, so check before any hold or session.
+  const waivers = await decideCartWaivers(() =>
+    supabase.rpc('cart_waivers_missing', { p_cart_id: cart_id })
+  );
+  if (waivers.diagnostic) console.error(`Waiver check for cart ${cart_id}: ${waivers.diagnostic}`);
+  if (waivers.kind === 'refuse') return corsResponse(corsHeaders, waivers.body, waivers.status);
 
   // Authoritative platform fee: the platform_settings singleton, which a site
   // admin can change with no deploy. Each column falls back to its env var (then

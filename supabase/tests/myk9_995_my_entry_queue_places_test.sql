@@ -285,11 +285,11 @@ $$;
 do $$
 begin
   if pg_get_function_result('public.get_my_entry_queue_places(uuid[])'::regprocedure)
-       <> 'TABLE(entry_id uuid, place integer, claim_state text)' then
+       <> 'TABLE(entry_id uuid, place integer, claim_state text, class_finished integer, class_total integer, class_claim_state text)' then
     raise exception 'FAIL shape: %',
       pg_get_function_result('public.get_my_entry_queue_places(uuid[])'::regprocedure);
   end if;
-  raise notice 'PASS result carries entry_id, place and claim_state only';
+  raise notice 'PASS result carries entry_id, place, claim_state and the class counts only (MYK9-3080)';
 end;
 $$;
 

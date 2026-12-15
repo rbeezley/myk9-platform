@@ -39,6 +39,7 @@ export const REPORT_WHY: Record<string, string> = {
   'trial-entry-counts': 'How many entries each trial has.',
   'breed-entry-counts': 'Entries counted by breed.',
   'judge-entry-counts': 'Entries counted by judge.',
+  'ribbon-counts': 'How many ribbons of each kind to order and pack, by class and judge.',
   'waitlist-report': 'Who is on a waitlist.',
   'steward-report': 'The steward’s report for the trial.',
   'result-labels': 'Result labels for a finished class.',

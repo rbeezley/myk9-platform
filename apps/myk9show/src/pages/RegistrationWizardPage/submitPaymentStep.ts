@@ -25,6 +25,7 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -296,6 +297,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     // Before anything is filed, drawn or paid: her typed signature, or the desk's paper ticks.
     await ctx.recordWaiverAcceptances?.();
+    if (ctx.currentWorkflowMode === 'exhibitor')
+      await saveExhibitorNoteDraft(ctx.userId, ctx.showId);
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
       return false;
     }

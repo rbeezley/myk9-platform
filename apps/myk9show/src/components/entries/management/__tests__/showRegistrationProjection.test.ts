@@ -160,6 +160,7 @@ describe('groupEntriesByShowRegistration', () => {
       'needs-review': 1,
       'missing-information': 1,
       'payment-due': 1,
+      'has-note': 0,
       all: 3,
     });
     expect(
@@ -474,6 +475,7 @@ describe('groupEntriesByShowRegistration', () => {
       'needs-review': 0,
       'missing-information': 0,
       'payment-due': 0,
+      'has-note': 0,
       all: 0,
     });
   });

@@ -11,6 +11,7 @@ import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import { ClubWaiversSection } from './ClubWaiversSection';
+import { ExhibitorNoteField } from '@/features/exhibitor-notes/ExhibitorNoteField';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
 
@@ -298,6 +299,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           ownerName={ownerNameOf(dogs, clubWaivers.dogIds)}
         />
       )}
+
+      {/* MYK9-3095: her own entry only; saved on submit, before anything is filed or paid. */}
+      {!staffWorkflow && showId && <ExhibitorNoteField showId={showId} />}
     </div>
   );
 };

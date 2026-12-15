@@ -9,6 +9,9 @@
 -- P4  the draw is refused while the draw period is open (55000); runs after it, before entries close
 -- P5  after the draw the show is first received and refuses draw requests; drawn order kept
 -- P6  anon and authenticated cannot execute the helper
+-- P7  a draw period end at or before entries open is ignored: the period ends with entries (Codex r1)
+-- P8  show_draw_period_ended: true between the period end and the draw, false before and after
+-- P9  after the draw the draw period end cannot change (55000); before it, it can
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -192,5 +195,36 @@ SELECT pg_temp.expect_eq(
   (has_function_privilege('anon', 'private.show_draw_closes_at(uuid)', 'EXECUTE')
    OR has_function_privilege('authenticated', 'private.show_draw_closes_at(uuid)', 'EXECUTE'))::text,
   'false', 'P6 anon and authenticated cannot execute show_draw_closes_at');
+
+-- P7 entries opening postponed past the draw period end: the period ends with entries instead
+UPDATE public.shows
+SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date + 6)::timestamp AT TIME ZONE 'UTC'
+WHERE id = pg_temp.id('102');
+SELECT pg_temp.expect_eq(
+  private.show_draw_closes_at(pg_temp.id('102'))::text,
+  ((((now() AT TIME ZONE 'UTC')::date + 10) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
+  'P7 a draw period end before entries open is ignored');
+
+-- P8 what the wizard asks
+UPDATE public.shows
+SET draw_close_date = ((now() AT TIME ZONE 'UTC')::date - 1)::timestamp AT TIME ZONE 'UTC'
+WHERE id = pg_temp.id('104');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as(pg_temp.id('012'));
+SELECT pg_temp.expect_eq(
+  public.show_draw_period_ended(pg_temp.id('104'))::text || '/' ||
+  public.show_draw_period_ended(pg_temp.id('103'))::text || '/' ||
+  public.show_draw_period_ended(pg_temp.id('101'))::text,
+  'true/false/false', 'P8 ended before the draw; open period; draw already run');
+RESET ROLE;
+
+-- P9 the draw period end is locked once the draw has run
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.shows SET draw_close_date = NULL WHERE id = %L', pg_temp.id('101')),
+  '55000', 'P9a the draw period end cannot change after the draw');
+UPDATE public.shows SET draw_close_time = TIME '12:00' WHERE id = pg_temp.id('103');
+SELECT pg_temp.expect_eq(
+  (SELECT draw_close_time::text FROM public.shows WHERE id = pg_temp.id('103')),
+  '12:00:00', 'P9b before the draw it can change');
 
 ROLLBACK;

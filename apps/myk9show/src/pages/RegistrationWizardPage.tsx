@@ -368,6 +368,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
             exitLabel={exitTarget.label}
             onExit={handleExit}
             dayOfEntries={currentShow?.acceptsDayOfEntries === true}
+            drawPending={entryCloseAvailability.unavailableReason === 'draw_pending'}
           />
         ) : (
           <>

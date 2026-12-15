@@ -8,7 +8,7 @@
  * Saves on its own, like the entry method above it, and only its two columns.
  */
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +32,22 @@ export function DrawPeriodField({
   const [time, setTime] = useState<string | null>(stored.closeTime);
   const [badInput, setBadInput] = useState(false);
 
+  // Once the draw has run its period end is a record (the server refuses a change, Codex PR 5303 r1).
+  // Unknown (loading or a failed read) also keeps the inputs shut; the server is the final guard.
+  const drawRun = useQuery({
+    queryKey: ['draw-period-locked', showId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('draw_runs')
+        .select('id')
+        .eq('show_id', showId)
+        .maybeSingle();
+      if (error) throw error;
+      return data !== null;
+    },
+  });
+  const locked = drawRun.data !== false;
+
   const save = useMutation({
     mutationFn: async (next: { date: string | null; time: string | null }) => {
       const { data: updated, error } = await supabase
@@ -45,6 +61,7 @@ export function DrawPeriodField({
     },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) }),
   });
+  const saveRefusedAfterDraw = (save.error as { code?: string } | null)?.code === '55000';
 
   const problem = badInput
     ? 'Enter the whole date, or clear the field.'
@@ -83,7 +100,7 @@ export function DrawPeriodField({
           aria-invalid={!!problem}
           min={stored.entryOpenDate ?? undefined}
           max={entryCloseDate ?? undefined}
-          disabled={save.isPending}
+          disabled={locked || save.isPending}
           value={date ?? ''}
           onChange={e => {
             // A half-typed date reads as empty with badInput: that is not a wish to clear it.
@@ -101,7 +118,7 @@ export function DrawPeriodField({
           type="time"
           className="min-h-11 w-auto"
           aria-label="Draw period ending time"
-          disabled={!date || save.isPending}
+          disabled={locked || !date || save.isPending}
           value={date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : ''}
           onChange={e => setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME)}
           onBlur={e => commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME)}
@@ -113,13 +130,17 @@ export function DrawPeriodField({
         role={problem ? 'alert' : undefined}
       >
         {problem ??
-          (date
-            ? "Exhibitors can enter the draw until this moment, in the show's time zone. Then you can run the draw, even before entries close. Entries after the draw are taken in the order received until entries close. The premium states it."
-            : 'Blank means the draw period ends when entries close. Set an earlier moment to run the draw before entries close. The premium states it.')}
+          (drawRun.data === true
+            ? 'The draw has run, so its draw period end is kept as it was.'
+            : date
+              ? "Exhibitors can enter the draw until this moment, in the show's time zone. Then you can run the draw, even before entries close. Entries after the draw are taken in the order received until entries close. The premium states it."
+              : 'Blank means the draw period ends when entries close. Set an earlier moment to run the draw before entries close. The premium states it.')}
       </p>
       {save.isError && (
         <p className="text-sm text-destructive" role="alert">
-          Couldn't save the draw period end. Check your connection and try again.
+          {saveRefusedAfterDraw
+            ? 'The draw has run, so its draw period end can no longer change.'
+            : "Couldn't save the draw period end. Check your connection and try again."}
         </p>
       )}
     </div>

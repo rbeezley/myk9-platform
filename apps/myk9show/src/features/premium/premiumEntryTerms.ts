@@ -90,6 +90,8 @@ type DrawPeriodFacts = Partial<
     | 'entryMethod'
     | 'drawCloseDate'
     | 'drawCloseTime'
+    | 'entryOpenDate'
+    | 'entryOpenTime'
     | 'entryCloseDate'
     | 'entryCloseTime'
     | 'entryWindowTimeZone'
@@ -99,15 +101,19 @@ type DrawPeriodFacts = Partial<
 /**
  * MYK9-3091 (AKC Scent Work s.26): a random-draw show states its draw period. Draw entries are taken
  * until the draw period ends (the earlier of its own end and the entry close); the draw is held after
- * it, and entries after the draw are first received until entries close. Null on any other show and
+ * it, and entries after the draw are first received until entries close. An end at or before entries open
+ * is ignored, as the server ignores it. Null on any other show and
  * on a premium generated before the setting (no entry method to go by).
  */
 export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
   if (show.entryMethod !== 'random_draw') return null;
   const own = earlierThanEntryClose(show.drawCloseDate, show.drawCloseTime, show);
   const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  // As the server: an end at or before entries open is ignored, and the period ends with entries.
+  const opens = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
+  const afterOpen = !opens || !own || `${own.day} ${own.time}` > `${opens.day} ${opens.time}`;
   const ownEndsFirst =
-    !!own && (!entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
+    afterOpen && !!own && (!entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
   if (own && ownEndsFirst) {
     const moment = formatPremiumEntryMoment(own.day, own.time, show.entryWindowTimeZone);
     return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.`;

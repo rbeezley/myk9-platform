@@ -237,6 +237,18 @@ describe('premiumDrawPeriodText (MYK9-3091, AKC Scent Work s.26)', () => {
     ).toBe(withEntries);
   });
 
+  it('ignores a draw period end at or before entries open, as the server does', () => {
+    expect(
+      premiumDrawPeriodText({
+        ...show,
+        entryOpenDate: '2027-02-20',
+        entryOpenTime: '08:00',
+        drawCloseDate: '2027-02-15',
+        drawCloseTime: '17:00',
+      })
+    ).toMatch(/The draw period ends when entries close/);
+  });
+
   it('prints nothing on a first-received show or a premium generated before the setting', () => {
     expect(premiumDrawPeriodText({ ...show, entryMethod: 'first_received' })).toBeNull();
     expect(premiumDrawPeriodText({ entryCloseDate: show.entryCloseDate })).toBeNull();

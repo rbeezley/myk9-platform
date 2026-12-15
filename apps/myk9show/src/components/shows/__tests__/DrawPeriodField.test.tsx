@@ -5,17 +5,25 @@ import { DrawPeriodField } from '../DrawPeriodField';
 import { drawPeriodProblem } from '../drawPeriodProblem';
 import type { DrawPeriodSettings } from '../useWaitListSwitch';
 
-const { mockUpdate, mockUpdateResult } = vi.hoisted(() => {
+const { mockUpdate, mockUpdateResult, mockDrawRun } = vi.hoisted(() => {
   const mockUpdateResult = vi.fn();
+  const mockDrawRun = vi.fn();
   const mockUpdate = vi.fn(() => ({
     eq: () => ({ select: () => mockUpdateResult() as Promise<unknown> }),
   }));
-  return { mockUpdate, mockUpdateResult };
+  return { mockUpdate, mockUpdateResult, mockDrawRun };
 });
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: () => ({ update: mockUpdate }),
+    from: (table: string) =>
+      table === 'draw_runs'
+        ? {
+            select: () => ({
+              eq: () => ({ maybeSingle: () => mockDrawRun() as Promise<unknown> }),
+            }),
+          }
+        : { update: mockUpdate },
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
       onAuthStateChange: vi
@@ -68,12 +76,20 @@ describe('DrawPeriodField (MYK9-3091)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUpdateResult.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
+    mockDrawRun.mockResolvedValue({ data: null, error: null });
   });
+
+  /** The inputs stay shut until the server says the draw has not run. */
+  const openDay = async () => {
+    const day = screen.getByLabelText('Draw period ends');
+    await waitFor(() => expect(day).not.toBeDisabled());
+    return day;
+  };
 
   it('saves the day and time when the secretary leaves the field', async () => {
     renderField();
+    const day = await openDay();
     expect(screen.getByLabelText('Draw period ending time')).toBeDisabled();
-    const day = screen.getByLabelText('Draw period ends');
     fireEvent.change(day, { target: { value: '2027-02-15' } });
     fireEvent.blur(day, { target: { value: '2027-02-15' } });
     await waitFor(() =>
@@ -96,7 +112,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
 
   it('clearing the day saves no draw period end (it ends with entries)', async () => {
     renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
-    const day = screen.getByLabelText('Draw period ends');
+    const day = await openDay();
     fireEvent.change(day, { target: { value: '' } });
     fireEvent.blur(day, { target: { value: '' } });
     await waitFor(() =>
@@ -107,7 +123,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
 
   it('refuses a day after entries close and saves nothing', async () => {
     renderField();
-    const day = screen.getByLabelText('Draw period ends');
+    const day = await openDay();
     fireEvent.change(day, { target: { value: '2027-03-02' } });
     fireEvent.blur(day, { target: { value: '2027-03-02' } });
     expect(await screen.findByRole('alert')).toHaveTextContent(/cannot end after entries close/);
@@ -117,9 +133,26 @@ describe('DrawPeriodField (MYK9-3091)', () => {
   it('says so when the save changed no row', async () => {
     mockUpdateResult.mockResolvedValue({ data: [], error: null });
     renderField();
-    const day = screen.getByLabelText('Draw period ends');
+    const day = await openDay();
     fireEvent.change(day, { target: { value: '2027-02-15' } });
     fireEvent.blur(day, { target: { value: '2027-02-15' } });
     expect(await screen.findByText(/Couldn't save the draw period end/)).toBeVisible();
+  });
+
+  it('keeps the draw period end once the draw has run (Codex PR 5303 r1)', async () => {
+    mockDrawRun.mockResolvedValue({ data: { id: 'run-1' }, error: null });
+    renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
+    expect(await screen.findByText(/The draw has run/)).toBeVisible();
+    expect(screen.getByLabelText('Draw period ends')).toBeDisabled();
+    expect(screen.getByLabelText('Draw period ending time')).toBeDisabled();
+  });
+
+  it('says why when the server refuses a change after the draw', async () => {
+    mockUpdateResult.mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
+    renderField();
+    const day = await openDay();
+    fireEvent.change(day, { target: { value: '2027-02-15' } });
+    fireEvent.blur(day, { target: { value: '2027-02-15' } });
+    expect(await screen.findByText(/can no longer change/)).toBeVisible();
   });
 });

@@ -15,6 +15,10 @@
 --   4. run_entry_draw_seeded_inner: the draw may run once the draw period has ended, even while entries are
 --      still open. Copied from its latest definition, 20261215171700 (MYK9-3073), with only the timing check
 --      and one stale comment changed.
+--   5. public.show_draw_period_ended(show): true between the draw period end and the draw, so the exhibitor
+--      wizard says so before class selection instead of refusing at submit (Codex PR 5303 r1).
+--   6. Once the draw has run, the draw period end cannot change (trigger on shows), so a regenerated
+--      premium never states a draw period the draw did not run under (Codex PR 5303 r1).
 --
 -- Unchanged: after the draw has run, draw_runs has a row and the show takes entries first received for the
 -- rest of its entry window (20261215031700: the admission triggers and public.show_entry_phase). A full
@@ -22,8 +26,8 @@
 -- end and the draw, the show takes neither draw requests nor entries online.
 --
 -- Grants: shows has table-level grants and no column ACLs (MYK9-1019), so the new columns read and write
--- like their neighbours, under the shows UPDATE policy. The new helper is service_role only, like
--- private.show_entry_window.
+-- like their neighbours, under the shows UPDATE policy. The private helpers are service_role only, like
+-- private.show_entry_window; public.show_draw_period_ended is for authenticated, like show_entry_phase.
 --
 -- Deploy order: 20261215171700 (MYK9-3073) first, then this migration, then generate-premium, then the site.
 
@@ -47,24 +51,80 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  -- The earlier of the draw period end and the entry close; either alone when the other is unset;
-  -- NULL when neither is set (no window on that side, as show_entry_window reads a NULL date).
+  -- The earlier of the draw period end and the entry close; the entry close when the draw period has no
+  -- end of its own, or one at or before entries open (Codex PR 5303 r1: entries opening postponed past it
+  -- must not let the irreversible draw run before anyone could enter); NULL when neither is set.
   SELECT CASE
     WHEN s.draw_close_date IS NULL THEN e.closes_at
+    WHEN o.opens_at IS NOT NULL AND d.closes_at <= o.opens_at THEN e.closes_at
     WHEN e.closes_at IS NULL THEN d.closes_at
     ELSE LEAST(d.closes_at, e.closes_at)
   END
   FROM public.shows s
   CROSS JOIN LATERAL private.show_entry_window(s.id, NULL, NULL, s.draw_close_date, s.draw_close_time) d
   CROSS JOIN LATERAL private.show_entry_window(s.id, NULL, NULL, s.entry_close_date, s.entry_close_time) e
+  CROSS JOIN LATERAL private.show_entry_window(s.id, s.entry_open_date, s.entry_open_time, NULL, NULL) o
   WHERE s.id = p_show_id;
 $$;
 
 COMMENT ON FUNCTION private.show_draw_closes_at(uuid) IS
-  'MYK9-3091: when a random-draw show''s draw period ends: the earlier of draw_close_date/time and the entry close, in the show''s zone (+1 minute, as show_entry_window closes). Online draw requests stop then; the draw may run from then on.';
+  'MYK9-3091: when a random-draw show''s draw period ends: the earlier of draw_close_date/time and the entry close, in the show''s zone (+1 minute, as show_entry_window closes); the entry close when draw_close_date is unset or not after entries open. Online draw requests stop then; the draw may run from then on.';
 
 REVOKE ALL ON FUNCTION private.show_draw_closes_at(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.show_draw_closes_at(uuid) TO service_role;
+
+-- What the exhibitor's wizard asks before class selection (Codex PR 5303 r1): has this draw show's draw
+-- period ended while its draw has not run yet? Then it takes neither draw requests nor entries online.
+-- Exhibitors cannot read draw_runs, so the answer comes from here, by the same rule the server applies.
+CREATE OR REPLACE FUNCTION public.show_draw_period_ended(p_show_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM public.shows s WHERE s.id = p_show_id AND s.entry_method = 'random_draw')
+    AND NOT EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show_id)
+    AND COALESCE(pg_catalog.now() >= private.show_draw_closes_at(p_show_id), false);
+$$;
+
+COMMENT ON FUNCTION public.show_draw_period_ended(uuid) IS
+  'MYK9-3091: true while a random-draw show is between the end of its draw period and its draw (no draw requests, no entries online). False otherwise.';
+
+REVOKE ALL ON FUNCTION public.show_draw_period_ended(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.show_draw_period_ended(uuid) TO authenticated, service_role;
+
+-- The draw period end of a show whose draw has run is a record of the rules it ran under (Codex PR 5303
+-- r1): a changed or cleared date would print a different draw period on a regenerated premium. It takes
+-- the show's draw lock, so a change racing the draw waits for it and then sees draw_runs.
+CREATE OR REPLACE FUNCTION private.lock_draw_period_after_draw()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.draw_close_date IS NOT DISTINCT FROM OLD.draw_close_date
+     AND NEW.draw_close_time IS NOT DISTINCT FROM OLD.draw_close_time THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(pg_catalog.hashtext('entry_draw:' || NEW.id::text));
+
+  IF EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = NEW.id) THEN
+    RAISE EXCEPTION 'The draw for this show has run, so its draw period end can no longer change'
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.lock_draw_period_after_draw() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.lock_draw_period_after_draw() TO service_role;
+
+CREATE TRIGGER shows_lock_draw_period_after_draw
+  BEFORE UPDATE OF draw_close_date, draw_close_time ON public.shows
+  FOR EACH ROW EXECUTE FUNCTION private.lock_draw_period_after_draw();
 
 CREATE OR REPLACE FUNCTION public.request_entry_draw(
   p_class_id uuid,

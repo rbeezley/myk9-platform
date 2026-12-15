@@ -11,6 +11,8 @@ interface EntriesClosedNoticeProps {
   onExit: () => void;
   /** MYK9-3065: the show took day-of entries, so a late scan of its QR code lands here; say what that means. */
   dayOfEntries?: boolean | undefined;
+  /** MYK9-3091: a draw show between its draw period end and its draw; entries reopen after it. */
+  drawPending?: boolean | undefined;
 }
 
 /** The wizard's body when the show is not taking entries: say why and offer the two ways out. */
@@ -22,6 +24,7 @@ export function EntriesClosedNotice({
   exitLabel,
   onExit,
   dayOfEntries = false,
+  drawPending = false,
 }: EntriesClosedNoticeProps) {
   if (closedShowHref) {
     return (
@@ -43,17 +46,19 @@ export function EntriesClosedNotice({
   return (
     <div className="mx-auto max-w-2xl rounded-xl border border-border bg-muted/30 p-6 text-center">
       <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {notYetOpen ? 'Entries not open yet' : 'Entries closed'}
+        {drawPending ? 'Draw period ended' : notYetOpen ? 'Entries not open yet' : 'Entries closed'}
       </p>
       <h3 className="mt-2 text-2xl font-semibold text-foreground">
-        {notYetOpen
-          ? 'This show is not accepting online entries yet.'
-          : 'This show is no longer accepting normal online entries.'}
+        {drawPending
+          ? 'The draw for this show has not run yet.'
+          : notYetOpen
+            ? 'This show is not accepting online entries yet.'
+            : 'This show is no longer accepting normal online entries.'}
       </h3>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
         {reason ?? 'Contact the show secretary if you need help with a late entry or a change.'}
       </p>
-      {dayOfEntries && !notYetOpen && (
+      {dayOfEntries && !notYetOpen && !drawPending && (
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           This show took day-of entries until its published close. That time has passed, so the
           entry form can no longer take your entry. Message the show secretary if you still need

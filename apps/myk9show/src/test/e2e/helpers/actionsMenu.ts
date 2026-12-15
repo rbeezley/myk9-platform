@@ -40,8 +40,10 @@ export async function chooseAction(page: Page, name: string | RegExp): Promise<v
   await openActionsMenu(page);
   const item = launcherOption(page, name);
   // Groups can arrive after the sheet opens, folded: open any that did.
-  await expandFoldedGroups(page.getByTestId('launcher'));
-  await expect(item).toBeVisible();
+  await expect(async () => {
+    await expandFoldedGroups(page.getByTestId('launcher'));
+    await expect(item).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await item.click();
 }
 

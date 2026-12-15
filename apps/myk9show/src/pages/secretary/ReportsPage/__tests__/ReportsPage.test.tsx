@@ -362,6 +362,45 @@ describe('ReportsPage', () => {
     await waitFor(() => expect(pressed()).toEqual(['scoresheet']));
   });
 
+  it('drops the old report scope when a launcher row switches reports, and sees the same row chosen again', async () => {
+    function Jump({ to }: { to: string }) {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(to)}>
+          {to}
+        </button>
+      );
+    }
+    render(
+      <>
+        <Jump to="/shows/show-1/reports?report=scoresheet" />
+        <ReportsPage />
+      </>,
+      { initialRoute: '/shows/show-1/reports?report=check-in-sheet&trialId=trial-1' }
+    );
+    const trial = () => screen.getByRole('combobox', { name: 'Trial' });
+    expect(trial()).not.toHaveTextContent('All Trials');
+
+    await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
+    await waitFor(() => expect(trial()).toHaveTextContent('All Trials'));
+
+    // Choosing a card on the page moves the address too, so the launcher row is a change again.
+    const card = (id: string) =>
+      within(
+        screen.getAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id)!
+      ).getByRole('button', { name: /./, pressed: undefined });
+    await userEvent.click(card('check-in-sheet'));
+    await userEvent.click(screen.getByRole('button', { name: /report=scoresheet/ }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId('report-card')
+          .find(c => c.getAttribute('data-report-id') === 'scoresheet')!
+          .querySelector('[aria-pressed="true"]')
+      ).not.toBeNull()
+    );
+  });
+
   it('shows existing print actor and timestamp with the shared stale vocabulary', () => {
     mockPrintState.records = [
       {

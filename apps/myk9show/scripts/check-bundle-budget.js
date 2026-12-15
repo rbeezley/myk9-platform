@@ -67,7 +67,10 @@ export const BUDGETS = {
   // The router file holds the signed-in shell every signed-in page loads. It has its own ceiling,
   // because it is no longer the largest chunk and `maxChunkKb` alone would let 120 KB (framer-motion,
   // MYK9-2586) come back unnoticed. About 10% above 1109.6 KB.
-  routerChunkKb: 1220,
+  // MYK9-3055: the one show catalogue (about 26 rows and their search aliases) lives in the shell's
+  // launcher, so it ships in this chunk; it measured 1254.5 KB against main's 1213.3 KB. Raised to
+  // about 1.2% above that.
+  routerChunkKb: 1270,
   precacheTotalKb: 12544, // everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3) with the site-admin pages cached on first use
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };

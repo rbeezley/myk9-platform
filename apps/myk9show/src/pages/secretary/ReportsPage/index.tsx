@@ -71,7 +71,7 @@ export default function ReportsPage() {
   const { show: currentShow } = useFastShowDetails(showId);
   // Sections are ordered nearest-in-time first by the show's own phase; nothing is gated.
   const linkShowId = showId ?? currentShow?.id;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [initialScope] = useState(() => resolveInitialReportScope(searchParams));
   // Resolve once on mount so subsequent ?report= changes don't fight the
   // user's manual dropdown selection.
@@ -110,6 +110,12 @@ export default function ReportsPage() {
     if (requested?.enabled) {
       setReportType(requested.id);
       setSortOrder(requested.defaultSort ?? 'run-order');
+      // A launcher row names its own scope in the link (or none): never keep the old report's
+      // trial, class or dog, which the new report may not even show a control for.
+      const scope = resolveInitialReportScope(searchParams);
+      setTrialId(scope.trialId);
+      setClassId(scope.classId);
+      setDogId(scope.dogId);
     }
   }
   useEffect(() => {
@@ -415,6 +421,17 @@ export default function ReportsPage() {
         printChips={printChips}
         onReportTypeChange={value => {
           handleReportTypeChange(value);
+          // Keep the address in step with the card, so choosing that same launcher row again
+          // later is a change the page sees.
+          setSeenReportParam(value);
+          setSearchParams(
+            prev => {
+              const next = new URLSearchParams(prev);
+              next.set('report', value);
+              return next;
+            },
+            { replace: true }
+          );
           focusControls();
         }}
       />

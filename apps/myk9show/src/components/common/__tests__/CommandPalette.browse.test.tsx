@@ -622,7 +622,7 @@ describe('the launcher sheet on a phone (MYK9-3055)', () => {
     expect(screen.getByRole('group', { name: 'Show day' })).toBeInTheDocument();
   });
 
-  it('opens nothing it was not asked to when later groups arrive, and keeps a group the user chose', async () => {
+  it('keeps a group the user chose open when the list updates', async () => {
     showPage();
     const { user, rerender } = render(<CommandPalette open onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Show day' }));

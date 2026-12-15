@@ -18,7 +18,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** "Feb 10 at 5:00 PM", read in the show's own zone. A bad zone falls back to UTC rather than throwing. */
+/** "Feb 10 at 5:00 PM CST", read in the show's own zone and naming it (an out-of-state follower must not read it as local). A bad zone falls back to UTC rather than throwing. */
 export function formatClose(closesAt: string, timeZone: string): string {
   const instant = new Date(new Date(closesAt).getTime() - 60_000);
   const options: Intl.DateTimeFormatOptions = {
@@ -26,6 +26,7 @@ export function formatClose(closesAt: string, timeZone: string): string {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    timeZoneName: 'short',
   };
   let parts: string;
   try {

@@ -94,7 +94,7 @@ describe('follow alert email', () => {
     expect(html).not.toContain('Spring <Trial>');
     expect(html).toContain('https://myk9show.com/unfollow?t=tok-1');
     expect(html).toContain('https://myk9show.com/shows/show-1');
-    expect(html).toContain('Entries close Feb 10 at 5:00 PM.');
+    expect(html).toContain('Entries close Feb 10 at 5:00 PM CST.');
   });
 
   it('omits the close line when the window has no close', () => {
@@ -104,6 +104,6 @@ describe('follow alert email', () => {
   });
 
   it('falls back to UTC for an unknown zone', () => {
-    expect(formatClose('2027-02-10T23:01:00Z', 'Not/AZone')).toBe('Feb 10 at 11:00 PM');
+    expect(formatClose('2027-02-10T23:01:00Z', 'Not/AZone')).toBe('Feb 10 at 11:00 PM UTC');
   });
 });

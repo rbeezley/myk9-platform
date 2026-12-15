@@ -167,6 +167,10 @@ SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_te
   'F2d an anonymous session cannot follow');
 RESET ROLE;
 
+-- A second account already follows, so F3a can show an account reads only its own row. It joined AFTER S1 opened.
+INSERT INTO public.club_follows (auth_user_id, club_id, created_at)
+VALUES (pg_temp.id('016'), pg_temp.id('021'), now());
+
 -- F3 following
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
@@ -177,9 +181,6 @@ SELECT pg_temp.expect_eq((SELECT following::text FROM public.get_club_follow_sta
 SELECT pg_temp.expect_eq((SELECT club_name FROM public.get_my_followed_clubs()), 'MYK9-3069 Test Club', 'F3c the settings list names the club');
 RESET ROLE;
 
--- A second follower who joined AFTER S1 opened, and a third with email off.
-INSERT INTO public.club_follows (auth_user_id, club_id, created_at)
-VALUES (pg_temp.id('016'), pg_temp.id('021'), now());
 UPDATE public.club_follows SET created_at = now() - interval '10 days' WHERE auth_user_id = pg_temp.id('012');
 
 -- F4 the claim
@@ -227,7 +228,8 @@ SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(1
 RESET ROLE;
 
 -- F6 dates move, closed or unpublished shows
-UPDATE public.shows SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date - 2)::timestamp AT TIME ZONE 'UTC'
+-- Later, but still inside the 2-day eligibility window, so only the permanent (show, follower) row stops a re-send.
+UPDATE public.shows SET entry_open_date = (now() AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE 'UTC'
  WHERE id = pg_temp.id('101');
 SET LOCAL ROLE service_role;
 SELECT pg_temp.expect_eq((SELECT count(*) FROM public.claim_club_follow_alerts(100))::text, '0', 'F6a moving the open date never re-sends');

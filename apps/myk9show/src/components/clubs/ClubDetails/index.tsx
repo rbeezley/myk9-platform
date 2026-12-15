@@ -161,17 +161,22 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                   </div>
                 </Suspense>
               ) : (
-                <MembersTab
-                  club={selectedClub}
-                  members={state.activeMembers}
-                  isLoading={state.isMembersLoading}
-                  isRefreshing={state.isMembersRefreshing}
-                  isError={state.isMembersError}
-                  onRetry={() => void state.retryMembers()}
-                  canManageMembers={state.canManageMembers}
-                  canSeeFullRoster={state.canReadRoster}
-                  onAddMember={state.handleAddMember}
-                />
+                <div className="space-y-6">
+                  {/* The club's trial secretary may switch follower alerts without being a club admin;
+                      the card renders nothing for anyone the server refuses. */}
+                  <ClubFollowSettingCard clubId={selectedClub.id} />
+                  <MembersTab
+                    club={selectedClub}
+                    members={state.activeMembers}
+                    isLoading={state.isMembersLoading}
+                    isRefreshing={state.isMembersRefreshing}
+                    isError={state.isMembersError}
+                    onRetry={() => void state.retryMembers()}
+                    canManageMembers={state.canManageMembers}
+                    canSeeFullRoster={state.canReadRoster}
+                    onAddMember={state.handleAddMember}
+                  />
+                </div>
               )}
             </TabsContent>
 

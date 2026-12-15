@@ -109,6 +109,22 @@ describe('ClubFollowSettingCard', () => {
   });
 });
 
+describe('ClubFollowSettingCard for a secretary', () => {
+  it('shows the switch when the server allows it, and asks nothing of a signed-out visitor', async () => {
+    vi.mocked(api.fetchClubFollowAdminState).mockResolvedValue({
+      enabled: false,
+      followerCount: 0,
+    });
+    const { unmount } = render(<ClubFollowSettingCard clubId="c1" />);
+    expect(await screen.findByTestId('club-follow-setting')).toBeInTheDocument();
+    unmount();
+    vi.clearAllMocks();
+    viewer.isSignedIn = false;
+    render(<ClubFollowSettingCard clubId="c2" />);
+    expect(api.fetchClubFollowAdminState).not.toHaveBeenCalled();
+  });
+});
+
 describe('UnfollowPage', () => {
   it('changes nothing on load, and stops the alerts only after the tap', async () => {
     vi.mocked(api.unfollowByToken).mockResolvedValue();
@@ -117,6 +133,13 @@ describe('UnfollowPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /stop these alerts/i }));
     expect(api.unfollowByToken).toHaveBeenCalledWith(TOKEN);
     expect(await screen.findByText(/you will not get these alerts/i)).toBeInTheDocument();
+  });
+
+  it('takes the private token out of the address after reading it', async () => {
+    render(<UnfollowPage />, { initialRoute: `/unfollow?t=${TOKEN}` });
+    await waitFor(() => expect(window.location.search).not.toContain(TOKEN));
+    await userEvent.click(await screen.findByRole('button', { name: /stop these alerts/i }));
+    expect(api.unfollowByToken).toHaveBeenCalledWith(TOKEN);
   });
 
   it('never calls the server for a mangled link', async () => {

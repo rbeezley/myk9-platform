@@ -31,6 +31,7 @@ export function useToggleClubFollow(clubId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.state(clubId) });
       void queryClient.invalidateQueries({ queryKey: keys.mine });
+      void queryClient.invalidateQueries({ queryKey: keys.admin(clubId) });
     },
   });
 }
@@ -51,15 +52,17 @@ export function useUnfollowFromList() {
     onSuccess: (_data, clubId) => {
       void queryClient.invalidateQueries({ queryKey: keys.mine });
       void queryClient.invalidateQueries({ queryKey: keys.state(clubId) });
+      void queryClient.invalidateQueries({ queryKey: keys.admin(clubId) });
     },
   });
 }
 
-export function useClubFollowAdminState(clubId: string) {
+export function useClubFollowAdminState(clubId: string, signedIn = true) {
   return useQuery({
     queryKey: keys.admin(clubId),
     queryFn: () => fetchClubFollowAdminState(clubId),
-    enabled: Boolean(clubId),
+    enabled: signedIn && Boolean(clubId),
+    retry: false,
   });
 }
 

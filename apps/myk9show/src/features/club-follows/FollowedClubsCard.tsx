@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { isPathAllowedInCurrentSurface } from '@/config/surface';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
 import { useMyFollowedClubs, useUnfollowFromList } from './useClubFollow';
 
@@ -55,12 +56,16 @@ export const FollowedClubsCard: React.FC = () => {
               key={club.clubId}
               className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0"
             >
-              <Link
-                to={`/clubs/${club.clubId}`}
-                className="min-w-0 break-words font-medium text-primary underline-offset-4 hover:underline"
-              >
-                {club.clubName}
-              </Link>
+              {isPathAllowedInCurrentSurface(`/clubs/${club.clubId}`) ? (
+                <Link
+                  to={`/clubs/${club.clubId}`}
+                  className="min-w-0 break-words font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {club.clubName}
+                </Link>
+              ) : (
+                <span className="min-w-0 break-words font-medium">{club.clubName}</span>
+              )}
               <Button
                 type="button"
                 variant="outline"

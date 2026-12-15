@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
 import { useClubFollowAdminState, useSetClubFollowEnabled } from './useClubFollow';
 
 /**
@@ -9,7 +10,8 @@ import { useClubFollowAdminState, useSetClubFollowEnabled } from './useClubFollo
  * refuses anyone else). Off by default. Turning it off hides Follow and stops alerts; follows are kept.
  */
 export const ClubFollowSettingCard: React.FC<{ clubId: string }> = ({ clubId }) => {
-  const { data, isError } = useClubFollowAdminState(clubId);
+  const { isSignedIn } = useDirectoryViewer();
+  const { data, isError } = useClubFollowAdminState(clubId, isSignedIn);
   const setEnabled = useSetClubFollowEnabled(clubId);
 
   // A person without the right sees nothing: the server said no, so the card does not exist for them.

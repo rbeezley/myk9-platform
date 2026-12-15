@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/common/PageShell';
 import { isUnfollowToken, unfollowByToken } from './clubFollowApi';
@@ -11,7 +11,13 @@ import { isUnfollowToken, unfollowByToken } from './clubFollowApi';
  */
 const UnfollowPage: React.FC = () => {
   const [params] = useSearchParams();
-  const token = params.get('t');
+  const navigate = useNavigate();
+  // Read the private token once, then take it out of the address so support tickets, history and
+  // analytics never capture it.
+  const [token] = useState(() => params.get('t'));
+  useEffect(() => {
+    if (params.has('t')) navigate('/unfollow', { replace: true });
+  }, [navigate, params]);
   const [state, setState] = useState<'ready' | 'working' | 'done' | 'failed'>('ready');
 
   if (!isUnfollowToken(token)) {
@@ -48,7 +54,7 @@ const UnfollowPage: React.FC = () => {
             You stopped following that club. You can follow it again from its page any time.
           </p>
           <Button asChild variant="outline" className="mt-4 min-h-11">
-            <Link to="/shows">Find shows</Link>
+            <Link to="/">Back to myK9Show</Link>
           </Button>
         </>
       ) : (

@@ -191,6 +191,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3065_day_of_entries_test.sql"
   "$TEST_DIR/myk9_2685_one_waitlist_path_test.sql"
   "$TEST_DIR/myk9_3059_waitlist_limit_and_close_test.sql"
+  "$TEST_DIR/myk9_3077_manager_waitlist_state_test.sql"
   "$TEST_DIR/sign_in_email_invariant_test.sql"
   "$TEST_DIR/myk9_710_people_identity_guard_test.sql"
   "$TEST_DIR/myk9_711_712_status_and_signup_grants_test.sql"

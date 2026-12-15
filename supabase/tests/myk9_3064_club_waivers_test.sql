@@ -1,0 +1,417 @@
+-- MYK9-3064 (migration 20261215042300): club waivers.
+--
+-- One club with a secretary, a club admin (not the secretary) and an exhibitor who owns dogs 401 and 402; a second
+-- exhibitor owns dog 403. One published show S1 with a trial and a class, and a second club's waiver.
+--
+-- W1  wiring: anon has no table privilege and cannot execute the functions; authenticated cannot write any table
+-- W2  library: an exhibitor cannot save a waiver (42501); the secretary creates version 1; saving the same text
+--     adds no version; an edit adds version 2; a version row can never be updated, even by the owner (55000)
+-- W3  the feature is off: set_show_waivers refuses to require a waiver while private.club_waivers_available() is
+--     false (55000); clearing is always allowed. (The rest of this file switches it on inside the transaction.)
+-- W4  set_show_waivers: an exhibitor is refused (42501); another club's waiver is refused (22023)
+-- W5  get_show_waivers gives an exhibitor the CURRENT version only
+-- W6  online acceptance: a stale version is refused (55000, waiver_changed: never record unseen text); a dog the
+--     caller does not own is refused (42501); the current version for two dogs records two rows with the caller as
+--     signer; recording again is idempotent
+-- W7  paper acceptance: an exhibitor cannot record one (42501); the secretary records the OLD version (what her
+--     device showed) for dog 403: the signer is the dog's owner, recorded_by is the secretary
+-- W8  reads: the exhibitor and the club admin see no acceptance; the secretary sees all three, and can still read the
+--     version-1 text behind an acceptance after the waiver moved to version 2
+-- W9  entries: a signed-in caller cannot file a new entry for a dog with no acceptance (23514, waiver_required);
+--     with an acceptance the entry is filed and linked to it; the service role is never refused (card fulfilment);
+--     a moved entry and an upsert of an existing entry pass; a show with no waivers is untouched
+-- W10 an acceptance never changes except its signer (a person merge)
+-- W11 retiring keeps existing requirements and blocks adding the waiver to another show
+--
+-- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
+
+BEGIN;
+
+CREATE FUNCTION pg_temp.expect_eq(p_actual text, p_expected text, p_label text)
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  IF p_actual IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'FAIL %: got %, expected %', p_label, p_actual, p_expected;
+  END IF;
+  RAISE NOTICE 'PASS %', p_label;
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.expect_sqlstate(p_sql text, p_state text, p_label text, p_hint text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+  v_hint text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_hint = PG_EXCEPTION_HINT;
+    IF SQLSTATE <> p_state THEN
+      RAISE EXCEPTION 'FAIL %: SQLSTATE % (%), expected %', p_label, SQLSTATE, SQLERRM, p_state;
+    END IF;
+    IF p_hint IS NOT NULL AND v_hint IS DISTINCT FROM p_hint THEN
+      RAISE EXCEPTION 'FAIL %: hint %, expected %', p_label, v_hint, p_hint;
+    END IF;
+    RAISE NOTICE 'PASS % (%)', p_label, p_state;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'FAIL %: succeeded, expected SQLSTATE %', p_label, p_state;
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.id(p_suffix text)
+RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$
+  SELECT ('00000000-0000-0000-0000-000003064' || p_suffix)::uuid
+$f$;
+
+-- Act as a signed-in user for the rest of the current statement block (callers RESET ROLE afterwards).
+CREATE FUNCTION pg_temp.as_user(p_suffix text)
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', pg_temp.id(p_suffix)::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', pg_temp.id(p_suffix), 'role', 'authenticated')::text, true);
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.as_service()
+RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'service_role')::text, true);
+END;
+$f$;
+
+GRANT EXECUTE ON FUNCTION pg_temp.expect_eq(text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.expect_sqlstate(text, text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.id(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.as_user(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION pg_temp.as_service() TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Fixtures
+-- ---------------------------------------------------------------------------
+INSERT INTO public.clubs (id, name, authorized_at)
+VALUES (pg_temp.id('021'), 'MYK9-3064 Test Club', now()),
+       (pg_temp.id('022'), 'MYK9-3064 Other Club', now());
+UPDATE public.clubs SET is_demo = true WHERE id IN (pg_temp.id('021'), pg_temp.id('022'));
+
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES (pg_temp.id('011'), 'Pat', 'Owner3064', 'myk9-3064-exhibitor@example.test'),
+       (pg_temp.id('013'), 'Sam', 'Secretary3064', 'myk9-3064-secretary@example.test'),
+       (pg_temp.id('015'), 'Alex', 'ClubAdmin3064', 'myk9-3064-clubadmin@example.test'),
+       (pg_temp.id('017'), 'Jo', 'Other3064', 'myk9-3064-other@example.test');
+
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+SELECT pg_temp.id(v.s), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+       v.email, '', now(), now(), now(), '{}', '{}', false, false, false
+FROM (VALUES ('012', 'myk9-3064-exhibitor@example.test'),
+             ('014', 'myk9-3064-secretary@example.test'),
+             ('016', 'myk9-3064-clubadmin@example.test'),
+             ('018', 'myk9-3064-other@example.test')) AS v(s, email);
+UPDATE public.people SET auth_user_id = pg_temp.id('012') WHERE id = pg_temp.id('011');
+UPDATE public.people SET auth_user_id = pg_temp.id('014') WHERE id = pg_temp.id('013');
+UPDATE public.people SET auth_user_id = pg_temp.id('016') WHERE id = pg_temp.id('015');
+UPDATE public.people SET auth_user_id = pg_temp.id('018') WHERE id = pg_temp.id('017');
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT pg_temp.id('013'), r.id, pg_temp.id('021'), true, pg_temp.id('014')
+FROM public.roles r WHERE r.name = 'secretary';
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT pg_temp.id('015'), r.id, pg_temp.id('021'), true, pg_temp.id('016')
+FROM public.roles r WHERE r.name = 'club_admin';
+
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status,
+                          entry_open_date, entry_close_date, online_entries_enabled,
+                          accept_check_payments, accept_cash_payments, pre_entry_fee,
+                          day_of_show_fee, publishes_own_premium, allow_waitlist,
+                          default_judge_day_capacity)
+SELECT v.id, v.name, 'AKC',
+       (today + 30)::timestamp AT TIME ZONE 'UTC', (today + 30)::timestamp AT TIME ZONE 'UTC',
+       pg_temp.id('021'), 'published',
+       (today - 5)::timestamp AT TIME ZONE 'UTC', (today + 10)::timestamp AT TIME ZONE 'UTC',
+       true, true, true, 30, 35, true, true, 125
+FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
+     (VALUES (pg_temp.id('101'), 'MYK9-3064 Waiver Show'),
+             (pg_temp.id('102'), 'MYK9-3064 No Waiver Show')) AS v(id, name);
+
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
+VALUES (pg_temp.id('201'), pg_temp.id('101'), 'MYK9-3064 Trial', (now() AT TIME ZONE 'UTC')::date + 30,
+        'AKC', 'Nosework', 'UTC'),
+       (pg_temp.id('202'), pg_temp.id('102'), 'MYK9-3064 Trial 2', (now() AT TIME ZONE 'UTC')::date + 30,
+        'AKC', 'Nosework', 'UTC');
+
+INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries)
+VALUES (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 20),
+       (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 20),
+       (pg_temp.id('303'), pg_temp.id('202'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 20);
+
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
+VALUES (pg_temp.id('401'), 'MYK9-3064 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
+       (pg_temp.id('402'), 'MYK9-3064 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.id('011')),
+       (pg_temp.id('403'), 'MYK9-3064 Dog 3', 'Tres', 'Beagle', 'active', pg_temp.id('017')),
+       (pg_temp.id('404'), 'MYK9-3064 Dog 4', 'Cuatro', 'Beagle', 'active', pg_temp.id('017'));
+
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+SELECT pg_temp.id(s), 'AKC', 'SR3064' || s, true FROM unnest(ARRAY['401', '402', '403', '404']) AS s;
+
+-- ---------------------------------------------------------------------------
+-- W1 wiring
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_eq(
+  (SELECT bool_or(has_table_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE'))
+   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances',
+                     'waiver_acceptance_entries']) AS t)::text,
+  'false', 'W1a anon has no privilege on any waiver table');
+SELECT pg_temp.expect_eq(
+  (SELECT bool_or(has_table_privilege('authenticated', 'public.' || t, 'INSERT,UPDATE,DELETE'))
+   FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances',
+                     'waiver_acceptance_entries']) AS t)::text,
+  'false', 'W1b authenticated cannot write any waiver table directly');
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.set_show_waivers(uuid, uuid[])', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.get_show_waivers(uuid)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.retire_club_waiver(uuid)', 'EXECUTE'))::text,
+  'false', 'W1c anon cannot execute the waiver functions');
+
+-- ---------------------------------------------------------------------------
+-- W2 library
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.save_club_waiver(%L, NULL, 'Release', 'Text')$q$, pg_temp.id('021')), '42501',
+  'W2a an exhibitor cannot save a club waiver');
+
+SELECT pg_temp.as_user('014');
+SELECT set_config('myk9.w1',
+  public.save_club_waiver(pg_temp.id('021'), NULL, 'Release of liability', 'Version one text.')::text, true);
+SELECT pg_temp.expect_eq((current_setting('myk9.w1')::jsonb->>'version'), '1', 'W2b the secretary creates version 1');
+SELECT pg_temp.expect_eq(
+  (public.save_club_waiver(pg_temp.id('021'), (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid,
+                           ' Release of liability ', 'Version one text.')->>'created_new_version'),
+  'false', 'W2c saving the same text adds no version');
+SELECT set_config('myk9.w2',
+  public.save_club_waiver(pg_temp.id('021'), (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid,
+                          'Release of liability', 'Version two text.')::text, true);
+SELECT pg_temp.expect_eq((current_setting('myk9.w2')::jsonb->>'version'), '2', 'W2d an edit adds version 2');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_waiver_versions
+   WHERE waiver_id = (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid)::text,
+  '2', 'W2e the secretary reads both versions in the library');
+RESET ROLE;
+
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.club_waiver_versions SET body = 'changed' WHERE id = %L$q$,
+         current_setting('myk9.w1')::jsonb->>'version_id'),
+  '55000', 'W2f a version row is never updated, even by the owner', 'waiver_version_immutable');
+
+-- A second club's waiver, for W4.
+INSERT INTO public.club_waivers (id, club_id) VALUES (pg_temp.id('801'), pg_temp.id('022'));
+INSERT INTO public.club_waiver_versions (waiver_id, version, title, body)
+VALUES (pg_temp.id('801'), 1, 'Other club waiver', 'Other text.');
+
+-- ---------------------------------------------------------------------------
+-- W3 the feature is off until every entry path enforces it
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.set_show_waivers(%L, ARRAY[%L]::uuid[])', pg_temp.id('101'),
+         current_setting('myk9.w1')::jsonb->>'waiver_id'),
+  '55000', 'W3a requiring a waiver is refused while the feature is unavailable', 'club_waivers_unavailable');
+SELECT pg_temp.expect_eq(public.set_show_waivers(pg_temp.id('101'), '{}'::uuid[])::text, '0',
+  'W3b clearing is always allowed');
+RESET ROLE;
+
+CREATE OR REPLACE FUNCTION private.club_waivers_available()
+RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT true; $$;
+
+-- ---------------------------------------------------------------------------
+-- W4 set_show_waivers
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.set_show_waivers(%L, ARRAY[%L]::uuid[])', pg_temp.id('101'),
+         current_setting('myk9.w1')::jsonb->>'waiver_id'),
+  '42501', 'W4a an exhibitor cannot require a waiver');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.set_show_waivers(%L, ARRAY[%L]::uuid[])', pg_temp.id('101'), pg_temp.id('801')),
+  '22023', 'W4b another club''s waiver is refused');
+SELECT pg_temp.expect_eq(
+  public.set_show_waivers(pg_temp.id('101'), ARRAY[(current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid])::text,
+  '1', 'W4c the secretary requires the waiver at S1');
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- W5 get_show_waivers
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(version::text || ':' || body, ',') FROM public.get_show_waivers(pg_temp.id('101'))),
+  '2:Version two text.', 'W5a an exhibitor gets the current version only');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.get_show_waivers(pg_temp.id('102')))::text,
+  '0', 'W5b a show with no waivers returns none');
+
+-- ---------------------------------------------------------------------------
+-- W6 online acceptance
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online')$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w1')::jsonb->>'version_id'),
+  '55000', 'W6a a stale version is refused: never record text the exhibitor did not see', 'waiver_changed');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online')$q$,
+         pg_temp.id('101'), pg_temp.id('403'), current_setting('myk9.w2')::jsonb->>'version_id'),
+  '42501', 'W6b a dog the caller does not own is refused');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.record_waiver_acceptances(
+     pg_temp.id('101'), ARRAY[pg_temp.id('401'), pg_temp.id('402')],
+     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online'))::text,
+  '2', 'W6c one checkout records one acceptance per dog');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.record_waiver_acceptances(
+     pg_temp.id('101'), ARRAY[pg_temp.id('401'), pg_temp.id('402')],
+     ARRAY[(current_setting('myk9.w2')::jsonb->>'version_id')::uuid], 'online'))::text,
+  '2', 'W6d recording again returns the same two acceptances');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101'))::text,
+  '2', 'W6e recording again added no rows');
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(DISTINCT signer_person_id::text || '/' || method, ',') FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101')),
+  pg_temp.id('011')::text || '/online', 'W6f the caller is the signer of an online acceptance');
+
+-- ---------------------------------------------------------------------------
+-- W7 paper acceptance
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper')$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
+  '42501', 'W7a an exhibitor cannot record a paper waiver');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.record_waiver_acceptances(
+     pg_temp.id('101'), ARRAY[pg_temp.id('403')],
+     ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper'))::text,
+  '1', 'W7b the secretary records the version her device showed (version 1) on paper');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT signer_person_id::text || '/' || recorded_by::text || '/' || method FROM public.waiver_acceptances
+   WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('403')),
+  pg_temp.id('017')::text || '/' || pg_temp.id('014')::text || '/paper',
+  'W7c paper: the dog''s owner signed, the secretary recorded');
+
+-- ---------------------------------------------------------------------------
+-- W8 reads: show secretary only
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.waiver_acceptances)::text, '0',
+  'W8a the exhibitor reads no acceptance');
+SELECT pg_temp.as_user('016');
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.waiver_acceptances)::text, '0',
+  'W8b a club admin who is not the secretary reads no acceptance');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101'))::text, '3',
+  'W8c the show secretary reads every acceptance');
+SELECT pg_temp.expect_eq(
+  (SELECT v.body FROM public.waiver_acceptances a
+   JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
+   WHERE a.dog_id = pg_temp.id('403')),
+  'Version one text.', 'W8d the secretary reads the exact version-1 text after the waiver moved on');
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- W9 entries
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_sqlstate(
+  format($q$INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+            VALUES (%L, %L, %L, %L, %L, 'confirmed')$q$,
+         pg_temp.id('701'), pg_temp.id('404'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201')),
+  '23514', 'W9a a new entry for a dog with no acceptance is refused', 'waiver_required');
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('702'), pg_temp.id('403'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed');
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('706'), pg_temp.id('404'), pg_temp.id('303'), pg_temp.id('102'), pg_temp.id('202'), 'confirmed');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptance_entries l
+   JOIN public.waiver_acceptances a ON a.id = l.acceptance_id
+   WHERE l.entry_id = pg_temp.id('702') AND a.dog_id = pg_temp.id('403'))::text,
+  '1', 'W9b an entry with an acceptance is filed and linked to it');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.entries WHERE id = pg_temp.id('706'))::text,
+  '1', 'W9c a show with no waivers is untouched');
+
+-- Card fulfilment runs as the service role after the money is taken: never refused here, still linked.
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('703'), pg_temp.id('401'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid'),
+       (pg_temp.id('704'), pg_temp.id('404'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.waiver_acceptance_entries WHERE entry_id IN (pg_temp.id('703'), pg_temp.id('704')))::text,
+  '1', 'W9d the service role is never refused; the covered entry is linked, the uncovered one is not');
+
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, moved_from_entry_id)
+VALUES (pg_temp.id('705'), pg_temp.id('404'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed',
+        pg_temp.id('704'));
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('704'), pg_temp.id('404'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid')
+ON CONFLICT (id) DO UPDATE SET special_requests = 'upserted';
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.entries WHERE id = pg_temp.id('705'))::text || '/' ||
+  (SELECT special_requests FROM public.entries WHERE id = pg_temp.id('704')),
+  '1/upserted', 'W9e a moved entry and an upsert of an existing entry are not new entries');
+
+-- ---------------------------------------------------------------------------
+-- W10 acceptances never change except the signer
+-- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.waiver_acceptances SET method = 'paper' WHERE dog_id = %L$q$, pg_temp.id('401')),
+  '55000', 'W10a an acceptance is never edited', 'waiver_acceptance_immutable');
+UPDATE public.waiver_acceptances SET signer_person_id = pg_temp.id('013') WHERE dog_id = pg_temp.id('401');
+SELECT pg_temp.expect_eq(
+  (SELECT signer_person_id::text FROM public.waiver_acceptances WHERE dog_id = pg_temp.id('401')),
+  pg_temp.id('013')::text, 'W10b a person merge may move the signer');
+
+-- ---------------------------------------------------------------------------
+-- W11 retire
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT public.retire_club_waiver((current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid);
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.get_show_waivers(pg_temp.id('101')))::text,
+  '1', 'W11a retiring keeps the requirement where a show already has it');
+SELECT pg_temp.expect_eq(
+  public.set_show_waivers(pg_temp.id('101'), ARRAY[(current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid])::text,
+  '1', 'W11b the show may keep the retired waiver it already requires');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.set_show_waivers(%L, ARRAY[%L]::uuid[])', pg_temp.id('102'),
+         current_setting('myk9.w1')::jsonb->>'waiver_id'),
+  '22023', 'W11c a retired waiver is not added to another show');
+RESET ROLE;
+
+ROLLBACK;

@@ -8,6 +8,7 @@ import type { ReplicatedShow } from './ReplicatedShowsTable';
 import { showCloseRecordFromRow } from './showCloseRecordColumns';
 import { showAscaFactsFromRow } from './showAscaFactColumns';
 import { showUsesFromRow } from './showUsesColumns';
+import { showEntryDrawFactsFromRow } from './showEntryDrawPhase';
 
 type ShowRow = Database['public']['Tables']['shows']['Row'];
 
@@ -56,6 +57,7 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     ...showUsesFromRow(row),
     ...showCloseRecordFromRow(row),
     ...showAscaFactsFromRow(row),
+    ...showEntryDrawFactsFromRow(row),
     serverVersion: row.version,
     logoUrl: row.logo_url ?? undefined,
     coverImageUrl: row.cover_image_url ?? undefined,

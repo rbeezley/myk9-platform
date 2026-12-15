@@ -1,11 +1,12 @@
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import type { ShowCloseRecord } from './showCloseRecordColumns';
 import type { ShowAscaFacts } from './showAscaFactColumns';
+import type { ShowEntryDrawFacts } from './showEntryDrawPhase';
 
 /**
  * App-level Show type with camelCase fields and sync metadata
  */
-export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
+export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts, ShowEntryDrawFacts {
   id: string;
   name: string;
   organization: string;

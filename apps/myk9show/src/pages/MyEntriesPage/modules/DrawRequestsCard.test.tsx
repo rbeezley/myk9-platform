@@ -50,6 +50,7 @@ function mockTables(requests: unknown[]) {
 
 describe('DrawRequestsCard', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     fromMock.mockReset();
     rpcMock.mockReset();
     rpcMock.mockResolvedValue({ error: null });
@@ -80,5 +81,33 @@ describe('DrawRequestsCard', () => {
     render(<DrawRequestsCard />);
     expect(await screen.findByText(/You are on the waitlist/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
+  });
+
+  it('says the draw entries could not load, with a retry, when this device knows of some', async () => {
+    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
+    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
+    const user = userEvent.setup();
+    render(<DrawRequestsCard />);
+
+    expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
+    mockTables([{ id: 'r1', status: 'requested', class_id: 'c1', dog_id: 'd1' }]);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Juno: Interior Novice/)).toBeVisible();
+  });
+
+  it('stays hidden on a failed read for an exhibitor with no known draw entries', async () => {
+    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
+    render(<DrawRequestsCard />);
+    await waitFor(() => expect(fromMock).toHaveBeenCalled());
+    expect(screen.queryByTestId('draw-requests-card')).not.toBeInTheDocument();
+  });
+
+  it('forgets the draw entries once a read finds none', async () => {
+    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
+    mockTables([]);
+    render(<DrawRequestsCard />);
+    await waitFor(() =>
+      expect(window.localStorage.getItem('myk9.hasDrawRequests.ex-1')).toBeNull()
+    );
   });
 });

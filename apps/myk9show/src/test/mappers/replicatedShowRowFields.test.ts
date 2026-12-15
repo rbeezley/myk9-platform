@@ -64,6 +64,8 @@ const KEYS: Record<keyof ReplicatedShow, true> = {
   photographerContact: true,
   closedAt: true,
   reopenedAt: true,
+  entryMethod: true,
+  entryDrawRanAt: true,
   _version: true,
   _lastModified: true,
   _lastModifiedBy: true,
@@ -80,6 +82,9 @@ const NOT_ON_THE_READ_ROW: Record<string, string> = {
     'the close record has no reader of this row; the close-out flow reads it from the replica',
   reopenedAt:
     'the close record has no reader of this row; the close-out flow reads it from the replica',
+  entryMethod:
+    'MYK9-3072: read from the replica by the offline desk only; the method setting reads the server',
+  entryDrawRanAt: 'MYK9-3072: read from the replica by the offline desk only; written by the draw',
   _version: 'sync metadata',
   _lastModified: 'sync metadata',
   _lastModifiedBy: 'sync metadata',

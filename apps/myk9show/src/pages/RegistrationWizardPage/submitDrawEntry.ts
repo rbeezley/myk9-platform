@@ -5,6 +5,7 @@
  * a slow or failed read must not let a draw show take card payment or admit a dog directly.
  */
 import { notifications } from '@/lib/notifications';
+import { rememberDrawRequests } from '@/features/registration/drawRequestsMemory';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   DISMISS_ACTION,
@@ -13,7 +14,7 @@ import {
 } from '@/features/registration/submitEntryDrawRequests';
 import {
   fetchShowEntryMethod,
-  lastKnownShowPhase,
+  replicatedShowPhase,
 } from '@/features/registration/useShowEntryMethod';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
@@ -54,9 +55,10 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
-    // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
-    // is recorded that the server would only reject at sync. A show never seen stays open.
-    if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
+    // Offline desk: refuse a show the replicated show row says is still before its draw, so no local
+    // entry or payment is recorded that the server would only reject at sync. The row replicates to
+    // every staff device (MYK9-3072); a show this device holds no copy of stays open.
+    if ((await replicatedShowPhase(ctx.showId)) === 'random_draw') {
       throw new PlainEntryError(DESK_DRAW_MESSAGE);
     }
     return false;
@@ -81,7 +83,10 @@ export async function submitDrawEntryIfRequired(
       exhibitorProfileId: ctx.exhibitorProfileId,
       classSelections: selections,
       handlerAssignments: ctx.handlerAssignments,
-      onFiled: (dogId, classId) => filed.push({ dogId, classId }),
+      onFiled: (dogId, classId) => {
+        filed.push({ dogId, classId });
+        rememberDrawRequests(ctx.exhibitorProfileId, true);
+      },
     });
   } catch (error) {
     // Requests already filed stay filed: take them out of the draft so a retry sends only the rest.

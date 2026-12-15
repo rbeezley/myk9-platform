@@ -7,40 +7,39 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { replicatedShowsTable } from '@/services/replication';
+import { entryPhaseFromFacts } from '@/services/replication/showEntryDrawPhase';
 
 export type ShowEntryMethod = 'first_received' | 'random_draw';
 
 export const showEntryMethodKey = (showId: string) => ['show-entry-method', showId] as const;
 
-/** A fresh read, for the moment of submitting: never trust a cached value to decide who is charged. */
-const phaseKey = (showId: string) => `myk9.showEntryPhase.${showId}`;
-
-/** What this device last learned about the show: the desk can still refuse a draw show while offline. */
-export function lastKnownShowPhase(showId: string): ShowEntryMethod | null {
+/**
+ * MYK9-3072: what the replicated show row says, for an offline desk on any device. `null` when this
+ * device holds no copy of the show, or a copy read before the phase columns existed.
+ */
+export async function replicatedShowPhase(showId: string): Promise<ShowEntryMethod | null> {
   try {
-    const value = window.localStorage.getItem(phaseKey(showId));
-    return value === 'random_draw' || value === 'first_received' ? value : null;
+    const show = await replicatedShowsTable.getShowById(showId);
+    return show ? entryPhaseFromFacts(show) : null;
   } catch {
     return null;
   }
 }
 
-/** Called when a secretary changes the method or the draw runs, so this device's desk never lags the server. */
-export function rememberShowPhase(showId: string, phase: ShowEntryMethod): void {
-  try {
-    window.localStorage.setItem(phaseKey(showId), phase);
-  } catch {
-    // Storage full or blocked: the live read still decides when online.
-  }
+/**
+ * Called when a secretary changes the method or runs the draw: refresh this device's copy of the
+ * show now rather than at the next sync. Best effort; a failed pull leaves the next sync to do it.
+ */
+export function refreshReplicatedShowPhase(showId: string): void {
+  replicatedShowsTable.pullShowById(showId).catch(() => undefined);
 }
 
 export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMethod> {
   // The phase, not the setting: a draw show behaves as first-received once its draw has run.
   const { data, error } = await supabase.rpc('show_entry_phase', { p_show_id: showId });
   if (error) throw error;
-  const phase = data === 'random_draw' ? 'random_draw' : 'first_received';
-  rememberShowPhase(showId, phase);
-  return phase;
+  return data === 'random_draw' ? 'random_draw' : 'first_received';
 }
 
 export function useShowEntryMethod(showId: string | undefined, enabled = true): ShowEntryMethod {

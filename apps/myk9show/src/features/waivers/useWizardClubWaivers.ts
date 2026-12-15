@@ -67,9 +67,19 @@ export function useWizardClubWaivers({
     enabled: enabled && !!showId,
     ...cacheStrategies.moderate,
   });
-  const [acceptedKeys, setAcceptedKeys] = useState<ReadonlySet<string>>(() => new Set());
-
   const sortedDogIds = useMemo(() => [...dogIds].sort(), [dogIds]);
+  // A tick is consent for this entry's dogs as they are now. Any change to the set (a dog added,
+  // removed, or the entry emptied) drops every tick, so nothing comes back pre-ticked when she
+  // rebuilds an entry (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope's untick).
+  // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
+  const dogKey = sortedDogIds.join(',');
+  const [acceptedKeys, setAcceptedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [ticksForDogs, setTicksForDogs] = useState(dogKey);
+  if (ticksForDogs !== dogKey) {
+    setTicksForDogs(dogKey);
+    setAcceptedKeys(new Set());
+  }
+
   // A global placeholder can carry another show's answer across a key change; only this
   // show's own answer counts.
   const answered = query.isSuccess && !query.isPlaceholderData;

@@ -49,16 +49,13 @@ describe('decideCartWaivers (MYK9-3064)', () => {
     });
   });
 
-  it.each(['PGRST202', '42883'])(
-    'allows, and says so, while the function is not deployed yet (%s)',
-    async code => {
-      const decision = await decideCartWaivers(
-        read({ data: null, error: { code, message: 'function not found' } })
-      );
-      expect(decision.kind).toBe('allow');
-      expect(decision.diagnostic).toContain(code);
-    }
-  );
+  // Codex PR 5286 round 4: a missing function proves nothing about whether waivers apply.
+  it.each(['PGRST202', '42883'])('refuses when the function is missing (%s)', async code => {
+    const decision = await decideCartWaivers(
+      read({ data: null, error: { code, message: 'function not found' } })
+    );
+    expect(decision).toMatchObject({ kind: 'refuse', status: 500 });
+  });
 });
 
 describe('describeMissingWaivers', () => {

@@ -179,4 +179,18 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       onlineManager.setOnline(true);
     }
   });
+
+  // Codex PR 5286 round 4: emptying the entry and building it again asks again.
+  it('an emptied entry rebuilt for the same dog is not pre-ticked', async () => {
+    mockRpc.mockResolvedValue({ data: [row], error: null });
+    const { result, rerender } = setup({ dogIds: ['dog-a'] });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.setAccepted('v-3', true));
+    expect(result.current.isAccepted('v-3')).toBe(true);
+
+    rerender({ dogIds: [], enabled: true });
+    rerender({ dogIds: ['dog-a'], enabled: true });
+    expect(result.current.isAccepted('v-3')).toBe(false);
+    expect(result.current.blockedReason).toBe(WAIVERS_UNACCEPTED_REASON);
+  });
 });

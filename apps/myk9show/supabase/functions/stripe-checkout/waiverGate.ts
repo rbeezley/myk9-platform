@@ -6,10 +6,9 @@
  * or Stripe session: `cart_waivers_missing` (the same rule as the entries trigger) names each
  * dog on a new line that has not accepted every waiver the show requires.
  *
- * Fails closed: a read that errors refuses the cart, because nobody may pay for an entry the
- * server would not have filed. One exception: the function not existing yet (this code live
- * before its migration). No show can require a waiver until a later migration switches the
- * library on, so there is nothing to check, and card checkout must not stop for everyone.
+ * Fails closed: any read that errors refuses the cart, a missing function included, because nobody
+ * may pay for an entry the server would not have filed. So the migration that adds
+ * `cart_waivers_missing` is pushed BEFORE this function is deployed (Codex PR 5286 round 4).
  *
  * Pure (no Deno, no Stripe) so vitest covers it; index.ts passes the RPC.
  */
@@ -40,9 +39,6 @@ export type CartWaiverDecision =
       diagnostic?: string;
     };
 
-/** PostgREST's "no such function" (schema cache) and Postgres's undefined_function. */
-const FUNCTION_MISSING_CODES = new Set(['PGRST202', '42883']);
-
 /** "Accept Grounds rules for Biscuit before paying. ..." */
 export function describeMissingWaivers(rows: readonly MissingWaiverRow[]): string {
   const lines = rows.map(row => {
@@ -56,12 +52,6 @@ export function describeMissingWaivers(rows: readonly MissingWaiverRow[]): strin
 export async function decideCartWaivers(read: CartWaiversRead): Promise<CartWaiverDecision> {
   const { data, error } = await read();
   if (error) {
-    if (error.code && FUNCTION_MISSING_CODES.has(error.code)) {
-      return {
-        kind: 'allow',
-        diagnostic: `cart_waivers_missing is not deployed yet (${error.code}); no show can require a waiver`,
-      };
-    }
     return {
       kind: 'refuse',
       status: 500,

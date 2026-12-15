@@ -40,7 +40,7 @@ export function useCopyShowLink(showId: string) {
         copyViaTextarea(url);
         done();
       } catch {
-        notifications.error('Could not copy — please copy the URL manually.');
+        notifications.error('Could not copy. Please copy the URL manually.');
       }
     }
   }, [showId]);

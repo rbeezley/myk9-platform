@@ -447,7 +447,10 @@ GRANT EXECUTE ON FUNCTION public.get_show_waivers(uuid) TO authenticated, servic
 --   version raises 55000 with hint waiver_changed: the client reloads the waiver and asks again.
 -- p_method 'paper': the caller is a show official (the same rule submit_show_entries uses for desk entries) and
 --   holds a signed paper copy. Any version of a required waiver is accepted (it is the version the desk device
---   showed, possibly while offline); the signer is the dog's owner and recorded_by is the staff sign-in.
+--   showed, possibly while offline). The signer is p_signer_person_id: the person whose signature is on the paper,
+--   captured by the desk when it records the copy and sent unchanged on every retry. It is never derived from the
+--   dog's CURRENT owner, because an offline replay after an owner correction would then name someone who never
+--   signed (Codex PR 5280 r3). recorded_by is the staff sign-in. Online calls may omit it or pass the caller.
 -- Every acceptance with a different identity (version, method, signer or recorder) is its own row: a second staff
 -- member's paper copy, or a corrected owner's acceptance, never borrows an earlier row's people (Codex PR 5280 r2).
 -- A genuine retry (the same dog, version, method, signer and recorder) returns the existing row and adds none.
@@ -455,7 +458,8 @@ CREATE FUNCTION public.record_waiver_acceptances(
   p_show_id uuid,
   p_dog_ids uuid[],
   p_waiver_version_ids uuid[],
-  p_method text DEFAULT 'online'
+  p_method text DEFAULT 'online',
+  p_signer_person_id uuid DEFAULT NULL
 )
 RETURNS TABLE (acceptance_id uuid, dog_id uuid, waiver_version_id uuid)
 LANGUAGE plpgsql
@@ -541,16 +545,20 @@ BEGIN
     IF EXISTS (SELECT 1 FROM unnest(v_dogs) AS x WHERE NOT EXISTS (SELECT 1 FROM public.dogs d WHERE d.id = x)) THEN
       RAISE EXCEPTION 'dog not found' USING ERRCODE = '22023';
     END IF;
-    -- A paper waiver names who signed it. The signer is the dog's owner, so a dog with no owner on file cannot
-    -- have one recorded until the owner is added (Codex PR 5280, P2).
-    IF EXISTS (SELECT 1 FROM public.dogs d WHERE d.id = ANY (v_dogs) AND d.owner_id IS NULL) THEN
-      RAISE EXCEPTION 'Add the dog''s owner before recording a paper waiver: the owner is the person who signed it.'
+    -- A paper waiver names who signed it, as the desk captured it (Codex PR 5280 r2 and r3).
+    IF p_signer_person_id IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.people p WHERE p.id = p_signer_person_id) THEN
+      RAISE EXCEPTION 'Name the person who signed the paper waiver.'
         USING ERRCODE = '22023', HINT = 'waiver_signer_missing';
     END IF;
   END IF;
 
   IF p_method = 'online' AND v_caller_person_id IS NULL THEN
     RAISE EXCEPTION 'Your account has no person record, so it cannot accept a waiver.' USING ERRCODE = '42501';
+  END IF;
+  IF p_method = 'online' AND p_signer_person_id IS DISTINCT FROM NULL
+     AND p_signer_person_id IS DISTINCT FROM v_caller_person_id THEN
+    RAISE EXCEPTION 'An online waiver is accepted by the person signed in.' USING ERRCODE = '42501';
   END IF;
 
   -- Serialize recordings for each dog at this show, so two retries cannot both miss the other and insert twice.
@@ -563,7 +571,7 @@ BEGIN
     SELECT d.id AS dog_id,
            cv.waiver_id,
            cv.id AS waiver_version_id,
-           CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE d.owner_id END AS signer_person_id
+           CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE p_signer_person_id END AS signer_person_id
     FROM unnest(v_dogs) AS dx(id)
     JOIN public.dogs d ON d.id = dx.id
     CROSS JOIN unnest(v_versions) AS vx(id)
@@ -591,8 +599,8 @@ BEGIN
   ORDER BY 2, 3;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.record_waiver_acceptances(uuid, uuid[], uuid[], text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.record_waiver_acceptances(uuid, uuid[], uuid[], text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Entries: the one rule, and the link

@@ -14,7 +14,7 @@
 --     caller does not own is refused (42501); the current version for two dogs records two rows with the caller as
 --     signer; recording again is idempotent
 -- W7  paper acceptance: an exhibitor cannot record one (42501); the secretary records the OLD version (what her
---     device showed) for dog 403: the signer is the dog's owner, recorded_by is the secretary
+--     device showed) for dog 403: the signer is the person the desk names, recorded_by is the secretary
 -- W8  reads: the exhibitor and the club admin see no acceptance; the secretary sees all three, and can still read the
 --     version-1 text behind an acceptance after the waiver moved to version 2
 -- W9  entries: a signed-in caller cannot file a new entry for a dog with no acceptance (23514, waiver_required);
@@ -22,9 +22,10 @@
 --     a moved entry and an upsert of an existing entry pass; a show with no waivers is untouched
 -- W10 an acceptance never changes except its signer (a person merge)
 -- W12 Codex PR 5280: a move from another dog's entry, an upsert that swaps the dog, and a restore are checked;
---     a stranger's direct insert meets the entries policy (42501), never a waiver answer; a paper waiver for a dog
---     with no owner is refused (22023); every acceptance keeps its own version, method, signer and recorder (a second
---     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none)
+--     a stranger's direct insert meets the entries policy (42501), never a waiver answer; a paper waiver naming no
+--     signer is refused (22023), an online one naming someone else 42501; every acceptance keeps its own version, method, signer and recorder (a second
+--     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none, even after the
+--     dog's owner changed between an offline paper copy and its replay)
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -181,7 +182,7 @@ SELECT pg_temp.expect_eq(
   (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.set_show_waivers(uuid, uuid[])', 'EXECUTE')
    OR has_function_privilege('anon', 'public.get_show_waivers(uuid)', 'EXECUTE')
-   OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text)', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.retire_club_waiver(uuid)', 'EXECUTE'))::text,
   'false', 'W1c anon cannot execute the waiver functions');
 
@@ -304,21 +305,21 @@ SELECT pg_temp.expect_eq(
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper')$q$,
-         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id'),
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper', %L)$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id', pg_temp.id('011')),
   '42501', 'W7a an exhibitor cannot record a paper waiver');
 SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.record_waiver_acceptances(
      pg_temp.id('101'), ARRAY[pg_temp.id('403')],
-     ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper'))::text,
+     ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper', pg_temp.id('017')))::text,
   '1', 'W7b the secretary records the version her device showed (version 1) on paper');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT signer_person_id::text || '/' || recorded_by::text || '/' || method FROM public.waiver_acceptances
    WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('403')),
   pg_temp.id('017')::text || '/' || pg_temp.id('014')::text || '/paper',
-  'W7c paper: the dog''s owner signed, the secretary recorded');
+  'W7c paper: the person who signed the paper is the signer, the secretary recorded');
 
 -- ---------------------------------------------------------------------------
 -- W8 reads: show secretary only
@@ -458,19 +459,33 @@ SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_sqlstate(
   format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper')$q$,
          pg_temp.id('101'), pg_temp.id('405'), current_setting('myk9.w2')::jsonb->>'version_id'),
-  '22023', 'W12f a paper waiver for a dog with no owner is refused', 'waiver_signer_missing');
+  '22023', 'W12f a paper waiver that names no signer is refused', 'waiver_signer_missing');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper', %L)$q$,
+         pg_temp.id('101'), pg_temp.id('405'), current_setting('myk9.w2')::jsonb->>'version_id', pg_temp.id('999')),
+  '22023', 'W12f2 a paper signer who is not a person is refused', 'waiver_signer_missing');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'online', %L)$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w2')::jsonb->>'version_id', pg_temp.id('017')),
+  '42501', 'W12f3 an online acceptance cannot name someone else as the signer');
+SELECT pg_temp.as_user('014');
 
 -- Every acceptance keeps its own people (Codex PR 5280 round 2). Dog 402 accepted version 2 online (W6).
 -- The desk records the paper version 1 it showed: a new row, the online one untouched.
 SELECT count(*) FROM public.record_waiver_acceptances(
-  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('011'));
 -- A second staff member (the club admin, a show official) records the same paper version: her own row.
 SELECT pg_temp.as_user('016');
 SELECT count(*) FROM public.record_waiver_acceptances(
-  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('011'));
 -- The same staff member retrying is not a new acceptance.
 SELECT count(*) FROM public.record_waiver_acceptances(
-  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper');
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('011'));
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(v.version::text || '/' || a.method || '/' || a.signer_person_id::text || '/' || a.recorded_by::text,
@@ -495,5 +510,19 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.waiver_acceptances
    WHERE show_id = pg_temp.id('101') AND dog_id = pg_temp.id('402') AND signer_person_id = pg_temp.id('017'))::text,
   '2/1', 'W12h a new owner''s acceptance is a new row signed by her');
+
+-- An offline replay of the same paper copy after the owner was corrected keeps the person who signed it: no new
+-- row naming the new owner (Codex PR 5280 round 3).
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('402')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('011'));
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(a.signer_person_id::text, ',') FROM public.waiver_acceptances a
+   WHERE a.show_id = pg_temp.id('101') AND a.dog_id = pg_temp.id('402') AND a.method = 'paper'
+     AND a.recorded_by = pg_temp.id('014')),
+  pg_temp.id('011')::text, 'W12i a paper replay after an owner change adds no row and keeps the signer');
 
 ROLLBACK;

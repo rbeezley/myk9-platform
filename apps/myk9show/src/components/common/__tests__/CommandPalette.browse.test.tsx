@@ -147,7 +147,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
       'Printing and reports',
       'Logistics',
     ]);
-    expect(within(columns).getByText('Edit show')).toBeInTheDocument();
+    expect(within(columns).getByText('Show details')).toBeInTheDocument();
     // Close the show is its own block under the columns, never a row among the routine tools.
     const close = screen.getByTestId('header-action-group-tools-close');
     expect(columns).not.toContainElement(close);
@@ -204,7 +204,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
     expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
     expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
-    expect(option('show-settings')).toHaveTextContent(/^Edit show$/);
+    expect(option('show-settings')).toHaveTextContent(/^Show details$/);
   });
 
   it('ends a row with its registry badge', () => {

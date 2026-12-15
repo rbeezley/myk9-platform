@@ -161,7 +161,8 @@ export async function walkClubShowScreens(
     .click();
   await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
   const lines = await capture('club show: Actions and search', '[role="dialog"]');
-  if (!lines.some(line => /^Edit show$/.test(line))) missed.push('club show: Actions and search');
+  if (!lines.some(line => /^Show details$/.test(line)))
+    missed.push('club show: Actions and search');
   await page.keyboard.press('Escape');
   return missed;
 }

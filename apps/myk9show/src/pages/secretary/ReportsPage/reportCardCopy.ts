@@ -1,3 +1,4 @@
+import { REPORT_SEARCH_ALIASES } from '@/lib/reports/reportSearchAliases';
 import type { ReportDefinition, ReportScopeKind } from '@/lib/reports/types';
 
 /**
@@ -53,6 +54,37 @@ export const REPORT_WHY: Record<string, string> = {
   'akc-scent-work-setup-cheat-sheet':
     'Three landscape pages of AKC search setup values by element and level, for judges and secretaries.',
 };
+
+/**
+ * The name a secretary sees on a report card, where it differs from the report's own name. The
+ * check-in sheet is her run order, and the Show tools menu calls it the same (MYK9-3057).
+ */
+export const REPORT_CARD_NAME: Record<string, string> = {
+  'check-in-sheet': 'Run order (check-in sheet)',
+};
+
+export function reportCardName(report: Pick<ReportDefinition, 'id' | 'name'>): string {
+  return REPORT_CARD_NAME[report.id] ?? report.name;
+}
+
+/** Does a Reports search match this report by name, reason, scope or the menu's search words? */
+export function reportMatchesSearch(
+  report: Pick<ReportDefinition, 'id' | 'name'>,
+  query: string
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  const aliases = (REPORT_SEARCH_ALIASES as Record<string, readonly string[] | undefined>)[
+    report.id
+  ];
+  const haystack = [
+    report.name,
+    reportCardName(report),
+    REPORT_WHY[report.id] ?? '',
+    ...(aliases ?? []),
+  ];
+  return haystack.some(text => text.toLowerCase().includes(needle));
+}
 
 /**
  * Reports the Show Desk cockpit also offers, per class. Mirrors the `REPORTS`

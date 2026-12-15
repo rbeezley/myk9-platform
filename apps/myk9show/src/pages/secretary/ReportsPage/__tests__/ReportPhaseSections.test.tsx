@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
+import userEvent from '@testing-library/user-event';
 
 import { getReportsForRegistries, reportRegistry } from '@/lib/reports/reportRegistry';
 import type { ShowTimePhase } from '@/lib/reports/reportPhaseOrder';
@@ -205,11 +206,30 @@ describe('ReportPhaseSections', () => {
     });
   });
 
+  describe('search (MYK9-3057)', () => {
+    it('finds the run order sheet by her own words', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'run order');
+      expect(cardIds()).toContain('check-in-sheet');
+      expect(cardIds()).not.toContain('armband-labels');
+    });
+
+    it('finds a report by a menu search word, and says so when nothing matches', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      const box = screen.getByRole('searchbox', { name: 'Search reports' });
+      await userEvent.type(box, 'owe');
+      expect(cardIds()).toContain('financial-report');
+      await userEvent.clear(box);
+      await userEvent.type(box, 'zzzz');
+      expect(screen.getByRole('status')).toHaveTextContent('No report matches "zzzz".');
+    });
+  });
+
   describe('cards', () => {
     it('shows name, scope, reason and action for a report', () => {
       render(<ReportPhaseSections {...defaultProps} trials={[]} />);
       const card = document.querySelector('[data-report-id="check-in-sheet"]') as HTMLElement;
-      expect(within(card).getByText('Check-in Sheet')).toBeInTheDocument();
+      expect(within(card).getByText('Run order (check-in sheet)')).toBeInTheDocument();
       expect(within(card).getByText('Per trial or per class')).toBeInTheDocument();
       expect(card).toHaveTextContent(REPORT_WHY['check-in-sheet']!);
       expect(within(card).getByTestId('report-card-action')).toHaveTextContent('Print');

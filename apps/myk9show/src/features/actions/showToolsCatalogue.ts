@@ -20,6 +20,7 @@ import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { TRIAL_SECRETARY_ONLY_REASON } from './trialSecretaryAccess';
 import { buildSelectClassesAction } from './selectClassesAction';
 import type { ActionIconName, AppAction } from './actionRegistry';
+import { REPORT_SEARCH_ALIASES } from '@/lib/reports/reportSearchAliases';
 import { SHOW_DESK_TOOL_PARAM, type ShowToolItem } from './showToolActions';
 
 /**
@@ -188,9 +189,17 @@ const ROWS: readonly RowSpec[] = [
   {
     id: 'message-exhibitors',
     group: 'tools-messages',
-    label: 'Message exhibitors',
+    label: 'Send a message',
     description: "Send a message or email to this show's exhibitors",
-    aliases: ['email everyone', 'email all', 'email exhibitors', 'announcement', 'compose', 'send'],
+    aliases: [
+      'message exhibitors',
+      'email everyone',
+      'email all',
+      'email exhibitors',
+      'announcement',
+      'compose',
+      'send',
+    ],
     icon: 'message',
     href: showId => `${messagesHref(showId)}&compose=1`,
   },
@@ -206,9 +215,9 @@ const ROWS: readonly RowSpec[] = [
   {
     id: 'email-delivery',
     group: 'tools-messages',
-    label: 'Email delivery',
+    label: 'Email delivery status',
     description: "See which of this show's emails arrived and which need attention",
-    aliases: ['bounced', 'did my email arrive', 'delivery status'],
+    aliases: ['email delivery', 'bounced', 'did my email arrive', 'delivery status'],
     icon: 'email-delivery',
     href: showId => `${messagesHref(showId)}&view=email`,
   },
@@ -233,7 +242,7 @@ const ROWS: readonly RowSpec[] = [
   {
     id: 'entry-limits',
     group: 'tools-setup',
-    label: 'Entry limits',
+    label: 'Entry limits (judge limits)',
     description: 'Daily limit per judge, and the waitlist that follows',
     aliases: ['limit', 'limits', 'cap', 'daily', 'judge limit', 'daily limit', 'max entries'],
     icon: 'entry-forms',
@@ -244,7 +253,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-reports',
     label: 'Run order (check-in sheet)',
     description: 'Run or armband order',
-    aliases: ['running order', 'run order', 'check-in sheet', 'armband order', 'order of run'],
+    aliases: REPORT_SEARCH_ALIASES['check-in-sheet'],
     icon: 'reports',
     href: reportHref('check-in-sheet'),
   },
@@ -252,7 +261,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'score-sheets',
     group: 'tools-reports',
     label: 'Score sheets',
-    aliases: ['scoresheet', 'score sheet', 'paper', 'judge sheet'],
+    aliases: REPORT_SEARCH_ALIASES.scoresheet,
     icon: 'reports',
     href: reportHref('scoresheet'),
   },
@@ -260,7 +269,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'results-sheet',
     group: 'tools-reports',
     label: 'Results sheet',
-    aliases: ['results report', 'placements'],
+    aliases: REPORT_SEARCH_ALIASES['results-sheet'],
     icon: 'reports',
     href: reportHref('results-sheet'),
   },
@@ -268,7 +277,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'armband-labels',
     group: 'tools-reports',
     label: 'Armband labels',
-    aliases: ['armbands', 'armband numbers', 'labels'],
+    aliases: REPORT_SEARCH_ALIASES['armband-labels'],
     icon: 'reports',
     href: reportHref('armband-labels'),
   },
@@ -277,7 +286,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-reports',
     label: 'Financial report',
     description: 'Totals and outstanding',
-    aliases: ['money', 'owe', 'outstanding', 'revenue', 'payments', 'totals'],
+    aliases: REPORT_SEARCH_ALIASES['financial-report'],
     icon: 'reports',
     href: reportHref('financial-report'),
   },
@@ -409,8 +418,8 @@ export function buildShowToolsCatalogue(
       // mounted, so the panel opens over the tab she is on; on a sibling route no shell is
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
-      label: 'Edit show',
-      aliases: ['show details', 'edit show details', 'settings'],
+      label: 'Show details',
+      aliases: ['edit show', 'edit show details', 'settings', 'change show'],
       href: shellMounted ? '?edit=true' : `/shows/${encodeURIComponent(showId)}?edit=true`,
       group: 'tools-setup',
       icon: 'edit',

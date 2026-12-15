@@ -68,6 +68,7 @@ export function useClassCopy(params: UseClassCopyParams) {
   const [busy, setBusy] = useState(false);
   /** The trial whose button started the work in flight, so only it shows the progress line. */
   const [busyTrialId, setBusyTrialId] = useState<string | null>(null);
+  const [busyDogId, setBusyDogId] = useState<string | null>(null);
   const busyRef = useRef(false);
   // The selections prop moves while the awaits below run; always write against the latest.
   const selectionsRef = useRef(params.classSelections);
@@ -96,6 +97,7 @@ export function useClassCopy(params: UseClassCopyParams) {
       p.addingItemRef.current = COPY_IN_FLIGHT;
       setBusy(true);
       setBusyTrialId(mode === 'previous' ? (targetIds[0] ?? sourceTrialId) : sourceTrialId);
+      setBusyDogId(dogId);
       try {
         const ctx = p.getContext();
         const dog = p.dogs.find(d => d.id === dogId);
@@ -175,6 +177,7 @@ export function useClassCopy(params: UseClassCopyParams) {
         if (mountedRef.current) {
           setBusy(false);
           setBusyTrialId(null);
+          setBusyDogId(null);
         }
       }
     },
@@ -193,6 +196,7 @@ export function useClassCopy(params: UseClassCopyParams) {
     p.addingItemRef.current = COPY_IN_FLIGHT;
     setBusy(true);
     setBusyTrialId(current.originTrialId);
+    setBusyDogId(current.dogId);
     try {
       let selections = selectionsRef.current;
       let failures = 0;
@@ -222,11 +226,12 @@ export function useClassCopy(params: UseClassCopyParams) {
       if (mountedRef.current) {
         setBusy(false);
         setBusyTrialId(null);
+        setBusyDogId(null);
       }
     }
   }, [result]);
 
   const dismiss = useCallback(() => setResult(null), []);
 
-  return { result, busy, busyTrialId, run, undo, dismiss };
+  return { result, busy, busyTrialId, busyDogId, run, undo, dismiss };
 }

@@ -738,7 +738,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                             onClick={() => {
                               if (item.fix === 'registration') {
                                 setRegistrationRegistryId(
-                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                                  item.registryId ??
+                                    resolveConfiguredRegistryId(showTrials[0]?.registryId)
                                 );
                                 openRegistrationEditor(dogId);
                               } else if (dog?.owner) {
@@ -808,7 +809,9 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                   sourceClasses(elementGroups).length > 0
                                 }
                                 busy={copy.busy}
-                                showWorking={copy.busyTrialId === trial.id}
+                                showWorking={
+                                  copy.busyTrialId === trial.id && copy.busyDogId === dogId
+                                }
                                 blockedReason={useCartFlow ? blockedReason : null}
                                 onCopyPrevious={() =>
                                   previousId &&

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Info, CheckCircle2, ClipboardList } from 'lucide-react';
+import { ChevronRight, Info, CheckCircle2, ClipboardList, AlertCircle } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,10 @@ interface DogTabTriggerProps {
   isActive: boolean;
   existingEntryCount: number;
   cartCount: number;
+  /** Chip text from `dogReadinessChipText` ("1 step to enter"); null when ready. */
+  readinessText?: string | null | undefined;
+  /** What is missing, for the chip's tooltip. */
+  readinessDetail?: string | undefined;
 }
 
 export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
@@ -28,6 +32,8 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
   isActive,
   existingEntryCount,
   cartCount,
+  readinessText = null,
+  readinessDetail,
 }) => (
   <TabsTrigger
     key={dogId}
@@ -43,6 +49,18 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
   >
     <span>{dog?.callName || dog?.name || 'Unknown'}</span>
     <div className="flex items-center gap-1">
+      {readinessText && (
+        // A label, not a button: the tab is already a button. Selecting the tab
+        // opens the panel whose fix buttons sit under the readiness note.
+        <Badge
+          variant="outline"
+          className="h-5 px-1.5 text-xs gap-0.5 border-warning text-foreground"
+          title={readinessDetail}
+        >
+          <AlertCircle className="h-3 w-3" aria-hidden="true" />
+          {readinessText}
+        </Badge>
+      )}
       {existingEntryCount > 0 && (
         <Badge
           variant="default"

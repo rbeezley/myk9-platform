@@ -55,7 +55,7 @@ export function waiverRequiredMessage(
   savedClassNames: readonly (string | null | undefined)[] = []
 ): string {
   const sentence = serverSentence.trim().replace(/\.?$/, '.');
-  const refused = `${sentence} Nothing was charged. Open your entry, tick each waiver, then try again.`;
+  const refused = `${sentence} Nothing was charged. Open your entry, read the waivers and type your full name, then try again.`;
   return withSavedWaitlistRequests(refused, savedClassNames);
 }
 

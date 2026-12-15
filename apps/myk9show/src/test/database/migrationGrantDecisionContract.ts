@@ -35,6 +35,8 @@ const ANON_EXECUTE_KEEP_LIST: Readonly<Record<string, string>> = {
     "MYK9-1450 (20261027213700): the batched form of get_show_judges(uuid), so class replication pays one round trip per sync instead of one per show. MYK9-3030 (20261213233700) rewrote it as one set-based SECURITY DEFINER query (it was an INVOKER wrapper looping get_show_judges per show, 17-20 ms a call). It copies get_show_judges' gate, filters and columns unchanged (see its entry above), so an anon caller gets exactly the rows that function's own gate admits; it adds no predicate and no column. Covered by supabase/tests/myk9_3030_get_shows_judges_set_based_test.sql: its rows equal the per-show union as anon, a secretary and a site admin.",
   'get_shows_class_hide_counts(uuid[])':
     'MYK9-1450 (20261027213700): the batched form of get_show_class_hide_counts(uuid), anon-executable since 20260830240000 because anonymous class replication calls it. SECURITY INVOKER over that definer function per show id, so its show-role and judge-assignment checks still decide every row; anon gets none (0 rows on the rolled-back verification, 64 for a secretary, identical to the per-show calls).',
+  'unfollow_club_by_token(uuid)':
+    "MYK9-3069 (20261215154100): the 'stop these alerts' link in a club-follow email works signed out. The uuid token is random and lives only in that exhibitor's own email; the function deletes that one follow and answers true for any token, so it cannot be used to probe which tokens exist.",
   'has_role(text, uuid)': 'Anon-readable RLS policies use this role predicate.',
   'is_club_admin(uuid)': 'Anon-readable RLS policies use this club authorization predicate.',
   'is_platform_admin()': 'Anon-readable RLS policies use this platform authorization predicate.',

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { dayOfEntryCloseProblem } from '@/features/dayOfEntry/dayOfEntryRule';
 import type { DayOfEntrySettings } from '@/components/shows/useDayOfEntrySettings';
+import { changedShowSaveData } from './ShowEditPanel.helpers';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 
 const WHY = 'This show takes day-of entries, so entries have to close';
@@ -15,17 +16,14 @@ const WHY = 'This show takes day-of entries, so entries have to close';
 export function withDayOfEntryClose(
   schema: z.ZodSchema<ShowEditFormData>,
   settings: Pick<DayOfEntrySettings, 'accepts' | 'trials'> | undefined,
-  opened: Pick<ShowEditFormData, 'entryCloseDate' | 'entryCloseTime'>
+  opened: ShowEditFormData
 ): z.ZodSchema<ShowEditFormData> {
   if (!settings?.accepts) return schema;
   return (schema as z.ZodType<ShowEditFormData>).superRefine((data, ctx) => {
-    // The trigger fires only when the close changes, so an untouched close never blocks an
-    // unrelated edit (the trial may have moved since).
-    if (
-      data.entryCloseDate === opened.entryCloseDate &&
-      data.entryCloseTime === opened.entryCloseTime
-    )
-      return;
+    // Only a close the save would send can trip the trigger (a trial may have moved since), and
+    // the save's own diff decides that, so this guard cannot disagree with it.
+    const changed = changedShowSaveData(opened, data);
+    if (!('entryCloseDate' in changed) && !('entryCloseTime' in changed)) return;
     const problem = dayOfEntryCloseProblem({
       entryCloseDate: data.entryCloseDate,
       entryCloseTime: data.entryCloseTime,

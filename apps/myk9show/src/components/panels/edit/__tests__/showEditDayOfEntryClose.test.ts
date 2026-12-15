@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { showToFormData } from '../ShowEditPanel.helpers';
 import type { ShowEditFormData } from '../ShowEditPanel.types';
 import { withDayOfEntryClose } from '../showEditDayOfEntryClose';
 
@@ -8,13 +9,19 @@ const base = z.object({
   entryCloseTime: z.string().optional(),
 }) as unknown as z.ZodSchema<ShowEditFormData>;
 
-const opened = { entryCloseDate: '2027-03-06', entryCloseTime: '08:00' };
+const formWith = (entryCloseDate: string, entryCloseTime: string): ShowEditFormData => ({
+  ...showToFormData({}),
+  entryCloseDate,
+  entryCloseTime,
+});
+// Opened with a close that was already off the event day, so every case below changes it.
+const opened = formWith('2027-02-01', '08:00');
 const trials = [{ date: '2027-03-06', plannedStartTime: '9:00 AM' }];
 const parse = (
   schema: z.ZodSchema<ShowEditFormData>,
   entryCloseDate: string,
   entryCloseTime: string
-) => schema.safeParse({ entryCloseDate, entryCloseTime });
+) => schema.safeParse(formWith(entryCloseDate, entryCloseTime));
 
 describe('withDayOfEntryClose (MYK9-3065)', () => {
   it('passes everything when day-of entries are off or not read yet', () => {
@@ -43,14 +50,11 @@ describe('withDayOfEntryClose (MYK9-3065)', () => {
     expect(!result.success && result.error.issues[0]?.path).toEqual(['entryCloseDate']);
   });
 
-  it('lets an untouched close pass even when the trial has moved', () => {
+  it('lets an untouched close pass even when the trial has moved, whatever its notation', () => {
     const schema = withDayOfEntryClose(
       base,
       { accepts: true, trials },
-      {
-        entryCloseDate: '2027-03-01',
-        entryCloseTime: '08:00',
-      }
+      formWith('2027-03-01T00:00:00+00:00', '08:00')
     );
     expect(parse(schema, '2027-03-01', '08:00').success).toBe(true);
   });

@@ -1,0 +1,82 @@
+/**
+ * MYK9-3045: the random-draw branch of the payment-step submit, kept out of submitPaymentStep.
+ *
+ * The method is read fresh at the moment of submitting, never from a cached or defaulted value:
+ * a slow or failed read must not let a draw show take card payment or admit a dog directly.
+ */
+import { notifications } from '@/lib/notifications';
+import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
+import {
+  DISMISS_ACTION,
+  DRAW_ENTERED_MESSAGE,
+  submitEntryDrawRequests,
+} from '@/features/registration/submitEntryDrawRequests';
+import { fetchShowEntryMethod } from '@/features/registration/useShowEntryMethod';
+import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
+import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
+import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
+
+export interface DrawSubmitContext {
+  showId: string;
+  currentWorkflowMode: WorkflowMode;
+  exhibitorProfileId: string;
+  handlerAssignments: Record<string, HandlerInfo>;
+  invalidateOwnTodayEntries: () => void;
+  discardDraftsWithoutFinalSave: (handledClasses: HandledDraftClass[]) => void;
+  clearOwnCart: () => Promise<void>;
+  navigate: (to: string) => void;
+}
+
+/**
+ * Resolves true when the entry was filed as draw requests (the caller returns), false when the
+ * show takes entries the ordinary way. Throws when the show is a draw and this path cannot take it.
+ */
+export async function submitDrawEntryIfRequired(
+  ctx: DrawSubmitContext,
+  selections: ClassSelectionData[]
+): Promise<boolean> {
+  const exhibitor = ctx.currentWorkflowMode === 'exhibitor';
+  let method: Awaited<ReturnType<typeof fetchShowEntryMethod>>;
+  try {
+    method = await fetchShowEntryMethod(ctx.showId);
+  } catch (error) {
+    // An exhibitor who cannot be told how this show takes entries must not be charged blind.
+    // Staff keep working offline: the desk is the one place a draw show can be keyed by hand.
+    if (exhibitor) {
+      throw new PlainEntryError(
+        'We could not check how this show takes entries. Check your connection and try again.'
+      );
+    }
+    return false;
+  }
+  if (method !== 'random_draw') return false;
+  if (!exhibitor) {
+    throw new PlainEntryError(
+      'This show uses a random draw, so a mailed entry cannot be keyed in directly. The owner enters the draw from their own account.'
+    );
+  }
+
+  const filed: HandledDraftClass[] = [];
+  try {
+    await submitEntryDrawRequests({
+      exhibitorProfileId: ctx.exhibitorProfileId,
+      classSelections: selections,
+      handlerAssignments: ctx.handlerAssignments,
+      onFiled: (dogId, classId) => filed.push({ dogId, classId }),
+    });
+  } catch (error) {
+    // Requests already filed stay filed: take them out of the draft so a retry sends only the rest.
+    if (filed.length > 0) {
+      ctx.invalidateOwnTodayEntries();
+      ctx.discardDraftsWithoutFinalSave(filed);
+    }
+    throw error;
+  }
+  ctx.invalidateOwnTodayEntries();
+  ctx.discardDraftsWithoutFinalSave(filed);
+  // The picker put these classes in the shopping cart; a draw request is never paid from it.
+  await ctx.clearOwnCart();
+  notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
+  ctx.navigate('/exhibitor/entries');
+  return true;
+}

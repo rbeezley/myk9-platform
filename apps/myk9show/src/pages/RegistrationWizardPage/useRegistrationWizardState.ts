@@ -90,6 +90,10 @@ export const defaultPaymentForMode = (mode: WorkflowMode): PaymentMethod | undef
  * URL late-entry hints only describe an organizer's workflow when paired with
  * a non-exhibitor role. Exhibitors can append the same params themselves.
  */
+function allSelectedClassIds(selections: ClassSelectionData[]): Set<string> {
+  return new Set(selections.flatMap(s => s.selectedClasses.map(c => c.classId)));
+}
+
 export function isOrganizerLateEntryMode(
   workflowMode: WorkflowMode,
   isLateEntryMode: boolean
@@ -608,10 +612,16 @@ export function useRegistrationWizardState() {
               entryWindowTimezone,
             }
           : undefined,
-        capacityReady ? registrationCapacity.waitlistClassIds : new Set(),
+        // MYK9-3045: a draw request owes nothing today, whatever the classes would cost.
+        drawEntry
+          ? allSelectedClassIds(classSelections)
+          : capacityReady
+            ? registrationCapacity.waitlistClassIds
+            : new Set(),
         juniorHandlerDogIds
       ),
     [
+      drawEntry,
       registrationData.selectedDogs,
       classSelections,
       dogs,

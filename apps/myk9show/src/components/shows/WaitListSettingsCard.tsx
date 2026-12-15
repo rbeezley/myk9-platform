@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -143,6 +144,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
     },
   });
   const entryMethodErrorCode = (entryMethodMutation.error as { code?: string } | null)?.code;

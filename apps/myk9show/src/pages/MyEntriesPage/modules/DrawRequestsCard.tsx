@@ -16,12 +16,14 @@ interface DrawRequestLine {
   status: string;
   dogName: string;
   className: string;
+  trialName: string;
   showName: string;
 }
 
 const STATUS_COPY: Record<string, string> = {
   requested: 'In the draw. Nothing is charged unless you are drawn in.',
-  drawn_in: 'Drawn in. Check your payment link to keep your place.',
+  drawn_in:
+    'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
   waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
 };
 
@@ -57,6 +59,7 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
       status: r.status,
       dogName: dog?.call_name || dog?.name || 'Your dog',
       className: cls?.name ?? 'A class',
+      trialName: cls?.trials?.name ?? '',
       showName: cls?.trials?.shows?.name ?? 'the show',
     };
   });
@@ -70,6 +73,9 @@ export function DrawRequestsCard() {
   const { data: lines = [] } = useQuery({
     queryKey: drawRequestsKey(exhibitorId),
     enabled: !!exhibitorId,
+    // A request filed a moment ago must show on arrival, never a cached empty list.
+    staleTime: 0,
+    refetchOnMount: 'always',
     queryFn: () => readDrawRequests(exhibitorId as string),
   });
 
@@ -98,6 +104,7 @@ export function DrawRequestsCard() {
             <div>
               <p className="font-medium">
                 {line.dogName}: {line.className}
+                {line.trialName ? `, ${line.trialName}` : ''}
               </p>
               <p className="text-sm text-muted-foreground">
                 {line.showName}. {STATUS_COPY[line.status] ?? ''}

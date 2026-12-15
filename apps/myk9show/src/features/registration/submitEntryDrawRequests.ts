@@ -10,7 +10,7 @@ import { realHandlerName } from '@/utils/registrationToCartItems';
 import { PlainEntryError } from './entrySubmitErrorCopy';
 
 export const DRAW_ENTERED_MESSAGE =
-  'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in you will get a payment link.';
+  'You are entered in the draw. Nothing was charged. The secretary runs the draw when entries close, and if you are drawn in your place is offered to you to pay for. Watch Waiting for you and your email.';
 
 export const DISMISS_ACTION = { label: 'Dismiss', onClick: () => {} };
 
@@ -21,12 +21,15 @@ export interface SubmitEntryDrawRequestsParams {
   exhibitorProfileId: string;
   classSelections: ClassSelectionData[];
   handlerAssignments: Record<string, HandlerInfo>;
+  /** Called after each request is filed, so a later refusal cannot lose track of the earlier ones. */
+  onFiled?: (dogId: string, classId: string) => void;
 }
 
 export async function submitEntryDrawRequests({
   exhibitorProfileId,
   classSelections,
   handlerAssignments,
+  onFiled,
 }: SubmitEntryDrawRequestsParams): Promise<{
   filedClassIds: { dogId: string; classId: string }[];
 }> {
@@ -53,6 +56,7 @@ export async function submitEntryDrawRequests({
         throw error;
       }
       filed.push({ dogId: selection.dogId, classId });
+      onFiled?.(selection.dogId, classId);
     }
   }
   return { filedClassIds: filed };

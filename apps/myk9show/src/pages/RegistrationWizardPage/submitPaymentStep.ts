@@ -24,11 +24,7 @@ import {
   PlainEntryError,
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
-import {
-  DISMISS_ACTION,
-  DRAW_ENTERED_MESSAGE,
-  submitEntryDrawRequests,
-} from '@/features/registration/submitEntryDrawRequests';
+import { submitDrawEntryIfRequired } from './submitDrawEntry';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -290,18 +286,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (isExhibitorDrawEntry(ctx)) {
-      const drawSelections = selectionsOfSelectedDogs(ctx);
-      await submitEntryDrawRequests({
-        exhibitorProfileId: ctx.exhibitorProfileId,
-        classSelections: drawSelections,
-        handlerAssignments: ctx.handlerAssignments,
-      });
-      // Filed: retire the draft and send her to her entries, where the requests can be withdrawn.
-      ctx.invalidateOwnTodayEntries();
-      ctx.discardDraftsWithoutFinalSave(handledClasses(drawSelections));
-      notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
-      ctx.navigate('/exhibitor/entries');
+    if (
+      await submitDrawEntryIfRequired(
+        { ...ctx, clearOwnCart: () => clearOwnCartAfterSubmit(ctx) },
+        selectionsOfSelectedDogs(ctx)
+      )
+    ) {
       return false;
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);

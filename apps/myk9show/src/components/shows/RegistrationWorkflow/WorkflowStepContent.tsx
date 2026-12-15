@@ -396,6 +396,7 @@ export function WorkflowStepContent({
               classSelections={optimisticState.classSelections}
               onSelectionChange={onClassSelectionChange}
               showId={showId}
+              drawEntry={drawEntry}
               workflowMode={currentWorkflowMode}
               ownerAddressWarnOnly={offlineFirstCreate}
               handlerAssignments={optimisticState.handlerAssignments}

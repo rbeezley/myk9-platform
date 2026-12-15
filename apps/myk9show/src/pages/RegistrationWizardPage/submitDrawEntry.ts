@@ -13,11 +13,17 @@ import {
 } from '@/features/registration/submitEntryDrawRequests';
 import {
   fetchShowEntryMethod,
-  lastKnownShowPhase,
+  confirmedShowPhase,
 } from '@/features/registration/useShowEntryMethod';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
+
+const DESK_UNCONFIRMED_MESSAGE =
+  'This device has not confirmed how this show takes entries, so the desk cannot key one while offline. Connect once to check, then you can keep going offline.';
+
+const DESK_DRAW_OFFLINE_MESSAGE =
+  'This show uses a random draw and this device has not seen its draw run, so an entry cannot be keyed in. Connect to refresh once the draw has run.';
 
 const DESK_DRAW_MESSAGE =
   'This show uses a random draw, so an entry cannot be keyed in directly. The owner enters the draw from their own account.';
@@ -54,11 +60,11 @@ export async function submitDrawEntryIfRequired(
         'We could not check how this show takes entries. Check your connection and try again.'
       );
     }
-    // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
-    // is recorded that the server would only reject at sync. A show never seen stays open.
-    if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
-      throw new PlainEntryError(DESK_DRAW_MESSAGE);
-    }
+    // Offline desk: only an answer the server gave this device counts. A draw show, or no answer at all,
+    // is refused so no local entry or payment is recorded that the server would only reject at sync.
+    const confirmed = confirmedShowPhase(ctx.showId);
+    if (!confirmed) throw new PlainEntryError(DESK_UNCONFIRMED_MESSAGE);
+    if (confirmed.phase === 'random_draw') throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
     return false;
   }
   if (method !== 'random_draw') {

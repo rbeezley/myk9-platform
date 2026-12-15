@@ -12,25 +12,43 @@ export type ShowEntryMethod = 'first_received' | 'random_draw';
 
 export const showEntryMethodKey = (showId: string) => ['show-entry-method', showId] as const;
 
-/** A fresh read, for the moment of submitting: never trust a cached value to decide who is charged. */
-const phaseKey = (showId: string) => `myk9.showEntryPhase.${showId}`;
+/**
+ * What the server last told this device about the show, kept so the offline desk has an answer.
+ *
+ * Written ONLY by fetchShowEntryMethod, i.e. by the server's own answer, with the time it arrived.
+ * Nothing a local write, a replica row or a cached screen says is stored here, so a stale local belief
+ * can never pose as a confirmation. A new key: the earlier unverified hints are ignored.
+ */
+const phaseKey = (showId: string) => `myk9.showEntryPhase.v2.${showId}`;
 
-/** What this device last learned about the show: the desk can still refuse a draw show while offline. */
-export function lastKnownShowPhase(showId: string): ShowEntryMethod | null {
+export interface ConfirmedShowPhase {
+  phase: ShowEntryMethod;
+  confirmedAt: string;
+}
+
+export function confirmedShowPhase(showId: string): ConfirmedShowPhase | null {
   try {
-    const value = window.localStorage.getItem(phaseKey(showId));
-    return value === 'random_draw' || value === 'first_received' ? value : null;
+    const raw = window.localStorage.getItem(phaseKey(showId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ConfirmedShowPhase> | null;
+    if (
+      (parsed?.phase === 'random_draw' || parsed?.phase === 'first_received') &&
+      typeof parsed.confirmedAt === 'string'
+    ) {
+      return { phase: parsed.phase, confirmedAt: parsed.confirmedAt };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-/** Called when a secretary changes the method or the draw runs, so this device's desk never lags the server. */
-export function rememberShowPhase(showId: string, phase: ShowEntryMethod): void {
+function recordConfirmedPhase(showId: string, phase: ShowEntryMethod): void {
   try {
-    window.localStorage.setItem(phaseKey(showId), phase);
+    const record: ConfirmedShowPhase = { phase, confirmedAt: new Date().toISOString() };
+    window.localStorage.setItem(phaseKey(showId), JSON.stringify(record));
   } catch {
-    // Storage full or blocked: the live read still decides when online.
+    // Storage full or blocked: the live read still decides when online, and the desk fails closed.
   }
 }
 
@@ -39,8 +57,17 @@ export async function fetchShowEntryMethod(showId: string): Promise<ShowEntryMet
   const { data, error } = await supabase.rpc('show_entry_phase', { p_show_id: showId });
   if (error) throw error;
   const phase = data === 'random_draw' ? 'random_draw' : 'first_received';
-  rememberShowPhase(showId, phase);
+  recordConfirmedPhase(showId, phase);
   return phase;
+}
+
+/** After the method is saved or the draw runs: ask the server again so this device's record catches up. */
+export async function refreshConfirmedShowPhase(showId: string): Promise<void> {
+  try {
+    await fetchShowEntryMethod(showId);
+  } catch {
+    // Offline or refused: the record keeps its last server answer and its time.
+  }
 }
 
 export function useShowEntryMethod(showId: string | undefined, enabled = true): ShowEntryMethod {

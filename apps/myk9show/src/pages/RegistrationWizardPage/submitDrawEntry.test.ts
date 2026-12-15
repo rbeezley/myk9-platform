@@ -3,10 +3,10 @@ import { submitDrawEntryIfRequired, type DrawSubmitContext } from './submitDrawE
 
 const fetchShowEntryMethod = vi.fn();
 const submitEntryDrawRequests = vi.fn();
-const lastKnownShowPhase = vi.fn();
+const confirmedShowPhase = vi.fn();
 vi.mock('@/features/registration/useShowEntryMethod', () => ({
   fetchShowEntryMethod: (...args: unknown[]) => fetchShowEntryMethod(...args),
-  lastKnownShowPhase: (...args: unknown[]) => lastKnownShowPhase(...args),
+  confirmedShowPhase: (...args: unknown[]) => confirmedShowPhase(...args),
 }));
 vi.mock('@/features/registration/submitEntryDrawRequests', () => ({
   DISMISS_ACTION: {},
@@ -54,17 +54,31 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
-  it('refuses the offline desk on a show last seen as a draw show', async () => {
+  it('refuses the offline desk on a show the server last confirmed as a draw show', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    lastKnownShowPhase.mockReturnValue('random_draw');
+    confirmedShowPhase.mockReturnValue({
+      phase: 'random_draw',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
       /random draw/
     );
   });
 
-  it('lets the offline desk carry on for a show never seen as a draw show', async () => {
+  it('refuses the offline desk when this device never got a confirmed answer', async () => {
     fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
-    lastKnownShowPhase.mockReturnValue(null);
+    confirmedShowPhase.mockReturnValue(null);
+    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
+      /not confirmed how this show takes entries/
+    );
+  });
+
+  it('lets the offline desk carry on when the server last confirmed first-received', async () => {
+    fetchShowEntryMethod.mockRejectedValue(new Error('offline'));
+    confirmedShowPhase.mockReturnValue({
+      phase: 'first_received',
+      confirmedAt: '2026-12-15T10:00:00Z',
+    });
     await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).resolves.toBe(
       false
     );

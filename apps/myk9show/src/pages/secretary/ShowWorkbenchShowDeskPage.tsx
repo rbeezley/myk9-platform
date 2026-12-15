@@ -4,6 +4,7 @@ import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
+import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useShowStore } from '@/store/showStore';
 import { useShowSettings } from '@/hooks/queries/useShowSettingsDatabase';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
@@ -82,6 +83,8 @@ export function ShowWorkbenchShowDeskPage() {
 function ShowWorkbenchShowDeskBody() {
   const params = useParams<{ showId?: string; id?: string }>();
   const showId = params.showId ?? params.id;
+  // MYK9-3076: while online, ask the server how this show takes entries so the offline desk has a confirmed answer.
+  useShowEntryMethod(showId, Boolean(showId) && isValidUUID(showId ?? ''));
   const { show: currentShow, isLoading } = useFastShowDetails(showId);
   const {
     trials,

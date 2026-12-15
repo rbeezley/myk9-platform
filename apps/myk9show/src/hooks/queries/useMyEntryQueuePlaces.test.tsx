@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  fetchMyEntryQueueAnswer,
   fetchMyEntryQueuePlaces,
   readOwnClaimStates,
   settledQueuePlaces,
@@ -156,6 +157,59 @@ describe('fetchMyEntryQueuePlaces', () => {
   it('throws the RPC error', async () => {
     rpc.mockResolvedValue({ data: null, error: new Error('boom') });
     await expect(fetchMyEntryQueuePlaces(['e1'])).rejects.toThrow('boom');
+  });
+});
+
+describe('fetchMyEntryQueueAnswer: class progress (MYK9-3080)', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+  });
+
+  it('reads the class counts and claim for an entry that is not waiting', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          entry_id: 'e1',
+          place: null,
+          claim_state: null,
+          class_finished: 11,
+          class_total: 24,
+          class_claim_state: 'live',
+        },
+        {
+          entry_id: 'e2',
+          place: 2,
+          claim_state: 'live',
+          class_finished: 3,
+          class_total: 10,
+          class_claim_state: 'paper',
+        },
+      ],
+      error: null,
+    });
+    const answer = await fetchMyEntryQueueAnswer(['e1', 'e2']);
+    expect(answer.classProgress.get('e1')).toEqual({
+      finished: 11,
+      total: 24,
+      claimState: 'live',
+    });
+    expect(answer.classProgress.get('e2')?.claimState).toBe('paper');
+    expect([...answer.places.keys()]).toEqual(['e2']);
+  });
+
+  it('gives no progress from an older server, an impossible count, or an unknown claim as live', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { entry_id: 'old', place: 1, claim_state: 'live' },
+        { entry_id: 'over', class_finished: 5, class_total: 4, class_claim_state: 'live' },
+        { entry_id: 'none', class_finished: 0, class_total: 0, class_claim_state: 'live' },
+        { entry_id: 'odd', class_finished: 1, class_total: 2, class_claim_state: 'weird' },
+      ],
+      error: null,
+    });
+    const { classProgress } = await fetchMyEntryQueueAnswer(['old', 'over', 'none', 'odd']);
+    expect([...classProgress.keys()]).toEqual(['odd']);
+    expect(classProgress.get('odd')?.claimState).toBe('stale');
   });
 });
 

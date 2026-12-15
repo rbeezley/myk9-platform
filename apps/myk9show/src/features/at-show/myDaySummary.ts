@@ -7,7 +7,7 @@
  * only whether a run is finished, and it never claims a count the row below would not: dogs
  * ahead comes only from a live server place (MYK9-992).
  */
-import type { QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
+import type { ClassProgressByEntry, QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
 
 export interface MyNextRun {
@@ -24,6 +24,12 @@ export interface MyNextRun {
   needsCheckIn: boolean;
   /** No running order posted yet, so there is no position to give. */
   orderPending: boolean;
+  /**
+   * MYK9-3080: how many of this class's dogs have finished, from the server. Null unless the
+   * class is scored on devices and recently active: a paper class is counted by hand later, and
+   * a quiet class's count may be old, so neither claims a number.
+   */
+  classProgress: { finished: number; total: number } | null;
 }
 
 export interface MyDaySummary {
@@ -52,7 +58,8 @@ function classify(detail: AtShowEntryDetail): EntryState {
 /** `ordered` is the day's list in running order (`orderMyEntriesToday`). */
 export function summarizeMyDay(
   ordered: readonly AtShowEntryDetail[],
-  places: QueuePlaces | undefined
+  places: QueuePlaces | undefined,
+  classProgress?: ClassProgressByEntry
 ): MyDaySummary {
   let doneRuns = 0;
   let outstanding = 0;
@@ -72,6 +79,7 @@ export function summarizeMyDay(
   let next: MyNextRun | null = null;
   if (upcoming) {
     const answer = places?.get(upcoming.entryId);
+    const progress = classProgress?.get(upcoming.entryId);
     next = {
       entryId: upcoming.entryId,
       dogName: upcoming.dogName,
@@ -83,6 +91,10 @@ export function summarizeMyDay(
       paper: answer ? answer.claimState === 'paper' : upcoming.scoresOnPaper === true,
       needsCheckIn: upcoming.checkInStatus === 'no-status',
       orderPending: !upcoming.hasRunOrder,
+      classProgress:
+        progress?.claimState === 'live'
+          ? { finished: progress.finished, total: progress.total }
+          : null,
     };
   }
   const totalRuns = doneRuns + outstanding;

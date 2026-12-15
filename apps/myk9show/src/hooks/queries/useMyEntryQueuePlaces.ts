@@ -38,6 +38,28 @@ export type QueuePlaces = ReadonlyMap<string, QueuePlace>;
 
 const NO_PLACES: QueuePlaces = new Map();
 
+/**
+ * MYK9-3080: how far through its class an own entry's class is. A count of runs that are
+ * finished, whatever their result; no outcome and no other exhibitor's data. `claimState` is the
+ * CLASS's (live | paper | stale), so a surface shows the count only when it is `live`.
+ */
+export interface ClassProgress {
+  finished: number;
+  total: number;
+  claimState: ClaimState;
+}
+
+/** Own entry id -> its class's progress. Absent when the server did not answer it. */
+export type ClassProgressByEntry = ReadonlyMap<string, ClassProgress>;
+
+const NO_CLASS_PROGRESS: ClassProgressByEntry = new Map();
+
+/** One answer of `get_my_entry_queue_places`: the places and the class progress, one read. */
+export interface QueueAnswer {
+  places: QueuePlaces;
+  classProgress: ClassProgressByEntry;
+}
+
 // The generated Database types gain this RPC at the post-push types regen; a
 // narrow client keeps the call typed until then (premiumPublishCoordinator).
 interface QueuePlacesRpcClient {
@@ -47,25 +69,56 @@ interface QueuePlacesRpcClient {
   ) => Promise<{ data: unknown; error: unknown }>;
 }
 
-export async function fetchMyEntryQueuePlaces(entryIds: readonly string[]): Promise<QueuePlaces> {
+export async function fetchMyEntryQueueAnswer(entryIds: readonly string[]): Promise<QueueAnswer> {
   const { data, error } = await (supabase as unknown as QueuePlacesRpcClient).rpc(
     'get_my_entry_queue_places',
     { p_entry_ids: [...entryIds] }
   );
   if (error) throw error;
   const places = new Map<string, QueuePlace>();
+  const classProgress = new Map<string, ClassProgress>();
   for (const row of Array.isArray(data) ? data : []) {
     const {
       entry_id: entryId,
       place,
       claim_state: claimState,
-    } = (row ?? {}) as { entry_id?: unknown; place?: unknown; claim_state?: unknown };
-    if (typeof entryId === 'string' && typeof place === 'number' && place >= 1) {
+      class_finished: finished,
+      class_total: total,
+      class_claim_state: classClaimState,
+    } = (row ?? {}) as {
+      entry_id?: unknown;
+      place?: unknown;
+      claim_state?: unknown;
+      class_finished?: unknown;
+      class_total?: unknown;
+      class_claim_state?: unknown;
+    };
+    if (typeof entryId !== 'string') continue;
+    if (typeof place === 'number' && place >= 1) {
       // A claim the client does not recognise is not a live count: read it as stale.
       places.set(entryId, { place, claimState: parseClaimState(claimState) ?? 'stale' });
     }
+    // An older server has no class columns: no progress, never a guess. A count that cannot be
+    // right (finished above total, nothing expected) is no count.
+    if (
+      typeof finished === 'number' &&
+      typeof total === 'number' &&
+      total >= 1 &&
+      finished >= 0 &&
+      finished <= total
+    ) {
+      classProgress.set(entryId, {
+        finished,
+        total,
+        claimState: parseClaimState(classClaimState) ?? 'stale',
+      });
+    }
   }
-  return places;
+  return { places, classProgress };
+}
+
+export async function fetchMyEntryQueuePlaces(entryIds: readonly string[]): Promise<QueuePlaces> {
+  return (await fetchMyEntryQueueAnswer(entryIds)).places;
 }
 
 /** The server's claim state per own entry; empty when it cannot be read (offline, failed). */
@@ -101,6 +154,8 @@ export function settledQueuePlaces(query: QueuePlacesQueryState, isOnline: boole
 /** The settled places plus when that answer landed (`null` = no confirmed answer). */
 export interface QueuePlacesWithFreshness {
   places: QueuePlaces;
+  /** MYK9-3080: class progress per own entry, settled exactly as `places` is (empty otherwise). */
+  classProgress: ClassProgressByEntry;
   /** `dataUpdatedAt` of the settled answer; null whenever `places` is the empty fallback. */
   updatedAt: number | null;
 }
@@ -112,12 +167,19 @@ export interface QueuePlacesWithFreshness {
  * failed, unanswered) reports `null`, and so does a timestamp of 0.
  */
 export function settledQueuePlacesWithFreshness(
-  query: QueuePlacesQueryState & { dataUpdatedAt: number },
+  query: QueuePlacesQueryState & {
+    dataUpdatedAt: number;
+    classProgress?: ClassProgressByEntry | undefined;
+  },
   isOnline: boolean
 ): QueuePlacesWithFreshness {
   const places = settledQueuePlaces(query, isOnline);
   const settled = places !== NO_PLACES && query.dataUpdatedAt > 0;
-  return { places: settled ? places : NO_PLACES, updatedAt: settled ? query.dataUpdatedAt : null };
+  return {
+    places: settled ? places : NO_PLACES,
+    classProgress: settled ? (query.classProgress ?? NO_CLASS_PROGRESS) : NO_CLASS_PROGRESS,
+    updatedAt: settled ? query.dataUpdatedAt : null,
+  };
 }
 
 /** Poll cadence for the RPC when the show's live channel is not connected; replica changes refresh it sooner. */
@@ -152,7 +214,7 @@ export function useMyEntryQueuePlacesWithFreshness(
 
   const query = useQuery({
     queryKey: [QUEUE_PLACES_KEY, user?.id ?? 'anonymous', key] as const,
-    queryFn: () => fetchMyEntryQueuePlaces(ids),
+    queryFn: () => fetchMyEntryQueueAnswer(ids),
     enabled: !!user && ids.length > 0 && isOnline,
     ...cacheStrategies.realtime,
     // Server-only on purpose (MYK9-1368): the RPC is authoritative for OTHER
@@ -168,7 +230,17 @@ export function useMyEntryQueuePlacesWithFreshness(
     QUEUE_PLACES_REPLICA_COALESCE_MS
   );
 
-  return settledQueuePlacesWithFreshness(query, isOnline);
+  return settledQueuePlacesWithFreshness(
+    {
+      data: query.data?.places,
+      classProgress: query.data?.classProgress,
+      isPlaceholderData: query.isPlaceholderData,
+      fetchStatus: query.fetchStatus,
+      isError: query.isError,
+      dataUpdatedAt: query.dataUpdatedAt,
+    },
+    isOnline
+  );
 }
 
 export function useMyEntryQueuePlaces(entryIds: readonly string[], showId?: string): QueuePlaces {

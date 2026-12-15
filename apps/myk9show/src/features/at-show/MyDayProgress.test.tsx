@@ -4,7 +4,7 @@ import { render } from '@/test/utils/testUtils';
 import { MyDayProgress } from './MyDayProgress';
 import { summarizeMyDay } from './myDaySummary';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
-import type { QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
+import type { ClassProgressByEntry, QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
 
 function entry(o: Partial<AtShowEntryDetail> & { entryId: string }): AtShowEntryDetail {
   return {
@@ -182,5 +182,50 @@ describe('MyDayProgress', () => {
       />
     );
     expect(screen.getByTestId('my-day-progress')).toHaveAttribute('data-proximity', 'conflict');
+  });
+});
+
+describe('class progress (MYK9-3080)', () => {
+  const progress = (
+    claimState: 'live' | 'paper' | 'stale',
+    finished = 11,
+    total = 24
+  ): ClassProgressByEntry => new Map([['a', { finished, total, claimState }]]);
+  const summary = (p?: ClassProgressByEntry) =>
+    summarizeMyDay([entry({ entryId: 'a' })], live('a', 3), p);
+
+  it('carries the class count for a live class', () => {
+    expect(summary(progress('live')).next?.classProgress).toEqual({ finished: 11, total: 24 });
+  });
+  it('claims no number for a paper or quiet class, or without a server answer', () => {
+    expect(summary(progress('paper')).next?.classProgress).toBeNull();
+    expect(summary(progress('stale')).next?.classProgress).toBeNull();
+    expect(summary(undefined).next?.classProgress).toBeNull();
+  });
+  it('shows "11 of 24 dogs have finished this class" with a neutral bar', () => {
+    render(
+      <MyDayProgress
+        summary={summary(progress('live'))}
+        leadDogs={3}
+        dataCurrent
+        ringConflict={false}
+      />
+    );
+    expect(screen.getByText('11 of 24 dogs have finished this class')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '11');
+  });
+  it('says "dog has" for a class of one and shows nothing without a count', () => {
+    const { unmount } = render(
+      <MyDayProgress
+        summary={summary(progress('live', 0, 1))}
+        leadDogs={3}
+        dataCurrent
+        ringConflict={false}
+      />
+    );
+    expect(screen.getByText('0 of 1 dog has finished this class')).toBeInTheDocument();
+    unmount();
+    render(<MyDayProgress summary={summary()} leadDogs={3} dataCurrent ringConflict={false} />);
+    expect(screen.queryByTestId('my-day-class-progress')).toBeNull();
   });
 });

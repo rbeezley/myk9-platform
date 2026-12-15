@@ -121,10 +121,11 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
     () => displayEntries.filter(isAwaitingPlaceInLine).map(detail => detail.entryId),
     [displayEntries]
   );
-  const { places, updatedAt: placesUpdatedAt } = useMyEntryQueuePlacesWithFreshness(
-    awaitingIds,
-    showId
-  );
+  const {
+    places,
+    classProgress,
+    updatedAt: placesUpdatedAt,
+  } = useMyEntryQueuePlacesWithFreshness(awaitingIds, showId);
   const isOnline = useIsOnline();
 
   // One time-ordered list across every dog; the filter narrows it. Counts come
@@ -169,8 +170,13 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   // MYK9-3068: the day summary reads the whole day, never the dog filter. A saved or stale list
   // never claims "finished"; a two-ring warning outranks the summary (the cards carry it).
   const daySummary = useMemo(
-    () => summarizeMyDay(orderedEntries, isOnline && placesUpdatedAt !== null ? places : undefined),
-    [orderedEntries, places, placesUpdatedAt, isOnline]
+    () =>
+      summarizeMyDay(
+        orderedEntries,
+        isOnline && placesUpdatedAt !== null ? places : undefined,
+        isOnline && placesUpdatedAt !== null ? classProgress : undefined
+      ),
+    [orderedEntries, places, classProgress, placesUpdatedAt, isOnline]
   );
 
   const handleOpenClass = useCallback(

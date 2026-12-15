@@ -75,6 +75,7 @@ export function getDogReadinessItems({
 
   const addressBlocked = trials.some(
     trial =>
+      (trial.classes ?? []).length > 0 &&
       !getOwnerAddressPrerequisite({
         owner: dog.owner,
         registryId: trial.registryId,

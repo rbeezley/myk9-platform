@@ -115,11 +115,11 @@ describe('getDogReadinessItems (MYK9-3093)', () => {
     expect(items).toEqual([]);
   });
 
-  it('flags nothing before any classes are loaded', () => {
+  it('flags nothing before any classes are loaded, registration or address', () => {
     const items = getDogReadinessItems({
       ...base,
       trials: [{ registryId: 'AKC' }],
-      dog: makeDog({ registrations: [] }),
+      dog: makeDog({ registrations: [], owner: { id: 'p1', name: 'Pat' } }),
     });
     expect(items).toEqual([]);
   });

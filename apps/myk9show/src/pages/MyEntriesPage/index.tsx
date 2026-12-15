@@ -18,6 +18,7 @@ import { useInFlightCount } from '@/hooks/useInFlightCount';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { DrawRequestsCard } from './modules/DrawRequestsCard';
+import { useDrawRequests } from './modules/useDrawRequests';
 import { ShowTodayCard } from '@/features/show-today/ShowTodayCard';
 import { useEntryCloseNow } from './modules/useEntryCloseNow';
 import { useTodayClock } from './modules/useTodayClock';
@@ -94,6 +95,8 @@ const MyEntriesPage: React.FC = () => {
   // newer read supersede the older one (`readSeq`).
   useRefreshOnReturn(refreshEntries, true, checkInsInFlight > 0);
   const entriesPresentation: MyEntriesPresentation = useMyEntriesPresentation(entriesData);
+  // MYK9-3075: "you haven't entered any shows yet" is false while draw requests exist or are unconfirmed.
+  const drawRequests = useDrawRequests();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Wait list. Resolved BEFORE the filters below, which need the position count:
@@ -387,7 +390,9 @@ const MyEntriesPage: React.FC = () => {
                 onRetry={refreshEntries}
                 refreshing={refreshing}
               />
-            ) : entriesPresentation === 'confirmed-empty' && !waitlistSurface.hasPositions ? (
+            ) : entriesPresentation === 'confirmed-empty' &&
+              !waitlistSurface.hasPositions &&
+              !drawRequests.mayHaveRequests ? (
               /* `entries.length === 0` is not the same as "no standing". An
                  exhibitor can hold a `waitlist_entries` row with no entry row
                  at all, and "Welcome! Let's get you set up" printed above a
@@ -451,7 +456,9 @@ const MyEntriesPage: React.FC = () => {
                       upcoming shows with their entries inline, then a collapsed Past shows section. */}
                     <MyShowsList
                       emptyState={
-                        filteredEntries.length === 0 && waitlistSurface.allowEmptyState ? (
+                        filteredEntries.length === 0 &&
+                        waitlistSurface.allowEmptyState &&
+                        !drawRequests.mayHaveRequests ? (
                           <EntriesEmptyState
                             selectedTab={selectedTab}
                             selectedStatus={selectedStatus}

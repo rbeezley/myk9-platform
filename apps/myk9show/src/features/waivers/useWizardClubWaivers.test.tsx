@@ -8,7 +8,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
 }));
 
-import { PAPER_WAIVER_OFFLINE_MESSAGE } from './clubWaivers';
 import {
   PAPER_WAIVERS_UNTICKED_REASON,
   useWizardClubWaivers,
@@ -332,7 +331,8 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       try {
         const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
         await waitFor(() => expect(result.current.status).toBe('unread'));
-        expect(result.current.blockedReason).toBe(PAPER_WAIVER_OFFLINE_MESSAGE);
+        // Keying is never blocked by an unread list; Submit refuses.
+        expect(result.current.blockedReason).toBeNull();
         await act(async () => {
           await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
         });
@@ -371,7 +371,8 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       window.localStorage.setItem('myk9.showWaiversRequired.v1.show-1', '1');
       mockRpc.mockResolvedValue({ data: null, error: { message: 'Load failed' } });
       const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
-      await waitFor(() => expect(result.current.blockedReason).toBe(PAPER_WAIVER_OFFLINE_MESSAGE));
+      await waitFor(() => expect(result.current.status).toBe('unread'));
+      await waitFor(() => expect(mockRpc).toHaveBeenCalled());
       await act(async () => {
         await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
       });

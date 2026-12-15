@@ -8,6 +8,13 @@ import DelightfulError from '@/components/ui/DelightfulError';
 import { joinTitles, namesForWaiver } from '@/features/waivers/clubWaivers';
 import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 
+const WaiversSkeleton = () => (
+  <div className="space-y-3" data-testid="club-waivers-skeleton">
+    <Skeleton className="h-10 w-full" />
+    <Skeleton className="h-5 w-3/4" />
+  </div>
+);
+
 export interface ClubWaiversSectionProps {
   clubWaivers: WizardClubWaivers;
   /** Call names of the dogs in this entry, in the order the exhibitor picked them. */
@@ -37,14 +44,7 @@ export const ClubWaiversSection = ({
   const paper = mode === 'paper';
   if (status === 'none' || status === 'unread') return null;
 
-  if (status === 'loading') {
-    return (
-      <div className="space-y-3" data-testid="club-waivers-skeleton">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-5 w-3/4" />
-      </div>
-    );
-  }
+  if (status === 'loading') return <WaiversSkeleton />;
 
   if (status === 'unavailable') {
     return (

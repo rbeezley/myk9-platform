@@ -38,9 +38,9 @@ export const PAPER_WAIVERS_UNTICKED_REASON =
 
 /**
  * 'unread': staff keying an entry before the list could be read (still loading, offline, or the
- * server unreachable). Blocks only a show this device knows requires waivers; an entry at any
- * other show keeps working offline, and the server refuses an uncovered entry when it files
- * (Richard, 2026-12-15: the desk reconnects for waiver shows, for now).
+ * server unreachable). Never blocks keying; Submit refuses a show this device knows requires
+ * waivers, and the server refuses an uncovered entry when it files (Richard, 2026-12-15: the
+ * desk reconnects for waiver shows, for now).
  */
 export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'unread' | 'ready';
 
@@ -132,9 +132,10 @@ export function useWizardClubWaivers({
   let status: ClubWaiversStatus;
   if (!enabled || !showId) status = 'none';
   else if (answered) status = waivers.length > 0 ? 'ready' : 'none';
-  // Staff: a list not (yet) read never blocks by itself. One rule decides, in paperBlock below
-  // and at submit: only a show this device KNOWS requires waivers waits for the connection
-  // (Codex PR 5309 r1-r3, restructured at the convergence stop).
+  // Staff: a list not (yet) read never blocks keying. One rule decides, at submit only: a show
+  // this device KNOWS requires waivers refuses until the list is read and ticked; any other
+  // show files and the server refuses an uncovered entry (Codex PR 5309 r1-r4, restructured
+  // at the convergence stop: no render-time gate, so no stuck or retry-less state).
   else if (mode === 'paper') status = 'unread';
   else if (query.isError || query.fetchStatus === 'paused') status = 'unavailable';
   else status = 'loading';
@@ -143,12 +144,6 @@ export function useWizardClubWaivers({
   // (a dog added or removed, the entry emptied, the club changing the list) clears it, so nothing
   // comes back pre-signed (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope).
   // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
-  const unreadBlock =
-    status === 'unread' && !!showId && knownShowRequiresWaivers(showId) === true
-      ? query.fetchStatus === 'fetching'
-        ? WAIVERS_LOADING_REASON
-        : PAPER_WAIVER_OFFLINE_MESSAGE
-      : null;
 
   // Paper ticks belong to the owner who signed, too.
   const key = `${signatureKey(waivers, sortedDogIds)}|${mode === 'paper' ? (signerPersonId ?? '') : ''}`;
@@ -173,8 +168,7 @@ export function useWizardClubWaivers({
   const allTicked = waivers.every(waiver => tickedVersionIds.includes(waiver.versionId));
 
   let blockedReason: string | null = null;
-  if (unreadBlock) blockedReason = unreadBlock;
-  else if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
+  if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
   else if (status === 'ready' && mode === 'paper') {
     if (!allTicked || !signerPersonId) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;

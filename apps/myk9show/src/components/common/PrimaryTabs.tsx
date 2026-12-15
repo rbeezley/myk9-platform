@@ -48,6 +48,13 @@ interface PrimaryTabsProps {
 const FIT_CORNER_BADGE =
   'max-sm:absolute max-sm:right-0.5 max-sm:top-0.5 max-sm:ml-0 max-sm:h-4 max-sm:min-w-0 max-sm:px-1 max-sm:text-[10px] max-sm:leading-none';
 
+/** A tab that carries a corner count leaves the count's own band free above the label (MYK9-3104). */
+const FIT_COUNTED_TAB = 'max-sm:pt-5';
+
+function hasCornerCount(tab: PrimaryTabDef): boolean {
+  return tab.count !== undefined || (tab.badge != null && tab.badge > 0);
+}
+
 export function PrimaryTabs({
   tabs,
   value,
@@ -106,6 +113,7 @@ export function PrimaryTabs({
                   fit
                     ? 'relative min-w-0 flex-1 max-sm:flex-auto flex-wrap content-center gap-x-0 gap-y-0 px-0.5 py-1.5 lg:min-w-max lg:flex-none lg:flex-nowrap lg:gap-1.5 lg:px-4 lg:py-2 lg:text-sm'
                     : 'min-w-[92px] flex-none px-2 py-2 sm:min-w-max sm:px-4 sm:text-sm',
+                  fit && hasCornerCount(tab) && FIT_COUNTED_TAB,
                   'text-muted-foreground border-b-2 border-transparent rounded-none bg-transparent',
                   'aria-selected:text-primary aria-selected:border-primary',
                   'hover:text-foreground transition-colors',

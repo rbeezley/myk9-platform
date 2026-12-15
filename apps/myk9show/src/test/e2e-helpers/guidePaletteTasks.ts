@@ -24,7 +24,8 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Access codes', expects: /^Copy Admin code$/i },
   {
     task: 'Message exhibitors',
-    expects: /Choose a conversation from the list to view messages/i,
+    // The row opens the Message Center composer on this show (MYK9-3054).
+    expects: /^Send a show message to everyone, a class, or checked-in exhibitors\.$/i,
   },
   { task: 'Email delivery', expects: /^Delivery history$/i },
   { task: 'Lunch orders', expects: /^Lunch order for /i },

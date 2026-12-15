@@ -311,6 +311,16 @@ BEGIN
     RAISE EXCEPTION 'FAIL 6b show desk got %', v_row.denial_reason;
   END IF;
   RAISE NOTICE 'PASS 6b a blank closing time closes the wait list with entries';
+
+  -- A waitlist closing time AFTER the entry close never keeps the wait list open.
+  UPDATE public.shows
+     SET waitlist_close_date = ((now() AT TIME ZONE 'UTC')::date + 30)::timestamp AT TIME ZONE 'UTC',
+         waitlist_close_time = '17:00'
+   WHERE id = pg_temp.uid(1, 1);
+  IF public.show_waitlist_state(pg_temp.uid(1, 1)) IS DISTINCT FROM 'closed' THEN
+    RAISE EXCEPTION 'FAIL 6c a later waitlist close must not outlive the entry close';
+  END IF;
+  RAISE NOTICE 'PASS 6c the wait list ends no later than entries do';
 END;
 $$;
 

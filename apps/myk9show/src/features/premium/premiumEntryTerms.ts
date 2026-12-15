@@ -1,7 +1,8 @@
 import type { GeneratedPremium } from '@/types/premium-types';
 import { classAllowsWaitlist } from '@/utils/classAllowsWaitlist';
-import { entryPick, formatEntryPick } from '@/features/_shared/entryWindowPick';
+import { entryPick } from '@/features/_shared/entryWindowPick';
 import { formatPremiumClassLabel } from './premiumClassLabel';
+import { formatPremiumEntryMoment } from './premiumEntryWindow';
 
 /**
  * MYK9-2231 (owner decision, 2026-11-19): the waitlist, class-fee and move-up lines a premium
@@ -10,6 +11,18 @@ import { formatPremiumClassLabel } from './premiumClassLabel';
 type PremiumTrial = GeneratedPremium['trials'][number];
 type PremiumClass = PremiumTrial['classes'][number];
 type PremiumShow = GeneratedPremium['show'];
+type WaitlistRuleFacts = Partial<
+  Pick<
+    PremiumShow,
+    | 'waitlistLimit'
+    | 'waitlistCloseDate'
+    | 'waitlistCloseTime'
+    | 'entryCloseDate'
+    | 'entryCloseTime'
+    | 'entryWindowTimeZone'
+  >
+>;
+type WaitlistShowFacts = Pick<PremiumShow, 'allowWaitlist'> & WaitlistRuleFacts;
 type ClassComparator = (a: PremiumClass, b: PremiumClass) => number;
 
 /**
@@ -18,10 +31,7 @@ type ClassComparator = (a: PremiumClass, b: PremiumClass) => number;
  */
 export function premiumTrialWaitlistText(
   trial: Pick<PremiumTrial, 'classes'>,
-  show: Pick<
-    PremiumShow,
-    'allowWaitlist' | 'waitlistLimit' | 'waitlistCloseDate' | 'waitlistCloseTime'
-  >,
+  show: WaitlistShowFacts,
   comparator: ClassComparator
 ): string | null {
   const optedOut = (trial.classes ?? []).some(c => typeof c.allowWaitlist === 'boolean');
@@ -45,17 +55,24 @@ export function premiumTrialWaitlistText(
  * MYK9-3059 (AKC Scent Work Ch. 3 s.20): a premium that offers a waitlist states its size and its
  * closing date and time. A blank size says so; a blank closing time says the waitlist ends with entries.
  */
-export function premiumWaitlistRuleText(
-  show: Pick<PremiumShow, 'waitlistLimit' | 'waitlistCloseDate' | 'waitlistCloseTime'>
-): string {
+export function premiumWaitlistRuleText(show: WaitlistRuleFacts): string {
   const limit =
     typeof show.waitlistLimit === 'number' && show.waitlistLimit > 0
       ? `The waitlist holds up to ${show.waitlistLimit} ${show.waitlistLimit === 1 ? 'entry' : 'entries'}`
       : 'The waitlist has no size limit';
-  const close = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
-  return close
-    ? `${limit} and closes ${formatEntryPick(close, 'MMMM d, yyyy')}.`
-    : `${limit} and closes when entries close.`;
+  // The server ends the wait list at the earlier of its own closing time and the entry close.
+  const own = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const earlier =
+    own && entries
+      ? `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
+        ? entries
+        : own
+      : own;
+  const moment = earlier
+    ? formatPremiumEntryMoment(earlier.day, earlier.time, show.entryWindowTimeZone)
+    : null;
+  return moment ? `${limit} and closes ${moment}.` : `${limit} and closes when entries close.`;
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

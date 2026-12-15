@@ -191,6 +191,15 @@ export async function startCartCheckout({
       );
     }
 
+    // MYK9-3059: the show's waitlist filled or closed part-way; same handling, server's words.
+    if (splitResult.waitlistRefused) {
+      const { message, savedItemIds } = splitResult.waitlistRefused;
+      for (const itemId of savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(`${message.replace(/:.*$/s, '.')} Nothing was charged.`);
+    }
+
     for (const itemId of Array.from(splitDecision.waitlistItemIds)) {
       const removed = await removeItem(itemId);
       if (!removed) {

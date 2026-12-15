@@ -159,6 +159,12 @@ export interface CheckoutResult {
    * `className` names the refused line's class.
    */
   handlerUnavailable?: { className: string | null; savedItemIds: string[] };
+  /**
+   * MYK9-3059: `add_to_waitlist` refused a line because the show's waitlist filled up or closed
+   * (an earlier line of this same checkout can take the last place). `message` is the server's
+   * sentence, written for the exhibitor; `savedItemIds` are the lines saved before it.
+   */
+  waitlistRefused?: { message: string; savedItemIds: string[] };
 }
 
 /**

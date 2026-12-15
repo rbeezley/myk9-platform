@@ -57,6 +57,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     waitlist_limit: null,
     waitlist_close_date: null,
     waitlist_close_time: null,
+    entry_close_date: null,
     waitlist_auto_offer: true,
     allow_waitlist: false,
     ...overrides,
@@ -106,6 +107,43 @@ describe('WaitListSettingsCard', () => {
         })
       );
     });
+  });
+
+  it('clears a saved size and closing moment back to null (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({
+        waitlist_limit: 8,
+        waitlist_close_date: '2027-03-01T00:00:00+00:00',
+        waitlist_close_time: '17:00:00',
+      }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toHaveValue(8));
+    fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waitlist_limit: null,
+          waitlist_close_date: null,
+          waitlist_close_time: null,
+        })
+      );
+    });
+  });
+
+  it('refuses a waitlist closing day after the entry close day (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ entry_close_date: '2027-02-20T00:00:00+00:00' }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText(/cannot stay open after entries close/)).toBeVisible();
   });
 
   it('keeps Save off for a size that is not a whole number of 1 or more (MYK9-3059)', async () => {

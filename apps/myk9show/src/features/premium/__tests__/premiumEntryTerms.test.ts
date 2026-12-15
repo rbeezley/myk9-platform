@@ -66,8 +66,24 @@ describe('premiumWaitlistRuleText (MYK9-3059, AKC Scent Work Ch. 3 s.20)', () =>
         waitlistLimit: 12,
         waitlistCloseDate: '2027-03-01T00:00:00+00:00',
         waitlistCloseTime: '17:00:00',
+        entryWindowTimeZone: 'America/Chicago',
       })
-    ).toBe('The waitlist holds up to 12 entries and closes March 1, 2027 at 5:00 PM.');
+    ).toBe(
+      'The waitlist holds up to 12 entries and closes Monday, March 1, 2027, 5:00 PM Central.'
+    );
+  });
+
+  it('prints the earlier moment when the waitlist time is after entries close', () => {
+    expect(
+      premiumWaitlistRuleText({
+        waitlistLimit: 12,
+        waitlistCloseDate: '2027-03-05T00:00:00+00:00',
+        waitlistCloseTime: '17:00:00',
+        entryCloseDate: '2027-03-01T00:00:00+00:00',
+        entryCloseTime: '12:00:00',
+        entryWindowTimeZone: 'America/Chicago',
+      })
+    ).toContain('March 1, 2027, 12:00 PM');
   });
 
   it('says so when there is no size limit or no separate closing time', () => {

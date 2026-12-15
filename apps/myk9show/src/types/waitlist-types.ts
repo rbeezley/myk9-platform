@@ -15,6 +15,8 @@ export interface WaitListShowConfig {
   /** MYK9-3059: closing day (YYYY-MM-DD) and clock time (HH:MM); null day = closes with entries. */
   waitlistCloseDate: string | null;
   waitlistCloseTime: string | null;
+  /** The show's entry close day (YYYY-MM-DD), read-only here: the waitlist cannot outlive entries. */
+  entryCloseDate?: string | null;
 }
 
 export interface JudgeDayCapacity {

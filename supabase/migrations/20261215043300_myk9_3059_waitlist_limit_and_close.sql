@@ -11,7 +11,8 @@
 --      entry_close_time: a calendar day stored as midnight UTC and a clock time, resolved in the
 --      show's zone by private.show_entry_window; NULL date = no separate closing time, the wait list
 --      then closes at the entry closing moment, for every channel; NULL time = 23:59).
---   2. public.show_waitlist_state(show_id) returns 'open', 'full' or 'closed'. Full counts every
+--   2. public.show_waitlist_state(show_id) returns 'open', 'full' or 'closed' (closed at the earlier of
+--      the waitlist closing time and the entry close, so the wait list never outlives entries). Full counts every
 --      'waiting' and 'offered' row of the show's live classes. Callable by service_role only.
 --   3. public.class_waitlist_switch(class_id) is the old rule of class_allows_waitlist (the class's
 --      own switch, else the show's, else false). class_allows_waitlist is now that switch AND an
@@ -90,6 +91,11 @@ BEGIN
   IF v_close_date IS NOT NULL THEN
     SELECT w.closes_at INTO v_closes_at
     FROM private.show_entry_window(p_show_id, NULL, NULL, v_close_date, v_close_time) w;
+    -- The wait list can never outlive entries: a later waitlist time is held to the entry close.
+    IF v_entry_close_date IS NOT NULL THEN
+      SELECT LEAST(v_closes_at, w2.closes_at) INTO v_closes_at
+      FROM private.show_entry_window(p_show_id, NULL, NULL, v_entry_close_date, v_entry_close_time) w2;
+    END IF;
     IF v_closes_at IS NOT NULL AND now() >= v_closes_at THEN
       RETURN 'closed';
     END IF;
@@ -596,7 +602,7 @@ BEGIN
       RAISE EXCEPTION 'The waitlist is full. Raise the waitlist size in Waitlist settings to add this dog: %', v_class_label
         USING ERRCODE = '42501';
     ELSIF v_waitlist_state = 'closed' THEN
-      RAISE EXCEPTION 'The waitlist has closed. Move the waitlist closing time in Waitlist settings to add this dog: %', v_class_label
+      RAISE EXCEPTION 'The waitlist has closed (it ends no later than entries do). Add this dog as a late entry instead: %', v_class_label
         USING ERRCODE = '42501';
     END IF;
 

@@ -193,6 +193,11 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const limitInvalid =
     form.waitlistLimit !== null &&
     (!Number.isInteger(form.waitlistLimit) || form.waitlistLimit < 1);
+  // The waitlist ends no later than entries do (the server holds it to the entry close).
+  const closeTooLate =
+    !!form.waitlistCloseDate &&
+    !!form.entryCloseDate &&
+    form.waitlistCloseDate > form.entryCloseDate;
 
   return (
     <Card>
@@ -413,6 +418,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
               type="date"
               className="w-auto"
               aria-describedby="waitlist-close-help"
+              aria-invalid={closeTooLate}
+              max={form.entryCloseDate ?? undefined}
               value={form.waitlistCloseDate ?? ''}
               onChange={e =>
                 updateForm({
@@ -431,10 +438,15 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
               onChange={e => updateForm({ waitlistCloseTime: e.target.value || '23:59' })}
             />
           </div>
-          <p className="text-sm text-muted-foreground" id="waitlist-close-help">
-            {form.waitlistCloseDate
-              ? "After this moment, in the show's time zone, nobody can join the waitlist. Dogs already on it keep their place."
-              : 'Blank means the waitlist closes when entries close. The premium states it.'}
+          <p
+            className={closeTooLate ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            id="waitlist-close-help"
+          >
+            {closeTooLate
+              ? 'The waitlist cannot stay open after entries close. Pick that day or an earlier one.'
+              : form.waitlistCloseDate
+                ? "After this moment, in the show's time zone, nobody can join the waitlist. Dogs already on it keep their place."
+                : 'Blank means the waitlist closes when entries close. The premium states it.'}
           </p>
         </div>
 
@@ -457,7 +469,10 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </p>
         )}
 
-        <Button onClick={handleSave} disabled={mutation.isPending || limitInvalid || !data}>
+        <Button
+          onClick={handleSave}
+          disabled={mutation.isPending || limitInvalid || closeTooLate || !data}
+        >
           {mutation.isPending ? 'Saving…' : 'Save'}
         </Button>
       </CardContent>

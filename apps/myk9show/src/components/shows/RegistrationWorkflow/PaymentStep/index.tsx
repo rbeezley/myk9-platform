@@ -129,7 +129,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
             : staffWorkflow
               ? 'Record how the exhibitor paid, or that they will pay at the show.'
               : drawEntry
-                ? 'Nothing is due today. Your requests go into the draw. If you are drawn in you get a payment link, and if a class is full you wait in the order drawn.'
+                ? 'Nothing is due today. Your requests go into the draw. If you are drawn in you get a payment link, and if a class is full you join the waitlist in the order drawn, while it has room.'
                 : waitlistOnly
                   ? 'Nothing is due today. Check your waitlist request, then join.'
                   : 'Review your fees and select a payment method.'}

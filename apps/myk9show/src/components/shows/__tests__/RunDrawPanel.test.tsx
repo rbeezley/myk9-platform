@@ -22,18 +22,28 @@ import { RunDrawPanel } from '../RunDrawPanel';
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq']) c[m] = () => c;
+  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gt']) c[m] = () => c;
   c.maybeSingle = () => Promise.resolve(result);
   c.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return c;
 }
 
-function mockState(count: number, run: unknown) {
-  fromMock.mockImplementation((table: string) =>
-    table === 'entry_draw_requests'
-      ? chain({ count, data: null, error: null })
-      : chain({ data: run, error: null })
-  );
+function mockState(count: number, run: unknown, unplaced: unknown[] = []) {
+  fromMock.mockImplementation((table: string) => {
+    if (table === 'entry_draw_requests') {
+      return chain({ count, data: unplaced.length > 0 ? unplaced : null, error: null });
+    }
+    if (table === 'classes') {
+      return chain({
+        data: [{ id: 'c1', name: 'Interior Novice A', trials: { name: 'Saturday' } }],
+        error: null,
+      });
+    }
+    if (table === 'dogs') {
+      return chain({ data: [{ id: 'd1', call_name: 'Uno', name: 'Uno Dog' }], error: null });
+    }
+    return chain({ data: run, error: null });
+  });
 }
 
 describe('RunDrawPanel', () => {
@@ -86,6 +96,81 @@ describe('RunDrawPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Entries are still open');
   });
 
+  it('names each dog the full waitlist could not hold, and flags a mailed entry', async () => {
+    mockState(
+      0,
+      {
+        run_at: '2026-12-20T15:00:00Z',
+        seed: 'abc',
+        request_count: 5,
+        drawn_in_count: 2,
+        waitlisted_count: 2,
+        void_count: 0,
+        unplaced_count: 1,
+      },
+      [{ id: 'r1', class_id: 'c1', dog_id: 'd1', joined_via: 'mail_in' }]
+    );
+    render(<RunDrawPanel showId="show-1" />);
+    const list = await screen.findByTestId('unplaced-requests');
+    await waitFor(() =>
+      expect(list).toHaveTextContent(
+        'Uno, Interior Novice A (Saturday), mailed entry: check its payment against the classes drawn in'
+      )
+    );
+  });
+
+  it('offers Load more when a full page of unplaced dogs came back', async () => {
+    const page = Array.from({ length: 50 }, (_, i) => ({
+      id: `r${i}`,
+      class_id: 'c1',
+      dog_id: 'd1',
+      joined_via: 'online',
+      draw_position: i + 1,
+    }));
+    mockState(
+      0,
+      {
+        run_at: '2026-12-20T15:00:00Z',
+        seed: 'abc',
+        request_count: 80,
+        drawn_in_count: 10,
+        waitlisted_count: 10,
+        void_count: 0,
+        unplaced_count: 60,
+      },
+      page
+    );
+    render(<RunDrawPanel showId="show-1" />);
+    expect(await screen.findByRole('button', { name: 'Load more' })).toBeVisible();
+    expect(screen.getByTestId('unplaced-requests')).toHaveTextContent('60 not drawn in');
+  });
+
+  it('offers no Load more when the total is an exact page and all of it is shown', async () => {
+    const page = Array.from({ length: 50 }, (_, i) => ({
+      id: `r${i}`,
+      class_id: 'c1',
+      dog_id: 'd1',
+      joined_via: 'online',
+      draw_position: i + 1,
+    }));
+    mockState(
+      0,
+      {
+        run_at: '2026-12-20T15:00:00Z',
+        seed: 'abc',
+        request_count: 60,
+        drawn_in_count: 5,
+        waitlisted_count: 5,
+        void_count: 0,
+        unplaced_count: 50,
+      },
+      page
+    );
+    render(<RunDrawPanel showId="show-1" />);
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(50));
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
   it('states the result and offers no second run once the draw has run', async () => {
     mockState(0, {
       run_at: '2026-12-20T15:00:00Z',
@@ -94,11 +179,13 @@ describe('RunDrawPanel', () => {
       drawn_in_count: 8,
       waitlisted_count: 3,
       void_count: 1,
+      unplaced_count: 2,
     });
     render(<RunDrawPanel showId="show-1" />);
     expect(
       await screen.findByText(/12 requests: 8 drawn in, 3 waiting, 1 not eligible/)
     ).toBeVisible();
+    expect(screen.getByText(/2 could not join the waitlist because it was full/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Run the draw' })).not.toBeInTheDocument();
   });
 

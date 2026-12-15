@@ -48,6 +48,7 @@ const STATUS_COPY: Record<string, string> = {
   drawn_in:
     'Drawn in. Your payment link came by email and is under Waiting for you. A place not paid for in time goes to the next dog.',
   waitlisted: 'Not drawn in. You are on the waitlist, in drawn order.',
+  unplaced: 'Not drawn in, and the waitlist was full, so you are not on it. Nothing was charged.',
 };
 
 export const drawRequestsKey = (exhibitorId: string | undefined) =>
@@ -58,7 +59,7 @@ export async function readDrawRequests(exhibitorId: string): Promise<DrawRequest
     .from('entry_draw_requests')
     .select('id, status, class_id, dog_id, waitlist_entry_id, draw_run_id')
     .eq('exhibitor_id', exhibitorId)
-    .in('status', ['requested', 'drawn_in', 'waitlisted', 'void'])
+    .in('status', ['requested', 'drawn_in', 'waitlisted', 'unplaced', 'void'])
     .order('created_at', { ascending: true });
   if (error) throw error;
   // A void request with no draw run is the exhibitor's own withdrawal; with one, the class was

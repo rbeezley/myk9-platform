@@ -2458,6 +2458,7 @@ export type Database = {
           run_by: string | null
           seed: string
           show_id: string
+          unplaced_count: number
           void_count: number
           waitlisted_count: number
         }
@@ -2471,6 +2472,7 @@ export type Database = {
           run_by?: string | null
           seed: string
           show_id: string
+          unplaced_count?: number
           void_count: number
           waitlisted_count: number
         }
@@ -2483,6 +2485,7 @@ export type Database = {
           run_by?: string | null
           seed?: string
           show_id?: string
+          unplaced_count?: number
           void_count?: number
           waitlisted_count?: number
         }

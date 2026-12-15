@@ -29,7 +29,7 @@ const DESK_DRAW_OFFLINE_MESSAGE =
   'This show uses a random draw. A mailed entry goes into the draw through myK9Show, so connect to the internet and submit again.';
 
 export const DESK_DRAW_FILED_MESSAGE =
-  'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it waits there in the order drawn.';
+  'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it joins the waitlist in the order drawn while it has room, and the draw result lists any that could not join.';
 
 export interface DrawSubmitContext {
   showId: string;

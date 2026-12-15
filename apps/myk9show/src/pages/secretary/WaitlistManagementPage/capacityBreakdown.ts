@@ -32,6 +32,8 @@ export function upcomingReleaseDate(
 }
 
 export function availabilityTone(day: JudgeDayCapacity): AvailabilityTone {
+  // The server has no unlimited judge-day: a limit of 0 waitlists every online entry.
+  if (day.capacity <= 0) return 'exhausted';
   if (overLimitCount(day.confirmedCount, day.capacity) > 0) return 'over';
   return day.availableSpots > 0 ? 'open' : 'exhausted';
 }
@@ -45,7 +47,9 @@ export function availabilitySentence(day: JudgeDayCapacity, releaseLabel: string
     held > 0
       ? ` ${plural(held, 'spot is', 'spots are')} reserved for mail-in entries${releaseLabel ? ` until ${releaseLabel}` : ''}.`
       : '';
-  if (day.capacity <= 0) return 'No limit is set, so entries are never waitlisted for capacity.';
+  if (day.capacity <= 0) {
+    return 'The daily limit is 0, so every online entry goes to the waitlist. Set the limit in the waitlist settings.';
+  }
   switch (availabilityTone(day)) {
     case 'over':
       return `This day is over its limit. Online entries go to the waitlist.${heldText}`;

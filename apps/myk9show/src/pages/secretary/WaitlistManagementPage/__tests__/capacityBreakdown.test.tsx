@@ -29,7 +29,8 @@ describe('capacity breakdown', () => {
   it('is open, over, and no-limit as separate states', () => {
     expect(availabilityTone(day({ availableSpots: 7, confirmedCount: 108 }))).toBe('open');
     expect(availabilityTone(day({ confirmedCount: 128 }))).toBe('over');
-    expect(availabilitySentence(day({ capacity: 0 }), null)).toMatch(/No limit/);
+    expect(availabilitySentence(day({ capacity: 0 }), null)).toMatch(/limit is 0/);
+    expect(availabilityTone(day({ capacity: 0 }))).toBe('exhausted');
     expect(availabilitySentence(day({ availableSpots: 1, mailInReserved: 0 }), null)).toBe(
       '1 spot is open for online entries.'
     );
@@ -51,5 +52,27 @@ describe('capacity breakdown', () => {
     const hero = screen.getByTestId('available-online');
     expect(hero).toHaveAttribute('data-tone', 'exhausted');
     expect(hero).toHaveTextContent('10 spots are reserved for mail-in entries');
+  });
+
+  it('does not call a zero limit over-limit and hides the release date when nothing is held', () => {
+    const release = { autoRelease: true, releaseDate: '2999-01-01' };
+    const { unmount } = render(
+      <JudgeDayStatsCards judgeDay={day({ capacity: 0 })} mailInRelease={release} />
+    );
+    expect(screen.queryByText(/over the limit/)).not.toBeInTheDocument();
+    unmount();
+    render(<JudgeDayStatsCards judgeDay={day({ mailInReserved: 0 })} mailInRelease={release} />);
+    expect(screen.queryByText(/Released/)).not.toBeInTheDocument();
+  });
+
+  it('shows the release date on the held card while spots are held and release is ahead', () => {
+    render(
+      <JudgeDayStatsCards
+        judgeDay={day()}
+        mailInRelease={{ autoRelease: true, releaseDate: '2999-01-01' }}
+      />
+    );
+    expect(screen.getByText('Released Jan 1')).toBeInTheDocument();
+    expect(screen.getByTestId('available-online')).toHaveTextContent('until Jan 1');
   });
 });

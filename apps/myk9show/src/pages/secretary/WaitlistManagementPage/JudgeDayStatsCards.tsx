@@ -40,9 +40,12 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
 }) => {
   const tone = availabilityTone(judgeDay);
   // Same wording as the judge-day card (MYK9-1006): a day can sit over its limit on purpose.
-  const overLimit = overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity);
+  const overLimit =
+    judgeDay.capacity > 0 ? overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity) : null;
   const releaseIso = upcomingReleaseDate(mailInRelease);
-  const releaseLabel = releaseIso ? formatMonthDay(releaseIso) : null;
+  // Only meaningful while spots are actually held (the setting can outlive the reserve).
+  const releaseLabel =
+    releaseIso && judgeDay.mailInReserved > 0 ? formatMonthDay(releaseIso) : null;
 
   return (
     <div className="space-y-3" data-testid="judge-day-capacity-breakdown">

@@ -209,6 +209,45 @@ describe('planCopy (MYK9-3092)', () => {
     expect(plan.additions.map(a => a.classId)).toEqual(['b1']);
   });
 
+  it('does not drop a named twin onto the one plain class another trial offers', () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2'],
+      groupsByTrial: trials({
+        t1: [
+          group('Interior', [
+            level('a1', {
+              level: 'Advanced',
+              displayLabel: 'Advanced Preliminary',
+              isSelected: true,
+            }),
+            level('a2', { level: 'Advanced', displayLabel: 'Advanced' }),
+          ]),
+        ],
+        t2: [group('Interior', [level('b1', { level: 'Advanced', displayLabel: 'Advanced' })])],
+      }),
+    });
+    expect(plan.additions).toEqual([]);
+    expect(plan.skipped[0]?.kind).toBe('ambiguous');
+  });
+
+  it('adds a target class once when two source classes resolve to it', () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2'],
+      groupsByTrial: trials({
+        t1: [
+          group('Interior', [
+            level('a1', { isSelected: true }),
+            level('a2', { displayLabel: 'novice', isSelected: true }),
+          ]),
+        ],
+        t2: [group('Interior', [level('b1')])],
+      }),
+    });
+    expect(plan.additions.map(a => a.classId)).toEqual(['b1']);
+  });
+
   it('copies nothing when the source holds nothing', () => {
     const plan = planCopy({
       sourceTrialId: 't1',

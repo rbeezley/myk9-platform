@@ -67,7 +67,7 @@ describe('useClassCopy cart flow (MYK9-3092)', () => {
     cartItems.length = 0;
   });
 
-  function setup(addItem: (item: { classId: string }) => Promise<boolean>) {
+  function setup(addItem: (item: { classId: string }) => Promise<boolean>, held = ['a1']) {
     const removeItem = vi.fn().mockResolvedValue(true);
     const onSelectionChange = vi.fn();
     const addingItemRef = { current: null as string | null };
@@ -84,7 +84,9 @@ describe('useClassCopy cart flow (MYK9-3092)', () => {
         useCartFlow: true,
         isCartReady: true,
         onBlockedByCart: vi.fn(),
-        classSelections: [{ dogId: 'dog', trialId: 't1', selectedClasses: [{ classId: 'a1' }] }],
+        classSelections: [
+          { dogId: 'dog', trialId: 't1', selectedClasses: held.map(classId => ({ classId })) },
+        ],
         onSelectionChange,
         addItem: addItem as never,
         removeItem,
@@ -113,7 +115,10 @@ describe('useClassCopy cart flow (MYK9-3092)', () => {
   });
 
   it('undo removes only the rows the copy added', async () => {
-    const { hook, removeItem, onSelectionChange } = setup(async () => true);
+    const { hook, removeItem, onSelectionChange, addingItemRef } = setup(
+      async () => true,
+      ['a1', 'b1', 'c1']
+    );
     await act(() => hook.result.current.run('dog', 't1', 'all', ['t1', 't2', 't3']));
     cartItems.push(
       { id: 'row-b1', dog_id: 'dog', class_id: 'b1' },
@@ -124,15 +129,34 @@ describe('useClassCopy cart flow (MYK9-3092)', () => {
     await act(() => hook.result.current.undo());
 
     expect(removeItem.mock.calls.map(c => c[0])).toEqual(['row-b1', 'row-c1']);
-    expect(onSelectionChange).toHaveBeenCalledTimes(2);
+    const written = onSelectionChange.mock.calls.at(-1)![0] as {
+      selectedClasses: { classId: string }[];
+    }[];
+    expect(written[0]!.selectedClasses.map(c => c.classId)).toEqual(['a1']);
     expect(hook.result.current.result).toBeNull();
+    expect(addingItemRef.current).toBeNull();
+  });
+
+  it('keeps a class selected when the cart refuses to take its row back off', async () => {
+    const { hook, removeItem, onSelectionChange } = setup(async () => true, ['a1', 'b1', 'c1']);
+    await act(() => hook.result.current.run('dog', 't1', 'all', ['t1', 't2', 't3']));
+    cartItems.push(
+      { id: 'row-b1', dog_id: 'dog', class_id: 'b1' },
+      { id: 'row-c1', dog_id: 'dog', class_id: 'c1' }
+    );
+    removeItem.mockImplementation(async (id: string) => id !== 'row-b1');
+
+    await act(() => hook.result.current.undo());
+
+    const written = onSelectionChange.mock.calls.at(-1)![0] as {
+      selectedClasses: { classId: string }[];
+    }[];
+    expect(written[0]!.selectedClasses.map(c => c.classId)).toEqual(['a1', 'b1']);
   });
 
   it('does nothing while the cart is still opening', async () => {
     const addItem = vi.fn().mockResolvedValue(true);
     const blocked = vi.fn();
-    const { hook } = setup(addItem);
-    hook.rerender();
     const { result } = renderHook(() =>
       useClassCopy({
         showTrials: [{ id: 't1' }],

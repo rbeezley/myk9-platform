@@ -4,7 +4,7 @@
  * `ClassSelectionStep.copyPlan`; this hook only carries it out through the same cart and
  * selection writes a single chip tap uses, so a copy can never do more than a tap could.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { CartItemWithDetails, NewCartItem } from '@/store/cartStore';
 import { useCartStore } from '@/store/cartStore';
@@ -59,6 +59,8 @@ interface UseClassCopyParams {
   expandTrials: (trialIds: string[]) => void;
 }
 
+const COPY_IN_FLIGHT = 'class-copy';
+
 const currentCartItems = (): CartItemWithDetails[] => useCartStore.getState().cart?.items ?? [];
 
 export function useClassCopy(params: UseClassCopyParams) {
@@ -70,6 +72,14 @@ export function useClassCopy(params: UseClassCopyParams) {
   selectionsRef.current = params.classSelections;
   const paramsRef = useRef(params);
   paramsRef.current = params;
+  // Leaving the step mid-copy must stop the loop: the dog may be removed on Step 1 next.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const run = useCallback(
     async (dogId: string, sourceTrialId: string, mode: 'all' | 'previous', targetIds: string[]) => {
@@ -80,6 +90,8 @@ export function useClassCopy(params: UseClassCopyParams) {
         return;
       }
       busyRef.current = true;
+      // Held for the whole copy so a chip tap cannot interleave with its cart writes.
+      p.addingItemRef.current = COPY_IN_FLIGHT;
       setBusy(true);
       try {
         const ctx = p.getContext();
@@ -103,16 +115,17 @@ export function useClassCopy(params: UseClassCopyParams) {
             added.push(addition);
             continue;
           }
-          p.addingItemRef.current = `${dogId}-${addition.classId}`;
-          let ok = false;
-          try {
-            ok = await p.addItem({
-              dogId,
-              classId: addition.classId,
-              entryFeeCents: addition.fee * 100,
-            });
-          } finally {
-            p.addingItemRef.current = null;
+          if (!mountedRef.current) break;
+          const ok = await p.addItem({
+            dogId,
+            classId: addition.classId,
+            entryFeeCents: Math.round(addition.fee * 100),
+          });
+          if (ok && !mountedRef.current) {
+            // The step closed while this row was being written; take it straight back off.
+            const row = findCartItem(currentCartItems(), dogId, addition.classId);
+            if (row) await p.removeItem(row.id);
+            break;
           }
           if (ok) added.push(addition);
           else
@@ -124,6 +137,7 @@ export function useClassCopy(params: UseClassCopyParams) {
             });
         }
 
+        if (!mountedRef.current) return;
         let next = selectionsRef.current;
         for (const addition of added) {
           const already = getSelectionForDog(next, dogId).selectedClasses.some(
@@ -138,7 +152,8 @@ export function useClassCopy(params: UseClassCopyParams) {
         }
         setResult({
           dogId,
-          originTrialId: sourceTrialId,
+          // The result belongs where the button was pressed: the target for "previous".
+          originTrialId: mode === 'previous' ? (targetIds[0] ?? sourceTrialId) : sourceTrialId,
           mode,
           added,
           skipped,
@@ -146,7 +161,8 @@ export function useClassCopy(params: UseClassCopyParams) {
         });
       } finally {
         busyRef.current = false;
-        setBusy(false);
+        p.addingItemRef.current = null;
+        if (mountedRef.current) setBusy(false);
       }
     },
     []
@@ -155,13 +171,19 @@ export function useClassCopy(params: UseClassCopyParams) {
   const undo = useCallback(async () => {
     const p = paramsRef.current;
     const current = result;
-    if (!current || busyRef.current) return;
+    if (!current || busyRef.current || p.addingItemRef.current !== null) return;
+    if (p.useCartFlow && !p.isCartReady) {
+      p.onBlockedByCart();
+      return;
+    }
     busyRef.current = true;
+    p.addingItemRef.current = COPY_IN_FLIGHT;
     setBusy(true);
     try {
-      let next = selectionsRef.current;
+      const removed: string[] = [];
       let failures = 0;
       for (const addition of current.added) {
+        if (!mountedRef.current) return;
         if (p.useCartFlow) {
           const item = findCartItem(currentCartItems(), current.dogId, addition.classId);
           if (item && !(await p.removeItem(item.id))) {
@@ -169,8 +191,12 @@ export function useClassCopy(params: UseClassCopyParams) {
             continue;
           }
         }
-        next = removeClassFromSelections(next, current.dogId, addition.classId);
+        removed.push(addition.classId);
       }
+      if (!mountedRef.current) return;
+      // Read at the end, not the start: the selections move while the deletes run.
+      let next = selectionsRef.current;
+      for (const classId of removed) next = removeClassFromSelections(next, current.dogId, classId);
       p.onSelectionChange(next);
       if (failures > 0) {
         toast.error(
@@ -180,7 +206,8 @@ export function useClassCopy(params: UseClassCopyParams) {
       setResult(null);
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      p.addingItemRef.current = null;
+      if (mountedRef.current) setBusy(false);
     }
   }, [result]);
 

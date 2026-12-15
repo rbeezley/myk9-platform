@@ -101,6 +101,11 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
           )}
         </div>
       )}
+      {busy && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Working on it. Please stay on this page.
+        </p>
+      )}
       {blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
 
       {result && (

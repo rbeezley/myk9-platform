@@ -66,7 +66,7 @@ for (const viewport of VIEWPORTS) {
         expect(box?.width ?? 0, 'the button fills the row on a phone').toBeGreaterThan(200);
       }
 
-      await apply.click();
+      await clickClearOfStickyChrome(page, apply);
       const result = page.getByTestId('class-copy-result');
       await expect(result).toBeVisible({ timeout: 30000 });
       await expect(result).toContainText(/Added \d+ class/);
@@ -83,7 +83,7 @@ for (const viewport of VIEWPORTS) {
         expect(overflow, 'no sideways scroll on a phone').toBeLessThanOrEqual(0);
       }
 
-      await result.getByRole('button', { name: 'Undo' }).click();
+      await clickClearOfStickyChrome(page, result.getByRole('button', { name: 'Undo' }));
       await expect(result).toBeHidden({ timeout: 25000 });
       await expect
         .poll(() => selectedClassChips(page).count(), { timeout: 25000 })

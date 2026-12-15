@@ -71,13 +71,26 @@ export function sourceClasses(groups: readonly ElementGroup[]): Candidate[] {
   );
 }
 
+/** The label a class carries when no twin forced a name onto it: level and division only. */
+const plainLabel = (level: LevelInfo): string =>
+  level.displayLabel === '' ? '' : [level.level, level.section].filter(Boolean).join(' ');
+
+/** True when a twin in the same trial made this class's label carry its name too. */
+const isNamedTwin = (level: LevelInfo): boolean => level.displayLabel !== plainLabel(level);
+
 function pickMatch(candidates: Candidate[] | undefined, source: Candidate): Candidate | null {
   if (!candidates || candidates.length === 0) return null;
-  if (candidates.length === 1) return candidates[0] ?? null;
-  // Twin classes (same element, level and division, told apart only by name) carry a
-  // disambiguated label; use it, and refuse to guess when it does not settle it.
-  const sameLabel = candidates.filter(c => c.level.displayLabel === source.level.displayLabel);
-  return sameLabel.length === 1 ? (sameLabel[0] ?? null) : null;
+  const label = norm(source.level.displayLabel);
+  const sameLabel = candidates.filter(c => norm(c.level.displayLabel) === label);
+  if (sameLabel.length === 1) return sameLabel[0] ?? null;
+  if (sameLabel.length > 1) return null;
+  // No label matches. A lone plain class can only stand in for a plain class: a named twin
+  // ("Advanced Preliminary") must never land on its sibling just because it is the only one left.
+  const [only] = candidates;
+  if (candidates.length === 1 && only && !isNamedTwin(only.level) && !isNamedTwin(source.level)) {
+    return only;
+  }
+  return null;
 }
 
 function classify(
@@ -120,6 +133,7 @@ export function planCopy(params: {
   const { sourceTrialId, targetTrialIds, groupsByTrial } = params;
   const sources = sourceClasses(groupsByTrial.get(sourceTrialId) ?? []);
   const plan: CopyPlan = { additions: [], skipped: [], alreadySelected: 0 };
+  const claimed = new Set<string>();
 
   for (const trialId of targetTrialIds) {
     if (trialId === sourceTrialId) continue;
@@ -132,21 +146,33 @@ export function planCopy(params: {
       const target = pickMatch(candidates, source);
       if (!target) {
         plan.skipped.push(
-          candidates && candidates.length > 1
+          candidates && candidates.length > 0
             ? {
                 trialId,
                 label,
                 kind: 'ambiguous',
-                reason: 'More than one class here matches, so pick it yourself.',
+                reason: 'This class is named differently here, so pick it yourself.',
               }
             : { trialId, label, kind: 'not-offered', reason: 'Not offered in this trial.' }
         );
         continue;
       }
       const result = classify(trialId, target);
-      if ('addition' in result) plan.additions.push(result.addition);
-      else if ('skip' in result) plan.skipped.push(result.skip);
-      else plan.alreadySelected += 1;
+      if ('addition' in result) {
+        // Two source classes can resolve to one target; it is added once.
+        if (!claimed.has(result.addition.classId)) {
+          claimed.add(result.addition.classId);
+          plan.additions.push(result.addition);
+        }
+      } else if ('skip' in result) {
+        const duplicate = plan.skipped.some(
+          k =>
+            k.trialId === result.skip.trialId &&
+            k.label === result.skip.label &&
+            k.kind === result.skip.kind
+        );
+        if (!duplicate) plan.skipped.push(result.skip);
+      } else plan.alreadySelected += 1;
     }
   }
   return plan;

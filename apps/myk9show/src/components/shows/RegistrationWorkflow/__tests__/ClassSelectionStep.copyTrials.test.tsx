@@ -7,7 +7,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import type { ClassSelectionData } from '@/types/show-registration-types';
 
@@ -215,7 +215,7 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
     ]);
     render(<Host />);
 
-    const checkboxes = await screen.findAllByRole('checkbox');
+    await screen.findAllByRole('checkbox');
     // Container in trial 1; Interior (a different class) already chosen in trial 2.
     await user.click(screen.getAllByText('Novice A')[0]!);
     await user.click(screen.getAllByText('Novice A')[3]!);
@@ -238,6 +238,19 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
     await waitFor(() =>
       expect(chosen()).toBe('trial-1-Container-Novice-A-0,trial-2-Container-Novice-A-0')
     );
+
+    // The result sits under the trial whose button was pressed (Trial 2), not the source.
+    const trialTwo = screen
+      .getByRole('heading', { name: 'Trial 2' })
+      .closest('.mb-4') as HTMLElement;
+    const trialOne = screen
+      .getByRole('heading', { name: 'Trial 1' })
+      .closest('.mb-4') as HTMLElement;
+    expect(within(trialTwo).getByTestId('class-copy-result')).toBeInTheDocument();
+    expect(within(trialOne).queryByTestId('class-copy-result')).not.toBeInTheDocument();
+
+    await user.click(within(trialTwo).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(chosen()).toBe('trial-1-Container-Novice-A-0'));
   });
 
   it('explains a class that the other trial does not offer', async () => {

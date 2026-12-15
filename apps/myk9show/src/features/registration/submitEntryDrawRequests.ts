@@ -2,6 +2,9 @@
  * MYK9-3045: an exhibitor's "Enter the draw" on a random-draw show. One `request_entry_draw`
  * per dog and class; nothing is charged and nothing is entered until the secretary runs the draw.
  * A retry is safe: the server returns the request the same exhibitor already filed.
+ *
+ * MYK9-3072: the desk files a mailed entry the same way, as `mail_in` with no exhibitor profile
+ * (the owner may have no account). If drawn in it becomes a mail-in offer the secretary marks paid.
  */
 import { supabase } from '@/lib/supabase';
 import { makeHandlerKey } from '@/types/show-registration-types';
@@ -15,10 +18,12 @@ export const DRAW_ENTERED_MESSAGE =
 export const DISMISS_ACTION = { label: 'Dismiss', onClick: () => {} };
 
 /** Server refusals worded for the exhibitor, shown as they are (the rest get the fixed sentence). */
-const WORDED_CODES = new Set(['23505', '55000']);
+const WORDED_CODES = new Set(['22004', '23505', '23514', '55000']);
 
 export interface SubmitEntryDrawRequestsParams {
-  exhibitorProfileId: string;
+  /** The exhibitor's own profile; null only for a mailed entry the desk keys (`joinedVia: 'mail_in'`). */
+  exhibitorProfileId: string | null;
+  joinedVia?: 'online' | 'mail_in';
   classSelections: ClassSelectionData[];
   handlerAssignments: Record<string, HandlerInfo>;
   /** Called after each request is filed, so a later refusal cannot lose track of the earlier ones. */
@@ -27,13 +32,14 @@ export interface SubmitEntryDrawRequestsParams {
 
 export async function submitEntryDrawRequests({
   exhibitorProfileId,
+  joinedVia = 'online',
   classSelections,
   handlerAssignments,
   onFiled,
 }: SubmitEntryDrawRequestsParams): Promise<{
   filedClassIds: { dogId: string; classId: string }[];
 }> {
-  if (!exhibitorProfileId) {
+  if (!exhibitorProfileId && joinedVia !== 'mail_in') {
     throw new Error('Cannot determine exhibitor profile for this entry.');
   }
   const filed: { dogId: string; classId: string }[] = [];
@@ -47,7 +53,7 @@ export async function submitEntryDrawRequests({
         p_dog_id: selection.dogId,
         ...(handler?.handlerId ? { p_handler_id: handler.handlerId } : {}),
         ...(handlerName ? { p_handler_name: handlerName } : {}),
-        p_joined_via: 'online',
+        p_joined_via: joinedVia,
       });
       if (error) {
         if (WORDED_CODES.has(error.code) && error.message) {

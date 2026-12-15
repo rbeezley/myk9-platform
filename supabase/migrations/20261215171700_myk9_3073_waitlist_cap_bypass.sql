@@ -13,7 +13,7 @@
 --      list closes no later than entries and the draw runs after they close.
 --
 -- Not changed: AKC allows a wait list only on limited trials (issue point 3); that is a premium-content
--- question, not enforcement. private.run_entry_draw_seeded_inner is copied from 20261214173700 (its only definition).
+-- question, not enforcement. private.run_entry_draw_seeded_inner is copied from its latest definition, 20261215153700 (MYK9-3072 mailed entries).
 -- Grants are unchanged: table and function privileges stay as they were; only the policy and the draw body change.
 --
 -- Deploy order: 20261215043300 first (it adds shows.waitlist_limit), then this migration, then the site.
@@ -116,10 +116,13 @@ BEGIN
 
     -- A class that was cancelled or removed, or a dog that was deleted, cannot be entered.
     -- A class that cannot take an entry (see private.entry_draw_class_enterable), or a deleted dog, cannot be entered.
+    -- MYK9-3072: so is a dog with no acceptance of a waiver the show requires (the show may have added one
+    -- after the request): filing it would raise in the wait-list waiver trigger and undo the whole draw.
     IF NOT private.entry_draw_class_enterable(v_req.class_id, p_show_id)
        OR NOT EXISTS (
          SELECT 1 FROM public.dogs d WHERE d.id = v_req.dog_id AND d.deleted_at IS NULL
-       ) THEN
+       )
+       OR private.entry_waivers_missing(p_show_id, v_req.dog_id) IS NOT NULL THEN
       UPDATE public.entry_draw_requests
       SET status = 'void', draw_run_id = v_run_id, draw_position = v_i
       WHERE id = v_req.id;
@@ -140,7 +143,9 @@ BEGIN
 
     -- The dog already waits for a DIFFERENT exhibitor (a co-owner): that row is not this request's to claim,
     -- and an offer would go to the wrong person. The request is void; the secretary sees it in the run.
-    IF FOUND AND v_wl.exhibitor_id <> v_req.exhibitor_id THEN
+    -- MYK9-3072: a mailed request for an owner with no account has no exhibitor; it may claim only a row that
+    -- has none either (IS DISTINCT FROM, so NULL against a profile counts as different).
+    IF FOUND AND v_wl.exhibitor_id IS DISTINCT FROM v_req.exhibitor_id THEN
       UPDATE public.entry_draw_requests
       SET status = 'void', draw_run_id = v_run_id, draw_position = v_i
       WHERE id = v_req.id;
@@ -250,7 +255,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) IS
-  'MYK9-3045, MYK9-3073: the draw body (the wrapper private.run_entry_draw_seeded raises myk9.entry_draw_running around it). A leftover that the show''s full wait list cannot hold is marked unplaced and not filed.';
+  'MYK9-3045, MYK9-3073: the draw body (the wrapper private.run_entry_draw_seeded raises myk9.entry_draw_running around it). MYK9-3072: exhibitors compare with IS DISTINCT FROM (mailed requests may have none). A leftover that the show''s full wait list cannot hold is marked unplaced and not filed.';
 
 REVOKE ALL ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.run_entry_draw_seeded_inner(uuid, text) TO service_role;

@@ -124,13 +124,15 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
       <div className="mb-4">
         <h3 className="text-lg font-semibold">Payment Information</h3>
         <p className="text-sm text-muted-foreground mt-1">
-          {staffWorkflow
-            ? 'Record how the exhibitor paid, or that they will pay at the show.'
-            : drawEntry
-              ? 'Nothing is due today. Your requests go into the draw. If you are drawn in you get a payment link, and if a class is full you wait in the order drawn.'
-              : waitlistOnly
-                ? 'Nothing is due today. Check your waitlist request, then join.'
-                : 'Review your fees and select a payment method.'}
+          {staffWorkflow && drawEntry
+            ? 'This show uses a random draw, so this mailed entry goes into the draw and nothing is recorded as paid now. If the dog is drawn in, record the check on the Waitlist tab.'
+            : staffWorkflow
+              ? 'Record how the exhibitor paid, or that they will pay at the show.'
+              : drawEntry
+                ? 'Nothing is due today. Your requests go into the draw. If you are drawn in you get a payment link, and if a class is full you wait in the order drawn.'
+                : waitlistOnly
+                  ? 'Nothing is due today. Check your waitlist request, then join.'
+                  : 'Review your fees and select a payment method.'}
         </p>
       </div>
 
@@ -212,7 +214,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {/* MYK9-2149 (inform only): the form already holds money. Said, never acted on: no
           choice is made or cleared by it, and anything taken is recorded in full. */}
-      {staffWorkflow && formHeldCents !== null && (
+      {staffWorkflow && !drawEntry && formHeldCents !== null && (
         <Alert role="status">
           <Wallet className="h-4 w-4" />
           <AlertDescription>{formHoldsBannerLabel(formHeldCents)}</AlertDescription>
@@ -222,7 +224,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
       {/* MYK9-2020: a secretary keying in someone's entry gets one set of
           choices in her words (paid / not paid yet / free); the exhibitor's own
           list below is unchanged. */}
-      {staffWorkflow ? (
+      {/* MYK9-3072: a mailed draw entry records no payment until it is drawn in. */}
+      {staffWorkflow && !drawEntry ? (
         <StaffPaymentChoices
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}

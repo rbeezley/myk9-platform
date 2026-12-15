@@ -130,7 +130,41 @@ describe('summarizeMyDay: review round 1 cases', () => {
   });
 });
 
+describe('summarizeMyDay: review round 2 cases', () => {
+  it('a running class outranks a later class even when the running dog has no position', () => {
+    const s = summarizeMyDay(
+      [
+        entry({ entryId: 'later', classStatus: 'upcoming' }),
+        entry({ entryId: 'now', classStatus: 'in_progress', checkInStatus: 'no-status' }),
+      ],
+      live('later', 1)
+    );
+    expect(s.next?.entryId).toBe('now');
+  });
+  it('does not count a cancelled pending entry as outstanding approval', () => {
+    const s = summarizeMyDay(
+      [
+        entry({ entryId: 'a', isScored: true }),
+        entry({ entryId: 'b', awaitingApproval: true, isCancelled: true }),
+      ],
+      undefined
+    );
+    expect(s).toMatchObject({ pendingApproval: 0, allDone: true });
+  });
+});
+
 describe('MyDayProgress', () => {
+  it('shows the approval line when every entry is pending', () => {
+    render(
+      <MyDayProgress
+        leadDogs={3}
+        dataCurrent
+        ringConflict={false}
+        summary={summarizeMyDay([entry({ entryId: 'a', awaitingApproval: true })], undefined)}
+      />
+    );
+    expect(screen.getByText('1 entry is awaiting approval')).toBeInTheDocument();
+  });
   const props = { leadDogs: 3, dataCurrent: true, ringConflict: false };
   it('says Waiting, never a count, when places are unknown', () => {
     render(

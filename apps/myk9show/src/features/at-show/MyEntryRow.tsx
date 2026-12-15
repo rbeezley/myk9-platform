@@ -106,7 +106,7 @@ export function MyEntryRow({
         >
           {detail.className ?? 'Running order not posted yet'}
         </div>
-        {!compact && detail.trialLabel && (
+        {detail.trialLabel && (
           <div className="mt-0.5 text-sm text-muted-foreground">{detail.trialLabel}</div>
         )}
         {!compact && detail.expectedStartLabel && (
@@ -226,7 +226,7 @@ export function MyEntryRow({
           Not posted yet
         </span>
       )}
-      {!compact && (action.kind === 'view-class' || action.kind === 'scored') && detail.classId && (
+      {(action.kind === 'view-class' || action.kind === 'scored') && detail.classId && (
         <Button
           type="button"
           variant="outline"

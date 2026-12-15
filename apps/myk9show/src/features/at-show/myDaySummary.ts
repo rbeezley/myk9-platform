@@ -2,9 +2,10 @@
  * Pure summary of an exhibitor's day for the top of "Your dogs today" (MYK9-3068).
  *
  * Reads only the rows the phone already holds plus the server's place in line, so it adds no
- * read and no polling. It never claims a count the row below would not: dogs ahead comes only
- * from a live server place (offline the places are absent, so the summary says "Waiting",
- * MYK9-992), and it never reads a result outcome, only whether a run is finished.
+ * read and no polling. Every entry is classified ONCE (`classify`); totals, approvals and the
+ * next run all read that one answer, so they cannot disagree. It never reads a result outcome,
+ * only whether a run is finished, and it never claims a count the row below would not: dogs
+ * ahead comes only from a live server place (MYK9-992).
  */
 import type { QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
@@ -26,7 +27,7 @@ export interface MyNextRun {
 }
 
 export interface MyDaySummary {
-  /** Runs still possible today: a cancelled class, a pulled dog or a Pending entry is not one. */
+  /** Runs that are finished or still possible; out-of-play entries are not runs. */
   totalRuns: number;
   doneRuns: number;
   next: MyNextRun | null;
@@ -36,6 +37,18 @@ export interface MyDaySummary {
   allDone: boolean;
 }
 
+/** `out`: cancelled class, pulled, scratched, moved or otherwise not running. */
+type EntryState = 'done' | 'out' | 'pending' | 'run';
+
+function classify(detail: AtShowEntryDetail): EntryState {
+  if (detail.isScored || detail.isSettled === true) return 'done';
+  if (detail.isCancelled === true || detail.notRunning === true) return 'out';
+  if (detail.checkInStatus === 'pulled') return 'out';
+  if (detail.awaitingApproval === true) return 'pending';
+  return 'run';
+}
+
+/** "In progress" in the picker's vocabulary: the ring phases count (MYK9-1513). */
 const RUNNING_CLASS_STATUSES: ReadonlySet<string | undefined> = new Set([
   'in_progress',
   'briefing',
@@ -43,21 +56,26 @@ const RUNNING_CLASS_STATUSES: ReadonlySet<string | undefined> = new Set([
   'offline-scoring',
 ]);
 
-function isClassRunning(classStatus: string | undefined): boolean {
-  return RUNNING_CLASS_STATUSES.has(classStatus);
+/**
+ * Closeness to the ring, compared in order: in the ring now, then a class that is running (a
+ * first place in a class that has not started never outranks a dog in one that has, whether or
+ * not either has a position), then the fewest dogs ahead (unknown last). Ties keep running order.
+ */
+function closeness(detail: AtShowEntryDetail, places: QueuePlaces | undefined): number[] {
+  const answer = places?.get(detail.entryId);
+  const ahead = answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
+  return [
+    detail.checkInStatus === 'in-ring' ? 0 : 1,
+    RUNNING_CLASS_STATUSES.has(detail.classStatus) ? 0 : 1,
+    ahead,
+  ];
 }
 
-function isRun(detail: AtShowEntryDetail): boolean {
-  if (detail.isScored) return true;
-  if (detail.isSettled === true) return true;
-  if (detail.isCancelled === true) return false;
-  if (detail.awaitingApproval === true) return false;
-  if (detail.notRunning === true) return false;
-  return detail.checkInStatus !== 'pulled';
-}
-
-function isDone(detail: AtShowEntryDetail): boolean {
-  return detail.isScored || detail.isSettled === true;
+function isCloser(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return (a[i] as number) < (b[i] as number);
+  }
+  return false;
 }
 
 /** `ordered` is the day's list in running order (`orderMyEntriesToday`). */
@@ -65,25 +83,25 @@ export function summarizeMyDay(
   ordered: readonly AtShowEntryDetail[],
   places: QueuePlaces | undefined
 ): MyDaySummary {
-  const runs = ordered.filter(isRun);
-  const doneRuns = runs.filter(isDone).length;
-  // The dog closest to the front leads: in the ring first, then dogs in a class that is running
-  // (fewest dogs ahead), then the rest in running-order position. A first place in a class that
-  // has not started never outranks a dog in a class already running.
-  const rank = (detail: AtShowEntryDetail): number => {
-    if (detail.checkInStatus === 'in-ring') return -1;
-    const answer = places?.get(detail.entryId);
-    const ahead = answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
-    return isClassRunning(detail.classStatus) ? ahead : ahead + 1_000_000;
-  };
+  let doneRuns = 0;
+  let outstanding = 0;
+  let pendingApproval = 0;
   let upcoming: AtShowEntryDetail | undefined;
-  for (const detail of runs) {
-    if (isDone(detail)) continue;
-    if (!upcoming || rank(detail) < rank(upcoming)) upcoming = detail;
+  let upcomingKey: number[] = [];
+  for (const detail of ordered) {
+    const state = classify(detail);
+    if (state === 'done') doneRuns += 1;
+    else if (state === 'pending') pendingApproval += 1;
+    else if (state === 'run') {
+      outstanding += 1;
+      const key = closeness(detail, places);
+      if (!upcoming || isCloser(key, upcomingKey)) {
+        upcoming = detail;
+        upcomingKey = key;
+      }
+    }
   }
-  const pendingApproval = ordered.filter(
-    detail => detail.awaitingApproval === true && !detail.isScored
-  ).length;
+
   let next: MyNextRun | null = null;
   if (upcoming) {
     const answer = places?.get(upcoming.entryId);
@@ -100,11 +118,12 @@ export function summarizeMyDay(
       orderPending: !upcoming.hasRunOrder,
     };
   }
+  const totalRuns = doneRuns + outstanding;
   return {
-    totalRuns: runs.length,
+    totalRuns,
     doneRuns,
     next,
     pendingApproval,
-    allDone: runs.length > 0 && doneRuns === runs.length && pendingApproval === 0,
+    allDone: totalRuns > 0 && outstanding === 0 && pendingApproval === 0,
   };
 }

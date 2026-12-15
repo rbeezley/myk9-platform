@@ -26,7 +26,7 @@ export function MyDayProgress({
   ringConflict: boolean;
 }) {
   const { next, totalRuns, doneRuns, allDone } = summary;
-  if (totalRuns === 0) return null;
+  if (totalRuns === 0 && summary.pendingApproval === 0) return null;
 
   if (allDone) {
     return (

@@ -32,7 +32,7 @@ export type CartWaiversRead = () => PromiseLike<{
 }>;
 
 export type CartWaiverDecision =
-  | { kind: 'allow' }
+  | { kind: 'allow'; diagnostic?: string }
   | {
       kind: 'refuse';
       status: number;

@@ -17,6 +17,8 @@ export interface ClashClassInfo {
   element?: string | null | undefined;
   level?: string | null | undefined;
   section?: string | null | undefined;
+  /** The class's stored name, used only to tell two same-looking classes apart. */
+  name?: string | null | undefined;
 }
 
 export interface ClashDog {

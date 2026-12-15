@@ -3,8 +3,7 @@ import { UserRound } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
-import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
-import { useTrialStore } from '@/store/trialStore';
+import { useHandlerClassInfo } from './useHandlerClassInfo';
 import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import { getDogDisplayName } from '@/types/dog-types';
@@ -13,7 +12,6 @@ import {
   clashQuestion,
   findHandlerClashes,
   isClashAnswered,
-  type ClashClassInfo,
   type HandlerClash,
 } from './handlerClashes';
 
@@ -47,31 +45,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   onPendingChange,
 }) => {
   const { dogs } = useDogStoreCompat();
-  const { classes: queryClasses = [] } = useClassStoreCompat();
-  const trialClasses = useTrialStore(s => s.trialClasses);
-
-  const classInfo = useMemo(() => {
-    const map = new Map<string, ClashClassInfo>();
-    for (const cls of queryClasses) {
-      map.set(cls.id, {
-        trialId: cls.trialId,
-        element: cls.element,
-        level: cls.level,
-        section: cls.section,
-      });
-    }
-    for (const [trialId, list] of Object.entries(trialClasses || {})) {
-      for (const cls of list) {
-        map.set(cls.id, {
-          trialId,
-          element: cls.element,
-          level: cls.level,
-          section: cls.section,
-        });
-      }
-    }
-    return map;
-  }, [queryClasses, trialClasses]);
+  const classInfo = useHandlerClassInfo();
 
   const clashes = useMemo(
     () =>
@@ -95,6 +69,19 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   useEffect(() => {
     onPendingChange(pending);
   }, [pending, onPendingChange]);
+
+  // A deferral is stale once a handler is typed for the dog asked about (for example in
+  // the per-dog field), so clearing that name later cannot leave it silently bypassing.
+  useEffect(() => {
+    const stale = clashes.filter(
+      clash =>
+        deferredPairKeys.includes(clash.pairKey) &&
+        clashHandlerName(clash, handlerAssignments) !== ''
+    );
+    if (stale.length === 0) return;
+    const staleKeys = new Set(stale.map(clash => clash.pairKey));
+    onDeferredChange(deferredPairKeys.filter(key => !staleKeys.has(key)));
+  }, [clashes, handlerAssignments, deferredPairKeys, onDeferredChange]);
 
   const writeHandler = useCallback(
     (clash: HandlerClash, handler: HandlerInfo) => {

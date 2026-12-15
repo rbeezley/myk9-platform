@@ -43,6 +43,7 @@ const launchCriticalSqlTests = [
   'myk9_3045_entry_draw_intake_test.sql',
   'myk9_3045_enforce_draw_admission_test.sql',
   'myk9_3072_draw_cart_recovery_test.sql',
+  'myk9_3072_mailed_draw_entries_test.sql',
   'admin_soft_deleted_show_visibility_test.sql',
   'anonymous_session_read_scope_test.sql',
   'askq_quota_reservation_test.sql',

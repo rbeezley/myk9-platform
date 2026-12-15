@@ -10,7 +10,7 @@ import {
   writeUatFinding,
   type BrowserHealth,
 } from '../shared/artifacts';
-import { chooseAction, launcherOption } from '../../helpers/actionsMenu';
+import { chooseAction, expectLauncherOption, openActionsMenu } from '../../helpers/actionsMenu';
 
 const SHOW_ID = LIVE_SECRETARY_SHOW_ID;
 const healthByTest = new Map<string, BrowserHealth>();
@@ -48,8 +48,8 @@ test.describe('Phase 1 UAT - Secretary evidence pass', () => {
     await expect(page.getByRole('heading', { name: 'Entry Forms' })).toBeVisible({
       timeout: 15000,
     });
-    await page.getByTestId('header-actions-trigger').click();
-    await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
+    await openActionsMenu(page);
+    await expectLauncherOption(page, /^Export CSV/);
     await page.keyboard.press('Escape');
     await attachScreenshot(page, testInfo, 'secretary-entry-management');
 

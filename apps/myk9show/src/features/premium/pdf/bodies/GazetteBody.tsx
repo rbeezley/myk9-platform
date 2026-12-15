@@ -176,6 +176,7 @@ export function GazetteBody({ data, tokens }: Props) {
           <Text style={bodyTextStyle}>myk9show.com</Text>
           {f.entry.opens && <Text style={bodyTextStyle}>Opens: {f.entry.opens}</Text>}
           {f.entry.closes && <Text style={bodyTextStyle}>Closes: {f.entry.closes}</Text>}
+          {f.entry.dayOfEntries && <Text style={bodyTextStyle}>{f.entry.dayOfEntries}</Text>}
         </View>
 
         {hasLodging && (

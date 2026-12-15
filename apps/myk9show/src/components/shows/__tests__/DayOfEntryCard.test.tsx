@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { render } from '@/test/utils/testUtils';
+import { DayOfEntryCard } from '../DayOfEntryCard';
+
+const { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockSaved } = vi.hoisted(() => {
+  const mockSingle = vi.fn();
+  const mockEq = vi.fn(() => ({ single: mockSingle }));
+  const mockSelect = vi.fn(() => ({ eq: mockEq }));
+  const mockSaved = vi.fn();
+  const mockUpdateSelect = vi.fn(() => ({ single: mockSaved }));
+  const mockUpdateEq = vi.fn(() => ({ select: mockUpdateSelect }));
+  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect, update: mockUpdate }));
+  return { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockSaved };
+});
+
+const network = vi.hoisted(() => ({ online: true }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => network.online }));
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => mockFrom(table),
+    auth: {
+      getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+      onAuthStateChange: vi
+        .fn()
+        .mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    },
+  },
+}));
+
+function makeRow(overrides: Record<string, unknown> = {}) {
+  return {
+    accepts_day_of_entries: false,
+    entry_close_date: '2027-03-06T00:00:00+00:00',
+    entry_close_time: '12:00:00',
+    trials: [{ date: '2027-03-06', planned_start_time: '9:00 AM', deleted_at: null }],
+    ...overrides,
+  };
+}
+
+const SWITCH = 'We take day-of entries';
+
+describe('DayOfEntryCard', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    network.online = true;
+    mockSingle.mockResolvedValue({ data: makeRow(), error: null });
+    mockSaved.mockResolvedValue({ data: { id: 'show-1' }, error: null });
+  });
+
+  it('is off by default and saves only its own column when turned on', async () => {
+    render(<DayOfEntryCard showId="show-1" />);
+    const toggle = await screen.findByRole('switch', { name: SWITCH });
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(toggle).not.toBeChecked();
+    expect(mockSelect).toHaveBeenCalledWith(
+      'accepts_day_of_entries, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
+    );
+    await userEvent.click(toggle);
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: true }));
+    expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(screen.getByRole('link', { name: 'Print the Show Flyer' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/reports?report=show-flyer'
+    );
+  });
+
+  it('will not turn on while the close is not the first trial day, and says why', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ entry_close_date: '2027-03-01T00:00:00+00:00' }),
+      error: null,
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    const toggle = await screen.findByRole('switch', { name: SWITCH });
+    await screen.findByText(/need entries to close on the first trial day/);
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('will not turn on when the close is under an hour before the start', async () => {
+    mockSingle.mockResolvedValue({ data: makeRow({ entry_close_time: '07:30:00' }), error: null });
+    render(<DayOfEntryCard showId="show-1" />);
+    await screen.findByText(/cannot close earlier than one hour before the first trial starts/);
+    expect(await screen.findByRole('switch', { name: SWITCH })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
+
+  it('lets a show that is on be turned off even when its close no longer fits', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ accepts_day_of_entries: true, entry_close_time: '07:30:00' }),
+      error: null,
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    const toggle = await screen.findByRole('switch', { name: SWITCH });
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: false }));
+  });
+
+  it('names the database refusal when a save is refused anyway', async () => {
+    mockSaved.mockResolvedValue({
+      data: null,
+      error: { message: 'refused', hint: 'close_too_early' },
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    const toggle = await screen.findByRole('switch', { name: SWITCH });
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
+    await userEvent.click(toggle);
+    await screen.findByText(/cannot close earlier than one hour before the first trial starts/);
+    expect(toggle).not.toBeChecked();
+    // A refusal never locks the switch: it is the save's own message, not the saved state.
+    expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('needs a connection to change', async () => {
+    network.online = false;
+    render(<DayOfEntryCard showId="show-1" />);
+    expect(
+      await screen.findByText('Changing this setting needs a connection.')
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: SWITCH })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+  });
+});

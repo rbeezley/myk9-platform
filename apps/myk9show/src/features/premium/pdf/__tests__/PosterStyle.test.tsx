@@ -80,6 +80,20 @@ describe('Poster style — full-data render', () => {
   });
 });
 
+describe('Poster style — day-of entries sentence (MYK9-3065)', () => {
+  it.each(ORGS)('%s prints the sentence once, with no doubled period', org => {
+    const full = makePremium(org);
+    const premium: GeneratedPremium = {
+      ...full,
+      show: { ...full.show, acceptsDayOfEntries: false },
+    };
+    const { container } = renderTemplate(org, premium);
+    const text = container.textContent ?? '';
+    expect(text).toContain('Pre-entry only. No entries are taken on the day of the trial.');
+    expect(text).not.toContain('trial..');
+  });
+});
+
 describe('Poster style — empty facts print nothing (MYK9-2053)', () => {
   it.each(ORGS)('%s prints no placeholder, no dangling labels and no empty sections', org => {
     const full = makePremium(org);

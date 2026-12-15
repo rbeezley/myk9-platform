@@ -8,6 +8,9 @@ import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 import { showToFormData, changedShowSaveData, hasShowChanges } from './ShowEditPanel.helpers';
 import { showSchemas } from '@/lib/validation';
+import { useQuery } from '@tanstack/react-query';
+import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
+import { withDayOfEntryClose } from './showEditDayOfEntryClose';
 import { withPublishedEntryWindow } from './showEditPublishedWindow';
 import { ShowEditForm } from './ShowEditForm';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
@@ -158,9 +161,16 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   );
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
+  // MYK9-3065: and a show that takes day-of entries cannot move its close off the event day.
+  const dayOfEntry = useQuery(dayOfEntrySettingsQueryOptions(showId)).data;
   const schema = useMemo(
-    () => withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-    [initialShowData?.status, openedFormData]
+    () =>
+      withDayOfEntryClose(
+        withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
+        dayOfEntry,
+        openedFormData
+      ),
+    [initialShowData?.status, openedFormData, dayOfEntry]
   );
 
   // MYK9-2236: above the panel, so premium edits outlive the body and tab unmounts.

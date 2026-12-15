@@ -334,6 +334,12 @@ export interface ReportProps {
   activityType?: string;
   clubName?: string;
   showDates?: string;
+  /**
+   * MYK9-3065: set only when the show takes day-of entries. The Show Flyer prints a second QR code
+   * that opens the existing registration (`enterUrl`) and states the close (`closes`, already
+   * formatted in the show's zone; null when no close is set).
+   */
+  dayOfEntry?: { enterUrl: string; closes: string | null };
   dogId?: string;
   trialId?: string;
   // For show-scoped reports: all trials and classes in the show

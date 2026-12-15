@@ -295,6 +295,10 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
     const premium = withWindow('09:00', '17:00', 'America/Chicago');
     premium.show.entryOpenDate = null;
     premium.show.entryCloseDate = null;
-    expect(buildPremiumFacts(premium).entry).toEqual({ opens: null, closes: null });
+    expect(buildPremiumFacts(premium).entry).toEqual({
+      opens: null,
+      closes: null,
+      dayOfEntries: null,
+    });
   });
 });

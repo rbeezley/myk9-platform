@@ -9,6 +9,8 @@ interface EntriesClosedNoticeProps {
   closedShowHref?: string | undefined;
   exitLabel: string;
   onExit: () => void;
+  /** MYK9-3065: the show took day-of entries, so a late scan of its QR code lands here; say what that means. */
+  dayOfEntries?: boolean | undefined;
 }
 
 /** The wizard's body when the show is not taking entries: say why and offer the two ways out. */
@@ -19,6 +21,7 @@ export function EntriesClosedNotice({
   closedShowHref,
   exitLabel,
   onExit,
+  dayOfEntries = false,
 }: EntriesClosedNoticeProps) {
   if (closedShowHref) {
     return (
@@ -50,6 +53,13 @@ export function EntriesClosedNotice({
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
         {reason ?? 'Contact the show secretary if you need help with a late entry or a change.'}
       </p>
+      {dayOfEntries && !notYetOpen && (
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          This show took day-of entries until its published close. That time has passed, so the
+          entry form can no longer take your entry. Message the show secretary if you still need
+          help.
+        </p>
+      )}
       <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
         <Button asChild className="min-h-[44px]">
           <Link to={recoveryHref} target="_blank" rel="noopener noreferrer">

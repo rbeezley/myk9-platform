@@ -56,6 +56,11 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
    */
   allowsClassChangesAfterClose?: boolean | undefined;
   allowsSameDayMoveUps?: boolean | undefined;
+  /**
+   * shows.accepts_day_of_entries (MYK9-3065), read-only here: the Edit show "Day-of entries" card
+   * writes it directly, so a rebuilt row never carries a cached copy back.
+   */
+  acceptsDayOfEntries?: boolean | undefined;
   /** shows.version as last read from the server (read-only; never written). */
   serverVersion?: number | undefined;
   logoUrl?: string | undefined;

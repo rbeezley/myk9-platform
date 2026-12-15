@@ -57,6 +57,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
   const hasEntry = Boolean(
     f.entry.opens ||
     f.entry.closes ||
+    f.entry.dayOfEntries ||
     f.fees.preEntry ||
     f.fees.dayOf ||
     f.recordingFee ||
@@ -219,6 +220,12 @@ export function FieldGuideBody({ data, tokens }: Props) {
             <View style={rowStyle}>
               <Text style={labelStyle}>Closes</Text>
               <Text style={valueStyle}>{f.entry.closes}</Text>
+            </View>
+          )}
+          {f.entry.dayOfEntries && (
+            <View style={rowStyle}>
+              <Text style={labelStyle}>Day-of entries</Text>
+              <Text style={valueStyle}>{f.entry.dayOfEntries}</Text>
             </View>
           )}
           {(f.fees.preEntry || f.fees.dayOf) && (

@@ -8,7 +8,7 @@ import type { FieldMapping } from './mapperUtils';
  * on its explicit exclusion list.
  *
  * Mapping a field here only makes it readable. The writes are separate: the settings cards own
- * `allow_waitlist`, `allow_class_changes_after_close` and `allow_same_day_move_ups`, and the Edit
+ * `allow_waitlist`, `allow_class_changes_after_close`, `allow_same_day_move_ups` and `accepts_day_of_entries`, and the Edit
  * show save sends only the fields the user changed (`changedShowSaveData`).
  */
 export const REPLICATED_SHOW_ROW_FIELDS = {
@@ -50,6 +50,7 @@ export const REPLICATED_SHOW_ROW_FIELDS = {
   allow_waitlist: 'allowsWaitlist',
   allow_class_changes_after_close: 'allowsClassChangesAfterClose',
   allow_same_day_move_ups: 'allowsSameDayMoveUps',
+  accepts_day_of_entries: 'acceptsDayOfEntries',
   asca_sanction_status: 'ascaSanctionStatus',
   scents_by_level: 'scentsByLevel',
   spectators_policy: 'spectatorsPolicy',

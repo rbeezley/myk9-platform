@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { mapDatabaseToShow, mapReplicatedShowToDbRow } from '@/services/mappers/showMappers';
+import { replicatedToShow } from '@/store/showStore';
 import type { ReplicatedShow } from '@/services/replication/replicatedShowTypes';
 import {
   changedShowSaveData,
@@ -53,10 +54,17 @@ describe('saved show values reach the Edit show form (MYK9-2565)', () => {
       allowsWaitlist: true,
       allowsClassChangesAfterClose: true,
       allowsSameDayMoveUps: false,
+      acceptsDayOfEntries: true,
     });
     expect(row.allow_waitlist).toBe(true);
     expect(row.allow_class_changes_after_close).toBe(true);
     expect(row.allow_same_day_move_ups).toBe(false);
+    expect(row.accepts_day_of_entries).toBe(true);
+    // And on to the Show the flyer, the wizard and the cards read (agy review of PR 5283).
+    expect(showOf({ acceptsDayOfEntries: true }).acceptsDayOfEntries).toBe(true);
+    expect(replicatedToShow({ ...REPLICATED, acceptsDayOfEntries: true }).acceptsDayOfEntries).toBe(
+      true
+    );
   });
 });
 
@@ -69,6 +77,7 @@ describe('saving the form unchanged writes nothing back (MYK9-2565)', () => {
     allowsWaitlist: true,
     allowsClassChangesAfterClose: true,
     allowsSameDayMoveUps: true,
+    acceptsDayOfEntries: false,
   };
 
   it('sends no armband number, pin, capacity or settings-card switch', () => {
@@ -86,6 +95,7 @@ describe('saving the form unchanged writes nothing back (MYK9-2565)', () => {
       'allowsWaitlist',
       'allowsClassChangesAfterClose',
       'allowsSameDayMoveUps',
+      'acceptsDayOfEntries',
       'defaultJudgeDayCapacity',
     ]) {
       expect(sent).not.toHaveProperty(key);

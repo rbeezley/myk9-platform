@@ -104,6 +104,7 @@ export function PosterBody({ data, tokens }: Props) {
           {f.fees.dayOf !== null ? ` · Day-of $${f.fees.dayOf}` : ''} ·{' '}
           {f.fees.paymentMethods.join(', ') || 'Payment methods to be announced'}.{'\n'}
           {entryWindowText ? `${entryWindowText}.` : ''}
+          {f.entry.dayOfEntries ? ` ${f.entry.dayOfEntries}` : ''}
         </Text>
       </View>
 

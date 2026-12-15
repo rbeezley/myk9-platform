@@ -25,7 +25,7 @@
 --     a stranger's direct insert meets the entries policy (42501), never a waiver answer; a paper waiver naming no
 --     signer is refused (22023), an online one naming someone else 42501; every acceptance keeps its own version, method, signer and recorder (a second
 --     staff member's paper copy and a new owner's acceptance are new rows; a genuine retry adds none, even after the
---     dog's owner changed between an offline paper copy and its replay)
+--     dog's owner changed between an offline paper copy and its replay, or the signer was merged into another person)
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -524,5 +524,39 @@ SELECT pg_temp.expect_eq(
    WHERE a.show_id = pg_temp.id('101') AND a.dog_id = pg_temp.id('402') AND a.method = 'paper'
      AND a.recorded_by = pg_temp.id('014')),
   pg_temp.id('011')::text, 'W12i a paper replay after an owner change adds no row and keeps the signer');
+
+-- A replay that still carries a signer id from before a person merge records against the kept person, where the
+-- earlier acceptance moved, and adds no row (Codex PR 5280 round 4). The merge is simulated as postgres: the
+-- duplicate is soft-deleted into the kept record and its acceptance moves with it.
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES (pg_temp.id('019'), 'Pat', 'Duplicate3064', 'myk9-3064-duplicate@example.test');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('019'));
+RESET ROLE;
+UPDATE public.people SET deleted_at = now(), merged_into_id = pg_temp.id('011') WHERE id = pg_temp.id('019');
+UPDATE public.waiver_acceptances SET signer_person_id = pg_temp.id('011') WHERE signer_person_id = pg_temp.id('019');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT count(*) FROM public.record_waiver_acceptances(
+  pg_temp.id('101'), ARRAY[pg_temp.id('401')], ARRAY[(current_setting('myk9.w1')::jsonb->>'version_id')::uuid], 'paper',
+  pg_temp.id('019'));
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text || '/' || string_agg(a.signer_person_id::text, ',') FROM public.waiver_acceptances a
+   WHERE a.show_id = pg_temp.id('101') AND a.dog_id = pg_temp.id('401') AND a.method = 'paper'),
+  '1/' || pg_temp.id('011')::text, 'W12j a paper replay across a person merge records against the kept person');
+-- A soft-deleted person who was never merged is not a signer.
+INSERT INTO public.people (id, first_name, last_name, email, deleted_at)
+VALUES (pg_temp.id('020'), 'Gone', 'Person3064', 'myk9-3064-gone@example.test', now());
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT * FROM public.record_waiver_acceptances(%L, ARRAY[%L]::uuid[], ARRAY[%L]::uuid[], 'paper', %L)$q$,
+         pg_temp.id('101'), pg_temp.id('401'), current_setting('myk9.w1')::jsonb->>'version_id', pg_temp.id('020')),
+  '22023', 'W12k a deleted person who was not merged is not a signer', 'waiver_signer_missing');
+RESET ROLE;
 
 ROLLBACK;

@@ -473,6 +473,10 @@ DECLARE
   v_versions uuid[] := ARRAY(SELECT DISTINCT x FROM unnest(COALESCE(p_waiver_version_ids, '{}'::uuid[])) AS x
                              WHERE x IS NOT NULL);
   v_caller_person_id uuid;
+  -- The captured signer as the live person it now stands for: a replay that still carries a person id from
+  -- before a person merge records against the kept record, where the earlier acceptance already moved
+  -- (Codex PR 5280 r4).
+  v_signer uuid := private.person_merge_resolve(p_signer_person_id);
   v_is_official boolean;
   v_bad uuid;
 BEGIN
@@ -546,8 +550,8 @@ BEGIN
       RAISE EXCEPTION 'dog not found' USING ERRCODE = '22023';
     END IF;
     -- A paper waiver names who signed it, as the desk captured it (Codex PR 5280 r2 and r3).
-    IF p_signer_person_id IS NULL
-       OR NOT EXISTS (SELECT 1 FROM public.people p WHERE p.id = p_signer_person_id) THEN
+    IF v_signer IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.people p WHERE p.id = v_signer AND p.deleted_at IS NULL) THEN
       RAISE EXCEPTION 'Name the person who signed the paper waiver.'
         USING ERRCODE = '22023', HINT = 'waiver_signer_missing';
     END IF;
@@ -556,8 +560,7 @@ BEGIN
   IF p_method = 'online' AND v_caller_person_id IS NULL THEN
     RAISE EXCEPTION 'Your account has no person record, so it cannot accept a waiver.' USING ERRCODE = '42501';
   END IF;
-  IF p_method = 'online' AND p_signer_person_id IS DISTINCT FROM NULL
-     AND p_signer_person_id IS DISTINCT FROM v_caller_person_id THEN
+  IF p_method = 'online' AND v_signer IS DISTINCT FROM NULL AND v_signer IS DISTINCT FROM v_caller_person_id THEN
     RAISE EXCEPTION 'An online waiver is accepted by the person signed in.' USING ERRCODE = '42501';
   END IF;
 
@@ -571,7 +574,7 @@ BEGIN
     SELECT d.id AS dog_id,
            cv.waiver_id,
            cv.id AS waiver_version_id,
-           CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE p_signer_person_id END AS signer_person_id
+           CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE v_signer END AS signer_person_id
     FROM unnest(v_dogs) AS dx(id)
     JOIN public.dogs d ON d.id = dx.id
     CROSS JOIN unnest(v_versions) AS vx(id)

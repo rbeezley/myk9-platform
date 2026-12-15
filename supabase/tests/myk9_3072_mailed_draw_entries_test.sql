@@ -3,8 +3,9 @@
 -- M1 the secretary keys a mailed request with no exhibitor; a retry returns the same row
 -- M2 no exhibitor is refused for an online request, for a dog with no owner, and for an exhibitor
 -- M3 the tables refuse a row with no exhibitor unless it is mail-in
--- D1 the draw files mailed requests as mail-in wait-list rows with no exhibitor, offers what fits, and
---    queues no offer notification for them
+-- W1 intake asks for the show's waivers; W2 the draw voids a request whose dog lost cover, and still runs
+-- D1 the draw files mailed requests as mail-in wait-list rows with no exhibitor: drawn in is an offer held
+--    for the secretary, not drawn waits; neither queues an offer notification
 -- D2 a mailed request cannot claim a dog's wait-list row that belongs to an exhibitor (void)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -165,50 +166,87 @@ SELECT pg_temp.expect_sqlstate(
          pg_temp.id('302'), pg_temp.id('405')),
   '23514', 'M3b an online wait-list row needs an exhibitor');
 
--- D: the draw. Class 301 takes 3. Requests: mailed 404 (no exhibitor), mailed 405 (no exhibitor), and
--- online 401, 402, 403 from the exhibitor (inserted directly: the window is closed).
-SELECT public.request_entry_draw(pg_temp.id('301'), NULL, pg_temp.id('405'), NULL, NULL, 'mail_in');
+-- D: the draw, with fixed outcomes (no dependence on the seed).
+--   Class 301 takes 3 and gets 3 live requests (mailed 404, online 402 and 403): all are drawn in.
+--   Class 304 takes 1 and already holds a paid entry: mailed 405 waits.
+--   Mailed 407 claims nothing: dog 407 already waits in 301 under the exhibitor's profile (void, D2).
+--   Mailed 408 lost its waiver cover after intake (the show added a waiver): void, and the draw still runs (W2).
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
+VALUES (pg_temp.id('407'), 'MYK9-3072m Dog 7', 'Siete', 'Beagle', 'active', pg_temp.id('015')),
+       (pg_temp.id('408'), 'MYK9-3072m Dog 8', 'Ocho', 'Beagle', 'active', pg_temp.id('015'));
+INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries, allow_waitlist)
+VALUES (pg_temp.id('304'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, true);
+
+-- The full class: one paid entry, inserted as the draw itself would (the draw show refuses entries before its draw).
+SELECT set_config('myk9.entry_draw_running', 'on', true);
+INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('401'), pg_temp.id('304'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+SELECT set_config('myk9.entry_draw_running', '', true);
+
+SELECT public.request_entry_draw(pg_temp.id('304'), NULL, pg_temp.id('405'), NULL, NULL, 'mail_in');
+SELECT public.request_entry_draw(pg_temp.id('301'), NULL, pg_temp.id('407'), NULL, NULL, 'mail_in');
+SELECT public.request_entry_draw(pg_temp.id('301'), NULL, pg_temp.id('408'), NULL, NULL, 'mail_in');
 INSERT INTO public.entry_draw_requests (show_id, class_id, exhibitor_id, dog_id, joined_via)
-VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('401'), 'online'),
-       (pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('402'), 'online'),
+VALUES (pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('402'), 'online'),
        (pg_temp.id('101'), pg_temp.id('301'), pg_temp.profile(), pg_temp.id('403'), 'online');
 
--- D2 setup: dog 405 already waits in class 301 under the exhibitor's profile (a co-owner's row).
+-- D2 setup: dog 407 already waits in class 301 under the exhibitor's profile (a co-owner's row).
 INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
-VALUES (pg_temp.id('301'), pg_temp.profile(), pg_temp.id('405'), 1, 'online');
+VALUES (pg_temp.id('301'), pg_temp.profile(), pg_temp.id('407'), 1, 'online');
+
+-- W setup: the club adds a waiver to the show. Dogs 402, 403, 404 and 405 have it on paper; 407 and 408 do not.
+INSERT INTO public.club_waivers (id, club_id) VALUES (pg_temp.id('601'), pg_temp.id('021'));
+INSERT INTO public.club_waiver_versions (id, waiver_id, version, title, body)
+VALUES (pg_temp.id('611'), pg_temp.id('601'), 1, 'MYK9-3072 Release', 'I release the club.');
+INSERT INTO public.show_waivers (show_id, waiver_id) VALUES (pg_temp.id('101'), pg_temp.id('601'));
+INSERT INTO public.waiver_acceptances (show_id, dog_id, waiver_id, waiver_version_id, signer_person_id, method, recorded_by)
+SELECT pg_temp.id('101'), d, pg_temp.id('601'), pg_temp.id('611'), pg_temp.id('015'), 'paper', pg_temp.id('014')
+FROM unnest(ARRAY[pg_temp.id('402'), pg_temp.id('403'), pg_temp.id('404'), pg_temp.id('405')]) AS d;
+
+-- W1: with the waiver in place, intake asks for it, mailed or online.
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.request_entry_draw(%L, NULL, %L, NULL, NULL, ''mail_in'')', pg_temp.id('304'), pg_temp.id('408')),
+  '23514', 'W1 a draw request for a dog without the show''s waivers is refused at intake');
 
 SELECT public.run_entry_draw(pg_temp.id('101'));
 
 SELECT pg_temp.expect_eq(
-  (SELECT status FROM public.entry_draw_requests WHERE dog_id = pg_temp.id('405') AND joined_via = 'mail_in'),
+  (SELECT status FROM public.entry_draw_requests WHERE dog_id = pg_temp.id('408')),
+  'void', 'W2 a request whose dog lost waiver cover is void, and the draw still ran');
+
+SELECT pg_temp.expect_eq(
+  (SELECT status FROM public.entry_draw_requests WHERE dog_id = pg_temp.id('407')),
   'void', 'D2 a mailed request cannot claim an exhibitor''s wait-list row for the same dog');
 
 SELECT pg_temp.expect_eq(
-  (SELECT string_agg(r.status, ',' ORDER BY r.status) FROM public.entry_draw_requests r
-   WHERE r.show_id = pg_temp.id('101') AND r.status <> 'void'),
-  'drawn_in,drawn_in,drawn_in,waitlisted', 'D1a four requests: three drawn in, one waitlisted');
+  (SELECT string_agg(r.status, ',' ORDER BY r.dog_id) FROM public.entry_draw_requests r
+   WHERE r.show_id = pg_temp.id('101') AND r.dog_id IN (pg_temp.id('402'), pg_temp.id('403'), pg_temp.id('404'), pg_temp.id('405'))),
+  'drawn_in,drawn_in,drawn_in,waitlisted', 'D1a 301 draws all three in; 405 waits in the full class 304');
 
 SELECT pg_temp.expect_eq(
-  (SELECT (w.exhibitor_id IS NULL AND w.joined_via = 'mail_in')::text
+  (SELECT string_agg((w.exhibitor_id IS NULL AND w.joined_via = 'mail_in')::text, ',' ORDER BY r.dog_id)
    FROM public.entry_draw_requests r JOIN public.waitlist_entries w ON w.id = r.waitlist_entry_id
-   WHERE r.dog_id = pg_temp.id('404') AND r.class_id = pg_temp.id('301')),
-  'true', 'D1b the mailed request is a mail-in wait-list row with no exhibitor');
+   WHERE r.dog_id IN (pg_temp.id('404'), pg_temp.id('405'))),
+  'true,true', 'D1b both mailed requests are mail-in wait-list rows with no exhibitor');
 
 SELECT pg_temp.expect_eq(
-  (SELECT CASE r.status
-            WHEN 'drawn_in' THEN (w.status = 'offered' AND e.entry_status = 'pending-payment')::text
-            ELSE (w.status = 'waiting' AND w.promoted_entry_id IS NULL)::text
-          END
+  (SELECT (w.status = 'offered' AND e.entry_status = 'pending-payment')::text
    FROM public.entry_draw_requests r
    JOIN public.waitlist_entries w ON w.id = r.waitlist_entry_id
-   LEFT JOIN public.entries e ON e.id = w.promoted_entry_id
-   WHERE r.dog_id = pg_temp.id('404') AND r.class_id = pg_temp.id('301')),
-  'true', 'D1c drawn in: an entry waiting for payment; not drawn: waiting on the list');
+   JOIN public.entries e ON e.id = w.promoted_entry_id
+   WHERE r.dog_id = pg_temp.id('404')),
+  'true', 'D1c drawn in with no account: an entry waiting for payment, held for the secretary');
+
+SELECT pg_temp.expect_eq(
+  (SELECT (w.status = 'waiting' AND w.promoted_entry_id IS NULL)::text
+   FROM public.entry_draw_requests r JOIN public.waitlist_entries w ON w.id = r.waitlist_entry_id
+   WHERE r.dog_id = pg_temp.id('405')),
+  'true', 'D1d not drawn in with no account: waiting on the list');
 
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.waitlist_notification_events ev
    JOIN public.waitlist_entries w ON w.id = ev.waitlist_entry_id
    WHERE w.exhibitor_id IS NULL),
-  '0', 'D1d no offer notification is queued for a row with no exhibitor');
+  '0', 'D1e no offer notification is queued for a row with no exhibitor');
 
 ROLLBACK;

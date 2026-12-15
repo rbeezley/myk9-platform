@@ -15,12 +15,17 @@ import {
   fetchShowEntryMethod,
   lastKnownShowPhase,
 } from '@/features/registration/useShowEntryMethod';
+import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 
-const DESK_DRAW_MESSAGE =
-  'This show uses a random draw, so an entry cannot be keyed in directly. The owner enters the draw from their own account.';
+// MYK9-3072: the desk files a mailed entry into the draw, which needs the server; offline it waits.
+const DESK_DRAW_OFFLINE_MESSAGE =
+  'This show uses a random draw. A mailed entry goes into the draw on the server, so connect to the internet and submit again.';
+
+export const DESK_DRAW_FILED_MESSAGE =
+  'The mailed entry is in the draw. Nothing was recorded as paid. If the dog is drawn in, record the check on the Waitlist tab; if not, it waits there in the order drawn.';
 
 export interface DrawSubmitContext {
   showId: string;
@@ -57,7 +62,7 @@ export async function submitDrawEntryIfRequired(
     // Offline desk: refuse a show this device last saw as a draw show, so no local entry or payment
     // is recorded that the server would only reject at sync. A show never seen stays open.
     if (lastKnownShowPhase(ctx.showId) === 'random_draw') {
-      throw new PlainEntryError(DESK_DRAW_MESSAGE);
+      throw new PlainEntryError(DESK_DRAW_OFFLINE_MESSAGE);
     }
     return false;
   }
@@ -71,14 +76,13 @@ export async function submitDrawEntryIfRequired(
     }
     return false;
   }
-  if (!exhibitor) {
-    throw new PlainEntryError(DESK_DRAW_MESSAGE);
-  }
-
   const filed: HandledDraftClass[] = [];
   try {
     await submitEntryDrawRequests({
-      exhibitorProfileId: ctx.exhibitorProfileId,
+      // Staff key a mailed entry: never the organizer's own profile, and the owner may have none.
+      ...(exhibitor
+        ? { exhibitorProfileId: ctx.exhibitorProfileId }
+        : { exhibitorProfileId: null, joinedVia: 'mail_in' as const }),
       classSelections: selections,
       handlerAssignments: ctx.handlerAssignments,
       onFiled: (dogId, classId) => filed.push({ dogId, classId }),
@@ -90,15 +94,25 @@ export async function submitDrawEntryIfRequired(
       ctx.discardDraftsWithoutFinalSave(filed);
       // A retry is safe (the server returns a request already filed); say what already went in.
       const reason = error instanceof PlainEntryError ? ` ${error.message}` : '';
+      const where = exhibitor
+        ? 'are under Your draw entries on My Shows'
+        : 'count on the Waitlist tab';
       throw new PlainEntryError(
-        `${filed.length} of your requests were filed and are under Your draw entries on My Shows. The rest were not.${reason}`
+        `${filed.length} of ${exhibitor ? 'your requests' : 'the requests'} were filed and ${where}. The rest were not.${reason}`
       );
     }
     throw error;
   }
   ctx.invalidateOwnTodayEntries();
   ctx.discardDraftsWithoutFinalSave(filed);
-  notifications.success(DRAW_ENTERED_MESSAGE, { duration: Infinity, action: DISMISS_ACTION });
-  ctx.navigate('/exhibitor/entries');
+  notifications.success(exhibitor ? DRAW_ENTERED_MESSAGE : DESK_DRAW_FILED_MESSAGE, {
+    duration: Infinity,
+    action: DISMISS_ACTION,
+  });
+  ctx.navigate(
+    exhibitor
+      ? '/exhibitor/entries'
+      : getEntryManagementHref({ showId: ctx.showId, tab: 'waitlist' })
+  );
   return true;
 }

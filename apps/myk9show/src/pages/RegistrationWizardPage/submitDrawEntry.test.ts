@@ -70,11 +70,36 @@ describe('submitDrawEntryIfRequired', () => {
     );
   });
 
-  it('refuses to key a draw show directly for staff', async () => {
+  it('files a desk entry on a draw show as mailed requests with no exhibitor (MYK9-3072)', async () => {
     fetchShowEntryMethod.mockResolvedValue('random_draw');
-    await expect(submitDrawEntryIfRequired(ctx('organizer'), selections as never)).rejects.toThrow(
-      /random draw/
+    submitEntryDrawRequests.mockImplementation(async ({ onFiled }) => {
+      onFiled('d1', 'c1');
+    });
+    const c = ctx('organizer');
+    await expect(submitDrawEntryIfRequired(c, selections as never)).resolves.toBe(true);
+    expect(submitEntryDrawRequests).toHaveBeenCalledWith(
+      expect.objectContaining({ exhibitorProfileId: null, joinedVia: 'mail_in' })
     );
+    expect(c.navigate).toHaveBeenCalledWith('/shows/s1/entries?tab=waitlist');
+  });
+
+  it("never files the organizer's own profile for a desk entry", async () => {
+    fetchShowEntryMethod.mockResolvedValue('random_draw');
+    submitEntryDrawRequests.mockResolvedValue(undefined);
+    await submitDrawEntryIfRequired(ctx('organizer'), selections as never);
+    expect(submitEntryDrawRequests.mock.calls[0]?.[0]).not.toHaveProperty(
+      'exhibitorProfileId',
+      'x1'
+    );
+  });
+
+  it("files an exhibitor's own entry online under her profile", async () => {
+    fetchShowEntryMethod.mockResolvedValue('random_draw');
+    submitEntryDrawRequests.mockResolvedValue(undefined);
+    await submitDrawEntryIfRequired(ctx(), selections as never);
+    const args = submitEntryDrawRequests.mock.calls[0]?.[0];
+    expect(args).toMatchObject({ exhibitorProfileId: 'x1' });
+    expect(args).not.toHaveProperty('joinedVia');
   });
 
   it('files requests, clears the draft, then leaves', async () => {

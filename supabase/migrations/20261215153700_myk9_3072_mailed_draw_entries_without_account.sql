@@ -10,6 +10,8 @@
 --    mailed entry for a dog with an owner on record.
 -- 3. The draw compares exhibitors with IS DISTINCT FROM, so a mailed request cannot claim another
 --    exhibitor's wait-list row for the same dog (or the reverse).
+-- 4. Waivers (Codex PR 5293 r1): request_entry_draw asks for the club's waivers as entries do, and the draw
+--    voids a request whose dog lacks one instead of letting the wait-list trigger undo the whole draw.
 
 BEGIN;
 
@@ -192,6 +194,10 @@ BEGIN
     RAISE EXCEPTION 'This dog already has an entry in this class' USING ERRCODE = '23505';
   END IF;
 
+  -- MYK9-3072 (Codex PR 5293 r1): a request the draw could not file blocks every other request, since the
+  -- wait-list waiver trigger raises inside the draw. Ask for the club's waivers here, as entries do.
+  PERFORM private.check_entry_waivers(v_show_id, p_dog_id);
+
   INSERT INTO public.entry_draw_requests (
     show_id, class_id, exhibitor_id, dog_id, handler_id, handler_name, joined_via
   )
@@ -286,10 +292,13 @@ BEGIN
 
     -- A class that was cancelled or removed, or a dog that was deleted, cannot be entered.
     -- A class that cannot take an entry (see private.entry_draw_class_enterable), or a deleted dog, cannot be entered.
+    -- MYK9-3072: so is a dog with no acceptance of a waiver the show requires (the show may have added one
+    -- after the request): filing it would raise in the wait-list waiver trigger and undo the whole draw.
     IF NOT private.entry_draw_class_enterable(v_req.class_id, p_show_id)
        OR NOT EXISTS (
          SELECT 1 FROM public.dogs d WHERE d.id = v_req.dog_id AND d.deleted_at IS NULL
-       ) THEN
+       )
+       OR private.entry_waivers_missing(p_show_id, v_req.dog_id) IS NOT NULL THEN
       UPDATE public.entry_draw_requests
       SET status = 'void', draw_run_id = v_run_id, draw_position = v_i
       WHERE id = v_req.id;

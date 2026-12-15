@@ -614,12 +614,16 @@ describe('the launcher sheet on a phone (MYK9-3055)', () => {
     const onOpenChange = vi.fn();
     const { user } = render(<CommandPalette open onOpenChange={onOpenChange} />);
 
+    // The launcher puts the cursor in the search field as it opens: let that settle first, or it
+    // takes the focus back from the button under a slow run.
+    await waitFor(() => expect(searchInput()).toHaveFocus());
     const button = screen.getByRole('button', { name: 'Show day' });
     button.focus();
+    expect(button).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'true'));
     await user.keyboard(' ');
-    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'false'));
     // Enter and Space belong to the fold button, not to the highlighted row behind it.
     expect(onOpenChange).not.toHaveBeenCalled();
 

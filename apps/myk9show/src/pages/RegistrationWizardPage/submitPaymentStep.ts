@@ -229,6 +229,15 @@ function handledClasses(
  * MYK9-3010: the cart is the signed-in exhibitor's own. A staff desk entry is filed for someone
  * else, so submitting it must leave whatever staff hold in their personal cart untouched.
  */
+/**
+ * MYK9-3111: the pre-ticked "Follow this club" box is honoured only once her entry went through
+ * (filed, wait-listed, requested in the draw, or handed to checkout), and never waited on: it is a
+ * nicety that must not slow or fail an entry (Codex PR 5313). The hook swallows its own errors.
+ */
+function followAfterEntry(ctx: SubmitPaymentStepContext): void {
+  if (ctx.currentWorkflowMode === 'exhibitor') void ctx.followHostingClub?.();
+}
+
 async function clearOwnCartAfterSubmit(
   ctx: Pick<SubmitPaymentStepContext, 'currentWorkflowMode' | 'cart'>
 ): Promise<void> {
@@ -295,11 +304,9 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (ctx.currentWorkflowMode === 'exhibitor') {
-      await ctx.recordWaiverAcceptances?.();
-      await ctx.followHostingClub?.();
-    }
+    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
+      followAfterEntry(ctx);
       return false;
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
@@ -359,6 +366,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         ctx.discardDraftsWithoutFinalSave(handledClasses(classSelections));
       }
       leavingForStripe = handoff.kind === 'redirecting';
+      followAfterEntry(ctx);
       return leavingForStripe;
     }
 
@@ -469,6 +477,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
           }
         : null
     );
+    followAfterEntry(ctx);
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
     return false;

@@ -120,6 +120,21 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(staffFollow).not.toHaveBeenCalled();
   });
 
+  it('a refused entry never follows the club', async () => {
+    const followHostingClub = vi.fn();
+    submitShowRegistrationMock.mockRejectedValue(new Error('class is full'));
+    const { ctx } = makeContextAndOrder({ paymentMethod: 'check', followHostingClub });
+    await submitPaymentStep(ctx);
+    expect(followHostingClub).not.toHaveBeenCalled();
+  });
+
+  it('a slow follow never holds up the entry', async () => {
+    const followHostingClub = vi.fn(() => new Promise<void>(() => {}));
+    const { ctx } = makeContextAndOrder({ paymentMethod: 'check', followHostingClub });
+    await expect(submitPaymentStep(ctx)).resolves.toBe(false);
+    expect(followHostingClub).toHaveBeenCalledTimes(1);
+  });
+
   it('a staff entry never records an online acceptance', async () => {
     const recordWaiverAcceptances = vi.fn();
     const { ctx } = makeContextAndOrder({

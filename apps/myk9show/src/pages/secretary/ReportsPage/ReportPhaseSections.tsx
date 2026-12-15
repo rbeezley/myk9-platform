@@ -14,6 +14,8 @@ import {
   REPORT_WHY,
   REPORTS_ALSO_ON_SHOW_DESK,
   describeReportAction,
+  reportCardName,
+  reportMatchesSearch,
   describeReportScope,
 } from './reportCardCopy';
 import { getScopedRegistryIds, type TrialReportOption } from './reportScopedRegistries';
@@ -108,7 +110,7 @@ function ReportCard({
           className="min-h-11 w-full min-w-0 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
         >
           <span className="block font-medium">
-            {report.name}
+            {reportCardName(report)}
             {!report.enabled ? ' (Coming Soon)' : ''}
           </span>
           <span className="block text-xs text-muted-foreground">
@@ -167,7 +169,14 @@ export function ReportPhaseSections({
 }: ReportPhaseSectionsProps) {
   // Scope first, then group, so a UKC-only show never sees an AKC form under any
   // heading. A deep-linked out-of-scope report stays listed so the page can show it.
-  const visibleReports = getReportsForRegistries(getScopedRegistryIds(trials, trialId), reportType);
+  const [search, setSearch] = useState('');
+  const searching = search.trim() !== '';
+  const scopedReports = getReportsForRegistries(getScopedRegistryIds(trials, trialId), reportType);
+  // The selected report stays listed while she types, so the page never loses what it shows.
+  const matchCount = scopedReports.filter(report => reportMatchesSearch(report, search)).length;
+  const visibleReports = scopedReports.filter(
+    report => report.id === reportType || reportMatchesSearch(report, search)
+  );
   const phases = resolvePhaseOrder(showPhase).filter(phase =>
     visibleReports.some(report => report.phase === phase)
   );
@@ -178,81 +187,105 @@ export function ReportPhaseSections({
   const currentPhase = phases.find(phase => phase === showPhase) ?? phases[0];
   const [overrides, setOverrides] = useState<ReadonlyMap<ReportPhase, boolean>>(() => new Map());
   const isOpen = (phase: ReportPhase) =>
-    isDesktop || (overrides.get(phase) ?? (phase === currentPhase || phase === selectedPhase));
+    isDesktop ||
+    searching ||
+    (overrides.get(phase) ?? (phase === currentPhase || phase === selectedPhase));
   const toggle = (phase: ReportPhase) =>
     setOverrides(prev => new Map(prev).set(phase, !isOpen(phase)));
 
   return (
-    <div
-      className="mb-6 grid overflow-hidden rounded-lg border lg:grid-cols-3"
-      data-testid="report-phase-sections"
-    >
-      {phases.map(phase => {
-        const headingId = `report-phase-${phase}`;
-        const isNow = phase === showPhase;
-        const reports = visibleReports.filter(report => report.phase === phase);
-        const open = isOpen(phase);
-        return (
-          <section
-            key={phase}
-            aria-labelledby={headingId}
-            className={cn(
-              'border-b last:border-b-0 lg:border-b-0 lg:border-l lg:first:border-l-0',
-              phase === 'anytime' && 'lg:col-span-3 lg:border-t lg:border-l-0'
-            )}
-          >
-            <div className="relative flex min-h-11 items-center gap-2 border-b px-3">
-              <h2 id={headingId} className="text-base font-semibold">
-                {isDesktop ? (
-                  PHASE_COPY[phase].label
-                ) : (
-                  // The button's ::after stretches over the whole header row, so the row is the
-                  // toggle while the h2 text stays only the phase label.
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-controls={`${headingId}-list`}
-                    onClick={() => toggle(phase)}
-                    className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                  >
-                    {PHASE_COPY[phase].label}
-                  </button>
-                )}
-              </h2>
-              {isNow && <span className="text-xs font-semibold text-primary">Now</span>}
-              {!isDesktop && (
-                <>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {open ? '' : `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`}
-                  </span>
-                  <ChevronDown
-                    className={cn('h-4 w-4 text-muted-foreground', open && 'rotate-180')}
-                    aria-hidden="true"
-                  />
-                </>
-              )}
-            </div>
-            <ul
-              id={`${headingId}-list`}
+    <div className="mb-6">
+      <div className="mb-2">
+        <label htmlFor="reports-search" className="sr-only">
+          Search reports
+        </label>
+        <input
+          id="reports-search"
+          type="search"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          placeholder="Search reports (run order, labels, owe...)"
+          className="min-h-11 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {searching && matchCount === 0 && (
+          <p role="status" className="mt-2 text-sm text-muted-foreground">
+            No report matches &quot;{search.trim()}&quot;.
+          </p>
+        )}
+      </div>
+      <div
+        className="grid overflow-hidden rounded-lg border lg:grid-cols-3"
+        data-testid="report-phase-sections"
+      >
+        {phases.map(phase => {
+          const headingId = `report-phase-${phase}`;
+          const isNow = phase === showPhase;
+          const reports = visibleReports.filter(report => report.phase === phase);
+          const open = isOpen(phase);
+          return (
+            <section
+              key={phase}
+              aria-labelledby={headingId}
               className={cn(
-                !open && 'hidden',
-                phase === 'anytime' && 'lg:grid lg:grid-cols-3 lg:[&>li]:border-b-0'
+                'border-b last:border-b-0 lg:border-b-0 lg:border-l lg:first:border-l-0',
+                phase === 'anytime' && 'lg:col-span-3 lg:border-t lg:border-l-0'
               )}
             >
-              {reports.map(report => (
-                <ReportCard
-                  key={report.id}
-                  report={report}
-                  selected={report.id === reportType}
-                  chip={printChips?.[report.id]}
-                  showId={showId}
-                  onSelect={onReportTypeChange}
-                />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+              <div className="relative flex min-h-11 items-center gap-2 border-b px-3">
+                <h2 id={headingId} className="text-base font-semibold">
+                  {isDesktop || searching ? (
+                    PHASE_COPY[phase].label
+                  ) : (
+                    // The button's ::after stretches over the whole header row, so the row is the
+                    // toggle while the h2 text stays only the phase label.
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={`${headingId}-list`}
+                      onClick={() => toggle(phase)}
+                      className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    >
+                      {PHASE_COPY[phase].label}
+                    </button>
+                  )}
+                </h2>
+                {isNow && <span className="text-xs font-semibold text-primary">Now</span>}
+                {!isDesktop && !searching && (
+                  <>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {open
+                        ? ''
+                        : `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`}
+                    </span>
+                    <ChevronDown
+                      className={cn('h-4 w-4 text-muted-foreground', open && 'rotate-180')}
+                      aria-hidden="true"
+                    />
+                  </>
+                )}
+              </div>
+              <ul
+                id={`${headingId}-list`}
+                className={cn(
+                  !open && 'hidden',
+                  phase === 'anytime' && 'lg:grid lg:grid-cols-3 lg:[&>li]:border-b-0'
+                )}
+              >
+                {reports.map(report => (
+                  <ReportCard
+                    key={report.id}
+                    report={report}
+                    selected={report.id === reportType}
+                    chip={printChips?.[report.id]}
+                    showId={showId}
+                    onSelect={onReportTypeChange}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

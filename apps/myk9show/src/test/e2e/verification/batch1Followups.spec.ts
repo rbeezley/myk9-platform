@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { registerDisposableProofHooks } from './disposableClass';
-import { openActionsMenu } from '../helpers/actionsMenu';
+import { expandFoldedGroups, expectLauncherOption, openActionsMenu } from '../helpers/actionsMenu';
 import { readReplicationStoreCount } from '../helpers/isolatedFixtures';
 import {
   evidence,
@@ -410,14 +410,13 @@ const TOOL_SWITCHES = [
 async function expectGatedRows(page: Page, showId: string, expected: string[]) {
   await page.goto(`/shows/${showId}`);
   const menu = await openActionsMenu(page);
-  await expect(menu.getByRole('option', { name: /^Check-in desk/ })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expectLauncherOption(page, /^Check-in desk/);
   // The ungated Check-in desk row rides in the same snapshot as a positive control, so an empty
   // read (the menu closed or unmounted mid-poll) can never pass as "no gated rows".
   await expect
     .poll(
       async () => {
+        await expandFoldedGroups(menu);
         const names = (await menu.getByRole('option').allInnerTexts()).map(name => name.trim());
         return {
           control: names.some(name => name.startsWith('Check-in desk')),

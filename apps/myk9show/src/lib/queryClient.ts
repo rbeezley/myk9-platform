@@ -198,6 +198,8 @@ export const queryKeys = {
   show: (id: string) => ['shows', id] as const,
   showTrials: (showId: string) => ['shows', showId, 'trials'] as const,
   showClasses: (showId: string) => ['shows', showId, 'classes'] as const,
+  /** MYK9-3064: the club waivers a show requires (current versions). */
+  showWaivers: (showId: string) => ['shows', showId, 'waivers'] as const,
   showEntries: (showId: string) => ['shows', showId, 'entries'] as const,
   showFinancialSummary: (showId: string) => ['shows', showId, 'financial-summary'] as const,
   /** Under `show(id)`, so every waitlist mutation's show invalidation refreshes it (MYK9-717). */

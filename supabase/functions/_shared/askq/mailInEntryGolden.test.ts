@@ -25,10 +25,10 @@ const { systemPrompt, guides } = buildGuidesPrompt({
 });
 
 describe('MYK9-2901 "How do I add a mail-in entry?" (secretary, guides source)', () => {
-  const stepsId = blockIdFor('secretary-guide', '1. Choose Actions → Add entry');
+  const stepsId = blockIdFor('secretary-guide', '1. Choose Show tools → Add entry');
 
   it('tags the four steps as one block of their own', () => {
-    expect(systemPrompt).toContain(`[${stepsId}]\n1. Choose **Actions → Add entry**`);
+    expect(systemPrompt).toContain(`[${stepsId}]\n1. Choose **Show tools → Add entry**`);
   });
 
   it('prints the numbered steps, and nothing about people, dogs or held entries', () => {
@@ -39,7 +39,7 @@ describe('MYK9-2901 "How do I add a mail-in entry?" (secretary, guides source)',
       [
         'From the Secretary Guide:',
         '',
-        "1. Choose Actions → Add entry (Actions is in the top bar, on any page of the show). Or open the exhibitor's form on Entry Forms and choose Add entry for them from its ⋯ menu.",
+        "1. Choose Show tools → Add entry (Show tools is in the top bar, on any page of the show). Or open the exhibitor's form on Entry Forms and choose Add entry for them from its ⋯ menu.",
         '2. Pick the dog (or create it).',
         '3. Choose classes.',
         '4. Record payment.',

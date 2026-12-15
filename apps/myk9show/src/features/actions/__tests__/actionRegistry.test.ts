@@ -8,6 +8,7 @@ import {
   type AppAction,
 } from '@/features/actions/actionRegistry';
 import { leaveSelectClassesSearch } from '@/features/show-map/cockpit/cockpitRoutes';
+import { SHOW_CATALOGUE_GROUPS } from '@/features/actions/showToolsCatalogue';
 
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 
@@ -42,6 +43,12 @@ const exhibitor: ActionViewer = {
 
 function inGroup(actions: AppAction[], group: ActionGroupId): AppAction[] {
   return actions.filter(action => action.group === group);
+}
+
+const SHOW_GROUP_IDS: readonly string[] = SHOW_CATALOGUE_GROUPS.map(group => group.id);
+/** Every row of the show catalogue, in the order the menu lists them. */
+function inShow(actions: AppAction[]): AppAction[] {
+  return actions.filter(action => SHOW_GROUP_IDS.includes(action.group));
 }
 
 const CREATE_IDS = ['create-show', 'create-dog', 'create-person', 'create-club'];
@@ -116,15 +123,15 @@ const SHOW_CONTEXT = { kind: 'show', showId: SHOW_ID, shellMounted: true } as co
 const SIBLING_CONTEXT = { kind: 'show', showId: SHOW_ID, shellMounted: false } as const;
 
 describe('resolveActions — secretary on a show', () => {
-  const actions = inGroup(resolveActions(SHOW_CONTEXT, secretary), 'show');
+  const actions = inShow(resolveActions(SHOW_CONTEXT, secretary));
 
-  it('puts Edit show first and opens the edit panel where the secretary stands', () => {
-    // MYK9-928: Edit is the first item of every page's Actions menu and the
-    // header button is gone. Search-only where the shell is mounted, so the panel
-    // opens over the section the secretary is on and closing it leaves them there.
-    const first = actions[0];
+  it('opens the edit panel where the secretary stands, first in Show setup', () => {
+    // MYK9-928: the header button is gone. Search-only where the shell is mounted, so the panel
+    // opens over the section the secretary is on and closing it leaves them there. Step 2 of
+    // the Show tools menu (MYK9-3055) puts it in Show setup, behind Entries and payments.
+    const first = inGroup(actions, 'tools-setup')[0];
     expect(first?.id).toBe('show-settings');
-    expect(first?.label).toBe('Edit show');
+    expect(first?.label).toBe('Show details');
     expect(first?.href).toBe('?edit=true');
     expect(actions.some(action => action.href?.endsWith('/setup'))).toBe(false);
   });
@@ -132,7 +139,7 @@ describe('resolveActions — secretary on a show', () => {
   it('sends Edit show to the show page from a sibling route, where the panel lives', () => {
     const siblingActions = resolveActions(SIBLING_CONTEXT, secretary);
     const details = siblingActions.find(action => action.id === 'show-settings');
-    expect(details?.label).toBe('Edit show');
+    expect(details?.label).toBe('Show details');
     expect(details?.href).toBe(`/shows/${SHOW_ID}?edit=true`);
   });
 
@@ -142,26 +149,38 @@ describe('resolveActions — secretary on a show', () => {
     expect(actions.some(action => action.href?.includes('#'))).toBe(false);
   });
 
-  it('returns the items in group order: Edit, Add, navigation, status', () => {
-    expect(actions.map(a => a.id)).toEqual([
+  it('lists the catalogue groups in the order a secretary reaches for them (MYK9-3055)', () => {
+    expect([...new Set(actions.map(a => a.group))]).toEqual(SHOW_GROUP_IDS);
+    expect(inGroup(actions, 'tools-entries')[0]?.id).toBe('show-add-mail-in-entry');
+    expect(inGroup(actions, 'tools-setup').map(a => a.id)).toEqual([
       'show-settings',
-      'show-add-mail-in-entry',
       'show-add-new-trial',
       'show-add-classes',
       'show-select-classes',
-      'show-close-out',
+      'show-tool-judges',
+      'show-tool-entry-fees',
+      'show-tool-entry-limits',
     ]);
+    // Closing the show is a block of its own, never a row among the routine tools.
+    expect(inGroup(actions, 'tools-close').map(a => a.id)).toEqual(['show-close-out']);
+    expect(inGroup(actions, 'tools-show-day').map(a => a.id)).not.toContain('show-close-out');
   });
 
   it('links to the canonical routes rather than re-implementing them', () => {
-    expect(actions.map(a => a.href)).toEqual([
-      '?edit=true', // the edit panel, over the current section
-      `/secretary/register/${SHOW_ID}`,
-      `/secretary/create-show/wizard?showId=${SHOW_ID}&mode=add-trials`,
-      `/secretary/create-show/wizard?showId=${SHOW_ID}&mode=add-classes`,
-      `/shows/${SHOW_ID}?select=classes`, // absolute: lands on Overview in selection mode (MYK9-1317)
-      `/shows/${SHOW_ID}/results?step=close`, // the Results section's close-out step
-    ]);
+    const hrefOf = (id: string) => actions.find(a => a.id === id)?.href;
+    expect(hrefOf('show-settings')).toBe('?edit=true'); // the edit panel, over the current section
+    expect(hrefOf('show-add-mail-in-entry')).toBe(`/secretary/register/${SHOW_ID}`);
+    expect(hrefOf('show-add-new-trial')).toBe(
+      `/secretary/create-show/wizard?showId=${SHOW_ID}&mode=add-trials`
+    );
+    expect(hrefOf('show-add-classes')).toBe(
+      `/secretary/create-show/wizard?showId=${SHOW_ID}&mode=add-classes`
+    );
+    // absolute: lands on Overview in selection mode (MYK9-1317)
+    expect(hrefOf('show-select-classes')).toBe(`/shows/${SHOW_ID}?select=classes`);
+    expect(hrefOf('show-close-out')).toBe(`/shows/${SHOW_ID}/results?step=close`);
+    expect(hrefOf('show-tool-run-order')).toBe(`/shows/${SHOW_ID}/reports?report=check-in-sheet`);
+    expect(hrefOf('show-tool-lunch-orders')).toBe(`/shows/${SHOW_ID}?tool=lunch-orders`);
   });
 
   it('gives every item exactly one of href or command', () => {
@@ -175,7 +194,7 @@ describe('resolveActions — secretary on a show', () => {
 
   it('puts the show section ahead of Create, which follows it on a show page too', () => {
     expect(resolveActions(SHOW_CONTEXT, secretary).map(a => a.group)).toEqual([
-      ...actions.map(() => 'show'),
+      ...actions.map(a => a.group),
       ...CREATE_IDS.map(() => 'create'),
     ]);
   });
@@ -187,7 +206,7 @@ describe('resolveActions — secretary on a show', () => {
   // MYK9-1242: the secretary gets ONE add-entry item. No "for someone else" /
   // "for my dog" pair, and no own-dog twin; the secretary flow searches every dog.
   it('offers a single Add entry, with no whose-dog choice or own-dog duplicate', () => {
-    const addEntries = actions.filter(a => /entry/i.test(a.label));
+    const addEntries = actions.filter(a => /^show-(add-mail-in|enter-own)/.test(a.id));
     expect(addEntries.map(a => [a.id, a.label])).toEqual([['show-add-mail-in-entry', 'Add entry']]);
     expect(actions.some(a => a.id === 'show-enter-own-dogs')).toBe(false);
   });
@@ -195,6 +214,7 @@ describe('resolveActions — secretary on a show', () => {
   it('keeps the on-behalf aliases on the single action so search still finds it (MYK9-672)', () => {
     expect(actions.find(a => a.id === 'show-add-mail-in-entry')?.aliases).toEqual([
       'mail-in',
+      'mailed',
       'paper',
       'phone',
       'walk-up',
@@ -202,18 +222,23 @@ describe('resolveActions — secretary on a show', () => {
     ]);
   });
 
-  it('stays a short menu', () => {
-    expect(actions.length).toBeLessThanOrEqual(10);
+  it('offers each row once: no id and no destination twice', () => {
+    const ids = actions.map(a => a.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const hrefs = actions.map(a => a.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 });
 
 describe('resolveActions — club admin on a show', () => {
-  const actions = inGroup(resolveActions(SHOW_CONTEXT, clubAdmin), 'show');
-
-  // "Open Show Day" went with the tab (MYK9-957): the show home is the page this menu opens over.
-  it('keeps the same items plus Select classes (MYK9-1317)', () => {
-    expect(actions).toHaveLength(7);
-  });
+  const actions = inShow(resolveActions(SHOW_CONTEXT, clubAdmin));
+  /** The rows that route into secretary-only destinations: greyed for a club admin. */
+  const SECRETARY_ONLY = [
+    'show-add-mail-in-entry',
+    'show-tool-late-entry',
+    'show-tool-post-results',
+    'show-tool-volunteers',
+  ];
 
   // MYK9-1242: only the secretary's choice went away. A club admin cannot reach the
   // secretary flow, so the exhibitor own-dog path stays for them.
@@ -224,9 +249,12 @@ describe('resolveActions — club admin on a show', () => {
     expect(own?.disabledReason).toBeUndefined();
   });
 
-  it('greys mail-in entry with a reason, because /secretary/register is secretary-only', () => {
-    const mailIn = actions.find(a => a.id === 'show-add-mail-in-entry');
-    expect(mailIn?.disabledReason).toBe('Trial secretary access only');
+  it('greys the secretary-only rows with the one reason, still listed', () => {
+    for (const id of SECRETARY_ONLY) {
+      expect(actions.find(a => a.id === id)?.disabledReason, id).toBe(
+        'Trial secretary access only'
+      );
+    }
   });
 
   it('lets an owning-club admin without the secretary role add trials and classes (MYK9-928)', () => {
@@ -239,22 +267,16 @@ describe('resolveActions — club admin on a show', () => {
     }
   });
 
-  it('keeps mail-in entry greyed, the one Add the secretary role alone owns', () => {
-    expect(actions.find(a => a.id === 'show-add-mail-in-entry')?.disabledReason).toBe(
-      'Trial secretary access only'
-    );
-  });
-
   it('leaves the rest available', () => {
-    expect(
-      actions.filter(a => a.id !== 'show-add-mail-in-entry').every(a => !a.disabledReason)
-    ).toBe(true);
+    expect(actions.filter(a => !SECRETARY_ONLY.includes(a.id)).every(a => !a.disabledReason)).toBe(
+      true
+    );
   });
 });
 
 describe('resolveActions — a viewer who cannot manage the show', () => {
   it('returns no show actions (the exhibitor list is MYK9-631)', () => {
-    expect(inGroup(resolveActions(SHOW_CONTEXT, exhibitor), 'show')).toEqual([]);
+    expect(inShow(resolveActions(SHOW_CONTEXT, exhibitor))).toEqual([]);
   });
 
   it('leaves an exhibitor only the creates they hold, on or off a show route', () => {
@@ -360,10 +382,10 @@ describe('resolveActions — the object a detail page registers (MYK9-928)', () 
     expect(actions.slice(0, 3).map(a => a.id)).toEqual([
       'trial-edit',
       'trial-add-classes',
-      'show-settings',
+      'show-add-mail-in-entry',
     ]);
     expect(actions[1]?.href).toBe('/secretary/create-show/wizard?mode=x');
-    expect(actions.slice(0, 3).map(a => a.group)).toEqual(['page', 'page', 'show']);
+    expect(actions.slice(0, 3).map(a => a.group)).toEqual(['page', 'page', 'tools-entries']);
   });
 
   it('offers ONE Add classes on a trial page: the trial-focused one replaces the show-wide one', () => {

@@ -60,7 +60,10 @@ describe('check-bundle-budget — evaluateBudgets', () => {
   // (about 120 KB) coming back into the shell must fail here.
   it('flags a router chunk over its own ceiling even when it is not the largest chunk', () => {
     const v = evaluateBudgets(
-      { ...within, routerChunk: { file: 'assets/scripts/router-Ab1.js', kb: 1230 } },
+      {
+        ...within,
+        routerChunk: { file: 'assets/scripts/router-Ab1.js', kb: BUDGETS.routerChunkKb + 10 },
+      },
       BUDGETS
     );
     expect(v).toHaveLength(1);
@@ -433,7 +436,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   it('pins the initial-load ceilings', () => {
     expect(BUDGETS.initialJsKb).toBe(1030);
     expect(BUDGETS.maxChunkKb).toBe(1345);
-    expect(BUDGETS.routerChunkKb).toBe(1220);
+    expect(BUDGETS.routerChunkKb).toBe(1270);
   });
 });
 

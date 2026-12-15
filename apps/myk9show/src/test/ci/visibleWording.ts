@@ -29,6 +29,9 @@ const NON_VISIBLE_MATCH_KEYS = new Set([
   // 20261005031700_myk9_1012_hold_spots_at_pay.sql). entrySubmissionOutcomes.ts compares
   // outcome.denialReason against it.
   'dog already on this class wait list for a different exhibitor',
+  // MYK9-3059: the show's wait-list size and closing time, also written by evaluate_entry_capacity.
+  'wait list is full',
+  'wait list has closed',
   // `reason` handed to refreshServerChangedEntries (a developer-facing refresh label that a
   // test asserts); never shown.
   'wait list offer entry changed by the server',

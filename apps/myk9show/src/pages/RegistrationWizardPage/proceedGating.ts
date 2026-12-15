@@ -62,6 +62,8 @@ export interface ProceedGatingContext {
    * "we cannot check", which never resolves on its own.
    */
   capacityUnavailable: boolean;
+  /** MYK9-3064: why the club waivers stop the entry (loading, unreadable, not ticked), or null. */
+  waiversBlockedReason?: string | null | undefined;
 }
 
 function handlerReason(count: number): string {
@@ -128,6 +130,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
         return 'Please review and agree to the entry agreement to continue.';
       }
+      if (ctx.waiversBlockedReason) return ctx.waiversBlockedReason;
       return null;
     case 'confirmation':
       return null;

@@ -169,15 +169,28 @@ describe('no server reader decides on the class column alone', () => {
   const definitions = latestDefinitions();
 
   it('the rule itself is class first, then show, then no', () => {
-    const rule = definitions.get('class_allows_waitlist')?.replace(/\s+/g, ' ').trim();
+    // MYK9-3059: the switch is the class-then-show rule; class_allows_waitlist is that switch AND an open show wait list.
+    const rule = definitions.get('class_waitlist_switch')?.replace(/\s+/g, ' ').trim();
     expect(rule).toContain('COALESCE(c.allow_waitlist, s.allow_waitlist)');
     expect(rule).toMatch(/\), false \);$/);
+    const allows = definitions.get('class_allows_waitlist')?.replace(/\s+/g, ' ').trim();
+    expect(allows).toContain(
+      'COALESCE(c.allow_waitlist, s.allow_waitlist) AND public.show_waitlist_state(s.id)'
+    );
+    expect(allows).toMatch(/\), false \);$/);
   });
 
   it('the capacity readers call it', () => {
-    for (const fn of ['evaluate_entry_capacity', 'class_entry_availability', 'hold_cart_spots']) {
+    for (const fn of ['class_entry_availability', 'hold_cart_spots']) {
       expect(definitions.get(fn), fn).toContain('public.class_allows_waitlist(');
     }
+    // evaluate_entry_capacity reads the switch, then the show state AFTER its own-row lookup, so a retry
+    // by a dog already on a full list still returns its row (MYK9-3059).
+    const evaluate = definitions.get('evaluate_entry_capacity') ?? '';
+    expect(evaluate).toContain('public.class_waitlist_switch(');
+    expect(evaluate.indexOf('public.show_waitlist_state(')).toBeGreaterThan(
+      evaluate.indexOf("we.status IN ('waiting', 'offered')")
+    );
   });
 
   it('no latest definition reads the class column into a decision raw', () => {

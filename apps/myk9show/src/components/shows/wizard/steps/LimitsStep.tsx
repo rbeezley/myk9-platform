@@ -72,8 +72,8 @@ const LimitsStep: React.FC<LimitsStepProps> = ({ className, trialView }) => {
           <p>
             <strong className="text-foreground">Optional.</strong> A class box left empty has no
             class limit; a judge day left empty takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries.
-            You can change any of this later: a judge&apos;s limit in Show Desk, a class&apos;s
-            limit in Edit class. If you leave every box empty, nothing changes.
+            You can change any of this later: a judge&apos;s limit in Show tools (Entry limits), a
+            class&apos;s limit in Edit class. If you leave every box empty, nothing changes.
           </p>
         </CardContent>
       </Card>

@@ -8,6 +8,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
+import { entryPickDay } from '@/features/_shared/entryWindowPick';
+import { DEFAULT_ENTRY_CLOSE_TIME, normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type WaitListSettings } from './useWaitListSwitch';
 
 interface ShowCapacityRow {
@@ -18,6 +20,11 @@ interface ShowCapacityRow {
   mail_in_auto_release: boolean | null;
   mail_in_release_date: string | null;
   waitlist_payment_deadline_hours: number | null;
+  waitlist_limit: number | null;
+  waitlist_close_date: string | null;
+  waitlist_close_time: string | null;
+  entry_close_date: string | null;
+  entry_close_time: string | null;
   waitlist_auto_offer: boolean | null;
   allow_waitlist: boolean | null;
   entry_method: string | null;
@@ -32,6 +39,15 @@ function rowToConfig(row: ShowCapacityRow): WaitListShowConfig {
     mailInAutoRelease: row.mail_in_auto_release ?? false,
     mailInReleaseDate: row.mail_in_release_date,
     waitlistPaymentDeadlineHours: row.waitlist_payment_deadline_hours ?? 48,
+    waitlistLimit: row.waitlist_limit,
+    waitlistCloseDate: entryPickDay(row.waitlist_close_date),
+    entryCloseDate: entryPickDay(row.entry_close_date),
+    entryCloseTime: row.entry_close_time
+      ? normalizeEntryTime(row.entry_close_time, DEFAULT_ENTRY_CLOSE_TIME)
+      : null,
+    waitlistCloseTime: row.waitlist_close_time
+      ? normalizeEntryTime(row.waitlist_close_time, DEFAULT_ENTRY_CLOSE_TIME)
+      : null,
   };
 }
 
@@ -42,7 +58,7 @@ export const waitListSettingsQueryOptions = (showId: string) =>
       const { data: row, error } = await supabase
         .from('shows')
         .select(
-          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_auto_offer, allow_waitlist, entry_method'
+          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_limit, waitlist_close_date, waitlist_close_time, entry_close_date, entry_close_time, waitlist_auto_offer, allow_waitlist, entry_method'
         )
         .eq('id', showId)
         .single();

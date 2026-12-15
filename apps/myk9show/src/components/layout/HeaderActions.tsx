@@ -25,18 +25,21 @@ interface HeaderActionsProps {
  * a magnifier, left of the bell. One DOM at every width; only CSS changes, so the brand wordmark
  * keeps the room `src/test/e2e/header-wordmark-fits.spec.ts` measures at 360-414px.
  *
- * The label "Actions" (MYK9-1729) is there only when the page has actions. With none, or with only
+ * The label "Actions" (MYK9-1729), "Show tools" on a show's pages (MYK9-3056), is there only when the page has actions. With none, or with only
  * Add dog off the Dogs pages (`headerShowsActions`, owner decision 2026-10-08), the trigger still
  * searches but does not promise actions: the bar loses its label and the phone button is a quiet
  * magnifier named "Search".
  */
 export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActionsProps) {
-  const { groups, showToolsAttention } = useCurrentActions();
+  const { groups, showToolsAttention, isShowToolsMenu } = useCurrentActions();
   const { pathname } = useLocation();
   const hasActions = headerShowsActions(
     groups,
     pathname === '/dogs' || pathname.startsWith('/dogs/')
   );
+
+  // On a show's pages the menu is the show's tools (MYK9-3056); everywhere else it stays Actions.
+  const label = isShowToolsMenu ? 'Show tools' : 'Actions';
 
   return (
     <Button
@@ -68,10 +71,10 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
           className="md:flex md:h-8 md:items-center md:rounded-md md:border md:border-border md:bg-background md:px-3 md:font-semibold md:text-foreground"
           aria-hidden="true"
         >
-          Actions
+          {label}
         </span>
       )}
-      <span className="sr-only">{hasActions ? 'Actions and search' : 'Search'}</span>
+      <span className="sr-only">{hasActions ? `${label} and search` : 'Search'}</span>
       {/* Tablet widths (md to lg) get the short hint so the bar keeps its room beside the bell, guide
           link and Help (MYK9-2995); from lg the full hint and the key hint return. */}
       <span

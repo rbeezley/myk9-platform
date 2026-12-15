@@ -20,14 +20,42 @@ export async function openActionsMenu(page: Page): Promise<Locator> {
   await trigger.click();
   const launcher = page.getByTestId('launcher');
   await expect(launcher).toBeVisible();
+  await expandFoldedGroups(launcher);
   return launcher;
+}
+
+/**
+ * On a phone the show's groups start folded (MYK9-3055): open every one, so a row is found by its
+ * name whatever the width. A no-op where the groups are already open (desktop, a trial page).
+ */
+export async function expandFoldedGroups(launcher: Locator): Promise<void> {
+  const folded = launcher.locator('button[aria-expanded="false"]');
+  for (let count = await folded.count(); count > 0; count = await folded.count()) {
+    await folded.first().click();
+  }
+}
+
+/**
+ * Wait for one launcher row to be visible, opening any folded phone group (and any that arrives
+ * folded after the show's scope settles) until it is. Use this, not a bare visibility check, for
+ * a row outside the first group.
+ */
+export async function expectLauncherOption(page: Page, name: string | RegExp): Promise<void> {
+  await expect(async () => {
+    await expandFoldedGroups(page.getByTestId('launcher'));
+    await expect(launcherOption(page, name)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Open the launcher and choose one row by its accessible name. */
 export async function chooseAction(page: Page, name: string | RegExp): Promise<void> {
   await openActionsMenu(page);
   const item = launcherOption(page, name);
-  await expect(item).toBeVisible();
+  // Groups can arrive after the sheet opens, folded: open any that did.
+  await expect(async () => {
+    await expandFoldedGroups(page.getByTestId('launcher'));
+    await expect(item).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await item.click();
 }
 

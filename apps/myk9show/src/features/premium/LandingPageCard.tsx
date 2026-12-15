@@ -1,10 +1,9 @@
-import { useState, useCallback } from 'react';
 import { Globe, Copy, Check, Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { notifications } from '@/lib/notifications';
+import { useCopyShowLink } from './useCopyShowLink';
 import type { ShowStyle } from '@/features/registries';
 import { PREMIUM_STYLE_LABELS } from '@/types/premium-types';
 import { LANDING_CARD_ANCHOR } from '@/features/show-workbench/publishReadiness';
@@ -24,43 +23,8 @@ interface LandingPageCardProps {
 }
 
 export function LandingPageCard({ showId, showStyle }: LandingPageCardProps) {
-  const [copied, setCopied] = useState(false);
-
-  const url = `${window.location.origin}/shows/${showId}`;
+  const { copied, copy: handleCopy, url } = useCopyShowLink(showId);
   const styleLabel = STYLE_LABELS[showStyle] ?? showStyle;
-
-  const handleCopy = useCallback(async () => {
-    const copyViaFallback = () => {
-      const el = document.createElement('textarea');
-      el.value = url;
-      el.style.position = 'fixed';
-      el.style.opacity = '0';
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-    };
-
-    try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        copyViaFallback();
-      }
-      setCopied(true);
-      notifications.success('Link copied', { description: 'Share it with exhibitors.' });
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      try {
-        copyViaFallback();
-        setCopied(true);
-        notifications.success('Link copied', { description: 'Share it with exhibitors.' });
-        setTimeout(() => setCopied(false), 2000);
-      } catch {
-        notifications.error('Could not copy — please copy the URL manually.');
-      }
-    }
-  }, [url]);
 
   return (
     <Card

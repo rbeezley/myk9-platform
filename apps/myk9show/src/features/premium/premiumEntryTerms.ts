@@ -1,6 +1,8 @@
 import type { GeneratedPremium } from '@/types/premium-types';
 import { classAllowsWaitlist } from '@/utils/classAllowsWaitlist';
+import { entryPick } from '@/features/_shared/entryWindowPick';
 import { formatPremiumClassLabel } from './premiumClassLabel';
+import { formatPremiumEntryMoment } from './premiumEntryWindow';
 
 /**
  * MYK9-2231 (owner decision, 2026-11-19): the waitlist, class-fee and move-up lines a premium
@@ -9,6 +11,18 @@ import { formatPremiumClassLabel } from './premiumClassLabel';
 type PremiumTrial = GeneratedPremium['trials'][number];
 type PremiumClass = PremiumTrial['classes'][number];
 type PremiumShow = GeneratedPremium['show'];
+type WaitlistRuleFacts = Partial<
+  Pick<
+    PremiumShow,
+    | 'waitlistLimit'
+    | 'waitlistCloseDate'
+    | 'waitlistCloseTime'
+    | 'entryCloseDate'
+    | 'entryCloseTime'
+    | 'entryWindowTimeZone'
+  >
+>;
+type WaitlistShowFacts = Pick<PremiumShow, 'allowWaitlist'> & WaitlistRuleFacts;
 type ClassComparator = (a: PremiumClass, b: PremiumClass) => number;
 
 /**
@@ -17,9 +31,10 @@ type ClassComparator = (a: PremiumClass, b: PremiumClass) => number;
  */
 export function premiumTrialWaitlistText(
   trial: Pick<PremiumTrial, 'classes'>,
-  show: Pick<PremiumShow, 'allowWaitlist'>,
+  show: WaitlistShowFacts,
   comparator: ClassComparator
 ): string | null {
+  const optedOut = (trial.classes ?? []).some(c => typeof c.allowWaitlist === 'boolean');
   const labels = [
     ...new Set(
       (trial.classes ?? [])
@@ -28,7 +43,36 @@ export function premiumTrialWaitlistText(
         .map(formatPremiumClassLabel)
     ),
   ];
-  return labels.length > 0 ? `Classes taking a waitlist: ${labels.join(', ')}.` : null;
+  if (labels.length === 0) {
+    // AKC Scent Work Ch. 3 s.20: the premium says whether a waitlist is offered, so a show that
+    // switched waitlists off says so. A premium generated before the setting existed stays silent.
+    return typeof show.allowWaitlist === 'boolean' || optedOut ? 'No waitlist is offered.' : null;
+  }
+  return `Classes taking a waitlist: ${labels.join(', ')}. ${premiumWaitlistRuleText(show)}`;
+}
+
+/**
+ * MYK9-3059 (AKC Scent Work Ch. 3 s.20): a premium that offers a waitlist states its size and its
+ * closing date and time. A blank size says so; a blank closing time says the waitlist ends with entries.
+ */
+export function premiumWaitlistRuleText(show: WaitlistRuleFacts): string {
+  const limit =
+    typeof show.waitlistLimit === 'number' && show.waitlistLimit > 0
+      ? `The waitlist holds up to ${show.waitlistLimit} ${show.waitlistLimit === 1 ? 'entry' : 'entries'}`
+      : 'The waitlist has no size limit';
+  // The server ends the wait list at the earlier of its own closing time and the entry close.
+  const own = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const earlier =
+    own && entries
+      ? `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
+        ? entries
+        : own
+      : own;
+  const moment = earlier
+    ? formatPremiumEntryMoment(earlier.day, earlier.time, show.entryWindowTimeZone)
+    : null;
+  return moment ? `${limit} and closes ${moment}.` : `${limit} and closes when entries close.`;
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

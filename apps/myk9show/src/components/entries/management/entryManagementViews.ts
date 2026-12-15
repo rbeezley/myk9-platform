@@ -76,9 +76,35 @@ export function getJudgeLimitsHref(showId: string): string {
   return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
 }
 
-function countBadge(count: number | undefined): { attentionLabel?: string } {
-  return count !== undefined && count > 0 ? { attentionLabel: count.toLocaleString() } : {};
+/** "1 entry" or "3 entries": the badge says what it counts (MYK9-3056). */
+export function entryCountLabel(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? 'entry' : 'entries'}`;
 }
+
+/** Class changes count requests to review, not entries. */
+function requestCountLabel(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? 'request' : 'requests'}`;
+}
+
+/** The waitlist count is spots to offer and expired offers, so it is "waiting", not entries. */
+function waitingCountLabel(count: number): string {
+  return `${count.toLocaleString()} waiting`;
+}
+
+function countBadge(
+  count: number | undefined,
+  label: (count: number) => string = entryCountLabel
+): { attentionLabel?: string } {
+  return count !== undefined && count > 0 ? { attentionLabel: label(count) } : {};
+}
+
+const BADGE_UNIT: Record<EntryManagementException, (count: number) => string> = {
+  pulls: entryCountLabel,
+  'move-ups': requestCountLabel,
+  'registration-needed': entryCountLabel,
+  waitlist: waitingCountLabel,
+  'check-in': entryCountLabel,
+};
 
 /** The "Entry lists" rows of the header Actions menu, each badged when its count is not zero. */
 export function buildEntryListTools(showId: string, counts: EntryListCounts): ShowToolItem[] {
@@ -94,7 +120,7 @@ export function buildEntryListTools(showId: string, counts: EntryListCounts): Sh
     group: 'entry-lists' as const,
     title: ENTRY_LIST_LABELS[exception],
     href: getEntryListHref(showId, exception),
-    ...countBadge(countOf[exception]),
+    ...countBadge(countOf[exception], BADGE_UNIT[exception]),
   }));
 }
 

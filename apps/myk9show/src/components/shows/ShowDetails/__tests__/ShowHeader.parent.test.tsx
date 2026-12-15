@@ -67,6 +67,24 @@ describe('ShowHeader on a phone (MYK9-2969)', () => {
     expect(back).toHaveClass('h-11', 'w-11', 'sm:hidden');
   });
 
+  it('names Show Desk when the chevron goes there instead of the list (MYK9-3056)', () => {
+    render(
+      <MemoryRouter>
+        <ShowHeader
+          name="Test Show"
+          backHref="/shows/s1"
+          backLabel="Back to Show Desk"
+          entryCount={null}
+          controls={null}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('link', { name: 'Back to Show Desk' })).toHaveAttribute(
+      'href',
+      '/shows/s1'
+    );
+  });
+
   it('draws no back link, and keeps the host club visible, when no back target is given', () => {
     renderHeader();
     expect(screen.queryByRole('link', { name: 'Back to Shows' })).toBeNull();

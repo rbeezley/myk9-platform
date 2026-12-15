@@ -87,10 +87,12 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
       { wrapper: wrapperAt('/shows/show-1') }
     );
 
+    // The entry leads, then the dog; rows that only hold w-i-l-l-o-w in order across their
+    // words (cmdk's matching) follow.
     await waitFor(() =>
       expect(
-        result.current.rows.results.flatMap(group => group.rows.map(row => row.label))
-      ).toEqual(['Willow · armband 200 · Container Novice A', 'Willow', 'Edit show'])
+        result.current.rows.results.flatMap(group => group.rows.map(row => row.label)).slice(0, 2)
+      ).toEqual(['Willow · armband 200 · Container Novice A', 'Willow'])
     );
     const entries = result.current.rows.results.find(
       group => group.heading === 'Entries in this show'
@@ -152,11 +154,14 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     });
 
     await waitFor(() =>
-      expect(result.current.results.flatMap(group => group.rows.map(row => row.label))).toEqual([
-        'Willow',
-        'Edit show',
-      ])
+      expect(
+        result.current.results.flatMap(group => group.rows.map(row => row.label)).slice(0, 1)
+      ).toEqual(['Willow'])
     );
+    // No entry row: the only "Willow" is the dog's profile.
+    expect(
+      result.current.results.flatMap(group => group.rows.map(row => row.label)).join('|')
+    ).not.toContain('armband');
     expect(read.getEntriesForShow).not.toHaveBeenCalled();
     // Settled access that is not operational is "not applicable", never "could not be searched".
     expect(result.current.entriesStatus).toBe('idle');

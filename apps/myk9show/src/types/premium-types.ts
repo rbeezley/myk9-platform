@@ -124,6 +124,10 @@ export interface GeneratedPremium {
     allowClassChangesAfterClose?: boolean | null;
     /** MYK9-3065: shows.accepts_day_of_entries; absent on an older premium (prints no line). */
     acceptsDayOfEntries?: boolean | null;
+    /** MYK9-3059: shows.waitlist_limit / waitlist_close_date / waitlist_close_time; absent or null = not stated. */
+    waitlistLimit?: number | null;
+    waitlistCloseDate?: string | null;
+    waitlistCloseTime?: string | null;
     /** MYK9-2290 (ASCA §1.5.2): shows.asca_sanction_status; absent or null prints nothing. */
     ascaSanctionStatus?: 'pending' | 'approved' | null;
     /** MYK9-2290 (ASCA §1.5.9): shows.scents_by_level, free text. */

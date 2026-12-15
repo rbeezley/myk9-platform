@@ -448,7 +448,7 @@ export function MessageShowComposer({
                   className="underline"
                   to={`/secretary/messages?showId=${encodeURIComponent(showId)}&view=email`}
                 >
-                  See Email delivery history
+                  See Email delivery status
                 </Link>
               </>
             ) : null}

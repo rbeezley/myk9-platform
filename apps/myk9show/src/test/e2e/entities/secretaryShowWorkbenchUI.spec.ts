@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { openActionsMenu, launcherOption } from '../helpers/actionsMenu';
+import { expectLauncherOption, openActionsMenu, launcherOption } from '../helpers/actionsMenu';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 import {
@@ -73,9 +73,9 @@ test.describe('Secretary show management UI', () => {
     await expect(page.getByRole('heading', { name: 'Show schedule' })).toBeVisible();
     const toolsMenu = await openToolsMenu(page);
     // MYK9-954: Add entries moved to the Entries tab; the launcher lists every action in one panel.
-    await expect(launcherOption(page, /^Incident log/)).toBeVisible();
+    await expectLauncherOption(page, /^Incident log/);
     await expect(toolsMenu.getByRole('group', { name: 'Show day' })).toBeVisible();
-    await expect(toolsMenu.getByRole('group', { name: 'Show logistics' })).toBeVisible();
+    await expect(toolsMenu.getByRole('group', { name: 'Logistics' })).toBeVisible();
     await expect(toolsMenu.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
     await expect(toolsMenu.getByRole('option', { name: /Add entries/i })).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -137,9 +137,7 @@ async function openShowDesk(page: Page) {
 async function openToolsMenu(page: Page) {
   const menu = await openActionsMenu(page);
   // The rows register once the show page has its data, so wait for the first one.
-  await expect(launcherOption(page, /^Incident log/)).toBeVisible({
-    timeout: 10000,
-  });
+  await expectLauncherOption(page, /^Incident log/);
   return menu;
 }
 

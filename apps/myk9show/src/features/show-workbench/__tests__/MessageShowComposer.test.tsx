@@ -377,7 +377,7 @@ describe('MessageShowComposer', () => {
 
       expect(await screen.findByText(/Posted in the app. The email did not go out./)).toBeVisible();
       expect(screen.getByLabelText('Message')).toHaveValue('We moved to Hall B');
-      expect(screen.getByRole('link', { name: 'See Email delivery history' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'See Email delivery status' })).toHaveAttribute(
         'href',
         '/secretary/messages?showId=show-1&view=email'
       );

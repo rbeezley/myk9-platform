@@ -59,6 +59,8 @@ export interface PaymentStepProps {
    * due and the submit needs no payment method, so no method is asked for.
    */
   waitlistOnly?: boolean | undefined;
+  /** MYK9-3045: a random-draw show; nothing is due until the draw is run. */
+  drawEntry?: boolean | undefined;
   /**
    * MYK9-879: the exhibitor's per-dog junior-handler declarations, owned by the
    * page so the entries panel prices the same set. Omitted = no control.

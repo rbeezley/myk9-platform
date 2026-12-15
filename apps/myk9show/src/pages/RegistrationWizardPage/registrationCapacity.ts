@@ -20,7 +20,8 @@ export interface RegistrationCapacityState {
 export function getRegistrationCapacityState(
   classSelections: ClassSelectionData[],
   availability: ClassAvailability[],
-  selectedDogIds: ReadonlySet<string>
+  selectedDogIds: ReadonlySet<string>,
+  drawEntry = false
 ): RegistrationCapacityState {
   const selectedClassIds = new Set(
     classSelections
@@ -32,6 +33,8 @@ export function getRegistrationCapacityState(
   const knownClassIds = new Set(availability.map(cls => cls.classId));
 
   for (const cls of availability) {
+    // MYK9-3045: a random-draw show takes a request for any class, full or not.
+    if (drawEntry) break;
     if (!selectedClassIds.has(cls.classId) || !cls.isFull) continue;
     if (cls.allowsWaitlist) {
       waitlistClassIds.add(cls.classId);
@@ -45,7 +48,9 @@ export function getRegistrationCapacityState(
   );
 
   const waitlistOnly =
-    selectedClassIds.size > 0 && [...selectedClassIds].every(id => waitlistClassIds.has(id));
+    !drawEntry &&
+    selectedClassIds.size > 0 &&
+    [...selectedClassIds].every(id => waitlistClassIds.has(id));
 
   return { waitlistClassIds, blockedClassIds, unknownClassIds, waitlistOnly };
 }

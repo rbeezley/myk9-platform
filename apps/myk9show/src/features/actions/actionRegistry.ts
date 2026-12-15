@@ -1,17 +1,10 @@
-import {
-  buildExhibitorRegistrationPath,
-  buildSecretaryRegistrationPath,
-} from '@/pages/RegistrationWizardPage.routes';
 import { SHOW_SHELL_CHILD_SEGMENTS } from '@/routes/showManagementSections';
-import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
-import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
-import { TRIAL_SECRETARY_ONLY_REASON } from './trialSecretaryAccess';
+import type { ShowToolItem } from './showToolActions';
 import {
-  getClosedShowEntryBlock,
-  isShowClosedForEntries,
-} from '@/features/show-map/closedShowEntryBlock';
-import { buildSelectClassesAction } from './selectClassesAction';
-import { buildShowToolActions, type ShowToolItem } from './showToolActions';
+  buildShowToolsCatalogue,
+  SHOW_CATALOGUE_GROUPS,
+  type ShowCatalogueGroupId,
+} from './showToolsCatalogue';
 import { buildCreateActions, type CreateViewer } from './createActions';
 
 /**
@@ -53,14 +46,11 @@ export type EditableObjectKind = 'trial' | 'class' | 'club' | 'dog' | 'person';
  */
 export const ACTION_GROUP_ORDER = [
   'page',
-  'show',
-  'entry-lists',
-  'show-day',
-  'show-logistics',
+  ...SHOW_CATALOGUE_GROUPS.map(group => group.id),
   'list',
   'create',
 ] as const;
-export type ActionGroupId = (typeof ACTION_GROUP_ORDER)[number];
+export type ActionGroupId = 'page' | ShowCatalogueGroupId | 'list' | 'create';
 
 /** Resolved to a component by `actionIcons.ts`, so this module stays free of React. */
 export type ActionIconName =
@@ -215,10 +205,12 @@ export interface ActionViewer extends CreateViewer {
    */
   pageExports?: ReadonlyArray<{ id: string }> | undefined;
   /**
-   * The show tools the show page registered (`useShowDeskToolsRegistration`), each a row in the
-   * Show day / Show logistics sections. Only the show page, only for a viewer who manages it.
+   * What the page on screen registered (`useShowDeskToolsRegistration`): a badge or a reason for
+   * a catalogue row, matched by tool id. It never adds or moves a row (MYK9-3055).
    */
   showTools?: readonly ShowToolItem[] | undefined;
+  /** Show Desk tool ids a "This show uses..." switch has turned off: their rows are absent. */
+  hiddenToolIds?: ReadonlySet<string> | undefined;
 }
 
 const SHOW_PATH = /^\/shows\/([^/]+)(?:\/|$)/;
@@ -302,111 +294,6 @@ export function mergeSearchOnlyHref(href: string, currentSearch: string): string
   return `?${merged.toString()}`;
 }
 
-const CLOSED_SHOW_STATUSES = new Set(['completed', 'cancelled']);
-
-function buildShowActions(
-  { showId, shellMounted, showHome = false }: Extract<ActionRouteContext, { kind: 'show' }>,
-  viewer: ActionViewer
-): AppAction[] {
-  if (!viewer.canManageShow) return [];
-
-  const encoded = encodeURIComponent(showId);
-  // ONE add-entry action for the secretary (MYK9-1242): most entries are keyed
-  // for someone else's dog, and the secretary flow searches every dog, so it
-  // also covers the secretary's own. Id is stable on purpose -- it is the
-  // action's identity, not its wording. The label names the act, not the
-  // reason or whose dog (docs/reference/ui-vocabulary.md).
-  const addEntry: AppAction = {
-    id: 'show-add-mail-in-entry',
-    label: 'Add entry',
-    // The reasons the label leaves out stay findable: "mail-in" is still the
-    // domain noun secretaries, guides and entry blanks use (MYK9-672).
-    aliases: ['mail-in', 'paper', 'phone', 'walk-up', 'on behalf'],
-    href: buildSecretaryRegistrationPath(showId),
-    group: 'show',
-    icon: 'add-entry',
-    // A closed show refuses a late add until it is reopened (MYK9-2622); the permission reason leads.
-    ...(() => {
-      const disabledReason = viewer.canOperateShow
-        ? getClosedShowEntryBlock(isShowClosedForEntries(viewer.showStatus), 'add')
-        : TRIAL_SECRETARY_ONLY_REASON;
-      return disabledReason ? { disabledReason } : {};
-    })(),
-  };
-
-  // Group order (docs/archive/plan-crud-standard.md): Edit, then Add, then the rest,
-  // then status changes. Edit first on every page, so the one place to look
-  // for "change this" is the same everywhere.
-  return [
-    {
-      // The show's one edit entry point (MYK9-736, MYK9-928): there is no header
-      // Edit button any more, and a "Show Details" item here was only a self-link
-      // on the page it named. Same audience as the button it replaced -- this
-      // whole list is `canManageShow`-gated, exactly like `ShowManagementShell`,
-      // which owns the panel.
-      //
-      // SEARCH-ONLY where the shell is mounted, so the panel opens on the
-      // section the secretary is already on: an absolute `/shows/:id?edit=true`
-      // walked them off Entry Management to Overview and stranded them there
-      // when they closed it. On a SIBLING route (`/register`, `/trials/...`) no
-      // shell is mounted, so a relative param would sit in the URL with nothing
-      // to consume it; there the item goes to the show page, where the panel
-      // lives.
-      id: 'show-settings',
-      label: 'Edit show',
-      aliases: ['show details', 'edit show details', 'settings'],
-      href: shellMounted ? '?edit=true' : `/shows/${encoded}?edit=true`,
-      group: 'show',
-      icon: 'edit',
-    },
-    addEntry,
-    // A manager who is NOT the trial secretary (a club admin) cannot reach the
-    // secretary flow, so the exhibitor path stays for them. Anyone who can
-    // operate the show gets the one Add entry above, with no duplicate.
-    ...(viewer.canOperateShow
-      ? []
-      : [
-          {
-            id: 'show-enter-own-dogs',
-            label: 'Add entry for my dog',
-            href: buildExhibitorRegistrationPath(showId),
-            group: 'show' as const,
-            icon: 'add-entry' as const,
-          },
-        ]),
-    {
-      id: 'show-add-new-trial',
-      label: 'Add trial',
-      href: getAddTrialsHref(showId),
-      group: 'show',
-      icon: 'add-trial',
-    },
-    {
-      // The show-level door into the one class-create flow (the Setup toolbar
-      // button it replaces); a trial page offers its own, focused on that trial.
-      id: 'show-add-classes',
-      label: 'Add classes',
-      href: getAddClassesHref(showId),
-      group: 'show',
-      icon: 'add-classes',
-    },
-    buildSelectClassesAction(showId, showHome),
-    ...(CLOSED_SHOW_STATUSES.has(viewer.showStatus ?? '') || viewer.showStarted === false
-      ? []
-      : [
-          {
-            // The Results section's own close-out step, opened on it (CRUD standard
-            // decision 6); the step's confirm dialog does the work. Same gate as the route.
-            id: 'show-close-out',
-            label: 'Close the show',
-            href: `/shows/${encoded}/results?step=close`,
-            group: 'show' as const,
-            icon: 'close-out' as const,
-          },
-        ]),
-  ];
-}
-
 /**
  * The Edit (and Add) item(s) for the detail page on screen. Edit is always the
  * first item; there is no page-level Edit button anywhere (MYK9-928).
@@ -457,9 +344,15 @@ export function resolveActions(route: ActionRouteContext, viewer: ActionViewer):
   const own = buildPageObjectActions(viewer.pageObject);
   // One "Add classes": a trial page's own (focused on that trial) replaces the show-wide one.
   const hasTrialAddClasses = own.some(action => action.id === 'trial-add-classes');
-  const show = (route.kind === 'show' ? buildShowActions(route, viewer) : []).filter(
-    action => !(hasTrialAddClasses && action.id === 'show-add-classes')
-  );
+  const show = (
+    route.kind === 'show' && viewer.canManageShow
+      ? buildShowToolsCatalogue(
+          route.showId,
+          { showHome: route.showHome ?? false, shellMounted: route.shellMounted },
+          viewer
+        )
+      : []
+  ).filter(action => !(hasTrialAddClasses && action.id === 'show-add-classes'));
   const exports: AppAction[] = (viewer.pageExports ?? []).map(item => ({
     id: `page-export-${item.id}`,
     label: 'Export CSV',
@@ -467,7 +360,5 @@ export function resolveActions(route: ActionRouteContext, viewer: ActionViewer):
     group: 'list',
     icon: 'export',
   }));
-  const showTools =
-    route.kind === 'show' && viewer.canManageShow ? buildShowToolActions(viewer.showTools) : [];
-  return [...own, ...show, ...showTools, ...exports, ...buildCreateActions(route, viewer)];
+  return [...own, ...show, ...exports, ...buildCreateActions(route, viewer)];
 }

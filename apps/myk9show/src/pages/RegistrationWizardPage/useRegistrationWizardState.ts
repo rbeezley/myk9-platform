@@ -77,6 +77,7 @@ import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { getRegistrationCapacityState } from './registrationCapacity';
+import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 
 const EMPTY_CLASS_IDS: ReadonlySet<string> = new Set();
 
@@ -90,6 +91,10 @@ export const defaultPaymentForMode = (mode: WorkflowMode): PaymentMethod | undef
  * URL late-entry hints only describe an organizer's workflow when paired with
  * a non-exhibitor role. Exhibitors can append the same params themselves.
  */
+function allSelectedClassIds(selections: ClassSelectionData[]): Set<string> {
+  return new Set(selections.flatMap(s => s.selectedClasses.map(c => c.classId)));
+}
+
 export function isOrganizerLateEntryMode(
   workflowMode: WorkflowMode,
   isLateEntryMode: boolean
@@ -437,9 +442,14 @@ export function useRegistrationWizardState() {
     () => new Set(registrationData.selectedDogs),
     [registrationData.selectedDogs]
   );
+  // MYK9-3045: an exhibitor entering a random-draw show asks for places; nothing is paid or
+  // waitlisted until the secretary runs the draw.
+  const entryMethod = useShowEntryMethod(showId);
+  const drawEntry = currentWorkflowMode === 'exhibitor' && entryMethod === 'random_draw';
   const registrationCapacity = useMemo(
-    () => getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds),
-    [classSelections, availabilityClasses, selectedDogIds]
+    () =>
+      getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds, drawEntry),
+    [classSelections, availabilityClasses, selectedDogIds, drawEntry]
   );
   const { capacityReady, capacityUnavailable } = resolveRegistrationCapacityGate({
     enabled: capacityCheckEnabled,
@@ -603,10 +613,16 @@ export function useRegistrationWizardState() {
               entryWindowTimezone,
             }
           : undefined,
-        capacityReady ? registrationCapacity.waitlistClassIds : new Set(),
+        // MYK9-3045: a draw request owes nothing today, whatever the classes would cost.
+        drawEntry
+          ? allSelectedClassIds(classSelections)
+          : capacityReady
+            ? registrationCapacity.waitlistClassIds
+            : new Set(),
         juniorHandlerDogIds
       ),
     [
+      drawEntry,
       registrationData.selectedDogs,
       classSelections,
       dogs,
@@ -839,6 +855,7 @@ export function useRegistrationWizardState() {
     // MYK9-2673: the exhibitor's own entry only; staff keep their recording choices.
     waitlistOnly:
       capacityReady && registrationCapacity.waitlistOnly && currentWorkflowMode === 'exhibitor',
+    drawEntry,
     entryCloseAvailability,
     entryWindowTimezone,
     entryWindowTimezoneReady,

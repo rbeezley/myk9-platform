@@ -1,9 +1,10 @@
 import { useState, useRef, useMemo, useCallback } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
 import { getReportById } from '@/lib/reports/reportRegistry';
+import { useFollowReportNavigation } from './useFollowReportNavigation';
 import { ReportControlsBar } from './ReportControlsBar';
 import { ReportPhaseSections } from './ReportPhaseSections';
 import { useReportPrintStatus } from './useReportPrintStatus';
@@ -72,6 +73,7 @@ export default function ReportsPage() {
   // Sections are ordered nearest-in-time first by the show's own phase; nothing is gated.
   const linkShowId = showId ?? currentShow?.id;
   const [searchParams] = useSearchParams();
+  const { key: locationKey } = useLocation();
   const [initialScope] = useState(() => resolveInitialReportScope(searchParams));
   // Resolve once on mount so subsequent ?report= changes don't fight the
   // user's manual dropdown selection.
@@ -97,6 +99,20 @@ export default function ReportsPage() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { controlsRef, focusControls } = useFocusReportControls({
     focusOnMount: Boolean(getReportById(searchParams.get('report') ?? '')?.enabled),
+  });
+
+  useFollowReportNavigation({
+    locationKey,
+    searchParams,
+    focusControls,
+    onRequested: (requested, linkParams) => {
+      const scope = resolveInitialReportScope(linkParams);
+      setReportType(requested.id);
+      setSortOrder(requested.defaultSort ?? 'run-order');
+      setTrialId(scope.trialId);
+      setClassId(scope.classId);
+      setDogId(scope.dogId);
+    },
   });
 
   const {

@@ -21,6 +21,7 @@ import type { VenuePinValue } from '@/features/maps/normalizePinValue';
 import { resolveBrowserTrialTimezone } from '@/features/registries';
 import { buildTrialTimezoneOptions } from '@/data/trialTimezones';
 import { FieldError, useFieldError } from '@/components/forms';
+import { PreviousVenuePicker } from './PreviousVenuePicker';
 import { SHOW_FIELD } from '@/pages/secretary/ShowCreationWizard/wizardFieldIds';
 
 interface BasicsSectionProps {
@@ -152,6 +153,23 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
             Governs entry deadlines and "today" for this show's trials.
           </p>
         </div>
+
+        <PreviousVenuePicker
+          clubId={show.clubId}
+          currentLocation={address}
+          onPick={venue => {
+            onUpdate({
+              location: venue.location,
+              latitude: venue.latitude,
+              longitude: venue.longitude,
+            });
+            locator.showExistingPin(
+              venue.latitude !== null && venue.longitude !== null
+                ? { lat: venue.latitude, lng: venue.longitude }
+                : null
+            );
+          }}
+        />
 
         <div className="space-y-2 md:col-span-2">
           <Label htmlFor="show-location">

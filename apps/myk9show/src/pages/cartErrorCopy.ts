@@ -78,6 +78,25 @@ function withSavedWaitlistRequests(
   return `${plural ? 'Your waitlist requests' : 'Your waitlist request'}${forClasses} ${plural ? 'are' : 'is'} saved. ${refused}`;
 }
 
+/**
+ * MYK9-3059: the show's waitlist filled or closed part-way through a checkout. `serverMessage` is
+ * add_to_waitlist's sentence (its ": <class>" tail is dropped); requests saved before it left the
+ * cart and are named so the exhibitor knows they are placed.
+ */
+export function waitlistRefusedMessage(
+  serverMessage: string,
+  savedClassNames: readonly (string | null | undefined)[] = []
+): string {
+  const refused = `${serverMessage.replace(/:.*$/s, '').replace(/\.$/, '')}. Nothing was charged.`;
+  const names = Array.from(
+    new Set(savedClassNames.map(name => name?.trim()).filter((name): name is string => !!name))
+  );
+  if (savedClassNames.length === 0) return refused;
+  const plural = savedClassNames.length > 1;
+  const forClasses = names.length === 0 ? '' : ` for ${names.join(', ')}`;
+  return `${plural ? 'Your waitlist requests' : 'Your waitlist request'}${forClasses} ${plural ? 'are' : 'is'} saved. ${refused}`;
+}
+
 /** Sentences the cart store writes to `error` on purpose, for the exhibitor to read. */
 const STORE_WORDED = new Set<string>([
   RECOVERY_FAILED_MESSAGE,

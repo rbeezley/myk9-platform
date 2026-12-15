@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { rememberShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
+import { saveEntryMethod } from './saveEntryMethod';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -28,7 +30,12 @@ import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicatio
 import type { WaitListShowConfig, MailInStrategy } from '@/types/waitlist-types';
 import type { TablesUpdate } from '@/types/supabase';
 import { waitListSettingsQueryOptions } from './waitListSettingsQuery';
-import { useWaitListSwitch, waitListSettingsKey, type WaitListSwitch } from './useWaitListSwitch';
+import {
+  useWaitListSwitch,
+  waitListSettingsKey,
+  type EntryMethod,
+  type WaitListSwitch,
+} from './useWaitListSwitch';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -100,6 +107,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     mailInAutoRelease: false,
     mailInReleaseDate: null,
     waitlistPaymentDeadlineHours: 48,
+    waitlistLimit: null,
+    waitlistCloseDate: null,
+    waitlistCloseTime: null,
   });
   const isDirty = useRef(false);
 
@@ -128,6 +138,21 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   );
   const autoOffer = useWaitListSwitch(showId, 'autoOffer', data?.autoOffer, true);
 
+  const entryMethodMutation = useMutation({
+    mutationFn: (method: EntryMethod) => saveEntryMethod(showId, method),
+    onSuccess: (_result, method) => {
+      rememberShowPhase(showId, method);
+      queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
+    },
+  });
+  const entryMethodErrorCode = (entryMethodMutation.error as { code?: string } | null)?.code;
+  const entryMethodSaved = data?.entryMethod ?? 'first_received';
+  const entryMethod = entryMethodMutation.isPending
+    ? (entryMethodMutation.variables ?? entryMethodSaved)
+    : entryMethodSaved;
+  const mailInHeld = (data?.config.mailInStrategy ?? 'none') !== 'none';
+
   const mutation = useMutation({
     mutationFn: async (config: WaitListShowConfig) => {
       const payload: TablesUpdate<'shows'> = {
@@ -138,6 +163,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         mail_in_auto_release: config.mailInAutoRelease,
         mail_in_release_date: config.mailInReleaseDate,
         waitlist_payment_deadline_hours: config.waitlistPaymentDeadlineHours,
+        waitlist_limit: config.waitlistLimit,
+        waitlist_close_date: config.waitlistCloseDate,
+        waitlist_close_time: config.waitlistCloseDate ? config.waitlistCloseTime : null,
       };
       const { error } = await supabase.from('shows').update(payload).eq('id', showId);
       if (error) throw error;
@@ -145,6 +173,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     onSuccess: () => {
       isDirty.current = false;
       queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // The size and closing time change the server's Full / waitlist decision (MYK9-3059).
+      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
       // The Waitlist tab's Full / spots-available cards are computed from these settings.
       queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
     },
@@ -160,6 +190,15 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   }
 
   const strategy = form.mailInStrategy;
+  const limitInvalid =
+    form.waitlistLimit !== null &&
+    (!Number.isInteger(form.waitlistLimit) || form.waitlistLimit < 1);
+  // The waitlist ends no later than entries do (the server holds it to the entry close).
+  const closeTooLate =
+    !!form.waitlistCloseDate &&
+    !!form.entryCloseDate &&
+    `${form.waitlistCloseDate} ${form.waitlistCloseTime ?? '23:59'}` >
+      `${form.entryCloseDate} ${form.entryCloseTime ?? '23:59'}`;
 
   return (
     <Card>
@@ -171,6 +210,46 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* How entries are accepted (MYK9-3045) */}
+        <div className="space-y-1">
+          <Label htmlFor="entry-method">How entries are accepted</Label>
+          <Select
+            value={entryMethod}
+            onValueChange={value => entryMethodMutation.mutate(value as EntryMethod)}
+            disabled={isLoading || entryMethodMutation.isPending}
+          >
+            <SelectTrigger id="entry-method">
+              <SelectValue placeholder="Select a method" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="first_received">First received</SelectItem>
+              <SelectItem value="random_draw" disabled={mailInHeld}>
+                Random draw
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">
+            {entryMethod === 'random_draw'
+              ? 'Exhibitors ask for a place without paying. When entries close you run the draw: dogs drawn in get a payment link and the rest wait in drawn order.'
+              : 'Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.'}
+          </p>
+          {mailInHeld && entryMethod !== 'random_draw' && (
+            <p className="text-sm text-muted-foreground">
+              Random draw is not available while spots are held for mail-in entries. Set the mail-in
+              reservation to None first.
+            </p>
+          )}
+          {entryMethodMutation.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              {entryMethodErrorCode === '55000'
+                ? 'This show already has entries, a waitlist or draw requests, so how entries are accepted can no longer change.'
+                : entryMethodErrorCode === '23514'
+                  ? 'Random draw is not available while spots are held for mail-in entries. Set the mail-in reservation to None first.'
+                  : "Couldn't save that change. Check your connection and try again."}
+            </p>
+          )}
+        </div>
+
         {/* The show-wide waitlist switch (MYK9-1019) */}
         <SettingSwitch
           id="allow-waitlists"
@@ -222,16 +301,22 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
-              <SelectItem value="fixed">Fixed Count</SelectItem>
-              <SelectItem value="percentage">Percentage</SelectItem>
+              <SelectItem value="fixed" disabled={entryMethod === 'random_draw'}>
+                Fixed Count
+              </SelectItem>
+              <SelectItem value="percentage" disabled={entryMethod === 'random_draw'}>
+                Percentage
+              </SelectItem>
             </SelectContent>
           </Select>
           <p className="text-sm text-muted-foreground">
-            {strategy === 'fixed'
-              ? 'Hold this many spots per judge day for mail-in entries. Online entries cannot use them.'
-              : strategy === 'percentage'
-                ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Online entries cannot use them.'
-                : 'No spots are reserved for mail-in entries.'}
+            {entryMethod === 'random_draw'
+              ? 'A random-draw show takes no mail-in reservation: the secretary keys mailed entries into the same draw.'
+              : strategy === 'fixed'
+                ? 'Hold this many spots per judge day for mail-in entries. Online entries cannot use them.'
+                : strategy === 'percentage'
+                  ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Online entries cannot use them.'
+                  : 'No spots are reserved for mail-in entries.'}
           </p>
           {strategy === 'deadline' && (
             <p className="text-sm text-muted-foreground">
@@ -298,6 +383,74 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </div>
         )}
 
+        {/* Waitlist size and closing time (MYK9-3059, AKC Scent Work Ch. 3 s.20): the premium states both */}
+        <div className="space-y-1">
+          <Label htmlFor="waitlist-limit">Waitlist size</Label>
+          <Input
+            id="waitlist-limit"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={form.waitlistLimit ?? ''}
+            placeholder="No limit"
+            aria-invalid={limitInvalid}
+            aria-describedby="waitlist-limit-help"
+            onChange={e => {
+              const raw = e.target.value.trim();
+              updateForm({ waitlistLimit: raw === '' ? null : Number(raw) });
+            }}
+          />
+          <p
+            className={limitInvalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            id="waitlist-limit-help"
+          >
+            {limitInvalid
+              ? 'Enter a whole number of 1 or more, or leave it blank for no limit.'
+              : 'The most entries the waitlist holds across the whole show. Once it is full, nobody can join, including you. Blank means no limit. The premium states it.'}
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="waitlist-close-date">Waitlist closes</Label>
+          <div className="flex flex-wrap gap-3">
+            <Input
+              id="waitlist-close-date"
+              type="date"
+              className="w-auto"
+              aria-describedby="waitlist-close-help"
+              aria-invalid={closeTooLate}
+              max={form.entryCloseDate ?? undefined}
+              value={form.waitlistCloseDate ?? ''}
+              onChange={e =>
+                updateForm({
+                  waitlistCloseDate: e.target.value || null,
+                  waitlistCloseTime: e.target.value ? (form.waitlistCloseTime ?? '23:59') : null,
+                })
+              }
+            />
+            <Input
+              id="waitlist-close-time"
+              type="time"
+              className="w-auto"
+              aria-label="Waitlist closing time"
+              disabled={!form.waitlistCloseDate}
+              value={form.waitlistCloseDate ? (form.waitlistCloseTime ?? '23:59') : ''}
+              onChange={e => updateForm({ waitlistCloseTime: e.target.value || '23:59' })}
+            />
+          </div>
+          <p
+            className={closeTooLate ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            id="waitlist-close-help"
+          >
+            {closeTooLate
+              ? 'The waitlist cannot stay open after entries close. Pick that moment or an earlier one.'
+              : form.waitlistCloseDate
+                ? "After this moment, in the show's time zone, nobody can join the waitlist. Dogs already on it keep their place."
+                : 'Blank means the waitlist closes when entries close. The premium states it.'}
+          </p>
+        </div>
+
         {/* Payment deadline */}
         <div className="space-y-1">
           <Label htmlFor="payment-deadline-hours">Payment Deadline (hours)</Label>
@@ -311,7 +464,16 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           />
         </div>
 
-        <Button onClick={handleSave} disabled={mutation.isPending}>
+        {mutation.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            Couldn't save these settings. Check your connection and try again.
+          </p>
+        )}
+
+        <Button
+          onClick={handleSave}
+          disabled={mutation.isPending || limitInvalid || closeTooLate || !data}
+        >
           {mutation.isPending ? 'Saving…' : 'Save'}
         </Button>
       </CardContent>

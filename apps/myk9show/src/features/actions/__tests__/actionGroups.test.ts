@@ -11,10 +11,13 @@ import { resolveActions, type AppAction } from '@/features/actions/actionRegistr
 
 const HEADINGS: ActionGroupHeadings = {
   page: 'Ruby',
-  show: 'Fall Scent Weekend',
-  'entry-lists': 'Entry lists',
-  'show-day': 'Show day',
-  'show-logistics': 'Show logistics',
+  'tools-entries': 'Entries and payments',
+  'tools-show-day': 'Show day',
+  'tools-messages': 'Messages',
+  'tools-setup': 'Show setup',
+  'tools-reports': 'Printing and reports',
+  'tools-logistics': 'Logistics',
+  'tools-close': 'End of show',
   list: 'Dogs',
   create: 'Create',
 };
@@ -24,14 +27,14 @@ function action(id: string, group: AppAction['group']): AppAction {
 }
 
 describe('groupActions', () => {
-  it('orders sections page, show, list, create whatever order the items arrive in', () => {
+  it('orders sections page, show tools, list, create whatever order the items arrive in', () => {
     const groups = groupActions(
-      [action('c', 'create'), action('l', 'list'), action('s', 'show'), action('p', 'page')],
+      [action('c', 'create'), action('l', 'list'), action('s', 'tools-setup'), action('p', 'page')],
       HEADINGS
     );
     expect(groups.map(group => [group.id, group.heading])).toEqual([
       ['page', 'Ruby'],
-      ['show', 'Fall Scent Weekend'],
+      ['tools-setup', 'Show setup'],
       ['list', 'Dogs'],
       ['create', 'Create'],
     ]);
@@ -44,7 +47,7 @@ describe('groupActions', () => {
 
   it('keeps the resolved order inside a section', () => {
     const groups = groupActions(
-      [action('a', 'show'), action('b', 'show'), action('c', 'show')],
+      [action('a', 'tools-setup'), action('b', 'tools-setup'), action('c', 'tools-setup')],
       HEADINGS
     );
     expect(groups[0]?.actions.map(item => item.id)).toEqual(['a', 'b', 'c']);
@@ -124,7 +127,18 @@ describe('every resolved action has a real icon', () => {
       }
     );
     expect(new Set(actions.map(item => item.group))).toEqual(
-      new Set(['page', 'show', 'list', 'create'])
+      new Set([
+        'page',
+        'tools-entries',
+        'tools-show-day',
+        'tools-messages',
+        'tools-setup',
+        'tools-reports',
+        'tools-logistics',
+        'tools-close',
+        'list',
+        'create',
+      ])
     );
     for (const item of actions) expect(ACTION_ICONS[item.icon], item.id).toBeDefined();
   });

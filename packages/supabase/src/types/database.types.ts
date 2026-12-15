@@ -9912,6 +9912,9 @@ export type Database = {
           venue_wifi_password: string | null
           version: number
           waitlist_auto_offer: boolean
+          waitlist_close_date: string | null
+          waitlist_close_time: string | null
+          waitlist_limit: number | null
           waitlist_payment_deadline_hours: number
           withdrawal_cutoff_date: string | null
           withdrawal_policy_notes: string | null
@@ -10002,6 +10005,9 @@ export type Database = {
           venue_wifi_password?: string | null
           version?: number
           waitlist_auto_offer?: boolean
+          waitlist_close_date?: string | null
+          waitlist_close_time?: string | null
+          waitlist_limit?: number | null
           waitlist_payment_deadline_hours?: number
           withdrawal_cutoff_date?: string | null
           withdrawal_policy_notes?: string | null
@@ -10091,6 +10097,9 @@ export type Database = {
           venue_wifi_password?: string | null
           version?: number
           waitlist_auto_offer?: boolean
+          waitlist_close_date?: string | null
+          waitlist_close_time?: string | null
+          waitlist_limit?: number | null
           waitlist_payment_deadline_hours?: number
           withdrawal_cutoff_date?: string | null
           withdrawal_policy_notes?: string | null
@@ -17299,6 +17308,10 @@ export type Database = {
       run_entry_draw: {
         Args: { p_show_id: string }
         Returns: Json
+      }
+      show_entry_phase: {
+        Args: { p_show_id: string }
+        Returns: string
       }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>

@@ -39,6 +39,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
   waitlistOnly = false,
+  drawEntry = false,
   paymentResolution,
   juniorDeclaration,
 }) => {
@@ -125,9 +126,11 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <p className="text-sm text-muted-foreground mt-1">
           {staffWorkflow
             ? 'Record how the exhibitor paid, or that they will pay at the show.'
-            : waitlistOnly
-              ? 'Nothing is due today. Check your waitlist request, then join.'
-              : 'Review your fees and select a payment method.'}
+            : drawEntry
+              ? 'Nothing is due today. Your requests go into the draw. If you are drawn in you get a payment link, and if a class is full you wait in the order drawn.'
+              : waitlistOnly
+                ? 'Nothing is due today. Check your waitlist request, then join.'
+                : 'Review your fees and select a payment method.'}
         </p>
       </div>
 

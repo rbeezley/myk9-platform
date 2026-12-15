@@ -16,7 +16,13 @@ const { mockFrom, mockSingle, mockUpdate, mockUpdateEq } = vi.hoisted(() => {
   const mockSelect = vi.fn(() => ({ eq: mockEq }));
 
   const mockUpdateEq = vi.fn();
-  const mockUpdate = vi.fn(() => ({ eq: mockUpdateEq }));
+  const mockUpdate = vi.fn(() => ({
+    eq: (...args: unknown[]) => {
+      const result = mockUpdateEq(...args) as Promise<unknown>;
+      // The entry method asks for the updated row back (.select) to confirm it saved.
+      return Object.assign(result, { select: () => result });
+    },
+  }));
 
   const mockFrom = vi.fn((_table?: string) => ({ select: mockSelect, update: mockUpdate }));
 
@@ -48,6 +54,11 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     mail_in_auto_release: false,
     mail_in_release_date: null,
     waitlist_payment_deadline_hours: 48,
+    waitlist_limit: null,
+    waitlist_close_date: null,
+    waitlist_close_time: null,
+    entry_close_date: null,
+    entry_close_time: null,
     waitlist_auto_offer: true,
     allow_waitlist: false,
     ...overrides,
@@ -64,7 +75,7 @@ describe('WaitListSettingsCard', () => {
     // Default: query returns a show row
     mockSingle.mockResolvedValue({ data: makeRow(), error: null });
     // Default: update succeeds
-    mockUpdateEq.mockResolvedValue({ data: null, error: null });
+    mockUpdateEq.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
   });
 
   it('renders capacity input with value 125 when loaded', async () => {
@@ -74,6 +85,92 @@ describe('WaitListSettingsCard', () => {
       const input = screen.getByLabelText('Judge Daily Capacity') as HTMLInputElement;
       expect(input.value).toBe('125');
     });
+  });
+
+  it('saves the waitlist size and closing moment, and clears them when blank (MYK9-3059)', async () => {
+    const user = userEvent.setup();
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toHaveValue(null));
+    expect(screen.getByLabelText('Waitlist closing time')).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Waitlist size'), '12');
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
+    fireEvent.change(screen.getByLabelText('Waitlist closing time'), {
+      target: { value: '17:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waitlist_limit: 12,
+          waitlist_close_date: '2027-03-01',
+          waitlist_close_time: '17:00',
+        })
+      );
+    });
+  });
+
+  it('clears a saved size and closing moment back to null (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({
+        waitlist_limit: 8,
+        waitlist_close_date: '2027-03-01T00:00:00+00:00',
+        waitlist_close_time: '17:00:00',
+      }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toHaveValue(8));
+    fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waitlist_limit: null,
+          waitlist_close_date: null,
+          waitlist_close_time: null,
+        })
+      );
+    });
+  });
+
+  it('refuses a waitlist closing day after the entry close day (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ entry_close_date: '2027-02-20T00:00:00+00:00' }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText(/cannot stay open after entries close/)).toBeVisible();
+  });
+
+  it('refuses a same-day waitlist closing time after the entry close time (MYK9-3059)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({
+        entry_close_date: '2027-02-20T00:00:00+00:00',
+        entry_close_time: '12:00:00',
+      }),
+      error: null,
+    });
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-02-20' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Waitlist closing time'), {
+      target: { value: '11:00' },
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('keeps Save off for a size that is not a whole number of 1 or more (MYK9-3059)', async () => {
+    render(<WaitListSettingsCard showId="show-1" />);
+    await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '0' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByText(/whole number of 1 or more/)).toBeVisible();
   });
 
   it('shows "Reserved Spots" input when strategy is fixed', async () => {
@@ -352,4 +449,64 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith(payload));
     }
   );
+
+  describe('how entries are accepted (MYK9-3045)', () => {
+    it('saves random draw on its own, touching only entry_method', async () => {
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ entry_method: 'random_draw' }));
+    });
+
+    it('does not offer random draw while spots are held for mail-in entries', async () => {
+      mockSingle.mockResolvedValue({
+        data: makeRow({ mail_in_strategy: 'fixed', mail_in_value: 10 }),
+        error: null,
+      });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+
+      expect(await screen.findByRole('option', { name: 'Random draw' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      expect(screen.getByText(/Set the mail-in reservation to None first/)).toBeVisible();
+    });
+
+    it('treats an update that changed no row as a failed save', async () => {
+      mockUpdateEq.mockResolvedValue({ data: [], error: null });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(window.localStorage.getItem('myk9.showEntryPhase.show-1')).toBeNull();
+    });
+
+    it('says why the method cannot change once the show has entries', async () => {
+      mockUpdateEq.mockResolvedValue({ data: null, error: { code: '55000', message: 'locked' } });
+      const user = userEvent.setup();
+      render(<WaitListSettingsCard showId="show-1" />);
+
+      const select = await screen.findByRole('combobox', { name: 'How entries are accepted' });
+      await waitFor(() => expect(select).not.toBeDisabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name: 'Random draw' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/can no longer change/);
+    });
+  });
 });

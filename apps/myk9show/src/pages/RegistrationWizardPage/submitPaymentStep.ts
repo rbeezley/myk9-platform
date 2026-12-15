@@ -24,6 +24,7 @@ import {
   PlainEntryError,
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
+import { submitDrawEntryIfRequired } from './submitDrawEntry';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
@@ -113,6 +114,8 @@ export interface SubmitPaymentStepContext {
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
   refreshWaivers?: (() => void) | undefined;
+  /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
+  drawEntry?: boolean | undefined;
   /** The dogs still selected; `waitlistOnly` is decided over these alone. */
   selectedDogIds?: ReadonlySet<string> | undefined;
   /** MYK9-2685: re-read class availability, so a class that opened shows its price. */
@@ -231,6 +234,9 @@ async function clearOwnCartAfterSubmit(
   await ctx.cart.clearCart();
 }
 
+const isExhibitorDrawEntry = (ctx: SubmitPaymentStepContext) =>
+  ctx.drawEntry === true && ctx.currentWorkflowMode === 'exhibitor';
+
 function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
   return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
 }
@@ -247,6 +253,7 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
 
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
+  if (isExhibitorDrawEntry(ctx)) return 'drawRequest';
   if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
   if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode === 'exhibitor') {
     return 'cardCheckout';
@@ -287,6 +294,9 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
     if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
+      return false;
+    }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
     // MYK9-2931: staff take a card on the owner's behalf through a payment link for the saved
     // entries (the confirmation step opens it), never through the cart: Stripe cart checkout

@@ -83,6 +83,8 @@ interface WorkflowStepContentProps {
   blockedClassIds?: ReadonlySet<string> | undefined;
   /** MYK9-2685: every selected class is a waitlist request; nothing is due. */
   waitlistOnly?: boolean | undefined;
+  /** MYK9-3045: a random-draw show; the Payment step asks for places in the draw. */
+  drawEntry?: boolean | undefined;
   /** Armband assignments from the RPC call */
   armbandAssignments?: ArmbandAssignment[];
   entryOutcomes?: EntrySubmissionOutcome[] | undefined;
@@ -136,6 +138,7 @@ export function WorkflowStepContent({
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
   waitlistOnly = false,
+  drawEntry = false,
   armbandAssignments,
   entryOutcomes,
   createdEntryOutcomes,
@@ -396,6 +399,7 @@ export function WorkflowStepContent({
               classSelections={optimisticState.classSelections}
               onSelectionChange={onClassSelectionChange}
               showId={showId}
+              drawEntry={drawEntry}
               workflowMode={currentWorkflowMode}
               ownerAddressWarnOnly={offlineFirstCreate}
               handlerAssignments={optimisticState.handlerAssignments}
@@ -432,6 +436,7 @@ export function WorkflowStepContent({
             waitlistClassIds={waitlistClassIds}
             blockedClassIds={blockedClassIds}
             waitlistOnly={waitlistOnly}
+            drawEntry={drawEntry}
           />
         </PaymentErrorBoundary>
       )}

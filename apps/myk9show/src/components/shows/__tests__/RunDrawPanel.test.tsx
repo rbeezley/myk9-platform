@@ -22,7 +22,7 @@ import { RunDrawPanel } from '../RunDrawPanel';
 
 function chain(result: unknown) {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order']) c[m] = () => c;
+  for (const m of ['select', 'eq', 'in', 'order', 'limit']) c[m] = () => c;
   c.maybeSingle = () => Promise.resolve(result);
   c.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return c;
@@ -113,7 +113,7 @@ describe('RunDrawPanel', () => {
     render(<RunDrawPanel showId="show-1" />);
     const list = await screen.findByTestId('unplaced-requests');
     expect(list).toHaveTextContent(
-      'Uno, Interior Novice A (Saturday), mailed entry: return the check'
+      'Uno, Interior Novice A (Saturday), mailed entry: check its payment against the classes drawn in'
     );
   });
 

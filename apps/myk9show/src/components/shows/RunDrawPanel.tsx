@@ -78,15 +78,20 @@ async function readDrawState(showId: string): Promise<DrawState> {
 
 /**
  * Requests the draw could not file because the show's waitlist was full. The secretary needs to know
- * which dogs they are, to tell a mailed entry's owner and return the check.
+ * which dogs they are, to tell a mailed entry's owner and sort out the payment. The list is the first
+ * UNPLACED_LIST_LIMIT in drawn order (one bounded query, so no paging and short ID lists); the run's
+ * own count says how many there are in all.
  */
+const UNPLACED_LIST_LIMIT = 50;
+
 async function readUnplacedRequests(showId: string): Promise<UnplacedRequest[]> {
   const { data: requests, error } = await supabase
     .from('entry_draw_requests')
     .select('id, class_id, dog_id, joined_via')
     .eq('show_id', showId)
     .eq('status', 'unplaced')
-    .order('draw_position', { ascending: true });
+    .order('draw_position', { ascending: true })
+    .limit(UNPLACED_LIST_LIMIT);
   if (error) throw error;
   if (!requests || requests.length === 0) return [];
   const [classes, dogs] = await Promise.all([
@@ -209,10 +214,17 @@ export function RunDrawPanel({ showId }: { showId: string }) {
                     <li key={u.id}>
                       {u.dogName}, {u.className}
                       {u.trialName ? ` (${u.trialName})` : ''}
-                      {u.mailed ? ', mailed entry: return the check' : ''}
+                      {u.mailed
+                        ? ', mailed entry: check its payment against the classes drawn in'
+                        : ''}
                     </li>
                   ))}
                 </ul>
+                {run.unplaced > unplacedRequests.length && (
+                  <p>
+                    Showing the first {unplacedRequests.length} of {run.unplaced}, in drawn order.
+                  </p>
+                )}
               </div>
             )}
             <p className="text-muted-foreground">

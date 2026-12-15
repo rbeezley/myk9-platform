@@ -29,7 +29,9 @@ function ctx(mode: 'exhibitor' | 'organizer' = 'exhibitor'): DrawSubmitContext {
 }
 
 describe('submitDrawEntryIfRequired', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('leaves a first-received show to the ordinary path', async () => {
     fetchShowEntryMethod.mockResolvedValue('first_received');

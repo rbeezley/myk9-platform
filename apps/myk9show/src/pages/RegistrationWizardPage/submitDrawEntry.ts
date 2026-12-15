@@ -39,7 +39,7 @@ export async function submitDrawEntryIfRequired(
   let method: Awaited<ReturnType<typeof fetchShowEntryMethod>>;
   try {
     method = await fetchShowEntryMethod(ctx.showId);
-  } catch (error) {
+  } catch {
     // An exhibitor who cannot be told how this show takes entries must not be charged blind.
     // Staff keep working offline: the desk is the one place a draw show can be keyed by hand.
     if (exhibitor) {

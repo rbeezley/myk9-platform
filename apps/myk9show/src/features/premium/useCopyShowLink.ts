@@ -13,8 +13,9 @@ function copyViaTextarea(text: string) {
   el.style.opacity = '0';
   document.body.appendChild(el);
   el.select();
-  document.execCommand('copy');
+  const ok = document.execCommand('copy');
   document.body.removeChild(el);
+  if (!ok) throw new Error('Copy was blocked');
 }
 
 /**

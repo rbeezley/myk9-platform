@@ -36,6 +36,27 @@ describe('EntryStatusCard', () => {
       expect.stringContaining('edit=true')
     );
     expect(screen.queryByText(/open entries now/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit entry dates' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('editFocus=entry-dates')
+    );
+  });
+
+  it('Finish steps opens the existing publish list', () => {
+    state.steps = { state: 'ready', count: 2 };
+    const scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <>
+        <details data-testid="before-you-can-publish">
+          <summary>Before you publish</summary>
+        </details>
+        <EntryStatusCard show={show} trials={[]} classes={[]} now={now} />
+      </>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Finish 2 steps' }));
+    expect(screen.getByTestId('before-you-can-publish')).toHaveAttribute('open');
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it('published: copies the entry link and previews as exhibitor', () => {
@@ -47,7 +68,7 @@ describe('EntryStatusCard', () => {
     expect(copy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: 'Preview as exhibitor' })).toHaveAttribute(
       'href',
-      expect.stringContaining('preview=public')
+      expect.stringContaining('returnTo=')
     );
   });
 

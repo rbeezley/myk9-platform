@@ -35,7 +35,7 @@ export function usePublishSteps(
   if (blockers.state === 'failed') {
     return { steps: { state: 'unavailable', offline: false }, retry: blockers.retry };
   }
-  if (blockers.state === 'checking') {
+  if (blockers.state === 'checking' || premium.loading) {
     return { steps: { state: 'checking' }, retry: () => undefined };
   }
   return {

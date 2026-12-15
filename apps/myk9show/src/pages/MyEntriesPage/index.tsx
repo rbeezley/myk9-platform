@@ -103,7 +103,7 @@ const MyEntriesPage: React.FC = () => {
   // (MYK9-417). `waitlistSurface` reconciles them.
   const { profile: exhibitorProfile } = useExhibitorProfile();
   const drawRequests = useDrawRequests();
-  const hasDrawRequests = drawRequests.lines.length > 0 || drawRequests.unavailable;
+  const hasDrawRequests = drawRequests.lines.length > 0 || drawRequests.unresolved;
   const focusedWaitlistOfferId = searchParams.get('waitlistOffer');
   const [focusedOfferHandledId, setFocusedOfferHandledId] = React.useState<string | null>(null);
   const {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { render } from '@/test/utils/testUtils';
 
 const { fromMock, rpcMock } = vi.hoisted(() => ({ fromMock: vi.fn(), rpcMock: vi.fn() }));
@@ -109,5 +110,28 @@ describe('DrawRequestsCard', () => {
     await waitFor(() =>
       expect(window.localStorage.getItem('myk9.hasDrawRequests.ex-1')).toBeNull()
     );
+  });
+
+  it('does not trust a cached empty list after a request was filed', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(['entry-draw-requests', 'ex-1'], []);
+    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
+    fromMock.mockImplementation(() => chain({ data: null, error: new Error('offline') }));
+    render(<DrawRequestsCard />, { queryClient });
+
+    expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
+    expect(window.localStorage.getItem('myk9.hasDrawRequests.ex-1')).toBe('1');
+  });
+
+  it('says the entries could not load when the read waits offline', async () => {
+    window.localStorage.setItem('myk9.hasDrawRequests.ex-1', '1');
+    onlineManager.setOnline(false);
+    try {
+      render(<DrawRequestsCard />);
+      expect(await screen.findByText(/couldn't load your draw entries/)).toBeVisible();
+      expect(fromMock).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

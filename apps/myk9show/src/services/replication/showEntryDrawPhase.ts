@@ -28,12 +28,24 @@ export function showEntryDrawFactsFromRow(row: object): ShowEntryDrawFacts {
 
 /**
  * The same answer as the server's `public.show_entry_phase`, from a replicated row: 'random_draw'
- * while a draw show has not run its draw. `null` when the row predates these columns, so the caller
- * can tell "not known" from "first received".
+ * while a draw show has not run its draw. `null` when the row predates the method column, so the
+ * caller can tell "not known" from "first received".
  */
 export function entryPhaseFromFacts(facts: ShowEntryDrawFacts): ShowEntryPhase | null {
   if (facts.entryMethod === undefined) return null;
   if (facts.entryMethod !== 'random_draw') return 'first_received';
-  if (facts.entryDrawRanAt === undefined) return null;
+  // A draw show whose copy predates the draw-ran column: refuse until a sync says the draw has run.
   return facts.entryDrawRanAt ? 'first_received' : 'random_draw';
+}
+
+/**
+ * A copy of a show read before these columns reached the app carries no method at all, and an
+ * incremental sync never re-reads an unchanged row. When any held show lacks it, the shows sync
+ * runs in full once, so every staff device learns which shows take entries by draw.
+ */
+export function needsEntryPhaseRefresh(
+  rows: readonly (ShowEntryDrawFacts & { _localOnly?: boolean | undefined })[]
+): boolean {
+  // A show created on this device and not yet sent has no server copy to read.
+  return rows.some(row => row.entryMethod === undefined && row._localOnly !== true);
 }

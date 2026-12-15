@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { entryPhaseFromFacts, showEntryDrawFactsFromRow } from './showEntryDrawPhase';
+import {
+  entryPhaseFromFacts,
+  needsEntryPhaseRefresh,
+  showEntryDrawFactsFromRow,
+} from './showEntryDrawPhase';
 
 describe('showEntryDrawFactsFromRow', () => {
   it('reads the method and the draw-ran time', () => {
@@ -32,8 +36,20 @@ describe('entryPhaseFromFacts', () => {
     );
   });
 
-  it('is unknown for a copy read before the columns existed', () => {
+  it('is unknown for a copy read before the method column reached the app', () => {
     expect(entryPhaseFromFacts({})).toBeNull();
-    expect(entryPhaseFromFacts({ entryMethod: 'random_draw' })).toBeNull();
+  });
+
+  it('refuses a draw show whose copy cannot yet say the draw ran', () => {
+    expect(entryPhaseFromFacts({ entryMethod: 'random_draw' })).toBe('random_draw');
+  });
+});
+
+describe('needsEntryPhaseRefresh', () => {
+  it('asks for one full sync while any held show lacks the method', () => {
+    expect(needsEntryPhaseRefresh([{ entryMethod: 'first_received' }, {}])).toBe(true);
+    expect(needsEntryPhaseRefresh([{ entryMethod: 'first_received' }])).toBe(false);
+    expect(needsEntryPhaseRefresh([])).toBe(false);
+    expect(needsEntryPhaseRefresh([{ _localOnly: true }])).toBe(false);
   });
 });

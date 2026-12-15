@@ -5,7 +5,6 @@
  * entered any shows yet" message when a draw request exists. The device remembers that this
  * exhibitor has draw requests, so a failed read can say so instead of hiding the card.
  */
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { supabase } from '@/lib/supabase';
@@ -78,6 +77,13 @@ async function readDrawRequests(exhibitorId: string): Promise<DrawRequestLine[]>
   });
 }
 
+/** A fresh read from the server is the only thing that may set or clear what the device remembers. */
+async function readAndRemember(exhibitorId: string): Promise<DrawRequestLine[]> {
+  const lines = await readDrawRequests(exhibitorId);
+  rememberDrawRequests(exhibitorId, lines.length > 0);
+  return lines;
+}
+
 export function useDrawRequests() {
   const { profile } = useExhibitorProfile();
   const exhibitorId = profile?.id;
@@ -88,20 +94,24 @@ export function useDrawRequests() {
     // A request filed a moment ago must show on arrival, never a cached empty list.
     staleTime: 0,
     refetchOnMount: 'always',
-    queryFn: () => readDrawRequests(exhibitorId as string),
+    queryFn: () => readAndRemember(exhibitorId as string),
   });
 
-  const lines = query.data;
-  useEffect(() => {
-    if (exhibitorId && lines) rememberDrawRequests(exhibitorId, lines.length > 0);
-  }, [exhibitorId, lines]);
+  const lines = query.data ?? [];
+  // A cached empty list is not an answer: only a read made since this page opened confirms "none".
+  const confirmed = query.isSuccess && query.isFetchedAfterMount && !query.isFetching;
+  /** This device knows of draw requests that the page has not been able to show yet. */
+  const unresolved =
+    !!exhibitorId && lines.length === 0 && !confirmed && remembersDrawRequests(exhibitorId);
 
   return {
     exhibitorId,
-    lines: lines ?? [],
-    /** The read failed for an exhibitor this device knows has draw requests (no lines to show). */
-    unavailable: query.isError && !lines && !!exhibitorId && remembersDrawRequests(exhibitorId),
-    retrying: query.isFetching,
+    lines,
+    /** Known requests are unresolved and none are coming: the read failed, or it waits offline. */
+    unavailable: unresolved && (query.isError || query.fetchStatus === 'paused'),
+    /** Known requests not yet shown: the page leaves out its first-run "no shows" message. */
+    unresolved,
+    retrying: query.isFetching && query.fetchStatus !== 'paused',
     retry: () => void query.refetch(),
   };
 }

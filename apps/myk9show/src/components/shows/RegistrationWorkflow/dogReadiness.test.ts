@@ -23,7 +23,13 @@ function makeDog(overrides: Record<string, unknown> = {}): Dog {
 }
 
 const base = {
-  trials: [{ registryId: 'AKC' }],
+  trials: [
+    {
+      registryId: 'AKC',
+      trialType: 'Scent Work',
+      classes: [{ className: 'Novice', element: 'Container', level: 'Novice' }],
+    },
+  ],
   isOwnAddress: true,
   ownerAddressWarnOnly: false,
   managerExemption: false,
@@ -76,12 +82,44 @@ describe('getDogReadinessItems (MYK9-3093)', () => {
     expect(items).toEqual([]);
   });
 
-  it('is silent for a show-manager exemption and a staff warn-only address', () => {
+  it('skips only the registration check for a show-manager exemption', () => {
     const items = getDogReadinessItems({
       ...base,
       managerExemption: true,
+      dog: makeDog({ registrations: [], owner: { id: 'p1', name: 'Pat' } }),
+    });
+    expect(items.map(i => i.fix)).toEqual(['owner-address']);
+  });
+
+  it('skips only the address check when the address is warn-only', () => {
+    const items = getDogReadinessItems({
+      ...base,
       ownerAddressWarnOnly: true,
       dog: makeDog({ registrations: [], owner: { id: 'p1', name: 'Pat' } }),
+    });
+    expect(items.map(i => i.fix)).toEqual(['registration']);
+  });
+
+  it('does not flag an unregistered puppy whose only classes are conformation puppy classes', () => {
+    const items = getDogReadinessItems({
+      ...base,
+      trials: [
+        {
+          registryId: 'AKC',
+          trialType: 'Conformation',
+          classes: [{ className: '6-9 Month Puppy', element: 'Puppy', level: '6-9 Months' }],
+        },
+      ],
+      dog: makeDog({ registrations: [] }),
+    });
+    expect(items).toEqual([]);
+  });
+
+  it('flags nothing before any classes are loaded', () => {
+    const items = getDogReadinessItems({
+      ...base,
+      trials: [{ registryId: 'AKC' }],
+      dog: makeDog({ registrations: [] }),
     });
     expect(items).toEqual([]);
   });
@@ -89,7 +127,7 @@ describe('getDogReadinessItems (MYK9-3093)', () => {
   it('asks no address of a UKC-only show', () => {
     const items = getDogReadinessItems({
       ...base,
-      trials: [{ registryId: 'UKC' }],
+      trials: [{ registryId: 'UKC', classes: [{ className: 'Novice' }] }],
       dog: makeDog({
         registrations: [{ organization: 'UKC', registrationNumber: 'U1' }],
         owner: { id: 'p1', name: 'Pat' },

@@ -11,9 +11,20 @@ export interface DogReadinessItem {
   label: string;
 }
 
+export interface ReadinessTrial {
+  registryId?: string | null | undefined;
+  trialType?: string | null | undefined;
+  /** The trial's classes as the class cards see them; none loaded means nothing is blocked yet. */
+  classes?: ReadonlyArray<{
+    className?: string | null | undefined;
+    element?: string | null | undefined;
+    level?: string | null | undefined;
+  }>;
+}
+
 interface DogReadinessInput {
   dog: Dog | undefined;
-  trials: ReadonlyArray<{ registryId?: string | null | undefined }>;
+  trials: ReadonlyArray<ReadinessTrial>;
   isOwnAddress: boolean;
   ownerAddressWarnOnly: boolean;
   /** This show's own staff are exempt from the registration number (MYK9-1162). */
@@ -23,9 +34,9 @@ interface DogReadinessInput {
 /**
  * What stands between a dog and its class picker. This only SURFACES the checks
  * the class cards already run (`getRegistrationPrerequisite`,
- * `getOwnerAddressPrerequisite`); it adds no rule. The registration check uses
- * no class, so the conformation-puppy carve-out (which is per class) never
- * applies here: a dog is flagged only when it would be blocked for a normal class.
+ * `getOwnerAddressPrerequisite`); it adds no rule. The registration check runs
+ * per class, exactly as the cards do, so the conformation-puppy carve-out
+ * applies and the chip never contradicts an enabled puppy class.
  */
 export function getDogReadinessItems({
   dog,
@@ -41,17 +52,20 @@ export function getDogReadinessItems({
   for (const trial of trials) {
     // Same resolution the class cards use, so the chip never disagrees with them.
     const registry = resolveConfiguredRegistryId(trial.registryId);
-    const result = getRegistrationPrerequisite({
-      registrations: dog.registrations,
-      registryId: registry,
-      trialType: null,
-      className: null,
-      element: null,
-      level: null,
-      managerExemption,
-    });
+    const blocked = (trial.classes ?? []).some(
+      cls =>
+        !getRegistrationPrerequisite({
+          registrations: dog.registrations,
+          registryId: registry,
+          trialType: trial.trialType,
+          className: cls.className,
+          element: cls.element,
+          level: cls.level,
+          managerExemption,
+        }).allowed
+    );
     const name = registry ?? 'sanctioning organization';
-    if (!result.allowed && !registryLabels.includes(name)) registryLabels.push(name);
+    if (blocked && !registryLabels.includes(name)) registryLabels.push(name);
   }
   // Reads empty for a failed read as well as for a dog with none; the class
   // cards say nothing then, so neither do we.

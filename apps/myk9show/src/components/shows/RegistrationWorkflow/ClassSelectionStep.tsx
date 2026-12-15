@@ -4,7 +4,8 @@ import { Info } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
 import { buildClassDisambiguator } from '@/features/_shared/classLabel';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
@@ -182,23 +183,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
         }),
     [trials, showId]
   );
-
-  const readinessByDog = useMemo(() => {
-    const byDog = new Map<string, ReturnType<typeof getDogReadinessItems>>();
-    for (const dogId of selectedDogs) {
-      byDog.set(
-        dogId,
-        getDogReadinessItems({
-          dog: getDogById(dogs, dogId),
-          trials: showTrials,
-          isOwnAddress,
-          ownerAddressWarnOnly,
-          managerExemption: isStaff,
-        })
-      );
-    }
-    return byDog;
-  }, [selectedDogs, dogs, showTrials, isOwnAddress, ownerAddressWarnOnly, isStaff]);
 
   const [expandedTrials, setExpandedTrials] = useState<Set<string>>(
     () => new Set(showTrials.map(t => t.id))
@@ -395,6 +379,41 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     entryWindowTimezoneReady,
     isStaff,
   ]);
+  const readinessByDog = useMemo(() => {
+    const byDog = new Map<string, ReturnType<typeof getDogReadinessItems>>();
+    for (const dogId of selectedDogs) {
+      byDog.set(
+        dogId,
+        getDogReadinessItems({
+          dog: getDogById(dogs, dogId),
+          trials: showTrials.map(trial => ({
+            registryId: trial.registryId,
+            trialType: trial.trialType,
+            classes: (classesByTrialElement.get(trial.id) ?? []).flatMap(group =>
+              group.levels.map(l => ({
+                className: l.className,
+                element: group.element,
+                level: l.level,
+              }))
+            ),
+          })),
+          isOwnAddress,
+          ownerAddressWarnOnly,
+          managerExemption: isStaff,
+        })
+      );
+    }
+    return byDog;
+  }, [
+    selectedDogs,
+    dogs,
+    showTrials,
+    classesByTrialElement,
+    isOwnAddress,
+    ownerAddressWarnOnly,
+    isStaff,
+  ]);
+
   const hasClassGroups = useMemo(
     () => Array.from(classesByTrialElement.values()).some(groups => groups.length > 0),
     [classesByTrialElement]
@@ -639,28 +658,38 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                         {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
                         classes can be picked.
                       </span>
-                      {readinessItems.map(item => (
-                        <Button
-                          key={item.fix}
-                          type="button"
-                          variant="outline"
-                          size="touch"
-                          onClick={() => {
-                            if (item.fix === 'registration') {
-                              setRegistrationRegistryId(
-                                resolveConfiguredRegistryId(showTrials[0]?.registryId)
-                              );
-                              openRegistrationEditor(dogId);
-                            } else if (isOwnAddress) {
-                              window.open(OWN_ADDRESS_HREF, '_blank', 'noopener,noreferrer');
-                            } else if (dog?.owner) {
-                              setAddressTarget({ dogId, owner: dog.owner });
-                            }
-                          }}
-                        >
-                          {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
-                        </Button>
-                      ))}
+                      {readinessItems.map(item =>
+                        item.fix === 'owner-address' && isOwnAddress ? (
+                          <Link
+                            key={item.fix}
+                            to={OWN_ADDRESS_HREF}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={buttonVariants({ variant: 'outline', size: 'touch' })}
+                          >
+                            Fix address
+                          </Link>
+                        ) : (
+                          <Button
+                            key={item.fix}
+                            type="button"
+                            variant="outline"
+                            size="touch"
+                            onClick={() => {
+                              if (item.fix === 'registration') {
+                                setRegistrationRegistryId(
+                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                                );
+                                openRegistrationEditor(dogId);
+                              } else if (dog?.owner) {
+                                setAddressTarget({ dogId, owner: dog.owner });
+                              }
+                            }}
+                          >
+                            {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
+                          </Button>
+                        )
+                      )}
                     </div>
                   )}
                   {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}

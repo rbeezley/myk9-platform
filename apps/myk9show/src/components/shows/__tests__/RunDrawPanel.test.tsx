@@ -145,6 +145,32 @@ describe('RunDrawPanel', () => {
     expect(screen.getByTestId('unplaced-requests')).toHaveTextContent('60 not drawn in');
   });
 
+  it('offers no Load more when the total is an exact page and all of it is shown', async () => {
+    const page = Array.from({ length: 50 }, (_, i) => ({
+      id: `r${i}`,
+      class_id: 'c1',
+      dog_id: 'd1',
+      joined_via: 'online',
+      draw_position: i + 1,
+    }));
+    mockState(
+      0,
+      {
+        run_at: '2026-12-20T15:00:00Z',
+        seed: 'abc',
+        request_count: 60,
+        drawn_in_count: 5,
+        waitlisted_count: 5,
+        void_count: 0,
+        unplaced_count: 50,
+      },
+      page
+    );
+    render(<RunDrawPanel showId="show-1" />);
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(50));
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
   it('states the result and offers no second run once the draw has run', async () => {
     mockState(0, {
       run_at: '2026-12-20T15:00:00Z',

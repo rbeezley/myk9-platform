@@ -68,18 +68,11 @@ export function UnplacedDrawRequests({ showId, total }: { showId: string; total:
         lastPage.length === PAGE_SIZE ? lastPage[lastPage.length - 1]?.drawPosition : undefined,
     });
 
-  if (isError) {
-    return (
-      <div role="alert">
-        <p>The list of dogs left off the waitlist did not load.</p>
-        <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-
   const rows = data?.pages.flat() ?? [];
+  // The run's own count says when everything is shown, so an exact multiple of the page size
+  // never offers a Load more that fetches an empty page.
+  const moreToLoad = Boolean(hasNextPage) && rows.length < total;
+
   return (
     <div data-testid="unplaced-requests">
       <p>{total} not drawn in and the waitlist was full, so they are not on it:</p>
@@ -92,7 +85,23 @@ export function UnplacedDrawRequests({ showId, total }: { showId: string; total:
           </li>
         ))}
       </ul>
-      {hasNextPage && (
+      {isError && (
+        <div role="alert">
+          <p>
+            {rows.length === 0
+              ? 'The list of dogs left off the waitlist did not load.'
+              : 'The next dogs did not load. The ones above are still shown.'}
+          </p>
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={() => void (rows.length === 0 ? refetch() : fetchNextPage())}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+      {moreToLoad && !isError && (
         <Button
           variant="outline"
           className="min-h-11"

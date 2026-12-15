@@ -574,6 +574,10 @@ DECLARE
   v_tz text;
   v_local timestamp;
 BEGIN
+  -- The show's draw lock first (Codex PR 5303 r3): a draw period change takes it in its trigger, so one
+  -- racing the draw either commits before this reads the deadline or waits and is then refused. Held to the
+  -- end of the transaction; the draw takes it again (re-entrant).
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('entry_draw:' || p_show_id::text));
   v_closes := private.show_draw_closes_at(p_show_id);
   IF v_closes IS NOT NULL
      AND pg_catalog.now() >= v_closes

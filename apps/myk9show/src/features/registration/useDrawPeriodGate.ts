@@ -33,9 +33,14 @@ export function useDrawPeriodGate(
       });
       if (error) throw error;
       const nowEnded = data === true;
-      // The notice is clearing because the draw has run: the show is first received now. Ask for the
-      // phase again before the wizard reopens, or it would still offer "Enter the draw" (Codex PR 5303 r2).
-      if (showId && !nowEnded && queryClient.getQueryData(drawPeriodEndedKey(showId)) === true) {
+      // Open again while this device still thinks the show is in its draw phase: the draw may have run
+      // (even unseen, with the tab in the background). Ask for the phase before the wizard reopens, or it
+      // would still offer "Enter the draw" (Codex PR 5303 r2, r3). Before the deadline it stays random_draw.
+      if (
+        showId &&
+        !nowEnded &&
+        queryClient.getQueryData(showEntryMethodKey(showId)) === 'random_draw'
+      ) {
         await queryClient.refetchQueries({ queryKey: showEntryMethodKey(showId) });
       }
       return nowEnded;

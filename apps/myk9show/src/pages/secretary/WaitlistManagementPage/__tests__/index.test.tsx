@@ -216,11 +216,11 @@ describe('WaitlistManagementPage', () => {
     await screen.findByText('Otherjudge');
     viewWaitList('Judge One');
 
-    const entryLimit = (await screen.findByText('Entry Limit')).closest('div')!.parentElement!;
+    const entryLimit = (await screen.findByText('Entry limit')).closest('div')!.parentElement!;
     expect(entryLimit).toHaveTextContent('3');
     expect(entryLimit).not.toHaveTextContent('∞');
-    expect(screen.getByText('Entered').closest('div')!.parentElement).toHaveTextContent('3');
-    expect(screen.getByText('Available').closest('div')!.parentElement).toHaveTextContent('0');
+    expect(screen.getByText('Spots taken').closest('div')!.parentElement).toHaveTextContent('3');
+    expect(screen.getByTestId('available-online')).toHaveTextContent('0');
   });
 
   it('has no show or class selector, heading or Refresh button inside the tab', async () => {

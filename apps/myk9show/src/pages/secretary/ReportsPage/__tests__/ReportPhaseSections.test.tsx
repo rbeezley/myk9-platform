@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
+import userEvent from '@testing-library/user-event';
 
 import { getReportsForRegistries, reportRegistry } from '@/lib/reports/reportRegistry';
 import type { ShowTimePhase } from '@/lib/reports/reportPhaseOrder';
@@ -205,11 +206,59 @@ describe('ReportPhaseSections', () => {
     });
   });
 
+  describe('search (MYK9-3057)', () => {
+    it('finds the run order sheet by her own words', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'run order');
+      expect(cardIds()).toContain('check-in-sheet');
+      expect(cardIds()).not.toContain('armband-labels');
+    });
+
+    it('finds the score sheet by the plural the menu uses', async () => {
+      render(<ReportPhaseSections {...defaultProps} trials={[]} />);
+      await userEvent.type(
+        screen.getByRole('searchbox', { name: 'Search reports' }),
+        'score sheets'
+      );
+      expect(cardIds()).toContain('scoresheet');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('finds a report by the scope its card shows', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'per class');
+      expect(cardIds()).toContain('check-in-sheet');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('opens every phase while searching on a phone, with no toggle left to fight it', async () => {
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search reports' }), 'labels');
+      expect(screen.queryAllByRole('button', { expanded: false })).toHaveLength(0);
+      expect(screen.queryAllByRole('button', { expanded: true })).toHaveLength(0);
+      const card = document.querySelector('[data-report-id="armband-labels"]') as HTMLElement;
+      expect(card.closest('ul')).not.toHaveClass('hidden');
+    });
+
+    it('finds a report by a menu search word, and says so when nothing matches', async () => {
+      render(<ReportPhaseSections {...defaultProps} reportType="scoresheet" trials={[]} />);
+      const box = screen.getByRole('searchbox', { name: 'Search reports' });
+      await userEvent.type(box, 'owe');
+      expect(cardIds()).toContain('financial-report');
+      expect(cardIds()).not.toContain('armband-labels');
+      await userEvent.clear(box);
+      await userEvent.type(box, 'zzzz');
+      expect(screen.getByRole('status')).toHaveTextContent('No report matches "zzzz".');
+      expect(cardIds()).toEqual(['scoresheet']);
+    });
+  });
+
   describe('cards', () => {
     it('shows name, scope, reason and action for a report', () => {
       render(<ReportPhaseSections {...defaultProps} trials={[]} />);
       const card = document.querySelector('[data-report-id="check-in-sheet"]') as HTMLElement;
-      expect(within(card).getByText('Check-in Sheet')).toBeInTheDocument();
+      expect(within(card).getByText('Run order (check-in sheet)')).toBeInTheDocument();
       expect(within(card).getByText('Per trial or per class')).toBeInTheDocument();
       expect(card).toHaveTextContent(REPORT_WHY['check-in-sheet']!);
       expect(within(card).getByTestId('report-card-action')).toHaveTextContent('Print');

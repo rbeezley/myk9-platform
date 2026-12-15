@@ -11,7 +11,7 @@ export interface PaletteTask {
 }
 
 export const PALETTE_TASKS: readonly PaletteTask[] = [
-  { task: 'Edit show', expects: /^Editing details for /i },
+  { task: 'Show details', expects: /^Editing details for /i },
   {
     task: 'Add entry',
     expects: /^Find the dog or its owner, or add them, then choose classes and payment\.$/i,
@@ -23,11 +23,11 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Self check-in', expects: /Control exhibitor self check-in by show, trial, or class/i },
   { task: 'Access codes', expects: /^Copy Admin code$/i },
   {
-    task: 'Message exhibitors',
+    task: 'Send a message',
     // The row opens the Message Center composer on this show (MYK9-3054).
     expects: /^Send a show message to everyone, a class, or checked-in exhibitors\.$/i,
   },
-  { task: 'Email delivery', expects: /^Delivery history$/i },
+  { task: 'Email delivery status', expects: /^Delivery history$/i },
   { task: 'Lunch orders', expects: /^Lunch order for /i },
   { task: 'Judge supplies', expects: /Set what each judge is handed/i },
   { task: 'Tasks and notes', expects: /Keep show-specific reminders together/i },

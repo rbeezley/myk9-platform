@@ -10071,7 +10071,7 @@
       ]
     },
     {
-      "screen": "palette: Edit show",
+      "screen": "palette: Show details",
       "role": "secretary",
       "lines": [
         "(optional)",
@@ -10120,7 +10120,7 @@
       ]
     },
     {
-      "screen": "palette: Email delivery",
+      "screen": "palette: Email delivery status",
       "role": "secretary",
       "lines": [
         ", Secretary +2",
@@ -10294,7 +10294,7 @@
       ]
     },
     {
-      "screen": "palette: Message exhibitors",
+      "screen": "palette: Send a message",
       "role": "secretary",
       "lines": [
         "Add a title and message to send.",

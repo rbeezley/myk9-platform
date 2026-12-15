@@ -98,27 +98,27 @@ Publish is refused until every line is gone, and the refusal names what is missi
 
 **You manage your club's shows.** Opening one of your club's shows gives you the same five tabs a secretary gets, and each tab is a real page with its own address, not a panel:
 
-| Tab             | What you can do there                                                                                                                                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Show Desk**   | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add trial, Select classes and the show tools are under **Actions** in the top bar. Called Overview before November 2026 |
-| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                                                            |
-| **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                                                        |
-| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                                                                     |
-| **Details**     | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here                                                          |
+| Tab             | What you can do there                                                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Show Desk**   | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add trial, Select classes and the show tools are under **Show tools** in the top bar. Called Overview before November 2026 |
+| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                                                               |
+| **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                                                           |
+| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                                                                        |
+| **Details**     | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here                                                             |
 
-**Actions** in the top bar has **Edit show**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
+**Show tools** in the top bar has **Show details**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
 
 **Three jobs stay with the trial secretary:**
 
-- **Typing in entries on someone's behalf.** **Add entry** and **Add late entry** (both under **Actions**) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
+- **Typing in entries on someone's behalf.** **Add entry** and **Add late entry** (both under **Show tools**) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
 - **Entering scores from paper.** **Score this class**, in the class's **⋯** menu on **Show Desk**, is greyed out for the same reason. Scoring belongs to the judge and the secretary; once a class is complete you can read its scores on **Show Desk**: click the class and they show under its checklist.
-- **Volunteer scheduling.** **Volunteers** under **Actions**, which goes straight to volunteer scheduling, is greyed out for the same reason; the scheduling page itself is the secretary's. A new show has no **Volunteers** row at all until volunteer tracking is switched on (below).
+- **Volunteer scheduling.** **Volunteers** under **Show tools**, which goes straight to volunteer scheduling, is greyed out for the same reason; the scheduling page itself is the secretary's. A new show has no **Volunteers** row at all until volunteer tracking is switched on (below).
 
 If you follow a link into one of those pages anyway, you land on a page that says **"Trial secretary access only"** and explains why, with a way back — not a dead end.
 
 If your club needs any of those done, ask your secretary — or grant secretary access to the person who will do them (see [Section 3](#section-3--appoint-a-show-secretary)).
 
-The show tools are listed under **Actions** on **Show Desk**; on **Entry Forms**, **Actions** lists the entry lists instead. One show tool missing from **Actions** on **Show Desk** is switched off for that show, not withheld from you. If every show tool is missing (no **Show day** or **Show logistics** group at all), Show Desk has not loaded, which happens when the show is opened offline before its schedule was ever loaded on this device: reconnect, and the tools come back once the schedule loads (if Show Desk shows **Try schedule again**, choose it). In **Actions → Edit show → Venue & policies**, the **This show uses…** switches decide which show tools appear: **Exhibitor self check-in** shows **Self check-in**, **Judges score on devices** shows **Access codes**, and **Volunteer tracking** shows **Volunteers**. A new show starts with the first two on and volunteer tracking off. Nothing is deleted when a switch is off.
+The show tools are listed under **Show tools** on every tab of the show, in the same order. One show tool missing from **Show tools** is switched off for that show, not withheld from you. If every show tool is missing (no **Show day** or **Logistics** group at all), Show Desk has not loaded, which happens when the show is opened offline before its schedule was ever loaded on this device: reconnect, and the tools come back once the schedule loads (if Show Desk shows **Try schedule again**, choose it). In **Show tools → Show details → Venue & policies**, the **This show uses…** switches decide which show tools appear: **Exhibitor self check-in** shows **Self check-in**, **Judges score on devices** shows **Access codes**, and **Volunteer tracking** shows **Volunteers**. A new show starts with the first two on and volunteer tracking off. Nothing is deleted when a switch is off.
 
 ---
 

@@ -249,10 +249,6 @@
         "why": "other-role"
       },
       {
-        "text": "Show logistics",
-        "why": "other-role"
-      },
-      {
         "text": "Try schedule again",
         "why": "unreachable"
       },
@@ -351,6 +347,14 @@
       {
         "text": "Remove admin",
         "why": "unreachable"
+      },
+      {
+        "text": "Show tools",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Logistics",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/exhibitor-guide.md": [
@@ -589,19 +593,11 @@
         "why": "other-role"
       },
       {
-        "text": "Actions",
-        "why": "other-role"
-      },
-      {
         "text": "Access codes",
         "why": "other-role"
       },
       {
         "text": "Judges score on devices",
-        "why": "other-role"
-      },
-      {
-        "text": "Edit show",
         "why": "other-role"
       },
       {
@@ -655,6 +651,10 @@
       {
         "text": "Offline Scoring",
         "why": "unreachable"
+      },
+      {
+        "text": "Show tools",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/secretary-guide.md": [
@@ -811,16 +811,8 @@
         "why": "unreachable"
       },
       {
-        "text": "Entry lists",
-        "why": "unreachable"
-      },
-      {
         "text": "Add late entry",
         "why": "unreachable"
-      },
-      {
-        "text": "Export CSV",
-        "why": "other-role"
       },
       {
         "text": "⋯",
@@ -948,10 +940,6 @@
       },
       {
         "text": "No online payment",
-        "why": "unreachable"
-      },
-      {
-        "text": "See Email delivery history",
         "why": "unreachable"
       },
       {
@@ -1141,6 +1129,54 @@
       {
         "text": "Send again",
         "why": "unreachable"
+      },
+      {
+        "text": "Show tools",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Entries and payments",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Show setup",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Printing and reports",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "End of show",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Post results",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Send a message",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Sent messages",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Email delivery status",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Entry limits (judge limits",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "See Email delivery status",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Run order (check-in sheet",
+        "why": "not-yet-walked"
       }
     ]
   }

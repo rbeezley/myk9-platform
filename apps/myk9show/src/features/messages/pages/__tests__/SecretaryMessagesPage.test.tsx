@@ -213,9 +213,9 @@ describe('SecretaryMessagesPage — all-shows mode', () => {
     expect(screen.queryByRole('button', { name: /^Show:/ })).not.toBeInTheDocument();
   });
 
-  it('frames the page as communication history', () => {
+  it('frames the page as sent messages', () => {
     renderAtUrl('/secretary/messages');
-    expect(screen.getByRole('heading', { name: /communication history/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sent messages/i })).toBeInTheDocument();
   });
 
   it('does not expose compose because Message Center owns communication creation', () => {
@@ -285,10 +285,10 @@ describe('SecretaryMessagesPage — filtered mode', () => {
   it('switches to the full-width email delivery mode without changing the show scope', async () => {
     renderAtUrl('/secretary/messages?showId=show-1');
     await userEvent.click(screen.getByRole('combobox', { name: 'View: Communication view' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery status' }));
 
     expect(screen.getByRole('combobox', { name: 'View: Communication view' })).toHaveTextContent(
-      'Email delivery'
+      'Email delivery status'
     );
     expect(screen.getByTestId('email-delivery-history')).toHaveTextContent('History for show-1');
   });
@@ -304,14 +304,14 @@ describe('SecretaryMessagesPage — filtered mode', () => {
   it('Email delivery with no show chosen says how to see scheduled emails', async () => {
     renderAtUrl('/secretary/messages');
     await userEvent.click(screen.getByRole('combobox', { name: 'View: Communication view' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery status' }));
     expect(screen.getByText('Choose a show to see its scheduled emails')).toBeInTheDocument();
   });
 
   it('Email delivery with a show chosen drops the scheduled-emails hint', async () => {
     renderAtUrl('/secretary/messages?showId=show-1');
     await userEvent.click(screen.getByRole('combobox', { name: 'View: Communication view' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Email delivery status' }));
     expect(screen.queryByText('Choose a show to see its scheduled emails')).not.toBeInTheDocument();
   });
 

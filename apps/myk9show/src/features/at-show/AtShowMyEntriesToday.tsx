@@ -169,8 +169,8 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   // MYK9-3068: the day summary reads the whole day, never the dog filter. A saved or stale list
   // never claims "finished"; a two-ring warning outranks the summary (the cards carry it).
   const daySummary = useMemo(
-    () => summarizeMyDay(orderedEntries, placesUpdatedAt === null ? undefined : places),
-    [orderedEntries, places, placesUpdatedAt]
+    () => summarizeMyDay(orderedEntries, isOnline && placesUpdatedAt !== null ? places : undefined),
+    [orderedEntries, places, placesUpdatedAt, isOnline]
   );
 
   const handleOpenClass = useCallback(
@@ -286,7 +286,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
           <MyDayProgress
             summary={daySummary}
             leadDogs={leadDogs}
-            dataCurrent={isOnline && !loadFailed}
+            dataCurrent={isOnline && !loadFailed && placesUpdatedAt !== null}
             ringConflict={conflicts.size > 0}
           />
           {dogs.length >= 2 && (

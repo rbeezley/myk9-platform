@@ -31,6 +31,7 @@ export function MyDayProgress({
   if (allDone) {
     return (
       <div
+        role="status"
         className="mt-3 rounded-xl border border-success/40 bg-success/10 px-4 py-3"
         data-testid="my-day-progress"
       >
@@ -40,14 +41,26 @@ export function MyDayProgress({
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {formatRunsCompleted(doneRuns, totalRuns)}
-          {dataCurrent
-            ? '. Results post when the secretary releases them.'
-            : '. Check once you are back online.'}
+          {dataCurrent ? '.' : '. Check once you are back online.'}
         </p>
       </div>
     );
   }
-  if (!next) return null;
+  if (!next) {
+    if (summary.pendingApproval === 0) return null;
+    return (
+      <div className="mt-3 rounded-xl border px-4 py-3" data-testid="my-day-progress">
+        <p className="text-lg font-bold">
+          {summary.pendingApproval === 1
+            ? '1 entry is awaiting approval'
+            : `${summary.pendingApproval} entries are awaiting approval`}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {formatRunsCompleted(doneRuns, totalRuns)}
+        </p>
+      </div>
+    );
+  }
 
   if (ringConflict) {
     return (
@@ -87,7 +100,7 @@ export function MyDayProgress({
       data-testid="my-day-progress"
       data-proximity={isNext ? 'next' : approaching ? 'approaching' : 'later'}
     >
-      <p className="text-sm font-medium text-muted-foreground">Up next: {next.dogName}</p>
+      <p className="text-base font-semibold">Up next: {next.dogName}</p>
       {where && <p className="text-lg font-bold leading-tight">{where}</p>}
       <p className="mt-1 text-2xl font-extrabold leading-tight" data-testid="my-day-how-soon">
         {isNext && !next.inRing ? "You're next" : how}

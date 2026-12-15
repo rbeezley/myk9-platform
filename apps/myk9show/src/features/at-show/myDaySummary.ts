@@ -26,7 +26,9 @@ export interface MyDaySummary {
   totalRuns: number;
   doneRuns: number;
   next: MyNextRun | null;
-  /** Every run that can happen has finished. */
+  /** Entries still waiting for the secretary's approval: they may yet run today. */
+  pendingApproval: number;
+  /** Every run that can happen has finished, and nothing is awaiting approval. */
   allDone: boolean;
 }
 
@@ -49,7 +51,21 @@ export function summarizeMyDay(
 ): MyDaySummary {
   const runs = ordered.filter(isRun);
   const doneRuns = runs.filter(isDone).length;
-  const upcoming = runs.find(detail => !isDone(detail));
+  // The dog closest to the front leads: in the ring, then the fewest dogs ahead. A dog with no
+  // known place keeps its running-order position after every dog that has one.
+  const rank = (detail: AtShowEntryDetail): number => {
+    if (detail.checkInStatus === 'in-ring') return -1;
+    const answer = places?.get(detail.entryId);
+    return answer?.claimState === 'live' ? answer.place - 1 : Number.POSITIVE_INFINITY;
+  };
+  let upcoming: AtShowEntryDetail | undefined;
+  for (const detail of runs) {
+    if (isDone(detail)) continue;
+    if (!upcoming || rank(detail) < rank(upcoming)) upcoming = detail;
+  }
+  const pendingApproval = ordered.filter(
+    detail => detail.awaitingApproval === true && !detail.isScored
+  ).length;
   let next: MyNextRun | null = null;
   if (upcoming) {
     const answer = places?.get(upcoming.entryId);
@@ -67,6 +83,7 @@ export function summarizeMyDay(
     totalRuns: runs.length,
     doneRuns,
     next,
-    allDone: runs.length > 0 && doneRuns === runs.length,
+    pendingApproval,
+    allDone: runs.length > 0 && doneRuns === runs.length && pendingApproval === 0,
   };
 }

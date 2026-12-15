@@ -60,6 +60,44 @@ describe('summarizeMyDay', () => {
   });
 });
 
+describe('summarizeMyDay: who leads, who is outstanding', () => {
+  it('leads with the dog closest to the front, not the earliest class', () => {
+    const s = summarizeMyDay(
+      [entry({ entryId: 'a', dogName: 'Late' }), entry({ entryId: 'b', dogName: 'Close' })],
+      live('b', 1)
+    );
+    expect(s.next?.entryId).toBe('b');
+  });
+  it('leads with a dog in the ring', () => {
+    const s = summarizeMyDay(
+      [entry({ entryId: 'a' }), entry({ entryId: 'b', checkInStatus: 'in-ring' })],
+      live('a', 2)
+    );
+    expect(s.next).toMatchObject({ entryId: 'b', inRing: true });
+  });
+  it('is not finished while an entry awaits approval', () => {
+    const s = summarizeMyDay(
+      [entry({ entryId: 'a', isScored: true }), entry({ entryId: 'b', awaitingApproval: true })],
+      undefined
+    );
+    expect(s).toMatchObject({ allDone: false, pendingApproval: 1, totalRuns: 1 });
+  });
+  it('leaves pulled dogs and cancelled classes out of the runs', () => {
+    const s = summarizeMyDay(
+      [
+        entry({ entryId: 'a', checkInStatus: 'pulled' }),
+        entry({ entryId: 'b', isCancelled: true }),
+      ],
+      undefined
+    );
+    expect(s.totalRuns).toBe(0);
+  });
+  it('says paper, not a countdown, for a paper class', () => {
+    const s = summarizeMyDay([entry({ entryId: 'a', scoresOnPaper: true })], undefined);
+    expect(s.next?.paper).toBe(true);
+  });
+});
+
 describe('MyDayProgress', () => {
   const props = { leadDogs: 3, dataCurrent: true, ringConflict: false };
   it('says Waiting, never a count, when places are unknown', () => {

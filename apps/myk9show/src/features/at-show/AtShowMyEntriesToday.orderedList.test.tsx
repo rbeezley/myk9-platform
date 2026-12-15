@@ -215,7 +215,9 @@ describe('AtShowMyEntriesToday — saved information (MYK9-1046)', () => {
       error: null,
     });
     renderList();
-    expect((await screen.findAllByText('3 dogs ahead')).length).toBeGreaterThan(0);
+    expect(
+      await within(await screen.findByTestId('at-show-my-entry-juni-am')).findByText('3 dogs ahead')
+    ).toBeInTheDocument();
     expect(screen.getByText(/^updated \d{1,2}:\d{2} (AM|PM)$/)).toBeInTheDocument();
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });

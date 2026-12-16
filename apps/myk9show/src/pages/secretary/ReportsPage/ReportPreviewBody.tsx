@@ -87,7 +87,7 @@ export function ReportPreviewBody(props: ReportPreviewBodyProps) {
     );
   }
   return (
-    <div className="w-fit mx-auto">
+    <div className="w-fit max-w-full mx-auto">
       <ReportPreview
         reportType={reportType}
         show={props.show}

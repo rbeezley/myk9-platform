@@ -751,7 +751,7 @@ insert into public.entries (
   id, dog_id, class_id, show_id, trial_id, entry_status, check_in_status,
   payment_status, payment_method, entry_fee, armband, is_day_of_show, entry_source
 )
-values ('00000000-0000-0000-0000-000000639068', '00000000-0000-0000-0000-000000639047',
+values ('00000000-0000-0000-0000-000000639091', '00000000-0000-0000-0000-000000639047',
         '00000000-0000-0000-0000-000000639031', '00000000-0000-0000-0000-000000639011',
         '00000000-0000-0000-0000-000000639021', 'confirmed', 'no-status',
         'paid', 'check', 35.00, '105', false, 'myk9');
@@ -773,25 +773,25 @@ DECLARE
   v_status text;
 BEGIN
   v_first := public.move_up_entry(
-    '00000000-0000-0000-0000-000000639068',
+    '00000000-0000-0000-0000-000000639091',
     '00000000-0000-0000-0000-000000639032',
-    '00000000-0000-0000-0000-000000639073'
+    '00000000-0000-0000-0000-000000639092'
   );
   v_again := public.move_up_entry(
-    '00000000-0000-0000-0000-000000639068',
+    '00000000-0000-0000-0000-000000639091',
     '00000000-0000-0000-0000-000000639032',
-    '00000000-0000-0000-0000-000000639073'
+    '00000000-0000-0000-0000-000000639092'
   );
   IF v_again IS DISTINCT FROM v_first THEN
     RAISE EXCEPTION 'FAIL the replay returned % instead of %', v_again, v_first;
   END IF;
   SELECT count(*) INTO v_count FROM public.entries
-   WHERE moved_from_entry_id = '00000000-0000-0000-0000-000000639068';
+   WHERE moved_from_entry_id = '00000000-0000-0000-0000-000000639091';
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'FAIL the replay wrote a second destination (% rows)', v_count;
   END IF;
   SELECT entry_status INTO v_status FROM public.entries
-   WHERE id = '00000000-0000-0000-0000-000000639068';
+   WHERE id = '00000000-0000-0000-0000-000000639091';
   IF v_status <> 'moved' THEN
     RAISE EXCEPTION 'FAIL the source reads % after the replay', v_status;
   END IF;
@@ -799,9 +799,9 @@ BEGIN
 
   BEGIN
     PERFORM public.move_up_entry(
-      '00000000-0000-0000-0000-000000639068',
+      '00000000-0000-0000-0000-000000639091',
       '00000000-0000-0000-0000-000000639033',
-      '00000000-0000-0000-0000-000000639074'
+      '00000000-0000-0000-0000-000000639093'
     );
     RAISE EXCEPTION 'FAIL a different destination id moved an already moved entry';
   EXCEPTION WHEN invalid_parameter_value THEN

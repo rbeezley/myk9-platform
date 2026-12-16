@@ -8066,6 +8066,41 @@ export type Database = {
           },
         ]
       }
+      show_exhibitor_notes: {
+        Row: {
+          created_at: string
+          id: string
+          note: string
+          person_id: string
+          show_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note: string
+          person_id: string
+          show_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string
+          person_id?: string
+          show_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "show_exhibitor_notes_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       show_incidents: {
         Row: {
           action_taken: string | null
@@ -16813,6 +16848,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      record_club_follow_intent: {
+        Args: { p_show_id: string; p_follow: boolean }
+        Returns: undefined
+      }
       record_waiver_acceptances: {
         Args: {
           p_dog_ids: string[]
@@ -17500,6 +17539,10 @@ export type Database = {
           p_storage_path?: string
         }
         Returns: undefined
+      }
+      set_show_exhibitor_note: {
+        Args: { p_note: string; p_show_id: string }
+        Returns: string
       }
       set_show_official_mailing_address: {
         Args: {

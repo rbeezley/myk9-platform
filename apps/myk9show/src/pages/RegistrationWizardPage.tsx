@@ -117,6 +117,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     agreedToEntryAgreement,
     setAgreedToEntryAgreement,
     clubWaivers,
+    followClub,
     setEntryStatus,
     handleDogSelectionChange,
     handleClassSelectionChange,
@@ -451,6 +452,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               agreedToEntryAgreement={agreedToEntryAgreement}
               onAgreementChange={setAgreedToEntryAgreement}
               clubWaivers={clubWaivers}
+              followClub={followClub}
               juniorDeclaration={{
                 canDeclare: canDeclareJuniorHandler,
                 dogIds: juniorHandlerDogIds,

@@ -69,6 +69,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   club_follows: 'SELECT',
   club_follow_settings: '',
   club_follow_alerts: '',
+  club_follow_intents: '',
   entry_cart_items: 'SELECT,INSERT,UPDATE,DELETE',
   entry_carts: 'SELECT,INSERT,UPDATE,DELETE',
   entry_payment_links: 'SELECT',

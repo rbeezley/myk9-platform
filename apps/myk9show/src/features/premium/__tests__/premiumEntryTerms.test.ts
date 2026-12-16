@@ -225,6 +225,15 @@ describe('premiumDrawPeriodText (MYK9-3091, AKC Scent Work s.26)', () => {
     );
   });
 
+  it('prints the end the draw recorded once it has run, whatever the entry window became (Codex PR 5303)', () => {
+    const recorded =
+      'Entries are taken by random draw. The draw period ends Monday, February 15, 2027, 5:00 PM Central: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.';
+    const ran = { ...show, drawRan: true, drawCloseDate: '2027-02-15', drawCloseTime: '17:00' };
+    // Entries now close before the recorded end, or open after it: the draw still used that end.
+    expect(premiumDrawPeriodText({ ...ran, entryCloseDate: '2027-02-10' })).toBe(recorded);
+    expect(premiumDrawPeriodText({ ...ran, entryOpenDate: '2027-02-20' })).toBe(recorded);
+  });
+
   it('says the draw period ends with entries when it has no end of its own, or a later one', () => {
     const withEntries =
       'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';

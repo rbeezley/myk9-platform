@@ -32,6 +32,7 @@ export function DrawPeriodField({
   const [date, setDate] = useState<string | null>(stored.closeDate);
   const [time, setTime] = useState<string | null>(stored.closeTime);
   const [badInput, setBadInput] = useState(false);
+  const [badTime, setBadTime] = useState(false);
 
   // Once the draw has run its period end is a record (the server refuses a change, Codex PR 5303 r1). The
   // same read as the Run the draw panel's, so running the draw on this page locks the field at once (r2).
@@ -60,12 +61,14 @@ export function DrawPeriodField({
 
   const problem = badInput
     ? 'Enter the whole date, or clear the field.'
-    : drawPeriodProblem(date, time, {
-        entryOpenDate: stored.entryOpenDate,
-        entryOpenTime: stored.entryOpenTime,
-        entryCloseDate,
-        entryCloseTime,
-      });
+    : badTime
+      ? 'Enter the whole time.'
+      : drawPeriodProblem(date, time, {
+          entryOpenDate: stored.entryOpenDate,
+          entryOpenTime: stored.entryOpenTime,
+          entryCloseDate,
+          entryCloseTime,
+        });
 
   const commit = (nextDate: string | null, nextTime: string | null) => {
     const saveTime = nextDate ? (nextTime ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
@@ -115,8 +118,15 @@ export function DrawPeriodField({
           aria-label="Draw period ending time"
           disabled={locked || !date || save.isPending}
           value={date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : ''}
-          onChange={e => setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME)}
-          onBlur={e => commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME)}
+          onChange={e => {
+            // A half-typed time reads as empty with badInput: that is not the default closing time.
+            setBadTime(e.target.validity.badInput);
+            if (!e.target.validity.badInput) setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
+          }}
+          onBlur={e => {
+            if (!e.target.validity.badInput)
+              commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
+          }}
         />
       </div>
       <p

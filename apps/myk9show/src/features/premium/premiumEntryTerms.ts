@@ -90,6 +90,7 @@ type DrawPeriodFacts = Partial<
     | 'entryMethod'
     | 'drawCloseDate'
     | 'drawCloseTime'
+    | 'drawRan'
     | 'entryOpenDate'
     | 'entryOpenTime'
     | 'entryCloseDate'
@@ -107,13 +108,19 @@ type DrawPeriodFacts = Partial<
  */
 export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
   if (show.entryMethod !== 'random_draw') return null;
-  const own = earlierThanEntryClose(show.drawCloseDate, show.drawCloseTime, show);
+  // The draw has run and recorded the end it used: print it as it stands, whatever the entry
+  // window has become since.
+  const recorded = show.drawRan ? entryPick(show.drawCloseDate, show.drawCloseTime, 'close') : null;
+  const own = recorded ?? earlierThanEntryClose(show.drawCloseDate, show.drawCloseTime, show);
   const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
   // As the server: an end at or before entries open is ignored, and the period ends with entries.
   const opens = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
-  const afterOpen = !opens || !own || `${own.day} ${own.time}` > `${opens.day} ${opens.time}`;
+  const afterOpen =
+    !!recorded || !opens || !own || `${own.day} ${own.time}` > `${opens.day} ${opens.time}`;
   const ownEndsFirst =
-    afterOpen && !!own && (!entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
+    afterOpen &&
+    !!own &&
+    (!!recorded || !entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
   if (own && ownEndsFirst) {
     const moment = formatPremiumEntryMoment(own.day, own.time, show.entryWindowTimeZone);
     return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.`;

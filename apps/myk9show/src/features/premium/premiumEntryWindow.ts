@@ -73,6 +73,7 @@ export function buildEntryWindowFacts(
     entryMethod?: 'first_received' | 'random_draw' | null;
     drawCloseDate?: string | null;
     drawCloseTime?: string | null;
+    drawRan?: boolean;
   },
   trials: { date?: string | null }[] = []
 ): {

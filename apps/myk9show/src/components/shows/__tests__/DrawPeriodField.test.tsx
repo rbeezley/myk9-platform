@@ -116,6 +116,18 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     );
   });
 
+  it('a half-typed time is refused, not saved as the default closing time (Codex PR 5303)', async () => {
+    renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
+    await openDay();
+    const time = screen.getByLabelText('Draw period ending time');
+    // jsdom has no partial time entry: the browser reports one as an empty value with badInput.
+    Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(time, { target: { value: '' } });
+    fireEvent.blur(time, { target: { value: '' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the whole time.');
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it('clearing the day saves no draw period end (it ends with entries)', async () => {
     renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
     const day = await openDay();

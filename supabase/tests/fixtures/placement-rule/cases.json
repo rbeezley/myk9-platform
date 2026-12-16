@@ -15,7 +15,16 @@
         { "key": "g", "status": "qualified", "faults": 0, "time": 5, "deleted": true },
         { "key": "h", "status": "nq", "faults": 0, "time": 5 }
       ],
-      "expected": { "a": [3, null], "b": [1, null], "c": [2, null], "d": [null, null], "e": [null, null], "f": [null, null], "g": [null, null], "h": [null, null] }
+      "expected": {
+        "a": [3, null],
+        "b": [1, null],
+        "c": [2, null],
+        "d": [null, null],
+        "e": [null, null],
+        "f": [null, null],
+        "g": [null, null],
+        "h": [null, null]
+      }
     },
     {
       "name": "a timed class never ranks a Qualified with no time; an untimed one does",
@@ -82,7 +91,12 @@
         { "key": "c", "status": "qualified", "faults": 1, "time": 10, "tiebreak": 1 },
         { "key": "d", "status": "qualified", "faults": 1, "time": 10, "tiebreak": 1 }
       ],
-      "expected": { "a": [1, "unresolved"], "b": [2, "unresolved"], "c": [3, "unresolved"], "d": [4, "unresolved"] }
+      "expected": {
+        "a": [1, "unresolved"],
+        "b": [2, "unresolved"],
+        "c": [3, "unresolved"],
+        "d": [4, "unresolved"]
+      }
     },
     {
       "name": "three dogs tied across 4th take 3rd, 4th and 5th by the flip order",
@@ -96,7 +110,14 @@
         { "key": "e", "status": "qualified", "faults": 0, "time": 30, "tiebreak": 2 },
         { "key": "f", "status": "qualified", "faults": 0, "time": 40 }
       ],
-      "expected": { "a": [1, null], "b": [2, null], "c": [5, null], "d": [3, null], "e": [4, null], "f": [6, null] }
+      "expected": {
+        "a": [1, null],
+        "b": [2, null],
+        "c": [5, null],
+        "d": [3, null],
+        "e": [4, null],
+        "f": [6, null]
+      }
     },
     {
       "name": "dogs tied below 4th share the rank and the next dog skips",
@@ -111,7 +132,15 @@
         { "key": "f", "status": "qualified", "faults": 0, "time": 50 },
         { "key": "g", "status": "qualified", "faults": 0, "time": 60 }
       ],
-      "expected": { "a": [1, null], "b": [2, null], "c": [3, null], "d": [4, null], "e": [5, "shared"], "f": [5, "shared"], "g": [7, null] }
+      "expected": {
+        "a": [1, null],
+        "b": [2, null],
+        "c": [3, null],
+        "d": [4, null],
+        "e": [5, "shared"],
+        "f": [5, "shared"],
+        "g": [7, null]
+      }
     },
     {
       "name": "at nationals the most points rank first, then the fastest time, and faults are ignored",

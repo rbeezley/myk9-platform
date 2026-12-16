@@ -41,8 +41,6 @@ function summarize(result: ClassCopyResult, dogName: string, trialName: (id: str
           : `${trialIds.length} trials`
       }.`
     );
-    const total = result.added.reduce((sum, a) => sum + a.fee, 0);
-    if (total > 0) parts.push(`Adds $${total.toFixed(2)}.`);
   } else {
     parts.push(`Nothing new to add for ${dogName}.`);
   }

@@ -286,3 +286,81 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('Apply to all trials scope through the step (MYK9-3149)', () => {
+  const ENTERED = 'trial-1-Interior-Novice-B-0';
+
+  function setupWithEntered(enteredClassIds: string[]) {
+    setup([
+      { element: 'Interior', level: 'Novice', section: 'B' },
+      { element: 'Buried', level: 'Master' },
+    ]);
+    mockUseExistingEntries.mockReturnValue({
+      getExistingEntry: vi
+        .fn()
+        .mockImplementation((_dog: string, classId: string) =>
+          enteredClassIds.includes(classId) ? { id: 'entry-1', classId } : undefined
+        ),
+      getEntriesForDog: vi.fn().mockReturnValue([]),
+      getReEntryBlockReason: vi.fn().mockReturnValue(null),
+    });
+  }
+
+  it('copies only the new pick, not the class already entered', async () => {
+    const user = userEvent.setup();
+    setupWithEntered([ENTERED]);
+    render(<Host />);
+
+    await screen.findAllByRole('checkbox');
+    await user.click(screen.getAllByText('Master')[0]!);
+    const apply = screen.getByRole('button', { name: /Apply to all trials/ });
+    expect(apply).toHaveTextContent('Copy 1 class to 2 trials');
+    await user.click(apply);
+
+    await waitFor(() =>
+      expect(chosen()).toBe(
+        ['trial-1-Buried-Master--1', 'trial-2-Buried-Master--1', 'trial-3-Buried-Master--1'].join(
+          ','
+        )
+      )
+    );
+    expect(chosen()).not.toContain('Interior');
+  });
+
+  it('falls back to the entered class when nothing new is picked, and says so', async () => {
+    const user = userEvent.setup();
+    setupWithEntered([ENTERED]);
+    render(<Host />);
+
+    await screen.findAllByRole('checkbox');
+    const apply = screen.getAllByRole('button', { name: /Apply to all trials/ })[0]!;
+    expect(apply).toHaveTextContent('Copy 1 entered class to 2 trials');
+    await user.click(apply);
+
+    await waitFor(() =>
+      expect(chosen()).toBe(
+        ['trial-2-Interior-Novice-B-0', 'trial-3-Interior-Novice-B-0'].join(',')
+      )
+    );
+  });
+
+  it('keeps Same as previous trial copying everything held, entered included', async () => {
+    const user = userEvent.setup();
+    setupWithEntered([ENTERED]);
+    render(<Host />);
+
+    await screen.findAllByRole('checkbox');
+    await user.click(screen.getAllByText('Master')[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Same as previous trial/ })[0]!);
+
+    await waitFor(() =>
+      expect(chosen()).toBe(
+        [
+          'trial-1-Buried-Master--1',
+          'trial-2-Buried-Master--1',
+          'trial-2-Interior-Novice-B-0',
+        ].join(',')
+      )
+    );
+  });
+});

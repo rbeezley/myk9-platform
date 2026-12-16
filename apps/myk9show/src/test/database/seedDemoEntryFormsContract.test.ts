@@ -54,6 +54,7 @@ describe('seed-demo entry forms (MYK9-2190)', () => {
     // MYK9-3132: $180 for the six paid entries plus $60 for the refunded pair (059, 060), so
     // their refund stamps have card money behind them on the Financial Report.
     expect(insert).toContain("'succeeded', 'entry', 24000, 24000, 0, 0,");
+    expect(insert).toContain('refunded_cents = EXCLUDED.refunded_cents');
     expect(insert).toContain('order_type = EXCLUDED.order_type');
     expect(insert).not.toContain('stripe_processing_fee_cents');
     expect(insert).toContain(`'${EXHIBITOR_FORM}'`);

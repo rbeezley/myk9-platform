@@ -2039,7 +2039,8 @@ WHERE id IN (
 -- MYK9-3132: the same order also paid for the withdrawn, refunded pair (059, 060), so their
 -- $30 refund stamps (refunded_at after paid_at) have card money behind them: the Financial
 -- Report counts $60 collected and $60 refunded for them instead of a "Refunded" line the
--- totals never contain. A refund stamp makes an entry not card-paid
+-- totals never contain. The order's refunded_cents says the same $60, so the payout
+-- reconciliation agrees with the report. A refund stamp makes an entry not card-paid
 -- (private.entry_is_card_paid), so the form's card coverage stays the six entries' $180.
 -- The six paid entries on ...070 (051, 052, 055, 056, 067, 068) are card-paid in the demo
 -- story, so their $180 is CARD COVERAGE, not desk money: one succeeded Stripe order lists
@@ -2054,7 +2055,8 @@ WHERE id IN (
 -- detached; on a first run it inserts. Never deleted by the seed.
 INSERT INTO public.stripe_orders (
   id, show_id, enrollment_id, status, order_type, amount_cents, entry_subtotal_cents,
-  platform_fee_cents, platform_fee_rate, entry_ids, stripe_payment_intent_id, paid_at
+  platform_fee_cents, platform_fee_rate, entry_ids, stripe_payment_intent_id, paid_at,
+  refunded_cents
 )
 VALUES (
   'dededede-0000-0000-0000-000000000072',
@@ -2068,7 +2070,8 @@ VALUES (
     'dededede-0000-0000-0000-000000000059', 'dededede-0000-0000-0000-000000000060'
   ]::uuid[],
   'pi_seeddemo_multidog_order',
-  ((CURRENT_DATE - 14)::timestamp AT TIME ZONE 'UTC')
+  ((CURRENT_DATE - 14)::timestamp AT TIME ZONE 'UTC'),
+  6000
 )
 ON CONFLICT (id) DO UPDATE
 SET show_id = EXCLUDED.show_id,
@@ -2081,7 +2084,8 @@ SET show_id = EXCLUDED.show_id,
     platform_fee_rate = EXCLUDED.platform_fee_rate,
     entry_ids = EXCLUDED.entry_ids,
     stripe_payment_intent_id = EXCLUDED.stripe_payment_intent_id,
-    paid_at = EXCLUDED.paid_at;
+    paid_at = EXCLUDED.paid_at,
+    refunded_cents = EXCLUDED.refunded_cents;
 -- On a reseed the order already lists these ids (section 0 only detached it), so the entries
 -- are card-paid from their INSERT and the links above count it; on a first run its INSERT
 -- refreshes the entries and the form (trg_stripe_orders_refresh_*).

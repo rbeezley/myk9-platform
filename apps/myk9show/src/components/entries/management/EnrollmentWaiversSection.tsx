@@ -37,6 +37,9 @@ function refusedHere(error: unknown): boolean {
   return code === '42501' || code === 'PGRST202';
 }
 
+export const ACCEPTED_TEXT_OFFLINE =
+  'Opening the accepted text needs a connection. It will show here once you are back online.';
+
 export function EnrollmentWaiversSection({
   showId,
   dogs,
@@ -167,6 +170,11 @@ function AcceptedTextDialog({
           <div className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm">
             {text.data.body}
           </div>
+        ) : text.fetchStatus === 'paused' ? (
+          // Offline, the read waits for the signal instead of failing: say so, not "Loading".
+          <p className="text-sm text-muted-foreground" role="status">
+            {ACCEPTED_TEXT_OFFLINE}
+          </p>
         ) : (
           <p className="text-sm text-muted-foreground">Loading the accepted text.</p>
         )}

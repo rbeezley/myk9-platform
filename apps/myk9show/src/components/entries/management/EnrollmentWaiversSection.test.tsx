@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
-import { EnrollmentWaiversSection } from './EnrollmentWaiversSection';
+import { onlineManager } from '@tanstack/react-query';
+import { ACCEPTED_TEXT_OFFLINE, EnrollmentWaiversSection } from './EnrollmentWaiversSection';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({
@@ -80,6 +81,24 @@ describe('EnrollmentWaiversSection', () => {
         'The club has changed this waiver since. The current text is version 4. This is the text that was accepted.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('offline, an accepted text not read yet says it needs a connection, not "Loading"', async () => {
+    render(<EnrollmentWaiversSection showId="show-1" dogs={dogs} />);
+    const view = await screen.findByRole('button', {
+      name: 'View the Release of liability text accepted for Biscuit',
+    });
+    onlineManager.setOnline(false);
+    try {
+      await userEvent.click(view);
+      expect(await screen.findByText(ACCEPTED_TEXT_OFFLINE)).toBeInTheDocument();
+      expect(screen.queryByText('Loading the accepted text.')).not.toBeInTheDocument();
+      expect(rpc).not.toHaveBeenCalledWith('get_waiver_acceptance_text', expect.anything());
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    // Back online, the read resumes on its own.
+    expect(await screen.findByText('Version three text.')).toBeInTheDocument();
   });
 
   it('shows nothing to anyone but the secretary', async () => {

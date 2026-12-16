@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+/** The scroll area's own p-2 (16px) and 1px borders. */
+const SCROLL_AREA_CHROME_PX = 18;
+
 /** The preview sheet is US Letter wide: 8.5in at 96 CSS pixels per inch. */
 export const REPORT_SHEET_WIDTH_PX = 816;
 
@@ -30,4 +33,10 @@ export function useFitPreviewScale(el: HTMLElement | null, padding: number): num
   }, [el, padding]);
 
   return scale;
+}
+
+/** A callback ref for the preview scroll area, and the zoom that fits the sheet inside it. */
+export function usePreviewFit(): [(el: HTMLDivElement | null) => void, number] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  return [setEl, useFitPreviewScale(el, SCROLL_AREA_CHROME_PX)];
 }

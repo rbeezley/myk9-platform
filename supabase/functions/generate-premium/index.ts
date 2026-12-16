@@ -238,10 +238,14 @@ handle<GeneratePremiumPayload>(
     // the show's venue; the template's own values stand in where the venue has none.
     // The show editor saves the venue as the show's Location, so a profile matches on the venue name, then the
     // Location. A failed read stops the premium: printing the template's contacts for another venue is worse.
-    const { data: profileRows, error: profileError } = await userClient
-      .from('club_venue_profiles')
-      .select('venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations')
-      .eq('club_id', show.club_id);
+    const { data: profileRows, error: profileError } = show.club_id
+      ? await userClient
+          .from('club_venue_profiles')
+          .select(
+            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations'
+          )
+          .eq('club_id', show.club_id)
+      : { data: [], error: null };
     if (profileError) throw new HttpError(500, 'Could not read the venue profiles');
     const profiles = (profileRows ?? []) as Array<VenueProfileRow & { venue_key: string }>;
     const venueProfileKey = matchVenueProfileKey(

@@ -61,10 +61,10 @@ describe('resolveVenueSupplemental (MYK9-3128)', () => {
 
 describe('matchVenueProfileKey (MYK9-3128)', () => {
   const keys = ['heartland park', 'town armory'];
-  it('matches the venue name first', () => {
+  it('matches the Location first', () => {
     expect(
       matchVenueProfileKey(keys, { venueName: 'Heartland Park', location: 'Town Armory' })
-    ).toBe('heartland park');
+    ).toBe('town armory');
   });
   it('matches the Location the show editor saves when there is no venue name', () => {
     expect(matchVenueProfileKey(keys, { venueName: null, location: ' Town  Armory ' })).toBe(

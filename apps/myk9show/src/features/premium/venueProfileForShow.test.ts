@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ClubVenueProfile, PremiumSupplemental } from '@/types/premium-types';
+import type { GeneratedPremium } from '@/types/premium-types';
+import { applyEditorCopyToPremium } from './premiumEditorCopy';
+import { generatedPremiumSchema } from './premiumPublishSchema';
 import { profileForShow, reconcileVenueSupplemental } from './venueProfileForShow';
 
 const profile = (venueName: string): ClubVenueProfile => ({
@@ -55,5 +58,24 @@ describe('reconcileVenueSupplemental (MYK9-3128)', () => {
   it('treats a premium saved before venue profiles as having no profile', () => {
     const saved = supp(undefined, 'Edited Vet');
     expect(reconcileVenueSupplemental(saved, supp(null, 'Template Vet'))).toBe(saved);
+  });
+});
+
+describe('applyEditorCopyToPremium venue merge (MYK9-3128)', () => {
+  it('replaces a saved premium vet when the fresh facts came from another venue', () => {
+    const facts = { supplemental: supp('b', 'New Vet') } as unknown as GeneratedPremium;
+    const out = applyEditorCopyToPremium(facts, {
+      style: 'monogram',
+      supplemental: supp('a', 'Old Vet'),
+      narratives: { showHours: '', trialInformation: '' },
+    });
+    expect(out.supplemental.vetClinic?.name).toBe('New Vet');
+  });
+});
+
+describe('premium publish schema (MYK9-3128)', () => {
+  it('keeps the venue profile key on the supplemental', () => {
+    const parsed = generatedPremiumSchema.shape.supplemental.parse(supp('a', 'Vet'));
+    expect(parsed.venueProfileKey).toBe('a');
   });
 });

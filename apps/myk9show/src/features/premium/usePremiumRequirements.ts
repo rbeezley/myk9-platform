@@ -299,10 +299,10 @@ export function usePremiumRequirements(
     unavailable.add('secretaryContact');
     unavailable.add('chairContact');
   }
+  if (!templates.data) unavailable.add('awards');
   if (!templates.data || venueProfiles.isError) {
     unavailable.add('vetClinic');
     unavailable.add('accommodations');
-    unavailable.add('awards');
   }
   if (!committee.data) unavailable.add('committee');
   if (!officers.data) unavailable.add('officers');

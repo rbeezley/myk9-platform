@@ -21,7 +21,9 @@ describe('fitPreviewScale', () => {
 });
 
 describe('useFitPreviewScale', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('follows the width of the element as it resizes', () => {
     let notify: () => void = () => {};

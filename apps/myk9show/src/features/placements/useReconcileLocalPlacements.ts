@@ -7,6 +7,7 @@ import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
+import { withPlacementLock } from './placementLock';
 import {
   isLocalPlacementStateEmpty,
   readLocalPlacements,
@@ -115,9 +116,9 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
   try {
     do {
       run.again = false;
-      outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
-        () => 'waiting' as ReconcileOutcome
-      );
+      outcome = await withPlacementLock(showId, () =>
+        reconcileLocalPlacements(depsFor(showId))
+      ).catch(() => 'waiting' as ReconcileOutcome);
       if (outcome === 'done') changed = true;
       const notices = readLocalPlacements(showId).notices.length;
       if (notices > run.noticesSeen) {

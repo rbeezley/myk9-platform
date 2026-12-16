@@ -60,6 +60,10 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   MK017: 'This tie is below the ribbons, so no coin flip is needed.',
   PLACEMENTS_OTHER_ACCOUNT:
     'Another account has unsent placements on this laptop. Sign in with it to send them, then record the flip.',
+  PLACEMENTS_NO_ACCOUNT:
+    'We could not tell which account is signed in on this laptop. Connect once to refresh your sign-in, then record the flip.',
+  PLACEMENTS_STALE_FLIP:
+    'The new coin flip was saved, but this laptop could not clear an older one waiting to be sent. Free some space and record it again.',
   PLACEMENTS_NOT_KEPT:
     'This laptop could not keep the coin flip because its storage is full or blocked. Free some space and try again.',
   MK018:

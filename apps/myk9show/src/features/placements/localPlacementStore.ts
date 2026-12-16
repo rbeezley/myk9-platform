@@ -145,7 +145,7 @@ export function subscribeLocalPlacements(showId: string, listener: () => void): 
   return () => window.removeEventListener(CHANGE_EVENT, handler);
 }
 
-export type AddFlipResult = 'saved' | 'not-yours' | 'not-kept';
+export type AddFlipResult = 'saved' | 'no-account' | 'not-yours' | 'not-kept';
 
 /**
  * Saves a flip, replacing an earlier unsent one for the same tied dogs. Fails closed: with no
@@ -157,7 +157,8 @@ export function addPendingFlip(
   userId: string | null
 ): AddFlipResult {
   const current = readLocalPlacements(showId);
-  if (userId === null || !ownsLocalPlacements(current, userId)) return 'not-yours';
+  if (userId === null) return 'no-account';
+  if (!ownsLocalPlacements(current, userId)) return 'not-yours';
   const sameDogs = (order: StoredFlipOrder) =>
     flip.orders.some(o => o.entryIds.some(id => order.entryIds.includes(id)));
   const kept = current.flips
@@ -172,14 +173,46 @@ export function addPendingFlip(
   return ok ? 'saved' : 'not-kept';
 }
 
-/** An online coin flip replaces any queued order for the same dogs, so it can never replay over it. */
+/**
+ * Orders an online flip has replaced on the server. Kept in memory as well as in storage, so an
+ * older order whose removal could not be written is still never sent over the newer one.
+ */
+const retiredOrders = new Set<string>();
+const retiredKey = (showId: string, classId: string, order: StoredFlipOrder) =>
+  `${showId}|${classId}|${JSON.stringify(order)}`;
+
+/** True while the order is still waiting to be sent: stored, and not replaced since. */
+export function isFlipOrderQueued(
+  showId: string,
+  classId: string,
+  order: StoredFlipOrder
+): boolean {
+  if (retiredOrders.has(retiredKey(showId, classId, order))) return false;
+  const key = JSON.stringify(order);
+  return readLocalPlacements(showId).flips.some(
+    flip => flip.classId === classId && flip.orders.some(o => JSON.stringify(o) === key)
+  );
+}
+
+/**
+ * An online coin flip replaces any queued order for the same dogs, so it can never replay over it.
+ * False when the removal could not be written; the order is still never sent this session.
+ */
 export function retireFlipOrders(
   showId: string,
   classId: string,
   groups: readonly (readonly string[])[]
-): void {
+): boolean {
   const ids = new Set(groups.flat());
-  updateLocalPlacements(showId, state => ({
+  for (const flip of readLocalPlacements(showId).flips) {
+    if (flip.classId !== classId) continue;
+    for (const order of flip.orders) {
+      if (order.entryIds.some(id => ids.has(id))) {
+        retiredOrders.add(retiredKey(showId, classId, order));
+      }
+    }
+  }
+  return updateLocalPlacements(showId, state => ({
     ...state,
     flips: state.flips.flatMap(flip => {
       if (flip.classId !== classId) return [flip];

@@ -6,6 +6,7 @@
  */
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import {
+  isFlipOrderQueued,
   ownsLocalPlacements,
   readLocalPlacements,
   settleFlipOrder,
@@ -107,6 +108,8 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   for (const flip of start.flips) {
     const scores = await deps.readScores(flip.classId);
     for (const order of flip.orders) {
+      // An online save may have replaced it since this pass started.
+      if (!isFlipOrderQueued(deps.showId, flip.classId, order)) continue;
       const settle = (line: string | null): boolean =>
         settleFlipOrder(
           deps.showId,

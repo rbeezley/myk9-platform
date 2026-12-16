@@ -6,6 +6,7 @@ import {
   retireFlipOrders,
   scoreSignature,
 } from '@/features/placements/localPlacementStore';
+import { withPlacementLock } from '@/features/placements/placementLock';
 import { currentAuthUserId } from '@/features/placements/placementOwner';
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
@@ -61,6 +62,9 @@ export function useRecordCoinFlip(showId: string) {
           },
           userId
         );
+        if (result === 'no-account') {
+          throw Object.assign(new Error('No signed-in account'), { code: 'PLACEMENTS_NO_ACCOUNT' });
+        }
         if (result === 'not-yours') {
           throw Object.assign(new Error('Another account has unsent placements'), {
             code: 'PLACEMENTS_OTHER_ACCOUNT',
@@ -74,17 +78,27 @@ export function useRecordCoinFlip(showId: string) {
         invalidatePlacementReaders(queryClient, showId);
         return 'kept';
       }
-      try {
-        // The server now holds each saved order; an older one queued offline must never replay
-        // over it, even when a later group is refused.
-        await recordCoinFlips({
-          classId: input.classId,
-          orders: input.orders,
-          onGroupSaved: order => retireFlipOrders(showId, input.classId, [order]),
-        });
-      } finally {
-        invalidatePlacementReaders(queryClient, showId);
-      }
+      await withPlacementLock(showId, async () => {
+        let retireFailed = false;
+        try {
+          // The server now holds each saved order; an older one queued offline must never
+          // replay over it, even when a later group is refused.
+          await recordCoinFlips({
+            classId: input.classId,
+            orders: input.orders,
+            onGroupSaved: order => {
+              if (!retireFlipOrders(showId, input.classId, [order])) retireFailed = true;
+            },
+          });
+        } finally {
+          invalidatePlacementReaders(queryClient, showId);
+        }
+        if (retireFailed) {
+          throw Object.assign(new Error('An older coin flip could not be cleared'), {
+            code: 'PLACEMENTS_STALE_FLIP',
+          });
+        }
+      });
       return 'sent';
     },
     onSuccess: outcome =>

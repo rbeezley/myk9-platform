@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_STATE,
   readLocalPlacements,
+  retireFlipOrders,
   writeLocalPlacements,
   type LocalPlacementState,
 } from './localPlacementStore';
@@ -323,5 +324,34 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       spies.forEach(spy => spy.mockRestore());
     }
     expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+  });
+
+  it('skips an order an online save replaced while the pass was running', async () => {
+    const sent: string[] = [];
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [
+            { entryIds: ['b', 'a'], scores: { a: 's', b: 's' } },
+            { entryIds: ['d', 'c'], scores: { c: 's', d: 's' } },
+          ],
+        },
+      ],
+    });
+    await reconcileLocalPlacements(
+      deps({
+        readScores: async () => ({ a: 's', b: 's', c: 's', d: 's' }),
+        pullShow: vi.fn(async () => {
+          retireFlipOrders(SHOW, 'class-1', [['a', 'b']]);
+        }),
+        sendFlips: async input => {
+          sent.push(input.orders[0]?.join(',') ?? '');
+        },
+      })
+    );
+    expect(sent).toEqual(['d,c']);
   });
 });

@@ -4,6 +4,7 @@ import {
   classHasPendingPlacementWork,
   dismissPlacementNotice,
   readLocalPlacements,
+  isFlipOrderQueued,
   retireFlipOrders,
   writeLocalPlacements,
   EMPTY_STATE,
@@ -27,8 +28,8 @@ describe('localPlacementStore (MYK9-3130)', () => {
     expect(readLocalPlacements('show-1').flips[0]?.orders).toHaveLength(1);
   });
 
-  it('fails closed when the signed-in account is unknown', () => {
-    expect(addPendingFlip('show-1', flip(['b', 'a']), null)).toBe('not-yours');
+  it('fails closed, with its own answer, when the signed-in account is unknown', () => {
+    expect(addPendingFlip('show-1', flip(['b', 'a']), null)).toBe('no-account');
     expect(readLocalPlacements('show-1')).toEqual(EMPTY_STATE);
   });
 
@@ -74,5 +75,26 @@ describe('localPlacementStore (MYK9-3130)', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('never lets a retired order be sent again, even when its removal could not be written', () => {
+    addPendingFlip('show-9', flip(['b', 'a']), 'user-1');
+    const order = readLocalPlacements('show-9').flips[0]?.orders[0];
+    if (!order) throw new Error('order missing');
+    expect(isFlipOrderQueued('show-9', 'class-1', order)).toBe(true);
+    const fail = () => {
+      throw new Error('storage blocked');
+    };
+    const spies = [
+      vi.spyOn(localStorage, 'setItem').mockImplementation(fail),
+      vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
+    ];
+    try {
+      expect(retireFlipOrders('show-9', 'class-1', [['a', 'b']])).toBe(false);
+    } finally {
+      spies.forEach(spy => spy.mockRestore());
+    }
+    expect(readLocalPlacements('show-9').flips).toHaveLength(1);
+    expect(isFlipOrderQueued('show-9', 'class-1', order)).toBe(false);
   });
 });

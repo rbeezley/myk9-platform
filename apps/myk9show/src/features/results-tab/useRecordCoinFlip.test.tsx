@@ -128,4 +128,40 @@ describe('useRecordCoinFlip', () => {
     expect(toastError.mock.calls[0]?.[0]).toMatch(/Another account has unsent placements/);
     expect(readLocalPlacements('show-1').flips.some(f => f.classId === 'class-1')).toBe(false);
   });
+
+  it('offline: with no signed-in account the message says so, not that another account has work', async () => {
+    currentUser.id = null;
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save({ ...input, online: false }).catch(() => undefined));
+
+    expect(toastError.mock.calls[0]?.[0]).toMatch(/could not tell which account/);
+  });
+
+  it('online: tells the secretary when an older queued flip could not be cleared', async () => {
+    addPendingFlip(
+      'show-1',
+      {
+        classId: 'class-1',
+        trialId: 'trial-1',
+        className: 'x',
+        orders: [{ entryIds: ['b', 'a'], scores: {} }],
+      },
+      'user-1'
+    );
+    recordCoinFlips.mockImplementation(async (arg: { onGroupSaved: (o: string[]) => void }) => {
+      const fail = () => {
+        throw new Error('storage blocked');
+      };
+      vi.spyOn(localStorage, 'setItem').mockImplementation(fail);
+      vi.spyOn(localStorage, 'removeItem').mockImplementation(fail);
+      arg.onGroupSaved(['a', 'b']);
+      vi.restoreAllMocks();
+    });
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save(input).catch(() => undefined));
+
+    expect(toastError.mock.calls[0]?.[0]).toMatch(/older one waiting to be sent/);
+  });
 });

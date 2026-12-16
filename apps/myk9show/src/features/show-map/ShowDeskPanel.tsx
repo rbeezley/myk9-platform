@@ -122,7 +122,12 @@ export default function ShowDeskPanel({
       new Map(
         trials.map(trialItem => [
           trialItem.id,
-          formatTrialLabel({ name: `Trial ${trialItem.trialNumber}`, date: trialItem.trialDate }),
+          formatTrialLabel({
+            name: /^trial\b/i.test(trialItem.trialNumber?.trim() ?? '')
+              ? (trialItem.trialNumber ?? '').trim()
+              : `Trial ${trialItem.trialNumber}`,
+            date: trialItem.trialDate,
+          }),
         ])
       ),
     [trials]

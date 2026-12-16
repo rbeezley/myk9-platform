@@ -4,7 +4,7 @@
  * first-trial facts too, so the card can say why the switch cannot go on before asking the
  * server (the trigger on shows is the backstop, `private.day_of_entry_close_problem`).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
@@ -76,6 +76,8 @@ export interface DayOfEntrySwitch {
   checked: boolean;
   isPending: boolean;
   isError: boolean;
+  /** True for a few seconds after a change saved, so the switch can say so (auto-save has no button). */
+  justSaved: boolean;
   /** The refusal the server gave, when it knew why. */
   refusal: DayOfEntryProblem | undefined;
   save: (enabled: boolean) => void;
@@ -86,6 +88,12 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
   // Optional: the provider wraps the app; a test without it simply skips the pull.
   const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   const [pending, setPending] = useState<boolean | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = setTimeout(() => setJustSaved(false), 3000);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
   const mutation = useMutation({
     mutationFn: async (enabled: boolean) => {
       // An UPDATE the shows policy filters out returns no error and no row, so ask for the row
@@ -103,8 +111,12 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
         .single();
       if (error) throw error;
     },
-    onMutate: enabled => setPending(enabled),
+    onMutate: enabled => {
+      setPending(enabled);
+      setJustSaved(false);
+    },
     onSuccess: async (_result, enabled) => {
+      setJustSaved(true);
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current
           ? {
@@ -132,6 +144,7 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
     checked: pending ?? stored ?? false,
     isPending: mutation.isPending,
     isError: mutation.isError,
+    justSaved,
     refusal: dayOfEntryProblemFromHint(hint),
     save: mutation.mutate,
   };

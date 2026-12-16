@@ -65,16 +65,12 @@ export function VenueProfilesSection({ clubId }: Props) {
   const failed = createMutation.isError || updateMutation.isError;
 
   function openCreate() {
-    createMutation.reset();
-    updateMutation.reset();
     setForm(blankDraft(clubId));
     setEditing(null);
     setCreating(true);
   }
 
   function openEdit(profile: ClubVenueProfile) {
-    createMutation.reset();
-    updateMutation.reset();
     const draft: Draft = {
       clubId: profile.clubId,
       venueName: profile.venueName,

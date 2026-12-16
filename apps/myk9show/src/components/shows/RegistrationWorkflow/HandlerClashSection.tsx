@@ -12,13 +12,14 @@ import {
   clashQuestion,
   findHandlerClashes,
   isClashAnswered,
+  type ClashExistingEntry,
   type HandlerClash,
 } from './handlerClashes';
 
 export interface HandlerClashSectionProps {
   selectedDogs: string[];
   classSelections: ClassSelectionData[];
-  existingEntries: readonly { dogId: string; classId: string }[];
+  existingEntries: readonly ClashExistingEntry[];
   handlerAssignments: Record<string, HandlerInfo>;
   onHandlerAssignmentChange: (assignments: Record<string, HandlerInfo>) => void;
   /** Dog pairs the exhibitor chose "Decide at the show" for. */
@@ -76,8 +77,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   useEffect(() => {
     const stale = clashes.filter(
       clash =>
-        deferredPairKeys.includes(clash.pairKey) &&
-        clashHandlerName(clash, handlerAssignments) !== ''
+        deferredPairKeys.includes(clash.pairKey) && isClashAnswered(clash, handlerAssignments, [])
     );
     if (stale.length === 0) return;
     const staleKeys = new Set(stale.map(clash => clash.pairKey));

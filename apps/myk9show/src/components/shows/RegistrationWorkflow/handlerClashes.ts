@@ -135,12 +135,13 @@ export function findHandlerClashes(input: {
     if (!info) continue;
     seen.add(`${entry.dogId}:${entry.classId}`);
     const handlerName = clean(entry.handler);
+    const handlerId = clean(entry.handlerId);
     items.push({
       dogId: entry.dogId,
       classId: entry.classId,
       isNew: false,
       info,
-      ...(handlerName && { existingHandler: { handlerId: clean(entry.handlerId), handlerName } }),
+      ...((handlerName || handlerId) && { existingHandler: { handlerId, handlerName } }),
     });
   }
 
@@ -240,8 +241,10 @@ interface FinalHandler {
 }
 
 /**
- * The handler that will actually run a slot. A filed entry's stored handler, or this wizard's
- * assignment. Empty, flagged as the owner, or the owner's own name typed in: the owner.
+ * The handler that will actually run a slot: a filed entry's stored handler, or this wizard's
+ * assignment. The typed name decides first (the stored person link is often the owner's, kept
+ * beside a typed alternate): the owner's own name is the owner. With no name, a link to nobody
+ * or to the owner is the owner; a link to anyone else is that person.
  */
 function finalHandler(
   clash: HandlerClash,
@@ -252,17 +255,16 @@ function finalHandler(
   const handlerId = clean(slot.isNew ? assigned?.handlerId : slot.existingHandler?.handlerId);
   const name = clean(slot.isNew ? assigned?.handlerName : slot.existingHandler?.handlerName);
   const flaggedOwner = slot.isNew && assigned?.isOwner === true;
-  const ownerByName = !!name && norm(name) === norm(clash.ownerName);
-  return {
-    isOwner: flaggedOwner || !name || ownerByName,
-    handlerId,
-    name: norm(name),
-  };
+  const isOwner = name
+    ? flaggedOwner || norm(name) === norm(clash.ownerName)
+    : !handlerId || handlerId === clash.ownerId;
+  return { isOwner, handlerId, name: norm(name) };
 }
 
 function sameHandler(a: FinalHandler, b: FinalHandler): boolean {
   if (a.isOwner || b.isOwner) return a.isOwner && b.isOwner;
-  return (!!a.handlerId && a.handlerId === b.handlerId) || a.name === b.name;
+  if (a.name && b.name) return a.name === b.name;
+  return !!a.handlerId && a.handlerId === b.handlerId;
 }
 
 /** In every shared class, the two dogs' final handlers differ (so the owner is not on both). */

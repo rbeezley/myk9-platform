@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { HandlerClashSection } from './HandlerClashSection';
+import type { ClashExistingEntry } from './handlerClashes';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
@@ -32,7 +33,7 @@ const pick = (dogId: string, classId: string): ClassSelectionData => ({
 interface HarnessProps {
   selections: ClassSelectionData[];
   selectedDogs?: string[];
-  existing?: { dogId: string; classId: string }[];
+  existing?: ClashExistingEntry[];
   onPending: (count: number) => void;
   onAssign: (next: Record<string, HandlerInfo>) => void;
 }
@@ -165,6 +166,35 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       />
     );
     expect(screen.getByText(/Willow and Scout are both in/)).toBeInTheDocument();
+  });
+
+  it('is answered by a handler on a filed entry, and not by the owner typing their own name', async () => {
+    const onPending = vi.fn();
+    render(
+      <Harness
+        selectedDogs={['scout']}
+        selections={[pick('scout', 'cNovB')]}
+        existing={[{ dogId: 'willow', classId: 'cNovA', handler: 'Sam', handlerId: 'o1' }]}
+        onPending={onPending}
+        onAssign={vi.fn()}
+      />
+    );
+    expect(onPending).toHaveBeenLastCalledWith(0);
+  });
+
+  it('keeps asking when the filed entry is the owner and the owner types their own name', async () => {
+    const onPending = vi.fn();
+    render(
+      <Harness
+        selectedDogs={['scout']}
+        selections={[pick('scout', 'cNovB')]}
+        existing={[{ dogId: 'willow', classId: 'cNovA' }]}
+        onPending={onPending}
+        onAssign={vi.fn()}
+      />
+    );
+    await userEvent.type(screen.getByRole('textbox'), 'pat owner');
+    expect(onPending).toHaveBeenLastCalledWith(1);
   });
 
   it('drops a "decide at the show" choice when a handler is typed for the dog elsewhere', async () => {

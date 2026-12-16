@@ -226,3 +226,60 @@ describe('isClashAnswered compares both dogs final handlers (MYK9-3100)', () => 
     ).toBe(true);
   });
 });
+
+describe('person links beside handler names (MYK9-3100 review)', () => {
+  const both = find(['willow', 'scout'], [pick('willow', 'cNovA'), pick('scout', 'cNovA')])[0]!;
+  const linked = (handlerName: string, handlerId = 'o1'): HandlerInfo => ({
+    handlerId,
+    handlerName,
+    isOwner: false,
+  });
+
+  it('keeps two differently named alternates apart when both retain the owner link', () => {
+    expect(
+      isClashAnswered(both, { 'willow|cNovA': linked('Sam'), 'scout|cNovA': linked('Kim') }, [])
+    ).toBe(true);
+    expect(
+      isClashAnswered(both, { 'willow|cNovA': linked('Sam'), 'scout|cNovA': linked('Sam') }, [])
+    ).toBe(false);
+  });
+
+  it('compares by person link when neither dog has a name', () => {
+    const noName = (handlerId: string): HandlerInfo => ({
+      handlerId,
+      handlerName: '',
+      isOwner: false,
+    });
+    expect(
+      isClashAnswered(both, { 'willow|cNovA': noName('p2'), 'scout|cNovA': noName('p2') }, [])
+    ).toBe(false);
+    expect(
+      isClashAnswered(both, { 'willow|cNovA': noName('p2'), 'scout|cNovA': noName('p3') }, [])
+    ).toBe(true);
+  });
+
+  describe('a filed entry with a person link and no handler text', () => {
+    const filed = (handlerId: string | null, handler: string | null = null) =>
+      find(
+        ['scout'],
+        [pick('scout', 'cNovA')],
+        [{ dogId: 'willow', classId: 'cNovA', handlerId, handler }]
+      )[0]!;
+    const owner: HandlerInfo = { handlerId: 'o1', handlerName: 'Pat Lee', isOwner: true };
+
+    it('is the owner when the link is the owner', () => {
+      expect(isClashAnswered(filed('o1'), { 'scout|cNovA': owner }, [])).toBe(false);
+    });
+
+    it('is that person when the link is someone else, so the owner on the new dog answers it', () => {
+      expect(isClashAnswered(filed('p2'), { 'scout|cNovA': owner }, [])).toBe(true);
+    });
+
+    it('is unanswered when the new dog has the same linked person', () => {
+      const same: HandlerInfo = { handlerId: 'p2', handlerName: 'Co Owner', isOwner: false };
+      expect(isClashAnswered(filed('p2'), { 'scout|cNovA': same }, [])).toBe(false);
+      const other: HandlerInfo = { handlerId: 'p3', handlerName: 'Someone', isOwner: false };
+      expect(isClashAnswered(filed('p2'), { 'scout|cNovA': other }, [])).toBe(true);
+    });
+  });
+});

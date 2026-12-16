@@ -315,15 +315,13 @@ export function PosterBody({ data, tokens }: Props) {
       </View>
       {f.sportRules.length > 0 && (
         <>
-          <View wrap={false} minPresenceAhead={90}>
-            <Text style={labelStyle}>Rules &amp; Procedures</Text>
-          </View>
           {f.sportRules.map((rule, i) => (
             <View
               key={rule.label}
               style={i === f.sportRules.length - 1 ? { marginBottom: 22 } : { marginBottom: 8 }}
               wrap={false}
             >
+              {i === 0 && <Text style={labelStyle}>Rules &amp; Procedures</Text>}
               <Text style={{ ...bodyStyle, fontWeight: 700 }}>{rule.label}</Text>
               <Text style={bodyStyle}>{rule.text}</Text>
             </View>

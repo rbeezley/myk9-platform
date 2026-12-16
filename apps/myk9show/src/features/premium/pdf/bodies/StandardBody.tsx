@@ -341,12 +341,14 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       )}
       {f.sportRules.length > 0 && (
         <>
-          <View wrap={false} minPresenceAhead={90}>
-            {divider}
-            <Text style={s.sectionTitle}>Rules &amp; Procedures</Text>
-          </View>
-          {f.sportRules.map(rule => (
+          {f.sportRules.map((rule, i) => (
             <View key={rule.label} style={s.trialBlock} wrap={false}>
+              {i === 0 && (
+                <>
+                  {divider}
+                  <Text style={s.sectionTitle}>Rules &amp; Procedures</Text>
+                </>
+              )}
               <Text style={s.trialTitle}>{rule.label}</Text>
               <Text style={s.body}>{rule.text}</Text>
             </View>

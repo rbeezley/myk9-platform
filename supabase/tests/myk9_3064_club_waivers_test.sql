@@ -7,8 +7,8 @@
 -- W2  library: an exhibitor cannot save a waiver (42501); the secretary creates version 1; saving the same text
 --     adds no version; an edit adds version 2; an edit written from an older version, or naming none, is refused
 --     (40001, club_waiver_changed); a version row can never be updated, even by the owner (55000)
--- W3  the feature is off: set_show_waivers refuses to require a waiver while private.club_waivers_available() is
---     false (55000); clearing is always allowed. (The rest of this file switches it on inside the transaction.)
+-- W3  the switch: private.club_waivers_available() is on (20261216154300); with it off (replaced inside this
+--     transaction only) set_show_waivers refuses to require a waiver (55000) and clearing is still allowed
 -- W4  set_show_waivers: an exhibitor is refused (42501); another club's waiver is refused (22023)
 -- W5  get_show_waivers gives an exhibitor the CURRENT version only
 -- W6  online acceptance: a stale version is refused (55000, waiver_changed: never record unseen text); a dog the
@@ -245,8 +245,13 @@ INSERT INTO public.club_waiver_versions (waiver_id, version, title, body)
 VALUES (pg_temp.id('801'), 1, 'Other club waiver', 'Other text.');
 
 -- ---------------------------------------------------------------------------
--- W3 the feature is off until every entry path enforces it
+-- W3 the switch is on; turned off, it refuses to require a waiver
 -- ---------------------------------------------------------------------------
+SELECT pg_temp.expect_eq(private.club_waivers_available()::text, 'true', 'W3 club waivers are available to clubs');
+
+CREATE OR REPLACE FUNCTION private.club_waivers_available()
+RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false; $$;
+
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_sqlstate(

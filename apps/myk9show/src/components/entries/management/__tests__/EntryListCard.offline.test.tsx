@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { NetworkConnectivityContext } from '@/hooks/useNetworkStatus';
 import {
-  CHANGE_CLASS_OFFLINE_REASON,
   CHANGE_HANDLER_OFFLINE_REASON,
 } from '@/features/show-map/changeClassEligibility';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
@@ -92,7 +91,7 @@ describe('Entries row menu offline (MYK9-1940 phase 3)', () => {
     expect(onOpenEditEntry).toHaveBeenCalledWith(entry);
   });
 
-  it('Change class is disabled with its reason when offline', async () => {
+  it('Change class stays enabled when offline (MYK9-3139)', async () => {
     const user = userEvent.setup();
     render(
       <Connection isOnline={false}>
@@ -101,7 +100,6 @@ describe('Entries row menu offline (MYK9-1940 phase 3)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Actions for Hazel' }));
     const item = await screen.findByRole('menuitem', { name: /Change class/ });
-    expect(item).toHaveAttribute('aria-disabled', 'true');
-    expect(item).toHaveTextContent(CHANGE_CLASS_OFFLINE_REASON);
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

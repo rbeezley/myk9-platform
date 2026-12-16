@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { useDiscardRevertCacheSync } from '../useDiscardRevertCacheSync';
 
 function setup() {
@@ -86,5 +87,17 @@ describe('useDiscardRevertCacheSync (MYK9-1076)', () => {
     replaced('clubs');
 
     expect(stale()).toEqual([]);
+  });
+
+  it('drops the unsent preview of a refused class change after an entry Discard (MYK9-3139)', async () => {
+    const { stale } = setup();
+    const remove = vi.spyOn(replicatedEntriesTable, 'removeUnsentMoveUpDestinations');
+    remove.mockResolvedValue(1);
+
+    replaced('entries');
+
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledWith('x'));
+    expect(stale()).toContainEqual(['entries', 'show-1']);
+    remove.mockRestore();
   });
 });

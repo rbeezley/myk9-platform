@@ -1,5 +1,6 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
+import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 
 export interface SyncFailedEventDetail {
   count: number;
@@ -138,6 +139,9 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   const gateMessage = PUBLISH_GATE_MESSAGES.find(message => first?.error?.includes(message));
   if (detail.count === 1 && gateMessage) {
     return `We couldn't save this show change. ${gateMessage}`;
+  }
+  if (detail.count === 1 && first?.rpc?.name === MOVE_UP_ENTRY_RPC) {
+    return "We couldn't change this dog's class. Discard to put the dog back in its old class, or try again.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

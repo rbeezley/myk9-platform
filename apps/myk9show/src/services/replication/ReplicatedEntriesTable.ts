@@ -14,6 +14,7 @@ import { supabase } from '@/services/database/supabaseClient';
 import { rowToEntry, type ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 import {
   classifyMoveUpRpcError,
+  MoveUpRpcError,
   MOVE_BACK_FAILED,
   MOVE_UP_ENTRY_RPC,
   MOVE_UP_FAILED,
@@ -32,6 +33,7 @@ import {
   type MoveUpRpcReturns,
 } from './ReplicatedEntriesTable.support';
 import { ReplicatedEntriesWithdraw } from './ReplicatedEntriesTable.withdraw';
+import { buildQueuedMoveUpDestination } from './moveUpQueuedDestination';
 
 export { rowToEntry };
 export type { ReplicatedEntry };
@@ -78,7 +80,7 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   /**
    * Move an entry up a class, as ONE server transaction (MYK9-639/MYK9-640).
    *
-   * ONLINE-ONLY and NOT queued through the MutationManager, for exactly the
+   * The ONLINE path: NOT queued through the MutationManager, for exactly the
    * reason `withdrawOwnEntry` above is not, and the reason is worth restating
    * because the obvious alternative has already been tried and failed here:
    *
@@ -121,6 +123,140 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
       `[${this.getTableName()}] Moved entry ${input.sourceEntryId} -> ${destinationId} via ${MOVE_UP_ENTRY_RPC}`
     );
     return destinationId;
+  }
+
+  /**
+   * Move an entry up a class with NO connection (MYK9-3139): save the change on this device and
+   * send it when the connection returns.
+   *
+   * This reverses the "online-only" decision above, for the offline case only, because the thing
+   * that decision could not do now exists. It ruled out an optimistic write since a refused one
+   * "could never be reverted" (MYK9-535). Discard on the failed-changes notice now puts a refused
+   * row back (`revertsOnDiscard`, MYK9-1076), so a refusal has a way home.
+   *
+   * ONE queued write, never two. The source's UPDATE carries the whole operation as the
+   * `move_up_entry` call, so the server still does it as the single transaction the RPC is
+   * (the dog is never entered twice or nowhere), and still applies every rule on arrival:
+   * who may write, that the dog is movable, that it is not already in the class. The queued
+   * source row reads `moved` at once; a destination preview is stored next to it, CLEAN, so
+   * it carries no write of its own and the server's row replaces it when the move is sent.
+   *
+   * A refusal dead-letters the write (`RPC_PERMANENT_CODES`). Discard then restores the source
+   * and `removeUnsentMoveUpDestinations` drops the preview.
+   *
+   * @returns the destination entry id the move will create.
+   */
+  async queueMoveUpEntry(input: {
+    sourceEntryId: string;
+    targetClassId: string;
+    targetTrialId: string | undefined;
+    newEntryId: string;
+    reason?: string | undefined;
+  }): Promise<string> {
+    const source = await this.get(input.sourceEntryId);
+    if (!source) {
+      throw new MoveUpRpcError(
+        'not-found',
+        'This entry is not saved on this device yet, so its class cannot be changed without a connection.'
+      );
+    }
+    const sourceClassId = source.classId ?? source.class_id ?? '';
+    const reason = input.reason?.trim();
+    const note = `Moved up from class ${sourceClassId}${reason ? `: ${reason}` : ''}`;
+
+    const movedSource: ReplicatedEntry = {
+      ...source,
+      status: 'moved',
+      entryStatus: 'moved',
+      entry_status: 'moved',
+      _lastModified: new Date(),
+      _syncStatus: 'pending',
+    };
+    // Durable-first: the write is queued before the row changes, so a refused queue leaves
+    // the source untouched and no preview behind.
+    const { mutationId, result } = await this.writeAndQueue(input.sourceEntryId, movedSource, {
+      operation: 'UPDATE',
+      payload: {
+        id: input.sourceEntryId,
+        entry_status: 'moved',
+        updated_at: new Date().toISOString(),
+      },
+      rpc: {
+        name: MOVE_UP_ENTRY_RPC,
+        args: {
+          p_entry_id: input.sourceEntryId,
+          p_target_class_id: input.targetClassId,
+          p_new_entry_id: input.newEntryId,
+          p_reason: input.reason ?? null,
+        },
+      },
+    });
+    this.reportSetResult(input.sourceEntryId, result);
+    if (!mutationId) {
+      throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
+    }
+
+    const destination = buildQueuedMoveUpDestination(source, {
+      newEntryId: input.newEntryId,
+      targetClassId: input.targetClassId,
+      targetTrialId: input.targetTrialId,
+      note,
+    });
+    this.reportSetResult(
+      input.newEntryId,
+      await this.set(input.newEntryId, destination, false, undefined, undefined, {
+        allowColdInsert: 'preview of a class change saved on this device, in a show it already holds',
+      })
+    );
+    logger.log(
+      `[${this.getTableName()}] Queued move-up ${input.sourceEntryId} -> ${input.newEntryId} via ${MOVE_UP_ENTRY_RPC}`
+    );
+    return input.newEntryId;
+  }
+
+  /** The previews a queued move-up left: rows moved from `sourceEntryId` that the server never sent. */
+  private async findMoveUpPreviews(sourceEntryId: string, showId: string): Promise<string[]> {
+    const previews: string[] = [];
+    for (const entry of await this.getEntriesByShow(showId)) {
+      const from = entry.movedFromEntryId ?? entry.moved_from_entry_id;
+      if (from !== sourceEntryId || entry.id === sourceEntryId) continue;
+      // A row the server has sent carries its version; a preview has none.
+      if ((await this.getServerVersion(entry.id)) === null) previews.push(entry.id);
+    }
+    return previews;
+  }
+
+  /**
+   * Drop the destination previews of queued move-ups whose source is no longer `moved`
+   * (the write was refused and Discard put the source back). A preview is a clean local row
+   * the server has never held, so nothing else would ever remove it, and the dog would read
+   * as entered in both classes.
+   *
+   * @returns how many previews were removed.
+   */
+  async removeUnsentMoveUpDestinations(sourceEntryId: string): Promise<number> {
+    const source = await this.get(sourceEntryId);
+    if (
+      !source?.showId ||
+      (source.entryStatus ?? source.entry_status ?? source.status) === 'moved'
+    ) {
+      return 0;
+    }
+    const previews = await this.findMoveUpPreviews(sourceEntryId, source.showId);
+    for (const id of previews) await this.delete(id);
+    return previews.length;
+  }
+
+  /**
+   * A queued move-up was sent: store the server's source and destination rows now, so counts
+   * and lists match the server without waiting for the next pull. Best effort, like the
+   * online path; the pull that follows an upload brings them anyway.
+   */
+  async settleUploadedMoveUp(sourceEntryId: string): Promise<void> {
+    const source = await this.get(sourceEntryId);
+    if (!source?.showId) return;
+    const previews = await this.findMoveUpPreviews(sourceEntryId, source.showId);
+    await this.hydrateMovedPair([sourceEntryId, ...previews], true);
   }
 
   /**

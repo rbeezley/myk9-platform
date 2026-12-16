@@ -64,6 +64,7 @@ function show(juniorHandlerFee: string | null): { client: ShowFeeInfo; server: P
       pre_entry_fee: '30.00',
       day_of_show_fee: '45.00',
       start_date: '2099-05-01',
+      early_discount_ends_on: null,
       junior_handler_fee: juniorHandlerFee,
       organization: 'AKC',
       timezone: 'UTC',

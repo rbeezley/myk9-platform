@@ -3,6 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { managedClubIds } from '@/utils/roleScopes';
+import { isValidUUID } from '@/utils/validation';
+
+/**
+ * Club ids safe to send to the UUID `clubs.id` column. Synthetic ids such as
+ * the fixture's "club-1" would make PostgREST answer HTTP 400.
+ */
+export function mockShowClubIds(ids: Iterable<string> | null | undefined): string[] {
+  return [...(ids ?? [])].filter(isValidUUID).sort();
+}
 
 /**
  * Who sees the mock show test page: people who manage a club the site admin has
@@ -20,7 +29,7 @@ export function useMockShowTestAccess(): {
 } {
   const { user, userWithRoles } = useAuthContext();
   const clubIds = useMemo(
-    () => [...(managedClubIds({ isAdmin: false, userWithRoles }) ?? [])].sort(),
+    () => mockShowClubIds(managedClubIds({ isAdmin: false, userWithRoles })),
     [userWithRoles]
   );
 

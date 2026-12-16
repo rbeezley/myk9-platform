@@ -49,6 +49,7 @@ const KEYS: Record<keyof ReplicatedShow, true> = {
   allowsClassChangesAfterClose: true,
   allowsSameDayMoveUps: true,
   acceptsDayOfEntries: true,
+  earlyDiscountEndsOn: true,
   serverVersion: true,
   logoUrl: true,
   coverImageUrl: true,

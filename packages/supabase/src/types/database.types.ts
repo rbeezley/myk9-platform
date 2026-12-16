@@ -16854,6 +16854,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      record_club_follow_intent: {
+        Args: { p_show_id: string; p_follow: boolean }
+        Returns: undefined
+      }
       record_waiver_acceptances: {
         Args: {
           p_dog_ids: string[]

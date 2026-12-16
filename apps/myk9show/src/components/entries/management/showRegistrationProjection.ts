@@ -1,4 +1,5 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
+import { compareClassOrder } from './entryClassOrder';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
 import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
@@ -412,7 +413,27 @@ export function buildShowRegistrationPage(
     searchResults.forEach(result => {
       matchingEntryIdsByGroup.set(result.group.groupKey, result.matchingEntryIds);
     });
-    effectiveGroups = searchResults.map(result => result.group).sort(compareShowRegistrations);
+    // Matches read in running order (trial date, then number), so one dog's forms across trials
+    // are not scrambled by submission time (MYK9-3105). Attention order breaks ties.
+    const earliestClass = new Map(
+      searchResults.map(result => {
+        const matching = new Set(result.matchingEntryIds);
+        const classes = result.group.entries
+          .filter(entry => matching.has(entry.id))
+          .flatMap(entry => entry.classes)
+          .sort(compareClassOrder);
+        return [result.group.groupKey, classes[0] ?? {}] as const;
+      })
+    );
+    effectiveGroups = searchResults
+      .map(result => result.group)
+      .sort(
+        (left, right) =>
+          compareClassOrder(
+            earliestClass.get(left.groupKey) ?? {},
+            earliestClass.get(right.groupKey) ?? {}
+          ) || compareShowRegistrations(left, right)
+      );
   } else {
     const scopedGroups = scopeShowRegistrationGroups(
       groups,

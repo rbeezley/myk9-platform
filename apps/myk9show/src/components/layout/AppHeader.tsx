@@ -177,7 +177,7 @@ const AppHeader: React.FC = () => {
           {/* The one launcher trigger (MYK9-2764): centred search-field bar from md up, the
               Actions button beside the bell below it. */}
           {user && !isOnboardingRoute && (
-            <div className="flex shrink-0 items-center md:min-w-0 md:flex-1 md:justify-center md:px-4">
+            <div className="mr-1 flex shrink-0 items-center md:mr-0 md:min-w-0 md:flex-1 md:justify-center md:px-4">
               <HeaderActions
                 onOpen={openCommandPalette}
                 open={commandPaletteOpen}

@@ -117,6 +117,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     agreedToEntryAgreement,
     setAgreedToEntryAgreement,
     clubWaivers,
+    followClub,
     setEntryStatus,
     handleDogSelectionChange,
     handleClassSelectionChange,
@@ -125,6 +126,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     setHandlerClashDeferred,
     setHandlerClashPending,
     setCartOpenFailed,
+    setClassCopyBusy,
     handlePaymentMethodChange,
     handlePaymentMethodClear,
     handlePaymentDetailsChange,
@@ -435,6 +437,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 onPendingChange: setHandlerClashPending,
               }}
               onCartOpenFailedChange={setCartOpenFailed}
+              onClassCopyBusyChange={setClassCopyBusy}
               onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
               onPaymentMethodClear={handlePaymentMethodClear}
               getPaymentDetails={() => paymentDetailsRef.current}
@@ -450,6 +453,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               agreedToEntryAgreement={agreedToEntryAgreement}
               onAgreementChange={setAgreedToEntryAgreement}
               clubWaivers={clubWaivers}
+              followClub={followClub}
               juniorDeclaration={{
                 canDeclare: canDeclareJuniorHandler,
                 dogIds: juniorHandlerDogIds,

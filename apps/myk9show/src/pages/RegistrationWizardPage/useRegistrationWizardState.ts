@@ -705,6 +705,7 @@ export function useRegistrationWizardState() {
   });
   const followClub = useWizardFollowClub({
     clubId: currentShow?.clubId,
+    showId,
     enabled: currentWorkflowMode === 'exhibitor',
   });
   const proceedBlocked = proceedBlockedReason({

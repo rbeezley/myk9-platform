@@ -119,7 +119,7 @@ export interface SubmitPaymentStepContext {
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
-  /** MYK9-3111: follows the hosting club when the pre-ticked box is still ticked. Never throws. */
+  /** MYK9-3111: records her "Follow this club" tick for the show. Never throws, waits at most a moment. */
   followHostingClub?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
   refreshWaivers?: (() => void) | undefined;
@@ -206,15 +206,6 @@ async function readDeskFormOutcome(
  * MYK9-3010: the cart is the signed-in exhibitor's own. A staff desk entry is filed for someone
  * else, so submitting it must leave whatever staff hold in their personal cart untouched.
  */
-/**
- * MYK9-3111: the pre-ticked "Follow this club" box is honoured only once her entry went through
- * (filed, wait-listed, requested in the draw, or handed to checkout), and never waited on: it is a
- * nicety that must not slow or fail an entry (Codex PR 5313). The hook swallows its own errors.
- */
-function followAfterEntry(ctx: SubmitPaymentStepContext): void {
-  if (ctx.currentWorkflowMode === 'exhibitor') void ctx.followHostingClub?.();
-}
-
 async function clearOwnCartAfterSubmit(
   ctx: Pick<SubmitPaymentStepContext, 'currentWorkflowMode' | 'cart'>
 ): Promise<void> {
@@ -281,11 +272,14 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    if (ctx.currentWorkflowMode === 'exhibitor') {
+      await ctx.recordWaiverAcceptances?.();
+      // MYK9-3111: only her tick is sent; the server follows once an entry of hers exists.
+      await ctx.followHostingClub?.();
+    }
     if (ctx.currentWorkflowMode === 'exhibitor')
       await saveExhibitorNoteDraft(ctx.userId, ctx.showId);
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {
-      followAfterEntry(ctx);
       return false;
     }
     const waitlistJoin = isExhibitorWaitlistOnly(ctx);
@@ -345,7 +339,6 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         ctx.discardDraftsWithoutFinalSave(handledClasses(classSelections));
       }
       leavingForStripe = handoff.kind === 'redirecting';
-      followAfterEntry(ctx);
       return leavingForStripe;
     }
 
@@ -456,7 +449,6 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
           }
         : null
     );
-    followAfterEntry(ctx);
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
     return false;

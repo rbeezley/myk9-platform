@@ -11,13 +11,14 @@ import {
   createTestQueryClient,
 } from '@/test/utils/testUtils';
 import { FollowClubOption } from './FollowClubOption';
-import { useWizardFollowClub } from './useWizardFollowClub';
+import { FOLLOW_TICK_WAIT_MS, useWizardFollowClub } from './useWizardFollowClub';
 import * as api from './clubFollowApi';
 
 vi.mock('./clubFollowApi', async importOriginal => ({
   ...(await importOriginal<typeof import('./clubFollowApi')>()),
   fetchClubFollowState: vi.fn(),
   followClub: vi.fn(),
+  recordClubFollowIntent: vi.fn(),
 }));
 
 const viewer = vi.hoisted(() => ({ isSignedIn: true }));
@@ -39,81 +40,88 @@ beforeEach(() => {
   viewer.isSignedIn = true;
   vi.mocked(api.fetchClubFollowState).mockResolvedValue({ enabled: true, following: false });
   vi.mocked(api.followClub).mockResolvedValue();
+  vi.mocked(api.recordClubFollowIntent).mockResolvedValue();
 });
 
 describe('useWizardFollowClub', () => {
-  it('is pre-ticked and follows the club when she submits', async () => {
-    const { result } = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: true }), {
-      wrapper,
-    });
+  const hook = (enabled = true) =>
+    renderHook(() => useWizardFollowClub({ clubId: 'c1', showId: 's1', enabled }), { wrapper });
+
+  it('is pre-ticked and sends her tick for the show when she submits, never following itself', async () => {
+    const { result } = hook();
     await waitFor(() => expect(result.current.visible).toBe(true));
     expect(result.current.checked).toBe(true);
     await act(async () => {
       await result.current.record();
     });
-    expect(api.followClub).toHaveBeenCalledWith('c1');
+    expect(api.recordClubFollowIntent).toHaveBeenCalledWith('s1', true);
+    expect(api.followClub).not.toHaveBeenCalled();
   });
 
-  it('follows nothing when she unticks the box', async () => {
-    const { result } = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: true }), {
-      wrapper,
-    });
+  it('sends an untick as off, so the server follows nothing', async () => {
+    const { result } = hook();
     await waitFor(() => expect(result.current.visible).toBe(true));
     act(() => result.current.setChecked(false));
     await act(async () => {
       await result.current.record();
     });
-    expect(api.followClub).not.toHaveBeenCalled();
+    expect(api.recordClubFollowIntent).toHaveBeenCalledWith('s1', false);
   });
 
   it.each([
     ['the club turned following off', { enabled: false, following: false }],
     ['she already follows it', { enabled: true, following: true }],
-  ])('hides the box and follows nothing when %s', async (_label, state) => {
+  ])('hides the box and sends nothing when %s', async (_label, state) => {
     vi.mocked(api.fetchClubFollowState).mockResolvedValue(state);
-    const { result } = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: true }), {
-      wrapper,
-    });
+    const { result } = hook();
     await waitFor(() => expect(api.fetchClubFollowState).toHaveBeenCalled());
     await act(async () => {
       await result.current.record();
     });
     expect(result.current.visible).toBe(false);
-    expect(api.followClub).not.toHaveBeenCalled();
+    expect(api.recordClubFollowIntent).not.toHaveBeenCalled();
   });
 
   it('never asks for staff keying an entry or a signed-out visitor', async () => {
-    const { result } = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: false }), {
-      wrapper,
-    });
+    const { result } = hook(false);
     viewer.isSignedIn = false;
-    const second = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: true }), {
-      wrapper,
-    });
+    const second = hook();
     await act(async () => {
       await result.current.record();
       await second.result.current.record();
     });
     expect(api.fetchClubFollowState).not.toHaveBeenCalled();
-    expect(api.followClub).not.toHaveBeenCalled();
+    expect(api.recordClubFollowIntent).not.toHaveBeenCalled();
   });
 
-  it('a failed follow never throws, so the entry still goes through', async () => {
-    vi.mocked(api.followClub).mockRejectedValue(new Error('offline'));
-    const { result } = renderHook(() => useWizardFollowClub({ clubId: 'c1', enabled: true }), {
-      wrapper,
-    });
-    await waitFor(() => expect(result.current.visible).toBe(true));
-    await act(async () => {
-      await expect(result.current.record()).resolves.toBeUndefined();
-    });
+  it('a failed or stuck tick never throws and never holds the entry for long', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { result } = hook();
+      await waitFor(() => expect(result.current.visible).toBe(true));
+      vi.mocked(api.recordClubFollowIntent).mockRejectedValueOnce(new Error('offline'));
+      await act(async () => {
+        await expect(result.current.record()).resolves.toBeUndefined();
+      });
+      vi.mocked(api.recordClubFollowIntent).mockReturnValueOnce(new Promise<void>(() => {}));
+      let done = false;
+      const pending = act(async () => {
+        await result.current.record();
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(FOLLOW_TICK_WAIT_MS + 50);
+      await pending;
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe('FollowClubOption', () => {
   it('shows the ticked box with the plain promise, and unticking reaches the hook', async () => {
     const Harness: React.FC = () => {
-      const follow = useWizardFollowClub({ clubId: 'c1', enabled: true });
+      const follow = useWizardFollowClub({ clubId: 'c1', showId: 's1', enabled: true });
       return <FollowClubOption follow={follow} clubName="Heartland Scent Work Club" />;
     };
     render(<Harness />);

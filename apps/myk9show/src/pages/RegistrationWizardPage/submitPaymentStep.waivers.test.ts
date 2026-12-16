@@ -94,13 +94,22 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(refreshWaivers).toHaveBeenCalledTimes(1);
   });
 
-  it('an exhibitor entry follows the club right after the acceptances, a staff entry never does', async () => {
+  it('an exhibitor records her follow tick right after the acceptances and before anything is sent; staff never do', async () => {
     const order: string[] = [];
     const recordWaiverAcceptances = vi.fn(async () => {
       order.push('record');
     });
     const followHostingClub = vi.fn(async () => {
-      order.push('follow');
+      order.push('tick');
+    });
+    submitShowRegistrationMock.mockImplementation(async () => {
+      order.push('send');
+      return {
+        aborted: false,
+        registrationNumber: 'REG-1',
+        armbandAssignments: [],
+        armbandFailures: [],
+      };
     });
     const { ctx } = makeContextAndOrder({
       paymentMethod: 'check',
@@ -108,31 +117,16 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
       followHostingClub,
     });
     await submitPaymentStep(ctx);
-    expect(order).toEqual(['record', 'follow']);
+    expect(order.slice(0, 3)).toEqual(['record', 'tick', 'send']);
 
-    const staffFollow = vi.fn();
+    const staffTick = vi.fn();
     const { ctx: staffCtx } = makeContextAndOrder({
       paymentMethod: 'check',
       currentWorkflowMode: 'secretary_new',
-      followHostingClub: staffFollow,
+      followHostingClub: staffTick,
     });
     await submitPaymentStep(staffCtx);
-    expect(staffFollow).not.toHaveBeenCalled();
-  });
-
-  it('a refused entry never follows the club', async () => {
-    const followHostingClub = vi.fn();
-    submitShowRegistrationMock.mockRejectedValue(new Error('class is full'));
-    const { ctx } = makeContextAndOrder({ paymentMethod: 'check', followHostingClub });
-    await submitPaymentStep(ctx);
-    expect(followHostingClub).not.toHaveBeenCalled();
-  });
-
-  it('a slow follow never holds up the entry', async () => {
-    const followHostingClub = vi.fn(() => new Promise<void>(() => {}));
-    const { ctx } = makeContextAndOrder({ paymentMethod: 'check', followHostingClub });
-    await expect(submitPaymentStep(ctx)).resolves.toBe(false);
-    expect(followHostingClub).toHaveBeenCalledTimes(1);
+    expect(staffTick).not.toHaveBeenCalled();
   });
 
   it('a staff entry never records an online acceptance', async () => {

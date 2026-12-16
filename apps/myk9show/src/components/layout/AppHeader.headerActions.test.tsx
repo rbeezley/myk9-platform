@@ -249,8 +249,8 @@ describe('AppHeader Actions button — secretary on a show route', () => {
       'Add club',
     ]);
     expect(at('Add entry')).toBeGreaterThanOrEqual(0);
-    expect(at('Add entry')).toBeLessThan(at('Show details'));
-    expect(at('Show details')).toBeLessThan(at('Run order (check-in sheet)'));
+    expect(at('Add entry')).toBeLessThan(at('Edit show details'));
+    expect(at('Edit show details')).toBeLessThan(at('Run order (check-in sheet)'));
     expect(at('Run order (check-in sheet)')).toBeLessThan(at('Volunteers'));
   });
 
@@ -263,7 +263,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     const setup = within(launcher).getByTestId('header-action-group-tools-setup');
     const create = within(launcher).getByTestId('header-action-group-create');
     expect(launcherRowLabels(entries)[0]).toBe('Add entry');
-    expect(launcherRowLabels(setup)[0]).toBe('Show details');
+    expect(launcherRowLabels(setup)[0]).toBe('Edit show details');
     expect(within(create).getByText('Create new')).toBeInTheDocument();
     expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
     for (const row of within(launcher).getAllByRole('option')) {
@@ -663,7 +663,7 @@ describe('AppHeader Actions launcher — the two items that are not plain destin
 
     const launcher = await openActions(user);
     const editRow = within(launcher).getByTestId('launcher-action-show-settings');
-    expect(editRow).toHaveTextContent('Show details');
+    expect(editRow).toHaveTextContent('Edit show details');
     await user.click(editRow);
 
     await waitFor(() => expect(screen.getByTestId('probe-search')).toHaveTextContent('?edit=true'));
@@ -770,6 +770,8 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
 
     expect(within(launcher).queryByRole('option', { name: 'Edit trial' })).not.toBeInTheDocument();
     // Positive control: the show's own list is still there.
-    expect(within(launcher).getByRole('option', { name: 'Show details' })).toBeInTheDocument();
+    expect(
+      within(launcher).getByRole('option', { name: /^Edit show details/ })
+    ).toBeInTheDocument();
   });
 });

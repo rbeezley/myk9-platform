@@ -91,7 +91,7 @@ handle<GeneratePremiumPayload>(
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
         allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, early_discount_ends_on, waitlist_limit, waitlist_close_date, waitlist_close_time,
-        entry_method, draw_close_date, draw_close_time,
+        entry_method, draw_close_date, draw_close_time, draw_held_on, draw_held_time, draw_held_place,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
         ${PREMIUM_SHOW_WITHDRAWAL_COLUMNS},
         clubs(name, logo_url, ${PREMIUM_CLUB_WITHDRAWAL_COLUMNS}),
@@ -287,6 +287,10 @@ handle<GeneratePremiumPayload>(
         drawCloseDate: show.draw_close_date ?? null,
         drawCloseTime: show.draw_close_time ?? null,
         drawRan,
+        // MYK9-3071: when and where the draw is held; null prints nothing.
+        drawHeldOn: show.draw_held_on ?? null,
+        drawHeldTime: show.draw_held_time ?? null,
+        drawHeldPlace: show.draw_held_place ?? null,
         // MYK9-2290: the ASCA show-level facts (§1.5.2, §1.5.9, §1.5.19, §1.5.24); null prints nothing.
         ascaSanctionStatus: show.asca_sanction_status ?? null,
         scentsByLevel: show.scents_by_level ?? null,

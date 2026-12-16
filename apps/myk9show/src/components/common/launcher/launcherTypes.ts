@@ -12,8 +12,6 @@ export interface LauncherRowData extends SearchableRow {
   badge?: string | undefined;
   badgeTone?: 'routine' | undefined;
   destructive?: boolean | undefined;
-  /** A registered keyboard shortcut ("C D"), shown only when the row has no badge. */
-  shortcut?: string | undefined;
   testId?: string | undefined;
   /** Absent on a greyed row. */
   select?: (() => void) | undefined;

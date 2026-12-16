@@ -37,7 +37,7 @@ test.describe('Secretary Entry Creation', () => {
 
     await page.getByTestId('header-actions-trigger').click();
     // The show's own "Add entry": not "Add entry for my dog", and not Create new's Add entry.
-    await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
+    await expect(launcherPageOption(page, /^Add entry(?! for my dog)/)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
   });

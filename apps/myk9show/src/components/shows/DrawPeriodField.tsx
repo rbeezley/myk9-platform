@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
+import { drawWindowRefusalMessage } from '@/features/_shared/drawWindowMinimum';
 import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type DrawPeriodSettings } from './useWaitListSwitch';
 import { drawPeriodProblem } from './drawPeriodProblem';
@@ -160,7 +161,8 @@ export function DrawPeriodField({
         <p className="text-sm text-destructive" role="alert">
           {saveRefusedAfterDraw
             ? 'The draw has run, so its draw period end can no longer change.'
-            : "Couldn't save the draw period end. Check your connection and try again."}
+            : (drawWindowRefusalMessage(save.error) ??
+              "Couldn't save the draw period end. Check your connection and try again.")}
         </p>
       )}
     </div>

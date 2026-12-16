@@ -189,6 +189,7 @@ function ReadyForShowDayContent({
               <PremiumRequirementsNotice
                 items={premiumRequirements.items}
                 registry={premiumRequirements.registry}
+                published={show.status !== 'draft'}
               />
             ) : line.id === 'visible' ? (
               <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />

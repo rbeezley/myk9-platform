@@ -7,7 +7,7 @@ import { isApplePlatform } from './shortcutKeyLabels';
 import { cn } from '@/lib/utils';
 import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/launcherModel';
 import { useLauncherRows } from './launcher/useLauncherRows';
-import { LauncherBrowse, LauncherGroup } from './launcher/LauncherBrowse';
+import { LauncherBrowse, LauncherGroup, LauncherShowBar } from './launcher/LauncherBrowse';
 import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
 import { keepActivationKeys } from './launcher/keepActivationKeys';
 
@@ -211,6 +211,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
               <X className="h-5 w-5" aria-hidden="true" />
             </DialogClose>
           </div>
+          {!typing &&
+            showName &&
+            !(layout.columns.length === 0 && !layout.create && !layout.close) && (
+              <LauncherShowBar showName={showName} showDates={showDates} />
+            )}
           <Command.List
             ref={listRef}
             tabIndex={-1}
@@ -255,7 +260,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 Type to search dogs, people, shows and clubs.
               </p>
             ) : (
-              <LauncherBrowse layout={layout} showName={showName} showDates={showDates} />
+              <LauncherBrowse layout={layout} />
             )}
           </Command.List>
 

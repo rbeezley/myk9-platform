@@ -47,4 +47,18 @@ describe('PremiumRequirementsNotice (MYK9-2053)', () => {
     );
     expect(screen.getByText('Before you publish, AKC still needs:')).toBeInTheDocument();
   });
+
+  it('drops "Before you publish" once the show is published (MYK9-3083)', () => {
+    render(
+      <PremiumRequirementsNotice
+        registry="AKC"
+        published
+        items={[
+          { id: 'venue', key: 'venue', message: 'AKC requires the show location.', href: null },
+        ]}
+      />
+    );
+    expect(screen.getByText('AKC still needs:')).toBeInTheDocument();
+    expect(screen.queryByText(/Before you publish/)).not.toBeInTheDocument();
+  });
 });

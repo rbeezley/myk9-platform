@@ -49,6 +49,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3073_waitlist_cap_bypass_test.sql"
   "$TEST_DIR/myk9_3072_mailed_draw_entries_test.sql"
   "$TEST_DIR/myk9_3091_draw_period_end_test.sql"
+  "$TEST_DIR/myk9_3070_draw_window_minimum_test.sql"
   "$TEST_DIR/myk9_3095_exhibitor_show_notes_test.sql"
   "$TEST_DIR/admin_soft_deleted_show_visibility_test.sql"
   "$TEST_DIR/anonymous_session_read_scope_test.sql"

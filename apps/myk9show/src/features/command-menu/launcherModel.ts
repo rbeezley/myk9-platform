@@ -31,10 +31,11 @@ export interface LauncherLayout<G> {
 }
 
 /**
- * Columns follow the content: one column per group up to three, so a show page's three show groups
- * sit side by side and a page with one short group gets a single narrow column. More groups than
- * that (a trial page inside a show that also lists its own tools) share the three columns in their
- * order, each column taking whole groups until it holds about a third of the rows.
+ * Columns follow the content: one column per group up to three, so a page with a few short groups
+ * sits side by side and a page with one short group gets a single narrow column. More groups than
+ * that (a show's six tool groups) share the three columns in their order, each column taking whole
+ * groups; the next group starts a new column when adding it would overshoot a third of the rows
+ * by more than half its own size (MYK9-3120), so the columns come out near equal.
  */
 export function launcherLayout<G extends { id: string }>(
   groups: readonly G[],
@@ -59,7 +60,9 @@ export function launcherLayout<G extends { id: string }>(
     const groupsLeft = content.length - index;
     const columnsLeft = MAX_LAUNCHER_COLUMNS - columns.length - 1;
     const startNew =
-      current.length > 0 && columnsLeft > 0 && (rows >= target || groupsLeft <= columnsLeft);
+      current.length > 0 &&
+      columnsLeft > 0 &&
+      (rows + size(group) / 2 > target || groupsLeft <= columnsLeft);
     if (startNew) {
       columns.push(current);
       current = [];

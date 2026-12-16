@@ -379,7 +379,7 @@ describe('class step bar (MYK9-1783)', () => {
       const first = within(region).getAllByRole('listitem')[0]!;
       expect(
         within(first).getByRole('button', {
-          name: 'Print paperwork: armband labels, check-in sheet, score sheets. Not done, 0 of 3 printed. Show print records',
+          name: 'Print paperwork: armband labels, run order (check-in sheet), score sheets. Not done, 0 of 3 printed. Show print records',
         })
       ).toBeInTheDocument();
       expect(within(first).getAllByRole('button')).toHaveLength(1);
@@ -389,7 +389,9 @@ describe('class step bar (MYK9-1783)', () => {
     it('counts only the documents this class has', () => {
       renderBar();
       expect(
-        card(/^Print paperwork: check-in sheet, score sheets\. Not done, 0 of 2 printed/)
+        card(
+          /^Print paperwork: run order \(check-in sheet\), score sheets\. Not done, 0 of 2 printed/
+        )
       ).toBeVisible();
     });
 
@@ -424,7 +426,7 @@ describe('class step bar (MYK9-1783)', () => {
       };
       const [checkIn, scores] = [printable[0]!, printable[1]!];
       expect(named([checkIn, scores])).toBe(
-        'Print paperwork: check-in sheet, score sheets. Not done, 0 of 2 printed. Show print records'
+        'Print paperwork: run order (check-in sheet), score sheets. Not done, 0 of 2 printed. Show print records'
       );
       expect(
         named([
@@ -432,21 +434,21 @@ describe('class step bar (MYK9-1783)', () => {
           { ...scores, state: 'current' },
         ])
       ).toBe(
-        'Print paperwork: check-in sheet, score sheets. Done, 2 of 2 printed. Show print records'
+        'Print paperwork: run order (check-in sheet), score sheets. Done, 2 of 2 printed. Show print records'
       );
       expect(named([{ ...checkIn, state: 'stale' }, scores])).toBe(
-        'Print paperwork: check-in sheet, score sheets. Needs reprint, 0 of 2 printed. Show print records'
+        'Print paperwork: run order (check-in sheet), score sheets. Needs reprint, 0 of 2 printed. Show print records'
       );
       const allUnknown = [
         unknown('check-in-sheet', 'Check-in sheet'),
         unknown('scoresheet', 'Score sheets'),
       ];
       expect(named(allUnknown)).toBe(
-        'Print paperwork: check-in sheet, score sheets. Print status unknown. Show print records'
+        'Print paperwork: run order (check-in sheet), score sheets. Print status unknown. Show print records'
       );
       // Mixed known and unknown is still unknown.
       expect(named([{ ...checkIn, state: 'current' }, allUnknown[1]!])).toBe(
-        'Print paperwork: check-in sheet, score sheets. Print status unknown. Show print records'
+        'Print paperwork: run order (check-in sheet), score sheets. Print status unknown. Show print records'
       );
       // A reprint outranks unknown.
       expect(named([{ ...checkIn, state: 'stale' }, allUnknown[1]!])).toContain('Needs reprint');

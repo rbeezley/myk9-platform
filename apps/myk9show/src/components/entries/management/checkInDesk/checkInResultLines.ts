@@ -32,7 +32,7 @@ export function checkedInAllLine(dogs: number, runs: number, dogsStillWaiting: n
 
 /** The entry form's "Check in all" button. */
 export function checkInAllRunsLabel(runs: number): string {
-  return `Check in all ${countLabel(runs, 'run')} today`;
+  return runs === 1 ? 'Check in 1 run today' : `Check in all ${runs} runs today`;
 }
 
 /** After the entry form's "Check in all": what changed, and that nothing is left on this form. */

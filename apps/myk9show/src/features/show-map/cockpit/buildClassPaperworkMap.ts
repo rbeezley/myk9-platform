@@ -22,7 +22,7 @@ import { buildArmbandPaperworkDescriptor, derivePaperworkPrintState } from './pa
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 
 const REPORTS = [
-  { id: 'check-in-sheet', label: 'Check-in sheet' },
+  { id: 'check-in-sheet', label: 'Run order (check-in sheet)' },
   { id: 'scoresheet', label: 'Score sheets' },
   { id: 'results-sheet', label: 'Results' },
   { id: 'armband-labels', label: 'Armband labels' },

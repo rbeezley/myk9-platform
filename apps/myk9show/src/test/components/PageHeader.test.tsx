@@ -25,9 +25,28 @@ describe('PageHeader', () => {
         title="Shows"
       />
     );
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
     // "Shows" appears in both the sr-only h1 and the breadcrumb
     expect(screen.getAllByText('Shows')).toHaveLength(2);
+  });
+
+  it('shows one Home link, not an icon and a Home crumb (MYK9-3106)', () => {
+    renderWithRouter(
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Home', href: '/secretary/dashboard' },
+          { label: 'Fall Trial', href: '/shows/1' },
+        ]}
+        title="Fall Trial"
+      />
+    );
+    expect(screen.getAllByRole('link', { name: 'Home' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'href',
+      '/secretary/dashboard'
+    );
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('h-11', 'w-11');
+    expect(screen.queryByText('Home')).not.toBeInTheDocument();
   });
 
   it('renders sr-only title for accessibility', () => {

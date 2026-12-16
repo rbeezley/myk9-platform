@@ -41,7 +41,11 @@ export function PageHeader({
   hideBreadcrumbOnPhone = false,
 }: PageHeaderProps) {
   // Ancestors folded into "…" below `sm`: everything before the immediate parent.
-  const foldCount = Math.max(0, breadcrumbs.length - 2);
+  // A trail that opens with a "Home" crumb (a manager's show page) lets the home icon carry that
+  // crumb's destination instead of showing both (MYK9-3106).
+  const homeCrumb = breadcrumbs[0]?.label === 'Home' ? breadcrumbs[0] : undefined;
+  const crumbs = homeCrumb ? breadcrumbs.slice(1) : breadcrumbs;
+  const foldCount = Math.max(0, crumbs.length - 2);
   return (
     <div className={cn('space-y-1', className)}>
       {!showTitle && !omitTitle && <h1 className="sr-only">{title}</h1>}
@@ -61,7 +65,8 @@ export function PageHeader({
           {/* -my-2 keeps the breadcrumb row its original height while giving the
               only tap target in it a 44px box instead of the old 24px. */}
           <Link
-            to="/"
+            to={homeCrumb?.href ?? '/'}
+            onClick={homeCrumb?.onClick}
             aria-label="Home"
             className="-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -72,8 +77,8 @@ export function PageHeader({
               <ChevronRight className="h-3.5 w-3.5" />…
             </span>
           )}
-          {breadcrumbs.map((item, i) => {
-            const isLast = i === breadcrumbs.length - 1;
+          {crumbs.map((item, i) => {
+            const isLast = i === crumbs.length - 1;
             const isMiddle = i > 0 && !isLast;
             return (
               <span

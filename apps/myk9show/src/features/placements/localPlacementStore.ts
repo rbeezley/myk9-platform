@@ -255,9 +255,9 @@ export function settleFlipOrder(
   classId: string,
   order: StoredFlipOrder,
   notice: PlacementNotice | null
-): void {
+): boolean {
   const key = JSON.stringify(order);
-  updateLocalPlacements(showId, state => ({
+  return updateLocalPlacements(showId, state => ({
     ...state,
     flips: state.flips.flatMap(flip => {
       if (flip.classId !== classId) return [flip];

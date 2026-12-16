@@ -5,12 +5,16 @@ const recordCoinFlips = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
 vi.mock('@/features/show-map/classTiesMutations', () => ({ recordCoinFlips }));
+const currentUser = vi.hoisted(() => ({ id: 'user-1' as string | null }));
+vi.mock('@/features/placements/placementOwner', () => ({
+  currentAuthUserId: async () => currentUser.id,
+}));
 vi.mock('sonner', () => ({ toast: { error: toastError, success: toastSuccess } }));
 
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { readLocalPlacements } from '@/features/placements/localPlacementStore';
+import { addPendingFlip, readLocalPlacements } from '@/features/placements/localPlacementStore';
 import { COIN_FLIP_KEPT_MESSAGE, useRecordCoinFlip } from './useRecordCoinFlip';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -27,6 +31,7 @@ const input = {
 
 beforeEach(() => {
   localStorage.clear();
+  currentUser.id = 'user-1';
   recordCoinFlips.mockReset();
   toastError.mockReset();
   toastSuccess.mockReset();
@@ -39,7 +44,9 @@ describe('useRecordCoinFlip', () => {
 
     await act(() => result.current.save(input));
 
-    expect(recordCoinFlips).toHaveBeenCalledWith({ classId: 'class-1', orders: [['a', 'b']] });
+    expect(recordCoinFlips).toHaveBeenCalledWith(
+      expect.objectContaining({ classId: 'class-1', orders: [['a', 'b']] })
+    );
     expect(toastSuccess).toHaveBeenCalledWith('Coin flip saved');
   });
 
@@ -77,5 +84,48 @@ describe('useRecordCoinFlip', () => {
         : undefined,
     });
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('online: retires a queued offline order for the same dogs as each group is saved', async () => {
+    addPendingFlip(
+      'show-1',
+      {
+        classId: 'class-1',
+        trialId: 'trial-1',
+        className: 'x',
+        orders: [{ entryIds: ['b', 'a'], scores: {} }],
+      },
+      'user-1'
+    );
+    recordCoinFlips.mockImplementation(async (arg: { onGroupSaved: (o: string[]) => void }) => {
+      arg.onGroupSaved(['a', 'b']);
+      throw { code: 'MK016' };
+    });
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save(input).catch(() => undefined));
+
+    // The first group was saved before the refusal: its older queued order is gone.
+    expect(readLocalPlacements('show-1').flips).toEqual([]);
+  });
+
+  it('offline: another account owning waiting placements is refused with a clear code', async () => {
+    addPendingFlip(
+      'show-1',
+      {
+        classId: 'class-9',
+        trialId: 't',
+        className: 'x',
+        orders: [{ entryIds: ['z'], scores: {} }],
+      },
+      'someone-else'
+    );
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save({ ...input, online: false }).catch(() => undefined));
+
+    expect(toastError).toHaveBeenCalled();
+    expect(toastError.mock.calls[0]?.[0]).toMatch(/Another account has unsent placements/);
+    expect(readLocalPlacements('show-1').flips.some(f => f.classId === 'class-1')).toBe(false);
   });
 });

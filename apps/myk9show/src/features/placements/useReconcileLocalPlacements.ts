@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { classHasUnsyncedScores } from '@/features/results-tab/useClassUnsyncedScores';
+import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
@@ -42,7 +42,7 @@ function depsFor(showId: string): ReconcileDeps {
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
       // scores through a download, so they are not the server's answer.
       for (const classId of classIds) {
-        if (await classHasUnsyncedScores(classId)) return true;
+        if (await classHasUnsyncedReplicaScores(classId)) return true;
       }
       return false;
     },

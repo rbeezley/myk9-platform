@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+
 import {
   applyLocalPlacements,
   type LocalPlacement,
@@ -16,6 +18,16 @@ import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTa
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import type { SecretaryEntry } from './secretaryTypes';
+
+let warnedNotKept = false;
+function warnPlacementsNotKept(): void {
+  if (warnedNotKept) return;
+  warnedNotKept = true;
+  toast.error('Placements are hidden on this laptop', {
+    description:
+      'This laptop could not keep a record of them (its storage is full or blocked, or no account is signed in). Free some space or sign in again.',
+  });
+}
 
 function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -111,14 +123,25 @@ export async function computeLocalPlacements(
     isNationals: show?.isNationals === true,
     state,
   });
-  // Only an account that is known can keep what the laptop showed; a failed write must not hide
-  // the entries themselves.
-  if (Object.keys(result.snapshots).length > 0 && userId !== null) {
-    updateLocalPlacements(showId, current => ({
-      ...current,
-      userId: current.userId ?? userId,
-      snapshots: { ...current.snapshots, ...result.snapshots },
-    }));
+  // The laptop may show (and print) placements only if it can keep what it showed, to compare
+  // with the server later. Otherwise they are withheld, and the secretary is told why.
+  if (Object.keys(result.snapshots).length > 0) {
+    const kept =
+      userId !== null &&
+      updateLocalPlacements(showId, current => ({
+        ...current,
+        userId: current.userId ?? userId,
+        snapshots: { ...current.snapshots, ...result.snapshots },
+      }));
+    if (!kept) {
+      warnPlacementsNotKept();
+      return new Map(
+        [...result.placements.keys()].map(id => [
+          id,
+          { placement: null, tie: null, tiebreak: null },
+        ])
+      );
+    }
   }
   return result.placements.size > 0 ? result.placements : null;
 }

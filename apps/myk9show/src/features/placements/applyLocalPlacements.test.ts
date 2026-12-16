@@ -204,7 +204,9 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
       [entry('a', { ruleKnown: false }), entry('b')],
       offline(['a'])
     );
-    expect(result.placements.size).toBe(0);
+    // No placements at all, so no old winners stay on screen or on a printed sheet.
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(placed(result, 'b')).toEqual([null, null]);
     expect(result.snapshots).toEqual({});
   });
 });

@@ -123,11 +123,17 @@ export function applyLocalPlacements(
   const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
   for (const [classId, members] of byClass) {
-    if (members.some(m => !m.ruleKnown)) continue;
     const flip = context.state.flips.find(f => f.classId === classId);
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
     const waiting = Boolean(context.state.snapshots[classId]);
     if (!holdsUnsent && !flip && !waiting) continue;
+    if (members.some(m => !m.ruleKnown)) {
+      // The ranking rule could not be read here: show no placements rather than old winners.
+      for (const member of members) {
+        placements.set(member.id, { placement: null, tie: null, tiebreak: null });
+      }
+      continue;
+    }
 
     const inputs = new Map(members.map(m => [m.id, toInput(m)]));
     for (const [id, rank] of validFlipRanks(flip, inputs)) {

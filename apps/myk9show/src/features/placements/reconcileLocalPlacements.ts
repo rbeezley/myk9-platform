@@ -107,7 +107,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   for (const flip of start.flips) {
     const scores = await deps.readScores(flip.classId);
     for (const order of flip.orders) {
-      const settle = (line: string | null) =>
+      const settle = (line: string | null): boolean =>
         settleFlipOrder(
           deps.showId,
           flip.classId,
@@ -118,15 +118,17 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
         id => scores[id] !== undefined && scores[id] === order.scores[id]
       );
       if (!unchanged) {
-        settle(DROPPED_LINE);
+        if (!settle(DROPPED_LINE)) return 'waiting';
         continue;
       }
       try {
         await deps.sendFlips({ classId: flip.classId, orders: [order.entryIds] });
-        settle(null);
+        // Sent: if this cannot be recorded the order would be sent again, which the server
+        // treats as the same flip, so retry the bookkeeping on the next pass.
+        if (!settle(null)) return 'waiting';
       } catch (error) {
         if (!isFlipRefusal(error)) return 'waiting';
-        settle(REFUSED_LINE);
+        if (!settle(REFUSED_LINE)) return 'waiting';
       }
     }
   }
@@ -143,7 +145,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   }
 
   // 3. Done: what was compared is cleared (anything saved while this ran stays for the next pass).
-  updateLocalPlacements(deps.showId, current => {
+  const saved = updateLocalPlacements(deps.showId, current => {
     const snapshots = { ...current.snapshots };
     for (const classId of classIds) {
       if (JSON.stringify(snapshots[classId]) === JSON.stringify(start.snapshots[classId])) {
@@ -156,5 +158,6 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
       notices: [...current.notices, ...notices],
     };
   });
-  return 'done';
+  // Cleanup that could not be kept is retried: the notices are rebuilt on the next pass.
+  return saved ? 'done' : 'waiting';
 }

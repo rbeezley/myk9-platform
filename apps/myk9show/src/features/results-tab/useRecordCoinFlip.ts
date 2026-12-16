@@ -62,22 +62,29 @@ export function useRecordCoinFlip(showId: string) {
           userId
         );
         if (result === 'not-yours') {
-          throw new Error(
-            'Another account has unsent placements on this laptop. Sign in with it to send them, then record the flip.'
-          );
+          throw Object.assign(new Error('Another account has unsent placements'), {
+            code: 'PLACEMENTS_OTHER_ACCOUNT',
+          });
         }
         if (result === 'not-kept') {
-          throw new Error(
-            'This laptop could not keep the coin flip (its storage is full or blocked). Free some space and try again.'
-          );
+          throw Object.assign(new Error('The coin flip could not be kept on this laptop'), {
+            code: 'PLACEMENTS_NOT_KEPT',
+          });
         }
         invalidatePlacementReaders(queryClient, showId);
         return 'kept';
       }
-      await recordCoinFlips({ classId: input.classId, orders: input.orders });
-      // The server now holds this order; an older one queued offline must never replay over it.
-      retireFlipOrders(showId, input.classId, input.orders);
-      invalidatePlacementReaders(queryClient, showId);
+      try {
+        // The server now holds each saved order; an older one queued offline must never replay
+        // over it, even when a later group is refused.
+        await recordCoinFlips({
+          classId: input.classId,
+          orders: input.orders,
+          onGroupSaved: order => retireFlipOrders(showId, input.classId, [order]),
+        });
+      } finally {
+        invalidatePlacementReaders(queryClient, showId);
+      }
       return 'sent';
     },
     onSuccess: outcome =>

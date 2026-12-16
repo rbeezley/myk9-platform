@@ -18,16 +18,26 @@ import {
 } from '@/features/placements/localPlacementStore';
 import { replicatedEntriesTable } from '@/services/replication';
 
-/** The check itself, for callers that must not trust a hook value that may be a render behind. */
-export async function classHasUnsyncedScores(classId: string): Promise<boolean> {
-  // A coin flip or placement comparison still waiting on this laptop counts too: the server may
-  // hold an older winner, so results must not be posted yet.
-  if (classHasPendingPlacementWork(classId)) return true;
+/**
+ * Whether this device still holds a score for the class that the server has not acknowledged
+ * (a dirty row, or a pending or failed mutation). The replica only: reconciling placements waits
+ * on exactly this, so it must not include the placement work it exists to clear.
+ */
+export async function classHasUnsyncedReplicaScores(classId: string): Promise<boolean> {
   const entries = await replicatedEntriesTable.getEntriesByClass(classId);
   const flags = await Promise.all(
     entries.map(entry => replicatedEntriesTable.hasUnsyncedLocalWork(entry.id))
   );
   return flags.some(Boolean);
+}
+
+/**
+ * The Release gate: unsent scores, or a coin flip or placement comparison still queued on this
+ * laptop (the server may hold an older winner).
+ */
+export async function classHasUnsyncedScores(classId: string): Promise<boolean> {
+  if (classHasPendingPlacementWork(classId)) return true;
+  return classHasUnsyncedReplicaScores(classId);
 }
 
 export function useClassUnsyncedScores(classId: string | null): boolean | null {

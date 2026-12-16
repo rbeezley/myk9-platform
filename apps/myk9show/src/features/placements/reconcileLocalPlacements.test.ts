@@ -307,4 +307,21 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(sendFlips).not.toHaveBeenCalled();
     expect(readLocalPlacements(SHOW).flips).toHaveLength(1);
   });
+
+  it('does not claim to be done when its cleanup could not be kept, and does not wait on its own queue', async () => {
+    withState({ snapshots: { 'class-1': snapshot(2) } });
+    const fail = () => {
+      throw new Error('storage blocked');
+    };
+    const spies = [
+      vi.spyOn(localStorage, 'setItem').mockImplementation(fail),
+      vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
+    ];
+    try {
+      expect(await reconcileLocalPlacements(deps())).toBe('waiting');
+    } finally {
+      spies.forEach(spy => spy.mockRestore());
+    }
+    expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+  });
 });

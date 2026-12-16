@@ -4,8 +4,20 @@ import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor, createTestQueryClient } from '@/test/utils/testUtils';
 
 const mockRpc = vi.fn();
+const abortSignals: AbortSignal[] = [];
 vi.mock('@/services/database/supabaseClient', () => ({
-  supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
+  supabase: {
+    // A thenable like the real builder, so `.abortSignal()` chains (the Submit re-read uses it).
+    rpc: (...args: unknown[]) => {
+      const answer = Promise.resolve(mockRpc(...args));
+      return Object.assign(answer, {
+        abortSignal: (signal: AbortSignal) => {
+          abortSignals.push(signal);
+          return answer;
+        },
+      });
+    },
+  },
 }));
 
 import {
@@ -13,6 +25,7 @@ import {
   useWizardClubWaivers,
   WAIVERS_UNACCEPTED_REASON,
   WAIVERS_UNAVAILABLE_REASON,
+  WAIVER_REREAD_DEADLINE_MS,
 } from './useWizardClubWaivers';
 
 const row = {
@@ -38,6 +51,7 @@ function setup(props: { dogIds: string[]; enabled?: boolean }) {
 describe('useWizardClubWaivers (MYK9-3064)', () => {
   beforeEach(() => {
     mockRpc.mockReset();
+    abortSignals.length = 0;
     window.localStorage.clear();
   });
 
@@ -376,6 +390,48 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       await act(async () => {
         await expect(result.current.record()).rejects.toThrow(/can only be recorded online/);
       });
+    });
+
+    // Codex PR 5309 r6: Wi-Fi with no uplink can stall the request instead of failing it.
+    it('a stalled re-read at submit gives up after the deadline and keys a show without known waivers', async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'Load failed' } });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(result.current.status).toBe('unread'));
+      mockRpc.mockReturnValue(new Promise(() => {}));
+      vi.useFakeTimers();
+      try {
+        let settled = false;
+        const submit = result.current.record().then(() => {
+          settled = true;
+        });
+        await vi.advanceTimersByTimeAsync(WAIVER_REREAD_DEADLINE_MS - 1);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await submit;
+        expect(settled).toBe(true);
+        expect(abortSignals.at(-1)?.aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
+    });
+
+    it('a stalled re-read at a show known to need waivers asks the desk to reconnect', async () => {
+      window.localStorage.setItem('myk9.showWaiversRequired.v1.show-1', '1');
+      mockRpc.mockResolvedValue({ data: null, error: { message: 'Load failed' } });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: 'owner-1' });
+      await waitFor(() => expect(result.current.status).toBe('unread'));
+      mockRpc.mockReturnValue(new Promise(() => {}));
+      vi.useFakeTimers();
+      try {
+        const submit = expect(result.current.record()).rejects.toThrow(
+          /can only be recorded online/
+        );
+        await vi.advanceTimersByTimeAsync(WAIVER_REREAD_DEADLINE_MS);
+        await submit;
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('a genuine server error at submit stops the entry with a worded error', async () => {

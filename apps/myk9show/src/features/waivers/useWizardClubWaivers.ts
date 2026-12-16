@@ -76,10 +76,46 @@ export interface WizardClubWaivers {
   refresh: () => void;
 }
 
-async function fetchAndRemember(showId: string): Promise<ShowWaiver[]> {
-  const list = await fetchShowWaivers(showId);
+async function fetchAndRemember(showId: string, signal?: AbortSignal): Promise<ShowWaiver[]> {
+  const list = await fetchShowWaivers(showId, signal);
   rememberShowRequiresWaivers(showId, list.length > 0);
   return list;
+}
+
+/** How long Submit waits for the fresh waiver list before treating the server as unreachable. */
+export const WAIVER_REREAD_DEADLINE_MS = 8_000;
+
+/** The fresh read before recording gave no answer in time: venue Wi-Fi with no uplink, say. */
+class WaiverRereadTimeout extends Error {
+  constructor() {
+    super('Failed to fetch: the club waiver list did not answer in time');
+    this.name = 'WaiverRereadTimeout';
+  }
+}
+
+/**
+ * The re-read at Submit, bounded (Codex PR 5309 r6): get_show_waivers is not one of the reads
+ * readDeadlineFetch deadlines, and on Wi-Fi with no working uplink an unbounded request would
+ * hold Submit forever. Expiry reads as unreachable, so the known-waiver policy decides.
+ */
+async function rereadWithDeadline(showId: string): Promise<ShowWaiver[]> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Raced as well as aborted, so no layer that ignores the signal can hold Submit.
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new WaiverRereadTimeout());
+    }, WAIVER_REREAD_DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([fetchAndRemember(showId, controller.signal), deadline]);
+  } catch (error) {
+    if (controller.signal.aborted) throw new WaiverRereadTimeout();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -199,7 +235,7 @@ export function useWizardClubWaivers({
     let current: ShowWaiver[];
     try {
       if (deviceIsOffline(onlineManager.isOnline())) throw new TypeError('Failed to fetch');
-      current = await fetchAndRemember(showId);
+      current = await rereadWithDeadline(showId);
       queryClient.setQueryData(queryKeys.showWaivers(showId), current);
     } catch (error) {
       if (paper && serverUnreachable(error)) {

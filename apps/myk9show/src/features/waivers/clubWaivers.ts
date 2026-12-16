@@ -91,8 +91,12 @@ export function namesForWaiver(names: readonly string[]): string {
 }
 
 /** An empty list means the show requires no club waiver; a failure throws. */
-export async function fetchShowWaivers(showId: string): Promise<ShowWaiver[]> {
-  const { data, error } = await supabase.rpc('get_show_waivers', { p_show_id: showId });
+export async function fetchShowWaivers(
+  showId: string,
+  signal?: AbortSignal
+): Promise<ShowWaiver[]> {
+  const request = supabase.rpc('get_show_waivers', { p_show_id: showId });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return (data ?? []).map(row => ({
     waiverId: row.waiver_id,

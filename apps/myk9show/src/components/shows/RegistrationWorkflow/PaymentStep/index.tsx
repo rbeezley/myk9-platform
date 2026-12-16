@@ -6,6 +6,7 @@ import type { PaymentMethod } from '@/types/show-registration-types';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { NO_ENTRY_FEE_MESSAGE, parseJuniorHandlerFee } from './utils';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
+import { EarlyDiscountNoticeAlert } from './EarlyDiscountNoticeAlert';
 import { PaymentMethodSelector } from './PaymentMethodSelector';
 import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
@@ -58,8 +59,11 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   // Resolved here, from the same hook the wizard's Next gate and the class step
   // use, rather than threaded down as a prop: one rule, one reader, no chance of
   // this step and the gate disagreeing about whether the zone is known.
-  const { isReady: entryWindowTimezoneReady, isUnavailable: entryWindowTimezoneUnavailable } =
-    useEntryWindowTimezone(showId);
+  const {
+    isReady: entryWindowTimezoneReady,
+    isUnavailable: entryWindowTimezoneUnavailable,
+    timeZone: entryWindowTimeZone,
+  } = useEntryWindowTimezone(showId);
 
   // Resolved by the PAGE and handed down, so the entries panel and these
   // controls can never disagree about how the entry is being paid for. The
@@ -146,6 +150,14 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
                   : 'Review your fees and select a payment method.'}
         </p>
       </div>
+
+      <EarlyDiscountNoticeAlert
+        show={show}
+        timeZone={entryWindowTimeZone}
+        zoneReady={entryWindowTimezoneReady}
+        waitlistOnly={waitlistOnly}
+        drawEntry={drawEntry}
+      />
 
       {!entryWindowTimezoneReady && (
         // Two states the user experiences very differently, split the way the

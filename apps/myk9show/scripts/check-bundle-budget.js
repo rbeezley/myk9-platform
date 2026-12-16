@@ -81,6 +81,8 @@ export const BUDGETS = {
   // measured 12552.7; raised to 12560 with the coordinator's agreement so the next small PR keeps room.
   // 2026-12-16 MYK9-3126: the AKC standing rule text printed in all eight premium styles measured 12562.4;
   // raised to 12568 (the rules are app text, not code that can shrink).
+  // 2026-12-16 MYK9-3147: the Waitlist panel's entry-access states (closed, not yet open, day over)
+  // measured 12568.6; raised to 12576, the wording is app text on an existing screen.
   // 2026-12-16 MYK9-3149: Apply to all trials names its copy scope (picks, else entered) and the
   // added cost; measured 12568.3, raised to 12576 (small user-facing logic, not shrinkable).
   precacheTotalKb: 12576,

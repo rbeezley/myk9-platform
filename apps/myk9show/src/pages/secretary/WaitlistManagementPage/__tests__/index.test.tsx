@@ -8,6 +8,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, createTestQueryClient } from '@/test/utils/testUtils';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import { useTrialStore } from '@/store/trialStore';
 import WaitlistManagementPage from '../index';
 
 const state = vi.hoisted(() => ({
@@ -132,7 +133,15 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
     queryFn: () =>
       state.settingsPending
         ? new Promise<never>(() => undefined)
-        : Promise.resolve({ config: { waitlistPaymentDeadlineHours: 24 }, autoOffer: false }),
+        : Promise.resolve({
+            config: {
+              waitlistPaymentDeadlineHours: 24,
+              entryCloseDate: '2026-09-01',
+              entryCloseTime: null,
+            },
+            autoOffer: false,
+            drawPeriod: { entryOpenDate: null, entryOpenTime: null },
+          }),
   }),
 }));
 
@@ -571,5 +580,45 @@ describe('WaitlistManagementPage', () => {
       expect(button.className).toContain('h-11');
       expect(button.className).not.toContain('h-8');
     }
+  });
+
+  // MYK9-3147: the page hands the card the show's entry window and the show's zone.
+  describe('entry access wiring', () => {
+    const readTrials = (ready: boolean) =>
+      useTrialStore.setState({
+        trials: ready
+          ? ([
+              { id: 't1', showId: 'show-1', trialDate: '2026-10-10', timezone: 'America/Chicago' },
+            ] as never)
+          : [],
+        trialsReadStatus: ready ? 'ready' : 'loading',
+      });
+
+    it('reads the settings window in the show zone and leads with the closed moment', async () => {
+      // Before the judge-day (Oct 10) and after the settings' close day (Sep 1), so the window
+      // decides, and a Chicago close prints CDT: a dropped zone would print EDT.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T15:00:00Z') });
+      try {
+        readTrials(true);
+        render(<WaitlistManagementPage showId="show-1" />);
+        await screen.findByText('Otherjudge');
+        viewWaitList('Judge One');
+        expect(await screen.findByText('Online entries closed')).toBeInTheDocument();
+        expect(screen.getByTestId('available-online')).toHaveTextContent(
+          'Entries closed Sep 1 at 11:59 PM CDT.'
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('claims nothing while the show zone is unread', async () => {
+      readTrials(false);
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
+      viewWaitList('Judge One');
+      expect(await screen.findByText('Unused spots')).toBeInTheDocument();
+      expect(screen.queryByText('This day has passed')).not.toBeInTheDocument();
+    });
   });
 });

@@ -11,6 +11,7 @@ import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import { ClubWaiversSection } from './ClubWaiversSection';
+import { FollowClubOption } from '@/features/club-follows/FollowClubOption';
 import { ExhibitorNoteField } from '@/features/exhibitor-notes/ExhibitorNoteField';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
@@ -29,6 +30,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   onAgreementChange,
   agreedToEntryAgreement = false,
   clubWaivers,
+  followClub,
   preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
@@ -290,6 +292,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           hostingClubName={show?.clubName}
         />
       )}
+
+      {followClub && <FollowClubOption follow={followClub} clubName={show?.clubName} />}
 
       {/* MYK9-3095: her own entry only; saved on submit, before anything is filed or paid. */}
       {!staffWorkflow && showId && <ExhibitorNoteField showId={showId} />}

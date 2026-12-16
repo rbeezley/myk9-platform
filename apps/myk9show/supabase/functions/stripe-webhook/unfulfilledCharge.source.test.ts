@@ -5,6 +5,8 @@
 // tested in _shared/unfulfilledChargeRefund.test.ts; this pins that every
 // paid-got-nothing exit of the cart path QUEUES, and that no alert the
 // webhook still raises tells an operator to refund outside the queue.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { instructsManualRefund } from '../_shared/refundAlertCopy';
 import { readStripeWebhookSource } from '../../../src/test/utils/stripeWebhookSource';
@@ -63,9 +65,14 @@ describe('stripe-webhook: a paid checkout that created nothing is queued (MYK9-9
   });
 
   it('a payment link never stamps an entry deleted after the pre-read (MYK9-3114)', () => {
-    const stamp = source.indexOf(".eq('payment_status', 'pending')");
-    expect(stamp).toBeGreaterThan(0);
-    const select = source.indexOf(".select('id')", stamp);
-    expect(source.slice(stamp, select)).toContain(".is('deleted_at', null)");
+    const linkSource = readFileSync(resolve(__dirname, 'entryPaymentRequest.ts'), 'utf8');
+    const stampStart = linkSource.indexOf(".eq('payment_status', 'pending')");
+    expect(stampStart).toBeGreaterThan(0);
+    const stamp = linkSource.slice(stampStart, linkSource.indexOf(".select('id')", stampStart));
+    expect(stamp).toContain(".is('deleted_at', null)");
+    const lifecycleStart = linkSource.indexOf(".eq('entry_status', 'pending-payment')");
+    expect(lifecycleStart).toBeGreaterThan(stampStart);
+    const lifecycle = linkSource.slice(lifecycleStart, linkSource.indexOf(';', lifecycleStart));
+    expect(lifecycle).toContain(".is('deleted_at', null)");
   });
 });

@@ -252,7 +252,9 @@ handle<GeneratePremiumPayload>(
       profiles.map(p => p.venue_key),
       { venueName: show.venue_name as string | null, location: show.location as string | null }
     );
-    const venueProfile = profiles.find(p => p.venue_key === venueProfileKey) ?? null;
+    const venueProfile = venueProfileKey
+      ? (new Map(profiles.map(p => [p.venue_key, p])).get(venueProfileKey) ?? null)
+      : null;
     const { vetClinic, accommodations } = resolveVenueSupplemental(
       template as Record<string, unknown> | null,
       venueProfile

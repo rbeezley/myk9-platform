@@ -86,7 +86,7 @@ describe('PaymentStep: early-entry price line (MYK9-3101)', () => {
     render(<PaymentStepHarness {...baseProps} />);
     expect(
       screen.getByText(
-        'Early-entry price through Tuesday, March 3, 2099. After that each entry costs $5 more.'
+        'Early-entry price through Tuesday, March 3, 2099. After that the regular entry fee is $5 higher.'
       )
     ).toBeInTheDocument();
   });

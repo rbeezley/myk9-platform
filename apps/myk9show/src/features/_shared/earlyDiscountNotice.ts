@@ -3,6 +3,9 @@
  * becomes (wording chosen by the owner, 2026-12-16). Same rule as the price itself
  * (`isEarlyDiscountOver`), so the line can never disagree with the total.
  *
+ * "Regular" because a declared junior handler pays the junior fee, which the date does not move
+ * (Codex, PR 5340).
+ *
  * Shown only when the club set a discount date AND the day-of fee is above the pre-entry fee:
  * without a higher price to end into, the date changes nothing and saying so would mislead.
  */
@@ -43,5 +46,5 @@ export function earlyDiscountNotice(
   const over = isEarlyDiscountOver({ earlyDiscountEndsOn: lastDay, timeZone, now }, pre, dayOf);
   return over
     ? `The early-entry discount ended ${when}.`
-    : `Early-entry price through ${when}. After that each entry costs ${formatMoney(dayOf - pre)} more.`;
+    : `Early-entry price through ${when}. After that the regular entry fee is ${formatMoney(dayOf - pre)} higher.`;
 }

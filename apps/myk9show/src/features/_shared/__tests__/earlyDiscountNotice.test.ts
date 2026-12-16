@@ -15,7 +15,7 @@ const show = {
 describe('earlyDiscountNotice (MYK9-3101)', () => {
   it('states the date and the difference through the last day', () => {
     expect(earlyDiscountNotice(show, ZONE, ON_LAST_DAY)).toBe(
-      'Early-entry price through Wednesday, March 3, 2027. After that each entry costs $5 more.'
+      'Early-entry price through Wednesday, March 3, 2027. After that the regular entry fee is $5 higher.'
     );
   });
 
@@ -32,7 +32,7 @@ describe('earlyDiscountNotice (MYK9-3101)', () => {
         ZONE,
         ON_LAST_DAY
       )
-    ).toContain('$2.50 more');
+    ).toContain('$2.50 higher');
   });
 
   it.each([

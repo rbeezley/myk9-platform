@@ -158,12 +158,11 @@ SELECT pg_temp.expect_eq(
   (SELECT status FROM public.shows WHERE id = pg_temp.id('103')), 'cancelled',
   'D7c a status that is not public is never refused');
 
--- D8 the draw period ended already: the draw writing down its deadline is not refused, a later date is
+-- D8 the draw period ended already: a hand edit of the draw period columns is still checked (Antigravity PR 5343 r1)
 UPDATE public.shows SET status = 'draft' WHERE id = pg_temp.id('103');
-UPDATE public.shows SET draw_close_date = pg_temp.day(-2), draw_close_time = TIME '23:59' WHERE id = pg_temp.id('103');
-SELECT pg_temp.expect_eq(
-  (SELECT (draw_close_date AT TIME ZONE 'UTC')::date::text FROM public.shows WHERE id = pg_temp.id('103')),
-  ((now() AT TIME ZONE 'UTC')::date - 2)::text, 'D8a only the draw period columns change after it ended: allowed');
+SELECT pg_temp.expect_sqlstate(
+  format('UPDATE public.shows SET draw_close_date = %L, draw_close_time = TIME ''23:59'' WHERE id = %L', pg_temp.day(-2), pg_temp.id('103')),
+  '22023', 'D8a a short draw period end after the period ended is still refused');
 SELECT pg_temp.expect_sqlstate(
   format('UPDATE public.shows SET entry_close_date = %L WHERE id = %L', pg_temp.day(-1), pg_temp.id('103')),
   '22023', 'D8b a window change on a short window is still checked');

@@ -80,3 +80,18 @@ export function drawWindowProblem(fields: DrawWindowFields): string | null {
   if (earliest === null) return null;
   return `A random draw needs entries open for at least ${DRAW_WINDOW_MINIMUM_DAYS} days before the draw. Move the end of the draw period (or the entry close) to ${formatDrawWindowMoment(earliest)} or later, or open entries earlier.`;
 }
+
+/**
+ * The database's own plain refusal of a short window (SQLSTATE 22023, trigger
+ * enforce_draw_window_minimum), or null for any other failure. Every writer of the gated columns
+ * shows this instead of a generic "try again".
+ */
+export function drawWindowRefusalMessage(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return code === '22023' &&
+    typeof message === 'string' &&
+    message.startsWith('A random draw needs entries open')
+    ? message
+    : null;
+}

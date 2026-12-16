@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   drawWindowEarliestEnd,
   drawWindowProblem,
+  drawWindowRefusalMessage,
   formatDrawWindowMoment,
 } from '../drawWindowMinimum';
 
@@ -81,5 +82,16 @@ describe('formatDrawWindowMoment', () => {
   it('writes noon and midnight in 12-hour time', () => {
     expect(formatDrawWindowMoment(Date.UTC(2027, 2, 8, 12, 5))).toBe('March 8, 2027 at 12:05 PM');
     expect(formatDrawWindowMoment(Date.UTC(2027, 2, 8, 0, 0))).toBe('March 8, 2027 at 12:00 AM');
+  });
+});
+
+describe('drawWindowRefusalMessage', () => {
+  it('returns the database refusal and nothing else', () => {
+    const message =
+      'A random draw needs entries open for at least 7 days before the draw. Move it.';
+    expect(drawWindowRefusalMessage({ code: '22023', message })).toBe(message);
+    expect(drawWindowRefusalMessage({ code: '22023', message: 'Invalid note' })).toBeNull();
+    expect(drawWindowRefusalMessage({ code: '55000', message })).toBeNull();
+    expect(drawWindowRefusalMessage(null)).toBeNull();
   });
 });

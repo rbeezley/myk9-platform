@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { CoinFlipDialog, type CoinFlipGroupsState } from './CoinFlipDialog';
+import { scoreSignature } from '@/features/placements/localPlacementStore';
 import { coinFlipAction, deriveClassTies } from './coinFlipRows';
 import { useRecordCoinFlip } from './useRecordCoinFlip';
 
@@ -47,7 +48,23 @@ export function CoinFlipPanel({
       saving={coinFlip.isPending}
       onSave={orders =>
         coinFlip
-          .save({ classId: row.id, trialId: row.trialId, orders })
+          .save({
+            classId: row.id,
+            trialId: row.trialId,
+            className: row.name,
+            orders,
+            online,
+            scores: Object.fromEntries(
+              row.tieEntries.map(entry => [
+                entry.entryId,
+                scoreSignature({
+                  faults: entry.faults,
+                  points: entry.pointsEarned,
+                  time: entry.timeSeconds,
+                }),
+              ])
+            ),
+          })
           .then(() => onOpenChange(false))
           .catch(() => undefined)
       }

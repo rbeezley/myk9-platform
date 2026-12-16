@@ -16,8 +16,9 @@ import { armbandAccessibleName } from '@/utils/armbandUtils';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
 import type { ClassTieGroup } from './coinFlipRows';
 
-/** Offline wording, same pattern as the other Results actions that need the server. */
-export const OFFLINE_COIN_FLIP_MESSAGE = 'Connect to record the coin flip';
+/** MYK9-3130: a flip recorded with no connection is kept on this laptop and sent later. */
+export const OFFLINE_COIN_FLIP_NOTE =
+  'No connection. The flip is saved on this laptop and sent when you reconnect.';
 
 function resultLine(group: ClassTieGroup): string {
   const first = group.entries[0];
@@ -59,7 +60,7 @@ interface CoinFlipDialogProps {
 /**
  * Records the coin flip for the dogs tied for a ribbon (MYK9-1473). One tap per dog: the dog that
  * won the flip first, the rest follow; with two dogs the last one is implied. Saving writes every
- * group through `set_class_tie_order`, which needs the server.
+ * group through `set_class_tie_order`, or keeps the flip on the laptop until it reconnects.
  */
 export function CoinFlipDialog({
   open,
@@ -87,7 +88,7 @@ export function CoinFlipDialog({
     groupsState === 'ready' &&
     groups.length > 0 &&
     groups.every((group, index) => orders[index]?.length === group.entries.length);
-  const blocked = !online ? OFFLINE_COIN_FLIP_MESSAGE : null;
+  const note = !online ? OFFLINE_COIN_FLIP_NOTE : null;
 
   const toggle = (group: ClassTieGroup, entryId: string) =>
     setPicksByRank(previous => {
@@ -186,9 +187,9 @@ export function CoinFlipDialog({
           })}
         </div>
 
-        {blocked && (
+        {note && (
           <p role="status" className="text-sm text-muted-foreground">
-            {blocked}
+            {note}
           </p>
         )}
         <DialogFooter>
@@ -204,7 +205,7 @@ export function CoinFlipDialog({
           <Button
             type="button"
             className="min-h-11"
-            disabled={saving || !complete || blocked !== null}
+            disabled={saving || !complete}
             onClick={() => onSave(orders)}
           >
             {saving ? 'Saving…' : 'Save coin flip'}

@@ -355,6 +355,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1863_cancelled_class_writes_test.sql"
   "$TEST_DIR/myk9_1950_per_judge_passcodes_test.sql"
   "$TEST_DIR/myk9_2005_qualified_time_test.sql"
+  "$TEST_DIR/myk9_3130_placement_rule_parity_test.sql"
   "$TEST_DIR/myk9_1975_junior_fee_limit_test.sql"
   "$TEST_DIR/myk9_1931_class_fee_wins_test.sql"
   "$TEST_DIR/myk9_2455_heal_cart_fees_test.sql"

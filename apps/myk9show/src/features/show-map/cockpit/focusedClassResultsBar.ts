@@ -1,4 +1,4 @@
-import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
+import { OFFLINE_COIN_FLIP_NOTE } from '@/features/results-tab/CoinFlipDialog';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { OFFLINE_RELEASE_REASON } from '@/features/results-tab/releaseClassRow';
 
@@ -113,10 +113,10 @@ export function focusedClassResultsBar(
         question: null,
         action: 'coin-flip',
         label: 'Record coin flip',
-        disabled: busy || !gates.online,
+        disabled: busy,
         note: gates.online
           ? 'Some dogs finished with the same score and time. Flip a coin, then record who won.'
-          : OFFLINE_COIN_FLIP_MESSAGE,
+          : OFFLINE_COIN_FLIP_NOTE,
       };
     case 'needs-checking':
       return needsCheckingBar(row, gates, busy);

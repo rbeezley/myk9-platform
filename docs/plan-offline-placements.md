@@ -1,0 +1,40 @@
+# Offline placements and coin flips: one laptop places a class with no internet
+
+> **Status:** Active
+
+Linear: MYK9-3130 (part of the one-laptop show day, MYK9-3133). Owner decisions, 2026-12-16: at least one first-show venue has no usable internet at the secretary's table; placements worked out on the laptop carry no "not yet confirmed" mark on screen or on paper (they print as mySWT prints today); posting to exhibitors still needs a connection (MYK9-2693).
+
+## Why
+
+Typing a class's results in from paper scoresheets works offline, but the class gets no placements until the laptop reconnects. The faults-then-time rule runs only in the server's `recalculate_class_placements`, and a coin flip is a server call. A class that cannot be placed holds up ribbons and the printed results sheet.
+
+## Does this duplicate an existing surface?
+
+No new page, sheet or dialog. The placements show in Show Desk's focused class panel and everywhere else the entries are read. The coin flip uses the existing coin-flip dialog, which no longer refuses offline. `services/scoring/PlacementCalculatorService` claimed offline placement but only its own test imported it. It is deleted.
+
+## One rule, two places (MYK9-2628)
+
+The rule now exists on the device (`features/placements/placementRule.ts`, `rankClass`) as well as on the server. That is the cost of working offline, so it is guarded rather than trusted:
+
+- One fixture file, `supabase/tests/fixtures/placement-rule/cases.json`, covers faults, time, exact ties, a recorded flip, a flip that is incomplete or repeated, a tie across 4th, a tie below 4th, withdrawn, absent and deleted dogs, a Qualified at exactly max time, timed and untimed disciplines, and nationals points.
+- `placementRuleParity.test.ts` runs every case through `rankClass`. The SQL test `myk9_3130_placement_rule_parity_test.sql` embeds the same file and runs it through `recalculate_class_placements`. The TypeScript test fails when the embedded copy differs from the file, so the two cannot drift apart unnoticed.
+
+## What it does
+
+1. **Overlay on read.** `getReplicatedSecretaryEntriesForShow` (the one read Show Desk, Results, reports and result labels share) replaces `final_placement`, `placement_tie` and `placement_tiebreak` with the device's own for a class that, with no connection, holds a score not yet sent, has a coin flip waiting, or has a snapshot waiting for the server. Everything else shows the server's placements untouched.
+2. **Coin flip offline.** The flip is kept in `localStorage` with the scores it was judged against and shown at once. A changed score voids it, as the server does.
+3. **On reconnect** (`reconcileLocalPlacements`): wait until the device has no unsent change; send each flip once (`set_class_tie_order`); download the show; compare the server's placements with the snapshot of what the laptop showed. The server wins on screen. A difference, or a flip the server refused, becomes a notice in the class panel naming the class and the dogs, kept until dismissed. Nothing is overwritten silently on a sheet already printed.
+4. **Unchanged:** Post still needs a connection and says so.
+
+## Known approximations
+
+- The server clears a recorded flip whenever a score in the class changes; the device keeps a server-recorded flip until the server's answer arrives. The comparison in step 3 reports the difference.
+- A dog scored on another device that the laptop never received cannot be seen; the comparison reports it after reconnecting.
+
+## Testing
+
+- Parity: `placementRuleParity.test.ts` and the SQL test (behavioral SQL tests run only in CI).
+- Overlay, snapshot, flip voiding: `applyLocalPlacements.test.ts`; the entries read with the network off: `secretaryReadReplication.localPlacements.test.ts`.
+- Reconnect: `reconcileLocalPlacements.test.ts` (waits for unsent changes, flips sent once and first, difference notice, refused flip, failed download).
+- Coin flip: `useRecordCoinFlip.test.tsx` (offline keeps the flip, sends nothing), dialog and Show Desk bar tests.
+- `verify:offline` on a real laptop (cold reload offline, a whole class typed in, placed and printed, then reconnect): recorded on MYK9-3130 by the owner's device walk, which MYK9-3133 owns.

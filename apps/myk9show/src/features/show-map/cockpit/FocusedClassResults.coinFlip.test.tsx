@@ -184,11 +184,14 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({
-        classId: 'class-1',
-        trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
-      })
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          classId: 'class-1',
+          trialId: 'trial-1',
+          orders: [['Rex', 'Bella']],
+          online: true,
+        })
+      )
     );
   });
 
@@ -219,11 +222,14 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({
-        classId: 'class-1',
-        trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
-      })
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          classId: 'class-1',
+          trialId: 'trial-1',
+          orders: [['Rex', 'Bella']],
+          online: true,
+        })
+      )
     );
   });
 
@@ -264,11 +270,14 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({
-        classId: 'class-1',
-        trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
-      })
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          classId: 'class-1',
+          trialId: 'trial-1',
+          orders: [['Rex', 'Bella']],
+          online: true,
+        })
+      )
     );
   });
 });

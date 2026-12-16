@@ -4,8 +4,9 @@ import { Printer } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { PlacementNotices } from '@/features/placements/PlacementNotices';
 import { ClassResultsTable } from '@/features/results-tab/ClassResultsTable';
-import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
+import { OFFLINE_COIN_FLIP_NOTE } from '@/features/results-tab/CoinFlipDialog';
 import { CoinFlipPanel } from '@/features/results-tab/CoinFlipPanel';
 import { coinFlipAction } from '@/features/results-tab/coinFlipRows';
 import { HideResultsButton, hideBlockedReason } from '@/features/results-tab/HideResultsButton';
@@ -117,6 +118,7 @@ export function FocusedClassResults({
         />
       )}
       {results.refreshFailed && <ResultsRefreshFailedAlert onRetry={results.retry} />}
+      <PlacementNotices showId={showId} classId={classId} />
       <ClassResultsTable showId={showId} row={row} returnTo={fixReturnTo} />
       {coinFlipAction(row) === 'change' && (
         <div className="space-y-1">
@@ -124,13 +126,13 @@ export function FocusedClassResults({
             type="button"
             variant="outline"
             className="min-h-11"
-            disabled={!control.isOnline || busy}
+            disabled={busy}
             onClick={() => control.setCoinFlipOpen(true)}
           >
             Change coin-flip order
           </Button>
           {!control.isOnline && (
-            <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_MESSAGE}</p>
+            <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_NOTE}</p>
           )}
         </div>
       )}

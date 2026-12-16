@@ -10,14 +10,23 @@ vi.mock('sonner', () => ({ toast: { error: toastError, success: toastSuccess } }
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useRecordCoinFlip } from './useRecordCoinFlip';
+import { readLocalPlacements } from '@/features/placements/localPlacementStore';
+import { COIN_FLIP_KEPT_MESSAGE, useRecordCoinFlip } from './useRecordCoinFlip';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={createTestQueryClient()}>{children}</QueryClientProvider>
 );
-const input = { classId: 'class-1', trialId: 'trial-1', orders: [['a', 'b']] };
+const input = {
+  classId: 'class-1',
+  trialId: 'trial-1',
+  className: 'Container Novice',
+  orders: [['a', 'b']],
+  scores: { a: '0||30', b: '0||30' },
+  online: true,
+};
 
 beforeEach(() => {
+  localStorage.clear();
   recordCoinFlips.mockReset();
   toastError.mockReset();
   toastSuccess.mockReset();
@@ -32,6 +41,23 @@ describe('useRecordCoinFlip', () => {
 
     expect(recordCoinFlips).toHaveBeenCalledWith({ classId: 'class-1', orders: [['a', 'b']] });
     expect(toastSuccess).toHaveBeenCalledWith('Coin flip saved');
+  });
+
+  it('offline: keeps the flip on this laptop with the scores it was judged against, sends nothing', async () => {
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save({ ...input, online: false }));
+
+    expect(recordCoinFlips).not.toHaveBeenCalled();
+    expect(readLocalPlacements('show-1').flips).toEqual([
+      {
+        classId: 'class-1',
+        trialId: 'trial-1',
+        className: 'Container Novice',
+        orders: [{ entryIds: ['a', 'b'], scores: { a: '0||30', b: '0||30' } }],
+      },
+    ]);
+    expect(toastSuccess).toHaveBeenCalledWith(COIN_FLIP_KEPT_MESSAGE);
   });
 
   it.each([

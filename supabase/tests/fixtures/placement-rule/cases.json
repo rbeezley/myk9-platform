@@ -1,0 +1,129 @@
+{
+  "_about": "MYK9-3130. One placement rule, two implementations: the device's rankClass (apps/myk9show/src/features/placements/placementRule.ts, run by placementRuleParity.test.ts) and the server's recalculate_class_placements (supabase/tests/myk9_3130_placement_rule_parity_test.sql, which embeds this file verbatim; placementRuleParity.test.ts fails when the two copies differ). Edit a case here and paste the file into the SQL test. Keys must be in ascending order: the rule's last sort key is the entry id, and the SQL test gives entry ids in file order. status is entries.result_status; time is seconds, null for none; tiebreak is the recorded coin flip order (1 won). expected is [placement, tie] per key.",
+  "cases": [
+    {
+      "name": "fewest faults first, then the fastest time; absent, excused, withdrawn and deleted dogs are unplaced",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 1, "time": 12 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 90 },
+        { "key": "c", "status": "qualified", "faults": 1, "time": 11 },
+        { "key": "d", "status": "excused", "faults": 0, "time": 0 },
+        { "key": "e", "status": "absent", "faults": 0, "time": 0 },
+        { "key": "f", "status": "withdrawn", "faults": 0, "time": 0 },
+        { "key": "g", "status": "qualified", "faults": 0, "time": 5, "deleted": true },
+        { "key": "h", "status": "not_qualified", "faults": 0, "time": 5 }
+      ],
+      "expected": { "a": [3, null], "b": [1, null], "c": [2, null], "d": [null, null], "e": [null, null], "f": [null, null], "g": [null, null], "h": [null, null] }
+    },
+    {
+      "name": "a timed class never ranks a Qualified with no time; an untimed one does",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 0 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 30 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": null }
+      ],
+      "expected": { "a": [null, null], "b": [1, null], "c": [null, null] }
+    },
+    {
+      "name": "an untimed class (Obedience, Rally) ranks a Qualified with no time",
+      "timed": false,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 2, "time": null },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 0 },
+        { "key": "c", "status": "qualified", "faults": 1, "time": null }
+      ],
+      "expected": { "a": [3, null], "b": [1, null], "c": [2, null] }
+    },
+    {
+      "name": "a Qualified at exactly the time limit ranks by its time like any other",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 180 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 179.99 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": 180.01 }
+      ],
+      "expected": { "a": [2, null], "b": [1, null], "c": [3, null] }
+    },
+    {
+      "name": "an exact tie for 1st with no coin flip is placed in order and marked unresolved",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 20 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 20 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": 30 }
+      ],
+      "expected": { "a": [1, "unresolved"], "b": [2, "unresolved"], "c": [3, null] }
+    },
+    {
+      "name": "a recorded coin flip orders the tied dogs and clears the marker",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 20, "tiebreak": 2 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 20, "tiebreak": 1 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": 30 }
+      ],
+      "expected": { "a": [2, null], "b": [1, null], "c": [3, null] }
+    },
+    {
+      "name": "a flip that covers only some of the tied dogs, or repeats a number, is still unresolved",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 20, "tiebreak": 1 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 20 },
+        { "key": "c", "status": "qualified", "faults": 1, "time": 10, "tiebreak": 1 },
+        { "key": "d", "status": "qualified", "faults": 1, "time": 10, "tiebreak": 1 }
+      ],
+      "expected": { "a": [1, "unresolved"], "b": [2, "unresolved"], "c": [3, "unresolved"], "d": [4, "unresolved"] }
+    },
+    {
+      "name": "three dogs tied across 4th take 3rd, 4th and 5th by the flip order",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 10 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 20 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": 30, "tiebreak": 3 },
+        { "key": "d", "status": "qualified", "faults": 0, "time": 30, "tiebreak": 1 },
+        { "key": "e", "status": "qualified", "faults": 0, "time": 30, "tiebreak": 2 },
+        { "key": "f", "status": "qualified", "faults": 0, "time": 40 }
+      ],
+      "expected": { "a": [1, null], "b": [2, null], "c": [5, null], "d": [3, null], "e": [4, null], "f": [6, null] }
+    },
+    {
+      "name": "dogs tied below 4th share the rank and the next dog skips",
+      "timed": true,
+      "nationals": false,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "time": 10 },
+        { "key": "b", "status": "qualified", "faults": 0, "time": 20 },
+        { "key": "c", "status": "qualified", "faults": 0, "time": 30 },
+        { "key": "d", "status": "qualified", "faults": 0, "time": 40 },
+        { "key": "e", "status": "qualified", "faults": 0, "time": 50 },
+        { "key": "f", "status": "qualified", "faults": 0, "time": 50 },
+        { "key": "g", "status": "qualified", "faults": 0, "time": 60 }
+      ],
+      "expected": { "a": [1, null], "b": [2, null], "c": [3, null], "d": [4, null], "e": [5, "shared"], "f": [5, "shared"], "g": [7, null] }
+    },
+    {
+      "name": "at nationals the most points rank first, then the fastest time, and faults are ignored",
+      "timed": true,
+      "nationals": true,
+      "entries": [
+        { "key": "a", "status": "qualified", "faults": 0, "points": 10, "time": 30 },
+        { "key": "b", "status": "qualified", "faults": 3, "points": 12, "time": 50 },
+        { "key": "c", "status": "qualified", "faults": 0, "points": 10, "time": 20 },
+        { "key": "d", "status": "qualified", "faults": 0, "points": null, "time": 5 }
+      ],
+      "expected": { "a": [3, null], "b": [1, null], "c": [2, null], "d": [4, null] }
+    }
+  ]
+}

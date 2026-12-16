@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
-import { threeDayPremium } from './fixtures/threeDayPremium';
+import { threeDayPremium, UNASSIGNED_CLASS_PREFIX } from './fixtures/threeDayPremium';
 import { formatPremiumClassLabel } from '../premiumClassLabel';
 import { renderPremiumPages, type PdfPage } from './fixtures/renderRealPdf';
 
@@ -211,7 +211,11 @@ describe('three-day fixture (MYK9-3125)', () => {
   it('assigns every judge only classes the trial runs, and leaves none out', () => {
     const premium = threeDayPremium('monogram', 'AKC');
     for (const trial of premium.trials) {
-      const labels = new Set(trial.classes.map(c => formatPremiumClassLabel(c)));
+      const labels = new Set(
+        trial.classes
+          .map(c => formatPremiumClassLabel(c))
+          .filter(label => !label.startsWith(UNASSIGNED_CLASS_PREFIX))
+      );
       const assigned = trial.judges.flatMap(j => j.classes ?? []);
       expect(assigned.filter(label => !labels.has(label))).toEqual([]);
       expect(assigned.some(label => label.endsWith('Novice A'))).toBe(true);
@@ -226,7 +230,9 @@ describe.each(STYLES)('premium layout, a very full show, style %s (MYK9-3125)', 
   it('prints every judge and class and leaves no word off the page', async () => {
     const premium = threeDayPremium(style, 'AKC');
     for (const trial of premium.trials) {
-      const labels = trial.classes.map(c => formatPremiumClassLabel(c));
+      const labels = trial.classes
+        .map(c => formatPremiumClassLabel(c))
+        .filter(label => !label.startsWith(UNASSIGNED_CLASS_PREFIX));
       const extra = Array.from({ length: 14 }, (_, k) => ({
         name: `Fullshow Judge${k} Trial${trial.eventNumber}`,
         residence: 'Springfield, KS',

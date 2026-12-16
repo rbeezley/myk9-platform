@@ -10,6 +10,9 @@ const DAYS = [
   { name: 'Sunday Trial', date: '2027-03-21', event: '2027001503' },
 ] as const;
 /** One judge who works one day only, so a judge dropped from any single trial shows up. */
+/** A class with no judge assigned, one per trial, whose label can only come from that trial's class list. */
+export const UNASSIGNED_CLASS_PREFIX = 'Games';
+
 export const GUEST_JUDGES = [
   'Emery Guestfriday',
   'Finley Guestsaturday',
@@ -115,6 +118,8 @@ export function threeDayPremium(
           )
         ),
         { element: '', level: '', section: null, name: 'Detective' },
+        // No judge is assigned this one, so it can only print in the trial's own class list.
+        { element: '', level: '', section: null, name: `${UNASSIGNED_CLASS_PREFIX} ${day.name}` },
       ],
     })),
     supplemental: {

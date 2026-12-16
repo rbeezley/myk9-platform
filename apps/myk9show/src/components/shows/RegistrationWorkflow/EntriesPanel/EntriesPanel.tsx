@@ -236,16 +236,14 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             <span className="block truncate">
               {classCount} class{classCount === 1 ? '' : 'es'} ·{' '}
               <span className="tabular-nums">{headline}</span>
-              {amountNote.suffix && (
-                <span className="font-normal text-muted-foreground"> {amountNote.suffix}</span>
-              )}
             </span>
-            {amountNote.includes && (
+            {/* Its own line, so a narrow phone can never clip the label beside Details. */}
+            {amountNote && (
               <span
-                data-testid="entries-panel-includes-fees"
-                className="block truncate text-xs font-normal text-muted-foreground"
+                data-testid="entries-panel-amount-note"
+                className="block break-words text-xs font-normal text-muted-foreground"
               >
-                {amountNote.includes}
+                {amountNote}
               </span>
             )}
           </span>

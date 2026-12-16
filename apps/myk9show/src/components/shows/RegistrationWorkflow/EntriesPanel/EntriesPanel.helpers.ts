@@ -380,13 +380,6 @@ export function formatAmountDue({
   return amount;
 }
 
-export interface BarAmountNote {
-  /** Small words that follow the headline amount: "entry fees" when it is only the class fees. */
-  suffix: string | null;
-  /** Second line under the headline: names the fees folded into a card total. */
-  includes: string | null;
-}
-
 /**
  * What the phone bar says about its headline amount (MYK9-3151).
  *
@@ -404,16 +397,12 @@ export function getBarAmountNote({
   capacityReady: boolean;
   classCount: number;
   totals?: PaymentTotals | undefined;
-}): BarAmountNote {
-  const none: BarAmountNote = { suffix: null, includes: null };
-  if (!capacityReady || classCount === 0) return none;
-  if (!totals) return { suffix: 'entry fees', includes: null };
-  if (totals.isWaived || totals.isSecretaryReceived || totals.isFormMoney) return none;
+}): string | null {
+  if (!capacityReady || classCount === 0) return null;
+  if (!totals) return 'Entry fees';
+  if (totals.isWaived || totals.isSecretaryReceived || totals.isFormMoney) return null;
   if (totals.isPayableCard && totals.serviceFeeCents > 0) {
-    return {
-      suffix: null,
-      includes: `Includes ${formatCartCurrency(totals.serviceFeeCents)} in fees`,
-    };
+    return `Includes ${formatCartCurrency(totals.serviceFeeCents)} in fees`;
   }
-  return totals.amountDueCents > 0 ? { suffix: 'entry fees', includes: null } : none;
+  return totals.amountDueCents > 0 ? 'Entry fees' : null;
 }

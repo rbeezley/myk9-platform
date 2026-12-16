@@ -132,7 +132,11 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
     queryFn: () =>
       state.settingsPending
         ? new Promise<never>(() => undefined)
-        : Promise.resolve({ config: { waitlistPaymentDeadlineHours: 24 }, autoOffer: false }),
+        : Promise.resolve({
+            config: { waitlistPaymentDeadlineHours: 24 },
+            autoOffer: false,
+            drawPeriod: { entryOpenDate: null, entryOpenTime: null },
+          }),
   }),
 }));
 

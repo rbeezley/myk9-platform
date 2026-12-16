@@ -7,6 +7,7 @@ import {
   upcomingReleaseDate,
   waitlistRefusalSentence,
 } from '../capacityBreakdown';
+import { entryAccessFor } from '../entryAccess';
 import { JudgeDayStatsCards } from '../JudgeDayStatsCards';
 
 const day = (over: Partial<JudgeDayCapacity> = {}): JudgeDayCapacity => ({
@@ -22,6 +23,10 @@ const day = (over: Partial<JudgeDayCapacity> = {}): JudgeDayCapacity => ({
   classNames: [],
   ...over,
 });
+
+// A window with no days never blocks; the clock is fixed so "today" is the 16th, Chicago time.
+const NOW = new Date('2026-12-16T18:00:00Z');
+const OPEN = { entryWindow: {}, timeZone: 'America/Chicago', now: NOW };
 
 const openWaitlist = { state: 'open' as const, limit: null, taken: 0, closesAt: null };
 
@@ -52,7 +57,7 @@ describe('capacity breakdown', () => {
   });
 
   it('renders the breakdown with the held card and the reason', () => {
-    render(<JudgeDayStatsCards judgeDay={day()} />);
+    render(<JudgeDayStatsCards {...OPEN} judgeDay={day()} />);
     expect(screen.getByText('Spots taken')).toBeInTheDocument();
     expect(screen.getByText('Held for mail-in')).toBeInTheDocument();
     expect(screen.queryByText(/% full/)).not.toBeInTheDocument();
@@ -64,17 +69,20 @@ describe('capacity breakdown', () => {
   it('does not call a zero limit over-limit and hides the release date when nothing is held', () => {
     const release = { autoRelease: true, releaseDate: '2999-01-01' };
     const { unmount } = render(
-      <JudgeDayStatsCards judgeDay={day({ capacity: 0 })} mailInRelease={release} />
+      <JudgeDayStatsCards {...OPEN} judgeDay={day({ capacity: 0 })} mailInRelease={release} />
     );
     expect(screen.queryByText(/over the limit/)).not.toBeInTheDocument();
     unmount();
-    render(<JudgeDayStatsCards judgeDay={day({ mailInReserved: 0 })} mailInRelease={release} />);
+    render(
+      <JudgeDayStatsCards {...OPEN} judgeDay={day({ mailInReserved: 0 })} mailInRelease={release} />
+    );
     expect(screen.queryByText(/Released/)).not.toBeInTheDocument();
   });
 
   it('shows the release date on the held card while spots are held and release is ahead', () => {
     render(
       <JudgeDayStatsCards
+        {...OPEN}
         judgeDay={day()}
         mailInRelease={{ autoRelease: true, releaseDate: '2999-01-01' }}
       />
@@ -97,10 +105,13 @@ describe('capacity breakdown', () => {
   });
 
   it('prints the waitlist line in the Available online panel only when refused', () => {
-    const { rerender } = render(<JudgeDayStatsCards judgeDay={day()} waitlistState={null} />);
+    const { rerender } = render(
+      <JudgeDayStatsCards {...OPEN} judgeDay={day()} waitlistState={null} />
+    );
     expect(screen.queryByTestId('waitlist-refusal')).not.toBeInTheDocument();
     rerender(
       <JudgeDayStatsCards
+        {...OPEN}
         judgeDay={day()}
         waitlistState={{ state: 'full', limit: 5, taken: 5, closesAt: null }}
       />
@@ -108,5 +119,91 @@ describe('capacity breakdown', () => {
     expect(screen.getByTestId('waitlist-refusal')).toHaveTextContent(
       'The waitlist for this show is full (5 of 5 entries for the whole show)'
     );
+  });
+
+  describe('entry access (MYK9-3147)', () => {
+    // The Dec 14-20 show: entries closed Dec 11, today is Dec 16.
+    const closedWindow = { entryOpenDate: '2026-12-01', entryCloseDate: '2026-12-11' };
+    const access = (over: Partial<Parameters<typeof entryAccessFor>[0]> = {}) =>
+      entryAccessFor({
+        window: closedWindow,
+        timeZone: 'America/Chicago',
+        showDate: '2026-12-14',
+        now: NOW,
+        ...over,
+      }).access;
+
+    it('tells the five states apart', () => {
+      expect(access()).toBe('day_over');
+      expect(access({ showDate: '2026-12-18' })).toBe('closed');
+      expect(access({ showDate: '2026-12-18', window: { entryOpenDate: '2026-12-20' } })).toBe(
+        'not_yet_open'
+      );
+      expect(access({ showDate: '2026-12-16', window: {} })).toBe('open');
+      expect(access({ showDate: '2026-12-18', window: { entryCloseDate: '2026-12-16' } })).toBe(
+        'open'
+      );
+      expect(access({ window: undefined })).toBe('unknown');
+    });
+
+    it('does not read a closed waitlist as closed entries', () => {
+      render(
+        <JudgeDayStatsCards
+          {...OPEN}
+          judgeDay={day({ showDate: '2026-12-18', availableSpots: 123, confirmedCount: 2 })}
+          waitlistState={{ state: 'closed', limit: null, taken: 0, closesAt: null }}
+        />
+      );
+      expect(screen.getByTestId('entry-access-headline')).toHaveTextContent('Available online');
+      expect(screen.getByTestId('available-online')).toHaveAttribute('data-tone', 'open');
+    });
+
+    it.each([
+      [
+        'closed',
+        '2026-12-18',
+        closedWindow,
+        'Online entries closed',
+        'Entries closed Dec 11 at 11:59 PM CST',
+      ],
+      ['past day', '2026-12-14', closedWindow, 'This day has passed', 'behind us'],
+      [
+        'not yet open',
+        '2026-12-18',
+        { entryOpenDate: '2026-12-20' },
+        'Online entries not open yet',
+        'Entries open Dec 20 at 12:00 AM CST',
+      ],
+    ])(
+      'leads with %s, keeps the unused spots, and is not green',
+      (_n, showDate, window, head, text) => {
+        render(
+          <JudgeDayStatsCards
+            {...OPEN}
+            entryWindow={window}
+            judgeDay={day({ showDate, availableSpots: 123, confirmedCount: 2, mailInReserved: 0 })}
+          />
+        );
+        const hero = screen.getByTestId('available-online');
+        expect(hero).toHaveAttribute('data-tone', 'closed');
+        expect(screen.getByTestId('entry-access-headline')).toHaveTextContent(head);
+        expect(hero).toHaveTextContent('123 unused spots');
+        expect(hero).toHaveTextContent(text);
+        expect(hero).not.toHaveTextContent('open for online entries');
+      }
+    );
+
+    it('claims nothing while the window is unread', () => {
+      render(
+        <JudgeDayStatsCards
+          {...OPEN}
+          entryWindow={undefined}
+          judgeDay={day({ availableSpots: 5 })}
+        />
+      );
+      const hero = screen.getByTestId('available-online');
+      expect(hero).toHaveAttribute('data-tone', 'closed');
+      expect(hero).toHaveTextContent('could not be read');
+    });
   });
 });

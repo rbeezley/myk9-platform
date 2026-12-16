@@ -56,6 +56,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     selectedJudgeDay,
     waitlistEntries,
     groups,
+    trialTimeZone,
     spots,
     offers,
     runOutOffers,
@@ -220,6 +221,17 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           <JudgeDayStatsCards
             judgeDay={selectedJudgeDay}
             waitlistState={waitlistState}
+            timeZone={trialTimeZone}
+            entryWindow={
+              waitListSettings
+                ? {
+                    entryOpenDate: waitListSettings.drawPeriod.entryOpenDate,
+                    entryOpenTime: waitListSettings.drawPeriod.entryOpenTime,
+                    entryCloseDate: waitListSettings.config.entryCloseDate,
+                    entryCloseTime: waitListSettings.config.entryCloseTime,
+                  }
+                : undefined
+            }
             mailInRelease={
               waitListSettings
                 ? {

@@ -247,7 +247,9 @@ describe('EntriesPanel phone bar', () => {
   it('reads "N classes · $X" and carries the wizard navigation', () => {
     render(<EntriesPanel groups={groupsFor(5)} navigation={<button type="button">Next</button>} />);
     const bar = within(screen.getByTestId('entries-panel-bar'));
-    expect(bar.getByTestId('entries-panel-total')).toHaveTextContent('5 classes · $150.00');
+    expect(bar.getByTestId('entries-panel-total')).toHaveTextContent(
+      '5 classes · $150.00 entry fees'
+    );
     expect(bar.getByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 
@@ -526,5 +528,48 @@ describe('EntriesPanel — no money while the show timezone is unresolved (MYK9-
 
     expect(screen.queryByText(/\$\d/)).toBeNull();
     expect(screen.getAllByText('Checking availability').length).toBeGreaterThan(0);
+  });
+});
+
+/** MYK9-3151: the phone bar says why the card total is more than the class fees. */
+describe('EntriesPanel bar explains the fees next to the total', () => {
+  function bar() {
+    return within(screen.getByTestId('entries-panel-bar'));
+  }
+
+  it('labels the pre-payment amount as entry fees', () => {
+    render(<EntriesPanel groups={groupsFor(2)} />);
+    expect(bar().getByTestId('entries-panel-total')).toHaveTextContent(
+      '2 classes · $60.00 entry fees'
+    );
+    expect(bar().queryByTestId('entries-panel-includes-fees')).not.toBeInTheDocument();
+  });
+
+  it('adds "Includes $4.20 in fees" on a card payment, equal to total less entry fees', () => {
+    state.rates = { percent: 7, flatCents: 0, minCents: 0 };
+    render(paymentPanel({ groups: groupsFor(2), feeCalculation: fees(2) }));
+    expect(bar().getByTestId('entries-panel-total')).toHaveTextContent('2 classes · $64.20');
+    expect(bar().getByTestId('entries-panel-includes-fees')).toHaveTextContent(
+      'Includes $4.20 in fees'
+    );
+    expect(bar().getByTestId('entries-panel-total')).not.toHaveTextContent('entry fees');
+  });
+
+  it.each(['check', 'cash'] as const)('says entry fees, not "Includes", for %s', method => {
+    render(paymentPanel({ groups: groupsFor(2), feeCalculation: fees(2), paymentMethod: method }));
+    expect(bar().getByTestId('entries-panel-total')).toHaveTextContent('$60.00 entry fees');
+    expect(bar().queryByTestId('entries-panel-includes-fees')).not.toBeInTheDocument();
+  });
+
+  it('adds nothing for a waived entry or while availability is unread', () => {
+    render(paymentPanel({ paymentMethod: 'waived' as PaymentMethod }));
+    expect(bar().queryByTestId('entries-panel-includes-fees')).not.toBeInTheDocument();
+    expect(bar().getByTestId('entries-panel-total')).not.toHaveTextContent('entry fees');
+  });
+
+  it('adds nothing while availability is unread', () => {
+    render(paymentPanel({ capacityReady: false }));
+    expect(bar().queryByTestId('entries-panel-includes-fees')).not.toBeInTheDocument();
+    expect(bar().getByTestId('entries-panel-total')).not.toHaveTextContent('entry fees');
   });
 });

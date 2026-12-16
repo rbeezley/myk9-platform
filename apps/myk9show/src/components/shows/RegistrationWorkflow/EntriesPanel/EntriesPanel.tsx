@@ -12,6 +12,7 @@ import {
   computePaymentTotals,
   countPanelLines,
   formatAmountDue,
+  getBarAmountNote,
   sumPanelFeeCents,
   type PanelDogGroup,
 } from './EntriesPanel.helpers';
@@ -137,6 +138,8 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
     classCount,
   });
 
+  const amountNote = getBarAmountNote({ capacityReady, classCount, totals });
+
   // Removing a line asks first; `requestRemove` opens the confirmation and the
   // confirmation calls `onRemoveLine` with the very same arguments.
   const { requestRemove, dialog: removeConfirmDialog } = useRemoveLineConfirm(groups, onRemoveLine);
@@ -229,9 +232,22 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             the row height, and every pixel here is taken from the step (MYK9-622). */}
         <div className="flex min-h-11 items-center gap-2 px-4 sm:py-1.5">
           <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span data-testid="entries-panel-total" className="min-w-0 truncate text-sm font-medium">
-            {classCount} class{classCount === 1 ? '' : 'es'} ·{' '}
-            <span className="tabular-nums">{headline}</span>
+          <span data-testid="entries-panel-total" className="min-w-0 text-sm font-medium">
+            <span className="block truncate">
+              {classCount} class{classCount === 1 ? '' : 'es'} ·{' '}
+              <span className="tabular-nums">{headline}</span>
+              {amountNote.suffix && (
+                <span className="font-normal text-muted-foreground"> {amountNote.suffix}</span>
+              )}
+            </span>
+            {amountNote.includes && (
+              <span
+                data-testid="entries-panel-includes-fees"
+                className="block truncate text-xs font-normal text-muted-foreground"
+              >
+                {amountNote.includes}
+              </span>
+            )}
           </span>
           <Button
             type="button"

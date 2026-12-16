@@ -379,3 +379,41 @@ export function formatAmountDue({
   if (totals?.isFormMoney) return omitFormMoneySuffix ? amount : `${amount} in fees`;
   return amount;
 }
+
+export interface BarAmountNote {
+  /** Small words that follow the headline amount: "entry fees" when it is only the class fees. */
+  suffix: string | null;
+  /** Second line under the headline: names the fees folded into a card total. */
+  includes: string | null;
+}
+
+/**
+ * What the phone bar says about its headline amount (MYK9-3151).
+ *
+ * Two $30 classes read $60.00 on the Classes step and $64.20 on a card payment.
+ * The bar labels the first as entry fees and, when the second carries the card
+ * fees, says so beside the total, from the same `computePaymentTotals` figures
+ * the Details block itemises. Placeholders, waived, received and form-money
+ * headlines already say what they are, so they get no extra words.
+ */
+export function getBarAmountNote({
+  capacityReady,
+  classCount,
+  totals,
+}: {
+  capacityReady: boolean;
+  classCount: number;
+  totals?: PaymentTotals | undefined;
+}): BarAmountNote {
+  const none: BarAmountNote = { suffix: null, includes: null };
+  if (!capacityReady || classCount === 0) return none;
+  if (!totals) return { suffix: 'entry fees', includes: null };
+  if (totals.isWaived || totals.isSecretaryReceived || totals.isFormMoney) return none;
+  if (totals.isPayableCard && totals.serviceFeeCents > 0) {
+    return {
+      suffix: null,
+      includes: `Includes ${formatCartCurrency(totals.serviceFeeCents)} in fees`,
+    };
+  }
+  return totals.amountDueCents > 0 ? { suffix: 'entry fees', includes: null } : none;
+}

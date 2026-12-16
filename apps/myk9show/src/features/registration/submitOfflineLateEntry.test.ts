@@ -376,7 +376,6 @@ describe('submitOfflineLateEntry', () => {
 
   it.each([
     ['waived', 'waived'],
-    ['group_payment', 'paid'],
     ['check', 'pending'],
     ['cash', 'pending'],
   ] as const)('maps %s payments to %s replicated payment status', async (paymentMethod, status) => {
@@ -402,6 +401,34 @@ describe('submitOfflineLateEntry', () => {
 
     expect(createEntryMock).toHaveBeenCalledWith(
       expect.objectContaining({ paymentMethod, paymentStatus: status }),
+      ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
+    );
+  });
+
+  it('MYK9-3131: a club or group payment is saved paid as the cash or check it came as', async () => {
+    await submitOfflineLateEntry({
+      showId: 'show-1',
+      canRecordDeskPayment: true,
+      paymentMethod: 'group_payment',
+      paymentDetails: { receivedMethod: 'check', groupReference: 'Club batch 7' },
+      showFeeInfo: {
+        preEntryFee: '25',
+        dayOfShowFee: '35',
+        startDate: '2026-07-01',
+      },
+      classes: [{ id: 'class-1' }],
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: [{ classId: 'class-1' }],
+        },
+      ],
+      handlerAssignments: {},
+    });
+
+    expect(createEntryMock).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'check', paymentStatus: 'paid' }),
       ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
     );
   });

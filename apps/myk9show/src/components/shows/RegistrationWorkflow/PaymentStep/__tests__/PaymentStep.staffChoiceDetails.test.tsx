@@ -9,10 +9,14 @@
  * through `paymentDetailsForMethod`, the same pick the save makes.
  */
 import React, { useState } from 'react';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePaymentResolution } from '@/test/utils/paymentResolution';
 import { paymentDetailsForMethod } from '@/features/registration/paymentDetailsForMethod';
+import {
+  assertReceivedMethodChosen,
+  RECEIVED_METHOD_REQUIRED_MESSAGE,
+} from '@/features/registration/secretaryReceivedPayment';
 import type { PaymentDetails, PaymentMethod } from '@/types/show-registration-types';
 import { PaymentStep } from '../index';
 
@@ -132,5 +136,30 @@ describe("the secretary's payment choices keep their own details (MYK9-2162)", (
 
     expect(screen.getByLabelText('Why is this entry free?')).toHaveValue('Judge entry');
     expect(saved()).toEqual({ paymentNotes: 'Judge entry' });
+  });
+
+  it('MYK9-3131: a club or group payment asks cash or check, and never inherits cash received', async () => {
+    const { user } = render(<StaffStep />);
+
+    await user.click(choice(/^Cash received/));
+    expect(held.details.receivedMethod).toBe('cash');
+    await user.click(choice(/^Paid by a club or group/));
+
+    expect(held.method).toBe('group_payment');
+    expect(held.details.receivedMethod).toBeUndefined();
+    expect(() => assertReceivedMethodChosen('group_payment', held.details, 30)).toThrow(
+      RECEIVED_METHOD_REQUIRED_MESSAGE
+    );
+    const toggle = screen.getByRole('group', { name: 'The club or group paid by' });
+    expect(within(toggle).getByRole('button', { name: 'Cash' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    await user.click(within(toggle).getByRole('button', { name: 'Check' }));
+
+    expect(held.method).toBe('group_payment');
+    expect(held.details.receivedMethod).toBe('check');
+    expect(() => assertReceivedMethodChosen('group_payment', held.details, 30)).not.toThrow();
   });
 });

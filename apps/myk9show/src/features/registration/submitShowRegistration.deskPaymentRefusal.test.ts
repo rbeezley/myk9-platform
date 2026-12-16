@@ -69,7 +69,10 @@ describe('submitShowRegistration refuses a held desk payment from a caller who m
   );
 
   it('does not refuse a caller who may record money', async () => {
-    const { params, createShowRegistration } = makeParams({ canRecordDeskPayment: true });
+    const { params, createShowRegistration } = makeParams({
+      canRecordDeskPayment: true,
+      paymentDetails: { receivedMethod: 'check' },
+    });
     params.deps.submitShowEntries = vi
       .fn()
       .mockResolvedValue({ entries: [], outcomes: [], registrationId: 'db-reg-1' });

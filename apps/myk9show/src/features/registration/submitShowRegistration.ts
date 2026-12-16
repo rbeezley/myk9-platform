@@ -14,6 +14,7 @@ import {
   assertMayRecordDeskPayment,
   deskPaymentRecordsMoney,
   assertReceivedMethodChosen,
+  receivedPaymentReference,
   secretaryReceivedMethod,
 } from './secretaryReceivedPayment';
 import { paymentDetailsForMethod } from './paymentDetailsForMethod';
@@ -222,7 +223,7 @@ export async function submitShowRegistration({
             payment: {
               method: receivedMethod,
               receivedOn: paymentDetails?.paymentDate?.trim() || null,
-              reference: paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null,
+              reference: receivedPaymentReference(paymentMethod, paymentDetails),
             },
           }
         : {}),

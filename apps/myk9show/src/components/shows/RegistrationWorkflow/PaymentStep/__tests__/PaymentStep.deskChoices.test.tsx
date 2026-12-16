@@ -6,7 +6,7 @@
  * needs cash or check named before the entry saves.
  */
 import React from 'react';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePaymentResolution } from '@/test/utils/paymentResolution';
@@ -97,6 +97,25 @@ describe('desk choices in the Payment Method list (MYK9-1822)', () => {
     const reported = onPaymentDetailsChange.mock.lastCall?.[0];
     expect(reported).toMatchObject({ receivedMethod: 'cash' });
     expect(() => assertReceivedMethodChosen('secretary_paid', reported, 35)).not.toThrow();
+  });
+
+  it('MYK9-3131: "Group/Club Payment" asks cash or check before the entry saves', async () => {
+    const user = userEvent.setup();
+    renderStep('group_payment');
+
+    const toggle = screen.getByRole('group', { name: 'The club or group paid by' });
+    expect(within(toggle).getByRole('button', { name: 'Check' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(() => assertReceivedMethodChosen('group_payment', undefined, 35)).toThrow(
+      RECEIVED_METHOD_REQUIRED_MESSAGE
+    );
+
+    await user.click(within(toggle).getByRole('button', { name: 'Check' }));
+    const reported = onPaymentDetailsChange.mock.lastCall?.[0];
+    expect(reported).toMatchObject({ receivedMethod: 'check' });
+    expect(() => assertReceivedMethodChosen('group_payment', reported, 35)).not.toThrow();
   });
 
   // MYK9-2520: a club admin of this show's club may make an entry free but may not

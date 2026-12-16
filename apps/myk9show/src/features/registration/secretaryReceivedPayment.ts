@@ -10,15 +10,42 @@ export const RECEIVED_METHOD_REQUIRED_MESSAGE =
   'Choose whether the payment was received as cash or check.';
 
 /**
- * MYK9-677: for "Secretary Payment (Already Received)", the cash/check method
- * the secretary chose, or `null` for any other payment method.
+ * Money a secretary records as already received: "Check received" / "Cash received"
+ * (`secretary_paid`, MYK9-677) and, since MYK9-3131, "Paid by a club or group"
+ * (`group_payment`). Each names the cash or check it came as, so it lands in the payments
+ * ledger and the Financial Report's Cash or Check line, not "Not recorded by method".
+ */
+function recordsReceivedMoney(paymentMethod: PaymentMethod | undefined): boolean {
+  return paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment';
+}
+
+/**
+ * The cash/check method the secretary chose for money already received, or `null` for any
+ * other payment method.
  */
 export function secretaryReceivedMethod(
   paymentMethod: PaymentMethod | undefined,
   paymentDetails: PaymentDetails | undefined
 ): LedgerMethod | null {
-  if (paymentMethod !== 'secretary_paid') return null;
+  if (!recordsReceivedMoney(paymentMethod)) return null;
   return paymentDetails?.receivedMethod ?? null;
+}
+
+/**
+ * The reference filed on the ledger row for money already received. Cash or check received:
+ * the receipt or check number typed. MYK9-3131: a club or group payment: its group reference
+ * only, the field that choice shows, so a number typed under another choice and left behind is
+ * never filed (as `paymentDetailsForMethod` picks the form's details). Blank is not typed.
+ */
+export function receivedPaymentReference(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  const candidates =
+    paymentMethod === 'group_payment'
+      ? [paymentDetails?.groupReference]
+      : [paymentDetails?.paymentReference, paymentDetails?.checkNumber];
+  return candidates.map(value => value?.trim()).find(value => !!value) ?? null;
 }
 
 /**
@@ -31,7 +58,7 @@ export function assertReceivedMethodChosen(
   totalDollars: number
 ): void {
   if (
-    paymentMethod === 'secretary_paid' &&
+    recordsReceivedMoney(paymentMethod) &&
     totalDollars > 0 &&
     !secretaryReceivedMethod(paymentMethod, paymentDetails)
   ) {

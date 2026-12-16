@@ -285,6 +285,98 @@ describe('submitShowRegistration', () => {
       expect(call).not.toHaveProperty('payment');
     });
 
+    it('MYK9-3131: a club or group payment is recorded as the cash or check it came as', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        // The wizard's snapshot always carries the blank receipt field.
+        paymentDetails: {
+          groupReference: 'Club batch 7',
+          paymentReference: '',
+          receivedMethod: 'check',
+        },
+        classes: [{ id: 'class-1' }],
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledTimes(1);
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentMethod: 'check',
+          entries: [expect.objectContaining({ paymentMethod: 'check' })],
+          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+        })
+      );
+    });
+
+    it('MYK9-3131: a receipt number left behind by another choice is not filed on a group payment', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        paymentDetails: {
+          groupReference: 'Club batch 7',
+          paymentReference: '4411',
+          receivedMethod: 'check',
+        },
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+        })
+      );
+    });
+
+    it('MYK9-3131: a group reference left over from another choice is not filed on cash received', async () => {
+      const params = makeParams({
+        paymentMethod: 'secretary_paid',
+        paymentDetails: {
+          groupReference: 'Club batch 7',
+          paymentReference: '',
+          receivedMethod: 'cash',
+        },
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment: { method: 'cash', receivedOn: null, reference: null },
+        })
+      );
+    });
+
+    it('MYK9-3131: refuses a club or group payment with no cash or check before writing anything', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        paymentDetails: { groupReference: 'Club batch 7' },
+      });
+
+      await expect(submitShowRegistration(params)).rejects.toThrow(
+        'Choose whether the payment was received as cash or check.'
+      );
+
+      expect(params.deps.submitRegistration).not.toHaveBeenCalled();
+      expect(params.deps.createShowRegistration).not.toHaveBeenCalled();
+      expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
+    });
+
+    it('MYK9-3131: a $0 club or group entry needs no method and records no payment', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        paymentDetails: {},
+        classes: [{ id: 'class-1', entryFee: 0 }],
+        showFeeInfo: { preEntryFee: '0', dayOfShowFee: '0', startDate: '2026-05-01' },
+      });
+
+      await submitShowRegistration(params);
+
+      const call = vi.mocked(params.deps.submitShowEntries!).mock.calls[0]![0];
+      expect(call.paymentMethod).toBe('group_payment');
+      expect(call).not.toHaveProperty('payment');
+    });
+
     it('sends no payment for any other method, so other callers are unchanged', async () => {
       const params = makeParams({ paymentMethod: 'check' });
 

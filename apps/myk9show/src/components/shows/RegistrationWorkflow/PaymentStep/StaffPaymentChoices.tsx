@@ -21,6 +21,7 @@ import { UserRole } from '@/types/auth-types';
 import type { PaymentDetails, PaymentMethod } from '@/types/show-registration-types';
 import { JuniorFeeChoice } from './JuniorFeeChoice';
 import { PaymentOptionCard } from './PaymentOptionCard';
+import { ReceivedAsToggle } from './ReceivedAsToggle';
 import { usePaymentDetailsFields } from './usePaymentDetailsFields';
 import { useStaffChoiceDrafts, type DetailChoice } from './useStaffChoiceDrafts';
 import type { PaymentMethodSelectorProps } from './types';
@@ -185,6 +186,11 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
     const received = CHOICE_RECEIVED[choice];
     const patch = patchFor(choice);
     if (received && received !== fields.receivedMethod) patch.receivedMethod = received;
+    // MYK9-3131: a club or group payment starts with neither cash nor check picked, so the
+    // method of "Cash received" or "Check received" is never carried over unseen.
+    if (choice === 'group_payment' && !isSelected(choice) && fields.receivedMethod) {
+      patch.receivedMethod = undefined;
+    }
     if (Object.keys(patch).length > 0) update(patch);
     onPaymentMethodChange(CHOICE_METHOD[choice]);
   };
@@ -304,6 +310,12 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
               )}
               {isSelected('group_payment') && (
                 <ChoiceDetails>
+                  <ReceivedAsToggle
+                    id="group-received-method-label"
+                    label="The club or group paid by"
+                    value={fields.receivedMethod}
+                    onChange={method => update({ receivedMethod: method })}
+                  />
                   <div>
                     <Label htmlFor="group-reference">Club or group reference</Label>
                     <Input

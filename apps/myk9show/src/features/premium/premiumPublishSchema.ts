@@ -60,6 +60,9 @@ const generatedPremiumSchema = z.object({
     drawCloseDate: nullableText.optional(),
     drawCloseTime: nullableText.optional(),
     drawRan: z.boolean().optional(),
+    drawHeldOn: nullableText.optional(),
+    drawHeldTime: nullableText.optional(),
+    drawHeldPlace: nullableText.optional(),
     // MYK9-2290: optional and nullable, so an older premium parses and zod keeps them.
     ascaSanctionStatus: z.enum(['pending', 'approved']).nullable().optional(),
     scentsByLevel: nullableText.optional(),

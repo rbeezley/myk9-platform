@@ -9896,6 +9896,9 @@ export type Database = {
           description: string | null
           draw_close_date: string | null
           draw_close_time: string | null
+          draw_held_on: string | null
+          draw_held_place: string | null
+          draw_held_time: string | null
           end_date: string
           entry_close_date: string | null
           entry_method: string
@@ -9993,6 +9996,9 @@ export type Database = {
           description?: string | null
           draw_close_date?: string | null
           draw_close_time?: string | null
+          draw_held_on?: string | null
+          draw_held_place?: string | null
+          draw_held_time?: string | null
           end_date: string
           entry_close_date?: string | null
           entry_method?: string
@@ -10089,6 +10095,9 @@ export type Database = {
           description?: string | null
           draw_close_date?: string | null
           draw_close_time?: string | null
+          draw_held_on?: string | null
+          draw_held_place?: string | null
+          draw_held_time?: string | null
           end_date?: string
           entry_close_date?: string | null
           entry_method?: string

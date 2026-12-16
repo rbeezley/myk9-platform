@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/select';
 import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
 import { saveEntryMethod } from './saveEntryMethod';
-import { DrawPeriodField } from './DrawPeriodField';
+import { DrawSettingsFields } from './DrawSettingsFields';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -252,13 +252,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
         </div>
 
         {entryMethod === 'random_draw' && data && (
-          <DrawPeriodField
-            key={`${data.drawPeriod.closeDate}-${data.drawPeriod.closeTime}`}
-            showId={showId}
-            stored={data.drawPeriod}
-            entryCloseDate={data.config.entryCloseDate ?? null}
-            entryCloseTime={data.config.entryCloseTime ?? null}
-          />
+          <DrawSettingsFields showId={showId} data={data} />
         )}
 
         {/* The show-wide waitlist switch (MYK9-1019) */}

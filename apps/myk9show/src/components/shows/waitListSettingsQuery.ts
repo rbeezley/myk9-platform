@@ -36,6 +36,9 @@ interface ShowCapacityRow {
   entry_open_time: string | null;
   draw_close_date: string | null;
   draw_close_time: string | null;
+  draw_held_on: string | null;
+  draw_held_time: string | null;
+  draw_held_place: string | null;
 }
 
 function rowToConfig(row: ShowCapacityRow): WaitListShowConfig {
@@ -66,7 +69,7 @@ export const waitListSettingsQueryOptions = (showId: string) =>
       const { data: row, error } = await supabase
         .from('shows')
         .select(
-          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_limit, waitlist_close_date, waitlist_close_time, entry_close_date, entry_close_time, waitlist_auto_offer, allow_waitlist, entry_method, entry_open_date, entry_open_time, draw_close_date, draw_close_time'
+          'default_judge_day_capacity, mail_in_strategy, mail_in_value, mail_in_deadline, mail_in_auto_release, mail_in_release_date, waitlist_payment_deadline_hours, waitlist_limit, waitlist_close_date, waitlist_close_time, entry_close_date, entry_close_time, waitlist_auto_offer, allow_waitlist, entry_method, entry_open_date, entry_open_time, draw_close_date, draw_close_time, draw_held_on, draw_held_time, draw_held_place'
         )
         .eq('id', showId)
         .single();
@@ -78,6 +81,13 @@ export const waitListSettingsQueryOptions = (showId: string) =>
         autoOffer: capacityRow.waitlist_auto_offer ?? true,
         allowWaitlists: capacityRow.allow_waitlist ?? false,
         entryMethod: capacityRow.entry_method === 'random_draw' ? 'random_draw' : 'first_received',
+        drawHeld: {
+          on: capacityRow.draw_held_on,
+          time: capacityRow.draw_held_time
+            ? normalizeEntryTime(capacityRow.draw_held_time, DEFAULT_ENTRY_CLOSE_TIME)
+            : null,
+          place: capacityRow.draw_held_place,
+        },
         drawPeriod: {
           closeDate: entryPickDay(capacityRow.draw_close_date),
           closeTime: capacityRow.draw_close_time

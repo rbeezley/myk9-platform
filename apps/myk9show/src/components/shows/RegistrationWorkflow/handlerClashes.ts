@@ -24,12 +24,31 @@ export interface ClashClassInfo {
 export interface ClashDog {
   id: string;
   ownerId?: string | null | undefined;
+  /** The owner's name; lets a typed handler that is the owner's own name count as the owner. */
+  ownerName?: string | null | undefined;
   name: string;
 }
 
 export interface ClashExistingEntry {
   dogId: string;
   classId: string;
+  /** The handler stored on the filed entry; empty or absent means the owner. */
+  handlerId?: string | null | undefined;
+  handler?: string | null | undefined;
+}
+
+/** One dog's entry in a clashing class: from this wizard (isNew) or already filed. */
+export interface ClashSlot {
+  dogId: string;
+  classId: string;
+  isNew: boolean;
+  existingHandler?: { handlerId: string; handlerName: string } | undefined;
+}
+
+/** The slots of both dogs in one shared class (the section is ignored, as in matching). */
+export interface ClashClassPair {
+  subject: ClashSlot[];
+  other: ClashSlot[];
 }
 
 export interface HandlerClash {
@@ -44,6 +63,11 @@ export interface HandlerClash {
   classLabels: string[];
   /** The subject's classes in THIS entry that clash. The handler is written to each. */
   subjectClassIds: string[];
+  /** The owner both dogs share, to tell "the owner handles it" from a named alternate. */
+  ownerId: string;
+  ownerName: string;
+  /** Per shared class, both dogs' slots; the clash is answered when their final handlers differ. */
+  classPairs: ClashClassPair[];
 }
 
 interface Item {
@@ -51,6 +75,7 @@ interface Item {
   classId: string;
   isNew: boolean;
   info: ClashClassInfo;
+  existingHandler?: { handlerId: string; handlerName: string } | undefined;
 }
 
 const norm = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase();
@@ -109,7 +134,14 @@ export function findHandlerClashes(input: {
     const info = getClass(entry.classId);
     if (!info) continue;
     seen.add(`${entry.dogId}:${entry.classId}`);
-    items.push({ dogId: entry.dogId, classId: entry.classId, isNew: false, info });
+    const handlerName = clean(entry.handler);
+    items.push({
+      dogId: entry.dogId,
+      classId: entry.classId,
+      isNew: false,
+      info,
+      ...(handlerName && { existingHandler: { handlerId: clean(entry.handlerId), handlerName } }),
+    });
   }
 
   const byKey = new Map<string, Item[]>();
@@ -136,7 +168,18 @@ export function findHandlerClashes(input: {
         const subject = subjectIsA ? a : b;
         const other = subjectIsA ? b : a;
         const subjectNew = subjectIsA ? newA : newB;
-        const label = labelFor(keyed.filter(item => item.dogId === a.id || item.dogId === b.id));
+        const pairItems = keyed.filter(item => item.dogId === a.id || item.dogId === b.id);
+        const label = labelFor(pairItems);
+        const slotOf = (item: Item): ClashSlot => ({
+          dogId: item.dogId,
+          classId: item.classId,
+          isNew: item.isNew,
+          existingHandler: item.existingHandler,
+        });
+        const classPair: ClashClassPair = {
+          subject: pairItems.filter(item => item.dogId === subject.id).map(slotOf),
+          other: pairItems.filter(item => item.dogId === other.id).map(slotOf),
+        };
         // Keyed on the pair AND the dog asked about: when each dog is the newly
         // entered one in a different class, both need asking (Codex, #3949).
         const pairKey = `${handlerPairKey(a.id, b.id)}>${subject.id}`;
@@ -150,8 +193,12 @@ export function findHandlerClashes(input: {
             otherName: other.name,
             classLabels: [label],
             subjectClassIds: subjectNew.map(item => item.classId),
+            ownerId: a.ownerId,
+            ownerName: clean(a.ownerName),
+            classPairs: [classPair],
           });
         } else {
+          existing.classPairs.push(classPair);
           existing.classLabels.push(label);
           existing.subjectClassIds.push(...subjectNew.map(item => item.classId));
         }
@@ -186,12 +233,60 @@ export function clashHandlerName(
     : '';
 }
 
+interface FinalHandler {
+  isOwner: boolean;
+  handlerId: string;
+  name: string;
+}
+
+/**
+ * The handler that will actually run a slot. A filed entry's stored handler, or this wizard's
+ * assignment. Empty, flagged as the owner, or the owner's own name typed in: the owner.
+ */
+function finalHandler(
+  clash: HandlerClash,
+  slot: ClashSlot,
+  handlerAssignments: Readonly<Record<string, HandlerInfo>>
+): FinalHandler {
+  const assigned = slot.isNew ? handlerAssignments[makeHandlerKey(slot.dogId, slot.classId)] : null;
+  const handlerId = clean(slot.isNew ? assigned?.handlerId : slot.existingHandler?.handlerId);
+  const name = clean(slot.isNew ? assigned?.handlerName : slot.existingHandler?.handlerName);
+  const flaggedOwner = slot.isNew && assigned?.isOwner === true;
+  const ownerByName = !!name && norm(name) === norm(clash.ownerName);
+  return {
+    isOwner: flaggedOwner || !name || ownerByName,
+    handlerId,
+    name: norm(name),
+  };
+}
+
+function sameHandler(a: FinalHandler, b: FinalHandler): boolean {
+  if (a.isOwner || b.isOwner) return a.isOwner && b.isOwner;
+  return (!!a.handlerId && a.handlerId === b.handlerId) || a.name === b.name;
+}
+
+/** In every shared class, the two dogs' final handlers differ (so the owner is not on both). */
+export function clashHandlersDiffer(
+  clash: HandlerClash,
+  handlerAssignments: Readonly<Record<string, HandlerInfo>>
+): boolean {
+  return clash.classPairs.every(pair =>
+    pair.subject.every(s =>
+      pair.other.every(
+        o =>
+          !sameHandler(
+            finalHandler(clash, s, handlerAssignments),
+            finalHandler(clash, o, handlerAssignments)
+          )
+      )
+    )
+  );
+}
+
 export function isClashAnswered(
   clash: HandlerClash,
   handlerAssignments: Readonly<Record<string, HandlerInfo>>,
   deferredPairKeys: readonly string[]
 ): boolean {
-  return (
-    deferredPairKeys.includes(clash.pairKey) || clashHandlerName(clash, handlerAssignments) !== ''
-  );
+  return deferredPairKeys.includes(clash.pairKey) || clashHandlersDiffer(clash, handlerAssignments);
 }

@@ -16,6 +16,9 @@ interface ExistingEntry {
   status: string;
   entryStatus?: string;
   paymentStatus?: string;
+  /** The handler stored on the filed entry (empty means the owner). */
+  handlerId?: string;
+  handler?: string;
 }
 
 interface ExistingEntryRow {
@@ -26,6 +29,8 @@ interface ExistingEntryRow {
   entry_status: string | null;
   check_in_status: string | null;
   payment_status: string | null;
+  handler_id: string | null;
+  handler: string | null;
 }
 
 export function useExistingEntries(showId: string) {
@@ -51,7 +56,7 @@ export function useExistingEntries(showId: string) {
       const { data, error } = await supabase
         .from('entries')
         .select(
-          'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status'
+          'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status, handler_id, handler'
         )
         .eq('show_id', showId)
         .is('deleted_at', null);
@@ -101,6 +106,8 @@ export function useExistingEntries(showId: string) {
             status: entry.entry_status ?? 'submitted',
             ...(entry.entry_status !== null && { entryStatus: entry.entry_status }),
             ...(entry.payment_status !== null && { paymentStatus: entry.payment_status }),
+            ...(entry.handler_id && { handlerId: entry.handler_id }),
+            ...(entry.handler && { handler: entry.handler }),
           }))
       );
     };

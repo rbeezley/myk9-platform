@@ -55,6 +55,7 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
         dogs: dogs.map(dog => ({
           id: dog.id,
           ownerId: dog.ownerId,
+          ownerName: dog.ownerName,
           name: getDogDisplayName(dog),
         })),
         existingEntries,

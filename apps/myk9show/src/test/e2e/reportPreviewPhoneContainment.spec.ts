@@ -10,7 +10,7 @@ import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
  * Ribbon Counts is the report whose right-hand columns (2nd to Total) were clipped off-screen.
  */
 
-const SHOW_ID = '4584f257-19b5-4016-aae6-5e7827b769cb';
+const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 const PHONE = { width: 375, height: 812 } as const;
 
 test('Ribbon Counts preview scrolls inside its container at 375px (MYK9-3079)', async ({

@@ -1,5 +1,5 @@
 /**
- * MYK9-229 — what the exhibitor actually reads in the cart.
+ * MYK9-229 / MYK9-3108 — what the exhibitor actually reads at checkout.
  *
  * Assertions are on rendered output, never on the source: the point of the
  * feature is the number a person sees, and a source grep would certify a line
@@ -14,68 +14,95 @@ import { calculatePlatformFeeCents, type PlatformFeeRates } from '@/store/cartSt
 
 const LIVE: PlatformFeeRates = { percent: 7, flatCents: 0, minCents: 0 };
 
-function money(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
+function cents(text: string): number {
+  return Math.round(Number(text.replace('$', '')) * 100);
+}
+
+/** The amount printed on the same row as `label`. */
+function amountOn(label: string): string {
+  const row = screen.getByText(label).parentElement;
+  return row?.lastElementChild?.textContent ?? '';
 }
 
 describe('PlatformFeeSplitLines', () => {
-  it('shows the fee the charge will use, not a compiled-in percentage', () => {
+  it('shows two plain top-level lines and no combined service fee line', () => {
+    render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
+
+    expect(amountOn('myK9Show fee')).toBe('$0.67');
+    expect(amountOn('Card processing')).toBe('$1.08');
+    expect(screen.queryByText(/Service fee/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/about/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approximate/i)).not.toBeInTheDocument();
+  });
+
+  // Totals equality: the two lines are the fee the charge uses, for any rates.
+  it.each([
+    { subtotalCents: 2500, rates: LIVE },
+    { subtotalCents: 18000, rates: LIVE },
+    { subtotalCents: 50000, rates: LIVE },
+    { subtotalCents: 2500, rates: { percent: 7, flatCents: 30, minCents: 250 } },
+    { subtotalCents: 2500, rates: { percent: 12.5, flatCents: 40, minCents: 0 } },
+    { subtotalCents: 100, rates: LIVE },
+    { subtotalCents: 50000, rates: { percent: 2, flatCents: 0, minCents: 0 } },
+  ])('adds up to calculatePlatformFeeCents for %j', ({ subtotalCents, rates }) => {
+    render(<PlatformFeeSplitLines subtotalCents={subtotalCents} rates={rates} />);
+
+    const shown = cents(amountOn('myK9Show fee')) + cents(amountOn('Card processing'));
+    expect(shown).toBe(calculatePlatformFeeCents(subtotalCents, rates));
+  });
+
+  // Pinned by hand, not by calling the same calculation: 12.5% of $25 + 40c is
+  // $3.53, and Stripe's 2.9% + 30c on the $28.53 charged is $1.13.
+  it('charges the configured rate, not a compiled-in 7%, with fixed expected amounts', () => {
     const rates: PlatformFeeRates = { percent: 12.5, flatCents: 40, minCents: 0 };
     render(<PlatformFeeSplitLines subtotalCents={2500} rates={rates} />);
 
-    const charged = calculatePlatformFeeCents(2500, rates);
-    expect(charged).toBe(353);
-    expect(screen.getByText(money(charged))).toBeInTheDocument();
-    // The label names every active component, so 12.5% + 40¢ cannot read "7%".
-    expect(screen.getByText('Service fee (12.5% + $0.40)')).toBeInTheDocument();
+    expect(calculatePlatformFeeCents(2500, rates)).toBe(353);
+    expect(amountOn('Card processing')).toBe('$1.13');
+    expect(amountOn('myK9Show fee')).toBe('$2.40');
   });
 
-  it('breaks the fee into two parts that add back to it', () => {
+  it('says what each line is, who keeps it, and that the club keeps the entry fees', () => {
     render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
 
-    expect(screen.getByText('Service fee (7%)')).toBeInTheDocument();
-    expect(screen.getByText('$1.75')).toBeInTheDocument();
-    expect(screen.getByText('Card processing (Stripe, 2.9% + $0.30)')).toBeInTheDocument();
-    expect(screen.getByText('about $1.08')).toBeInTheDocument();
-    expect(screen.getByText('myK9Show')).toBeInTheDocument();
-    expect(screen.getByText('about $0.67')).toBeInTheDocument();
-  });
-
-  it('shows a different split on a large order — the ratio is not fixed', () => {
-    render(<PlatformFeeSplitLines subtotalCents={50000} rates={LIVE} />);
-
-    expect(screen.getByText('$35.00')).toBeInTheDocument();
-    expect(screen.getByText('about $15.82')).toBeInTheDocument();
-    expect(screen.getByText('about $19.18')).toBeInTheDocument();
-  });
-
-  it('labels the split approximate and states that the club keeps the entry fees', () => {
-    render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
-
-    expect(screen.getByText(/approximate/i)).toBeInTheDocument();
+    expect(screen.getByText(/Card processing pays for taking your card/)).toHaveTextContent(
+      'Stripe’s standard rate (2.9% + $0.30)'
+    );
+    expect(screen.getByText(/myK9Show fee is what myK9Show keeps/)).toBeInTheDocument();
     expect(screen.getByText(/receives 100% of the entry fees/i)).toBeInTheDocument();
   });
 
-  it('links to the one canonical explanation rather than restating it', () => {
+  it('states the refund rule and links its exceptions to /fees', () => {
     render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
 
+    expect(screen.getByText(/A refund returns entry fees, not these two fees/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /how our fees work/i })).toHaveAttribute(
       'href',
       '/fees'
     );
   });
 
-  it('says so when processing covers the whole fee, instead of printing a bare $0.00', () => {
-    render(<PlatformFeeSplitLines subtotalCents={100} rates={LIVE} />);
+  it('keeps the cart concise: no long explanation, but the refund rule stays', () => {
+    render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} showExplanation={false} />);
 
-    expect(screen.getByText(/entire service fee/i)).toBeInTheDocument();
-    expect(screen.getByText('about $0.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Card processing pays for/)).not.toBeInTheDocument();
+    expect(screen.getByText(/A refund returns entry fees/)).toBeInTheDocument();
   });
 
-  // The clamp binds at EVERY size below ~3%, so the note must not blame the
-  // order size. A $500 cart at 2% is the case the old "on an order this small"
-  // copy got flatly wrong.
-  it('explains a $0.00 share on a LARGE cart without calling it small', () => {
+  it('says so when card processing takes the whole fee, instead of a bare $0.00', () => {
+    render(<PlatformFeeSplitLines subtotalCents={100} rates={LIVE} />);
+
+    expect(amountOn('Card processing')).toBe('$0.07');
+    expect(amountOn('myK9Show fee')).toBe('$0.00');
+    expect(screen.getByText(/takes the whole fee here/i)).toBeInTheDocument();
+    // $0.07 is not 2.9% + $0.30 of the charge, so the rate is not claimed.
+    expect(screen.getByText(/Card processing pays for taking your card/)).not.toHaveTextContent(
+      /standard rate/
+    );
+  });
+
+  // The clamp binds at EVERY size below ~3%, so the note must not blame size.
+  it('explains a $0.00 myK9Show fee on a LARGE cart without calling it small', () => {
     render(
       <PlatformFeeSplitLines
         subtotalCents={50000}
@@ -83,22 +110,20 @@ describe('PlatformFeeSplitLines', () => {
       />
     );
 
-    expect(screen.getByText('$10.00')).toBeInTheDocument();
-    expect(screen.getByText('about $0.00')).toBeInTheDocument();
-    const note = screen.getByText(/entire service fee/i);
-    expect(note).toBeInTheDocument();
+    expect(amountOn('Card processing')).toBe('$10.00');
+    expect(amountOn('myK9Show fee')).toBe('$0.00');
+    const note = screen.getByText(/takes the whole fee here/i);
     expect(note.textContent).not.toMatch(/small/i);
   });
 
-  it('renders no split at all when no fee is charged', () => {
-    render(
+  it('renders nothing when no fee is charged', () => {
+    const { container } = render(
       <PlatformFeeSplitLines
         subtotalCents={2500}
         rates={{ percent: 0, flatCents: 0, minCents: 0 }}
       />
     );
 
-    expect(screen.queryByText(/card processing/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /how our fees work/i })).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 });

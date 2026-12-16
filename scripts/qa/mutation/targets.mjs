@@ -22,6 +22,8 @@ const UI_REASON =
 export const EXCLUDED_TESTS = {
   cart: {
     'apps/myk9show/src/components/cart/CartSummary.feeSplit.test.tsx': UI_REASON,
+    'apps/myk9show/src/components/shows/RegistrationWorkflow/EntriesPanel/EntriesPanel.feeLines.test.tsx':
+      UI_REASON,
     'apps/myk9show/src/components/shows/RegistrationWorkflow/EntriesPanel/EntriesPanel.test.tsx':
       UI_REASON,
     'apps/myk9show/src/features/payments/ClubFeeTransparencyNote.test.tsx': UI_REASON,

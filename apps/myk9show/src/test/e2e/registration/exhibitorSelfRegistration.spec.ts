@@ -277,16 +277,26 @@ test('exhibitor card entry hands off to cart checkout without enrollment writes'
     const totals = await openEntriesTotals(page, viewport.width);
     const amountDue = totals.getByText('Total due', { exact: true }).locator('..');
     const entryFees = totals.getByText('Entry fees', { exact: true }).locator('..');
-    const serviceFee = totals.getByText(/^Service fee \(/).locator('..');
+    // MYK9-3108: the fee is two plain rows, "myK9Show fee" and "Card processing".
+    const platformFee = totals.getByText('myK9Show fee', { exact: true }).locator('..');
+    const cardProcessing = totals.getByText('Card processing', { exact: true }).locator('..');
     // Read each figure from the region that is actually mounted at this width,
     // and only once it carries a price — a read taken before the totals settle
     // yields NaN and the comparison then asserts "$NaN" against real money.
     await expect(entryFees).toContainText(/\$\d+\.\d{2}/);
-    await expect(serviceFee).toBeVisible();
-    const entryDollars = Number((await entryFees.innerText()).match(/\$([\d.]+)/)?.[1]);
-    const feeDollars = Number((await serviceFee.innerText()).match(/\$([\d.]+)\s*$/)?.[1]);
-    expect(Number.isFinite(entryDollars) && Number.isFinite(feeDollars)).toBe(true);
-    await expect(amountDue).toContainText(`$${(entryDollars + feeDollars).toFixed(2)}`);
+    // Visible, not merely present: a responsive CSS regression must not hide a fee.
+    await expect(platformFee).toBeVisible();
+    await expect(cardProcessing).toBeVisible();
+    await expect(platformFee).toContainText(/\$\d+\.\d{2}/);
+    await expect(cardProcessing).toContainText(/\$\d+\.\d{2}/);
+    const cents = async (row: typeof entryFees) =>
+      Math.round(Number((await row.innerText()).match(/\$([\d.]+)\s*$/)?.[1]) * 100);
+    const entryCents = await cents(entryFees);
+    const platformCents = await cents(platformFee);
+    const processingCents = await cents(cardProcessing);
+    expect([entryCents, platformCents, processingCents].every(Number.isFinite)).toBe(true);
+    const dueCents = entryCents + platformCents + processingCents;
+    await expect(amountDue).toContainText(`$${(dueCents / 100).toFixed(2)}`);
     await collapseEntriesTotals(page, viewport.width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       viewport.width

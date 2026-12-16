@@ -57,6 +57,20 @@ describe('launcherLayout: columns follow the content (MYK9-2754)', () => {
     expect(layout.create?.id).toBe('create');
   });
 
+  it("balances a show's six groups into three near-equal columns (MYK9-3120)", () => {
+    // Row counts of a show's groups, a heading counting as one row more.
+    const sizes = [8, 4, 3, 7, 5, 5];
+    const groups = sizes.map((size, index) => group(`g${index}`, size));
+    const columns = launcherLayout(groups, g => g.size).columns;
+    expect(columns.map(column => column.map(g => g.id))).toEqual([
+      ['g0', 'g1'],
+      ['g2', 'g3'],
+      ['g4', 'g5'],
+    ]);
+    const rows = columns.map(column => column.reduce((sum, g) => sum + g.size + 1, 0));
+    expect(Math.max(...rows) - Math.min(...rows)).toBeLessThanOrEqual(3);
+  });
+
   it('gives a page with one short group a single column', () => {
     expect(layoutOf([group('page', 2), group('create', 1)])).toEqual([['page']]);
   });

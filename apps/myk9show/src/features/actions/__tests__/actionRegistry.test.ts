@@ -131,7 +131,7 @@ describe('resolveActions — secretary on a show', () => {
     // the Show tools menu (MYK9-3055) puts it in Show setup, behind Entries and payments.
     const first = inGroup(actions, 'tools-setup')[0];
     expect(first?.id).toBe('show-settings');
-    expect(first?.label).toBe('Show details');
+    expect(first?.label).toBe('Edit show details');
     expect(first?.href).toBe('?edit=true');
     expect(actions.some(action => action.href?.endsWith('/setup'))).toBe(false);
   });
@@ -139,7 +139,7 @@ describe('resolveActions — secretary on a show', () => {
   it('sends Edit show to the show page from a sibling route, where the panel lives', () => {
     const siblingActions = resolveActions(SIBLING_CONTEXT, secretary);
     const details = siblingActions.find(action => action.id === 'show-settings');
-    expect(details?.label).toBe('Show details');
+    expect(details?.label).toBe('Edit show details');
     expect(details?.href).toBe(`/shows/${SHOW_ID}?edit=true`);
   });
 

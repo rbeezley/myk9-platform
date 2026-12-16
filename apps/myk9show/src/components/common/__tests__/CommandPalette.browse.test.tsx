@@ -147,7 +147,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
       'Printing and reports',
       'Logistics',
     ]);
-    expect(within(columns).getByText('Show details')).toBeInTheDocument();
+    expect(within(columns).getByText('Edit show details')).toBeInTheDocument();
     // Close the show is its own block under the columns, never a row among the routine tools.
     const close = screen.getByTestId('header-action-group-tools-close');
     expect(columns).not.toContainElement(close);
@@ -198,13 +198,17 @@ describe('the launcher browse view (MYK9-2754)', () => {
     expect(option('show-settings').querySelector('svg.lucide-pencil')).not.toBeNull();
   });
 
-  it('gives Access codes and Select classes their second line, and nothing else one', () => {
+  it('gives the rows that need telling apart their second line', () => {
     showPage();
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
     expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
-    expect(option('show-settings')).toHaveTextContent(/^Show details$/);
+    expect(option('show-settings')).toHaveTextContent('Dates, venue, policies, and premium');
+    expect(option('show-add-mail-in-entry')).toHaveTextContent(
+      'Mail-in, phone or walk-up, new dogs too'
+    );
+    expect(option('show-tool-late-entry')).toHaveTextContent('After entries have closed');
   });
 
   it('ends a row with its registry badge', () => {
@@ -406,8 +410,8 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} onShowShortcuts={vi.fn()} />);
 
     const hints = Array.from(screen.getByTestId('launcher').querySelectorAll('kbd'));
-    // The footer's four hints and the Create new rows' shortcuts.
-    expect(hints.length).toBeGreaterThan(4);
+    // The footer's four hints; the rows carry none (MYK9-3119).
+    expect(hints).toHaveLength(4);
     for (const hint of hints) {
       expect(hint.className, hint.textContent ?? '').toContain('text-xs');
       expect(hint.className, hint.textContent ?? '').not.toContain('text-[10px]');
@@ -616,8 +620,11 @@ describe('the launcher sheet on a phone (MYK9-3055)', () => {
     await user.click(screen.getByRole('button', { name: 'Show day' }));
     expect(screen.queryByTestId('launcher-action-show-tool-access-codes')).toBeNull();
 
-    // The name and the Close block stay in the scrolling list's reach: both are sticky.
-    expect(screen.getByTestId('launcher-show-name').className).toContain('sticky');
+    // The name sits above the scrolling list, so no row shows through it (MYK9-3120); the Close
+    // block stays in reach: it is sticky.
+    expect(
+      screen.getByTestId('launcher-show-name').compareDocumentPosition(screen.getByRole('listbox'))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     const close = screen.getByTestId('header-action-group-tools-close');
     expect(close.className).toContain('max-sm:sticky');
     expect(launcherRowLabels(close)).toEqual(['Close the show']);

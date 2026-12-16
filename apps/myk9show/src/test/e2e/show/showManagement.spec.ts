@@ -73,7 +73,7 @@ test.describe('Show management workflow', () => {
     // The header Edit button is gone: "Edit show" is a row of the menu's Show setup group
     // (MYK9-736, MYK9-928, MYK9-3055).
     // "Open Entry Forms" is not a row either: the Entry Forms tab is always on the page (MYK9-1727).
-    await expectLauncherOption(page, 'Show details');
+    await expectLauncherOption(page, /^Edit show details/);
     await expect(launcher.getByRole('option', { name: 'Open Entry Forms' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit show', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');

@@ -1,5 +1,5 @@
 import { formatEntryDate } from '@/lib/format/dates';
-import { premiumDayOfEntryText } from './premiumEntryTerms';
+import { premiumDayOfEntryText, premiumDrawPeriodText } from './premiumEntryTerms';
 
 /**
  * MYK9-2678: how a premium prints an entry opening or closing moment: the day, the clock time
@@ -70,9 +70,18 @@ export function buildEntryWindowFacts(
     entryWindowTimeZone?: string | null;
     acceptsDayOfEntries?: boolean | null;
     earlyDiscountEndsOn?: string | null;
+    entryMethod?: 'first_received' | 'random_draw' | null;
+    drawCloseDate?: string | null;
+    drawCloseTime?: string | null;
+    drawRan?: boolean;
   },
   trials: { date?: string | null }[] = []
-): { opens: string | null; closes: string | null; dayOfEntries?: string | null } {
+): {
+  opens: string | null;
+  closes: string | null;
+  dayOfEntries?: string | null;
+  drawPeriod?: string | null;
+} {
   const zone = show.entryWindowTimeZone;
   // The earliest trial day: a discount end after it is stale and not printed.
   const firstTrialDate = trials
@@ -94,5 +103,7 @@ export function buildEntryWindowFacts(
         ? formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
         : null
     ),
+    // MYK9-3091: a random-draw show's draw period; null on every other show.
+    drawPeriod: premiumDrawPeriodText(show),
   };
 }

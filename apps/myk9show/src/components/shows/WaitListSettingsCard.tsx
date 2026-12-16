@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
 import { saveEntryMethod } from './saveEntryMethod';
+import { DrawPeriodField } from './DrawPeriodField';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
@@ -230,7 +231,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </Select>
           <p className="text-sm text-muted-foreground">
             {entryMethod === 'random_draw'
-              ? 'Exhibitors ask for a place without paying. When entries close you run the draw: dogs drawn in get a payment link and the rest join the waitlist in drawn order while it has room (see Waitlist size).'
+              ? 'Exhibitors ask for a place without paying. When the draw period ends you run the draw: dogs drawn in get a payment link and the rest join the waitlist in drawn order while it has room (see Waitlist size). After the draw, entries are taken in the order received until entries close.'
               : 'Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.'}
           </p>
           {mailInHeld && entryMethod !== 'random_draw' && (
@@ -249,6 +250,16 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             </p>
           )}
         </div>
+
+        {entryMethod === 'random_draw' && data && (
+          <DrawPeriodField
+            key={`${data.drawPeriod.closeDate}-${data.drawPeriod.closeTime}`}
+            showId={showId}
+            stored={data.drawPeriod}
+            entryCloseDate={data.config.entryCloseDate ?? null}
+            entryCloseTime={data.config.entryCloseTime ?? null}
+          />
+        )}
 
         {/* The show-wide waitlist switch (MYK9-1019) */}
         <SettingSwitch

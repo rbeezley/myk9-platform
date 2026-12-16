@@ -1,5 +1,5 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
@@ -91,6 +91,7 @@ handle<GeneratePremiumPayload>(
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
         allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, early_discount_ends_on, waitlist_limit, waitlist_close_date, waitlist_close_time,
+        entry_method, draw_close_date, draw_close_time,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
         ${PREMIUM_SHOW_WITHDRAWAL_COLUMNS},
         clubs(name, logo_url, ${PREMIUM_CLUB_WITHDRAWAL_COLUMNS}),
@@ -108,6 +109,9 @@ handle<GeneratePremiumPayload>(
       console.error('Show fetch failed:', { show_id, showError });
       throw new HttpError(404, 'Show not found');
     }
+
+    // MYK9-3091: once the draw has run, its recorded draw period end is printed as it stands.
+    const drawRan = show.entry_method === 'random_draw' && (await hasDrawRun(userClient, show_id));
 
     // Step 7: Reject unsupported organizations early (MYK9-2225 added ASCA).
     const showOrg = (show.organization as string | null) ?? null;
@@ -278,6 +282,11 @@ handle<GeneratePremiumPayload>(
         waitlistLimit: show.waitlist_limit ?? null,
         waitlistCloseDate: show.waitlist_close_date ?? null,
         waitlistCloseTime: show.waitlist_close_time ?? null,
+        // MYK9-3091: a random-draw show states its draw period; null = it ends when entries close.
+        entryMethod: show.entry_method === 'random_draw' ? 'random_draw' : 'first_received',
+        drawCloseDate: show.draw_close_date ?? null,
+        drawCloseTime: show.draw_close_time ?? null,
+        drawRan,
         // MYK9-2290: the ASCA show-level facts (§1.5.2, §1.5.9, §1.5.19, §1.5.24); null prints nothing.
         ascaSanctionStatus: show.asca_sanction_status ?? null,
         scentsByLevel: show.scents_by_level ?? null,
@@ -328,3 +337,14 @@ handle<GeneratePremiumPayload>(
     return result;
   }
 );
+
+/** MYK9-3091: whether the show's random draw has run (draw_runs is readable by its managers). */
+async function hasDrawRun(client: SupabaseClient, showId: string): Promise<boolean> {
+  const { data, error } = await client
+    .from('draw_runs')
+    .select('show_id')
+    .eq('show_id', showId)
+    .limit(1);
+  if (error) throw new HttpError(500, 'Could not read the draw state');
+  return (data?.length ?? 0) > 0;
+}

@@ -3,7 +3,8 @@
  *
  * One click runs the show's single draw (`run_entry_draw`): every request is put in a seeded
  * random order, dogs that fit are entered and sent their normal payment-link offer, and the rest
- * wait in drawn order. The server refuses before entries close and a second run, and says why.
+ * wait in drawn order. The server refuses before the draw period ends (MYK9-3091) and a second run,
+ * and says why.
  * After it runs, the panel states what happened and keeps the record (seed and time).
  */
 
@@ -14,57 +15,12 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
-import { reconfirmShowPhase } from '@/features/registration/useShowEntryMethod';
+import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
+import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
+import { drawPeriodEndedKey } from '@/features/registration/useDrawPeriodGate';
 import { waitListSettingsKey } from './useWaitListSwitch';
+import { drawStateKey, readDrawState } from './drawState';
 import { UnplacedDrawRequests } from './UnplacedDrawRequests';
-
-interface DrawState {
-  waitingRequests: number;
-  run: {
-    runAt: string;
-    seed: string;
-    requestCount: number;
-    drawnIn: number;
-    waitlisted: number;
-    void: number;
-    unplaced: number;
-  } | null;
-}
-
-const drawStateKey = (showId: string) => ['entry-draw-state', showId] as const;
-
-async function readDrawState(showId: string): Promise<DrawState> {
-  const [requests, run] = await Promise.all([
-    supabase
-      .from('entry_draw_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('show_id', showId)
-      .eq('status', 'requested'),
-    supabase
-      .from('draw_runs')
-      .select(
-        'run_at, seed, request_count, drawn_in_count, waitlisted_count, void_count, unplaced_count'
-      )
-      .eq('show_id', showId)
-      .maybeSingle(),
-  ]);
-  if (requests.error) throw requests.error;
-  if (run.error) throw run.error;
-  return {
-    waitingRequests: requests.count ?? 0,
-    run: run.data
-      ? {
-          runAt: run.data.run_at,
-          seed: run.data.seed,
-          requestCount: run.data.request_count,
-          drawnIn: run.data.drawn_in_count,
-          waitlisted: run.data.waitlisted_count,
-          void: run.data.void_count,
-          unplaced: run.data.unplaced_count,
-        }
-      : null,
-  };
-}
 
 /** The refusals the draw raises are written for the secretary; anything else gets a fixed line. */
 function drawErrorMessage(error: unknown): string {
@@ -104,6 +60,11 @@ export function RunDrawPanel({ showId }: { showId: string }) {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      // Registration on this device must not keep offering the draw or the pending notice.
+      void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
+      void queryClient.invalidateQueries({ queryKey: drawPeriodEndedKey(showId) });
+      // The draw filled places: class availability must not show them open (Codex r11).
+      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
       // The waitlist, offers and capacity below were all changed by the draw.
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
       void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
@@ -139,7 +100,7 @@ export function RunDrawPanel({ showId }: { showId: string }) {
         <CardDescription>
           {run
             ? 'The draw has run. Dogs drawn in were offered their place to pay for; the rest wait below in drawn order, as far as the waitlist size allows.'
-            : 'Run the draw once entries have closed. It can only be run once. Mailed entries are keyed in from the registration wizard and go into the draw with the online ones.'}
+            : 'Run the draw once the draw period has ended, which can be before entries close. It can only be run once. Mailed entries are keyed in from the registration wizard and go into the draw with the online ones. After the draw, entries are taken in the order received until entries close.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

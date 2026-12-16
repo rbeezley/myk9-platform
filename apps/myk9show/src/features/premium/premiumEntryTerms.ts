@@ -61,18 +61,82 @@ export function premiumWaitlistRuleText(show: WaitlistRuleFacts): string {
       ? `The waitlist holds up to ${show.waitlistLimit} ${show.waitlistLimit === 1 ? 'entry' : 'entries'}`
       : 'The waitlist has no size limit';
   // The server ends the wait list at the earlier of its own closing time and the entry close.
-  const own = entryPick(show.waitlistCloseDate, show.waitlistCloseTime, 'close');
-  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
-  const earlier =
-    own && entries
-      ? `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
-        ? entries
-        : own
-      : own;
+  const earlier = earlierThanEntryClose(show.waitlistCloseDate, show.waitlistCloseTime, show);
   const moment = earlier
     ? formatPremiumEntryMoment(earlier.day, earlier.time, show.entryWindowTimeZone)
     : null;
   return moment ? `${limit} and closes ${moment}.` : `${limit} and closes when entries close.`;
+}
+
+/**
+ * A setting's own closing moment held to the entry close, as the server holds it (the wait list,
+ * MYK9-3059; the draw period, MYK9-3091). Undefined when the setting has no day of its own.
+ */
+function earlierThanEntryClose(
+  date: string | null | undefined,
+  time: string | null | undefined,
+  show: Pick<WaitlistRuleFacts, 'entryCloseDate' | 'entryCloseTime'>
+) {
+  const own = entryPick(date, time, 'close');
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  return own && entries && `${entries.day} ${entries.time}` < `${own.day} ${own.time}`
+    ? entries
+    : own;
+}
+
+type DrawPeriodFacts = Partial<
+  Pick<
+    PremiumShow,
+    | 'entryMethod'
+    | 'drawCloseDate'
+    | 'drawCloseTime'
+    | 'drawRan'
+    | 'entryOpenDate'
+    | 'entryOpenTime'
+    | 'entryCloseDate'
+    | 'entryCloseTime'
+    | 'entryWindowTimeZone'
+  >
+>;
+
+/**
+ * MYK9-3091 (AKC Scent Work s.26): a random-draw show states its draw period. Draw entries are taken
+ * until the draw period ends (the earlier of its own end and the entry close); the draw is held after
+ * it, and entries after the draw are first received until entries close. An end at or before entries open
+ * is ignored, as the server ignores it. Null on any other show and
+ * on a premium generated before the setting (no entry method to go by).
+ */
+export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
+  if (show.entryMethod !== 'random_draw') return null;
+  const ends = drawPeriodEnd(show);
+  if (!ends) {
+    return 'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
+  }
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const moment = formatPremiumEntryMoment(ends.day, ends.time, show.entryWindowTimeZone);
+  // Only a window still open after the draw period gets the first-received sentence.
+  const after =
+    !entries || `${ends.day} ${ends.time}` < `${entries.day} ${entries.time}`
+      ? ' Entries received after the draw are taken in the order received until entries close.'
+      : '';
+  return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that.${after}`;
+}
+
+/**
+ * The draw period end to print as its own moment, or null when it ends with entries. Once the draw
+ * has run, the end it recorded stands as it is. Before that, as the server: an end at or before
+ * entries open is ignored, and one at or after the entry close is the entry close.
+ */
+function drawPeriodEnd(show: DrawPeriodFacts): { day: string; time: string } | null {
+  if (show.drawRan) return entryPick(show.drawCloseDate, show.drawCloseTime, 'close') ?? null;
+  const own = entryPick(show.drawCloseDate, show.drawCloseTime, 'close');
+  if (!own) return null;
+  const key = `${own.day} ${own.time}`;
+  const opens = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
+  if (opens && key <= `${opens.day} ${opens.time}`) return null;
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  if (entries && key >= `${entries.day} ${entries.time}`) return null;
+  return own;
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

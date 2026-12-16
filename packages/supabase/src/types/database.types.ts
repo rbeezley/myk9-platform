@@ -9894,6 +9894,8 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           description: string | null
+          draw_close_date: string | null
+          draw_close_time: string | null
           end_date: string
           entry_close_date: string | null
           entry_method: string
@@ -9989,6 +9991,8 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          draw_close_date?: string | null
+          draw_close_time?: string | null
           end_date: string
           entry_close_date?: string | null
           entry_method?: string
@@ -10083,6 +10087,8 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           description?: string | null
+          draw_close_date?: string | null
+          draw_close_time?: string | null
           end_date?: string
           entry_close_date?: string | null
           entry_method?: string
@@ -17431,6 +17437,10 @@ export type Database = {
       show_entry_phase: {
         Args: { p_show_id: string }
         Returns: string
+      }
+      show_draw_period_ended: {
+        Args: { p_show_id: string }
+        Returns: boolean
       }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>

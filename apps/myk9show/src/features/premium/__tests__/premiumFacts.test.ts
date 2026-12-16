@@ -342,6 +342,16 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
       opens: null,
       closes: null,
       dayOfEntries: null,
+      drawPeriod: null,
     });
+  });
+
+  it('states the draw period of a random-draw show (MYK9-3091)', () => {
+    const premium = withWindow('09:00', '17:00', 'America/Chicago');
+    premium.show.entryMethod = 'random_draw';
+    premium.show.drawCloseDate = null;
+    expect(buildPremiumFacts(premium).entry.drawPeriod).toMatch(
+      /^Entries are taken by random draw\. The draw period ends when entries close/
+    );
   });
 });

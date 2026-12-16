@@ -36,7 +36,8 @@ export interface EntryCloseSubmitGuardContext {
 export interface EntryCloseAvailability {
   canEnter: boolean;
   /** Which window boundary blocks entry, for boundary-specific UI copy. */
-  unavailableReason: 'not_yet_open' | 'closed' | 'show_closed' | null;
+  /** 'draw_pending' (MYK9-3091): a draw show between its draw period end and its draw. */
+  unavailableReason: 'not_yet_open' | 'closed' | 'show_closed' | 'draw_pending' | null;
   reason: string | null;
   recoveryHref: string;
 }

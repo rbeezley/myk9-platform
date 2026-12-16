@@ -79,6 +79,7 @@ import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { getRegistrationCapacityState } from './registrationCapacity';
 import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
+import { useDrawPeriodGate } from '@/features/registration/useDrawPeriodGate';
 
 const EMPTY_CLASS_IDS: ReadonlySet<string> = new Set();
 
@@ -644,12 +645,17 @@ export function useRegistrationWizardState() {
   );
   const liveTotalFees = liveFeeCalculation.total;
 
-  const entryCloseAvailability = useEntryCloseAvailability({
+  // MYK9-3091: an exhibitor on a draw show whose draw period has ended is told before choosing classes.
+  const entryCloseAvailability = useDrawPeriodGate(
     showId,
-    show: currentShow,
-    isLateEntryMode,
-    workflowMode: currentWorkflowMode,
-  });
+    useEntryCloseAvailability({
+      showId,
+      show: currentShow,
+      isLateEntryMode,
+      workflowMode: currentWorkflowMode,
+    }),
+    drawEntry && currentWorkflowMode === 'exhibitor'
+  );
 
   // Default each entry's handler when the class selections change: the dog's handler on this
   // show, else its owner (MYK9-2695). Waits for the show's handlers (null while read). The mode is

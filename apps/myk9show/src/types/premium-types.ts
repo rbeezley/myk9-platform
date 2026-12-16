@@ -130,6 +130,13 @@ export interface GeneratedPremium {
     waitlistLimit?: number | null;
     waitlistCloseDate?: string | null;
     waitlistCloseTime?: string | null;
+    /** MYK9-3091: shows.entry_method; absent on an older premium (no draw period line). */
+    entryMethod?: 'first_received' | 'random_draw' | null;
+    /** MYK9-3091: shows.draw_close_date / draw_close_time; null = the draw period ends with entries. */
+    drawCloseDate?: string | null;
+    drawCloseTime?: string | null;
+    /** MYK9-3091: the draw has run; its recorded draw period end prints as it stands. */
+    drawRan?: boolean;
     /** MYK9-2290 (ASCA §1.5.2): shows.asca_sanction_status; absent or null prints nothing. */
     ascaSanctionStatus?: 'pending' | 'approved' | null;
     /** MYK9-2290 (ASCA §1.5.9): shows.scents_by_level, free text. */

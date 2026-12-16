@@ -328,6 +328,18 @@ esac
     const diff = readFileSync(join(r.repo, '.logs', newest!), 'utf8');
     expect(diff).toContain('+three');
     expect(diff).not.toContain('+two');
+    // The commits file is the whole branch BASE..HEAD, not the fix range, and no base commit.
+    const commits = readFileSync(
+      join(
+        r.repo,
+        '.logs',
+        newest!.replace(/^agy-review-newest-(\w+)\.diff$/, 'agy-review-commits-$1.txt')
+      ),
+      'utf8'
+    );
+    expect(commits).toMatch(/^[0-9a-f]+ fix$/m);
+    expect(commits).toMatch(/^[0-9a-f]+ change$/m);
+    expect(commits).not.toMatch(/^[0-9a-f]+ base$/m);
   });
 
   it('a clean re-run after a findings comment posts exactly "no findings" (MYK9-2369)', () => {

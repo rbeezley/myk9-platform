@@ -31,6 +31,7 @@ export {
   deriveRegistryId,
   getPremiumScoutingStatement,
   getPremiumRequiredStatement,
+  getPremiumSportRules,
   resolveConfiguredRegistryId,
 } from './helpers';
 export type { ShowStyle } from './helpers';

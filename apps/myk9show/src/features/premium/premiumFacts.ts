@@ -26,6 +26,7 @@ import {
 import {
   getPremiumRequiredStatement,
   getPremiumScoutingStatement,
+  getPremiumSportRules,
   type RegistryId,
 } from '@/features/registries';
 import { resolveEffectiveWithdrawalTerms } from '@/features/payments/effectiveWithdrawalTerms';
@@ -374,6 +375,7 @@ export interface PremiumFacts {
   withdrawalPolicy: PremiumWithdrawalPolicyFact | null;
   /** The registry's fixed statement (AKC scouting, ASCA §1.5 statements); null for UKC. */
   scoutingStatement: PremiumRegistryStatementFact | null;
+  sportRules: PremiumRegistryStatementFact[];
   entry: ReturnType<typeof buildEntryWindowFacts>;
   secretary: {
     name: string | null;
@@ -449,6 +451,7 @@ export function buildPremiumFacts(
         : [],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
+    sportRules: getPremiumSportRules(registry).map(rule => ({ ...rule })),
     entry: buildEntryWindowFacts(show, data.trials),
     secretary: {
       name: secretary.name,

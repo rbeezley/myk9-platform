@@ -34,6 +34,7 @@ import { loadProvisionalHolds } from './provisionalHold';
 import {
   assertMayRecordDeskPayment,
   assertReceivedMethodChosen,
+  groupPaymentNote,
   secretaryReceivedMethod,
 } from './secretaryReceivedPayment';
 
@@ -202,11 +203,21 @@ export async function submitOfflineLateEntry({
   );
   assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
+  // MYK9-3131: a club or group payment files no date or reference typed under another choice
+  // (the group choice shows no date field, so it is dated today). Its group reference goes in
+  // the payment note, never the reference, which the server copies into the check number.
+  const isGroupPayment = paymentMethod === 'group_payment';
   const paymentReceivedOn = lateEntryPaymentReceivedOn(
     entryPaymentStatus,
-    paymentDetails,
+    isGroupPayment ? undefined : paymentDetails,
     showFeeInfo.entryWindowTimezone
   );
+  const receivedReference = isGroupPayment
+    ? null
+    : (paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null);
+  const receivedNotes = isGroupPayment
+    ? groupPaymentNote(paymentMethod, paymentDetails)
+    : (paymentDetails?.paymentNotes ?? null);
 
   const capacitySelections = classSelections.flatMap(selection =>
     selection.selectedClasses.map(selectedClass => ({
@@ -321,12 +332,12 @@ export async function submitOfflineLateEntry({
         // It used to be written into `special_requests` -- the exhibitor-facing
         // field that can surface on ring paperwork -- while the check number and
         // payment date were dropped entirely.
-        paymentReference: paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null,
-        payment_reference: paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null,
+        paymentReference: receivedReference,
+        payment_reference: receivedReference,
         paymentReceivedOn,
         payment_received_on: paymentReceivedOn,
-        paymentNotes: paymentDetails?.paymentNotes ?? null,
-        payment_notes: paymentDetails?.paymentNotes ?? null,
+        paymentNotes: receivedNotes,
+        payment_notes: receivedNotes,
         submittedAt,
         updated_at: submittedAt,
         // View-only: never uploaded (`entryToSupabaseRow`); the server's verdict

@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PermissionGuard } from '@/components/rbac/PermissionGuard';
 import { REGISTRATION_PERMISSIONS } from '@/hooks/useRegistrationPermissions';
@@ -15,6 +14,7 @@ import { PAYMENT_MESSAGES } from './types';
 import type { PaymentMethodSelectorProps } from './types';
 import { usePaymentDetailsFields } from './usePaymentDetailsFields';
 import { PaymentOptionCard } from './PaymentOptionCard';
+import { ReceivedAsToggle } from './ReceivedAsToggle';
 
 export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   paymentMethod,
@@ -56,6 +56,11 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   const handleJuniorFeeChange = (value: boolean) => update({ chargeJuniorFee: value });
 
   const handleSelect = (value: PaymentMethod) => {
+    // MYK9-3131: "Received as" is shared with Secretary Payment; a club or group payment
+    // starts with neither picked, so cash or check is never carried over unseen.
+    if (value === 'group_payment' && value !== paymentMethod && receivedMethod) {
+      update({ receivedMethod: undefined });
+    }
     onPaymentMethodChange(value);
   };
 
@@ -178,29 +183,11 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
                     system.
                   </AlertDescription>
                 </Alert>
-                {/* MYK9-677: the payments ledger and the closeout card count cash
-                    and check separately, so money received names its method. */}
-                <div role="group" aria-labelledby="received-method-label" className="space-y-1">
-                  <Label id="received-method-label">Received as</Label>
-                  <div className="flex gap-2">
-                    {(['cash', 'check'] as const).map(method => (
-                      <Button
-                        key={method}
-                        type="button"
-                        size="sm"
-                        className="flex-1"
-                        variant={receivedMethod === method ? 'default' : 'outline'}
-                        aria-pressed={receivedMethod === method}
-                        onClick={() => handleReceivedMethodChange(method)}
-                      >
-                        {method === 'cash' ? 'Cash' : 'Check'}
-                      </Button>
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Required when money was received. Not needed for a $0 entry.
-                  </p>
-                </div>
+                <ReceivedAsToggle
+                  id="received-method-label"
+                  value={receivedMethod}
+                  onChange={handleReceivedMethodChange}
+                />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="payment-date">Payment Date (received on)</Label>
@@ -268,6 +255,12 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
                     This registration is part of a group payment arrangement.
                   </AlertDescription>
                 </Alert>
+                <ReceivedAsToggle
+                  id="group-received-method-label"
+                  label="The club or group paid by"
+                  value={receivedMethod}
+                  onChange={handleReceivedMethodChange}
+                />
                 <div>
                   <Label htmlFor="group-reference">Group/Organization Reference</Label>
                   <Input

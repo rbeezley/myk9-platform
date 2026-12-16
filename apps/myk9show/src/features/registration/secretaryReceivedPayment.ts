@@ -1,5 +1,6 @@
 import type { LedgerMethod } from '@/features/payments/showPaymentLedger';
 import type { PaymentDetails, PaymentMethod } from '@/types/show-registration-types';
+import { paymentDetailsForMethod } from './paymentDetailsForMethod';
 import {
   DESK_PAYMENT_NOT_ALLOWED_MESSAGE,
   DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE,
@@ -10,15 +11,74 @@ export const RECEIVED_METHOD_REQUIRED_MESSAGE =
   'Choose whether the payment was received as cash or check.';
 
 /**
- * MYK9-677: for "Secretary Payment (Already Received)", the cash/check method
- * the secretary chose, or `null` for any other payment method.
+ * Money a secretary records as already received: "Check received" / "Cash received"
+ * (`secretary_paid`, MYK9-677) and, since MYK9-3131, "Paid by a club or group"
+ * (`group_payment`). Each names the cash or check it came as, so it lands in the payments
+ * ledger and the Financial Report's Cash or Check line, not "Not recorded by method".
+ */
+function recordsReceivedMoney(paymentMethod: PaymentMethod | undefined): boolean {
+  return paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment';
+}
+
+/**
+ * The cash/check method the secretary chose for money already received, or `null` for any
+ * other payment method.
  */
 export function secretaryReceivedMethod(
   paymentMethod: PaymentMethod | undefined,
   paymentDetails: PaymentDetails | undefined
 ): LedgerMethod | null {
-  if (paymentMethod !== 'secretary_paid') return null;
+  if (!recordsReceivedMoney(paymentMethod)) return null;
   return paymentDetails?.receivedMethod ?? null;
+}
+
+/**
+ * The reference filed on the ledger row (and the entry) for money received. Only the fields the
+ * FINAL choice shows count, as `paymentDetailsForMethod` picks them, so a number typed under
+ * another choice and left behind by a switch is never filed (MYK9-3131): cash or check
+ * received, the receipt or check number typed (a pay-at-show check number only for a received
+ * check); a check at the show, its number. Blank is not typed.
+ *
+ * A club or group payment files none: the server copies a check's reference into the form's
+ * check number, and a group reference such as "Club batch 7" is not one. It is kept in the
+ * form's group reference online and in the payment note offline (`groupPaymentNote`).
+ */
+export function receivedPaymentReference(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  const picked = paymentDetailsForMethod(paymentMethod, paymentDetails);
+  return (
+    [picked.paymentReference, picked.checkNumber]
+      .map(value => value?.trim())
+      .find(value => !!value) ?? null
+  );
+}
+
+/**
+ * MYK9-3131: the payment note for a club or group payment saved offline, which carries its
+ * group reference (an offline entry has no group reference field). `null` for any other choice
+ * or a blank reference.
+ */
+export function groupPaymentNote(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  if (paymentMethod !== 'group_payment') return null;
+  const reference = paymentDetails?.groupReference?.trim();
+  return reference ? `Club or group reference: ${reference}` : null;
+}
+
+/**
+ * The received-on date typed for money received, or `null`. Only "Cash or check received"
+ * shows a date field; a date typed there and left behind by a switch to "Paid by a club or
+ * group" is not filed (MYK9-3131).
+ */
+export function receivedPaymentDate(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  return paymentDetailsForMethod(paymentMethod, paymentDetails).paymentDate?.trim() || null;
 }
 
 /**
@@ -31,7 +91,7 @@ export function assertReceivedMethodChosen(
   totalDollars: number
 ): void {
   if (
-    paymentMethod === 'secretary_paid' &&
+    recordsReceivedMoney(paymentMethod) &&
     totalDollars > 0 &&
     !secretaryReceivedMethod(paymentMethod, paymentDetails)
   ) {

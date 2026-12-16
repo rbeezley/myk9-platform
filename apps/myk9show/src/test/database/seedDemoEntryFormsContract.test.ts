@@ -45,13 +45,16 @@ describe('seed-demo entry forms (MYK9-2190)', () => {
     expect(last(idsLinkedTo(SECRETARY_FORM))).toEqual(['58', '69']);
   });
 
-  it('covers the six paid exhibitor entries with one succeeded order, never desk money', () => {
+  it('covers the six paid exhibitor entries and the refunded pair with one succeeded order, never desk money', () => {
     // $90 due (three pending entries) and nothing desk-refundable: the $180 is card coverage
     // (entry_ids of a succeeded order), so paid_amount must stay unwritten.
     const insert = block.slice(block.indexOf('INSERT INTO public.stripe_orders'));
     expect(insert).toContain(`'${ORDER}'`);
     // An entry order whose amount is all entry subtotal, so reconciliation reports entry receipts.
-    expect(insert).toContain("'succeeded', 'entry', 18000, 18000, 0, 0,");
+    // MYK9-3132: $180 for the six paid entries plus $60 for the refunded pair (059, 060), so
+    // their refund stamps have card money behind them on the Financial Report.
+    expect(insert).toContain("'succeeded', 'entry', 24000, 24000, 0, 0,");
+    expect(insert).toContain('refunded_cents = EXCLUDED.refunded_cents');
     expect(insert).toContain('order_type = EXCLUDED.order_type');
     expect(insert).not.toContain('stripe_processing_fee_cents');
     expect(insert).toContain(`'${EXHIBITOR_FORM}'`);
@@ -62,7 +65,7 @@ describe('seed-demo entry forms (MYK9-2190)', () => {
     ]
       .map(m => m[1])
       .sort();
-    expect(listed).toEqual(['051', '052', '055', '056', '067', '068']);
+    expect(listed).toEqual(['051', '052', '055', '056', '059', '060', '067', '068']);
     expect(block.replace(/--[^\n]*/g, '')).not.toMatch(/paid_amount/);
     // customer_id stays out so the checkout sync leaves the form and entries alone.
     expect(insert).not.toContain('customer_id');

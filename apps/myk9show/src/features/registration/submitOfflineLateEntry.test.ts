@@ -376,7 +376,6 @@ describe('submitOfflineLateEntry', () => {
 
   it.each([
     ['waived', 'waived'],
-    ['group_payment', 'paid'],
     ['check', 'pending'],
     ['cash', 'pending'],
   ] as const)('maps %s payments to %s replicated payment status', async (paymentMethod, status) => {
@@ -404,6 +403,51 @@ describe('submitOfflineLateEntry', () => {
       expect.objectContaining({ paymentMethod, paymentStatus: status }),
       ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
     );
+  });
+
+  it('MYK9-3131: a club or group payment is saved paid as the cash or check it came as', async () => {
+    await submitOfflineLateEntry({
+      showId: 'show-1',
+      canRecordDeskPayment: true,
+      paymentMethod: 'group_payment',
+      paymentDetails: {
+        receivedMethod: 'check',
+        groupReference: 'Club batch 7',
+        // Left behind by "Cash or check received": not filed on the group payment.
+        paymentReference: '4411',
+        paymentDate: '2020-01-02',
+      },
+      showFeeInfo: {
+        preEntryFee: '25',
+        dayOfShowFee: '35',
+        startDate: '2026-07-01',
+      },
+      classes: [{ id: 'class-1' }],
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: [{ classId: 'class-1' }],
+        },
+      ],
+      handlerAssignments: {},
+    });
+
+    expect(createEntryMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentMethod: 'check',
+        paymentStatus: 'paid',
+        // The server copies a check's reference into the form's check number; the group
+        // reference is not one, so it rides in the note.
+        paymentReference: null,
+        payment_reference: null,
+        paymentNotes: 'Club or group reference: Club batch 7',
+        payment_notes: 'Club or group reference: Club batch 7',
+      }),
+      ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
+    );
+    const saved = createEntryMock.mock.calls[0][0];
+    expect(saved.paymentReceivedOn).not.toBe('2020-01-02');
   });
 
   it('marks check and cash entries paid when the secretary used a paid status action', async () => {

@@ -71,7 +71,7 @@ describe('submitOfflineLateEntry refuses a held desk payment from a caller who m
       ...base,
       canRecordDeskPayment: true,
       paymentMethod: 'group_payment',
-      paymentDetails: {},
+      paymentDetails: { receivedMethod: 'cash' },
     }).catch((error: unknown) => error);
 
     expect(failure).toBe(PAST_THE_CHECK);

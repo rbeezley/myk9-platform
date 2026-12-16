@@ -120,6 +120,13 @@ export interface Registry {
    * labelled block in the rulebook's words, or `null` when the registry requires none.
    */
   premiumRequiredStatement: { label: string; text: string } | null;
+  /**
+   * MYK9-3126: the registry's standing sport rules every premium list repeats for exhibitors
+   * (eligibility, move-ups, check-in, warm-up, results), as labelled paragraphs in a fixed
+   * order. Supplied by the app, never typed by a club; empty when the app carries none for the
+   * registry (UKC, ASCA).
+   */
+  premiumSportRules: ReadonlyArray<{ label: string; text: string }>;
   /** Registration-number input config. */
   registrationField: RegistryRegistrationField;
   /** Sport definitions keyed by sport id (e.g. 'scent-work'). */

@@ -19,6 +19,7 @@ const noFeeShow: PricingShow = {
   pre_entry_fee: null,
   day_of_show_fee: null,
   start_date: '2026-12-01',
+  early_discount_ends_on: null,
   junior_handler_fee: null,
   timezone: 'America/New_York',
 };

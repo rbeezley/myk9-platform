@@ -75,14 +75,15 @@ export function CheckInDeskDogCard({
 
   return (
     <article aria-label={dog.dogName} className="rounded-lg border bg-card p-2.5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <ArmbandBadge armband={dog.armband} className="h-10 min-w-10" />
-        <p className="min-w-0 flex-1 truncate font-semibold">{dog.dogName}</p>
+        {/* The name keeps room (basis-32) so a long action wraps below it on a phone instead of crushing the name (MYK9-3104). */}
+        <p className="min-w-0 flex-1 basis-32 break-words font-semibold">{dog.dogName}</p>
         {dog.pendingEntryIds.length > 0 ? (
           <Button
             type="button"
             size="sm"
-            className="min-h-11 shrink-0 px-4"
+            className="min-h-11 shrink-0 px-4 max-sm:w-full"
             disabled={busy}
             aria-label={checkInDogAriaLabel(dog.dogName, dog.pendingEntryIds.length)}
             onClick={() => onCheckIn(dog)}

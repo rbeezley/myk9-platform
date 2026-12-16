@@ -63,10 +63,13 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   club_waiver_versions: 'SELECT',
   show_waivers: 'SELECT',
   waiver_acceptances: 'SELECT',
+  // MYK9-3095: the author and the show's staff read through RLS; only set_show_exhibitor_note writes.
+  show_exhibitor_notes: 'SELECT',
   // MYK9-3069: an account reads its own follows through RLS; every write goes through the follow functions.
   club_follows: 'SELECT',
   club_follow_settings: '',
   club_follow_alerts: '',
+  club_follow_intents: '',
   entry_cart_items: 'SELECT,INSERT,UPDATE,DELETE',
   entry_carts: 'SELECT,INSERT,UPDATE,DELETE',
   entry_payment_links: 'SELECT',

@@ -4,7 +4,8 @@
 -- shows for the first club: S1 opened 1 day ago and is open, S2 opens in 5 days.
 --
 -- F1 wiring: anon and authenticated cannot write any table; anon can execute only unfollow_club_by_token
--- F2 following is off by default: follow_club refuses (55000); an exhibitor cannot turn it on (42501); the secretary can
+-- F2 following is ON by default (MYK9-3111: new clubs get a row from a trigger); an exhibitor cannot change it (42501); the
+--    secretary can turn it off (follow_club then refuses, 55000) and back on; no club lacks a settings row
 -- F3 follow_club is idempotent, get_club_follow_state shows it, an account reads only its own follows
 -- F4 the claim: a follower from before the window opened is claimed for S1 only (not S2); a second claim returns
 --    nothing (no double send); a follower who joined AFTER the window opened is not claimed; email turned off is not
@@ -148,15 +149,25 @@ SELECT pg_temp.expect_eq(
   has_function_privilege('anon', 'public.unfollow_club_by_token(uuid)', 'EXECUTE')::text,
   'true', 'F1d anon can use the unsubscribe link');
 
--- F2 off by default
+-- F2 on by default (MYK9-3111)
+SELECT pg_temp.expect_eq(
+  (SELECT enabled::text FROM public.club_follow_settings WHERE club_id = pg_temp.id('021')),
+  'true', 'F2a a new club has following on by default');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text FROM public.clubs c
+   WHERE NOT EXISTS (SELECT 1 FROM public.club_follow_settings s WHERE s.club_id = c.id)),
+  '0', 'F2e no club lacks a following setting');
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
-SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '55000',
-  'F2a following is off by default');
-SELECT pg_temp.expect_sqlstate(format($q$SELECT public.set_club_follow_enabled(%L, true)$q$, pg_temp.id('021')), '42501',
-  'F2b an exhibitor cannot turn following on');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.set_club_follow_enabled(%L, false)$q$, pg_temp.id('021')), '42501',
+  'F2b an exhibitor cannot change following');
 SELECT pg_temp.as_user('014');
-SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it on');
+SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), false)::text, 'false', 'F2f the secretary turns it off');
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.follow_club(%L)$q$, pg_temp.id('021')), '55000',
+  'F2g a club with following off cannot be followed');
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(public.set_club_follow_enabled(pg_temp.id('021'), true)::text, 'true', 'F2c the secretary turns it back on');
 RESET ROLE;
 
 -- F2d a Ringside passcode (anonymous) session cannot follow
@@ -257,5 +268,152 @@ SELECT pg_temp.expect_eq(public.unfollow_club_by_token(gen_random_uuid())::text,
 SELECT public.unfollow_club_by_token((SELECT unsubscribe_token FROM public.club_follows WHERE auth_user_id = pg_temp.id('012')));
 SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text, '0', 'F7b the token removes that follow');
 SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('016'))::text, '1', 'F7c and no other');
+
+-- F8 (MYK9-3111) the server follows when her entry exists. The client only records her tick.
+INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries)
+VALUES (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 20),
+       (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 20),
+       (pg_temp.id('303'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30, 20);
+INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
+VALUES (pg_temp.id('401'), 'MYK9-3111 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
+       (pg_temp.id('402'), 'MYK9-3111 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.id('011')),
+       (pg_temp.id('403'), 'MYK9-3111 Dog 3', 'Tres', 'Beagle', 'active', pg_temp.id('015'));
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+SELECT pg_temp.id(s), 'AKC', 'SR3111' || s, true FROM unnest(ARRAY['401', '402', '403']) AS s;
+
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM pg_trigger
+    WHERE NOT tgisinternal AND tgname IN ('entries_apply_club_follow_intent',
+          'waitlist_entries_apply_club_follow_intent', 'entry_draw_requests_apply_club_follow_intent'))::text,
+  '3', 'F8a the entry, wait-list and draw triggers exist');
+SELECT pg_temp.expect_eq(
+  (SELECT bool_or(has_table_privilege(r, 'public.club_follow_intents', 'SELECT,INSERT,UPDATE,DELETE'))
+   FROM unnest(ARRAY['anon', 'authenticated']) AS r)::text,
+  'false', 'F8b nobody but the service role touches the ticks directly');
+
+-- Her cart is being paid (card fulfilment has no signed-in user, so the cart names the payer).
+INSERT INTO public.exhibitor_profiles (id, person_id, auth_user_id)
+VALUES (pg_temp.id('801'), pg_temp.id('011'), pg_temp.id('012'))
+ON CONFLICT (auth_user_id) DO UPDATE SET person_id = excluded.person_id;
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('811'), ep.id, pg_temp.id('101'), 'fulfilling' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('811'), pg_temp.id('401'), pg_temp.id('301'), 3000),
+       (pg_temp.id('811'), pg_temp.id('402'), pg_temp.id('302'), 3000);
+
+-- F8c a tick alone follows nothing; an entry for her dog does, and consumes the tick
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0', 'F8c a tick alone follows nothing');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('701'), pg_temp.id('401'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012') AND club_id = pg_temp.id('021'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '1/0', 'F8d her entry follows the club (even filed by the service role) and uses up the tick');
+
+-- F8e an unticked box follows nothing; a different owner's tick is not used by someone else's dog
+DELETE FROM public.club_follows WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
+SELECT public.record_club_follow_intent(pg_temp.id('101'), false);
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('702'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0', 'F8e an unticked box follows nothing');
+
+-- F8f a tick for one account is never spent by another owner's dog
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('703'), pg_temp.id('403'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0/1', 'F8f another owner''s entry neither follows nor uses her tick');
+
+-- F8g a club with following off follows nothing; an old tick is ignored
+UPDATE public.club_follow_settings SET enabled = false WHERE club_id = pg_temp.id('021');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('704'), pg_temp.id('401'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0', 'F8g a club with following off follows nobody');
+UPDATE public.club_follow_settings SET enabled = true WHERE club_id = pg_temp.id('021');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
+RESET ROLE;
+UPDATE public.club_follow_intents SET created_at = now() - interval '7 hours' WHERE auth_user_id = pg_temp.id('012');
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('705'), pg_temp.id('402'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0', 'F8h a tick older than 6 hours is ignored');
+
+-- F8j someone else filing for her dog (a secretary) neither follows nor spends her tick
+INSERT INTO public.club_follow_intents (auth_user_id, show_id) VALUES (pg_temp.id('012'), pg_temp.id('101'))
+ON CONFLICT (auth_user_id, show_id) DO UPDATE SET created_at = now();
+SELECT pg_temp.as_user('014');
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('706'), pg_temp.id('401'), pg_temp.id('303'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed');
+SELECT pg_temp.as_service();
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0/1', 'F8j an entry filed by someone else neither follows nor spends her tick');
+
+-- F8k her checkout was abandoned and a co-owner pays: the service-role entry does not spend her tick
+DELETE FROM public.entry_carts WHERE id = pg_temp.id('811');
+-- An earlier paid cart of hers stays on file next to the abandoned one.
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('813'), ep.id, pg_temp.id('101'), 'submitted' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('813'), pg_temp.id('402'), pg_temp.id('301'), 3000);
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('812'), ep.id, pg_temp.id('101'), 'active' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('812'), pg_temp.id('402'), pg_temp.id('303'), 3000);
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('707'), pg_temp.id('402'), pg_temp.id('303'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0/1', 'F8k a co-owner paying does not follow for her or spend her tick');
+
+-- F8i a Ringside (anonymous) session cannot record a tick
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  jsonb_build_object('sub', pg_temp.id('012'), 'role', 'authenticated', 'is_anonymous', true)::text, true);
+SELECT pg_temp.expect_sqlstate(format($q$SELECT public.record_club_follow_intent(%L, true)$q$, pg_temp.id('101')), '42501',
+  'F8i an anonymous session cannot record a tick');
+RESET ROLE;
 
 ROLLBACK;

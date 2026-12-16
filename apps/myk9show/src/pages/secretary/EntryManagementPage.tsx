@@ -27,6 +27,8 @@ import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeade
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
 import { ArmbandDialog, CompEntryDialog } from '@/components/entries/management';
+import { ExportColumnsDialog } from '@/components/common/ExportColumnsDialog';
+import { ENTRY_EXPORT_HEADERS } from '@/utils/entryExportUtils';
 import { EntryPullProvider } from '@/components/entries/management/entryPull';
 import { EntryManagementCockpit } from '@/components/entries/management/EntryManagementCockpit';
 import { EntryManagementViewToolbar } from '@/components/entries/management/EntryManagementViewToolbar';
@@ -46,6 +48,7 @@ import {
 } from '@/components/entries/management/entryManagementCockpitParams';
 import { parseListParam } from '@/components/list-toolkit';
 import { groupEntriesByShowRegistration } from '@/components/entries/management/showRegistrationProjection';
+import { useShowExhibitorNotes } from '@/features/exhibitor-notes/useShowExhibitorNotes';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import { EntryManagementUnresolvedShow } from './EntryManagementUnresolvedShow';
 import { EntryManagementExceptionPanes } from './EntryManagementExceptionPanes';
@@ -101,7 +104,11 @@ const EntryManagementPage: React.FC = () => {
     setEntries,
     useCallback(() => loadEntries(selectedShowId), [loadEntries, selectedShowId])
   );
-  const registrationGroups = useMemo(() => groupEntriesByShowRegistration(entries), [entries]);
+  const exhibitorNotes = useShowExhibitorNotes(selectedShowId, entries); // MYK9-3095
+  const registrationGroups = useMemo(
+    () => groupEntriesByShowRegistration(entries, exhibitorNotes),
+    [entries, exhibitorNotes]
+  );
   // MYK9-632 / MYK9-2099: the Pulls list is every pull and withdrawal an
   // exhibitor left, plus every secretary removal and no-show whose refund is
   // still to decide; its menu count is the refunds to decide alone.
@@ -280,9 +287,10 @@ const EntryManagementPage: React.FC = () => {
       Boolean(selectedShowId) &&
       !isProcessing &&
       !(cockpitUrl.state.tab === 'exceptions' && cockpitUrl.state.exception === 'waitlist'),
-    onExport: () => void handleExportCSV(),
+    onExport: () => setExportDialogOpen(true),
   });
 
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [compDialog, setCompDialog] = useState<{
     open: boolean;
     entryId: string;
@@ -568,6 +576,16 @@ const EntryManagementPage: React.FC = () => {
           setDialogState={setArmbandDialog}
           onAssign={handleAssignArmband}
           onNextArmband={handleNextArmband}
+          isProcessing={isProcessing}
+        />
+
+        <ExportColumnsDialog
+          open={exportDialogOpen}
+          onOpenChange={setExportDialogOpen}
+          exportId="entries"
+          title="Export entries"
+          columns={ENTRY_EXPORT_HEADERS}
+          onConfirm={columns => void handleExportCSV(columns)}
           isProcessing={isProcessing}
         />
 

@@ -24,6 +24,25 @@ export type ExportEntry = {
   class?: { name?: string | null; class_number?: string | null } | null;
 };
 
+/** Column headers of the full entries CSV, in the order `buildExportRow` fills them. */
+export const ENTRY_EXPORT_HEADERS = [
+  'Armband',
+  'Dog Name',
+  'Call Name',
+  'Breed',
+  'Registration #',
+  'Owner First Name',
+  'Owner Last Name',
+  'Owner Email',
+  'Owner Phone',
+  'Handler',
+  'Entry Status',
+  'Payment Status',
+  'Total Fees',
+  'Classes',
+  'Special Requests',
+] as const;
+
 /**
  * Maps a single export entry to a 15-column CSV row.
  * Column order matches the headers in handleExportCSV:

@@ -8,12 +8,12 @@ import { AccountMenuContent } from '@/components/layout/AccountMenuContent';
 import { ScopeType, UserRole } from '@/types/auth-types';
 import MockShowTestPage from './MockShowTestPage';
 
-const TEST_CLUB = 'club-test';
-const ORDINARY_CLUB = 'club-ordinary';
+const TEST_CLUB = '11111111-1111-4111-8111-111111111111';
+const ORDINARY_CLUB = '22222222-2222-4222-8222-222222222222';
 
 const { authState, mockFrom, mockRpc } = vi.hoisted(() => ({
   authState: {
-    clubId: 'club-test',
+    clubId: '11111111-1111-4111-8111-111111111111',
     role: 'secretary',
     clubsFail: false,
     prefs: null as Record<string, unknown> | null,

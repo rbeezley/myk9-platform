@@ -8,6 +8,9 @@ import {
   unfollowClub,
 } from './clubFollowApi';
 
+/** Every club-follow query starts with this, so one call refreshes them all. */
+export const CLUB_FOLLOW_QUERY_ROOT = ['club-follow'] as const;
+
 const keys = {
   state: (clubId: string) => ['club-follow', 'state', clubId] as const,
   mine: ['club-follow', 'mine'] as const,

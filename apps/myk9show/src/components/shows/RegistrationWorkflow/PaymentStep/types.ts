@@ -3,6 +3,7 @@ import type { JuniorHandlerDeclaration } from './JuniorHandlerDeclaration';
 import type { PaymentMethod, PaymentDetails } from '@/types/show-registration-types';
 import type { GuardShow } from '@/components/rbac/showStaffPermissions';
 import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import type { WizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 
 /** Props for the top-level PaymentStep component. */
 export interface PaymentStepProps {
@@ -23,6 +24,8 @@ export interface PaymentStepProps {
   agreedToEntryAgreement?: boolean | undefined;
   /** MYK9-3064: the club waivers the exhibitor accepts here (her own entry only). */
   clubWaivers?: WizardClubWaivers | undefined;
+  /** MYK9-3111: the pre-ticked "Follow this club" box. */
+  followClub?: WizardFollowClub | undefined;
   /** Staff workflow: the agreement arrives ticked (see EntryAgreementSectionProps.preTick). */
   preTickAgreement?: boolean | undefined;
   /**

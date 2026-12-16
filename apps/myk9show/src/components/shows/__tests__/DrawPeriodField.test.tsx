@@ -85,6 +85,8 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     mockDrawRun.mockResolvedValue({ data: null, error: null });
   });
 
+  const saveButton = () => screen.getByRole('button', { name: 'Save draw period end' });
+
   /** The inputs stay shut until the server says the draw has not run. */
   const openDay = async () => {
     const day = screen.getByLabelText('Draw period ends');
@@ -92,12 +94,23 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     return day;
   };
 
-  it('saves the day and time when the secretary leaves the field', async () => {
+  it('typing the day saves nothing until Save, so the time can be typed next (Codex PR 5303 r11)', async () => {
+    renderField();
+    const day = await openDay();
+    expect(saveButton()).toBeDisabled();
+    fireEvent.change(day, { target: { value: '2027-02-15' } });
+    fireEvent.blur(day);
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Draw period ending time')).not.toBeDisabled();
+    expect(saveButton()).not.toBeDisabled();
+  });
+
+  it('saves the day and time with the Save button', async () => {
     renderField();
     const day = await openDay();
     expect(screen.getByLabelText('Draw period ending time')).toBeDisabled();
     fireEvent.change(day, { target: { value: '2027-02-15' } });
-    fireEvent.blur(day, { target: { value: '2027-02-15' } });
+    fireEvent.click(saveButton());
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({
         draw_close_date: '2027-02-15',
@@ -107,7 +120,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
 
     const time = screen.getByLabelText('Draw period ending time');
     fireEvent.change(time, { target: { value: '17:00' } });
-    fireEvent.blur(time, { target: { value: '17:00' } });
+    fireEvent.click(saveButton());
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenLastCalledWith({
         draw_close_date: '2027-02-15',
@@ -123,7 +136,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     // jsdom has no partial time entry: the browser reports one as an empty value with badInput.
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });
-    fireEvent.blur(time, { target: { value: '' } });
+    fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the whole time.');
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -138,7 +151,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     delete (time as unknown as { validity?: unknown }).validity;
     expect(time).toHaveValue('17:00');
     fireEvent.change(day, { target: { value: '2027-02-16' } });
-    fireEvent.blur(day, { target: { value: '2027-02-16' } });
+    fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the whole time.');
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -152,7 +165,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     delete (time as unknown as { validity?: unknown }).validity;
     fireEvent.change(day, { target: { value: '' } });
     fireEvent.change(day, { target: { value: '2027-02-16' } });
-    fireEvent.blur(day, { target: { value: '2027-02-16' } });
+    fireEvent.click(saveButton());
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({
         draw_close_date: '2027-02-16',
@@ -165,7 +178,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
     const day = await openDay();
     fireEvent.change(day, { target: { value: '' } });
-    fireEvent.blur(day, { target: { value: '' } });
+    fireEvent.click(saveButton());
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({ draw_close_date: null, draw_close_time: null })
     );
@@ -176,7 +189,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     renderField();
     const day = await openDay();
     fireEvent.change(day, { target: { value: '2027-03-02' } });
-    fireEvent.blur(day, { target: { value: '2027-03-02' } });
+    fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent(/cannot end after entries close/);
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -186,7 +199,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     renderField();
     const day = await openDay();
     fireEvent.change(day, { target: { value: '2027-02-15' } });
-    fireEvent.blur(day, { target: { value: '2027-02-15' } });
+    fireEvent.click(saveButton());
     expect(await screen.findByText(/Couldn't save the draw period end/)).toBeVisible();
   });
 
@@ -214,7 +227,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     renderField();
     const day = await openDay();
     fireEvent.change(day, { target: { value: '2027-02-15' } });
-    fireEvent.blur(day, { target: { value: '2027-02-15' } });
+    fireEvent.click(saveButton());
     expect(await screen.findByText(/can no longer change/)).toBeVisible();
   });
 });

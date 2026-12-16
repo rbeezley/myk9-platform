@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { EntryCloseAvailability } from '@/pages/RegistrationWizardPage/entryCloseGuard';
+import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
 import { showEntryMethodKey } from './useShowEntryMethod';
 
 export const DRAW_PERIOD_ENDED_REASON =
@@ -42,6 +43,10 @@ export function useDrawPeriodGate(
         queryClient.getQueryData(showEntryMethodKey(showId)) === 'random_draw'
       ) {
         await queryClient.refetchQueries({ queryKey: showEntryMethodKey(showId) });
+        // If the draw has run, it filled places: refresh class availability before the wizard reopens.
+        if (queryClient.getQueryData(showEntryMethodKey(showId)) !== 'random_draw') {
+          await queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
+        }
       }
       return nowEnded;
     },

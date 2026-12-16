@@ -5,10 +5,12 @@
  * while entries are still open, and entries after the draw are first received until entries close.
  * Blank means the draw period ends when entries close. The server holds it to the entry close
  * (private.show_draw_closes_at), so a later moment never stretches the draw; the field refuses one.
- * Saves on its own, like the entry method above it, and only its two columns.
+ * Saved with its own button once both parts are entered (Codex PR 5303 r11: saving on blur cut into
+ * keyboard entry of the time), and only its two columns.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
@@ -70,20 +72,13 @@ export function DrawPeriodField({
           entryCloseTime,
         });
 
-  /**
-   * One gate for both inputs (Codex PR 5303 r5-r7). A half-typed date or time reads as empty with
-   * badInput and is never saved. The blurred input passes its own native state; the other input's
-   * is the state its last change left, because React may restore a controlled input's old value
-   * (clearing its native badInput) while the secretary's half-typed edit still stands. Clearing the
-   * date clears both, so a bad time does not block that.
-   */
-  const commit = (
-    nextDate: string | null,
-    nextTime: string | null,
-    bad: { date: boolean; time: boolean }
-  ) => {
-    if (bad.date) return;
-    if (nextDate && bad.time) return;
+  const shownTime = date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
+  const dirty = date !== stored.closeDate || shownTime !== stored.closeTime;
+
+  const commit = (nextDate: string | null, nextTime: string | null) => {
+    // A half-typed date or time reads as empty with badInput and is never saved (Codex r5-r8).
+    if (badInput) return;
+    if (nextDate && badTime) return;
     const saveTime = nextDate ? (nextTime ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
     if (
       drawPeriodProblem(nextDate, saveTime, {
@@ -125,12 +120,6 @@ export function DrawPeriodField({
             }
             if (next && !time) setTime(DEFAULT_ENTRY_CLOSE_TIME);
           }}
-          onBlur={e =>
-            commit(e.target.value || null, time, {
-              date: e.target.validity.badInput,
-              time: badTime,
-            })
-          }
         />
         <Input
           id="draw-close-time"
@@ -144,13 +133,16 @@ export function DrawPeriodField({
             setBadTime(e.target.validity.badInput);
             if (!e.target.validity.badInput) setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
           }}
-          onBlur={e =>
-            commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME, {
-              date: badInput,
-              time: e.target.validity.badInput || badTime,
-            })
-          }
         />
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={locked || !dirty || !!problem || save.isPending}
+          onClick={() => commit(date, time)}
+        >
+          {save.isPending ? 'Saving…' : 'Save draw period end'}
+        </Button>
       </div>
       <p
         className={problem ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}

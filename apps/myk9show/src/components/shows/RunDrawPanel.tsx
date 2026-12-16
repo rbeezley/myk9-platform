@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { supabase } from '@/lib/supabase';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
+import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
 import { reconfirmShowPhase, showEntryMethodKey } from '@/features/registration/useShowEntryMethod';
 import { drawPeriodEndedKey } from '@/features/registration/useDrawPeriodGate';
 import { waitListSettingsKey } from './useWaitListSwitch';
@@ -62,6 +63,8 @@ export function RunDrawPanel({ showId }: { showId: string }) {
       // Registration on this device must not keep offering the draw or the pending notice.
       void queryClient.invalidateQueries({ queryKey: showEntryMethodKey(showId) });
       void queryClient.invalidateQueries({ queryKey: drawPeriodEndedKey(showId) });
+      // The draw filled places: class availability must not show them open (Codex r11).
+      void queryClient.invalidateQueries({ queryKey: classAvailabilityQueryKey(showId) });
       // The waitlist, offers and capacity below were all changed by the draw.
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
       void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });

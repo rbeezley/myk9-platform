@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Page, Text, View } from '@react-pdf/renderer';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { judgeHeading } from './judgeLine';
@@ -18,6 +19,9 @@ interface Props {
  * `<View break>` to force a clean page break at the typography shift so
  * @react-pdf doesn't try to interleave the hero with body sections.
  */
+const judgeLine = (j: { classes: string[] } & Parameters<typeof judgeHeading>[0]) =>
+  j.classes.length ? `${judgeHeading(j)} (${j.classes.join(', ')})` : judgeHeading(j);
+
 export function PosterBody({ data, tokens }: Props) {
   const f = buildPremiumFacts(data);
   const { secretary, chair, trials } = f;
@@ -108,23 +112,11 @@ export function PosterBody({ data, tokens }: Props) {
         </Text>
       </View>
 
-      {f.recordingFee && (
-        <View style={sectionGap}>
-          <Text style={bodyStyle}>{f.recordingFee}</Text>
-        </View>
-      )}
+      {f.recordingFee && <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.recordingFee}</Text>}
 
-      {f.entryLimit && (
-        <View style={sectionGap}>
-          <Text style={bodyStyle}>{f.entryLimit}</Text>
-        </View>
-      )}
+      {f.entryLimit && <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.entryLimit}</Text>}
 
-      {f.classChanges && (
-        <View style={sectionGap}>
-          <Text style={bodyStyle}>{f.classChanges}</Text>
-        </View>
-      )}
+      {f.classChanges && <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.classChanges}</Text>}
 
       {f.showTerms.map(term => (
         <View key={term.label} style={sectionGap}>
@@ -172,10 +164,12 @@ export function PosterBody({ data, tokens }: Props) {
         </View>
       )}
 
-      <View style={sectionGap}>
-        {trials.map((trial, i) => (
-          <View key={i} style={{ marginBottom: 12 }} wrap={false}>
-            {/* The heading stays with the first trial: alone at a page bottom it orphans. */}
+      {/* Each trial is a run of page-level blocks, not one container: a container that has to
+          split across pages is where react-pdf lays text over the bottom margin (MYK9-3125). */}
+      {trials.map((trial, i) => (
+        <Fragment key={i}>
+          {/* The heading, name, date and first judge stay together; the rest may paginate. */}
+          <View wrap={false}>
             {i === 0 && <Text style={labelStyle}>Trials &amp; Judges</Text>}
             <Text
               style={{
@@ -192,35 +186,30 @@ export function PosterBody({ data, tokens }: Props) {
               {trial.startTime ? ` at ${trial.startTime}` : ''}
               {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
             </Text>
-            {trial.judges.length > 0 && (
-              <Text style={{ ...bodyStyle, marginBottom: 4 }}>
-                Judged by{' '}
-                {trial.judges
-                  .map(j =>
-                    j.classes.length
-                      ? `${judgeHeading(j)} (${j.classes.join(', ')})`
-                      : judgeHeading(j)
-                  )
-                  .join(' & ')}
-              </Text>
+            {trial.judges[0] && (
+              <Text style={bodyStyle}>Judged by {judgeLine(trial.judges[0])}</Text>
             )}
-            {trial.classLabels.length > 0 && (
-              <Text style={bodyStyle}>{trial.classLabels.join(' · ')}</Text>
-            )}
-            {trial.classFees && <Text style={bodyStyle}>{trial.classFees}</Text>}
-            {trial.waitlist && <Text style={bodyStyle}>{trial.waitlist}</Text>}
           </View>
-        ))}
-      </View>
+          {trial.judges.slice(1).map((j, ji) => (
+            <Text key={ji} style={bodyStyle} wrap={false}>
+              {judgeLine(j)}
+            </Text>
+          ))}
+          {trial.classLabels.length > 0 && (
+            <Text style={{ ...bodyStyle, marginTop: 4 }}>{trial.classLabels.join(' · ')}</Text>
+          )}
+          {trial.classFees && <Text style={bodyStyle}>{trial.classFees}</Text>}
+          {trial.waitlist && <Text style={bodyStyle}>{trial.waitlist}</Text>}
+          <View style={{ height: i === trials.length - 1 ? 22 : 12 }} />
+        </Fragment>
+      ))}
 
       {f.showHours.trim() && (
         <>
           <View wrap={false} minPresenceAhead={50}>
             <Text style={labelStyle}>Show Hours</Text>
           </View>
-          <View style={sectionGap}>
-            <Text style={bodyStyle}>{f.showHours}</Text>
-          </View>
+          <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.showHours}</Text>
         </>
       )}
 
@@ -229,9 +218,7 @@ export function PosterBody({ data, tokens }: Props) {
           <View wrap={false} minPresenceAhead={50}>
             <Text style={labelStyle}>About the Trial</Text>
           </View>
-          <View style={sectionGap}>
-            <Text style={bodyStyle}>{f.trialInformation}</Text>
-          </View>
+          <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.trialInformation}</Text>
         </>
       )}
 
@@ -249,25 +236,31 @@ export function PosterBody({ data, tokens }: Props) {
       )}
 
       {hasAccommodations && (
-        <View style={sectionGap}>
+        <>
           <View wrap={false} minPresenceAhead={60}>
             <Text style={labelStyle}>Accommodations</Text>
           </View>
           {f.accommodations.map((a, i) => (
-            <Text key={i} style={bodyStyle} wrap={false}>
+            <Text
+              key={i}
+              style={
+                i === f.accommodations.length - 1 ? { ...bodyStyle, marginBottom: 22 } : bodyStyle
+              }
+              wrap={false}
+            >
               {a.name} — {a.address} · {a.phone}
             </Text>
           ))}
-        </View>
+        </>
       )}
 
       {f.hospitalityNotes && (
-        <View style={sectionGap}>
+        <>
           <View wrap={false} minPresenceAhead={50}>
             <Text style={labelStyle}>Hospitality</Text>
           </View>
-          <Text style={bodyStyle}>{f.hospitalityNotes}</Text>
-        </View>
+          <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.hospitalityNotes}</Text>
+        </>
       )}
 
       {f.awardsDescription && (
@@ -275,9 +268,7 @@ export function PosterBody({ data, tokens }: Props) {
           <View wrap={false} minPresenceAhead={50}>
             <Text style={labelStyle}>Awards</Text>
           </View>
-          <View style={sectionGap}>
-            <Text style={bodyStyle}>{f.awardsDescription}</Text>
-          </View>
+          <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.awardsDescription}</Text>
         </>
       )}
 
@@ -286,9 +277,7 @@ export function PosterBody({ data, tokens }: Props) {
           <View wrap={false} minPresenceAhead={50}>
             <Text style={labelStyle}>Notes</Text>
           </View>
-          <View style={sectionGap}>
-            <Text style={bodyStyle}>{f.additionalNotes}</Text>
-          </View>
+          <Text style={{ ...bodyStyle, marginBottom: 22 }}>{f.additionalNotes}</Text>
         </>
       )}
 

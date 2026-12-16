@@ -82,8 +82,8 @@ export function GazetteBody({ data, tokens }: Props) {
       <PdfFooter style={data.style} color={tokens.secondaryColor} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         {hasOfficials && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Officials</Text>
             </View>
             {chair && <Text style={bodyTextStyle}>Chair: {chair.name}</Text>}
@@ -113,13 +113,13 @@ export function GazetteBody({ data, tokens }: Props) {
           </View>
         )}
 
-        {/* One card per trial: a single card of every day's judges grows taller than a page and is cut off (MYK9-3125). */}
+        {/* One card per trial, free to continue on the next page: an unbreakable card taller than a page is cut off (MYK9-3125). */}
         {hasJudges &&
           trials.map(
             (trial, ti) =>
               trial.judges.length > 0 && (
-                <View key={ti} style={sectionStyle} wrap={false}>
-                  <View style={headerWrapStyle}>
+                <View key={ti} style={sectionStyle}>
+                  <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
                     <Text style={headerTextStyle}>
                       {trials.length > 1 ? `Judges · ${trial.name}` : 'Judges'}
                     </Text>
@@ -134,8 +134,8 @@ export function GazetteBody({ data, tokens }: Props) {
           )}
 
         {hasTrials && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Classes</Text>
             </View>
             {trials.map((trial, i) => (
@@ -161,8 +161,8 @@ export function GazetteBody({ data, tokens }: Props) {
         )}
 
         {hasFees && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Fees</Text>
             </View>
             <Text style={bodyTextStyle}>Pre-entry: ${f.fees.preEntry ?? '—'}</Text>
@@ -173,8 +173,8 @@ export function GazetteBody({ data, tokens }: Props) {
           </View>
         )}
 
-        <View style={sectionStyle} wrap={false}>
-          <View style={headerWrapStyle}>
+        <View style={sectionStyle}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>Entry Methods</Text>
           </View>
           <Text style={{ ...bodyTextStyle, fontWeight: 700 }}>Online entries via myK9Show</Text>
@@ -186,8 +186,8 @@ export function GazetteBody({ data, tokens }: Props) {
         </View>
 
         {hasLodging && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Lodging</Text>
             </View>
             {f.accommodations.map((a, i) => (
@@ -201,8 +201,8 @@ export function GazetteBody({ data, tokens }: Props) {
         )}
 
         {vetClinic && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Emergency Vet</Text>
             </View>
             <Text style={{ ...denseStyle, fontWeight: 700 }}>{vetClinic.name}</Text>
@@ -212,8 +212,8 @@ export function GazetteBody({ data, tokens }: Props) {
         )}
 
         {hasAwards && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
+          <View style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
               <Text style={headerTextStyle}>Awards</Text>
             </View>
             <Text style={bodyTextStyle}>{f.awardsDescription}</Text>
@@ -230,7 +230,7 @@ export function GazetteBody({ data, tokens }: Props) {
       {/* MYK9-1976: full-width and free to break across pages, so the policy is never cut. */}
       {f.withdrawalPolicy && (
         <View style={{ marginTop: 16 }}>
-          <View style={headerWrapStyle}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>{f.withdrawalPolicy.label}</Text>
           </View>
           <Text style={bodyTextStyle}>{f.withdrawalPolicy.text}</Text>
@@ -250,8 +250,8 @@ export function GazetteBody({ data, tokens }: Props) {
       )}
 
       {f.showTerms.map(term => (
-        <View key={term.label} style={{ marginTop: 16 }} wrap={false}>
-          <View style={headerWrapStyle}>
+        <View key={term.label} style={{ marginTop: 16 }}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>{term.label}</Text>
           </View>
           <Text style={bodyTextStyle}>{term.text}</Text>
@@ -259,8 +259,8 @@ export function GazetteBody({ data, tokens }: Props) {
       ))}
 
       {f.scoutingStatement && (
-        <View style={{ marginTop: 16 }} wrap={false}>
-          <View style={headerWrapStyle}>
+        <View style={{ marginTop: 16 }}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>{f.scoutingStatement.label}</Text>
           </View>
           <Text style={bodyTextStyle}>{f.scoutingStatement.text}</Text>
@@ -272,7 +272,7 @@ export function GazetteBody({ data, tokens }: Props) {
           well in a 32% column. */}
       {f.showHours.trim() && (
         <View style={{ marginTop: 16 }}>
-          <View style={headerWrapStyle}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>Show Hours</Text>
           </View>
           <Text style={bodyTextStyle}>{f.showHours}</Text>
@@ -281,7 +281,7 @@ export function GazetteBody({ data, tokens }: Props) {
 
       {f.trialInformation.trim() && (
         <View style={{ marginTop: 16 }}>
-          <View style={headerWrapStyle}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>Trial Information</Text>
           </View>
           <Text style={bodyTextStyle}>{f.trialInformation}</Text>
@@ -290,7 +290,7 @@ export function GazetteBody({ data, tokens }: Props) {
 
       {hasNotices && (
         <View style={{ marginTop: 16 }}>
-          <View style={headerWrapStyle}>
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
             <Text style={headerTextStyle}>Notices</Text>
           </View>
           {f.additionalNotes && <Text style={bodyTextStyle}>{f.additionalNotes}</Text>}

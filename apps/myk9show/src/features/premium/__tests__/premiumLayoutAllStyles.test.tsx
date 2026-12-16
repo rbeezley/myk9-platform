@@ -27,7 +27,12 @@ const squash = (text: string) => text.replace(/[^a-z0-9]/gi, '').toLowerCase();
 
 /** Every fact the fixture carries, each of which must reach the PDF whole. */
 function expectedFacts(p: GeneratedPremium): string[] {
-  const trialFacts = p.trials.flatMap(t => [t.eventNumber ?? '', ...t.judges.map(j => j.name)]);
+  const trialFacts = p.trials.flatMap(t => [
+    t.eventNumber ?? '',
+    ...t.judges.map(j => j.name),
+    // Every class the trial runs is printed, so a class cannot vanish from the page unnoticed.
+    ...t.classes.map(c => formatPremiumClassLabel(c)),
+  ]);
   return [
     p.show.name,
     p.show.venue ?? '',
@@ -210,6 +215,35 @@ describe('three-day fixture (MYK9-3125)', () => {
       const assigned = trial.judges.flatMap(j => j.classes ?? []);
       expect(assigned.filter(label => !labels.has(label))).toEqual([]);
       expect(assigned.some(label => label.endsWith('Novice A'))).toBe(true);
+      // And the other way: every class the trial runs has a judge.
+      expect([...labels].filter(label => !assigned.includes(label))).toEqual([]);
     }
   });
+});
+
+// MYK9-3125: a very full show (many judges, each with most classes) must paginate, not be cut off.
+describe.each(STYLES)('premium layout, a very full show, style %s (MYK9-3125)', style => {
+  it('prints every judge and class and leaves no word off the page', async () => {
+    const premium = threeDayPremium(style, 'AKC');
+    for (const trial of premium.trials) {
+      const labels = trial.classes.map(c => formatPremiumClassLabel(c));
+      const extra = Array.from({ length: 14 }, (_, k) => ({
+        name: `Fullshow Judge${k} Trial${trial.eventNumber}`,
+        residence: 'Springfield, KS',
+        // All but one class, so each judge prints a classes line rather than collapsing to "all".
+        classes: labels.filter((_, i) => i !== k % labels.length),
+      }));
+      trial.judges = [...trial.judges, ...extra];
+    }
+    const pages = await renderPremiumPages(premium);
+    const outside = pages.flatMap((page, i) =>
+      page.words
+        .filter(w => w.x < 0 || w.x + w.width > page.width || w.top + w.height > page.height)
+        .map(w => `page ${i + 1}: "${w.str}"`)
+    );
+    expect(outside).toEqual([]);
+    const text = squash(pages.flatMap(p => bodyWords(p).map(w => w.str)).join(''));
+    const missing = expectedFacts(premium).filter(fact => !includesInOrder(text, fact));
+    expect(missing).toEqual([]);
+  }, 90_000);
 });

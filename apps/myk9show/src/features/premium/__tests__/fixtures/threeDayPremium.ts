@@ -101,7 +101,7 @@ export function threeDayPremium(
           ELEMENTS.filter((_, e) => (e + d + j) % 4 === 0).flatMap(el =>
             level === 'Novice' ? [`${el} Novice A`, `${el} Novice B`] : [`${el} ${level}`]
           )
-        ),
+        ).concat(j === 0 ? ['Detective'] : []),
       })),
       classes: [
         ...ELEMENTS.flatMap(element =>

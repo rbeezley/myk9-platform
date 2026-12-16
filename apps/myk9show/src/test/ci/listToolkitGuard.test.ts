@@ -99,9 +99,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   },
   'components/announcements/CreateAnnouncementDialog.tsx': { count: 1, reason: 'form toggle' },
   'components/admin/users/BulkRoleEditPanel.tsx': { count: 1, reason: 'role chip in a form' },
-  'components/shows/RegistrationWorkflow/PaymentStep/PaymentMethodSelector.tsx': {
+  'components/shows/RegistrationWorkflow/PaymentStep/ReceivedAsToggle.tsx': {
     count: 1,
-    reason: 'received as cash or check, inside a payment method choice',
+    reason:
+      'received as cash or check, inside a payment method choice (shared by both payment lists, MYK9-3131)',
   },
   'components/shows/RegistrationWorkflow/PaymentStep/PaymentOptionCard.tsx': {
     count: 1,

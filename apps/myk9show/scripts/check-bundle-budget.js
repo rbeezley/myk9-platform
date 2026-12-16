@@ -81,7 +81,9 @@ export const BUDGETS = {
   // measured 12552.7; raised to 12560 with the coordinator's agreement so the next small PR keeps room.
   // 2026-12-16 MYK9-3126: the AKC standing rule text printed in all eight premium styles measured 12562.4;
   // raised to 12568 (the rules are app text, not code that can shrink).
-  precacheTotalKb: 12568,
+  // 2026-12-16 MYK9-3150: three more rows and their search aliases in the show catalogue (app text in
+  // the shell's launcher) measured 12568.4; raised to 12575, 6.6 KB of room for the next small PR.
+  precacheTotalKb: 12575,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 

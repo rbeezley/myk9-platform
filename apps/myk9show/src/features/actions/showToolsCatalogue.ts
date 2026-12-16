@@ -5,7 +5,7 @@ import {
 } from '@/pages/RegistrationWizardPage.routes';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
 import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
+import { getShowEditHref, type ShowEditFocus } from '@/components/shows/showEditRoutes';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import {
   getEntryListHref,
@@ -86,9 +86,9 @@ const deskTool = (id: string) => (showId: string, where: CatalogueWhere) => {
 };
 // The Edit show panel opens over the tab she is on (search-only) where the shell is mounted.
 const editTab =
-  (tab: 'judges' | 'fees') =>
+  (tab: 'judges' | 'fees' | 'venue', focus?: ShowEditFocus) =>
   (showId: string, where: CatalogueWhere): string => {
-    const href = getShowEditHref(showId, tab);
+    const href = getShowEditHref(showId, tab, focus);
     return where.shellMounted ? href.slice(href.indexOf('?')) : href;
   };
 const messagesHref = (showId: string) => `/secretary/messages?showId=${encodeURIComponent(showId)}`;
@@ -154,7 +154,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-show-day',
     label: 'Check-in desk',
     description: 'Look up exhibitors by name, dog or armband and check them in',
-    aliases: ['check in', 'check-in', 'arrivals'],
+    aliases: ['check in', 'check-in', 'arrivals', 'qr', 'qr code'],
     icon: 'check-in',
     href: showId => getCheckInDeskHref({ showId }),
   },
@@ -162,7 +162,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'self-checkin',
     group: 'tools-show-day',
     label: 'Self check-in',
-    aliases: ['self check in'],
+    aliases: ['self check in', 'qr', 'qr code', 'scan'],
     icon: 'self-check-in',
     href: deskTool('self-checkin'),
   },
@@ -247,6 +247,44 @@ const ROWS: readonly RowSpec[] = [
     aliases: ['limit', 'limits', 'cap', 'daily', 'judge limit', 'daily limit', 'max entries'],
     icon: 'entry-forms',
     href: getJudgeLimitsHref,
+  },
+  {
+    id: 'day-of-entries',
+    group: 'tools-setup',
+    label: 'Day-of entries',
+    description: 'Take entries on the day of the trial, and when entries must close',
+    aliases: [
+      'day of entries',
+      'day of show',
+      'day-of-show',
+      'day of',
+      'walk-up',
+      'walk up',
+      'same day',
+      'qr',
+      'qr code',
+      'entry period',
+    ],
+    icon: 'entry-forms',
+    href: editTab('venue', 'day-of-entries'),
+  },
+  {
+    id: 'club-waivers',
+    group: 'tools-setup',
+    label: 'Club waivers',
+    description: 'Waivers exhibitors accept at checkout',
+    aliases: ['waiver', 'waivers', 'liability', 'release form', 'agreement', 'sign'],
+    icon: 'edit',
+    href: editTab('venue', 'club-waivers'),
+  },
+  {
+    id: 'ribbon-counts',
+    group: 'tools-reports',
+    label: 'Ribbon counts',
+    description: 'Ribbons to order and pack, after the show',
+    aliases: REPORT_SEARCH_ALIASES['ribbon-counts'],
+    icon: 'reports',
+    href: reportHref('ribbon-counts'),
   },
   {
     id: 'run-order',

@@ -48,6 +48,10 @@ export const SHOW_EDIT_FOCUS_TARGETS = {
   'entry-dates': 'show-entry-period',
   /** Venue & policies: the "We publish our own premium list" switch. */
   'own-premium': 'show-uses-row-publishesOwnPremium',
+  /** Venue & policies: the Day-of entries card heading (MYK9-3150). */
+  'day-of-entries': 'day-of-entries-heading',
+  /** Venue & policies: the Club waivers card heading (MYK9-3150). */
+  'club-waivers': 'club-waivers-heading',
 } as const;
 
 export type ShowEditFocus = keyof typeof SHOW_EDIT_FOCUS_TARGETS;
@@ -79,6 +83,16 @@ export function getShowEntryDatesHref(showId: string): string {
 /** Show settings at the "We publish our own premium list" switch. */
 export function getShowOwnPremiumHref(showId: string): string {
   return getShowEditHref(showId, 'venue', 'own-premium');
+}
+
+/** Show settings at the Day-of entries card. */
+export function getShowDayOfEntriesHref(showId: string): string {
+  return getShowEditHref(showId, 'venue', 'day-of-entries');
+}
+
+/** Show settings at the Club waivers card. */
+export function getShowClubWaiversHref(showId: string): string {
+  return getShowEditHref(showId, 'venue', 'club-waivers');
 }
 
 /** The one place that owns which judges a show has. */

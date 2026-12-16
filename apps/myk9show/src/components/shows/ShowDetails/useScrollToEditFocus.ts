@@ -9,6 +9,8 @@ import {
 const FOCUS_TAB: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
   'own-premium': 'venue',
+  'day-of-entries': 'venue',
+  'club-waivers': 'venue',
 };
 
 /** About half a second of frames: the panel and its tab mount just after the link lands. */
@@ -19,6 +21,10 @@ const SETTLE_FRAMES = 90;
 const EDGE_MARGIN_PX = 16;
 /** Anything the secretary does themselves ends the scroll: it must never fight their hand. */
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+/** A button, or a card heading made focusable with tabIndex -1 (Day-of entries, Club waivers). */
+const isFocusTarget = (target: HTMLElement) =>
+  target.tagName === 'BUTTON' || target.getAttribute('tabindex') === '-1';
 
 /** The nearest ancestor that actually scrolls vertically, or null when the page itself does. */
 function scrollerOf(target: HTMLElement): HTMLElement | null {
@@ -93,12 +99,12 @@ export function useScrollToEditFocus(
       } else if (!revealInScroller(target)) {
         // No scroller of its own: the page scrolls, once.
         target.scrollIntoView({ block: 'center' });
-        if (target.tagName === 'BUTTON') target.focus({ preventScroll: true });
+        if (isFocusTarget(target)) target.focus({ preventScroll: true });
         return finish();
       } else {
         // A button (the Entry Period picker) takes keyboard focus once, without scrolling: the
         // loop below owns the scroll position.
-        if (!focused && target.tagName === 'BUTTON') target.focus({ preventScroll: true });
+        if (!focused && isFocusTarget(target)) target.focus({ preventScroll: true });
         focused = true;
         settled += 1;
         if (settled >= SETTLE_FRAMES) return finish();

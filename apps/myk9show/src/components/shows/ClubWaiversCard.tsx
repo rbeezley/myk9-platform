@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { waiverStatusLine, type LibraryWaiver } from '@/features/waivers/clubWaiverLibrary';
+import { SHOW_EDIT_FOCUS_TARGETS } from './showEditRoutes';
 import { ClubWaiverEditor } from './ClubWaiverEditor';
 import { clubWaiverErrorText } from './clubWaiverErrorText';
 import { useClubWaiverLibrary } from './useClubWaiverLibrary';
@@ -41,7 +42,9 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Club waivers</CardTitle>
+          <CardTitle id={SHOW_EDIT_FOCUS_TARGETS['club-waivers']} tabIndex={-1}>
+            Club waivers
+          </CardTitle>
           <CardDescription>
             Couldn't load this show's club waivers. Check your connection and try again.
           </CardDescription>
@@ -118,7 +121,9 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Club waivers</CardTitle>
+        <CardTitle id={SHOW_EDIT_FOCUS_TARGETS['club-waivers']} tabIndex={-1}>
+          Club waivers
+        </CardTitle>
         <CardDescription>
           Exhibitors accept these at checkout, in addition to the registry's entry agreement. Leave
           this off if the entry agreement is enough.

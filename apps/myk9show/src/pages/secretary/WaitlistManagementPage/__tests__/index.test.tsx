@@ -538,13 +538,22 @@ describe('WaitlistManagementPage', () => {
         trialsReadStatus: ready ? 'ready' : 'loading',
       });
 
-    it('leads with the past day once the settings and the show zone are read', async () => {
-      readTrials(true);
-      render(<WaitlistManagementPage showId="show-1" />);
-      await screen.findByText('Otherjudge');
-      viewWaitList('Judge One');
-      expect(await screen.findByText('This day has passed')).toBeInTheDocument();
-      expect(screen.getByTestId('available-online')).toHaveAttribute('data-tone', 'closed');
+    it('reads the settings window in the show zone and leads with the closed moment', async () => {
+      // Before the judge-day (Oct 10) and after the settings' close day (Sep 1), so the window
+      // decides, and a Chicago close prints CDT: a dropped zone would print EDT.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T15:00:00Z') });
+      try {
+        readTrials(true);
+        render(<WaitlistManagementPage showId="show-1" />);
+        await screen.findByText('Otherjudge');
+        viewWaitList('Judge One');
+        expect(await screen.findByText('Online entries closed')).toBeInTheDocument();
+        expect(screen.getByTestId('available-online')).toHaveTextContent(
+          'Entries closed Sep 1 at 11:59 PM CDT.'
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('claims nothing while the show zone is unread', async () => {

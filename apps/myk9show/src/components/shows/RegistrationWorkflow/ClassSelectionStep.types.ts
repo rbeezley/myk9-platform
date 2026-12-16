@@ -22,6 +22,8 @@ export interface ClassSelectionStepProps {
   handlerClash?: HandlerClashControl | undefined;
   /** MYK9-2985: told when the entry cart failed to open, so the wizard's footer can point at Try again. */
   onCartOpenFailedChange?: ((failed: boolean) => void) | undefined;
+  /** MYK9-3092: told while a class copy or its undo is writing, so the wizard holds Next. */
+  onClassCopyBusyChange?: ((busy: boolean) => void) | undefined;
   /**
    * Which flow is rendering this shared step. Drives the already-entered
    * recovery path: exhibitors are pointed at the show team, staff at Entry

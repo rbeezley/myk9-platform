@@ -19,6 +19,11 @@ const { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockSaved } 
 const network = vi.hoisted(() => ({ online: true }));
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => network.online }));
 
+const mockSyncTable = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('@/hooks/useOptionalReplicationSyncActions', () => ({
+  useOptionalReplicationSyncActions: () => ({ syncTable: mockSyncTable }),
+}));
+
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: (table: string) => mockFrom(table),
@@ -35,6 +40,8 @@ function makeRow(overrides: Record<string, unknown> = {}) {
   return {
     accepts_day_of_entries: false,
     early_discount_ends_on: null,
+    pre_entry_fee: 25,
+    day_of_show_fee: 30,
     entry_close_date: '2027-03-06T00:00:00+00:00',
     entry_close_time: '12:00:00',
     trials: [{ date: '2027-03-06', planned_start_time: '9:00 AM', deleted_at: null }],
@@ -58,7 +65,7 @@ describe('DayOfEntryCard', () => {
     await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
     expect(toggle).not.toBeChecked();
     expect(mockSelect).toHaveBeenCalledWith(
-      'accepts_day_of_entries, early_discount_ends_on, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
+      'accepts_day_of_entries, early_discount_ends_on, pre_entry_fee, day_of_show_fee, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
     );
     await userEvent.click(toggle);
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: true }));
@@ -146,8 +153,10 @@ describe('DayOfEntryCard', () => {
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({ early_discount_ends_on: '2027-02-20' })
     );
-    // The field never runs past the first trial day.
-    expect(field).toHaveAttribute('max', '2027-03-06');
+    // MYK9-3098: registration prices from the replicated show, so the save pulls it.
+    await waitFor(() => expect(mockSyncTable).toHaveBeenCalledWith('shows'));
+    // The field never reaches the first trial day, when the day-of price applies.
+    expect(field).toHaveAttribute('max', '2027-03-05');
 
     await userEvent.click(screen.getByRole('switch', { name: SWITCH }));
     await waitFor(() =>
@@ -158,13 +167,24 @@ describe('DayOfEntryCard', () => {
     );
   });
 
+  it('refuses the first trial day itself: the day-of price applies then (MYK9-3098)', async () => {
+    mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
+    render(<DayOfEntryCard showId="show-1" />);
+    const field = await screen.findByLabelText('Early-entry discount ends (optional)');
+    expect(field).toHaveAttribute('max', '2027-03-05');
+    await userEvent.type(field, '2027-03-06');
+    await userEvent.tab();
+    expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
+    expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-06' });
+  });
+
   it('refuses a date after the first trial and says so, without saving (MYK9-3085)', async () => {
     mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
     render(<DayOfEntryCard showId="show-1" />);
     const field = await screen.findByLabelText('Early-entry discount ends (optional)');
     await userEvent.type(field, '2027-03-09');
     await userEvent.tab();
-    expect(await screen.findByText(/on or before the first trial day/)).toBeInTheDocument();
+    expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
     expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-09' });
 
     // Switching off removes the field and its message; switching back on starts clean.
@@ -173,7 +193,7 @@ describe('DayOfEntryCard', () => {
     await waitFor(() => expect(toggle).not.toBeChecked());
     await userEvent.click(toggle);
     await screen.findByLabelText('Early-entry discount ends (optional)');
-    expect(screen.queryByText(/on or before the first trial day/)).toBeNull();
+    expect(screen.queryByText(/has to end before the first trial day/)).toBeNull();
   });
 
   it('flags a stored date that is now after the first trial (MYK9-3085)', async () => {
@@ -183,6 +203,31 @@ describe('DayOfEntryCard', () => {
     });
     render(<DayOfEntryCard showId="show-1" />);
     expect(await screen.findByText(/premium leaves it out/)).toBeInTheDocument();
+  });
+
+  it('says the date sets the price from the next day (MYK9-3098)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-02-20' }),
+      error: null,
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    expect(
+      await screen.findByText(/from the next day new entries are charged your day-of fee/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/does not change what entries cost/)).toBeNull();
+  });
+
+  it('warns when the day-of fee is not higher, so the date changes no price (MYK9-3098)', async () => {
+    mockSingle.mockResolvedValue({
+      data: makeRow({
+        accepts_day_of_entries: true,
+        early_discount_ends_on: '2027-02-20',
+        day_of_show_fee: 25,
+      }),
+      error: null,
+    });
+    render(<DayOfEntryCard showId="show-1" />);
+    expect(await screen.findByText(/does not change what entries cost/)).toBeInTheDocument();
   });
 
   it('shows no discount field while day-of entries are off (MYK9-3085)', async () => {

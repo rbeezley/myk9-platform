@@ -27,7 +27,13 @@ const CLASSES = [
   { id: 'c2', trialId: 't2', name: 'Interior Novice B' },
 ];
 
-const QUEUE_COUNTS = { 'needs-review': 4, 'missing-information': 1, 'payment-due': 3, all: 9 };
+const QUEUE_COUNTS = {
+  'needs-review': 4,
+  'missing-information': 1,
+  'payment-due': 3,
+  'has-note': 2,
+  all: 9,
+};
 
 function build(overrides: Partial<BuildEntryManagementFilterFieldsOptions> = {}) {
   const fields = buildEntryManagementFilterFields({
@@ -64,12 +70,13 @@ describe('buildEntryManagementFilterFields', () => {
     expect(fields.trial.options.map(option => option.value)).toEqual(['t1', 't2']);
   });
 
-  it('offers the three queues with their counts, and All is no filter rather than a choice', () => {
+  it('offers the queues with their counts, and All is no filter rather than a choice', () => {
     const { status } = build();
     expect(status.options).toEqual([
       { value: 'needs-review', label: 'Needs review', count: 4 },
       { value: 'missing-information', label: 'Missing info', count: 1 },
       { value: 'payment-due', label: 'Payment due', count: 3 },
+      { value: 'has-note', label: 'Has a note', count: 2 },
     ]);
     expect(status.values).toEqual([]);
     expect(describeAppliedFilter(status)).toBeNull();

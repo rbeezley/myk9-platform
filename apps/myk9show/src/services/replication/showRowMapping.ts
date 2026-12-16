@@ -54,6 +54,7 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     allowsClassChangesAfterClose: row.allow_class_changes_after_close ?? undefined,
     allowsSameDayMoveUps: row.allow_same_day_move_ups ?? undefined,
     acceptsDayOfEntries: row.accepts_day_of_entries ?? undefined,
+    earlyDiscountEndsOn: row.early_discount_ends_on ?? null,
     ...showUsesFromRow(row),
     ...showCloseRecordFromRow(row),
     ...showAscaFactsFromRow(row),

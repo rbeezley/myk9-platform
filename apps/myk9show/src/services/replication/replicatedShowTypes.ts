@@ -61,6 +61,11 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
    * writes it directly, so a rebuilt row never carries a cached copy back.
    */
   acceptsDayOfEntries?: boolean | undefined;
+  /**
+   * shows.early_discount_ends_on (MYK9-3098), read-only here: the Day-of entries card writes it
+   * directly. Registration prices from it (the day-of price starts the day after).
+   */
+  earlyDiscountEndsOn?: string | null | undefined;
   /** shows.version as last read from the server (read-only; never written). */
   serverVersion?: number | undefined;
   logoUrl?: string | undefined;

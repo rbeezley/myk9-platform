@@ -1,4 +1,5 @@
 import { currentCalendarDate } from '@/features/_shared/isDayOfShowEntry';
+import { isEarlyDiscountOver } from '@/features/_shared/earlyDiscountPrice';
 import { getTrialTimezone } from '@/features/registries';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
@@ -18,6 +19,8 @@ export interface RecoverableEntryRow {
   show_pre_entry_fee: number | string | null;
   show_day_of_show_fee: number | string | null;
   show_start_date: string | null;
+  /** shows.early_discount_ends_on (MYK9-3098); null or absent = no discount date. */
+  show_early_discount_ends_on?: string | null | undefined;
   /**
    * IANA zone of the show's first trial (MYK9-1198). "Show day" is decided in
    * the show's zone; absent or invalid falls back to America/New_York, the same
@@ -69,12 +72,18 @@ const getNormalEntryFeeCents = (entry: RecoverableEntryRow): number => {
   const showStartDate = entry.show_start_date?.slice(0, 10);
   // MYK9-1198: the fee switches at midnight where the show is held, the same
   // for every exhibitor whatever their device zone.
-  const todayInShowZone = currentCalendarDate(
-    new Date(),
-    getTrialTimezone({ timezone: entry.show_timezone })
-  );
+  const showZone = getTrialTimezone({ timezone: entry.show_timezone });
+  const todayInShowZone = currentCalendarDate(new Date(), showZone);
 
-  const dayOfTier = Boolean(showStartDate && todayInShowZone >= showStartDate);
+  // MYK9-3098: after the early-entry discount ends, the day-of price, as stripe-checkout
+  // (authoritativeFee.ts) and private.price_entry_fee charge it.
+  const dayOfTier =
+    Boolean(showStartDate && todayInShowZone >= showStartDate) ||
+    isEarlyDiscountOver(
+      { earlyDiscountEndsOn: entry.show_early_discount_ends_on, timeZone: showZone },
+      preEntryFee,
+      dayOfShowFee
+    );
   const classFee = parseFeeDollars(entry.class_entry_fee);
 
   // MYK9-1931: a class's own fee (above 0) wins, plus the show's day-of surcharge on the
@@ -171,7 +180,7 @@ export const findRecoverableEntries = async ({
     .from('entries')
     .select(
       `id, class_id, dog_id, handler_id, entry_fee, jump_height, special_requests,
-       class:classes(entry_fee), show:shows(pre_entry_fee, day_of_show_fee, start_date, trials(id, date, timezone))`
+       class:classes(entry_fee), show:shows(pre_entry_fee, day_of_show_fee, start_date, early_discount_ends_on, trials(id, date, timezone))`
     )
     .in('id', explicitEntryIds)
     .eq('show_id', showId)
@@ -204,6 +213,7 @@ export const findRecoverableEntries = async ({
         show_pre_entry_fee: showRow?.pre_entry_fee ?? null,
         show_day_of_show_fee: showRow?.day_of_show_fee ?? null,
         show_start_date: showRow?.start_date ?? null,
+        show_early_discount_ends_on: showRow?.early_discount_ends_on ?? null,
         show_timezone: firstTrialTimezone(showRow?.trials),
       } as RecoverableEntryRow;
     })

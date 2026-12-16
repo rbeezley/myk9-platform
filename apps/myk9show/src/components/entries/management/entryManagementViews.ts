@@ -24,6 +24,7 @@ export const SHOW_REGISTRATION_QUEUE_LABELS: Record<ShowRegistrationQueue, strin
   'needs-review': 'Needs review',
   'missing-information': 'Missing info',
   'payment-due': 'Payment due',
+  'has-note': 'Has a note',
   all: 'All',
 };
 

@@ -169,6 +169,11 @@ export interface Show extends ShowAscaFacts {
   allowsWaitlist?: boolean | undefined;
   /** `shows.accepts_day_of_entries` (MYK9-3065): the club takes day-of-trial entries. Off is pre-entry only. */
   acceptsDayOfEntries?: boolean | undefined;
+  /**
+   * `shows.early_discount_ends_on` (MYK9-3085 / MYK9-3098): the last day of the early-entry
+   * discount. From the next day a new entry pays the day-of price. Null = no discount date.
+   */
+  earlyDiscountEndsOn?: string | null | undefined;
   /** shows.version as last read from the server (MYK9-979). */
   serverVersion?: number | undefined;
 

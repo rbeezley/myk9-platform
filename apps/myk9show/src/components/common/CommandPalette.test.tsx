@@ -221,6 +221,20 @@ function type(term: string) {
   });
 }
 
+describe('CommandPalette stacking', () => {
+  it('sits above the fixed install banner (z-60) so its search box and close button are clear', () => {
+    mockAuth([UserRole.SECRETARY], [PERMISSIONS.SHOW_CREATE]);
+
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    const panel = screen.getByTestId('launcher');
+    expect(panel).toHaveClass('z-[70]');
+    expect(panel).not.toHaveClass('z-50');
+    // The backdrop must also clear the banner, or the banner paints undimmed over the scrim.
+    expect(document.body.querySelector('.z-\\[65\\]')).not.toBeNull();
+  });
+});
+
 describe('CommandPalette role scoping', () => {
   it('excludes people and user-management commands for exhibitor-only sessions', () => {
     // An exhibitor holds dog:create (DEFAULT_ROLE_PERMISSIONS), so Add dog stays.

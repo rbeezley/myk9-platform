@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
 import { Route, Routes } from 'react-router-dom';
@@ -215,13 +217,16 @@ describe('EntryManagementPage derives its gate from the one manage scope', () =>
     expect(registeredTool('people-at-show')).toBeUndefined();
   });
 
-  it('offers Export CSV to the header while the form list is showing, running the page export', () => {
+  it('offers Export CSV to the header while the form list is showing, asking for columns first', async () => {
     renderAtShow();
 
     const exported = usePageEditTargetStore.getState().exports.find(item => item.id === 'entries');
     expect(exported).toBeDefined();
-    exported?.run();
+    act(() => exported?.run());
+    expect(exportCsv).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Download CSV' }));
     expect(exportCsv).toHaveBeenCalledTimes(1);
+    expect(exportCsv.mock.calls[0]?.[0]).toContain('Armband');
   });
 
   it('keeps Export CSV (the full file) on an entry list too, as the old toolbar did', () => {

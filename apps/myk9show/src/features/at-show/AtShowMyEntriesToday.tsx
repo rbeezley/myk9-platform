@@ -33,7 +33,7 @@ import {
 } from './orderMyEntriesToday';
 import { detectPlaceRingConflicts } from './placeRingConflicts';
 import { MyDayProgress } from './MyDayProgress';
-import { summarizeMyDay } from './myDaySummary';
+import { isOutstandingRun, summarizeMyDay } from './myDaySummary';
 import { useNotificationStore } from '@/store/notificationStore';
 
 /** Reserved id for the unfiltered view; a dog key is a dog id or call name. */
@@ -118,12 +118,30 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   // Place in line is the server's count (an exhibitor holds only their own
   // rows); offline it stays "Waiting" rather than a stale number (MYK9-992).
   const awaitingIds = useMemo(
-    () => displayEntries.filter(isAwaitingPlaceInLine).map(detail => detail.entryId),
+    () => new Set(displayEntries.filter(isAwaitingPlaceInLine).map(detail => detail.entryId)),
     [displayEntries]
   );
-  const { places, updatedAt: placesUpdatedAt } = useMyEntryQueuePlacesWithFreshness(
-    awaitingIds,
-    showId
+  // MYK9-3080: the same request also carries every outstanding run (in the ring, not yet checked
+  // in, no order posted yet), so the class progress line does not vanish for those states. Only
+  // the awaiting entries' places are kept below; the queue-position rules are unchanged.
+  const requestIds = useMemo(
+    () =>
+      displayEntries
+        .filter(detail => awaitingIds.has(detail.entryId) || isOutstandingRun(detail))
+        .map(detail => detail.entryId),
+    [displayEntries, awaitingIds]
+  );
+  const {
+    places: answeredPlaces,
+    classProgress,
+    updatedAt: placesUpdatedAt,
+  } = useMyEntryQueuePlacesWithFreshness(requestIds, showId);
+  const places = useMemo(
+    () =>
+      new Map(
+        [...answeredPlaces].filter(([entryId]) => awaitingIds.has(entryId))
+      ) as typeof answeredPlaces,
+    [answeredPlaces, awaitingIds]
   );
   const isOnline = useIsOnline();
 
@@ -169,8 +187,13 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
   // MYK9-3068: the day summary reads the whole day, never the dog filter. A saved or stale list
   // never claims "finished"; a two-ring warning outranks the summary (the cards carry it).
   const daySummary = useMemo(
-    () => summarizeMyDay(orderedEntries, isOnline && placesUpdatedAt !== null ? places : undefined),
-    [orderedEntries, places, placesUpdatedAt, isOnline]
+    () =>
+      summarizeMyDay(
+        orderedEntries,
+        isOnline && placesUpdatedAt !== null ? places : undefined,
+        isOnline && placesUpdatedAt !== null ? classProgress : undefined
+      ),
+    [orderedEntries, places, classProgress, placesUpdatedAt, isOnline]
   );
 
   const handleOpenClass = useCallback(

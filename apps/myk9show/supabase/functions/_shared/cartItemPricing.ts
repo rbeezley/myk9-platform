@@ -16,6 +16,8 @@ export interface PricingShow {
   pre_entry_fee: number | string | null;
   day_of_show_fee: number | string | null;
   start_date: string | null;
+  /** shows.early_discount_ends_on (MYK9-3098); null = no discount date. */
+  early_discount_ends_on: string | null;
   junior_handler_fee: number | string | null;
   /** shows.organization; a declaration is honored on no ASCA show. */
   organization?: string | null | undefined;
@@ -109,6 +111,7 @@ export function priceExistingEntryCents(
       showPreEntryFee: show.pre_entry_fee,
       showDayOfShowFee: show.day_of_show_fee,
       showStartDate: show.start_date,
+      showEarlyDiscountEndsOn: show.early_discount_ends_on,
       classEntryFee,
       showJuniorHandlerFee: show.junior_handler_fee,
       showOrganization: show.organization,
@@ -144,6 +147,7 @@ export function priceCartItems(
         showPreEntryFee: show.pre_entry_fee,
         showDayOfShowFee: show.day_of_show_fee,
         showStartDate: show.start_date,
+        showEarlyDiscountEndsOn: show.early_discount_ends_on,
         classEntryFee: item.class_entry_fee,
         showJuniorHandlerFee: show.junior_handler_fee,
         showOrganization: show.organization,

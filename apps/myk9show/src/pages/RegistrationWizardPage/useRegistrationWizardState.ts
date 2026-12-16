@@ -342,6 +342,7 @@ export function useRegistrationWizardState() {
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
   const [handlerClashPending, setHandlerClashPending] = useState(0);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
+  const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(PaymentStatus.PENDING);
@@ -475,6 +476,7 @@ export function useRegistrationWizardState() {
               dayOfShowFee: currentShow.dayOfShowFee,
               startDate: currentShow.startDate,
               entryCloseDate: currentShow.entryCloseDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               entryWindowTimezone,
             },
             capacityReady ? registrationCapacity.waitlistClassIds : new Set()
@@ -602,10 +604,13 @@ export function useRegistrationWizardState() {
         classes,
         currentShow && entryWindowTimezoneReady
           ? {
-              preEntryFee: currentShow.preEntryFee || '0',
+              // Blank stays blank: '0' would read as a $0 pre-entry fee and add the whole day-of fee
+              // to a class's own fee, which the server (pre-entry NULL) never charges (MYK9-3098).
+              preEntryFee: currentShow.preEntryFee ?? '',
               dayOfShowFee: currentShow.dayOfShowFee,
               juniorHandlerFee: currentShow.juniorHandlerFee,
               startDate: currentShow.startDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               // The running total on screen must be the tier the submission
               // will actually charge. Without the close date and the show's
               // timezone this hook applied the OLD start-date-only rule while
@@ -710,6 +715,7 @@ export function useRegistrationWizardState() {
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
     cartOpenFailed,
+    classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
@@ -802,6 +808,7 @@ export function useRegistrationWizardState() {
     setHandlerClashDeferred,
     setHandlerClashPending,
     setCartOpenFailed,
+    setClassCopyBusy,
     registrationId,
     setRegistrationId,
     registrationNumber,

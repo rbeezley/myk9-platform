@@ -69,9 +69,14 @@ describe('ClubWaiversCard', () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
-  it('keeps a focus target on the page while the library loads (MYK9-3150)', () => {
-    const { container } = render(<ClubWaiversCard showId="show-1" />);
-    expect(container.querySelector('#club-waivers-heading')).not.toBeNull();
+  it('keeps the same heading, and its focus, when the library finishes loading (MYK9-3150)', async () => {
+    render(<ClubWaiversCard showId="show-1" />);
+    const heading = screen.getByText('Club waivers');
+    heading.focus();
+    expect(heading).toHaveFocus();
+    await screen.findByRole('switch', { name: 'Require club waivers' });
+    expect(screen.getByText('Club waivers')).toBe(heading);
+    expect(heading).toHaveFocus();
   });
 
   it('is off by default; turning it on lists the library and asks for a pick', async () => {

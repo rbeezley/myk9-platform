@@ -76,6 +76,11 @@ describe('drawPeriodProblem (MYK9-3091)', () => {
     expect(drawPeriodProblem('2027-03-01', null, window)).toMatch(/after entries close/);
     expect(drawPeriodProblem('2027-02-01', '08:00', window)).toMatch(/after entries open/);
   });
+
+  it('refuses a draw period under 7 days after entries open, and accepts exactly 7 (MYK9-3070)', () => {
+    expect(drawPeriodProblem('2027-02-08', '07:59', window)).toMatch(/at least 7 days/);
+    expect(drawPeriodProblem('2027-02-08', '08:00', window)).toBeNull();
+  });
 });
 
 describe('DrawPeriodField (MYK9-3091)', () => {

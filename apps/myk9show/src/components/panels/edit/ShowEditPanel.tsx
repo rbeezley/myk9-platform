@@ -12,6 +12,8 @@ import { useQuery } from '@tanstack/react-query';
 import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import { withDayOfEntryClose } from './showEditDayOfEntryClose';
 import { withPublishedEntryWindow } from './showEditPublishedWindow';
+import { withDrawWindowMinimum } from './showEditDrawWindow';
+import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { ShowEditForm } from './ShowEditForm';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateShowField } from './ShowEditPanel.validationTab';
@@ -163,14 +165,20 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
   // MYK9-3065: and a show that takes day-of entries cannot move its close off the event day.
   const dayOfEntry = useQuery(dayOfEntrySettingsQueryOptions(showId)).data;
+  // MYK9-3070: and a random-draw show cannot keep entries open for less than 7 days before its draw.
+  const drawSettings = useQuery(waitListSettingsQueryOptions(showId)).data;
   const schema = useMemo(
     () =>
-      withDayOfEntryClose(
-        withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-        dayOfEntry,
+      withDrawWindowMinimum(
+        withDayOfEntryClose(
+          withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
+          dayOfEntry,
+          openedFormData
+        ),
+        drawSettings,
         openedFormData
       ),
-    [initialShowData?.status, openedFormData, dayOfEntry]
+    [initialShowData?.status, openedFormData, dayOfEntry, drawSettings]
   );
 
   // MYK9-2236: above the panel, so premium edits outlive the body and tab unmounts.

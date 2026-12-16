@@ -44,6 +44,17 @@ export const WAIVER_CHECK_OFFLINE_MESSAGE =
 export const WAIVER_RECORD_FAILED_MESSAGE =
   'We could not record your waiver acceptance. Nothing was entered or charged. Try again.';
 
+/** Staff keying a paper entry while offline at a waiver show (Richard, 2026-12-15: reconnect for now). */
+export const PAPER_WAIVER_OFFLINE_MESSAGE =
+  'This show needs club waivers, and paper waivers can only be recorded online. Nothing was entered. Connect, then submit again.';
+
+/** The show's list changed while staff were keying a paper entry. */
+export const PAPER_WAIVER_LIST_CHANGED_MESSAGE =
+  'The club changed the waivers for this show while you were keying this entry. Nothing was entered. Check the waivers shown now and tick them again.';
+
+export const PAPER_WAIVER_RECORD_FAILED_MESSAGE =
+  'We could not record the paper waivers. Nothing was entered. Try again.';
+
 export function waiverChangedMessage(titles: readonly string[]): string {
   const named = titles.length > 0 ? titles.join(', ') : 'a waiver';
   return `The club changed ${named} while you were entering. Nothing was entered or charged. Read the new version and type your name again.`;
@@ -80,8 +91,12 @@ export function namesForWaiver(names: readonly string[]): string {
 }
 
 /** An empty list means the show requires no club waiver; a failure throws. */
-export async function fetchShowWaivers(showId: string): Promise<ShowWaiver[]> {
-  const { data, error } = await supabase.rpc('get_show_waivers', { p_show_id: showId });
+export async function fetchShowWaivers(
+  showId: string,
+  signal?: AbortSignal
+): Promise<ShowWaiver[]> {
+  const request = supabase.rpc('get_show_waivers', { p_show_id: showId });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw error;
   return (data ?? []).map(row => ({
     waiverId: row.waiver_id,
@@ -128,4 +143,33 @@ export async function recordOwnWaiverAcceptances(input: {
   }
   console.error('Recording waiver acceptances failed:', error);
   throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
+}
+
+/**
+ * Record that staff hold the owner's signed paper copy of these versions for these dogs. The
+ * signer is the dogs' owner; the server records the staff member as the recorder. Retrying is
+ * safe: the server adds no second row for the same dog, version, signer and recorder.
+ */
+export async function recordPaperWaiverAcceptances(input: {
+  showId: string;
+  dogIds: readonly string[];
+  waivers: readonly ShowWaiver[];
+  signerPersonId: string;
+  onChanged?: () => void;
+}): Promise<void> {
+  if (input.waivers.length === 0 || input.dogIds.length === 0) return;
+  const { error } = await supabase.rpc('record_waiver_acceptances', {
+    p_show_id: input.showId,
+    p_dog_ids: [...input.dogIds],
+    p_waiver_version_ids: input.waivers.map(waiver => waiver.versionId),
+    p_method: 'paper',
+    p_signer_person_id: input.signerPersonId,
+  });
+  if (!error) return;
+  if (error.hint === WAIVER_NOT_REQUIRED_CODE) {
+    input.onChanged?.();
+    throw new PlainEntryError(PAPER_WAIVER_LIST_CHANGED_MESSAGE);
+  }
+  console.error('Recording paper waivers failed:', error);
+  throw new PlainEntryError(PAPER_WAIVER_RECORD_FAILED_MESSAGE);
 }

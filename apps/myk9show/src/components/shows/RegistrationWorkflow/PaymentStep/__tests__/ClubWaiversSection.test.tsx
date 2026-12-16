@@ -5,6 +5,7 @@ import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers'
 
 function waivers(overrides: Partial<WizardClubWaivers> = {}): WizardClubWaivers {
   return {
+    mode: 'online',
     status: 'ready',
     waivers: [
       {
@@ -18,6 +19,8 @@ function waivers(overrides: Partial<WizardClubWaivers> = {}): WizardClubWaivers 
     dogIds: ['dog-a', 'dog-b'],
     signedName: '',
     setSignedName: vi.fn(),
+    tickedVersionIds: [],
+    setTicked: vi.fn(),
     retry: vi.fn(),
     blockedReason: null,
     record: vi.fn(),
@@ -63,5 +66,37 @@ describe('ClubWaiversSection (MYK9-3064)', () => {
     render(<ClubWaiversSection clubWaivers={clubWaivers} dogNames={['Biscuit']} />);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText(/could not load the club waivers/)).toBeInTheDocument();
+  });
+
+  it('staff keying a paper form get one unticked box per waiver naming the owner (part 3b)', async () => {
+    const clubWaivers = waivers({ mode: 'paper' });
+    render(
+      <ClubWaiversSection
+        clubWaivers={clubWaivers}
+        dogNames={['Biscuit']}
+        hostingClubName="Topeka Kennel Club"
+        ownerName="Jane Smith"
+      />
+    );
+
+    const box = screen.getByRole('checkbox', {
+      name: "I have Jane Smith's signed paper copy of Facility and grounds rules (version 3).",
+    });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText("I have Jane Smith's signed paper copy of this waiver.")).toBeVisible();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await userEvent.click(box);
+    expect(clubWaivers.setTicked).toHaveBeenCalledWith('v-3', true);
+  });
+
+  it('a desk that has not read the list shows nothing', () => {
+    const { container } = render(
+      <ClubWaiversSection
+        clubWaivers={waivers({ mode: 'paper', status: 'unread' })}
+        dogNames={[]}
+      />
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

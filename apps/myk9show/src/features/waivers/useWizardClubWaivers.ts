@@ -4,7 +4,11 @@ import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import {
   fetchShowWaivers,
   isSignedNameValid,
+  PAPER_WAIVER_LIST_CHANGED_MESSAGE,
+  PAPER_WAIVER_OFFLINE_MESSAGE,
+  PAPER_WAIVER_RECORD_FAILED_MESSAGE,
   recordOwnWaiverAcceptances,
+  recordPaperWaiverAcceptances,
   sameWaiverVersions,
   signatureKey,
   WAIVER_CHECK_OFFLINE_MESSAGE,
@@ -13,6 +17,12 @@ import {
   type ShowWaiver,
 } from '@/features/waivers/clubWaivers';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
+import {
+  deviceIsOffline,
+  knownShowRequiresWaivers,
+  rememberShowRequiresWaivers,
+} from '@/features/waivers/knownShowWaivers';
+import { serverUnreachable } from '@/services/database/registrations/serverUnreachable';
 
 export const WAIVERS_LOADING_REASON =
   'Loading the club waivers. They will appear here in a moment.';
@@ -21,9 +31,27 @@ export const WAIVERS_UNAVAILABLE_REASON =
 export const WAIVERS_UNACCEPTED_REASON =
   'Read the club waivers, then type your full name to accept them.';
 
-export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'ready';
+/** Staff keying a paper form: one tick per waiver, never pre-ticked (approved mockup). */
+export const PAPER_WAIVERS_UNTICKED_REASON =
+  "Tick each club waiver once you have the owner's signed paper copy.";
+
+/** Staff keying a paper form whose dogs do not all have one owner on file here. */
+export const PAPER_WAIVERS_OWNER_UNKNOWN_REASON =
+  "Club waivers are signed by the dogs' owner, and not every dog in this entry has the same owner on file. Enter only dogs of one owner.";
+
+/**
+ * 'unread': staff keying an entry before the list could be read (still loading, offline, or the
+ * server unreachable). Never blocks keying; Submit refuses a show this device knows requires
+ * waivers, and the server refuses an uncovered entry when it files (Richard, 2026-12-15: the
+ * desk reconnects for waiver shows, for now).
+ */
+export type ClubWaiversStatus = 'none' | 'loading' | 'unavailable' | 'unread' | 'ready';
+
+/** online: the exhibitor signs by typing her name. paper: staff tick the owner's signed copies. */
+export type ClubWaiversMode = 'online' | 'paper';
 
 export interface WizardClubWaivers {
+  mode: ClubWaiversMode;
   status: ClubWaiversStatus;
   waivers: ShowWaiver[];
   /** The dogs the signature covers: every dog with a class in this entry. */
@@ -31,6 +59,9 @@ export interface WizardClubWaivers {
   /** Her typed full name, the one signature for every waiver shown (Richard, 2026-12-15). */
   signedName: string;
   setSignedName: (name: string) => void;
+  /** Paper mode: the versions staff ticked as held on paper. */
+  tickedVersionIds: readonly string[];
+  setTicked: (versionId: string, ticked: boolean) => void;
   retry: () => void;
   /** Why Next is off because of the waivers, or null. */
   blockedReason: string | null;
@@ -48,25 +79,92 @@ export interface WizardClubWaivers {
   refresh: () => void;
 }
 
+async function fetchAndRemember(showId: string, signal?: AbortSignal): Promise<ShowWaiver[]> {
+  const list = await fetchShowWaivers(showId, signal);
+  rememberShowRequiresWaivers(showId, list.length > 0);
+  return list;
+}
+
+/** How long Submit waits for the fresh waiver list before treating the server as unreachable. */
+export const WAIVER_REREAD_DEADLINE_MS = 8_000;
+
+/** The fresh read before recording gave no answer in time: venue Wi-Fi with no uplink, say. */
+class WaiverRereadTimeout extends Error {
+  constructor() {
+    super('Failed to fetch: the club waiver list did not answer in time');
+    this.name = 'WaiverRereadTimeout';
+  }
+}
+
 /**
- * MYK9-3064: the club waivers an exhibitor accepts on the Payment step. Only her own entry asks
- * (`enabled`): staff keying an entry hold a paper copy, which the desk records separately.
+ * The re-read at Submit, bounded (Codex PR 5309 r6): get_show_waivers is not one of the reads
+ * readDeadlineFetch deadlines, and on Wi-Fi with no working uplink an unbounded request would
+ * hold Submit forever. Expiry reads as unreachable, so the known-waiver policy decides.
+ */
+async function rereadWithDeadline(showId: string): Promise<ShowWaiver[]> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Raced as well as aborted, so no layer that ignores the signal can hold Submit.
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new WaiverRereadTimeout());
+    }, WAIVER_REREAD_DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([fetchAndRemember(showId, controller.signal), deadline]);
+  } catch (error) {
+    if (controller.signal.aborted) throw new WaiverRereadTimeout();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Who signs: the exhibitor online on her own entry; on an entry staff key, the dogs' owner on
+ * paper. Every entered dog must be on file here with that one owner (Codex PR 5309 r9): a dog
+ * found only by a system-wide search is not in the roster, and would otherwise be recorded under
+ * the other dogs' owner without being named on the waiver. No signer blocks the entry.
+ */
+export function clubWaiverSigner(
+  workflowMode: string,
+  dogs: readonly { id: string; ownerId?: string | null | undefined }[],
+  enteredDogIds: readonly string[]
+): { mode: ClubWaiversMode; signerPersonId: string | undefined } {
+  if (workflowMode === 'exhibitor') return { mode: 'online', signerPersonId: undefined };
+  const ownerOf = new Map(dogs.map(dog => [dog.id, dog.ownerId]));
+  const owners = new Set(enteredDogIds.map(dogId => ownerOf.get(dogId)));
+  const [only] = [...owners];
+  const signerPersonId = owners.size === 1 && only ? only : undefined;
+  return { mode: 'paper', signerPersonId };
+}
+
+/**
+ * MYK9-3064: the club waivers for an entry, on the Payment step. An exhibitor's own entry signs
+ * by typing her full name (mode 'online'); staff keying a mailed or desk entry tick each waiver
+ * they hold the owner's signed paper copy of (mode 'paper', signer = the dogs' owner).
  * A failed or paused read blocks the entry, never waives the requirement.
  */
 export function useWizardClubWaivers({
   showId,
   dogIds,
   enabled,
+  mode = 'online',
+  signerPersonId,
 }: {
   showId: string | undefined;
   dogIds: readonly string[];
   enabled: boolean;
+  mode?: ClubWaiversMode | undefined;
+  /** Paper mode: the dogs' owner, who signed the paper copy. */
+  signerPersonId?: string | undefined;
 }): WizardClubWaivers {
   const queryClient = useQueryClient();
   const queryKey = queryKeys.showWaivers(showId ?? '');
   const query = useQuery({
     queryKey,
-    queryFn: () => fetchShowWaivers(showId as string),
+    queryFn: () => fetchAndRemember(showId as string),
     enabled: enabled && !!showId,
     ...cacheStrategies.moderate,
   });
@@ -80,6 +178,11 @@ export function useWizardClubWaivers({
   let status: ClubWaiversStatus;
   if (!enabled || !showId) status = 'none';
   else if (answered) status = waivers.length > 0 ? 'ready' : 'none';
+  // Staff: a list not (yet) read never blocks keying. One rule decides, at submit only: a show
+  // this device KNOWS requires waivers refuses until the list is read and ticked; any other
+  // show files and the server refuses an uncovered entry (Codex PR 5309 r1-r4, restructured
+  // at the convergence stop: no render-time gate, so no stuck or retry-less state).
+  else if (mode === 'paper') status = 'unread';
   else if (query.isError || query.fetchStatus === 'paused') status = 'unavailable';
   else status = 'loading';
 
@@ -87,19 +190,36 @@ export function useWizardClubWaivers({
   // (a dog added or removed, the entry emptied, the club changing the list) clears it, so nothing
   // comes back pre-signed (Codex PR 5286 round 4; same lifetime as useEntryAgreementScope).
   // Adjusted during render (React's "state from the previous render" pattern), not in an effect.
-  const key = signatureKey(waivers, sortedDogIds);
+
+  // Paper ticks belong to the owner who signed, too.
+  const key = `${signatureKey(waivers, sortedDogIds)}|${mode === 'paper' ? (signerPersonId ?? '') : ''}`;
   const [signedName, setSignedNameState] = useState('');
+  const [tickedVersionIds, setTickedVersionIds] = useState<readonly string[]>([]);
   const [signedFor, setSignedFor] = useState(key);
   if (signedFor !== key) {
     setSignedFor(key);
     setSignedNameState('');
+    setTickedVersionIds([]);
   }
   const setSignedName = useCallback((name: string) => setSignedNameState(name), []);
+  const setTicked = useCallback((versionId: string, ticked: boolean) => {
+    setTickedVersionIds(prev =>
+      ticked
+        ? prev.includes(versionId)
+          ? prev
+          : [...prev, versionId]
+        : prev.filter(id => id !== versionId)
+    );
+  }, []);
+  const allTicked = waivers.every(waiver => tickedVersionIds.includes(waiver.versionId));
 
   let blockedReason: string | null = null;
   if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
-  else if (status === 'ready' && !isSignedNameValid(signedName)) {
+  else if (status === 'ready' && mode === 'paper') {
+    if (!signerPersonId) blockedReason = PAPER_WAIVERS_OWNER_UNKNOWN_REASON;
+    else if (!allTicked) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;
+  } else if (status === 'ready' && !isSignedNameValid(signedName)) {
     blockedReason = WAIVERS_UNACCEPTED_REASON;
   }
 
@@ -108,6 +228,7 @@ export function useWizardClubWaivers({
   }, [showId, queryClient]);
   const reset = useCallback(() => {
     setSignedNameState('');
+    setTickedVersionIds([]);
     reload();
   }, [reload]);
 
@@ -118,22 +239,53 @@ export function useWizardClubWaivers({
     // Read directly, not through React Query: its online network mode would PAUSE offline and
     // leave Submit spinning until the connection came back (Codex PR 5286 round 2). Offline is
     // refused at once; she submits again once connected.
-    if (!onlineManager.isOnline() || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    const paper = mode === 'paper';
+    if (!paper && deviceIsOffline(onlineManager.isOnline())) {
       throw new PlainEntryError(WAIVER_CHECK_OFFLINE_MESSAGE);
     }
     let current: ShowWaiver[];
     try {
-      current = await fetchShowWaivers(showId);
+      if (deviceIsOffline(onlineManager.isOnline())) throw new TypeError('Failed to fetch');
+      current = await rereadWithDeadline(showId);
       queryClient.setQueryData(queryKeys.showWaivers(showId), current);
     } catch (error) {
+      if (paper && serverUnreachable(error)) {
+        // The server cannot be reached (offline, or venue Wi-Fi without an uplink). Staff keep
+        // keying entries at a show this device knows has no waivers; the server refuses an
+        // uncovered entry when it files. A show known to need waivers asks the desk to
+        // reconnect (Richard, 2026-12-15).
+        if (waivers.length === 0 && knownShowRequiresWaivers(showId) !== true) return;
+        throw new PlainEntryError(PAPER_WAIVER_OFFLINE_MESSAGE);
+      }
       console.error('Re-reading the club waivers failed:', error);
-      throw new PlainEntryError(WAIVER_RECORD_FAILED_MESSAGE);
+      throw new PlainEntryError(
+        paper ? PAPER_WAIVER_RECORD_FAILED_MESSAGE : WAIVER_RECORD_FAILED_MESSAGE
+      );
     }
+    // A list read only now (the page was offline before) was never shown: stop and show it.
     if (!sameWaiverVersions(current, waivers)) {
       setSignedNameState('');
-      throw new PlainEntryError(WAIVER_LIST_CHANGED_MESSAGE);
+      setTickedVersionIds([]);
+      throw new PlainEntryError(
+        paper ? PAPER_WAIVER_LIST_CHANGED_MESSAGE : WAIVER_LIST_CHANGED_MESSAGE
+      );
     }
     if (current.length === 0) return;
+    if (paper) {
+      // Every version ticked, for the owner shown (Next is off otherwise); checked again here.
+      if (!signerPersonId) throw new PlainEntryError(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
+      if (!current.every(waiver => tickedVersionIds.includes(waiver.versionId))) {
+        throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);
+      }
+      await recordPaperWaiverAcceptances({
+        showId,
+        dogIds: sortedDogIds,
+        waivers: current,
+        signerPersonId,
+        onChanged: reset,
+      });
+      return;
+    }
     await recordOwnWaiverAcceptances({
       showId,
       dogIds: sortedDogIds,
@@ -141,14 +293,28 @@ export function useWizardClubWaivers({
       signedName,
       onChanged: reset,
     });
-  }, [enabled, showId, sortedDogIds, waivers, signedName, queryClient, reset]);
+  }, [
+    enabled,
+    showId,
+    mode,
+    sortedDogIds,
+    waivers,
+    signedName,
+    signerPersonId,
+    tickedVersionIds,
+    queryClient,
+    reset,
+  ]);
 
   return {
+    mode,
     status,
     waivers,
     dogIds: sortedDogIds,
     signedName,
     setSignedName,
+    tickedVersionIds,
+    setTicked,
     retry: () => void query.refetch(),
     blockedReason,
     record,

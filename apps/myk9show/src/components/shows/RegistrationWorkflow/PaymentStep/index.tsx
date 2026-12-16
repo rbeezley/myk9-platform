@@ -20,6 +20,14 @@ import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
  * Top-level PaymentStep component that composes the sub-components for
  * registration fee summary, payment method selection, and payment summary.
  */
+/** The owner named on the desk's paper-waiver ticks (MYK9-3064): every dog shares one owner. */
+function ownerNameOf(
+  dogs: readonly { id: string; ownerName?: string | undefined }[],
+  dogIds: readonly string[]
+): string | undefined {
+  return dogs.find(dog => dogIds.includes(dog.id) && dog.ownerName)?.ownerName;
+}
+
 export const PaymentStep: React.FC<PaymentStepProps> = ({
   selectedDogs,
   paymentMethod,
@@ -290,6 +298,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
             dogs.filter(dog => dog.id === dogId).map(dog => dog.callName || dog.name || '')
           )}
           hostingClubName={show?.clubName}
+          ownerName={ownerNameOf(dogs, clubWaivers.dogIds)}
         />
       )}
 

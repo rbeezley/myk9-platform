@@ -129,15 +129,45 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(staffTick).not.toHaveBeenCalled();
   });
 
-  it('a staff entry never records an online acceptance', async () => {
-    const recordWaiverAcceptances = vi.fn();
+  it("a staff entry records the desk's paper waivers before it files anything (part 3b)", async () => {
+    const order: string[] = [];
+    const recordWaiverAcceptances = vi.fn(async () => {
+      order.push('record');
+    });
+    submitShowRegistrationMock.mockImplementation(async () => {
+      order.push('send');
+      return {
+        aborted: false,
+        registrationNumber: 'REG-1',
+        armbandAssignments: [],
+        armbandFailures: [],
+      };
+    });
     const { ctx } = makeContextAndOrder({
       currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'check',
       recordWaiverAcceptances,
     });
 
     await submitPaymentStep(ctx);
 
-    expect(recordWaiverAcceptances).not.toHaveBeenCalled();
+    expect(recordWaiverAcceptances).toHaveBeenCalledTimes(1);
+    expect(order.slice(0, 2)).toEqual(['record', 'send']);
+  });
+
+  it('a refused paper waiver stops a staff entry before it is filed', async () => {
+    const message = 'This show needs club waivers, and paper waivers can only be recorded online.';
+    const { ctx } = makeContextAndOrder({
+      currentWorkflowMode: 'secretary_new',
+      paymentMethod: 'check',
+      recordWaiverAcceptances: vi.fn(async () => {
+        throw new PlainEntryError(message);
+      }),
+    });
+
+    await submitPaymentStep(ctx);
+
+    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(notificationErrorMock).toHaveBeenCalledWith(message);
   });
 });

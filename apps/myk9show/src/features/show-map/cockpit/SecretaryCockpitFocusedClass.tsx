@@ -358,6 +358,9 @@ export function SecretaryCockpitFocusedClass({
                   <CockpitActionLink
                     destination={item.destination}
                     onCommand={onCommand}
+                    // Secondary: the section's one filled button is the checklist's next step or
+                    // the finished class's post bar (MYK9-3081).
+                    variant="outline"
                     className="mt-3 w-full"
                   >
                     {item.label}

@@ -43,21 +43,23 @@ function groupsFor(states: ClassChecklistState[]) {
 }
 
 describe('checklist bar segments (MYK9-2968)', () => {
-  it('draws one segment per checklist item, so the bar matches "x of 7"', () => {
+  it('draws one segment and one label per checklist item, so the bar matches "x of 7" (MYK9-3081)', () => {
     const groups = groupsFor(['done', 'done', 'done', 'todo', 'todo', 'todo', 'todo']);
     expect(groups.flatMap(group => group.states)).toHaveLength(7);
-    expect(groups.map(group => group.states.length)).toEqual([2, 1, 1, 1, 1, 1]);
+    expect(groups.map(group => group.states.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 
-  it('gives the paperwork pair one label over both its segments', () => {
-    const [paperwork] = groupsFor(['done', 'todo', 'todo', 'todo', 'todo', 'todo', 'todo']);
-    expect(paperwork).toMatchObject({ id: 'print-paperwork', states: ['done', 'todo'] });
+  it('labels each of the two paperwork segments with its own sheet', () => {
+    const [checkIn, scores] = groupsFor(['done', 'todo', 'todo', 'todo', 'todo', 'todo', 'todo']);
+    expect(checkIn).toMatchObject({ label: 'Check-in sheet', phase: 'done', states: ['done'] });
+    expect(scores).toMatchObject({ label: 'Score sheets', phase: 'current', states: ['todo'] });
   });
 
   it('words each step by where it stands: done, the current one, and not reached', () => {
     const groups = groupsFor(['done', 'done', 'done', 'todo', 'todo', 'todo', 'todo']);
     expect(groups.map(group => [group.phase, group.label])).toEqual([
-      ['done', 'Paperwork printed'],
+      ['done', 'Check-in sheet'],
+      ['done', 'Score sheets'],
       ['done', 'Class started'],
       ['current', 'Scoring in progress'],
       ['later', 'Preliminary results'],
@@ -69,7 +71,8 @@ describe('checklist bar segments (MYK9-2968)', () => {
   it('marks only the first step not done as current, as the summary line does', () => {
     const groups = groupsFor(['todo', 'todo', 'todo', 'todo', 'todo', 'todo', 'todo']);
     expect(groups.filter(group => group.phase === 'current').map(group => group.label)).toEqual([
-      'Print paperwork',
+      'Check-in sheet',
+      'Score sheets',
     ]);
   });
 

@@ -655,4 +655,29 @@ describe('SecretaryCockpitFocusedClass per-dog menu', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Move up a level' }));
     expect(onCommand).toHaveBeenCalledWith('other-entry-action:entry:e-1');
   });
+  it("keeps a class's attention link secondary so the section has one filled button (MYK9-3081)", () => {
+    render(
+      <SecretaryCockpitFocusedClass
+        showId="show-1"
+        focused={armbandFocused}
+        sourceClass={sourceClass}
+        trial={{ id: 'trial-1', date: '2026-07-20', number: '1', order: 0 }}
+        attention={[
+          {
+            id: 'a-1',
+            kind: 'closeout',
+            label: "Collect judge's initials",
+            reason: 'The judge has not initialed.',
+            destination: { kind: 'href', href: '/shows/show-1/results' },
+          },
+        ]}
+        timeZone="America/Chicago"
+        canManageShow
+        onCommand={vi.fn()}
+      />
+    );
+
+    const link = screen.getByRole('link', { name: /Collect judge's initials/ });
+    expect(link.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
+  });
 });

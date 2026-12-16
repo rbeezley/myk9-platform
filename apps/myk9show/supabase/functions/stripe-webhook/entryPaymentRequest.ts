@@ -209,7 +209,11 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
       .from('entries')
       .update(update)
       .eq('id', patch.id)
-      .eq('payment_status', 'pending');
+      .eq('payment_status', 'pending')
+      // MYK9-3114: an entry deleted after the pre-read (its show deleted while
+      // this link was open) is never stamped paid; the no-op re-read below
+      // treats it as invalid and its share of the charge is refunded.
+      .is('deleted_at', null);
     updateQuery = patch.allowExpiredPromotionClaim
       ? updateQuery.eq('entry_status', 'promotion-expired')
       : updateQuery.not('entry_status', 'in', inactiveEntryStatusFilter);
@@ -239,6 +243,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
         .update({ entry_status: patch.entry_status })
         .eq('id', patch.entryStatusEntryId)
         .eq('entry_status', 'pending-payment')
+        .is('deleted_at', null)
         .not('entry_status', 'in', inactiveEntryStatusFilter);
       if (lifecycleError) {
         console.error(

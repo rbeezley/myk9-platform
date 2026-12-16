@@ -61,4 +61,11 @@ describe('stripe-webhook: a paid checkout that created nothing is queued (MYK9-9
     expect(source.indexOf("reason: 'show_deleted'", deletedCheck)).toBeGreaterThan(deletedCheck);
     expect(deletedCheck).toBeLessThan(source.indexOf('beginCartFulfillment(refundQueueDeps'));
   });
+
+  it('a payment link never stamps an entry deleted after the pre-read (MYK9-3114)', () => {
+    const stamp = source.indexOf(".eq('payment_status', 'pending')");
+    expect(stamp).toBeGreaterThan(0);
+    const select = source.indexOf(".select('id')", stamp);
+    expect(source.slice(stamp, select)).toContain(".is('deleted_at', null)");
+  });
 });

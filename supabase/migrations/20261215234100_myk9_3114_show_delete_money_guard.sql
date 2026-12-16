@@ -32,7 +32,9 @@ BEGIN;
 -- arrives after the delete is caught where it lands instead: a cart payment for
 -- a deleted show queues its full charge for refund approval (reason
 -- show_deleted, below and in stripe-webhook), and a payment link for deleted
--- entries refunds the invalid portion the same way (entryPaymentRequest.ts).
+-- entries refunds the invalid portion the same way (entryPaymentRequest.ts
+-- never stamps a deleted entry), and a desk payment on a deleted show is
+-- refused (record_enrollment_payment, below).
 CREATE OR REPLACE FUNCTION private.count_show_money_blockers(p_show_id uuid)
 RETURNS integer
 LANGUAGE sql
@@ -40,11 +42,12 @@ STABLE
 SET search_path = ''
 AS $$
   SELECT (
-    -- Entries that took money but are no longer marked paid: refunded, part
-    -- refunded, or carrying a Stripe payment.
+    -- Entries that took money: refunded, part refunded, or carrying a Stripe
+    -- payment. A live entry marked paid is already counted by the paid-entry
+    -- check; a deleted entry is counted here whatever its status, so deleting
+    -- a refunded entry first does not hide its money.
     (SELECT count(*) FROM public.entries e
-      WHERE e.deleted_at IS NULL
-        AND (
+      WHERE (
           e.show_id = p_show_id
           OR e.class_id IN (
             SELECT c.id FROM public.classes c
@@ -52,12 +55,13 @@ AS $$
             WHERE t.show_id = p_show_id
           )
         )
-        AND e.payment_status IS DISTINCT FROM 'paid'
         AND (
           e.payment_status = 'refunded'
           OR e.stripe_payment_intent_id IS NOT NULL
           OR COALESCE(e.refund_amount, 0) > 0
-        ))
+          OR (e.deleted_at IS NOT NULL AND e.payment_status = 'paid')
+        )
+        AND (e.deleted_at IS NOT NULL OR e.payment_status IS DISTINCT FROM 'paid'))
     -- Entry forms with money received or refunded.
     + (SELECT count(*) FROM public.enrollments en
         WHERE en.show_id = p_show_id
@@ -98,12 +102,15 @@ AS $$
     + (SELECT count(*) FROM public.entry_payment_links pl
         WHERE pl.show_id = p_show_id
           AND pl.status = 'paid')
+    -- Card checkouts the webhook began fulfilling, finished or not. Keyed by
+    -- show, so they count even after the exhibitor removes the cart.
+    + (SELECT count(*) FROM public.cart_fulfillments cf WHERE cf.show_id = p_show_id)
   )::integer;
 $$;
 COMMENT ON FUNCTION private.count_show_money_blockers(uuid) IS
   'MYK9-3114: recorded money (refunded or Stripe-touched entries, enrollments with money, '
   'desk payments, live Stripe orders, refund requests, carts taken over by the webhook, '
-  'paid payment links) that refuses soft_delete_show. Read by delete_preview too. Internal.';
+  'card fulfillments, paid payment links; deleted entries included) that refuses soft_delete_show. Read by delete_preview too. Internal.';
 REVOKE ALL ON FUNCTION private.count_show_money_blockers(uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 
@@ -649,6 +656,91 @@ REVOKE ALL ON FUNCTION public.queue_unfulfilled_charge_refund(text, text, intege
 GRANT EXECUTE ON FUNCTION public.queue_unfulfilled_charge_refund(text, text, integer, text, uuid, uuid, jsonb)
   TO service_role;
 
+
+-- record_enrollment_payment, re-created from 20261126061937 with one change:
+-- a payment is refused once its show is deleted. A desk screen opened before the
+-- delete could otherwise record money on a deleted show. The show row is locked
+-- FOR SHARE BEFORE the enrollment lock, in the order soft_delete_show takes them
+-- (show, then enrollments), so the two serialize without a lock-order deadlock.
+-- Refunds and reversals stay allowed: money already taken must still be
+-- returnable after a site admin's override delete.
+CREATE OR REPLACE FUNCTION public.record_enrollment_payment(
+  p_enrollment_id uuid,
+  p_kind text,
+  p_amount numeric DEFAULT NULL,
+  p_method text DEFAULT NULL,
+  p_received_on date DEFAULT NULL,
+  p_reference text DEFAULT NULL,
+  p_note text DEFAULT NULL,
+  p_client_payment_id uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_show_id uuid;
+BEGIN
+  SELECT e.show_id INTO v_show_id FROM public.enrollments e WHERE e.id = p_enrollment_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'enrollment % not found', p_enrollment_id USING ERRCODE = '22023';
+  END IF;
+
+  -- SECURITY DEFINER drops RLS, so the record predicate is restated here.
+  IF NOT private.can_record_show_payment(v_show_id) THEN
+    RAISE EXCEPTION 'not authorized to record payments for enrollment %', p_enrollment_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  -- MYK9-3114: no new money on a deleted show. FOR SHARE waits for a delete in
+  -- flight and then re-reads deleted_at.
+  IF p_kind = 'payment' THEN
+    PERFORM 1 FROM public.shows s
+     WHERE s.id = v_show_id AND s.deleted_at IS NULL
+       FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'This show was deleted, so a payment cannot be recorded on it.'
+        USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  -- MYK9-1936: this enrollment's payment already recorded under this id, but sent again
+  -- with a changed received date or check number. Answering "saved" would keep the old
+  -- ones, so refuse and let the person look at the payment that is there. A NULL date is
+  -- the "today" default and is not compared; the reference is compared as the core
+  -- stores it. A row on another enrollment is left to the core's own refusal.
+  -- Take the enrollment lock the core takes, first, so a retry overlapping a first call
+  -- that is still committing waits for it and then sees its row (the core re-locks the
+  -- same row in this transaction, which is a no-op).
+  IF p_client_payment_id IS NOT NULL THEN
+    PERFORM 1 FROM public.enrollments e WHERE e.id = p_enrollment_id FOR UPDATE;
+  END IF;
+
+  IF p_client_payment_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.show_payments sp
+     WHERE sp.client_payment_id = p_client_payment_id
+       AND sp.enrollment_id = p_enrollment_id
+       AND ((p_received_on IS NOT NULL AND sp.received_on <> p_received_on)
+            OR sp.reference IS DISTINCT FROM NULLIF(btrim(p_reference), ''))
+  ) THEN
+    RAISE EXCEPTION 'client_payment_id % was already saved with a different received date or reference',
+      p_client_payment_id USING ERRCODE = '22023';
+  END IF;
+
+  RETURN private.record_enrollment_payment_core(
+    p_enrollment_id, p_kind, p_amount, p_method, p_received_on, p_reference, p_note,
+    p_client_payment_id
+  );
+END;
+$$;
+COMMENT ON FUNCTION public.record_enrollment_payment(uuid, text, numeric, text, date, text, text, uuid) IS
+  'MYK9-677: the only writer of an enrollment''s cash/check money. Every branch reads one net-received figure, paid_amount - refund_amount (the enrollment columns, which also cover pre-ledger payments and non-desk refunds). kind=payment (amount NULL = pay fee - net), refund (capped at net; refund_amount accumulates; method NULL = not desk money, no ledger row), reversal ("Payment Due": nets the ledger to zero per method and day, and the enrollment to paid 0 / no refund). A payment may carry p_client_payment_id: a retry with a key already recorded writes nothing and returns the enrollment; MYK9-1936: a retry of that key on this enrollment with a different received date or reference is refused (this entry point only; the core is unchanged). Updates paid_amount, payment_status and the entries cascade atomically; MYK9-773: entries the enrollment refunded (refund_origin = enrollment) follow a later payment or reversal, entry-level refunds never do, and the answer carries every entry''s resulting payment_status. Restates the record predicate (site admin, or show office manager holding the secretary role). MYK9-3114: a payment on a deleted show is refused (show locked FOR SHARE before the enrollment).';
+
+REVOKE ALL ON FUNCTION public.record_enrollment_payment(uuid, text, numeric, text, date, text, text, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.record_enrollment_payment(uuid, text, numeric, text, date, text, text, uuid) FROM anon;
+GRANT EXECUTE ON FUNCTION public.record_enrollment_payment(uuid, text, numeric, text, date, text, text, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_enrollment_payment(uuid, text, numeric, text, date, text, text, uuid) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 

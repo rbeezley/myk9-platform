@@ -50,21 +50,21 @@ INSERT INTO public.user_roles (user_id, auth_user_id, role_id, is_active)
 SELECT '00000000-0000-0000-0000-000003114013', '00000000-0000-0000-0000-000003114103', r.id, true
 FROM public.roles r WHERE r.name = 'site_admin';
 
--- S0 is the clean show; S1..S9 and SA each carry exactly one money record.
+-- S0 is the clean show; S1..S9 and SA..SC each carry exactly one money record.
 INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
 SELECT ('00000000-0000-0000-0000-00000311403' || n)::uuid, 'MYK9-3114 Show ' || n, 'AKC',
        current_date, current_date, 'draft', '00000000-0000-0000-0000-000003114021'
-FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a','b','c']) AS n;
 
 INSERT INTO public.trials (id, show_id, name, date)
 SELECT ('00000000-0000-0000-0000-00000311404' || n)::uuid, ('00000000-0000-0000-0000-00000311403' || n)::uuid,
        'MYK9-3114 Trial ' || n, current_date
-FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a','b','c']) AS n;
 
 INSERT INTO public.classes (id, trial_id, name)
 SELECT ('00000000-0000-0000-0000-00000311405' || n)::uuid, ('00000000-0000-0000-0000-00000311404' || n)::uuid,
        'MYK9-3114 Class ' || n
-FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a','b','c']) AS n;
 
 INSERT INTO public.dogs (id, call_name, breed, owner_id)
 SELECT ('00000000-0000-0000-0000-00000311406' || n)::uuid, 'MYK9-3114 Dog ' || n, 'Border Collie',
@@ -158,10 +158,35 @@ INSERT INTO public.stripe_orders (id, amount_cents, status, show_id, enrollment_
 VALUES ('00000000-0000-0000-0000-00000311409b', 3000, 'pending', NULL,
         '00000000-0000-0000-0000-00000311409a', 'entry');
 
+-- SB: a refunded Stripe entry that was deleted before the show.
+INSERT INTO public.entries (
+  id, class_id, trial_id, show_id, dog_id, payment_status, is_scored, result_status,
+  entry_fee, stripe_payment_intent_id
+)
+VALUES ('00000000-0000-0000-0000-00000311408b', '00000000-0000-0000-0000-00000311405b', '00000000-0000-0000-0000-00000311404b', '00000000-0000-0000-0000-00000311403b', '00000000-0000-0000-0000-000003114061', 'refunded', false, 'pending', 30, 'pi_myk9_3114_deleted_entry');
+UPDATE public.entries SET refund_amount = 30, refunded_at = now(), deleted_at = now()
+WHERE id = '00000000-0000-0000-0000-00000311408b';
+
+-- SC: a card fulfillment whose cart the exhibitor has since removed.
+INSERT INTO public.cart_fulfillments (stripe_checkout_session_id, cart_id, show_id, exhibitor_id, stripe_payment_intent_id)
+SELECT 'cs_myk9_3114_fulfillment', NULL, '00000000-0000-0000-0000-00000311403c', ep.id, 'pi_myk9_3114_fulfillment'
+FROM public.exhibitor_profiles ep
+WHERE ep.auth_user_id = '00000000-0000-0000-0000-000003114104';
+
+-- S0: an entry form with nothing paid (does not block), for the desk-payment
+-- refusal after the show is deleted (section 5).
+INSERT INTO public.enrollments (id, show_id, handler_id, payment_status)
+VALUES ('00000000-0000-0000-0000-000003114091', '00000000-0000-0000-0000-000003114030',
+        '00000000-0000-0000-0000-000003114014', 'pending');
+
 RESET ROLE;
 
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.entries WHERE id = '00000000-0000-0000-0000-00000311408b' AND deleted_at IS NOT NULL)
+     OR NOT EXISTS (SELECT 1 FROM public.cart_fulfillments WHERE stripe_checkout_session_id = 'cs_myk9_3114_fulfillment') THEN
+    RAISE EXCEPTION 'FIXTURE the deleted refunded entry or the fulfillment was not created';
+  END IF;
   IF (SELECT count(*) FROM public.entry_carts WHERE id IN (
         '00000000-0000-0000-0000-000003114070',
         '00000000-0000-0000-0000-000003114071',
@@ -205,7 +230,9 @@ BEGIN
       ('00000000-0000-0000-0000-000003114036'::uuid, 'cart being fulfilled'),
       ('00000000-0000-0000-0000-000003114037'::uuid, 'paid payment link'),
       ('00000000-0000-0000-0000-000003114039'::uuid, 'refund request'),
-      ('00000000-0000-0000-0000-00000311403a'::uuid, 'card order through an enrollment')
+      ('00000000-0000-0000-0000-00000311403a'::uuid, 'card order through an enrollment'),
+      ('00000000-0000-0000-0000-00000311403b'::uuid, 'deleted refunded entry'),
+      ('00000000-0000-0000-0000-00000311403c'::uuid, 'card fulfillment without its cart')
     ) AS cases(show_id, label)
   LOOP
     v_preview := public.delete_preview('show', v_show);
@@ -325,6 +352,39 @@ BEGIN
     RAISE EXCEPTION 'FAIL private.count_show_money_blockers is executable by an API role';
   END IF;
   RAISE NOTICE 'PASS private.count_show_money_blockers is internal';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. No desk payment is recorded on a deleted show (a screen opened before the
+--    delete); the show row is re-read under FOR SHARE.
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003114103', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000003114103","role":"authenticated"}', true);
+
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.record_enrollment_payment(
+      '00000000-0000-0000-0000-000003114091', 'payment', 25, 'cash');
+    RAISE EXCEPTION 'FAIL a payment was recorded on a deleted show';
+  EXCEPTION WHEN sqlstate '22023' THEN
+    IF SQLERRM NOT LIKE 'This show was deleted%' THEN
+      RAISE EXCEPTION 'FAIL wrong refusal for a payment on a deleted show: %', SQLERRM;
+    END IF;
+  END;
+  RAISE NOTICE 'PASS a desk payment on a deleted show is refused';
+END;
+$$;
+
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.show_payments WHERE enrollment_id = '00000000-0000-0000-0000-000003114091') THEN
+    RAISE EXCEPTION 'FAIL a show_payments row was written for the deleted show';
+  END IF;
 END;
 $$;
 

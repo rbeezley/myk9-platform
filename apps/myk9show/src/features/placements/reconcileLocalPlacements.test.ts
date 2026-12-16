@@ -6,7 +6,11 @@ import {
   writeLocalPlacements,
   type LocalPlacementState,
 } from './localPlacementStore';
-import { reconcileLocalPlacements, type ReconcileDeps } from './reconcileLocalPlacements';
+import {
+  reconcileLocalPlacements,
+  type ReconcileDeps,
+  type ServerEntryPlacement,
+} from './reconcileLocalPlacements';
 
 const SHOW = 'show-1';
 
@@ -27,10 +31,20 @@ function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
     hasPendingWrites: async () => false,
     sendFlips: vi.fn(async () => undefined),
     pullShow: vi.fn(async () => undefined),
-    readServerClass: async () => [
-      { id: 'a', placement: 1, tie: null },
-      { id: 'b', placement: 2, tie: null },
-    ],
+    // While a flip is still queued here, the server still shows the dogs as tied and unflipped.
+    readServerClass: async (): Promise<ServerEntryPlacement[]> => {
+      const tie = readLocalPlacements(SHOW).flips.length > 0 ? ('unresolved' as const) : null;
+      return [
+        { id: 'a', placement: 1, tie },
+        { id: 'b', placement: 2, tie },
+        ...(tie
+          ? [
+              { id: 'c', placement: 3, tie },
+              { id: 'd', placement: 4, tie },
+            ]
+          : []),
+      ];
+    },
     readScores: async () => ({ a: 's', b: 's' }),
     ...patch,
   };
@@ -222,6 +236,34 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on myK9Show/);
     expect(lines[1]).toMatch(/2nd on myK9Show was not placed here/);
+  });
+
+  it('does not send a flip when myK9Show already decided the tie, and says so', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          className: 'Container Novice',
+          trialId: 'trial-1',
+          orders: [{ id: 'o1', entryIds: ['a', 'b'], scores: { a: 's', b: 's' } }],
+        },
+      ],
+    });
+    await reconcileLocalPlacements(
+      deps({
+        sendFlips,
+        readServerClass: async () => [
+          { id: 'a', placement: 2, tie: null },
+          { id: 'b', placement: 1, tie: null },
+        ],
+      })
+    );
+    expect(sendFlips).not.toHaveBeenCalled();
+    expect(readLocalPlacements(SHOW).flips).toHaveLength(0);
+    expect(readLocalPlacements(SHOW).notices[0]?.lines[0]).toMatch(
+      /already has a different result/
+    );
   });
 
   it('gives each notice its own id', async () => {

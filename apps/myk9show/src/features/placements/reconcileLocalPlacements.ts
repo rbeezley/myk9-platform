@@ -70,6 +70,8 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
 
 const DROPPED_LINE =
   'A coin flip recorded here was dropped because a score changed. Record it again if the dogs are still tied.';
+const ALREADY_FLIPPED_LINE =
+  'A coin flip recorded here was not sent because myK9Show already has a different result for these dogs.';
 const REFUSED_LINE =
   'The coin flip recorded here could not be saved on myK9Show, because the scores changed. Record it again.';
 
@@ -110,6 +112,9 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   // its notice, so a later failure never loses a notice, sends it twice or voids another order.
   for (const flip of start.flips) {
     const scores = await deps.readScores(flip.classId);
+    const serverRows = new Map(
+      (await deps.readServerClass(flip.classId)).map(row => [row.id, row.tie])
+    );
     for (const order of flip.orders) {
       // An online save may have replaced it since this pass started.
       if (!isFlipOrderQueued(deps.showId, flip.classId, order)) continue;
@@ -125,6 +130,13 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
       );
       if (!unchanged) {
         if (!settle(DROPPED_LINE)) return 'waiting';
+        continue;
+      }
+      // Only a tie myK9Show still shows as waiting for a flip may be flipped from here. Anything
+      // else was already decided (for example by an online flip whose cleanup here failed), and
+      // sending this order would silently overwrite it.
+      if (!order.entryIds.every(id => serverRows.get(id) === 'unresolved')) {
+        if (!settle(ALREADY_FLIPPED_LINE)) return 'waiting';
         continue;
       }
       try {

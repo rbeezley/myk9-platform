@@ -43,3 +43,7 @@ The rule now exists on the device (`features/placements/placementRule.ts`, `rank
 - Reconnect: `reconcileLocalPlacements.test.ts` (waits for unsent changes, flips sent once and first, difference notice, refused flip, failed download, a flip kept after a network error, a flip dropped after a score change, a notice that survives a failed download).
 - Coin flip: `useRecordCoinFlip.test.tsx` (offline keeps the flip, sends nothing), dialog and Show Desk bar tests.
 - `verify:offline` on a real laptop (cold reload offline, a whole class typed in, placed and printed, then reconnect): recorded on MYK9-3130 by the owner's device walk, which MYK9-3133 owns.
+
+## Review round 6 (Codex): replay after a closed tab
+
+The retirement record lives in tab-session storage, so if an online correction's cleanup write failed and the app was closed and reopened, the old queued flip could come back. Instead of another storage record, reconciliation now checks myK9Show first: a queued flip is sent only when every dog in it is still shown as tied and waiting for a flip. Otherwise it is dropped with a notice ("already has a different result"). This covers any replay path, not only this one.

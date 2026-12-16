@@ -174,7 +174,7 @@ test('the exhibitor must type her full name at Payment', async ({ page }, info) 
     await waitForChipsToSettle(page);
     const selected = await aSelectedClass(page);
     // Only a line this walk added is removed afterwards, never one it found in the cart.
-    if (selected.added) selectedClassId = selected.id.replace(/^chip-/, '');
+    if (selected.added) selectedClassId = selected.id.replace(/^(chip|single)-/, '');
     // The seeded exhibitor already has other dogs in that class: leave each handler to the show.
     const clashes = page.getByTestId('handler-clashes');
     if (await clashes.isVisible({ timeout: 3_000 }).catch(() => false)) {

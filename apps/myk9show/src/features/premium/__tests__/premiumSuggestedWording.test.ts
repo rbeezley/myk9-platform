@@ -21,4 +21,10 @@ describe('suggested AKC premium wording (MYK9-3127)', () => {
     expect(SUGGESTED_AKC_NOTICES).toMatch(/collar or harness/);
     expect(SUGGESTED_AKC_NOTICES).toMatch(/no dogs are permitted/);
   });
+
+  it('does not promise a High in Trial award, and keeps equipment use apart from presence', () => {
+    expect(SUGGESTED_AKC_AWARDS).not.toMatch(/is given for each difficulty level/);
+    expect(SUGGESTED_AKC_NOTICES).toMatch(/may be used during the search/);
+    expect(SUGGESTED_AKC_NOTICES).toMatch(/no odor-emitting collar may be worn or present/);
+  });
 });

@@ -288,7 +288,8 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             />
             <SuggestedWordingButton
               label="Use suggested AKC awards wording"
-              hasText={Boolean(form.awardsDescription)}
+              value={form.awardsDescription}
+              scope={editing?.id ?? 'new'}
               onUse={() => setForm(f => ({ ...f, awardsDescription: SUGGESTED_AKC_AWARDS }))}
             />
           </div>
@@ -325,7 +326,8 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             />
             <SuggestedWordingButton
               label="Use suggested AKC safety and conduct wording"
-              hasText={Boolean(form.additionalNotes)}
+              value={form.additionalNotes}
+              scope={editing?.id ?? 'new'}
               onUse={() => setForm(f => ({ ...f, additionalNotes: SUGGESTED_AKC_NOTICES }))}
             />
           </div>

@@ -3,21 +3,26 @@ import { Button } from '@/components/ui/button';
 
 interface Props {
   label: string;
-  /** The field already holds text, so a second click confirms the replacement. */
-  hasText: boolean;
+  /** What the field holds now; any text there makes a second click confirm the replacement. */
+  value: string | null;
+  /** The template being edited, so a confirmation never carries over to another one. */
+  scope: string;
   onUse: () => void;
 }
 
 /** MYK9-3127: fills a template field with suggested wording; never overwrites text without a second click. */
-export function SuggestedWordingButton({ label, hasText, onUse }: Props) {
-  const [confirming, setConfirming] = useState(false);
+export function SuggestedWordingButton({ label, value, scope, onUse }: Props) {
+  const [armed, setArmed] = useState<{ scope: string; value: string | null } | null>(null);
+  const hasText = Boolean(value);
+  // Armed only for this template and this exact text: switching or editing disarms it.
+  const confirming = armed !== null && armed.scope === scope && armed.value === value;
 
   function handleClick() {
     if (hasText && !confirming) {
-      setConfirming(true);
+      setArmed({ scope, value });
       return;
     }
-    setConfirming(false);
+    setArmed(null);
     onUse();
   }
 

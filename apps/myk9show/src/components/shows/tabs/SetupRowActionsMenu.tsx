@@ -6,6 +6,8 @@ interface SetupRowActionsMenuProps {
   subject: string;
   /** The row's own name, so every trigger on the page has a distinct label. */
   rowLabel: string;
+  /** The row's id, on the wrapper so focus can return to this row's trigger after a dialog (MYK9-3118). */
+  rowId?: string | undefined;
   onEdit: () => void;
   /** Omit where Delete lives only in the edit panel's footer (the show home). */
   onDelete?: (() => void) | undefined;
@@ -26,6 +28,7 @@ interface SetupRowActionsMenuProps {
 export function SetupRowActionsMenu({
   subject,
   rowLabel,
+  rowId,
   onEdit,
   onDelete,
   busy = false,
@@ -62,6 +65,7 @@ export function SetupRowActionsMenu({
   return (
     <div
       className="shrink-0"
+      data-row-actions-id={rowId}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => event.stopPropagation()}
     >

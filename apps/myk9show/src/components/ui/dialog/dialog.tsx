@@ -85,10 +85,70 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   overlayClassName?: string;
 }
 
+/** Marks the Close button DialogContent draws itself: always the last tab stop in the popup. */
+const BUILT_IN_CLOSE_ATTRIBUTE = 'data-dialog-built-in-close';
+
+/** A native radio the browser skips: unchecked, in a named group that has a checked radio. */
+function isSkippedRadio(el: HTMLElement): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) {
+    return false;
+  }
+  const root = el.form ?? el.getRootNode();
+  return Array.from(
+    (root as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]')
+  ).some(radio => radio.name === el.name && radio.form === el.form && radio.checked);
+}
+
+/** The first control Tab should reach when it wraps: visible, enabled, not the built-in Close. */
+function firstTabStop(popup: HTMLElement): HTMLElement | undefined {
+  const isVisible = (el: HTMLElement) =>
+    typeof el.checkVisibility === 'function'
+      ? el.checkVisibility({ visibilityProperty: true })
+      : getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+  return Array.from(
+    popup.querySelectorAll<HTMLElement>(
+      'a[href], button, input, select, textarea, iframe, [tabindex]:not([tabindex="-1"])'
+    )
+  ).find(
+    el =>
+      !el.hasAttribute(BUILT_IN_CLOSE_ATTRIBUTE) &&
+      !el.hasAttribute('disabled') &&
+      !isSkippedRadio(el) &&
+      el.tabIndex >= 0 &&
+      !el.closest('[hidden],[inert]') &&
+      isVisible(el)
+  );
+}
+
+/**
+ * Tab from the built-in Close button wraps to the dialog's first control, and Shift+Tab from the first control wraps back to it (MYK9-3117). Close is
+ * the last element in the popup, and Base UI's end focus guard let focus fall to a bare SPAN and
+ * then <body> before wrapping. Nothing else is touched: every other Tab keeps the browser's own
+ * order, so a dialog's iframes, radio groups and portaled popovers behave as before.
+ */
+function wrapTabFromBuiltInClose(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
+  const popup = event.currentTarget;
+  const target = event.target as HTMLElement;
+  // A nested dialog's events bubble through React into this one; only this popup's own DOM counts.
+  if (!popup.contains(target)) return;
+  const close = popup.querySelector<HTMLElement>(`[${BUILT_IN_CLOSE_ATTRIBUTE}]`);
+  if (!close) return;
+  // The loop is [first control, ..., Close]. A dialog with no other control loops on Close alone.
+  const first = firstTabStop(popup) ?? close;
+  if (!event.shiftKey && target === close) {
+    event.preventDefault();
+    first.focus();
+  } else if (event.shiftKey && (target === first || target === popup)) {
+    event.preventDefault();
+    close.focus();
+  }
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Popup>,
   DialogContentProps
->(({ className, overlayClassName, children, showCloseButton = true, ...props }, ref) => (
+>(({ className, overlayClassName, children, showCloseButton = true, onKeyDown, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Popup
@@ -110,6 +170,10 @@ const DialogContent = React.forwardRef<
         'fixed left-[50%] top-[50%] z-50 grid grid-cols-[minmax(0,1fr)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border border-border bg-card dark:bg-card text-foreground p-6 shadow-lg duration-200 data-[open]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[open]:fade-in-0 data-[closed]:zoom-out-95 data-[open]:zoom-in-95 data-[closed]:slide-out-to-left-1/2 data-[closed]:slide-out-to-top-[48%] data-[open]:slide-in-from-left-1/2 data-[open]:slide-in-from-top-[48%] sm:rounded-lg',
         className
       )}
+      onKeyDown={event => {
+        onKeyDown?.(event);
+        wrapTabFromBuiltInClose(event);
+      }}
       {...props}
     >
       <OverlayStackMarker label="dialog" />
@@ -117,7 +181,10 @@ const DialogContent = React.forwardRef<
       {/* p-3.5/-m-3.5: the padding carries a 44px touch target around the
           16px icon without moving it. */}
       {showCloseButton && (
-        <DialogPrimitive.Close className="absolute right-4 top-4 p-3.5 -m-3.5 box-content rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[open]:bg-accent data-[open]:text-muted-foreground">
+        <DialogPrimitive.Close
+          {...{ [BUILT_IN_CLOSE_ATTRIBUTE]: '' }}
+          className="absolute right-4 top-4 p-3.5 -m-3.5 box-content rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[open]:bg-accent data-[open]:text-muted-foreground"
+        >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

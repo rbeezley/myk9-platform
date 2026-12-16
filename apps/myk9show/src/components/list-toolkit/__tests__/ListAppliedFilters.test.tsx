@@ -55,6 +55,13 @@ describe('ListAppliedFilters', () => {
     expect(screen.getByRole('status')).toHaveTextContent('No filters applied');
   });
 
+  it('shows chips as paused, not applied, while a search overrides them (MYK9-3105)', () => {
+    render(<ListAppliedFilters fields={fields({ trial: 't2' })} onClearAll={vi.fn()} suspended />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('1 filter paused by search');
+    expect(screen.getByText(/Trial: Trial 2/).closest('[data-suspended]')).not.toBeNull();
+  });
+
   it('writes each applied field as a plain sentence', () => {
     render(<ListAppliedFilters fields={fields({ trial: 't2', classes: ['c2', 'c1'] })} />);
 

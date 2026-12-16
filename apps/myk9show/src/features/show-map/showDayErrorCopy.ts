@@ -27,7 +27,7 @@ export const SHOW_MAP_COPY = {
   moveUpUndoFailed: MOVE_BACK_FAILED,
   moveUpFailed: MOVE_UP_FAILED,
   /** MYK9-3139: shown under the move when it was saved on this device with no connection. */
-  moveUpQueued: 'Saved on this device. It is sent when the connection returns.',
+  moveUpQueued: 'Saved on this device. The dog shows in the new class when the connection returns.',
   messageFailed: "We couldn't send this message. Check the conversation before you send it again.",
 } as const;
 

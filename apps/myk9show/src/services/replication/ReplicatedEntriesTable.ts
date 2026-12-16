@@ -33,8 +33,6 @@ import {
   type MoveUpRpcReturns,
 } from './ReplicatedEntriesTable.support';
 import { ReplicatedEntriesWithdraw } from './ReplicatedEntriesTable.withdraw';
-import { buildQueuedMoveUpDestination } from './moveUpQueuedDestination';
-import type { ReplicatedClass } from './replicatedClassRow';
 
 export { rowToEntry };
 export type { ReplicatedEntry };
@@ -137,24 +135,20 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
    * "could never be reverted" (MYK9-535). Discard on the failed-changes notice now puts a refused
    * row back (`revertsOnDiscard`, MYK9-1076), so a refusal has a way home.
    *
-   * TWO queued writes, each carrying the SAME `move_up_entry` call: the destination's INSERT
-   * (a local-only row, so a sync keeps it and later work on the dog queues after it) and the
-   * source's UPDATE to `moved` (so Discard has a base to restore). The server does the move
-   * once, as the single transaction the RPC is, and applies every rule on arrival; the second
-   * call finds the destination id already there and succeeds without doing anything
-   * (migration 20261216213700). That same rule makes a resend after a lost answer harmless.
-   *
-   * A refusal dead-letters both writes (`RPC_PERMANENT_CODES`); Discard restores the source,
-   * removes the destination (`settleDiscardedMoveUp` for work queued on it meanwhile).
+   * ONE saved write on the source entry (status `moved`) that carries the `move_up_entry` call.
+   * Nothing is created in the new class on this device: the new class's row arrives with the
+   * next pull once the server has done the move, so there is no second row to keep in step. The
+   * write waits for anything already saved on the entry (a check-in), and the server applies
+   * every rule on arrival; a refusal parks the write and Discard restores the old class
+   * (`RPC_PERMANENT_CODES`). A resend after a lost answer finds the move done and succeeds
+   * (migration 20261216213700).
    *
    * @returns the destination entry id the move will create.
    */
   async queueMoveUpEntry(input: {
     sourceEntryId: string;
-    targetClass: ReplicatedClass;
+    targetClassId: string;
     newEntryId: string;
-    /** Trial of the class the dog leaves; the server compares the new class's trial with it. */
-    sourceTrialId?: string | undefined;
     reason?: string | undefined;
   }): Promise<string> {
     const source = await this.get(input.sourceEntryId);
@@ -164,38 +158,10 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
         'This entry is not saved on this device yet, so its class cannot be changed without a connection.'
       );
     }
-    const sourceClassId = source.classId ?? source.class_id ?? '';
-    const reason = input.reason?.trim();
-    const note = `Moved up from class ${sourceClassId}${reason ? `: ${reason}` : ''}`;
-    const rpc = {
-      name: MOVE_UP_ENTRY_RPC,
-      args: {
-        p_entry_id: input.sourceEntryId,
-        p_target_class_id: input.targetClass.id,
-        p_new_entry_id: input.newEntryId,
-        p_reason: input.reason ?? null,
-      },
-    };
-
-    const destination = buildQueuedMoveUpDestination(source, {
-      newEntryId: input.newEntryId,
-      targetClass: input.targetClass,
-      sourceTrialId: input.sourceTrialId ?? source.trialId ?? source.trial_id,
-      note,
-    });
-    const created = await this.writeAndQueue(
-      input.newEntryId,
-      destination,
-      {
-        operation: 'INSERT',
-        payload: { id: input.newEntryId },
-        rpc: { ...rpc, expectRowId: true },
-      },
-      { options: { allowColdInsert: 'a class change saved on this device, in a show it holds' } }
+    const earlier = await this.mutationManager?.getPendingMutationsForRow(
+      this.getTableName(),
+      input.sourceEntryId
     );
-    this.reportSetResult(input.newEntryId, created.result);
-    if (!created.mutationId) throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
-
     const movedSource: ReplicatedEntry = {
       ...source,
       status: 'moved',
@@ -204,26 +170,26 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
       _lastModified: new Date(),
       _syncStatus: 'pending',
     };
-    try {
-      const moved = await this.writeAndQueue(input.sourceEntryId, movedSource, {
-        operation: 'UPDATE',
-        payload: {
-          id: input.sourceEntryId,
-          entry_status: 'moved',
-          updated_at: new Date().toISOString(),
+    const moved = await this.writeAndQueue(input.sourceEntryId, movedSource, {
+      operation: 'UPDATE',
+      payload: {
+        id: input.sourceEntryId,
+        entry_status: 'moved',
+        updated_at: new Date().toISOString(),
+      },
+      rpc: {
+        name: MOVE_UP_ENTRY_RPC,
+        args: {
+          p_entry_id: input.sourceEntryId,
+          p_target_class_id: input.targetClassId,
+          p_new_entry_id: input.newEntryId,
+          p_reason: input.reason ?? null,
         },
-        rpc,
-      });
-      this.reportSetResult(input.sourceEntryId, moved.result);
-      if (!moved.mutationId) throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
-    } catch (error) {
-      // Half a change must not go out: take the destination's write back before telling her.
-      await this.mutationManager
-        ?.discardPendingMutationsForRow(this.getTableName(), input.newEntryId)
-        .catch(() => undefined);
-      await this.delete(input.newEntryId).catch(() => undefined);
-      throw error;
-    }
+      },
+      ...(earlier?.length ? { dependsOn: earlier.map(mutation => mutation.id) } : {}),
+    });
+    this.reportSetResult(input.sourceEntryId, moved.result);
+    if (!moved.mutationId) throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
     logger.log(
       `[${this.getTableName()}] Queued move-up ${input.sourceEntryId} -> ${input.newEntryId} via ${MOVE_UP_ENTRY_RPC}`
     );
@@ -231,37 +197,13 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   }
 
   /**
-   * The refused class change was discarded, so the dog is back in its old class: drop the
-   * destination row (found by its link back to the source) and every write saved on it
-   * meanwhile (a check-in, a score). The server never held that row. The event that triggers
-   * this is the source's, because the destination's own discard can be skipped while later
-   * work still names it.
-   *
-   * @returns whether a destination was removed.
+   * A saved class change reached the server: store the server's source row now, so counts and
+   * lists match without waiting for the next pull (which brings the new class's row). Best effort.
    */
-  async settleDiscardedMoveUp(sourceEntryId: string): Promise<boolean> {
-    const manager = this.mutationManager;
-    if (!manager) return false;
-    const destinations = (await this.getAllOrThrow()).filter(
-      row => row._localOnly && (row.movedFromEntryId ?? row.moved_from_entry_id) === sourceEntryId
-    );
-    for (const destination of destinations) {
-      await manager.discardPendingMutationsForRow(this.getTableName(), destination.id);
-      await this.delete(destination.id);
-    }
-    return destinations.length > 0;
-  }
-
-  /**
-   * A queued class change reached the server: store the server's source and destination rows
-   * now, so counts and lists match without waiting for the next pull. Best effort; the pull
-   * that follows an upload brings them anyway. `entryId` is either row of the move.
-   */
-  async settleUploadedMoveUp(entryId: string): Promise<void> {
-    const row = await this.get(entryId);
+  async settleUploadedMoveUp(sourceEntryId: string): Promise<void> {
+    const row = await this.get(sourceEntryId);
     if (!row?.showId) return;
-    const from = row.movedFromEntryId ?? row.moved_from_entry_id;
-    await this.hydrateMovedPair(from ? [from, entryId] : [entryId], true);
+    await this.hydrateMovedPair([sourceEntryId], true);
   }
 
   /**

@@ -390,9 +390,8 @@ export async function moveUpShowMapEntry({
     // the server's rules still apply when it arrives; see `queueMoveUpEntry`.
     await replicatedEntriesTable.queueMoveUpEntry({
       sourceEntryId: entryId,
-      targetClass,
+      targetClassId: targetClass.id,
       newEntryId,
-      sourceTrialId: sourceTrialId ?? undefined,
       reason,
     });
     await logReplicatedEntryStatusChange({

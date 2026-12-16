@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
-import { replicatedEntriesTable } from '@/services/replication';
 import { getPostSyncInvalidationKeys } from './replicationSyncStatus';
 
 /**
@@ -52,20 +51,9 @@ export function useDiscardRevertCacheSync(): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     const handle = (event: Event) => {
-      const { tableName, rowId } = (event as CustomEvent<{ tableName: string; rowId: string }>)
-        .detail;
+      const { tableName } = (event as CustomEvent<{ tableName: string }>).detail;
       if (tableName === 'dogs') refreshDogCachesAfterDiscard(queryClient);
-      else if (tableName === 'entries') {
-        refreshEntryCachesAfterDiscard(queryClient);
-        // MYK9-3139: Discard of a refused class change put the dog back in its old class; the
-        // work queued on the new class's row, which the server never held, goes with it.
-        void replicatedEntriesTable
-          .settleDiscardedMoveUp(rowId)
-          .then(settled => {
-            if (settled) refreshEntryCachesAfterDiscard(queryClient);
-          })
-          .catch(() => undefined);
-      }
+      else if (tableName === 'entries') refreshEntryCachesAfterDiscard(queryClient);
     };
     window.addEventListener('replication:discard-row-replaced', handle);
     return () => window.removeEventListener('replication:discard-row-replaced', handle);

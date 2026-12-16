@@ -29,6 +29,7 @@ function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
       { id: 'a', placement: 1, tie: null },
       { id: 'b', placement: 2, tie: null },
     ],
+    readScores: async () => ({ a: 's', b: 's' }),
     ...patch,
   };
 }
@@ -77,7 +78,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
           classId: 'class-1',
           trialId: 'trial-1',
           className: 'Container Novice',
-          orders: [{ entryIds: ['b', 'a'], scores: {} }],
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 's' } }],
         },
       ],
     });
@@ -102,14 +103,14 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
           classId: 'class-1',
           trialId: 'trial-1',
           className: 'Container Novice',
-          orders: [{ entryIds: ['b', 'a'], scores: {} }],
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 's' } }],
         },
       ],
     });
     await reconcileLocalPlacements(
       deps({
         sendFlips: async () => {
-          throw new Error('MK016');
+          throw Object.assign(new Error('refused'), { code: 'MK016' });
         },
       })
     );
@@ -130,5 +131,99 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       )
     ).rejects.toThrow();
     expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+  });
+
+  it('keeps the flip and waits when sending fails for a reason other than a refusal', async () => {
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 's' } }],
+        },
+      ],
+    });
+    const outcome = await reconcileLocalPlacements(
+      deps({
+        sendFlips: async () => {
+          throw new Error('network dropped');
+        },
+      })
+    );
+    const state = readLocalPlacements(SHOW);
+    expect(outcome).toBe('waiting');
+    expect(state.flips).toHaveLength(1);
+    expect(state.notices).toEqual([]);
+  });
+
+  it('drops a flip whose scores changed, with a notice, instead of sending it', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 'old' } }],
+        },
+      ],
+    });
+    await reconcileLocalPlacements(deps({ sendFlips }));
+    expect(sendFlips).not.toHaveBeenCalled();
+    const state = readLocalPlacements(SHOW);
+    expect(state.flips).toEqual([]);
+    expect(state.notices[0]?.lines[0]).toMatch(/dropped because a score changed/);
+  });
+
+  it('keeps a refusal notice even when the download then fails', async () => {
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 's' } }],
+        },
+      ],
+    });
+    await expect(
+      reconcileLocalPlacements(
+        deps({
+          sendFlips: async () => {
+            throw Object.assign(new Error('refused'), { code: 'MK017' });
+          },
+          pullShow: async () => {
+            throw new Error('offline again');
+          },
+        })
+      )
+    ).rejects.toThrow();
+    expect(readLocalPlacements(SHOW).notices).toHaveLength(1);
+  });
+
+  it('notices a dog the laptop placed that the server did not return, and a dog only the server placed', async () => {
+    withState({ snapshots: { 'class-1': snapshot(2) } });
+    await reconcileLocalPlacements(
+      deps({
+        readServerClass: async () => [
+          { id: 'a', placement: 1, tie: null },
+          { id: 'c', placement: 2, tie: null },
+        ],
+      })
+    );
+    const lines = readLocalPlacements(SHOW).notices[0]?.lines ?? [];
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on the server/);
+    expect(lines[1]).toMatch(/2nd on the server was not placed here/);
+  });
+
+  it('gives each notice its own id', async () => {
+    withState({ snapshots: { 'class-1': snapshot(3) } });
+    await reconcileLocalPlacements(deps());
+    withState({ ...readLocalPlacements(SHOW), snapshots: { 'class-1': snapshot(3) } });
+    await reconcileLocalPlacements(deps());
+    const ids = readLocalPlacements(SHOW).notices.map(n => n.id);
+    expect(new Set(ids).size).toBe(2);
   });
 });

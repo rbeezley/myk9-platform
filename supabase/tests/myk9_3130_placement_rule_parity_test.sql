@@ -58,12 +58,25 @@ begin
         values (v_dog, 'MYK9-3130 Dog ' || v_n || '-' || v_i, 'Dog', 'Beagle');
       insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order,
                                   check_in_status, is_scored, result_status, total_faults, points_earned,
-                                  search_time_seconds, placement_tiebreak, deleted_at)
+                                  search_time_seconds, deleted_at)
       values (v_id, v_dog, v_class, '00000000-0000-0000-3130-000000000002', v_trial, 'confirmed',
               (v_n * 100 + v_i)::text, v_i, 'completed', true, v_entry ->> 'status',
               (v_entry ->> 'faults')::integer, (v_entry ->> 'points')::integer,
-              (v_entry ->> 'time')::numeric, (v_entry ->> 'tiebreak')::smallint,
+              (v_entry ->> 'time')::numeric,
               case when coalesce((v_entry ->> 'deleted')::boolean, false) then now() end);
+    end loop;
+
+    -- The coin flip is written after the inserts: an insert trigger clears recorded flips
+    -- whenever ranking inputs arrive (entries_clear_stale_results_verified_insert).
+    v_i := 0;
+    for v_entry in select * from jsonb_array_elements(v_case -> 'entries')
+    loop
+      v_i := v_i + 1;
+      if v_entry ? 'tiebreak' then
+        update public.entries
+           set placement_tiebreak = (v_entry ->> 'tiebreak')::smallint
+         where id = ('00000000-0000-0000-3130-' || lpad((v_n * 100 + v_i + 1000)::text, 12, '0'))::uuid;
+      end if;
     end loop;
 
     perform public.recalculate_class_placements(array[v_class], v_nationals);

@@ -188,7 +188,9 @@ describe('Show Desk coin flip correction', () => {
         expect.objectContaining({
           classId: 'class-1',
           trialId: 'trial-1',
+          className: 'Containers Novice',
           orders: [['Rex', 'Bella']],
+          scores: { Bella: '0||41', Rex: '0||41' },
           online: true,
         })
       )
@@ -226,7 +228,9 @@ describe('Show Desk coin flip correction', () => {
         expect.objectContaining({
           classId: 'class-1',
           trialId: 'trial-1',
+          className: 'Containers Novice',
           orders: [['Rex', 'Bella']],
+          scores: { Bella: '0||41', Rex: '0||41' },
           online: true,
         })
       )
@@ -274,7 +278,9 @@ describe('Show Desk coin flip correction', () => {
         expect.objectContaining({
           classId: 'class-1',
           trialId: 'trial-1',
+          className: 'Containers Novice',
           orders: [['Rex', 'Bella']],
+          scores: { Bella: '0|20|41', Rex: '2|20|41' },
           online: true,
         })
       )

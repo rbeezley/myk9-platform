@@ -1,26 +1,30 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { applyLocalPlacements, type OverlayEntry } from './applyLocalPlacements';
 import { EMPTY_STATE, scoreSignature, type LocalPlacementState } from './localPlacementStore';
 
 function entry(id: string, patch: Partial<OverlayEntry> = {}): OverlayEntry {
   return {
     id,
-    class_id: 'class-1',
+    classId: 'class-1',
     armband: id.toUpperCase(),
-    is_scored: true,
-    result_status: 'qualified',
-    total_faults: 0,
-    points_earned: null,
-    search_time_seconds: 30,
-    final_placement: null,
-    placement_tie: null,
-    placement_tiebreak: null,
-    trial: { trial_type: 'Scent Work' },
-    class: { name: 'Container Novice' },
-    dog: { name: id, call_name: `Dog ${id}` },
+    dogName: `Dog ${id}`,
+    className: 'Container Novice',
+    timed: true,
+    entryStatus: 'confirmed',
+    isScored: true,
+    resultStatus: 'qualified',
+    faults: 0,
+    points: null,
+    time: 30,
+    tiebreak: null,
     ...patch,
   };
 }
+
+const placed = (result: ReturnType<typeof applyLocalPlacements>, id: string) => {
+  const p = result.placements.get(id);
+  return [p?.placement ?? null, p?.tie ?? null];
+};
 
 const offline = (
   unsynced: string[],
@@ -34,17 +38,13 @@ const offline = (
 });
 
 describe('applyLocalPlacements (MYK9-3130)', () => {
-  beforeEach(() => undefined);
-
   it('places a class holding an unsent score when there is no connection', () => {
     const result = applyLocalPlacements(
-      [entry('a', { search_time_seconds: 40 }), entry('b', { search_time_seconds: 20 })],
+      [entry('a', { time: 40 }), entry('b', { time: 20 })],
       offline(['a'])
     );
-    expect(result.entries.map(e => [e.id, e.final_placement])).toEqual([
-      ['a', 2],
-      ['b', 1],
-    ]);
+    expect(placed(result, 'a')).toEqual([2, null]);
+    expect(placed(result, 'b')).toEqual([1, null]);
     expect(result.snapshots['class-1']?.entries.b).toEqual({
       placement: 1,
       tie: null,
@@ -53,32 +53,53 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
   });
 
   it('leaves the server placements alone when connected, and in a class with nothing unsent', () => {
-    const server = [entry('a', { final_placement: 7 }), entry('b', { class_id: 'class-2' })];
-    expect(applyLocalPlacements(server, offline(['a'], EMPTY_STATE, false)).entries).toEqual(
-      server
+    const server = [entry('a'), entry('b', { classId: 'class-2' })];
+    expect(applyLocalPlacements(server, offline(['a'], EMPTY_STATE, false)).placements.size).toBe(
+      0
     );
-    expect(applyLocalPlacements(server, offline(['b'])).entries[0]?.final_placement).toBe(7);
+    const result = applyLocalPlacements(server, offline(['b']));
+    expect(result.placements.has('a')).toBe(false);
+    expect(result.placements.has('b')).toBe(true);
   });
 
-  it('keeps showing the laptop placements while a snapshot waits for the server', () => {
+  it('keeps showing the laptop placements while a snapshot waits, without replacing the snapshot', () => {
     const state: LocalPlacementState = {
       ...EMPTY_STATE,
       snapshots: { 'class-1': { classId: 'class-1', className: 'x', entries: {} } },
     };
+    const result = applyLocalPlacements([entry('a', { time: 10 })], offline([], state, false));
+    expect(placed(result, 'a')).toEqual([1, null]);
+    expect(result.snapshots).toEqual({});
+  });
+
+  it('does not place a class while a dog it still owes a run is not accounted for', () => {
     const result = applyLocalPlacements(
-      [entry('a', { search_time_seconds: 10 })],
-      offline([], state, false)
+      [entry('a'), entry('b', { isScored: false, resultStatus: 'pending' })],
+      offline(['a'])
     );
-    expect(result.entries[0]?.final_placement).toBe(1);
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(placed(result, 'b')).toEqual([null, null]);
+  });
+
+  it('places a class once the others are scratched, absent or excused', () => {
+    const result = applyLocalPlacements(
+      [
+        entry('a'),
+        entry('b', { entryStatus: 'scratched', isScored: false, resultStatus: 'pending' }),
+        entry('c', { resultStatus: 'absent' }),
+        entry('d', { resultStatus: 'excused' }),
+      ],
+      offline(['a'])
+    );
+    expect(placed(result, 'a')).toEqual([1, null]);
+    expect(placed(result, 'c')).toEqual([null, null]);
   });
 
   it('marks an exact tie unresolved until a flip is recorded, then orders by the flip', () => {
     const tied = [entry('a'), entry('b')];
-    const unresolved = applyLocalPlacements(tied, offline(['a'])).entries;
-    expect(unresolved.map(e => [e.final_placement, e.placement_tie])).toEqual([
-      [1, 'unresolved'],
-      [2, 'unresolved'],
-    ]);
+    const unresolved = applyLocalPlacements(tied, offline(['a']));
+    expect(placed(unresolved, 'a')).toEqual([1, 'unresolved']);
+    expect(placed(unresolved, 'b')).toEqual([2, 'unresolved']);
 
     const scores = {
       a: scoreSignature({ faults: 0, points: null, time: 30 }),
@@ -95,14 +116,13 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
         },
       ],
     };
-    const flipped = applyLocalPlacements(tied, offline([], state, false)).entries;
-    expect(flipped.map(e => [e.id, e.final_placement, e.placement_tie])).toEqual([
-      ['a', 2, null],
-      ['b', 1, null],
-    ]);
+    const flipped = applyLocalPlacements(tied, offline([], state, false));
+    expect(placed(flipped, 'a')).toEqual([2, null]);
+    expect(placed(flipped, 'b')).toEqual([1, null]);
+    expect(flipped.placements.get('b')?.tiebreak).toBe(1);
   });
 
-  it('voids a flip when one of the tied scores changed after it was recorded', () => {
+  it('voids a flip when a tied score changed after it was recorded', () => {
     const scores = {
       a: scoreSignature({ faults: 0, points: null, time: 30 }),
       b: scoreSignature({ faults: 0, points: null, time: 30 }),
@@ -118,33 +138,41 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
         },
       ],
     };
-    const result = applyLocalPlacements(
-      [entry('a', { search_time_seconds: 31 }), entry('b')],
+    const changed = applyLocalPlacements(
+      [entry('a', { time: 31 }), entry('b')],
       offline([], state, false)
     );
-    expect(result.entries.map(e => [e.id, e.final_placement])).toEqual([
-      ['a', 2],
-      ['b', 1],
-    ]);
+    expect(placed(changed, 'a')).toEqual([2, null]);
+    expect(placed(changed, 'b')).toEqual([1, null]);
+    expect(changed.placements.get('a')?.tiebreak).toBeNull();
+    expect(changed.placements.get('b')?.tiebreak).toBeNull();
+
+    // Both dogs moved to the same new time: tied again, and the old order must not decide it.
+    const retied = applyLocalPlacements(
+      [entry('a', { time: 31 }), entry('b', { time: 31 })],
+      offline([], state, false)
+    );
+    expect(placed(retied, 'a')).toEqual([1, 'unresolved']);
+    expect(placed(retied, 'b')).toEqual([2, 'unresolved']);
+    expect(retied.placements.get('a')?.tiebreak).toBeNull();
   });
 
-  it('does not rank a withdrawn or absent dog, nor an unscored one', () => {
+  it('does not rank a withdrawn or absent dog', () => {
     const result = applyLocalPlacements(
       [
         entry('a'),
-        entry('b', { result_status: 'absent' }),
-        entry('c', { is_scored: false, result_status: 'pending' }),
+        entry('b', { resultStatus: 'absent' }),
+        entry('c', { resultStatus: 'withdrawn' }),
       ],
       offline(['a'])
-    ).entries;
-    expect(result.map(e => e.final_placement)).toEqual([1, null, null]);
+    );
+    expect(placed(result, 'a')).toEqual([1, null]);
+    expect(placed(result, 'b')).toEqual([null, null]);
+    expect(placed(result, 'c')).toEqual([null, null]);
   });
 
   it('ranks an Obedience Qualified with no time (untimed discipline)', () => {
-    const result = applyLocalPlacements(
-      [entry('a', { search_time_seconds: 0, trial: { trial_type: 'Obedience' } })],
-      offline(['a'])
-    ).entries;
-    expect(result[0]?.final_placement).toBe(1);
+    const result = applyLocalPlacements([entry('a', { time: 0, timed: false })], offline(['a']));
+    expect(placed(result, 'a')).toEqual([1, null]);
   });
 });

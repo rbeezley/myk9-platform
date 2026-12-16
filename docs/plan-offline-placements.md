@@ -21,9 +21,9 @@ The rule now exists on the device (`features/placements/placementRule.ts`, `rank
 
 ## What it does
 
-1. **Overlay on read.** `getReplicatedSecretaryEntriesForShow` (the one read Show Desk, Results, reports and result labels share) replaces `final_placement`, `placement_tie` and `placement_tiebreak` with the device's own for a class that, with no connection, holds a score not yet sent, has a coin flip waiting, or has a snapshot waiting for the server. Everything else shows the server's placements untouched.
+1. **Overlay on read.** `getReplicatedSecretaryEntriesForShow` (the one read Show Desk, Results, reports and result labels share) replaces `final_placement`, `placement_tie` and `placement_tiebreak` with the device's own for a class that, with no connection, holds a score not yet sent, has a coin flip waiting, or has a snapshot waiting for the server. A class is placed only once every dog it still owes a run is accounted for, as `refresh_class_scoring_state` does; until then its placements are blank. Everything else shows the server's placements untouched. Printed sheets and labels (`reads.ts`) get the same overlay, so a sheet never disagrees with the screen.
 2. **Coin flip offline.** The flip is kept in `localStorage` with the scores it was judged against and shown at once. A changed score voids it, as the server does.
-3. **On reconnect** (`reconcileLocalPlacements`): wait until the device has no unsent change; send each flip once (`set_class_tie_order`); download the show; compare the server's placements with the snapshot of what the laptop showed. The server wins on screen. A difference, or a flip the server refused, becomes a notice in the class panel naming the class and the dogs, kept until dismissed. Nothing is overwritten silently on a sheet already printed.
+3. **On reconnect** (`reconcileLocalPlacements`): wait until the device has no unsent change; send each flip once (`set_class_tie_order`), after dropping any order whose scores changed since it was recorded (a notice says so); only the server's own refusal (MK016/MK017) voids a flip, any other failure keeps it and waits; download the show; compare the server's placements, dog by dog in both directions, with the snapshot of what the laptop showed. The server wins on screen. A difference, or a flip the server refused, becomes a notice in the class panel naming the class and the dogs, kept until dismissed. Nothing is overwritten silently on a sheet already printed.
 4. **Unchanged:** Post still needs a connection and says so.
 
 ## Known approximations
@@ -35,6 +35,6 @@ The rule now exists on the device (`features/placements/placementRule.ts`, `rank
 
 - Parity: `placementRuleParity.test.ts` and the SQL test (behavioral SQL tests run only in CI).
 - Overlay, snapshot, flip voiding: `applyLocalPlacements.test.ts`; the entries read with the network off: `secretaryReadReplication.localPlacements.test.ts`.
-- Reconnect: `reconcileLocalPlacements.test.ts` (waits for unsent changes, flips sent once and first, difference notice, refused flip, failed download).
+- Reconnect: `reconcileLocalPlacements.test.ts` (waits for unsent changes, flips sent once and first, difference notice, refused flip, failed download, a flip kept after a network error, a flip dropped after a score change, a notice that survives a failed download).
 - Coin flip: `useRecordCoinFlip.test.tsx` (offline keeps the flip, sends nothing), dialog and Show Desk bar tests.
 - `verify:offline` on a real laptop (cold reload offline, a whole class typed in, placed and printed, then reconnect): recorded on MYK9-3130 by the owner's device walk, which MYK9-3133 owns.

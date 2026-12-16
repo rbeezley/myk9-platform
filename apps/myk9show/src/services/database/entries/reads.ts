@@ -46,6 +46,7 @@ import {
 } from './dogEntryMoney';
 import { compareNewestFirst, compareRunOrder, readAllEntryPages } from './entryPagedRead';
 import { backfillMissingArmbands } from './armbandBackfill';
+import { withLocalPlacementRows } from './secretaryLocalPlacements';
 import { refreshShowEntriesForRead } from './refreshShowEntriesForRead';
 import { ensureShowEntriesSynced } from './requireShowEntriesSynced';
 import {
@@ -793,7 +794,7 @@ export const getEntriesByShowFromReplication = async (showId: string) => {
       return {
         // MYK9-2103: the same armband backfill as the class read, so a printed sheet built from
         // either scope shows the same armband.
-        data: await backfillMissingArmbands(data),
+        data: await withLocalPlacementRows(rawEntries, await backfillMissingArmbands(data)),
         error: null,
         locallyDeletedIds,
         scopeUnsynced: !scopeSynced,
@@ -911,7 +912,7 @@ export const getEntriesByTrial = async (trialId: string) => {
       );
       // MYK9-2103: the same armband backfill as the show and class reads.
       return {
-        data: await backfillMissingArmbands(data),
+        data: await withLocalPlacementRows(inTrial, await backfillMissingArmbands(data)),
         error: null,
         locallyDeletedIds,
         scopeUnsynced,
@@ -967,7 +968,10 @@ export const getEntriesByClass = async (classId: string) => {
       );
       // Backfill armbands from the authoritative armbands table for entries
       // whose replication UPDATE hasn't synced yet
-      const backfilledData = await backfillMissingArmbands(data);
+      const backfilledData = await withLocalPlacementRows(
+        entries,
+        await backfillMissingArmbands(data)
+      );
       return {
         data: backfilledData,
         error: null,

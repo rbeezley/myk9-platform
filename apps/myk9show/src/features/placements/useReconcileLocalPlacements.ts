@@ -8,13 +8,22 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import {
   isLocalPlacementStateEmpty,
   readLocalPlacements,
+  scoreSignature,
   subscribeLocalPlacements,
   type StoredTie,
 } from './localPlacementStore';
-import { reconcileLocalPlacements, type ReconcileDeps } from './reconcileLocalPlacements';
+import {
+  reconcileLocalPlacements,
+  type ReconcileDeps,
+  type ReconcileOutcome,
+} from './reconcileLocalPlacements';
 
 const RETRY_MS = 4000;
-const running = new Map<string, Promise<unknown>>();
+interface Runner {
+  again: boolean;
+  promise: Promise<ReconcileOutcome>;
+}
+const running = new Map<string, Runner>();
 
 function storedTie(value: unknown): StoredTie {
   return value === 'unresolved' || value === 'shared' ? value : null;
@@ -36,6 +45,17 @@ function depsFor(showId: string): ReconcileDeps {
       const result = await replicatedEntriesTable.sync(showId);
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
+    readScores: async classId =>
+      Object.fromEntries(
+        (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => [
+          entry.id,
+          scoreSignature({
+            faults: entry.totalFaults ?? null,
+            points: entry.points_earned ?? null,
+            time: entry.searchTimeSeconds ?? null,
+          }),
+        ])
+      ),
     readServerClass: async classId =>
       (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
         id: entry.id,
@@ -60,24 +80,40 @@ export function useReconcileLocalPlacements(showId: string, enabled: boolean): v
 
     const attempt = async () => {
       if (cancelled || isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
-      const before = readLocalPlacements(showId).notices.length;
-      const inFlight =
-        running.get(showId) ??
-        reconcileLocalPlacements(depsFor(showId))
-          .catch(() => 'waiting' as const)
-          .finally(() => running.delete(showId));
-      running.set(showId, inFlight);
-      const outcome = await inFlight;
-      if (cancelled) return;
-      if (outcome === 'done') {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
-        const after = readLocalPlacements(showId).notices;
-        if (after.length > before) {
-          toast.warning('Some placements changed after reconnecting', {
-            description: 'Open the class to see which dogs.',
-          });
-        }
+      // One pass per show at a time, shared by every mounted reader. A request that arrives
+      // while a pass runs marks it to go round again, so a change saved mid-pass is not missed.
+      const existing = running.get(showId);
+      if (existing) {
+        existing.again = true;
+        return;
       }
+      const runner: Runner = { again: false, promise: Promise.resolve('nothing') };
+      running.set(showId, runner);
+      runner.promise = (async () => {
+        let outcome: ReconcileOutcome = 'nothing';
+        let changed = false;
+        do {
+          runner.again = false;
+          const before = readLocalPlacements(showId).notices.length;
+          outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
+            () => 'waiting' as ReconcileOutcome
+          );
+          if (outcome === 'done') {
+            changed = true;
+            if (readLocalPlacements(showId).notices.length > before) {
+              toast.warning('Some placements changed after reconnecting', {
+                description: 'Open the class to see which dogs.',
+              });
+            }
+          }
+        } while (runner.again && outcome !== 'waiting');
+        if (changed) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
+        }
+        return outcome;
+      })().finally(() => running.delete(showId));
+      const outcome = await runner.promise;
+      if (cancelled) return;
       if (outcome === 'waiting') timer = setTimeout(() => void attempt(), RETRY_MS);
     };
 

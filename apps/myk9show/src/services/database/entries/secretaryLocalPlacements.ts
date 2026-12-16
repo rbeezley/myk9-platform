@@ -1,37 +1,104 @@
-import { applyLocalPlacements } from '@/features/placements/applyLocalPlacements';
+import {
+  applyLocalPlacements,
+  type LocalPlacement,
+  type OverlayEntry,
+} from '@/features/placements/applyLocalPlacements';
+import { isTimedTrialType } from '@/features/placements/placementRule';
 import {
   readLocalPlacements,
   updateLocalPlacements,
 } from '@/features/placements/localPlacementStore';
+import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
+import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
-import { isOffline } from './handlerHydration';
+import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import type { SecretaryEntry } from './secretaryTypes';
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
 
 /** The row carries a local write the server has not acknowledged (the reads.ts pending signal). */
 export function hasUnsyncedLocalWrite(entry: ReplicatedEntry): boolean {
   return entry._syncStatus !== undefined && entry._syncStatus !== 'synced';
 }
 
+function field(entry: ReplicatedEntry, camel: string, snake: string): unknown {
+  const record = entry as unknown as Record<string, unknown>;
+  return record[camel] ?? record[snake] ?? null;
+}
+
+function numberField(entry: ReplicatedEntry, camel: string, snake: string): number | null {
+  const value = field(entry, camel, snake);
+  if (value === null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function stringField(entry: ReplicatedEntry, camel: string, snake: string): string | undefined {
+  const value = field(entry, camel, snake);
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
- * MYK9-3130: a class holding a score this device has not sent, with no connection, is placed by
- * the device itself (`applyLocalPlacements`) so the secretary can print it; the server's answer
- * replaces it after reconnecting (`reconcileLocalPlacements`). Entries are returned untouched
- * unless one of those cases holds.
+ * MYK9-3130: the placements this laptop works out itself for the classes of `replicated` that
+ * hold a score not yet sent while offline, a coin flip waiting to be sent, or a snapshot waiting
+ * for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
+ * Saves what it shows as the snapshot the server's answer is compared with after reconnecting.
+ *
+ * One function for every read that shows placements (Show Desk, results, reports, labels), so a
+ * printed sheet and the screen cannot disagree.
  */
-export async function withLocalPlacements(
+export async function computeLocalPlacements(
   showId: string,
-  replicated: readonly ReplicatedEntry[],
-  data: SecretaryEntry[]
-): Promise<SecretaryEntry[]> {
+  replicated: readonly ReplicatedEntry[]
+): Promise<Map<string, LocalPlacement> | null> {
   const state = readLocalPlacements(showId);
   const unsyncedIds = new Set(replicated.filter(hasUnsyncedLocalWrite).map(entry => entry.id));
   const offline = isOffline();
   const hasState = Object.keys(state.snapshots).length > 0 || state.flips.length > 0;
-  if (!hasState && !(offline && unsyncedIds.size > 0)) return data;
+  if (!hasState && !(offline && unsyncedIds.size > 0)) return null;
 
-  const show = await replicatedShowsTable.getShowById(showId).catch(() => null);
-  const result = applyLocalPlacements(data, {
+  const [show, classes, trials, dogs] = await Promise.all([
+    replicatedShowsTable.getShowById(showId).catch(() => null),
+    replicatedClassesTable.getAllOrThrow().catch(() => []),
+    replicatedTrialsTable.getTrialsByShow(showId).catch(() => []),
+    replicatedDogsTable.getAllDogs().catch(() => []),
+  ]);
+  const classById = new Map(classes.map(c => [c.id, c]));
+  const trialById = new Map(trials.map(t => [t.id, t]));
+  const dogById = new Map(dogs.map(d => [d.id, d]));
+
+  const entries: OverlayEntry[] = replicated
+    .filter(entry => !(field(entry, 'deletedAt', 'deleted_at') ?? false))
+    .map(entry => {
+      const cls = entry.classId ? classById.get(entry.classId) : undefined;
+      const trial = cls?.trialId ? trialById.get(cls.trialId) : undefined;
+      const dog = entry.dogId ? dogById.get(entry.dogId) : undefined;
+      return {
+        id: entry.id,
+        classId: entry.classId ?? null,
+        armband: entry.armband ?? null,
+        dogName:
+          dog?.callName ||
+          dog?.name ||
+          stringField(entry, 'dogCallName', 'dog_call_name') ||
+          'Unknown dog',
+        className: cls?.name ?? 'this class',
+        timed: isTimedTrialType(trial?.trialType),
+        entryStatus: stringField(entry, 'entryStatus', 'entry_status'),
+        checkInStatus: stringField(entry, 'checkInStatus', 'check_in_status'),
+        isScored: field(entry, 'isScored', 'is_scored') === true,
+        resultStatus: stringField(entry, 'resultStatus', 'result_status'),
+        faults: numberField(entry, 'totalFaults', 'total_faults'),
+        points: numberField(entry, 'pointsEarned', 'points_earned'),
+        time: numberField(entry, 'searchTimeSeconds', 'search_time_seconds'),
+        tiebreak: numberField(entry, 'placementTiebreak', 'placement_tiebreak'),
+      };
+    });
+
+  const result = applyLocalPlacements(entries, {
     unsyncedIds,
     offline,
     isNationals: show?.isNationals === true,
@@ -43,5 +110,38 @@ export async function withLocalPlacements(
       snapshots: { ...current.snapshots, ...result.snapshots },
     }));
   }
-  return result.entries;
+  return result.placements.size > 0 ? result.placements : null;
+}
+
+function patch<T extends object>(row: T, placements: Map<string, LocalPlacement>): T {
+  const id = (row as { id?: unknown }).id;
+  const placed = typeof id === 'string' ? placements.get(id) : undefined;
+  if (!placed) return row;
+  return {
+    ...row,
+    final_placement: placed.placement,
+    placement_tie: placed.tie,
+    placement_tiebreak: placed.tiebreak,
+  };
+}
+
+/** The secretary entries read: the laptop's placements on the rows of an overlaid class. */
+export async function withLocalPlacements(
+  showId: string,
+  replicated: readonly ReplicatedEntry[],
+  data: SecretaryEntry[]
+): Promise<SecretaryEntry[]> {
+  const placements = await computeLocalPlacements(showId, replicated);
+  return placements ? data.map(row => patch(row, placements)) : data;
+}
+
+/** The report reads (class, trial, show): the same placements on the printed sheets and labels. */
+export async function withLocalPlacementRows<T extends object>(
+  replicated: readonly ReplicatedEntry[],
+  rows: T[]
+): Promise<T[]> {
+  const showId = replicated.find(entry => entry.showId)?.showId;
+  if (!showId) return rows;
+  const placements = await computeLocalPlacements(showId, replicated);
+  return placements ? rows.map(row => patch(row, placements)) : rows;
 }

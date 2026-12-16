@@ -1,37 +1,43 @@
 /**
- * MYK9-3130: puts the placements a laptop worked out itself onto the entries the secretary sees,
- * for a class that still holds a score the server has not seen (or whose answer has not been
- * compared yet). Everything Show Desk, Results, the result labels and the printed results sheet
- * show comes from the entries read this runs on, so one place covers them all.
+ * MYK9-3130: works out the placements a laptop shows for a class that still holds a score the
+ * server has not seen (or whose answer has not been compared yet). Pure: the caller loads the
+ * entries and puts the answer on whatever shape it reads.
  *
- * A class is overlaid when, with no connection, it holds a score not yet sent; or it has a
- * coin flip waiting to be sent; or it has a snapshot waiting to be compared with the server. In any
- * other case the server's placements are shown untouched.
+ * A class is placed here when, with no connection, it holds a score not yet sent; or it has a
+ * coin flip waiting to be sent; or it has a snapshot waiting to be compared with the server. In
+ * any other case the server's placements are left alone. Like the server, a class is placed only
+ * once every dog it still owes a run is accounted for (`refresh_class_scoring_state`); before
+ * that its placements are cleared.
  */
-import { isTimedTrialType, rankClass, type PlacementInput } from './placementRule';
+import { isAccountedFor, isExpectedEntry } from '@/features/_shared/entryAccounting';
+import { rankClass, type PlacementInput } from './placementRule';
 import {
   scoreSignature,
   type ClassSnapshot,
   type LocalPlacementState,
   type PendingFlip,
+  type StoredTie,
 } from './localPlacementStore';
 
-/** The columns of a secretary entry the overlay reads and replaces. */
+/** What the overlay reads of one entry. */
 export interface OverlayEntry {
   id: string;
-  class_id: string | null;
+  classId: string | null;
   armband: string | null;
-  is_scored: boolean | null;
-  result_status: string | null;
-  total_faults: number | null;
-  points_earned?: number | null;
-  search_time_seconds: number | null;
-  placement_tiebreak?: number | null;
-  final_placement: number | null;
-  placement_tie?: string | null;
-  trial?: { trial_type: string | null } | null;
-  class?: { name?: string | null } | null;
-  dog?: { name?: string | null; call_name?: string | null } | null;
+  /** The dog's name for notices. */
+  dogName: string;
+  className: string;
+  /** A timed discipline never ranks a Qualified with no time. */
+  timed: boolean;
+  entryStatus?: string | undefined;
+  checkInStatus?: string | undefined;
+  isScored?: boolean | undefined;
+  resultStatus?: string | undefined;
+  faults: number | null;
+  points: number | null;
+  time: number | null;
+  /** The coin flip order the replica already holds. */
+  tiebreak: number | null;
 }
 
 export interface OverlayContext {
@@ -42,28 +48,48 @@ export interface OverlayContext {
   state: LocalPlacementState;
 }
 
-export interface OverlayResult<T> {
-  entries: T[];
-  /** The placements shown for each overlaid class, to be kept until the server answers. */
+export interface LocalPlacement {
+  placement: number | null;
+  tie: StoredTie;
+  tiebreak: number | null;
+}
+
+export interface OverlayResult {
+  /** The placements to show, for the entries of every overlaid class. */
+  placements: Map<string, LocalPlacement>;
+  /**
+   * What the laptop showed for a class with unsent work, to compare with the server after
+   * reconnecting. A class shown only because a snapshot is waiting is not here: its snapshot
+   * must keep what the laptop showed.
+   */
   snapshots: Record<string, ClassSnapshot>;
 }
 
-function toInput(entry: OverlayEntry, tiebreak: number | null): PlacementInput {
+/**
+ * The server places a class only once every dog that still owes a run is accounted for
+ * (`refresh_class_scoring_state`); the two predicates are the app's copies of its counts.
+ */
+function isClassComplete(members: readonly OverlayEntry[]): boolean {
+  const expected = members.filter(isExpectedEntry);
+  return expected.length > 0 && expected.every(isAccountedFor);
+}
+
+function toInput(entry: OverlayEntry): PlacementInput {
   return {
     id: entry.id,
-    status: entry.result_status,
-    scored: entry.is_scored,
-    faults: entry.total_faults,
-    points: entry.points_earned ?? null,
-    time: entry.search_time_seconds,
-    tiebreak,
+    status: entry.resultStatus ?? null,
+    scored: entry.isScored ?? null,
+    faults: entry.faults,
+    points: entry.points,
+    time: entry.time,
+    tiebreak: entry.tiebreak,
   };
 }
 
 /** The flip orders that still describe the scores on the device, as entry id to 1-based rank. */
-function validFlipRanks(
+export function validFlipRanks(
   flip: PendingFlip | undefined,
-  inputs: ReadonlyMap<string, PlacementInput>
+  inputs: ReadonlyMap<string, Pick<PlacementInput, 'faults' | 'points' | 'time'>>
 ): Map<string, number> {
   const ranks = new Map<string, number>();
   for (const order of flip?.orders ?? []) {
@@ -77,59 +103,58 @@ function validFlipRanks(
   return ranks;
 }
 
-function dogLabel(entry: OverlayEntry): string {
-  const dog = entry.dog?.call_name || entry.dog?.name || 'Unknown dog';
-  return entry.armband ? `Armband ${entry.armband}, ${dog}` : dog;
-}
-
-export function applyLocalPlacements<T extends OverlayEntry>(
-  entries: readonly T[],
+export function applyLocalPlacements(
+  entries: readonly OverlayEntry[],
   context: OverlayContext
-): OverlayResult<T> {
-  const byClass = new Map<string, T[]>();
+): OverlayResult {
+  const byClass = new Map<string, OverlayEntry[]>();
   for (const entry of entries) {
-    if (!entry.class_id) continue;
-    const list = byClass.get(entry.class_id) ?? [];
+    if (!entry.classId) continue;
+    const list = byClass.get(entry.classId) ?? [];
     list.push(entry);
-    byClass.set(entry.class_id, list);
+    byClass.set(entry.classId, list);
   }
 
-  const replaced = new Map<string, T>();
+  const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
   for (const [classId, members] of byClass) {
     const flip = context.state.flips.find(f => f.classId === classId);
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
-    if (!holdsUnsent && !flip && !context.state.snapshots[classId]) continue;
+    const waiting = Boolean(context.state.snapshots[classId]);
+    if (!holdsUnsent && !flip && !waiting) continue;
 
-    const inputs = new Map(members.map(m => [m.id, toInput(m, m.placement_tiebreak ?? null)]));
+    const inputs = new Map(members.map(m => [m.id, toInput(m)]));
     for (const [id, rank] of validFlipRanks(flip, inputs)) {
       const input = inputs.get(id);
       if (input) input.tiebreak = rank;
     }
-    const placed = rankClass([...inputs.values()], {
-      isNationals: context.isNationals,
-      timed: isTimedTrialType(members[0]?.trial?.trial_type),
-    });
+    const complete = isClassComplete(members);
+    const ranked = complete
+      ? rankClass([...inputs.values()], {
+          isNationals: context.isNationals,
+          timed: members[0]?.timed === true,
+        })
+      : null;
+
     const snapshot: ClassSnapshot = {
       classId,
-      className: members[0]?.class?.name ?? flip?.className ?? 'this class',
+      className: members[0]?.className ?? flip?.className ?? 'this class',
       entries: {},
     };
     for (const member of members) {
-      const result = placed.get(member.id) ?? { placement: null, tie: null };
-      replaced.set(member.id, {
-        ...member,
-        final_placement: result.placement,
-        placement_tie: result.tie,
-        placement_tiebreak: inputs.get(member.id)?.tiebreak ?? null,
+      const result = ranked?.get(member.id) ?? { placement: null, tie: null };
+      placements.set(member.id, {
+        placement: result.placement,
+        tie: result.tie,
+        tiebreak: inputs.get(member.id)?.tiebreak ?? null,
       });
       snapshot.entries[member.id] = {
         placement: result.placement,
         tie: result.tie,
-        label: dogLabel(member),
+        label: member.armband ? `Armband ${member.armband}, ${member.dogName}` : member.dogName,
       };
     }
-    snapshots[classId] = snapshot;
+    if (holdsUnsent || flip) snapshots[classId] = snapshot;
   }
-  return { entries: entries.map(entry => replaced.get(entry.id) ?? entry), snapshots };
+  return { placements, snapshots };
 }

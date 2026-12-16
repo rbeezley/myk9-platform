@@ -9,6 +9,7 @@ import {
   readLocalPlacements,
   updateLocalPlacements,
   type ClassSnapshot,
+  type PendingFlip,
   type PlacementNotice,
   type StoredTie,
 } from './localPlacementStore';
@@ -29,6 +30,8 @@ export interface ReconcileDeps {
   /** Downloads the show's entries so the server's placements are on this device. */
   pullShow: (trialId: string | null) => Promise<void>;
   readServerClass: (classId: string) => Promise<ServerEntryPlacement[]>;
+  /** `faults|points|time` per entry id as the server's scores now stand on this device. */
+  readScores: (classId: string) => Promise<Record<string, string>>;
 }
 
 export type ReconcileOutcome = 'nothing' | 'waiting' | 'done';
@@ -43,19 +46,37 @@ function describe(placement: number | null, tie: StoredTie): string {
 
 function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacement[]): string[] {
   const lines: string[] = [];
-  for (const row of server) {
-    const shown = snapshot.entries[row.id];
-    if (!shown) continue;
-    if (shown.placement === row.placement && shown.tie === row.tie) continue;
+  const byId = new Map(server.map(row => [row.id, row]));
+  for (const [id, shown] of Object.entries(snapshot.entries)) {
+    const row = byId.get(id);
+    const there = row ?? { id, placement: null, tie: null as StoredTie };
+    if (shown.placement === there.placement && shown.tie === there.tie) continue;
     lines.push(
-      `${shown.label}: ${describe(shown.placement, shown.tie)} here, ${describe(row.placement, row.tie)} on the server`
+      `${shown.label}: ${describe(shown.placement, shown.tie)} here, ${describe(there.placement, there.tie)} on the server`
+    );
+  }
+  // A dog the server placed that this laptop did not show.
+  for (const row of server) {
+    if (snapshot.entries[row.id] || row.placement === null) continue;
+    lines.push(
+      `A dog placed ${describe(row.placement, row.tie)} on the server was not placed here`
     );
   }
   return lines;
 }
 
+let noticeCounter = 0;
+
+/** Only the server's own refusals (the group is no longer exactly one tie) void a flip. */
+export function isFlipRefusal(error: unknown): boolean {
+  const e = error as { code?: unknown; message?: unknown } | null;
+  if (e?.code === 'MK016' || e?.code === 'MK017') return true;
+  return typeof e?.message === 'string' && /MK01[67]/.test(e.message);
+}
+
 function noticeFor(classId: string, className: string, lines: string[]): PlacementNotice {
-  return { id: `${classId}:${Date.now()}`, classId, className, lines };
+  noticeCounter += 1;
+  return { id: `${classId}:${Date.now()}:${noticeCounter}`, classId, className, lines };
 }
 
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
@@ -64,28 +85,48 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   if (classIds.size === 0) return 'nothing';
   if (!deps.isOnline() || (await deps.hasPendingWrites())) return 'waiting';
 
-  // 1. The flips, after the scores they were judged against reached the server.
-  const notices: PlacementNotice[] = [];
+  // 1. The flips, after the scores they were judged against reached the server. Each flip is
+  // settled on its own: sent, or voided with a notice, and removed from the store in the same
+  // step, so a failure later never loses the notice or sends the flip twice.
+  const noticeFor1 = (flip: PendingFlip, line: string) =>
+    noticeFor(flip.classId, flip.className, [line]);
   for (const flip of start.flips) {
+    const settle = (notice: PlacementNotice | null) =>
+      updateLocalPlacements(deps.showId, current => ({
+        ...current,
+        flips: current.flips.filter(f => JSON.stringify(f) !== JSON.stringify(flip)),
+        notices: notice ? [...current.notices, notice] : current.notices,
+      }));
+    const scores = await deps.readScores(flip.classId);
+    const kept = flip.orders.filter(order =>
+      order.entryIds.every(id => scores[id] !== undefined && scores[id] === order.scores[id])
+    );
+    const dropped =
+      kept.length < flip.orders.length
+        ? noticeFor1(
+            flip,
+            'A coin flip recorded here was dropped because a score changed. Record it again if the dogs are still tied.'
+          )
+        : null;
+    if (kept.length === 0) {
+      settle(dropped);
+      continue;
+    }
     try {
-      await deps.sendFlips({ classId: flip.classId, orders: flip.orders.map(o => o.entryIds) });
-    } catch {
-      // The server refuses a flip for dogs that are no longer exactly one tie group (MK016).
-      notices.push(
-        noticeFor(flip.classId, flip.className, [
-          'The coin flip recorded here could not be saved on the server, because the scores changed. Record it again.',
-        ])
+      await deps.sendFlips({ classId: flip.classId, orders: kept.map(o => o.entryIds) });
+      settle(dropped);
+    } catch (error) {
+      if (!isFlipRefusal(error)) return 'waiting';
+      settle(
+        noticeFor1(
+          flip,
+          'The coin flip recorded here could not be saved on the server, because the scores changed. Record it again.'
+        )
       );
     }
   }
 
-  // Sent (or refused): never sent twice, even if the download below fails and this runs again.
-  updateLocalPlacements(deps.showId, current => ({
-    ...current,
-    flips: current.flips.filter(
-      f => !start.flips.some(s => JSON.stringify(s) === JSON.stringify(f))
-    ),
-  }));
+  const notices: PlacementNotice[] = [];
 
   // 2. The server's placements, then the comparison.
   const trialIds = new Set(start.flips.map(f => f.trialId));

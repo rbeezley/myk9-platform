@@ -52,6 +52,7 @@ function scoredClass(syncStatus: 'synced' | 'pending') {
     showId: 'show-1',
     classId: 'class-1',
     entryStatus: 'confirmed',
+    checkInStatus: 'checked-in',
     isScored: true,
     resultStatus: 'qualified',
     totalFaults: 0,
@@ -75,6 +76,25 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
 
     expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
     expect(readLocalPlacements('show-1').snapshots['class-1']?.entries.e2?.placement).toBe(1);
+  });
+
+  it('does not place a class while a dog it still owes a run is unscored', async () => {
+    setOnline(false);
+    scoredClass('pending');
+    mocks.entries.push({
+      id: 'e3',
+      showId: 'show-1',
+      classId: 'class-1',
+      entryStatus: 'confirmed',
+      isScored: false,
+      resultStatus: 'pending',
+      finalPlacement: null,
+      _syncStatus: 'synced',
+    });
+
+    const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
+
+    expect(data.map(e => e.final_placement)).toEqual([null, null, null]);
   });
 
   it('connected, the server placements are shown as they are and nothing is kept', async () => {

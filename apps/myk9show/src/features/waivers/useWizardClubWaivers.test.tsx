@@ -21,6 +21,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 import {
+  clubWaiverSigner,
+  PAPER_WAIVERS_OWNER_UNKNOWN_REASON,
   PAPER_WAIVERS_UNTICKED_REASON,
   useWizardClubWaivers,
   WAIVERS_UNACCEPTED_REASON,
@@ -432,6 +434,39 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    // Codex PR 5309 r9: a dog found only by a system-wide search is not in the roster here.
+    it('signs only when every entered dog is on file with one owner', () => {
+      const dogs = [
+        { id: 'dog-a', ownerId: 'owner-1' },
+        { id: 'dog-b', ownerId: 'owner-1' },
+        { id: 'dog-c', ownerId: 'owner-2' },
+        { id: 'dog-d', ownerId: null },
+      ];
+      expect(clubWaiverSigner('secretary_new', dogs, ['dog-a', 'dog-b'])).toEqual({
+        mode: 'paper',
+        signerPersonId: 'owner-1',
+      });
+      for (const entered of [['dog-a', 'dog-x'], ['dog-a', 'dog-c'], ['dog-d'], []]) {
+        expect(clubWaiverSigner('secretary_new', dogs, entered).signerPersonId).toBeUndefined();
+      }
+      expect(clubWaiverSigner('exhibitor', dogs, ['dog-a'])).toEqual({
+        mode: 'online',
+        signerPersonId: undefined,
+      });
+    });
+
+    it('with no single owner on file, says so and records nothing', async () => {
+      mockRpc.mockResolvedValue({ data: [row], error: null });
+      const { result } = setupPaper({ dogIds: ['dog-a'], signer: undefined });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      act(() => result.current.setTicked('v-3', true));
+      expect(result.current.blockedReason).toBe(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
+      await act(async () => {
+        await expect(result.current.record()).rejects.toThrow(/same owner on file/);
+      });
+      expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
     });
 
     it('a genuine server error at submit stops the entry with a worded error', async () => {

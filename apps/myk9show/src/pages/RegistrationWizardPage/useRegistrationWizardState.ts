@@ -703,7 +703,7 @@ export function useRegistrationWizardState() {
     dogIds: enteredDogIds,
     enabled: true,
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
-    ...clubWaiverSigner(currentWorkflowMode, ownerResolution),
+    ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });
   const followClub = useWizardFollowClub({
     clubId: currentShow?.clubId,

@@ -23,7 +23,6 @@ import {
   rememberShowRequiresWaivers,
 } from '@/features/waivers/knownShowWaivers';
 import { serverUnreachable } from '@/services/database/registrations/serverUnreachable';
-import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
 
 export const WAIVERS_LOADING_REASON =
   'Loading the club waivers. They will appear here in a moment.';
@@ -35,6 +34,10 @@ export const WAIVERS_UNACCEPTED_REASON =
 /** Staff keying a paper form: one tick per waiver, never pre-ticked (approved mockup). */
 export const PAPER_WAIVERS_UNTICKED_REASON =
   "Tick each club waiver once you have the owner's signed paper copy.";
+
+/** Staff keying a paper form whose dogs do not all have one owner on file here. */
+export const PAPER_WAIVERS_OWNER_UNKNOWN_REASON =
+  "Club waivers are signed by the dogs' owner, and not every dog in this entry has the same owner on file. Enter only dogs of one owner.";
 
 /**
  * 'unread': staff keying an entry before the list could be read (still loading, offline, or the
@@ -120,14 +123,21 @@ async function rereadWithDeadline(showId: string): Promise<ShowWaiver[]> {
 
 /**
  * Who signs: the exhibitor online on her own entry; on an entry staff key, the dogs' owner on
- * paper (the wizard already refuses dogs of more than one owner).
+ * paper. Every entered dog must be on file here with that one owner (Codex PR 5309 r9): a dog
+ * found only by a system-wide search is not in the roster, and would otherwise be recorded under
+ * the other dogs' owner without being named on the waiver. No signer blocks the entry.
  */
 export function clubWaiverSigner(
   workflowMode: string,
-  owner: SelectedDogsOwnerResult
+  dogs: readonly { id: string; ownerId?: string | null | undefined }[],
+  enteredDogIds: readonly string[]
 ): { mode: ClubWaiversMode; signerPersonId: string | undefined } {
   if (workflowMode === 'exhibitor') return { mode: 'online', signerPersonId: undefined };
-  return { mode: 'paper', signerPersonId: owner.ok ? owner.ownerId : undefined };
+  const ownerOf = new Map(dogs.map(dog => [dog.id, dog.ownerId]));
+  const owners = new Set(enteredDogIds.map(dogId => ownerOf.get(dogId)));
+  const [only] = [...owners];
+  const signerPersonId = owners.size === 1 && only ? only : undefined;
+  return { mode: 'paper', signerPersonId };
 }
 
 /**
@@ -207,7 +217,8 @@ export function useWizardClubWaivers({
   if (status === 'loading') blockedReason = WAIVERS_LOADING_REASON;
   else if (status === 'unavailable') blockedReason = WAIVERS_UNAVAILABLE_REASON;
   else if (status === 'ready' && mode === 'paper') {
-    if (!allTicked || !signerPersonId) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;
+    if (!signerPersonId) blockedReason = PAPER_WAIVERS_OWNER_UNKNOWN_REASON;
+    else if (!allTicked) blockedReason = PAPER_WAIVERS_UNTICKED_REASON;
   } else if (status === 'ready' && !isSignedNameValid(signedName)) {
     blockedReason = WAIVERS_UNACCEPTED_REASON;
   }
@@ -262,10 +273,8 @@ export function useWizardClubWaivers({
     if (current.length === 0) return;
     if (paper) {
       // Every version ticked, for the owner shown (Next is off otherwise); checked again here.
-      if (
-        !signerPersonId ||
-        !current.every(waiver => tickedVersionIds.includes(waiver.versionId))
-      ) {
+      if (!signerPersonId) throw new PlainEntryError(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
+      if (!current.every(waiver => tickedVersionIds.includes(waiver.versionId))) {
         throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);
       }
       await recordPaperWaiverAcceptances({

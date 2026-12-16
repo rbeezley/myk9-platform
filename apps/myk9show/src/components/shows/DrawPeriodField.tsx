@@ -7,7 +7,7 @@
  * (private.show_draw_closes_at), so a later moment never stretches the draw; the field refuses one.
  * Saves on its own, like the entry method above it, and only its two columns.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,6 +33,8 @@ export function DrawPeriodField({
   const [time, setTime] = useState<string | null>(stored.closeTime);
   const [badInput, setBadInput] = useState(false);
   const [badTime, setBadTime] = useState(false);
+  const dateInput = useRef<HTMLInputElement>(null);
+  const timeInput = useRef<HTMLInputElement>(null);
 
   // Once the draw has run its period end is a record (the server refuses a change, Codex PR 5303 r1). The
   // same read as the Run the draw panel's, so running the draw on this page locks the field at once (r2).
@@ -71,6 +73,10 @@ export function DrawPeriodField({
         });
 
   const commit = (nextDate: string | null, nextTime: string | null) => {
+    // One gate for both inputs (Codex PR 5303 r5, r6): a half-typed date or time reads as empty with
+    // badInput, and is never saved, whichever input is left. Clearing the date clears both.
+    if (dateInput.current?.validity.badInput) return;
+    if (nextDate && timeInput.current?.validity.badInput) return;
     const saveTime = nextDate ? (nextTime ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
     if (
       drawPeriodProblem(nextDate, saveTime, {
@@ -92,6 +98,7 @@ export function DrawPeriodField({
       <div className="flex flex-wrap gap-3">
         <Input
           id="draw-close-date"
+          ref={dateInput}
           type="date"
           className="min-h-11 w-auto"
           aria-describedby="draw-close-help"
@@ -107,12 +114,11 @@ export function DrawPeriodField({
             setDate(next);
             if (next && !time) setTime(DEFAULT_ENTRY_CLOSE_TIME);
           }}
-          onBlur={e => {
-            if (!e.target.validity.badInput) commit(e.target.value || null, time);
-          }}
+          onBlur={e => commit(e.target.value || null, time)}
         />
         <Input
           id="draw-close-time"
+          ref={timeInput}
           type="time"
           className="min-h-11 w-auto"
           aria-label="Draw period ending time"
@@ -123,10 +129,7 @@ export function DrawPeriodField({
             setBadTime(e.target.validity.badInput);
             if (!e.target.validity.badInput) setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
           }}
-          onBlur={e => {
-            if (!e.target.validity.badInput)
-              commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
-          }}
+          onBlur={e => commit(date, e.target.value || DEFAULT_ENTRY_CLOSE_TIME)}
         />
       </div>
       <p

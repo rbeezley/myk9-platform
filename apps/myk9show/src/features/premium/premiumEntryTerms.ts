@@ -108,24 +108,35 @@ type DrawPeriodFacts = Partial<
  */
 export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
   if (show.entryMethod !== 'random_draw') return null;
-  // The draw has run and recorded the end it used: print it as it stands, whatever the entry
-  // window has become since.
-  const recorded = show.drawRan ? entryPick(show.drawCloseDate, show.drawCloseTime, 'close') : null;
-  const own = recorded ?? earlierThanEntryClose(show.drawCloseDate, show.drawCloseTime, show);
-  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
-  // As the server: an end at or before entries open is ignored, and the period ends with entries.
-  const opens = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
-  const afterOpen =
-    !!recorded || !opens || !own || `${own.day} ${own.time}` > `${opens.day} ${opens.time}`;
-  const ownEndsFirst =
-    afterOpen &&
-    !!own &&
-    (!!recorded || !entries || `${own.day} ${own.time}` < `${entries.day} ${entries.time}`);
-  if (own && ownEndsFirst) {
-    const moment = formatPremiumEntryMoment(own.day, own.time, show.entryWindowTimeZone);
-    return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that. Entries received after the draw are taken in the order received until entries close.`;
+  const ends = drawPeriodEnd(show);
+  if (!ends) {
+    return 'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
   }
-  return 'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const moment = formatPremiumEntryMoment(ends.day, ends.time, show.entryWindowTimeZone);
+  // Only a window still open after the draw period gets the first-received sentence.
+  const after =
+    !entries || `${ends.day} ${ends.time}` < `${entries.day} ${entries.time}`
+      ? ' Entries received after the draw are taken in the order received until entries close.'
+      : '';
+  return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that.${after}`;
+}
+
+/**
+ * The draw period end to print as its own moment, or null when it ends with entries. Once the draw
+ * has run, the end it recorded stands as it is. Before that, as the server: an end at or before
+ * entries open is ignored, and one at or after the entry close is the entry close.
+ */
+function drawPeriodEnd(show: DrawPeriodFacts): { day: string; time: string } | null {
+  if (show.drawRan) return entryPick(show.drawCloseDate, show.drawCloseTime, 'close') ?? null;
+  const own = entryPick(show.drawCloseDate, show.drawCloseTime, 'close');
+  if (!own) return null;
+  const key = `${own.day} ${own.time}`;
+  const opens = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
+  if (opens && key <= `${opens.day} ${opens.time}`) return null;
+  const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  if (entries && key >= `${entries.day} ${entries.time}`) return null;
+  return own;
 }
 
 const formatFee = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;

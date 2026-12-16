@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { fireEvent, render, screen } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
 import { EMPTY_STATE, writeLocalPlacements } from '@/features/placements/localPlacementStore';
@@ -92,6 +92,34 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     expect(
       screen.getByText('Armband 12, Rex: 3rd here, not placed on myK9Show')
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Placements changed after reconnecting')).toBeNull()
+    );
+    localStorage.clear();
+  });
+
+  it('keeps the reconnect notice from someone who cannot manage the show (MYK9-3130)', async () => {
+    localStorage.clear();
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'auth-me',
+      notices: [{ id: 'n1', classId: 'c1', className: 'Containers Novice', lines: ['Rex: 3rd'] }],
+    });
+    render(
+      <ClassChecklistSection
+        showId="show-1"
+        sourceClass={{ ...completeClass, lifecycle: 'in-progress', wrapUpStatus: null }}
+        paperwork={paperwork}
+        timeZone="America/New_York"
+        onCommand={vi.fn()}
+        printTrackingInUse
+        canManageShow={false}
+        trialDate="2026-07-20"
+      />
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.queryByText('Placements changed after reconnecting')).toBeNull();
     localStorage.clear();
   });
 

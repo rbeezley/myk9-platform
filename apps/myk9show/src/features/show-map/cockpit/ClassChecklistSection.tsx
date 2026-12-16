@@ -230,7 +230,7 @@ export function ClassChecklistSection({
   return (
     <>
       {/* MYK9-3130: the reconnect notice stays reachable whatever state the server left the class in. */}
-      <PlacementNotices showId={showId} classId={classId} />
+      {canManageShow && <PlacementNotices showId={showId} classId={classId} />}
       {items.length > 0 && (
         <section aria-labelledby="class-checklist-heading">
           <h3 id="class-checklist-heading" className="sr-only">

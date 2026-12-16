@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveVenueSupplemental, venueKey } from './venueProfile';
+import { matchVenueProfileKey, resolveVenueSupplemental, venueKey } from './venueProfile';
 
 const template = {
   vet_clinic_name: 'Club Vet',
@@ -56,5 +56,22 @@ describe('resolveVenueSupplemental (MYK9-3128)', () => {
 
   it('prints no vet and no hotels when neither place has any', () => {
     expect(resolveVenueSupplemental(null, null)).toEqual({ vetClinic: null, accommodations: [] });
+  });
+});
+
+describe('matchVenueProfileKey (MYK9-3128)', () => {
+  const keys = ['heartland park', 'town armory'];
+  it('matches the venue name first', () => {
+    expect(
+      matchVenueProfileKey(keys, { venueName: 'Heartland Park', location: 'Town Armory' })
+    ).toBe('heartland park');
+  });
+  it('matches the Location the show editor saves when there is no venue name', () => {
+    expect(matchVenueProfileKey(keys, { venueName: null, location: ' Town  Armory ' })).toBe(
+      'town armory'
+    );
+  });
+  it('is null when neither name has a profile', () => {
+    expect(matchVenueProfileKey(keys, { venueName: 'Elsewhere', location: null })).toBeNull();
   });
 });

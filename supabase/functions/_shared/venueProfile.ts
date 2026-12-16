@@ -19,6 +19,21 @@ export interface VenueProfileRow {
   accommodations?: unknown;
 }
 
+/**
+ * The key of the profile that applies to a show. The show editor saves the venue as the show's Location (the
+ * saved venue name is read-only there), so a profile is matched on the venue name first, then on the Location.
+ * Null when no profile has either name.
+ */
+export function matchVenueProfileKey(
+  profileKeys: ReadonlyArray<string>,
+  show: { venueName?: string | null | undefined; location?: string | null | undefined }
+): string | null {
+  for (const candidate of [venueKey(show.venueName), venueKey(show.location)]) {
+    if (candidate && profileKeys.includes(candidate)) return candidate;
+  }
+  return null;
+}
+
 export function venueKey(venueName: string | null | undefined): string | null {
   const key = (venueName ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
   return key === '' ? null : key;

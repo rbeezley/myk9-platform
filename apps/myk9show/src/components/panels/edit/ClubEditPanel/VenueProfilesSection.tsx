@@ -1,5 +1,16 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,7 +52,7 @@ interface Props {
  * venue changes what the premium prints without touching the club template.
  */
 export function VenueProfilesSection({ clubId }: Props) {
-  const { data: profiles = [], isLoading } = useClubVenueProfiles(clubId);
+  const { data: profiles = [], isLoading, isError } = useClubVenueProfiles(clubId);
   const createMutation = useCreateVenueProfile(clubId);
   const updateMutation = useUpdateVenueProfile(clubId);
   const deleteMutation = useDeleteVenueProfile(clubId);
@@ -81,6 +92,11 @@ export function VenueProfilesSection({ clubId }: Props) {
     const payload: Draft = {
       ...form,
       venueName: form.venueName.trim(),
+      vetClinicName: orNull(form.vetClinicName ?? ''),
+      vetClinicAddress: orNull(form.vetClinicAddress ?? ''),
+      vetClinicPhone: orNull(form.vetClinicPhone ?? ''),
+      emergencyLine: orNull(form.emergencyLine ?? ''),
+      directions: orNull(form.directions ?? ''),
       hospitals: cleanContacts(form.hospitals),
       accommodations: cleanContacts(form.accommodations),
       campgrounds: cleanContacts(form.campgrounds),
@@ -99,7 +115,8 @@ export function VenueProfilesSection({ clubId }: Props) {
   }
 
   function field(key: keyof Draft, value: string) {
-    setForm(f => ({ ...f, [key]: orNull(value) }));
+    // Keep what was typed (spaces and line breaks included); it is tidied when saved.
+    setForm(f => ({ ...f, [key]: value }));
   }
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">Loading venues…</p>;
@@ -114,10 +131,22 @@ export function VenueProfilesSection({ clubId }: Props) {
       </div>
       <p className="text-xs text-muted-foreground">
         What depends on where a trial is held. A show&apos;s premium uses the venue whose name
-        matches the show&apos;s venue name, so moving a show changes the vet and hotels it prints.
+        matches the show&apos;s Location (set under Edit show), so moving a show changes the vet and
+        hotels it prints.
       </p>
 
-      {profiles.length === 0 && !open && (
+      {isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Could not load the venues. Reload before adding one, so a venue is not entered twice.
+        </p>
+      )}
+      {deleteMutation.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          Could not delete the venue. Try again.
+        </p>
+      )}
+
+      {profiles.length === 0 && !open && !isError && (
         <p className="text-xs text-muted-foreground">
           No venues yet. Until you add one, a premium prints the vet and hotels from the template.
         </p>
@@ -129,15 +158,34 @@ export function VenueProfilesSection({ clubId }: Props) {
           <Button size="sm" variant="ghost" onClick={() => openEdit(profile)}>
             Edit venue {profile.venueName}
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Delete venue ${profile.venueName}`}
-            disabled={deleteMutation.isPending}
-            onClick={() => deleteMutation.mutate(profile.id)}
-          >
-            <Trash2 className="w-3 h-3" />
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Delete venue ${profile.venueName}`}
+                disabled={deleteMutation.isPending}
+              >
+                <Trash2 className="w-3 h-3" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete venue?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete &quot;{profile.venueName}&quot; and its vet, hotels
+                  and directions. Premiums not yet regenerated fall back to the template. This
+                  action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => deleteMutation.mutate(profile.id)}>
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       ))}
 

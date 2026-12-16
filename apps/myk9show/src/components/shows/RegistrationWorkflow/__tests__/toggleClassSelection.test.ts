@@ -219,3 +219,17 @@ describe('toggleClassSelection — the cart-readiness gate (MYK9-542)', () => {
     expect(opts.onBlockedByCart).not.toHaveBeenCalled();
   });
 });
+
+describe('toggleClassSelection — fee in cents (MYK9-3099)', () => {
+  it.each([
+    [29.99, 2999],
+    [30, 3000],
+    [19.95, 1995],
+    [0.07, 7],
+  ])('a $%s fee goes to the cart as %s whole cents', async (entryFee, cents) => {
+    const opts = makeHarness({ entryFee });
+    await toggleClassSelection(opts);
+
+    expect(opts.addItem).toHaveBeenCalledWith({ dogId: 'd1', classId: 'c1', entryFeeCents: cents });
+  });
+});

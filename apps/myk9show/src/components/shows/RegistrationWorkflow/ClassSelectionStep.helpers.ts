@@ -239,7 +239,7 @@ export async function toggleClassSelection({
   setAddingItem(`${dogId}-${classId}`);
   let added: boolean;
   try {
-    added = await addItem({ dogId, classId, entryFeeCents: entryFee * 100 });
+    added = await addItem({ dogId, classId, entryFeeCents: Math.round(entryFee * 100) });
   } finally {
     setAddingItem(null);
   }

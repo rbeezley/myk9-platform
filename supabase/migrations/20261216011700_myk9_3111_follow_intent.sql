@@ -102,7 +102,7 @@ BEGIN
          AND (
            auth.uid() = i.auth_user_id
            -- Card fulfilment has no signed-in user. Then only the account whose
-           -- cart is being paid (or was just paid) for this dog spends its tick,
+           -- cart is being fulfilled right now for this dog (an earlier paid cart does not count) spends its tick,
            -- never a co-owner's tick who abandoned their own checkout.
            OR (auth.uid() IS NULL AND EXISTS (
                  SELECT 1
@@ -111,7 +111,7 @@ BEGIN
                    JOIN public.entry_cart_items eci ON eci.cart_id = ec.id
                   WHERE ep.auth_user_id = i.auth_user_id
                     AND ec.show_id = p_show_id
-                    AND ec.status IN ('fulfilling', 'submitted')
+                    AND ec.status = 'fulfilling'
                     AND eci.dog_id = p_dog_id))
          )
       RETURNING i.auth_user_id, i.created_at

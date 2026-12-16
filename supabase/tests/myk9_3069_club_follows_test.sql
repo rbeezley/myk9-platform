@@ -389,6 +389,11 @@ SELECT pg_temp.expect_eq(
 
 -- F8k her checkout was abandoned and a co-owner pays: the service-role entry does not spend her tick
 DELETE FROM public.entry_carts WHERE id = pg_temp.id('811');
+-- An earlier paid cart of hers stays on file next to the abandoned one.
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('813'), ep.id, pg_temp.id('101'), 'submitted' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('813'), pg_temp.id('402'), pg_temp.id('301'), 3000);
 INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
 SELECT pg_temp.id('812'), ep.id, pg_temp.id('101'), 'active' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
 INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)

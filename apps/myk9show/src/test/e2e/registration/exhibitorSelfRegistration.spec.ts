@@ -284,6 +284,9 @@ test('exhibitor card entry hands off to cart checkout without enrollment writes'
     // and only once it carries a price — a read taken before the totals settle
     // yields NaN and the comparison then asserts "$NaN" against real money.
     await expect(entryFees).toContainText(/\$\d+\.\d{2}/);
+    // Visible, not merely present: a responsive CSS regression must not hide a fee.
+    await expect(platformFee).toBeVisible();
+    await expect(cardProcessing).toBeVisible();
     await expect(platformFee).toContainText(/\$\d+\.\d{2}/);
     await expect(cardProcessing).toContainText(/\$\d+\.\d{2}/);
     const cents = async (row: typeof entryFees) =>

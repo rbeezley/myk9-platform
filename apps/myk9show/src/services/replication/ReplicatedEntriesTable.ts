@@ -39,6 +39,9 @@ export type { ReplicatedEntry };
 export { WITHDRAW_OWN_ENTRY_RPC };
 
 export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
+  /** New entry id -> class, for saved class changes whose new row is not in the replica yet. */
+  private readonly movedSeats = new Map<string, string>();
+
   constructor() {
     super('entries', { logger });
   }
@@ -190,6 +193,7 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
     });
     this.reportSetResult(input.sourceEntryId, moved.result);
     if (!moved.mutationId) throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
+    this.movedSeats.set(input.newEntryId, input.targetClassId);
     logger.log(
       `[${this.getTableName()}] Queued move-up ${input.sourceEntryId} -> ${input.newEntryId} via ${MOVE_UP_ENTRY_RPC}`
     );
@@ -197,15 +201,25 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   }
 
   /**
-   * Saved class changes into a class that no pull has shown yet: each holds a seat the server
-   * will give it, so the capacity guard counts them (the server does not enforce the limit).
+   * Saved class changes into a class whose new row no pull has brought yet: each holds a seat
+   * the server will give it, so the capacity guard counts them (the server does not enforce
+   * the limit). A seat stays held after the change uploads, until the new row is in the
+   * replica, because the upload clears the queue before the pull that brings the row.
    */
   async countPendingMovesInto(classId: string): Promise<number> {
     const pending = await this.mutationManager?.getPendingMutationsForTable(this.getTableName());
-    return (pending ?? []).filter(
-      mutation =>
-        mutation.rpc?.name === MOVE_UP_ENTRY_RPC && mutation.rpc.args?.p_target_class_id === classId
-    ).length;
+    for (const mutation of pending ?? []) {
+      const args = mutation.rpc?.name === MOVE_UP_ENTRY_RPC ? mutation.rpc.args : undefined;
+      if (args?.p_new_entry_id) {
+        this.movedSeats.set(String(args.p_new_entry_id), String(args.p_target_class_id));
+      }
+    }
+    let held = 0;
+    for (const [newEntryId, targetClassId] of [...this.movedSeats]) {
+      if (await this.get(newEntryId)) this.movedSeats.delete(newEntryId);
+      else if (targetClassId === classId) held += 1;
+    }
+    return held;
   }
 
   /**

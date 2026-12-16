@@ -11,7 +11,7 @@ describe('palette tasks for the rendered-text walk', () => {
   });
 
   it('passes a panel that shows its text and fails a page that stayed put', () => {
-    const edit = PALETTE_TASKS.find(t => t.task === 'Show details')!;
+    const edit = PALETTE_TASKS.find(t => t.task === 'Edit show details')!;
     expect(opensExpectedPanel(['Edit Show', 'Editing details for Heartland'], edit.expects)).toBe(
       true
     );

@@ -325,7 +325,7 @@ test('records the text the secretary report, label and show desk screens render'
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
-    await page.getByRole('dialog').getByText('Show details', { exact: true }).first().click();
+    await page.getByRole('dialog').getByText('Edit show details', { exact: true }).first().click();
     const editTabs = page.getByRole('dialog').getByRole('tab');
     await editTabs.first().waitFor();
     for (let index = 0; index < (await editTabs.count()); index += 1) {

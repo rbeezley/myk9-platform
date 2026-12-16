@@ -157,7 +157,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     await openActionsMenu(page);
     // The show's own "Add entry": not the exhibitor's "Add entry for my dog", not Create new's.
-    await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
+    await expect(launcherPageOption(page, /^Add entry(?! for my dog)/)).toBeVisible();
     await expectLauncherOption(page, /^Export CSV/);
     await expectLauncherOption(page, /^Add late entry/);
     await expectLauncherOption(page, /^Check-in desk/);

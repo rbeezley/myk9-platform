@@ -2,15 +2,18 @@
 -- no money has touched it.
 --
 -- Asserted here:
---   * a show with only unpaid entries, an idle cart, a failed card order and an
---     expired payment link still deletes for a club secretary (owner decision
---     2026-12-15: unpaid entries go with the show), and its preview reads
---     money 0, blocking 0;
+--   * a show with only unpaid entries, an idle cart, a cart whose Stripe page
+--     expired over an hour ago, a failed card order, an expired payment link
+--     and an open link older than its page's life still deletes for a club
+--     secretary (owner decision 2026-12-15: unpaid entries go with the show),
+--     and its preview reads money 0, blocking 0;
 --   * each money or checkout record alone refuses the delete with MK010 and
 --     leaves the show live: a refunded Stripe entry, an enrollment with money,
 --     a desk payment, a pending card order, a cart with a live Stripe session,
---     a cart being fulfilled, an open payment link; the preview reports
---     money 1 and blocking 1 for each;
+--     a cart being fulfilled, an open payment link, an ABANDONED cart whose
+--     page is still payable, a refund request, and a card order linked only
+--     through the show's enrollment; the preview reports money 1 and
+--     blocking 1 for each;
 --   * a site admin's override with a reason still deletes such a show;
 --   * private.count_show_money_blockers is executable by nobody but its owner.
 --
@@ -46,21 +49,21 @@ INSERT INTO public.user_roles (user_id, auth_user_id, role_id, is_active)
 SELECT '00000000-0000-0000-0000-000003114013', '00000000-0000-0000-0000-000003114103', r.id, true
 FROM public.roles r WHERE r.name = 'site_admin';
 
--- S0 is the clean show; S1..S7 each carry exactly one money record.
+-- S0 is the clean show; S1..S9 and SA each carry exactly one money record.
 INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
 SELECT ('00000000-0000-0000-0000-00000311403' || n)::uuid, 'MYK9-3114 Show ' || n, 'AKC',
        current_date, current_date, 'draft', '00000000-0000-0000-0000-000003114021'
-FROM generate_series(0, 7) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
 
 INSERT INTO public.trials (id, show_id, name, date)
 SELECT ('00000000-0000-0000-0000-00000311404' || n)::uuid, ('00000000-0000-0000-0000-00000311403' || n)::uuid,
        'MYK9-3114 Trial ' || n, current_date
-FROM generate_series(0, 7) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
 
 INSERT INTO public.classes (id, trial_id, name)
 SELECT ('00000000-0000-0000-0000-00000311405' || n)::uuid, ('00000000-0000-0000-0000-00000311404' || n)::uuid,
        'MYK9-3114 Class ' || n
-FROM generate_series(0, 7) AS n;
+FROM unnest(ARRAY['0','1','2','3','4','5','6','7','8','9','a']) AS n;
 
 INSERT INTO public.dogs (id, call_name, breed, owner_id)
 SELECT ('00000000-0000-0000-0000-00000311406' || n)::uuid, 'MYK9-3114 Dog ' || n, 'Border Collie',
@@ -124,11 +127,37 @@ SELECT '00000000-0000-0000-0000-000003114076', ep.id, '00000000-0000-0000-0000-0
 FROM public.exhibitor_profiles ep
 WHERE ep.auth_user_id = '00000000-0000-0000-0000-000003114104';
 
--- S0: an expired payment link. S7: an open one.
-INSERT INTO public.entry_payment_links (show_id, entry_ids, stripe_checkout_session_id, status, amount_cents)
+-- S0: an expired payment link, and an open one whose 23-hour page has long
+-- expired. S7: an open one made just now.
+INSERT INTO public.entry_payment_links (show_id, entry_ids, stripe_checkout_session_id, status, amount_cents, created_at)
 VALUES
-  ('00000000-0000-0000-0000-000003114030', ARRAY[]::uuid[], 'cs_myk9_3114_link_expired', 'expired', 3000),
-  ('00000000-0000-0000-0000-000003114037', ARRAY[]::uuid[], 'cs_myk9_3114_link_open', 'open', 3000);
+  ('00000000-0000-0000-0000-000003114030', ARRAY[]::uuid[], 'cs_myk9_3114_link_expired', 'expired', 3000, now()),
+  ('00000000-0000-0000-0000-000003114030', ARRAY[]::uuid[], 'cs_myk9_3114_link_stale', 'open', 3000, now() - interval '2 days'),
+  ('00000000-0000-0000-0000-000003114037', ARRAY[]::uuid[], 'cs_myk9_3114_link_open', 'open', 3000, now());
+
+-- S0: an expired cart whose Stripe page expired three hours ago. S8: a cart the
+-- exhibitor cleared during checkout (abandoned, session kept) whose page is
+-- still payable.
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status, stripe_checkout_session_id, expires_at)
+SELECT '00000000-0000-0000-0000-000003114071', ep.id, '00000000-0000-0000-0000-000003114030', 'expired', 'cs_myk9_3114_stale', now() - interval '3 hours'
+FROM public.exhibitor_profiles ep
+WHERE ep.auth_user_id = '00000000-0000-0000-0000-000003114104';
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status, stripe_checkout_session_id, expires_at)
+SELECT '00000000-0000-0000-0000-000003114078', ep.id, '00000000-0000-0000-0000-000003114038', 'abandoned', 'cs_myk9_3114_abandoned', now() + interval '20 minutes'
+FROM public.exhibitor_profiles ep
+WHERE ep.auth_user_id = '00000000-0000-0000-0000-000003114104';
+
+-- S9: a refund owed for a charge no order or entry records.
+INSERT INTO public.refund_requests (kind, status, stripe_checkout_session_id, stripe_payment_intent_id, amount_cents, reason, show_id)
+VALUES ('unfulfilled_charge', 'pending', 'cs_myk9_3114_unfulfilled', 'pi_myk9_3114_unfulfilled', 3000, 'MYK9-3114 test', '00000000-0000-0000-0000-000003114039');
+
+-- SA: a card order that names no show, only one of the show's enrollments.
+INSERT INTO public.enrollments (id, show_id, handler_id, payment_status)
+VALUES ('00000000-0000-0000-0000-00000311409a', '00000000-0000-0000-0000-00000311403a',
+        '00000000-0000-0000-0000-000003114014', 'pending');
+INSERT INTO public.stripe_orders (id, amount_cents, status, show_id, enrollment_id, order_type)
+VALUES ('00000000-0000-0000-0000-00000311409b', 3000, 'pending', NULL,
+        '00000000-0000-0000-0000-00000311409a', 'entry');
 
 RESET ROLE;
 
@@ -136,8 +165,10 @@ DO $$
 BEGIN
   IF (SELECT count(*) FROM public.entry_carts WHERE id IN (
         '00000000-0000-0000-0000-000003114070',
+        '00000000-0000-0000-0000-000003114071',
         '00000000-0000-0000-0000-000003114075',
-        '00000000-0000-0000-0000-000003114076')) <> 3 THEN
+        '00000000-0000-0000-0000-000003114076',
+        '00000000-0000-0000-0000-000003114078')) <> 5 THEN
     RAISE EXCEPTION 'FIXTURE the carts were not created (no exhibitor profile?)';
   END IF;
   IF (SELECT count(*) FROM public.show_payments
@@ -174,7 +205,10 @@ BEGIN
       ('00000000-0000-0000-0000-000003114034'::uuid, 'pending card order'),
       ('00000000-0000-0000-0000-000003114035'::uuid, 'cart with a live session'),
       ('00000000-0000-0000-0000-000003114036'::uuid, 'cart being fulfilled'),
-      ('00000000-0000-0000-0000-000003114037'::uuid, 'open payment link')
+      ('00000000-0000-0000-0000-000003114037'::uuid, 'open payment link'),
+      ('00000000-0000-0000-0000-000003114038'::uuid, 'abandoned cart with a payable page'),
+      ('00000000-0000-0000-0000-000003114039'::uuid, 'refund request'),
+      ('00000000-0000-0000-0000-00000311403a'::uuid, 'card order through an enrollment')
     ) AS cases(show_id, label)
   LOOP
     v_preview := public.delete_preview('show', v_show);

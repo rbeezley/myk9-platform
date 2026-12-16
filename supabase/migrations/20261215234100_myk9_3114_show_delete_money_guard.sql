@@ -54,27 +54,56 @@ AS $$
           ))
     -- Desk cash and check money, payments and refunds alike.
     + (SELECT count(*) FROM public.show_payments sp WHERE sp.show_id = p_show_id)
-    -- Card orders that are under way or took money.
+    -- Card orders that are under way or took money, named by the show or
+    -- through one of its enrollments (as hard_delete_show reads them).
     + (SELECT count(*) FROM public.stripe_orders so
-        WHERE so.show_id = p_show_id
+        WHERE (
+            so.show_id = p_show_id
+            OR so.enrollment_id IN (
+              SELECT en.id FROM public.enrollments en WHERE en.show_id = p_show_id
+            )
+          )
           AND so.status NOT IN ('failed', 'cancelled'))
-    -- Carts in or past checkout: a live Stripe session can still be paid.
+    -- Refunds owed or settled for money taken outside an order or paid entry
+    -- (an old checkout page paid after the cart changed, an overflow, a
+    -- payment link), whatever their status: money moved.
+    + (SELECT count(*) FROM public.refund_requests rr
+        WHERE rr.show_id = p_show_id
+          OR rr.cart_id IN (
+            SELECT ec.id FROM public.entry_carts ec WHERE ec.show_id = p_show_id
+          )
+          OR rr.entry_payment_link_id IN (
+            SELECT pl.id FROM public.entry_payment_links pl WHERE pl.show_id = p_show_id
+          ))
+    -- Carts past checkout, and any cart, in whatever status (an abandoned cart
+    -- keeps its session), whose Stripe page may still be paid. link_cart_checkout
+    -- sets expires_at to the page's own expiry; an hour of grace covers a
+    -- payment made just before expiry whose webhook has not landed yet.
     + (SELECT count(*) FROM public.entry_carts ec
         WHERE ec.show_id = p_show_id
           AND (
             ec.status IN ('fulfilling', 'submitted', 'refund_pending')
-            OR (ec.status = 'active' AND ec.stripe_checkout_session_id IS NOT NULL)
+            OR (
+              ec.stripe_checkout_session_id IS NOT NULL
+              AND COALESCE(ec.expires_at, 'infinity'::timestamptz) > now() - interval '1 hour'
+            )
           ))
-    -- Payment links an exhibitor can still pay, or already paid.
+    -- Payment links already paid, or open and still payable. A link's Stripe
+    -- page lives 23 hours from just before the row is written
+    -- (stripe-payment-link LINK_LIFETIME_SECONDS); 25 hours adds the same grace.
     + (SELECT count(*) FROM public.entry_payment_links pl
         WHERE pl.show_id = p_show_id
-          AND pl.status IN ('open', 'paid'))
+          AND (
+            pl.status = 'paid'
+            OR (pl.status = 'open' AND pl.created_at > now() - interval '25 hours')
+          ))
   )::integer;
 $$;
 COMMENT ON FUNCTION private.count_show_money_blockers(uuid) IS
   'MYK9-3114: money and checkout records (refunded or Stripe-touched entries, enrollments '
-  'with money, desk payments, live Stripe orders, carts in checkout, open or paid payment '
-  'links) that refuse soft_delete_show. Read by delete_preview too. Internal.';
+  'with money, desk payments, live Stripe orders, refund requests, carts with a payable or '
+  'paid checkout, payable or paid payment links) that refuse soft_delete_show. Read by '
+  'delete_preview too. Internal.';
 REVOKE ALL ON FUNCTION private.count_show_money_blockers(uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 
@@ -129,12 +158,24 @@ BEGIN
   -- blocks) any insert that references it (a new order, cart, desk payment or
   -- payment link takes FOR KEY SHARE on it), and locking the existing money
   -- rows of this show waits for a concurrent status change (a cart getting a
-  -- Stripe session, an order succeeding, a desk payment on an enrollment).
+  -- Stripe session, an order succeeding, a desk payment on an enrollment). A
+  -- refund request names the show, a cart or a link by foreign key, so a new
+  -- one waits on those locks too.
   PERFORM 1 FROM public.shows s WHERE s.id = p_show_id FOR UPDATE;
   PERFORM 1 FROM public.entry_carts ec WHERE ec.show_id = p_show_id FOR UPDATE;
   PERFORM 1 FROM public.entry_payment_links pl WHERE pl.show_id = p_show_id FOR UPDATE;
-  PERFORM 1 FROM public.stripe_orders so WHERE so.show_id = p_show_id FOR UPDATE;
   PERFORM 1 FROM public.enrollments en WHERE en.show_id = p_show_id FOR UPDATE;
+  PERFORM 1 FROM public.stripe_orders so
+  WHERE so.show_id = p_show_id
+     OR so.enrollment_id IN (SELECT en.id FROM public.enrollments en WHERE en.show_id = p_show_id)
+  FOR UPDATE;
+  PERFORM 1 FROM public.refund_requests rr
+  WHERE rr.show_id = p_show_id
+     OR rr.cart_id IN (SELECT ec.id FROM public.entry_carts ec WHERE ec.show_id = p_show_id)
+     OR rr.entry_payment_link_id IN (
+       SELECT pl.id FROM public.entry_payment_links pl WHERE pl.show_id = p_show_id
+     )
+  FOR UPDATE;
   v_money := private.count_show_money_blockers(p_show_id);
   IF v_money > 0 AND p_override IS NOT TRUE THEN
     RAISE EXCEPTION 'This show has payments or a checkout in progress. Cancel the show instead of deleting it.'

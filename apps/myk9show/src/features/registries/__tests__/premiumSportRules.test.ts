@@ -18,8 +18,8 @@ describe('registry premium sport rules (MYK9-3126)', () => {
       .map(rule => rule.text)
       .join(' ');
     expect(text).not.toMatch(/\d{1,2}:\d{2}/);
-    // The one number is the AKC's own 30-minute transfer notice, not a club's.
-    expect(text.match(/\b\d+ minutes\b/g)).toEqual(['30 minutes']);
+    // Transfer timing is left to the Regulations, so no deadline is restated here.
+    expect(text.match(/\b\d+ minutes\b/g)).toBeNull();
   });
 
   it('adds nothing for UKC or ASCA', () => {

@@ -96,8 +96,11 @@ export function threeDayPremium(
           'Hillcrest, MO',
           'Riverton, KS',
         ][j],
+        // Same labels as the trial's classes below (Novice is split into A and B).
         classes: LEVELS.flatMap(level =>
-          ELEMENTS.filter((_, e) => (e + d + j) % 4 === 0).map(el => `${el} ${level}`)
+          ELEMENTS.filter((_, e) => (e + d + j) % 4 === 0).flatMap(el =>
+            level === 'Novice' ? [`${el} Novice A`, `${el} Novice B`] : [`${el} ${level}`]
+          )
         ),
       })),
       classes: [

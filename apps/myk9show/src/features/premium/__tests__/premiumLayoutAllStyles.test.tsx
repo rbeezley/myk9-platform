@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 import { threeDayPremium } from './fixtures/threeDayPremium';
+import { formatPremiumClassLabel } from '../premiumClassLabel';
 import { renderPremiumPages, type PdfPage } from './fixtures/renderRealPdf';
 
 // The app test setup swaps @react-pdf for plain DOM; this file needs the real layout engine so
@@ -197,4 +198,18 @@ describe('poster headline with long words (MYK9-3125)', () => {
     },
     60_000
   );
+});
+
+// A judge's class that is not one of the trial's labels is dropped when the premium prints, which
+// would let the layout checks pass on a smaller show than the fixture claims to be.
+describe('three-day fixture (MYK9-3125)', () => {
+  it('assigns every judge only classes the trial runs, and leaves none out', () => {
+    const premium = threeDayPremium('monogram', 'AKC');
+    for (const trial of premium.trials) {
+      const labels = new Set(trial.classes.map(c => formatPremiumClassLabel(c)));
+      const assigned = trial.judges.flatMap(j => j.classes ?? []);
+      expect(assigned.filter(label => !labels.has(label))).toEqual([]);
+      expect(assigned.some(label => label.endsWith('Novice A'))).toBe(true);
+    }
+  });
 });

@@ -113,20 +113,25 @@ export function GazetteBody({ data, tokens }: Props) {
           </View>
         )}
 
-        {hasJudges && (
-          <View style={sectionStyle} wrap={false}>
-            <View style={headerWrapStyle}>
-              <Text style={headerTextStyle}>Judges</Text>
-            </View>
-            {trials.flatMap((trial, ti) =>
-              trial.judges.map((j, ji) => (
-                <Text key={`${ti}-${ji}`} style={denseStyle}>
-                  {judgeBlockText(j)}
-                </Text>
-              ))
-            )}
-          </View>
-        )}
+        {/* One card per trial: a single card of every day's judges grows taller than a page and is cut off (MYK9-3125). */}
+        {hasJudges &&
+          trials.map(
+            (trial, ti) =>
+              trial.judges.length > 0 && (
+                <View key={ti} style={sectionStyle} wrap={false}>
+                  <View style={headerWrapStyle}>
+                    <Text style={headerTextStyle}>
+                      {trials.length > 1 ? `Judges · ${trial.name}` : 'Judges'}
+                    </Text>
+                  </View>
+                  {trial.judges.map((j, ji) => (
+                    <Text key={ji} style={denseStyle}>
+                      {judgeBlockText(j)}
+                    </Text>
+                  ))}
+                </View>
+              )
+          )}
 
         {hasTrials && (
           <View style={sectionStyle} wrap={false}>

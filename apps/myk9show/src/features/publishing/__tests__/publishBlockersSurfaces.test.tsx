@@ -17,6 +17,12 @@ vi.mock('../usePublishBlockers', () => ({
   usePublishBlockers: () => harness.show,
   useClubPublishBlockers: () => harness.club,
 }));
+vi.mock('@/components/shows/waitListSettingsQuery', () => ({
+  waitListSettingsQueryOptions: () => ({
+    queryKey: ['waitlist-settings', 'show-1'],
+    queryFn: async () => ({ drawPeriod: { closeDate: null, closeTime: null } }),
+  }),
+}));
 vi.mock('../useClubAdminEmail', () => ({ useClubAdminEmail: () => undefined }));
 vi.mock('@/features/payments/useCanOpenClubPayments', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/payments/useCanOpenClubPayments')>()),
@@ -195,5 +201,42 @@ describe('Show Created overlay (MYK9-2198)', () => {
     expect(
       screen.getByRole('link', { name: /fix it: your club has not finished/i })
     ).toHaveAttribute('href', '/clubs/club-1?tab=payments');
+  });
+});
+
+describe('draw window line (MYK9-3070)', () => {
+  const drawOnly: PublishBlockersState = {
+    state: 'ready',
+    blockers: [{ key: 'draw_window_too_short', waitingOn: 'secretary', eta: null }],
+  };
+
+  it('links to the entry dates while the draft is still short', async () => {
+    harness.show = drawOnly;
+    render(
+      <ShowPublishBlockers
+        showId="show-1"
+        clubId="club-1"
+        status="draft"
+        draftEntryDates={{ open: '2027-03-01', close: '2027-03-03' }}
+      />
+    );
+    expect(await screen.findByText(/at least 7 days/i)).toBeInTheDocument();
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      '/shows/show-1?edit=true&editFocus=entry-dates'
+    );
+  });
+
+  it('shows the line as fixed once the draft holds a long enough window', async () => {
+    harness.show = drawOnly;
+    render(
+      <ShowPublishBlockers
+        showId="show-1"
+        clubId="club-1"
+        status="draft"
+        draftEntryDates={{ open: '2027-03-01', close: '2027-03-20' }}
+      />
+    );
+    expect(await screen.findByText(/at least 7 days/i)).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByRole('link')).toBeNull());
   });
 });

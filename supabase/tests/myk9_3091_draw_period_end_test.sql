@@ -200,11 +200,12 @@ SELECT pg_temp.expect_eq(
 
 -- P7 entries opening postponed past the draw period end: the period ends with entries instead
 UPDATE public.shows
-SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date + 6)::timestamp AT TIME ZONE 'UTC'
+SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date + 6)::timestamp AT TIME ZONE 'UTC',
+    entry_close_date = ((now() AT TIME ZONE 'UTC')::date + 20)::timestamp AT TIME ZONE 'UTC'  -- MYK9-3070: keep 7+ days
 WHERE id = pg_temp.id('102');
 SELECT pg_temp.expect_eq(
   private.show_draw_closes_at(pg_temp.id('102'))::text,
-  ((((now() AT TIME ZONE 'UTC')::date + 10) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
+  ((((now() AT TIME ZONE 'UTC')::date + 20) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
   'P7 a draw period end before entries open is ignored');
 
 -- P8 what the wizard asks
@@ -256,7 +257,7 @@ SET entry_open_date = ((now() AT TIME ZONE 'UTC')::date + 4)::timestamp AT TIME 
 WHERE id = pg_temp.id('102');
 SELECT pg_temp.expect_eq(
   private.show_draw_closes_at(pg_temp.id('102'))::text,
-  ((((now() AT TIME ZONE 'UTC')::date + 10) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
+  ((((now() AT TIME ZONE 'UTC')::date + 20) + TIME '23:59') AT TIME ZONE 'UTC' + INTERVAL '1 minute')::text,
   'P11 an end at the opening minute is ignored');
 
 ROLLBACK;

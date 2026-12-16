@@ -1,26 +1,14 @@
 import { Command } from 'cmdk';
-import { Kbd } from '@/components/ui/kbd';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { LauncherRowData } from './launcherTypes';
-
-function ShortcutKeys({ keys }: { keys: string }) {
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-0.5">
-      {keys.split(' ').map((key, i) => (
-        <Kbd key={i} size="lg">
-          {key}
-        </Kbd>
-      ))}
-    </span>
-  );
-}
 
 /**
  * One launcher row, the same everywhere (MYK9-2754): the action's own icon, a 16px label and an
  * optional 14px second line, at least 48px tall. Hover is a grey fill; the keyboard's selection adds
  * a ring. A greyed row carries its reason as the second line and nothing else, and cannot be chosen.
- * One pill per row: the registry's badge, else a registered shortcut, else nothing.
+ * One pill per row at most: the registry's badge. Chord shortcuts are not drawn here (MYK9-3119):
+ * they do not work while the search field has focus; `? All shortcuts` lists them.
  */
 export function LauncherRow({ row, inline = false }: { row: LauncherRowData; inline?: boolean }) {
   const disabled = !row.select;
@@ -64,8 +52,6 @@ export function LauncherRow({ row, inline = false }: { row: LauncherRowData; inl
         >
           {row.badge}
         </Badge>
-      ) : !disabled && row.shortcut ? (
-        <ShortcutKeys keys={row.shortcut} />
       ) : null}
     </Command.Item>
   );

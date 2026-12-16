@@ -11,7 +11,7 @@ export interface PaletteTask {
 }
 
 export const PALETTE_TASKS: readonly PaletteTask[] = [
-  { task: 'Show details', expects: /^Editing details for /i },
+  { task: 'Edit show details', expects: /^Editing details for /i },
   {
     task: 'Add entry',
     expects: /^Find the dog or its owner, or add them, then choose classes and payment\.$/i,

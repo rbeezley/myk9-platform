@@ -690,10 +690,11 @@ Secretary: Jane Smith
 Secretary Email: jane@test.com
 Secretary Phone: (918) 555-0000
 Secretary Mail: 456 Oak Ave
-Judges
+Judges · Saturday Trial 1
 Alice Judge, Springfield, IL
 Container Novice A
 Carl Judge
+Judges · Sunday Trial 2
 Alice Judge
 Vehicle Master
 Classes
@@ -773,10 +774,11 @@ Secretary: Jane Smith
 Secretary Email: jane@test.com
 Secretary Phone: (918) 555-0000
 Secretary Mail: 456 Oak Ave
-Judges
+Judges · Saturday Trial 1
 Alice Judge, Springfield, IL
 Container Novice A
 Carl Judge
+Judges · Sunday Trial 2
 Alice Judge
 Vehicle Master
 Classes
@@ -874,10 +876,11 @@ Secretary: Jane Smith
 Secretary Email: jane@test.com
 Secretary Phone: (918) 555-0000
 Secretary Mail: 456 Oak Ave
-Judges
+Judges · Saturday Trial 1
 Alice Judge, Springfield, IL
 Container Novice A
 Carl Judge
+Judges · Sunday Trial 2
 Alice Judge
 Vehicle Master
 Classes
@@ -2247,7 +2250,8 @@ Chair: Bob Jones · bob@test.com · (918) 555-0001
 Trials & Judges
 Saturday Trial 1
 June 1, 2026 at 9:00 AM · Event AKC-2026-001
-Judged by Alice Judge, Springfield, IL (Container Novice A) & Carl Judge
+Judged by Alice Judge, Springfield, IL (Container Novice A)
+Carl Judge
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2
 June 2, 2026
@@ -2311,7 +2315,8 @@ Chair: Bob Jones · bob@test.com · (918) 555-0001
 Trials & Judges
 Saturday Trial 1
 June 1, 2026 at 9:00 AM · Event UKC-2026-001
-Judged by Alice Judge, Springfield, IL (Container Novice A) & Carl Judge
+Judged by Alice Judge, Springfield, IL (Container Novice A)
+Carl Judge
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2
 June 2, 2026
@@ -2404,7 +2409,8 @@ Chair: Bob Jones · bob@test.com · (918) 555-0001
 Trials & Judges
 Saturday Trial 1
 June 1, 2026 at 9:00 AM · Event AKC-2026-001
-Judged by Alice Judge, Springfield, IL (Container Novice A) & Carl Judge
+Judged by Alice Judge, Springfield, IL (Container Novice A)
+Carl Judge
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2
 June 2, 2026

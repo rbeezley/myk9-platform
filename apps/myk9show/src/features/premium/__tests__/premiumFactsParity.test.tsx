@@ -185,6 +185,32 @@ describe('premium PDF facts parity (8 styles)', () => {
 
 const DANGLING_ENTRY_LABELS = /Opens\s*·\s*Closes|Closes\s*$|Closes\s*·|Entry Closes/m;
 
+describe('premium PDF prints when and where the draw is held (MYK9-3071)', () => {
+  const drawShow = (org: Org, style: PremiumStyle, held: boolean): GeneratedPremium => {
+    const premium = fullPremium(org, style);
+    premium.show.entryMethod = 'random_draw';
+    if (held) {
+      premium.show.drawHeldOn = '2026-05-20';
+      premium.show.drawHeldTime = '19:00:00';
+      premium.show.drawHeldPlace = 'Club house, 55 Oak Lane';
+    }
+    return premium;
+  };
+
+  it.each(ALL_STYLES)('%s states the draw day, time, zone and place', style => {
+    const text = pdfText('AKC', drawShow('AKC', style, true)).replace(/\s+/g, ' ');
+    expect(text).toContain(
+      'The draw is held Wednesday, May 20, 2026, 7:00 PM Central, at Club house, 55 Oak Lane.'
+    );
+  });
+
+  it.each(ALL_STYLES)('%s says nothing about the draw being held when it is not stated', style => {
+    const text = pdfText('AKC', drawShow('AKC', style, false)).replace(/\s+/g, ' ');
+    expect(text).toContain('Entries are taken by random draw.');
+    expect(text).not.toContain('The draw is held');
+  });
+});
+
 describe('premium PDF prints no placeholder for an empty fact (MYK9-2053)', () => {
   it('the dangling-label pattern matches a string that has the dangling label', () => {
     expect('Opens · Closes.').toMatch(DANGLING_ENTRY_LABELS);

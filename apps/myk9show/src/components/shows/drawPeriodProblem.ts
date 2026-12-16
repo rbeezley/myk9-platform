@@ -3,6 +3,7 @@ import {
   DEFAULT_ENTRY_CLOSE_TIME,
   DEFAULT_ENTRY_OPEN_TIME,
 } from '@/features/_shared/entryWindowMoment';
+import { drawWindowProblem } from '@/features/_shared/drawWindowMinimum';
 
 /** Why the moment cannot be saved, or null. Days and times compare as `YYYY-MM-DD HH:MM` text. */
 export function drawPeriodProblem(
@@ -29,5 +30,6 @@ export function drawPeriodProblem(
   ) {
     return 'The draw period has to end after entries open.';
   }
-  return null;
+  // MYK9-3070: AKC and UKC keep entries open at least 7 days before the draw.
+  return drawWindowProblem({ ...window, drawCloseDate: date, drawCloseTime: time });
 }

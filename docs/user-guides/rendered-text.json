@@ -1825,6 +1825,7 @@
         "Create new",
         "D",
         "Edit show",
+        "Edit show details",
         "esc",
         "Heartland Scent Work Classic",
         "Navigate",
@@ -9193,6 +9194,7 @@
         "Create new",
         "D",
         "Edit show",
+        "Edit show details",
         "Email delivery",
         "esc",
         "Heartland Scent Work Classic",
@@ -10071,7 +10073,7 @@
       ]
     },
     {
-      "screen": "palette: Show details",
+      "screen": "palette: Edit show details",
       "role": "secretary",
       "lines": [
         "(optional)",

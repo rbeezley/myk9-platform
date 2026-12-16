@@ -91,6 +91,9 @@ type DrawPeriodFacts = Partial<
     | 'drawCloseDate'
     | 'drawCloseTime'
     | 'drawRan'
+    | 'drawHeldOn'
+    | 'drawHeldTime'
+    | 'drawHeldPlace'
     | 'entryOpenDate'
     | 'entryOpenTime'
     | 'entryCloseDate'
@@ -109,8 +112,9 @@ type DrawPeriodFacts = Partial<
 export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
   if (show.entryMethod !== 'random_draw') return null;
   const ends = drawPeriodEnd(show);
+  const held = premiumDrawHeldText(show);
   if (!ends) {
-    return 'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
+    return `Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.${held}`;
   }
   const entries = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
   const moment = formatPremiumEntryMoment(ends.day, ends.time, show.entryWindowTimeZone);
@@ -119,7 +123,24 @@ export function premiumDrawPeriodText(show: DrawPeriodFacts): string | null {
     !entries || `${ends.day} ${ends.time}` < `${entries.day} ${entries.time}`
       ? ' Entries received after the draw are taken in the order received until entries close.'
       : '';
-  return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that.${after}`;
+  return `Entries are taken by random draw. The draw period ends ${moment}: entries received by then go into the draw, which is held after that.${held}${after}`;
+}
+
+/**
+ * MYK9-3071 (AKC Scent Work s.26): where the secretary stated when and where the draw is held, as a
+ * sentence to follow the draw period. Empty when none of it is stated; the time follows the day and
+ * is read in the show's zone, the place follows both.
+ */
+function premiumDrawHeldText(show: DrawPeriodFacts): string {
+  const place = show.drawHeldPlace?.trim();
+  const when = formatPremiumEntryMoment(
+    show.drawHeldOn,
+    show.drawHeldTime,
+    show.entryWindowTimeZone
+  );
+  if (!when && !place) return '';
+  if (when && place) return ` The draw is held ${when}, at ${place}.`;
+  return when ? ` The draw is held ${when}.` : ` The draw is held at ${place}.`;
 }
 
 /**

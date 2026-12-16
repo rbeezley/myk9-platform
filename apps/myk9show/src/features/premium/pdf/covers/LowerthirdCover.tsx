@@ -84,7 +84,7 @@ export function renderLowerthirdCover({
               </Text>
             </View>
             {venue && (
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text
                   style={{
                     fontFamily: t.bodyFont,

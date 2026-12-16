@@ -74,8 +74,8 @@ export function dayOfEntryCloseProblem(input: DayOfEntryInput): DayOfEntryProble
 /** What the secretary reads when the close cannot work with day-of entries. */
 export function dayOfEntryProblemText(problem: DayOfEntryProblem): string {
   return problem === 'close_not_event_day'
-    ? 'Day-of entries need entries to close on the first trial day. Change the closing date under Entry dates first.'
-    : 'Day-of entries cannot close earlier than one hour before the first trial starts. Change the closing time under Entry dates first.';
+    ? 'Day-of entries need entries to close on the first trial day. Change the closing date under Important Dates on the Basic Info tab first.'
+    : 'Day-of entries cannot close earlier than one hour before the first trial starts. Change the closing time under Important Dates on the Basic Info tab first.';
 }
 
 /** The refusal hint the database sends back, when a save is refused anyway. */

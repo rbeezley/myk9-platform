@@ -9,5 +9,4 @@ export type CommandAction = {
   action: () => void;
   keywords?: string[];
   category: 'navigation' | 'data' | 'actions';
-  shortcut?: string;
 };

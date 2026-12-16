@@ -201,16 +201,17 @@ describe('CommandPalette show-action aliases (MYK9-672)', () => {
         target: { value: term },
       });
 
-      expect(screen.getByRole('option', { name: /^add entry\b/i })).toBeVisible();
+      expect(screen.getByRole('option', { name: /^add entry(?! for my dog)/i })).toBeVisible();
     }
   );
 
   it('keeps the visible label free of the aliases', () => {
     renderOnShowPage();
 
-    const option = screen.getByRole('option', { name: /^add entry\b/i });
-    expect(option).toHaveTextContent('Add entry');
-    expect(option).not.toHaveTextContent(/mail|paper|phone|walk-up|on behalf/i);
+    const option = screen.getByRole('option', { name: /^add entry(?! for my dog)/i });
+    // The label stays plain; the second line (MYK9-3120) says what the row is for.
+    const label = option.querySelector('[data-slot="launcher-row-label"]');
+    expect(label).toHaveTextContent(/^Add entry$/);
   });
 });
 
@@ -521,17 +522,18 @@ describe('CommandPalette shortcut badges (task 3.1)', () => {
     expect(getShortcutKeysForCommand('check-in')).toBeUndefined();
   });
 
-  it('renders the registered key badges next to their commands', () => {
+  it('draws no key badges on the rows, browsing or searching (MYK9-3119)', () => {
     mockAuth([UserRole.SECRETARY], [RBAC_PERMISSIONS.PEOPLE_CREATE, PERMISSIONS.SHOW_CREATE]);
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    // Each shortcut renders as separate <Kbd> key segments (e.g. "C P" -> "C", "P").
+    // Only the footer's hints are keycaps; chord shortcuts live in "All shortcuts".
+    const footerHints = screen.getByTestId('launcher').querySelectorAll('kbd').length;
     const addPerson = screen.getByTestId('launcher-action-create-person');
-    expect(within(addPerson).getByText('C')).toBeInTheDocument();
-    expect(within(addPerson).getByText('P')).toBeInTheDocument();
+    expect(addPerson.querySelector('kbd')).toBeNull();
     type('dogs');
-    expect(screen.getAllByText('G').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('launcher').querySelectorAll('kbd')).toHaveLength(footerHints);
+    for (const row of screen.getAllByRole('option')) expect(row.querySelector('kbd')).toBeNull();
   });
 });
 

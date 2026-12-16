@@ -13,11 +13,13 @@ describe('registry premium sport rules (MYK9-3126)', () => {
     ]);
   });
 
-  it('names no club-specific time or deadline, which belong to the club’s own hours', () => {
+  it('names no clock time of a club, whose hours belong in its own Show Hours', () => {
     const text = getPremiumSportRules('AKC')
       .map(rule => rule.text)
       .join(' ');
-    expect(text).not.toMatch(/\d{1,2}:\d{2}|\b\d+ minutes\b/);
+    expect(text).not.toMatch(/\d{1,2}:\d{2}/);
+    // The one number is the AKC's own 30-minute transfer notice, not a club's.
+    expect(text.match(/\b\d+ minutes\b/g)).toEqual(['30 minutes']);
   });
 
   it('adds nothing for UKC or ASCA', () => {

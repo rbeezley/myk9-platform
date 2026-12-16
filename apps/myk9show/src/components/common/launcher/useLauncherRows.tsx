@@ -24,7 +24,6 @@ import {
   rankLauncherRows,
 } from '@/features/command-menu/launcherModel';
 import { useRosterWanted } from './useRosterWanted';
-import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
 import {
   ENTRY_ROW_PREFIX,
@@ -163,11 +162,6 @@ export function useLauncherRows(
       const { href, run, disabledReason } = action;
       // A registry item with neither a place nor an act is a bug: no dead row.
       if (!disabledReason && href === undefined && !run) return [];
-      // The palette's create ids keep their `add-*` form, which the shortcut table is keyed by.
-      const shortcut =
-        action.group === 'create'
-          ? getShortcutKeysForCommand(action.id.replace(/^create-/, 'add-'))
-          : undefined;
       return [
         {
           id: action.id,
@@ -184,7 +178,6 @@ export function useLauncherRows(
           ...optional('badge', action.badge),
           ...optional('badgeTone', action.badgeTone),
           ...optional('destructive', action.destructive),
-          ...optional('shortcut', shortcut),
           ...(disabledReason
             ? {}
             : {
@@ -214,7 +207,6 @@ export function useLauncherRows(
         description: place.description,
         keywords: place.keywords,
         icon: iconOf(place.icon),
-        ...optional('shortcut', getShortcutKeysForCommand(place.id)),
         select: choose(() => navigate(place.href)),
       })),
     ];

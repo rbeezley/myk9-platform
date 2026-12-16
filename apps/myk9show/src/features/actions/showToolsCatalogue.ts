@@ -380,6 +380,7 @@ export function buildShowToolsCatalogue(
     {
       id: 'show-add-mail-in-entry',
       label: 'Add entry',
+      description: 'Mail-in, phone or walk-up, new dogs too',
       // The reasons the label leaves out stay findable (MYK9-672, MYK9-3055).
       aliases: ['mail-in', 'mailed', 'paper', 'phone', 'walk-up', 'on behalf'],
       href: buildSecretaryRegistrationPath(showId),
@@ -404,6 +405,7 @@ export function buildShowToolsCatalogue(
       // A mode of the secretary flow, not a second way to add an entry (MYK9-954).
       id: 'show-tool-late-entry',
       label: 'Add late entry',
+      description: 'After entries have closed',
       aliases: ['late', 'late add'],
       href: buildShowDeskLateEntryPath(showId),
       group: 'tools-entries',
@@ -418,8 +420,9 @@ export function buildShowToolsCatalogue(
       // mounted, so the panel opens over the tab she is on; on a sibling route no shell is
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
-      label: 'Show details',
-      aliases: ['edit show', 'edit show details', 'settings', 'change show'],
+      label: 'Edit show details',
+      description: 'Dates, venue, policies, and premium',
+      aliases: ['show details', 'edit show', 'settings', 'change show'],
       href: shellMounted ? '?edit=true' : `/shows/${encodeURIComponent(showId)}?edit=true`,
       group: 'tools-setup',
       icon: 'edit',

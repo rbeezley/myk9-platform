@@ -89,20 +89,36 @@ function FoldableGroup({
 }
 
 /**
- * The view before typing: the page's groups in columns that follow the content, then Create new.
- * On a desktop Create new is a quiet bar along the bottom; on a phone its rows end the sheet.
+ * The show these rows act on, named above the list (not inside it, MYK9-3120) so scrolled rows
+ * never show through its padding: a secretary with two shows knows which one she is acting on.
+ * The dates sit beside the name so two shows of one club are never mistaken (MYK9-3056).
  */
-export function LauncherBrowse({
-  layout,
+export function LauncherShowBar({
   showName,
   showDates,
 }: {
-  layout: LauncherLayout<LauncherGroupData>;
-  /** The show these rows act on, named at the top so a secretary with two shows knows which. */
-  showName?: string | undefined;
-  /** Its dates, beside the name, so two shows of one club are never mistaken (MYK9-3056). */
+  showName: string;
   showDates?: string | undefined;
 }) {
+  return (
+    <p
+      className="flex items-baseline gap-2 border-b border-border bg-background px-4 py-1.5 text-sm font-semibold text-foreground"
+      data-testid="launcher-show-name"
+    >
+      {/* The name truncates; the dates never clip, so two shows stay told apart. */}
+      <span className="min-w-0 truncate" title={showName}>
+        {showName}
+      </span>
+      {showDates && <span className="shrink-0 font-normal text-muted-foreground">{showDates}</span>}
+    </p>
+  );
+}
+
+/**
+ * The view before typing: the page's groups in columns that follow the content, then Create new.
+ * On a desktop Create new is a quiet bar along the bottom; on a phone its rows end the sheet.
+ */
+export function LauncherBrowse({ layout }: { layout: LauncherLayout<LauncherGroupData> }) {
   const { columns, create, close } = layout;
   const isPhone = useMediaQuery(PHONE_QUERY);
   const flat = columns.flat();
@@ -115,20 +131,6 @@ export function LauncherBrowse({
     setChosen(current => new Map(current).set(id, !(current.get(id) ?? id === flat[0]?.id)));
   return (
     <>
-      {showName && (
-        <p
-          className="sticky top-0 z-10 flex items-baseline gap-2 bg-background px-2 pb-1 pt-1 text-sm font-semibold text-foreground"
-          data-testid="launcher-show-name"
-        >
-          {/* The name truncates; the dates never clip, so two shows stay told apart. */}
-          <span className="min-w-0 truncate" title={showName}>
-            {showName}
-          </span>
-          {showDates && (
-            <span className="shrink-0 font-normal text-muted-foreground">{showDates}</span>
-          )}
-        </p>
-      )}
       {folds ? (
         <div data-testid="launcher-columns" data-columns={1} className="space-y-1">
           {flat.map(group => (

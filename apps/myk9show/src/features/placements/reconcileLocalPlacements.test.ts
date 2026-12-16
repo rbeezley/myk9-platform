@@ -266,6 +266,53 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     );
   });
 
+  const resolved = (first: string, second: string): ServerEntryPlacement[] => [
+    { id: first, placement: 1, tie: null },
+    { id: second, placement: 2, tie: null },
+  ];
+  const queueCorrection = (baseline: string[] | null) =>
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          className: 'Container Novice',
+          trialId: 'trial-1',
+          orders: [{ id: 'o1', entryIds: ['a', 'b'], baseline, scores: { a: 's', b: 's' } }],
+        },
+      ],
+    });
+
+  it('sends an offline correction while myK9Show still holds the order it was made from', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    queueCorrection(['b', 'a']);
+    await reconcileLocalPlacements(
+      deps({ sendFlips, readServerClass: async () => resolved('b', 'a') })
+    );
+    expect(sendFlips).toHaveBeenCalledWith({ classId: 'class-1', orders: [['a', 'b']] });
+    expect(readLocalPlacements(SHOW).notices).toHaveLength(0);
+  });
+
+  it('settles quietly when myK9Show already holds the queued order', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    queueCorrection(['a', 'b']);
+    await reconcileLocalPlacements(
+      deps({ sendFlips, readServerClass: async () => resolved('a', 'b') })
+    );
+    expect(sendFlips).not.toHaveBeenCalled();
+    expect(readLocalPlacements(SHOW).flips).toHaveLength(0);
+    expect(readLocalPlacements(SHOW).notices).toHaveLength(0);
+  });
+
+  it('reports a conflict when myK9Show holds a third order', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    queueCorrection(['a', 'b']);
+    await reconcileLocalPlacements(
+      deps({ sendFlips, readServerClass: async () => resolved('b', 'a') })
+    );
+    expect(sendFlips).not.toHaveBeenCalled();
+    expect(readLocalPlacements(SHOW).notices).toHaveLength(1);
+  });
+
   it('gives each notice its own id', async () => {
     withState({ snapshots: { 'class-1': snapshot(3) } });
     await reconcileLocalPlacements(deps());

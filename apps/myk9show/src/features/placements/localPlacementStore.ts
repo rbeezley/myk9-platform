@@ -35,6 +35,11 @@ export interface StoredFlipOrder {
   entryIds: string[];
   /** `faults|points|time` per entry id when the flip was recorded; a changed score voids it. */
   scores: Record<string, string>;
+  /**
+   * The order myK9Show held for these dogs when the flip was first recorded here: null when the
+   * tie was still waiting for a flip. A correction is sent only while myK9Show still holds it.
+   */
+  baseline?: string[] | null;
 }
 
 export interface PendingFlip {
@@ -209,10 +214,18 @@ export function addPendingFlip(
     .filter(f => f.classId === flip.classId)
     .flatMap(f => f.orders.filter(order => !sameDogs(order)));
   orderCounter += 1;
-  const fresh = flip.orders.map((o, i) => ({
-    ...o,
-    id: o.id ?? `${Date.now()}-${orderCounter}-${i}`,
-  }));
+  const replaced = current.flips
+    .filter(f => f.classId === flip.classId)
+    .flatMap(f => f.orders.filter(sameDogs));
+  const fresh = flip.orders.map((o, i) => {
+    // Re-recording over a queued order keeps the baseline of the first one: what myK9Show holds.
+    const earlier = replaced.find(r => r.entryIds.some(id => o.entryIds.includes(id)));
+    return {
+      ...o,
+      baseline: earlier ? (earlier.baseline ?? null) : (o.baseline ?? null),
+      id: o.id ?? `${Date.now()}-${orderCounter}-${i}`,
+    };
+  });
   const merged: PendingFlip = { ...flip, orders: [...kept, ...fresh] };
   const ok = writeLocalPlacements(showId, {
     ...current,

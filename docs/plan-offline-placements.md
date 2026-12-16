@@ -47,3 +47,7 @@ The rule now exists on the device (`features/placements/placementRule.ts`, `rank
 ## Review round 6 (Codex): replay after a closed tab
 
 The retirement record lives in tab-session storage, so if an online correction's cleanup write failed and the app was closed and reopened, the old queued flip could come back. Instead of another storage record, reconciliation now checks myK9Show first: a queued flip is sent only when every dog in it is still shown as tied and waiting for a flip. Otherwise it is dropped with a notice ("already has a different result"). This covers any replay path, not only this one.
+
+## Review round 7 (Codex): offline corrections of a recorded flip
+
+The round 6 check dropped every queued order whose tie myK9Show had already decided, which also threw away a legitimate offline correction and warned falsely on unchanged groups. Each queued order now carries a baseline: the order myK9Show held when the flip was first recorded here (null for a tie still waiting). On reconnect: tie still waiting, send; myK9Show already holds the queued order, settle quietly; myK9Show still holds the baseline, send the correction; anything else, report a conflict and send nothing.

@@ -26,6 +26,8 @@ interface CoinFlipInput {
   orders: readonly (readonly string[])[];
   /** The scores each tied dog has now, kept with a flip recorded offline. */
   scores: Readonly<Record<string, ReturnType<typeof scoreSignature>>>;
+  /** Per group, the recorded order on show when the dialog opened; null for an unflipped tie. */
+  baselines?: readonly (readonly string[] | null)[];
   online: boolean;
 }
 
@@ -55,9 +57,10 @@ export function useRecordCoinFlip(showId: string) {
             classId: input.classId,
             trialId: input.trialId,
             className: input.className,
-            orders: input.orders.map(entryIds => ({
+            orders: input.orders.map((entryIds, index) => ({
               entryIds: [...entryIds],
               scores: Object.fromEntries(entryIds.map(id => [id, input.scores[id] ?? ''])),
+              baseline: input.baselines?.[index] ? [...input.baselines[index]] : null,
             })),
           },
           userId

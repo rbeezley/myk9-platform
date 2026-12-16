@@ -53,6 +53,9 @@ export function CoinFlipPanel({
             trialId: row.trialId,
             className: row.name,
             orders,
+            baselines: groups.map(group =>
+              group.recorded ? group.entries.map(entry => entry.entryId) : null
+            ),
             online,
             scores: Object.fromEntries(
               row.tieEntries.map(entry => [

@@ -53,7 +53,7 @@ describe('useRecordCoinFlip', () => {
   it('offline: keeps the flip on this laptop with the scores it was judged against, sends nothing', async () => {
     const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
 
-    await act(() => result.current.save({ ...input, online: false }));
+    await act(() => result.current.save({ ...input, baselines: [['b', 'a']], online: false }));
 
     expect(recordCoinFlips).not.toHaveBeenCalled();
     expect(readLocalPlacements('show-1').flips).toEqual([
@@ -62,7 +62,12 @@ describe('useRecordCoinFlip', () => {
         trialId: 'trial-1',
         className: 'Container Novice',
         orders: [
-          { id: expect.any(String), entryIds: ['a', 'b'], scores: { a: '0||30', b: '0||30' } },
+          {
+            id: expect.any(String),
+            entryIds: ['a', 'b'],
+            baseline: ['b', 'a'],
+            scores: { a: '0||30', b: '0||30' },
+          },
         ],
       },
     ]);

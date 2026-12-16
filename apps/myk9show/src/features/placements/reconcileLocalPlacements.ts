@@ -41,6 +41,18 @@ export interface ReconcileDeps {
 
 export type ReconcileOutcome = 'nothing' | 'waiting' | 'done';
 
+/** The dogs of one tie in the order myK9Show places them, or null while any is not placed. */
+function serverOrder(rows: readonly (ServerEntryPlacement | undefined)[]): string[] | null {
+  if (rows.some(row => !row || row.placement === null)) return null;
+  return [...(rows as ServerEntryPlacement[])]
+    .sort((a, b) => (a.placement ?? 0) - (b.placement ?? 0))
+    .map(row => row.id);
+}
+
+function sameOrder(a: readonly string[] | null, b: readonly string[]): boolean {
+  return a !== null && a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
 function describe(placement: number | null, tie: StoredTie): string {
   if (placement === null) return 'not placed';
   const place = formatPlacement(placement);
@@ -112,9 +124,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   // its notice, so a later failure never loses a notice, sends it twice or voids another order.
   for (const flip of start.flips) {
     const scores = await deps.readScores(flip.classId);
-    const serverRows = new Map(
-      (await deps.readServerClass(flip.classId)).map(row => [row.id, row.tie])
-    );
+    const serverRows = new Map((await deps.readServerClass(flip.classId)).map(r => [r.id, r]));
     for (const order of flip.orders) {
       // An online save may have replaced it since this pass started.
       if (!isFlipOrderQueued(deps.showId, flip.classId, order)) continue;
@@ -132,12 +142,21 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
         if (!settle(DROPPED_LINE)) return 'waiting';
         continue;
       }
-      // Only a tie myK9Show still shows as waiting for a flip may be flipped from here. Anything
-      // else was already decided (for example by an online flip whose cleanup here failed), and
-      // sending this order would silently overwrite it.
-      if (!order.entryIds.every(id => serverRows.get(id) === 'unresolved')) {
-        if (!settle(ALREADY_FLIPPED_LINE)) return 'waiting';
-        continue;
+      // What myK9Show holds for these dogs now decides whether this order may be sent.
+      const rows = order.entryIds.map(id => serverRows.get(id));
+      const waiting = rows.every(row => row?.tie === 'unresolved');
+      if (!waiting) {
+        const held = serverOrder(rows);
+        if (sameOrder(held, order.entryIds)) {
+          // myK9Show already holds exactly this order: nothing to send, nothing to report.
+          if (!settle(null)) return 'waiting';
+          continue;
+        }
+        if (!(order.baseline && sameOrder(held, order.baseline))) {
+          // Someone else decided these dogs differently since this was recorded.
+          if (!settle(ALREADY_FLIPPED_LINE)) return 'waiting';
+          continue;
+        }
       }
       try {
         await deps.sendFlips({ classId: flip.classId, orders: [order.entryIds] });

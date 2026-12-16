@@ -158,24 +158,18 @@ describe('agy-review.sh', () => {
     const settings = JSON.parse(args[args.indexOf('--settings') + 1] ?? '{}') as {
       permissions: { allow: string[] };
     };
-    expect(settings.permissions.allow).toContain('command(grep)');
+    // MYK9-3153: agy matches a rule against the START of a command, so an allowed
+    // prefix allows every option after it. A live probe got `git diff HEAD~1
+    // --output=X` past a `command(git diff --output)` deny and wrote the file.
+    // Only commands with no file-writing option may be allowed; never git (diff,
+    // show and log take --output), find (-exec, -delete), sed (-i), sort (-o) or
+    // uniq (writes its second operand).
     expect(settings.permissions.allow.sort()).toEqual(
-      ['grep', 'ls', 'cat', 'head', 'tail', 'wc', 'git diff', 'git show', 'git log', 'git status']
-        .map(c => `command(${c})`)
-        .sort()
+      ['grep', 'ls', 'cat', 'head', 'tail', 'wc'].map(c => `command(${c})`).sort()
     );
-    expect(settings.permissions.allow).not.toContain('command(git)');
-    // git's --output flag writes files; deny beats allow.
     const deny = (settings as { permissions: { deny?: string[] } }).permissions.deny ?? [];
-    for (const sub of ['diff', 'show', 'log'])
-      expect(deny).toContain(`command(git ${sub} --output)`);
-    expect(deny.some(d => d.includes('--output.*'))).toBe(true);
+    expect(deny).toEqual(expect.arrayContaining(['command(git)', 'write_file(*)', 'mcp(*)']));
     expect(args[args.indexOf('--log-file') + 1]).toMatch(/\.cli\.log$/);
-    expect(settings.permissions.allow).not.toContain('command(sed)');
-    expect(settings.permissions.allow).not.toContain('command(sort)');
-    expect(settings.permissions.allow).not.toContain('command(uniq)');
-    // find -exec / -delete write, so find is not read-only.
-    expect(settings.permissions.allow).not.toContain('command(find)');
     const p = args.indexOf('-p');
     expect(p).toBe(args.length - 2);
     const prompt = args[p + 1] ?? '';
@@ -184,6 +178,11 @@ describe('agy-review.sh', () => {
     expect(sha).toBeDefined();
     expect(prompt).not.toContain('{DIFF}');
     expect(prompt).not.toContain('{NEWEST}');
+    expect(prompt).not.toContain('{COMMITS}');
+    expect(prompt).toContain(`.logs/agy-review-commits-${sha}.txt`);
+    expect(readFileSync(join(r.repo, '.logs', `agy-review-commits-${sha}.txt`), 'utf8')).toContain(
+      'change'
+    );
     expect(prompt).toContain('No actionable defects found.');
     expect(prompt).toContain('The LAST line of your answer must be exactly: END OF REVIEW');
     expect(readFileSync(join(r.repo, '.logs', `agy-review-${sha}.diff`), 'utf8')).toContain('+two');
@@ -290,18 +289,13 @@ describe('agy-review.sh', () => {
     const line = prompt.split('\n').find(l => l.includes('Shell commands may only use')) ?? '';
     const told = [...line.split('You may combine')[0]!.matchAll(/`([a-z]+)`/g)].map(m => m[1]!);
     const script = readFileSync(SCRIPT, 'utf8');
-    const allowed = [...script.matchAll(/command\(([\w ]+)\)/g)].map(m => m[1]!);
+    const allowList = script.match(/"allow":\[([^\]]*)\]/)?.[1] ?? '';
+    const allowed = [...allowList.matchAll(/command\(([\w ]+)\)/g)].map(m => m[1]!);
     expect(told.length).toBeGreaterThan(3);
     for (const cmd of told) expect(allowed, `prompt names ${cmd}`).toContain(cmd);
-    const gitLine = prompt.split('\n').find(l => l.includes('are also allowed')) ?? '';
-    const told2 = [...gitLine.split('are also allowed')[0]!.matchAll(/`(git [a-z]+)`/g)].map(
-      m => m[1]!
-    );
-    expect(told2.length).toBeGreaterThan(2);
-    for (const cmd of told2) expect(allowed, `prompt names ${cmd}`).toContain(cmd);
-    // and the reverse: every git subcommand on the allow list is one the prompt names.
-    for (const cmd of allowed.filter(c => c.startsWith('git ')))
-      expect(told2, `allow list has ${cmd}`).toContain(cmd);
+    // and the reverse: agy is told about every command it may run, and told git is gone.
+    for (const cmd of allowed) expect(told, `allow list has ${cmd}`).toContain(cmd);
+    expect(prompt).toContain('`git` is NOT available');
   });
 
   it('round 2 reviews the fix range after a trusted findings comment, and NEWEST holds only the fix commit', () => {
@@ -334,6 +328,18 @@ esac
     const diff = readFileSync(join(r.repo, '.logs', newest!), 'utf8');
     expect(diff).toContain('+three');
     expect(diff).not.toContain('+two');
+    // The commits file is the whole branch BASE..HEAD, not the fix range, and no base commit.
+    const commits = readFileSync(
+      join(
+        r.repo,
+        '.logs',
+        newest!.replace(/^agy-review-newest-(\w+)\.diff$/, 'agy-review-commits-$1.txt')
+      ),
+      'utf8'
+    );
+    expect(commits).toMatch(/^[0-9a-f]+ fix$/m);
+    expect(commits).toMatch(/^[0-9a-f]+ change$/m);
+    expect(commits).not.toMatch(/^[0-9a-f]+ base$/m);
   });
 
   it('a clean re-run after a findings comment posts exactly "no findings" (MYK9-2369)', () => {

@@ -283,7 +283,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
       f.template &&
       (blank(f.template.vetClinic?.name) ||
         (blank(f.template.vetClinic?.phone) && blank(f.template.vetClinic?.address)))
-        ? `${r} requires the emergency veterinarian, with a phone or address. Add it to the show's venue under Venues, or to the club's premium template.`
+        ? `${r} requires the emergency veterinarian, with a phone or address. Complete the vet under this show's venue in the club's Venues, or add it to the club's premium template.`
         : null,
     href: clubPage,
   },

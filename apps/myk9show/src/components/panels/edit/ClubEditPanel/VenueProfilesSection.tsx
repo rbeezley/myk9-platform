@@ -23,7 +23,7 @@ import {
 } from '@/hooks/queries/useClubVenueProfiles';
 import type { ClubVenueProfile } from '@/types/premium-types';
 import { ContactListEditor } from './ContactListEditor';
-import { cleanContacts } from './venueContacts';
+import { cleanContacts, venueDraftProblem } from './venueContacts';
 
 type Draft = Omit<ClubVenueProfile, 'id' | 'createdAt' | 'updatedAt'>;
 
@@ -63,6 +63,10 @@ export function VenueProfilesSection({ clubId }: Props) {
 
   const open = editing !== null || creating;
   const failed = createMutation.isError || updateMutation.isError;
+  // A save in flight owns the form: nothing else may open or change until it finishes, so its completion
+  // can never close a newer draft.
+  const saving = createMutation.isPending || updateMutation.isPending;
+  const [problem, setProblem] = useState<string | null>(null);
 
   function openCreate() {
     setForm(blankDraft(clubId));
@@ -101,6 +105,9 @@ export function VenueProfilesSection({ clubId }: Props) {
       accommodations: cleanContacts(form.accommodations),
       campgrounds: cleanContacts(form.campgrounds),
     };
+    const tooLong = venueDraftProblem(payload);
+    setProblem(tooLong);
+    if (tooLong) return;
     try {
       if (editing) {
         await updateMutation.mutateAsync({ id: editing.id, updates: payload });
@@ -125,7 +132,7 @@ export function VenueProfilesSection({ clubId }: Props) {
     <section className="space-y-4 p-4" aria-label="Venues">
       <div className="flex justify-between items-center">
         <h3 className="font-semibold text-sm">Venues</h3>
-        <Button size="sm" variant="outline" onClick={openCreate}>
+        <Button size="sm" variant="outline" disabled={saving} onClick={openCreate}>
           <Plus className="w-3 h-3 mr-1" /> New Venue
         </Button>
       </div>
@@ -156,7 +163,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       {profiles.map(profile => (
         <div key={profile.id} className="border rounded-md p-3 flex items-center gap-2">
           <span className="font-medium text-sm flex-1">{profile.venueName}</span>
-          <Button size="sm" variant="ghost" onClick={() => openEdit(profile)}>
+          <Button size="sm" variant="ghost" disabled={saving} onClick={() => openEdit(profile)}>
             Edit venue {profile.venueName}
           </Button>
           <AlertDialog>
@@ -165,7 +172,7 @@ export function VenueProfilesSection({ clubId }: Props) {
                 size="sm"
                 variant="ghost"
                 aria-label={`Delete venue ${profile.venueName}`}
-                disabled={deleteMutation.isPending}
+                disabled={deleteMutation.isPending || saving}
               >
                 <Trash2 className="w-3 h-3" />
               </Button>
@@ -191,7 +198,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       ))}
 
       {open && (
-        <div className="border rounded-md p-4 space-y-3">
+        <fieldset disabled={saving} className="border rounded-md p-4 space-y-3">
           <div className="space-y-1">
             <Label htmlFor="venue-name" className="text-xs">
               Venue name
@@ -265,7 +272,12 @@ export function VenueProfilesSection({ clubId }: Props) {
               onChange={e => field('directions', e.target.value)}
             />
           </div>
-          {failed && (
+          {problem && (
+            <p role="alert" className="text-xs text-destructive">
+              {problem}
+            </p>
+          )}
+          {failed && !problem && (
             <p role="alert" className="text-xs text-destructive">
               Could not save this venue. A venue with the same name may already exist.
             </p>
@@ -289,7 +301,7 @@ export function VenueProfilesSection({ clubId }: Props) {
               Save venue
             </Button>
           </div>
-        </div>
+        </fieldset>
       )}
     </section>
   );

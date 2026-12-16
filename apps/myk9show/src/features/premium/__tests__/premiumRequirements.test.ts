@@ -379,7 +379,7 @@ describe('ASCA club-template and contact facts (MYK9-2286)', () => {
     expect(items[0]).toMatchObject({ id, href: '/clubs/club-1' });
     expect(items[0]!.message).toMatch(
       new RegExp(
-        `^ASCA requires ${words}\\. Add (it|them) to (the show's venue under Venues, or to )?the club's premium template\\.$`
+        `^ASCA requires ${words}\\. (Add (it|them) to (the show's venue under Venues, or to )?the club's premium template|Complete the vet under this show's venue in the club's Venues, or add it to the club's premium template)\\.$`
       )
     );
   });

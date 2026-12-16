@@ -66,7 +66,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(state.snapshots).toEqual({});
     expect(state.notices).toHaveLength(1);
     expect(state.notices[0]?.className).toBe('Container Novice');
-    expect(state.notices[0]?.lines).toEqual(['Armband 2, Fly: 3rd here, 2nd on the server']);
+    expect(state.notices[0]?.lines).toEqual(['Armband 2, Fly: 3rd here, 2nd on myK9Show']);
   });
 
   it('sends each flip once, before reading the server placements', async () => {
@@ -214,8 +214,8 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     );
     const lines = readLocalPlacements(SHOW).notices[0]?.lines ?? [];
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on the server/);
-    expect(lines[1]).toMatch(/2nd on the server was not placed here/);
+    expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on myK9Show/);
+    expect(lines[1]).toMatch(/2nd on myK9Show was not placed here/);
   });
 
   it('gives each notice its own id', async () => {

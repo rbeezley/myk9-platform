@@ -25,7 +25,7 @@ export interface ReconcileDeps {
   isOnline: () => boolean;
   /** True while this device still holds a change the server has not acknowledged. */
   hasPendingWrites: () => Promise<boolean>;
-  /** Records a coin flip on the server (`set_class_tie_order`), one group per entry of `orders`. */
+  /** Records a coin flip on myK9Show (`set_class_tie_order`), one group per entry of `orders`. */
   sendFlips: (input: { classId: string; orders: string[][] }) => Promise<void>;
   /** Downloads the show's entries so the server's placements are on this device. */
   pullShow: (trialId: string | null) => Promise<void>;
@@ -52,15 +52,13 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
     const there = row ?? { id, placement: null, tie: null as StoredTie };
     if (shown.placement === there.placement && shown.tie === there.tie) continue;
     lines.push(
-      `${shown.label}: ${describe(shown.placement, shown.tie)} here, ${describe(there.placement, there.tie)} on the server`
+      `${shown.label}: ${describe(shown.placement, shown.tie)} here, ${describe(there.placement, there.tie)} on myK9Show`
     );
   }
   // A dog the server placed that this laptop did not show.
   for (const row of server) {
     if (snapshot.entries[row.id] || row.placement === null) continue;
-    lines.push(
-      `A dog placed ${describe(row.placement, row.tie)} on the server was not placed here`
-    );
+    lines.push(`A dog placed ${describe(row.placement, row.tie)} on myK9Show was not placed here`);
   }
   return lines;
 }
@@ -120,7 +118,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
       settle(
         noticeFor1(
           flip,
-          'The coin flip recorded here could not be saved on the server, because the scores changed. Record it again.'
+          'The coin flip recorded here could not be saved on myK9Show, because the scores changed. Record it again.'
         )
       );
     }

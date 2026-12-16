@@ -1,4 +1,5 @@
 // Shared body for both AKC and UKC. The 'org' prop is the seam for future org-specific divergence; today both orgs render identically.
+import type { ReactNode } from 'react';
 import { judgeBlockText } from './judgeLine';
 import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
@@ -11,6 +12,24 @@ interface Props {
   data: GeneratedPremium;
   org: 'AKC' | 'UKC' | 'ASCA';
   inkSaver?: boolean;
+}
+
+type SectionProps = {
+  divider: ReactNode;
+  title: string;
+  s: ReturnType<typeof buildStyles>;
+  children: ReactNode;
+};
+
+/** A short section (divider, heading and body) stays whole: it moves to the next page rather than splitting. */
+function Section({ divider, title, s, children }: SectionProps) {
+  return (
+    <View wrap={false}>
+      {divider}
+      <Text style={s.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
 }
 
 /**
@@ -124,10 +143,7 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       )}
 
       {hasSecretary && (
-        <>
-          {divider}
-
-          <Text style={s.sectionTitle}>Trial Secretary</Text>
+        <Section divider={divider} title="Trial Secretary" s={s}>
           {secretary.name && (
             <View style={s.row}>
               <Text style={s.label}>Name</Text>
@@ -152,13 +168,11 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               <Text style={s.value}>{secretary.mailingAddress}</Text>
             </View>
           )}
-        </>
+        </Section>
       )}
 
       {chair && (
-        <>
-          {divider}
-          <Text style={s.sectionTitle}>Trial Chairman</Text>
+        <Section divider={divider} title="Trial Chairman" s={s}>
           <View style={s.row}>
             <Text style={s.label}>Name</Text>
             <Text style={s.value}>{chair.name}</Text>
@@ -181,59 +195,58 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               <Text style={s.value}>{chair.mailingAddress}</Text>
             </View>
           )}
-        </>
+        </Section>
       )}
 
       {f.officers.length > 0 && (
-        <>
-          {divider}
-          <Text style={s.sectionTitle}>Club Officers</Text>
+        <Section divider={divider} title="Club Officers" s={s}>
           {f.officers.map(o => (
             <View key={`${o.title}-${o.name}`} style={s.row}>
               <Text style={s.label}>{o.title}</Text>
               <Text style={s.value}>{o.name}</Text>
             </View>
           ))}
-        </>
+        </Section>
       )}
 
       {f.committee.length > 0 && (
-        <>
-          {divider}
-          <Text style={s.sectionTitle}>Event Committee</Text>
-          <Text style={s.value}>{f.committee.join(', ')}</Text>
-        </>
+        <Section divider={divider} title="Event Committee" s={s}>
+          <Text style={s.body}>{f.committee.join(', ')}</Text>
+        </Section>
       )}
 
       {/* Keep the divider and heading with the first trial: alone at a page bottom they orphan. */}
-      <View wrap={false} minPresenceAhead={120}>
+      <View wrap={false} minPresenceAhead={180}>
         {divider}
         <Text style={s.sectionTitle}>Trials &amp; Judges</Text>
       </View>
       {trials.map((trial, i) => (
         <View key={i} style={s.trialBlock}>
-          <Text style={s.trialTitle}>{trial.name}</Text>
-          <View style={s.row}>
-            <Text style={s.label}>Date</Text>
-            <Text style={s.value}>
-              {trial.date}
-              {trial.startTime ? ` at ${trial.startTime}` : ''}
-            </Text>
-          </View>
-          {trial.eventNumber && (
+          {/* A trial's name, date and event number never sit alone at a page bottom. */}
+          <View wrap={false} minPresenceAhead={90}>
+            <Text style={s.trialTitle}>{trial.name}</Text>
             <View style={s.row}>
-              <Text style={s.label}>Event #</Text>
-              <Text style={s.value}>{trial.eventNumber}</Text>
+              <Text style={s.label}>Date</Text>
+              <Text style={s.value}>
+                {trial.date}
+                {trial.startTime ? ` at ${trial.startTime}` : ''}
+              </Text>
             </View>
-          )}
+            {trial.eventNumber && (
+              <View style={s.row}>
+                <Text style={s.label}>Event #</Text>
+                <Text style={s.value}>{trial.eventNumber}</Text>
+              </View>
+            )}
+          </View>
           {trial.judges.map((j, ji) => (
-            <View key={ji} style={s.row}>
+            <View key={ji} style={s.row} wrap={false}>
               <Text style={s.label}>{ji === 0 ? 'Judge' : ''}</Text>
               <Text style={s.value}>{judgeBlockText(j, trial.classLabels)}</Text>
             </View>
           ))}
           {trial.classLabels.length > 0 && (
-            <View style={s.row}>
+            <View style={s.row} wrap={false}>
               <Text style={s.label}>Classes</Text>
               <Text style={s.value}>{trial.classLabels.join(', ')}</Text>
             </View>
@@ -255,36 +268,40 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
 
       {f.showHours.trim() && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Show Hours</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            {divider}
+            <Text style={s.sectionTitle}>Show Hours</Text>
+          </View>
           <Text style={s.body}>{f.showHours}</Text>
         </>
       )}
 
       {f.trialInformation.trim() && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Trial Information</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            {divider}
+            <Text style={s.sectionTitle}>Trial Information</Text>
+          </View>
           <Text style={s.body}>{f.trialInformation}</Text>
         </>
       )}
 
       {f.vetClinic && (
-        <>
-          {divider}
-          <Text style={s.sectionTitle}>Veterinary Services</Text>
+        <Section divider={divider} title="Veterinary Services" s={s}>
           <Text style={s.body}>{f.vetClinic.name}</Text>
           <Text style={s.body}>{f.vetClinic.address}</Text>
           <Text style={s.body}>{f.vetClinic.phone}</Text>
-        </>
+        </Section>
       )}
 
       {f.accommodations.length > 0 && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Accommodations</Text>
+          <View wrap={false} minPresenceAhead={80}>
+            {divider}
+            <Text style={s.sectionTitle}>Accommodations</Text>
+          </View>
           {f.accommodations.map((a, i) => (
-            <View key={i} style={s.trialBlock}>
+            <View key={i} style={s.trialBlock} wrap={false}>
               <Text style={s.trialTitle}>{a.name}</Text>
               <Text style={s.body}>{a.address}</Text>
               <Text style={s.body}>{a.phone}</Text>
@@ -295,24 +312,30 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
 
       {f.hospitalityNotes && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Hospitality</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            {divider}
+            <Text style={s.sectionTitle}>Hospitality</Text>
+          </View>
           <Text style={s.body}>{f.hospitalityNotes}</Text>
         </>
       )}
 
       {f.awardsDescription && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Awards</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            {divider}
+            <Text style={s.sectionTitle}>Awards</Text>
+          </View>
           <Text style={s.body}>{f.awardsDescription}</Text>
         </>
       )}
 
       {f.additionalNotes && (
         <>
-          {divider}
-          <Text style={s.sectionTitle}>Additional Information</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            {divider}
+            <Text style={s.sectionTitle}>Additional Information</Text>
+          </View>
           <Text style={s.body}>{f.additionalNotes}</Text>
         </>
       )}

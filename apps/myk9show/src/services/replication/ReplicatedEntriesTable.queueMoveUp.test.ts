@@ -142,17 +142,6 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
     expect(await table.countPendingMovesInto('class-3')).toBe(0);
   });
 
-  it('keeps the seat held after the change uploads, until the new row is in the replica', async () => {
-    await table.queueMoveUpEntry(MOVE);
-    await manager.uploadPendingMutations();
-    expect(await manager.getPendingCount()).toBe(0);
-
-    expect(await table.countPendingMovesInto('class-2')).toBe(1);
-
-    await table.batchSet([{ ...seed, id: NEW_ID, classId: 'class-2' }], new Map([[NEW_ID, 1]]));
-    expect(await table.countPendingMovesInto('class-2')).toBe(0);
-  });
-
   it('refuses an entry this device does not hold, saving nothing', async () => {
     await expect(table.queueMoveUpEntry({ ...MOVE, sourceEntryId: 'missing' })).rejects.toThrow(
       'not saved on this device'

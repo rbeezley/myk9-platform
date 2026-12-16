@@ -11,6 +11,7 @@ import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { buildResultsClassRows } from '@/features/results-tab/buildResultsClassRows';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
+import { EMPTY_STATE, writeLocalPlacements } from '@/features/placements/localPlacementStore';
 import { FocusedClassResults } from './FocusedClassResults';
 
 const SYNC = {
@@ -120,6 +121,9 @@ vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
   useIsOnline: () => true,
 }));
+vi.mock('@/features/placements/placementOwner', () => ({
+  currentAuthUserId: async () => 'auth-me',
+}));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } }) }));
 
 function setData(
@@ -166,6 +170,34 @@ beforeEach(() => {
   save.mockReset();
   save.mockResolvedValue(undefined);
   data.retry.mockReset();
+});
+
+describe('Show Desk reconnect notice (MYK9-3130)', () => {
+  it('shows what changed after reconnecting, names the dogs, and can be dismissed', async () => {
+    localStorage.clear();
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'auth-me',
+      notices: [
+        {
+          id: 'n1',
+          classId: 'class-1',
+          className: 'Containers Novice',
+          lines: ['Armband 12, Rex: 3rd here, 2nd on myK9Show'],
+        },
+      ],
+    });
+    setData(RECORDED);
+    const { user } = renderClass();
+
+    expect(await screen.findByText('Placements changed after reconnecting')).toBeInTheDocument();
+    expect(screen.getByText('Armband 12, Rex: 3rd here, 2nd on myK9Show')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Placements changed after reconnecting')).toBeNull()
+    );
+    localStorage.clear();
+  });
 });
 
 describe('Show Desk coin flip correction', () => {

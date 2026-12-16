@@ -20,6 +20,14 @@ vi.mock('@/lib/supabase', () => ({
     },
   },
 }));
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: {
+    from: () => {
+      state.serverCalls += 1;
+      throw new Error('the device copy must not read the server');
+    },
+  },
+}));
 vi.mock('@/services/replication/entriesShowSyncState', () => ({
   hasShowEntriesSynced: async () => state.synced,
 }));
@@ -76,13 +84,18 @@ describe('readArmbandDeviceEntries', () => {
     ];
     // t2 is a draft trial with no classes: the report reads would have gone to the server.
     state.classesByTrial = { t1: [{ id: 'c1' }] };
-    state.entries = [lateEntry, { ...lateEntry, id: 'gone', entryStatus: 'withdrawn' }];
+    state.entries = [
+      lateEntry,
+      { ...lateEntry, id: 'pulled', checkInStatus: 'pulled' },
+      { ...lateEntry, id: 'gone', deletedAt: '2026-12-20T10:00:00Z' },
+    ];
     state.serverCalls = 0;
   });
 
   it('returns rows the label mapping reads as a printable entry, with an empty trial in the show', async () => {
     const rows = await readArmbandDeviceEntries('show-1');
-    expect(rows).toHaveLength(1);
+    // A pulled entry stays so a put-back shows without reopening; the verdicts decide printing.
+    expect(rows.map(row => row.id)).toEqual(['e1', 'pulled']);
     expect(mapEntryToArmbandLabelEntry(rows[0]!)).toMatchObject({
       id: 'e1',
       dogId: 'd1',

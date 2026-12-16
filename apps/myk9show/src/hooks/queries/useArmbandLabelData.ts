@@ -210,6 +210,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     isLoading: wifiLoading || entriesWithheld,
     isError: entriesError && !hasCachedRows,
     usingCachedCopy: entriesError && hasCachedRows && !usingDeviceCopy,
-    usingDeviceCopy: usingDeviceCopy && !entriesError,
+    // Stale device rows after a failed re-read still say where they came from.
+    usingDeviceCopy: usingDeviceCopy && hasCachedRows,
   };
 }

@@ -8,7 +8,6 @@ import {
 import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 import { backfillMissingArmbands } from '@/services/database/entries/armbandBackfill';
 import { mapReplicatedEntriesWithHandlerIdentity } from '@/services/database/entries/entryHandlerReadBoundary';
-import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 
 /** The show's entries on this device have never finished a download, so the copy may be empty. */
 export class ArmbandDeviceCopyUnavailableError extends Error {
@@ -46,7 +45,10 @@ export async function readArmbandDeviceEntries(showId: string): Promise<Record<s
     for (const cls of classLists[index] ?? []) trialIdByClass.set(cls.id, trial.id);
   });
 
-  const entries = rawEntries.filter(entry => isLiveEntry(entry));
+  // Only soft-deleted rows are dropped here. Withdrawn, pulled and moved entries stay in the read
+  // and are decided by the replica verdicts while the labels are open, so a put-back reappears
+  // without reopening (the server read does the same).
+  const entries = rawEntries.filter(entry => !(entry.deletedAt ?? entry.deleted_at));
   const dogsById = new Map(dogs.map(dog => [dog.id, dog]));
   const dogIds = [...new Set(entries.flatMap(entry => (entry.dogId ? [entry.dogId] : [])))];
   const registrations = await replicatedDogRegistrationsTable.getRegistrationsForDogs(dogIds);

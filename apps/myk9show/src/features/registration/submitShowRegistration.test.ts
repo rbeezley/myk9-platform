@@ -347,6 +347,45 @@ describe('submitShowRegistration', () => {
       );
     });
 
+    it('MYK9-3131: a date left behind by "Cash or check received" is not filed on a group payment', async () => {
+      const params = makeParams({
+        paymentMethod: 'group_payment',
+        paymentDetails: {
+          groupReference: 'Club batch 7',
+          paymentDate: '2026-11-02',
+          receivedMethod: 'check',
+        },
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+        })
+      );
+    });
+
+    it('MYK9-3131: a pay-at-show check number left behind is not filed on cash received', async () => {
+      const params = makeParams({
+        paymentMethod: 'secretary_paid',
+        paymentDetails: {
+          checkNumber: '1042',
+          paymentReference: '',
+          paymentDate: '2026-11-02',
+          receivedMethod: 'cash',
+        },
+      });
+
+      await submitShowRegistration(params);
+
+      expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payment: { method: 'cash', receivedOn: '2026-11-02', reference: null },
+        })
+      );
+    });
+
     it('MYK9-3131: refuses a club or group payment with no cash or check before writing anything', async () => {
       const params = makeParams({
         paymentMethod: 'group_payment',

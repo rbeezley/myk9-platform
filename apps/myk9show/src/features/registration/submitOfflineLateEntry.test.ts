@@ -410,7 +410,13 @@ describe('submitOfflineLateEntry', () => {
       showId: 'show-1',
       canRecordDeskPayment: true,
       paymentMethod: 'group_payment',
-      paymentDetails: { receivedMethod: 'check', groupReference: 'Club batch 7' },
+      paymentDetails: {
+        receivedMethod: 'check',
+        groupReference: 'Club batch 7',
+        // Left behind by "Cash or check received": not filed on the group payment.
+        paymentReference: '4411',
+        paymentDate: '2020-01-02',
+      },
       showFeeInfo: {
         preEntryFee: '25',
         dayOfShowFee: '35',
@@ -428,9 +434,16 @@ describe('submitOfflineLateEntry', () => {
     });
 
     expect(createEntryMock).toHaveBeenCalledWith(
-      expect.objectContaining({ paymentMethod: 'check', paymentStatus: 'paid' }),
+      expect.objectContaining({
+        paymentMethod: 'check',
+        paymentStatus: 'paid',
+        paymentReference: 'Club batch 7',
+        payment_reference: 'Club batch 7',
+      }),
       ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
     );
+    const saved = createEntryMock.mock.calls[0][0];
+    expect(saved.paymentReceivedOn).not.toBe('2020-01-02');
   });
 
   it('marks check and cash entries paid when the secretary used a paid status action', async () => {

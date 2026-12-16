@@ -1,5 +1,6 @@
 import type { LedgerMethod } from '@/features/payments/showPaymentLedger';
 import type { PaymentDetails, PaymentMethod } from '@/types/show-registration-types';
+import { paymentDetailsForMethod } from './paymentDetailsForMethod';
 import {
   DESK_PAYMENT_NOT_ALLOWED_MESSAGE,
   DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE,
@@ -32,20 +33,35 @@ export function secretaryReceivedMethod(
 }
 
 /**
- * The reference filed on the ledger row for money already received. Cash or check received:
- * the receipt or check number typed. MYK9-3131: a club or group payment: its group reference
- * only, the field that choice shows, so a number typed under another choice and left behind is
- * never filed (as `paymentDetailsForMethod` picks the form's details). Blank is not typed.
+ * The reference filed on the ledger row (and the entry) for money received. Only the fields the
+ * FINAL choice shows count, as `paymentDetailsForMethod` picks them, so a number typed under
+ * another choice and left behind by a switch is never filed (MYK9-3131): cash or check
+ * received, the receipt or check number typed (a pay-at-show check number only for a received
+ * check); a club or group payment, its group reference; a check at the show, its number.
+ * Blank is not typed.
  */
 export function receivedPaymentReference(
   paymentMethod: PaymentMethod | undefined,
   paymentDetails: PaymentDetails | undefined
 ): string | null {
-  const candidates =
-    paymentMethod === 'group_payment'
-      ? [paymentDetails?.groupReference]
-      : [paymentDetails?.paymentReference, paymentDetails?.checkNumber];
-  return candidates.map(value => value?.trim()).find(value => !!value) ?? null;
+  const picked = paymentDetailsForMethod(paymentMethod, paymentDetails);
+  return (
+    [picked.groupReference, picked.paymentReference, picked.checkNumber]
+      .map(value => value?.trim())
+      .find(value => !!value) ?? null
+  );
+}
+
+/**
+ * The received-on date typed for money received, or `null`. Only "Cash or check received"
+ * shows a date field; a date typed there and left behind by a switch to "Paid by a club or
+ * group" is not filed (MYK9-3131).
+ */
+export function receivedPaymentDate(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  return paymentDetailsForMethod(paymentMethod, paymentDetails).paymentDate?.trim() || null;
 }
 
 /**

@@ -34,6 +34,7 @@ import { loadProvisionalHolds } from './provisionalHold';
 import {
   assertMayRecordDeskPayment,
   assertReceivedMethodChosen,
+  receivedPaymentReference,
   secretaryReceivedMethod,
 } from './secretaryReceivedPayment';
 
@@ -202,11 +203,17 @@ export async function submitOfflineLateEntry({
   );
   assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
+  // MYK9-3131: a club or group payment files its own group reference, and no date typed under
+  // another choice (the group choice shows no date field, so it is dated today).
+  const isGroupPayment = paymentMethod === 'group_payment';
   const paymentReceivedOn = lateEntryPaymentReceivedOn(
     entryPaymentStatus,
-    paymentDetails,
+    isGroupPayment ? undefined : paymentDetails,
     showFeeInfo.entryWindowTimezone
   );
+  const receivedReference = isGroupPayment
+    ? receivedPaymentReference(paymentMethod, paymentDetails)
+    : (paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null);
 
   const capacitySelections = classSelections.flatMap(selection =>
     selection.selectedClasses.map(selectedClass => ({
@@ -321,8 +328,8 @@ export async function submitOfflineLateEntry({
         // It used to be written into `special_requests` -- the exhibitor-facing
         // field that can surface on ring paperwork -- while the check number and
         // payment date were dropped entirely.
-        paymentReference: paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null,
-        payment_reference: paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null,
+        paymentReference: receivedReference,
+        payment_reference: receivedReference,
         paymentReceivedOn,
         payment_received_on: paymentReceivedOn,
         paymentNotes: paymentDetails?.paymentNotes ?? null,

@@ -134,6 +134,9 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     const time = screen.getByLabelText('Draw period ending time');
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });
+    // React restores the controlled old time, which clears the native badInput (Codex r7).
+    delete (time as unknown as { validity?: unknown }).validity;
+    expect(time).toHaveValue('17:00');
     fireEvent.change(day, { target: { value: '2027-02-16' } });
     fireEvent.blur(day, { target: { value: '2027-02-16' } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the whole time.');

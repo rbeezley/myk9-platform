@@ -20,6 +20,8 @@ const CALL_OUT_HEIGHT = 96;
 export function renderPosterCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, club, venue, org } = ctx;
   const headlineLines = composeHeadlineLines(facts.showName, facts.startDate);
+  const headlineRest = composeHeadlineRemainder(facts.showName);
+  const headlineSize = posterHeadlineFontSize(headlineLines);
   const meta = composeMetaStrip(ctx);
   const closing = composeClosing(facts.entry.closes);
 
@@ -91,7 +93,7 @@ export function renderPosterCover(ctx: CoverContext) {
               style={{
                 fontFamily: t.displayFont,
                 fontWeight: 700,
-                fontSize: 84,
+                fontSize: headlineSize,
                 lineHeight: 0.95,
                 letterSpacing: -3,
                 color: line.accent ? t.accentColor : t.secondaryColor,
@@ -101,6 +103,23 @@ export function renderPosterCover(ctx: CoverContext) {
               {line.text}
             </Text>
           ))}
+          {/* The stack holds the first three words; the rest of the name prints in full below it. */}
+          {headlineRest ? (
+            <Text
+              style={{
+                fontFamily: t.displayFont,
+                fontWeight: 700,
+                fontSize: 20,
+                lineHeight: 1.2,
+                letterSpacing: 1,
+                marginTop: 14,
+                color: t.secondaryColor,
+                textTransform: 'uppercase',
+              }}
+            >
+              {headlineRest}
+            </Text>
+          ) : null}
         </View>
 
         {/* Spacer pushes the meta strip + closing card toward the bottom */}
@@ -215,6 +234,34 @@ export function composeHeadlineLines(showName: string, startDate: string): Headl
   }));
   lines.push({ text: `'${year}`, accent: true });
   return lines.filter(l => l.text.length > 0);
+}
+
+/**
+ * MYK9-3125: the words of the show name after the three the headline stack holds. The stack alone
+ * dropped them ("Spring Scent Work Trial" never printed), so the cover prints them under it.
+ *
+ * Exported for tests.
+ */
+export function composeHeadlineRemainder(showName: string): string {
+  return showName.trim().split(/\s+/).filter(Boolean).slice(3).join(' ');
+}
+
+const HEADLINE_MAX_FONT_SIZE = 84;
+// The cover's text column (page width less both 56pt margins) and an uppercase bold glyph's width.
+const HEADLINE_COLUMN_WIDTH = 480;
+const HEADLINE_GLYPH_EM = 0.72;
+const HEADLINE_LETTER_SPACING = 3;
+
+/**
+ * MYK9-3125: the headline's size, shrunk so its longest word fits the column. One word is one line
+ * and never wraps, so at the full 84pt a long word ("CHAMPIONSHIP") ran off the page edge.
+ *
+ * Exported for tests.
+ */
+export function posterHeadlineFontSize(lines: HeadlineLine[]): number {
+  const longest = Math.max(1, ...lines.map(l => l.text.length));
+  const fits = (HEADLINE_COLUMN_WIDTH / longest + HEADLINE_LETTER_SPACING) / HEADLINE_GLYPH_EM;
+  return Math.min(HEADLINE_MAX_FONT_SIZE, Math.floor(fits));
 }
 
 function extractTwoDigitYear(iso: string): string {

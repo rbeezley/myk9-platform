@@ -77,10 +77,9 @@ export function PosterBody({ data, tokens }: Props) {
       }}
     >
       <PdfFooter style={data.style} color={tokens.secondaryColor} />
-      {/* Page-shift hint: ensure inner pages start on a fresh sheet, not
-          interleaved with the cover hero composition. */}
+      {/* The body is its own Page, so it already starts on a fresh sheet: a `break` here
+          made a blank page after the cover. */}
       <View
-        break
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
@@ -149,14 +148,14 @@ export function PosterBody({ data, tokens }: Props) {
       )}
 
       {secretaryText && (
-        <View style={sectionGap}>
+        <View style={sectionGap} wrap={false}>
           <Text style={labelStyle}>Trial Secretary</Text>
           <Text style={bodyStyle}>{secretaryText}</Text>
         </View>
       )}
 
       {hasOfficials && (
-        <View style={sectionGap}>
+        <View style={sectionGap} wrap={false}>
           <Text style={labelStyle}>Officials</Text>
           <Text style={bodyStyle}>
             {chair ? `Chair: ${chair.name}` : ''}
@@ -164,11 +163,9 @@ export function PosterBody({ data, tokens }: Props) {
             {chair?.phone ? ` · ${chair.phone}` : ''}
             {chair?.mailingAddress ? `\n${chair.mailingAddress}` : ''}
           </Text>
-          {f.officers.map(o => (
-            <Text key={`${o.title}-${o.name}`} style={bodyStyle}>
-              {o.title}: {o.name}
-            </Text>
-          ))}
+          {f.officers.length > 0 && (
+            <Text style={bodyStyle}>{f.officers.map(o => `${o.title}: ${o.name}`).join('\n')}</Text>
+          )}
           {f.committee.length > 0 && (
             <Text style={bodyStyle}>Event Committee: {f.committee.join(', ')}</Text>
           )}
@@ -176,9 +173,10 @@ export function PosterBody({ data, tokens }: Props) {
       )}
 
       <View style={sectionGap}>
-        <Text style={labelStyle}>Trials &amp; Judges</Text>
         {trials.map((trial, i) => (
-          <View key={i} style={{ marginBottom: 12 }}>
+          <View key={i} style={{ marginBottom: 12 }} wrap={false}>
+            {/* The heading stays with the first trial: alone at a page bottom it orphans. */}
+            {i === 0 && <Text style={labelStyle}>Trials &amp; Judges</Text>}
             <Text
               style={{
                 fontFamily: tokens.displayFont,
@@ -216,21 +214,29 @@ export function PosterBody({ data, tokens }: Props) {
       </View>
 
       {f.showHours.trim() && (
-        <View style={sectionGap}>
-          <Text style={labelStyle}>Show Hours</Text>
-          <Text style={bodyStyle}>{f.showHours}</Text>
-        </View>
+        <>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>Show Hours</Text>
+          </View>
+          <View style={sectionGap}>
+            <Text style={bodyStyle}>{f.showHours}</Text>
+          </View>
+        </>
       )}
 
       {f.trialInformation.trim() && (
-        <View style={sectionGap}>
-          <Text style={labelStyle}>About the Trial</Text>
-          <Text style={bodyStyle}>{f.trialInformation}</Text>
-        </View>
+        <>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>About the Trial</Text>
+          </View>
+          <View style={sectionGap}>
+            <Text style={bodyStyle}>{f.trialInformation}</Text>
+          </View>
+        </>
       )}
 
       {f.vetClinic && (
-        <View style={sectionGap}>
+        <View style={sectionGap} wrap={false}>
           <Text style={labelStyle}>On-Call Vet</Text>
           <Text style={bodyStyle}>
             {f.vetClinic.name}
@@ -244,9 +250,11 @@ export function PosterBody({ data, tokens }: Props) {
 
       {hasAccommodations && (
         <View style={sectionGap}>
-          <Text style={labelStyle}>Accommodations</Text>
+          <View wrap={false} minPresenceAhead={60}>
+            <Text style={labelStyle}>Accommodations</Text>
+          </View>
           {f.accommodations.map((a, i) => (
-            <Text key={i} style={bodyStyle}>
+            <Text key={i} style={bodyStyle} wrap={false}>
               {a.name} — {a.address} · {a.phone}
             </Text>
           ))}
@@ -255,23 +263,33 @@ export function PosterBody({ data, tokens }: Props) {
 
       {f.hospitalityNotes && (
         <View style={sectionGap}>
-          <Text style={labelStyle}>Hospitality</Text>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>Hospitality</Text>
+          </View>
           <Text style={bodyStyle}>{f.hospitalityNotes}</Text>
         </View>
       )}
 
       {f.awardsDescription && (
-        <View style={sectionGap}>
-          <Text style={labelStyle}>Awards</Text>
-          <Text style={bodyStyle}>{f.awardsDescription}</Text>
-        </View>
+        <>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>Awards</Text>
+          </View>
+          <View style={sectionGap}>
+            <Text style={bodyStyle}>{f.awardsDescription}</Text>
+          </View>
+        </>
       )}
 
       {f.additionalNotes && (
-        <View style={sectionGap}>
-          <Text style={labelStyle}>Notes</Text>
-          <Text style={bodyStyle}>{f.additionalNotes}</Text>
-        </View>
+        <>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>Notes</Text>
+          </View>
+          <View style={sectionGap}>
+            <Text style={bodyStyle}>{f.additionalNotes}</Text>
+          </View>
+        </>
       )}
 
       {/* Closing call-out — kept intact across page breaks. */}

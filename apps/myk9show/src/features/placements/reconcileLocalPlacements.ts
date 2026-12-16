@@ -11,6 +11,7 @@ import {
   settleFlipOrder,
   updateLocalPlacements,
   type ClassSnapshot,
+  type LocalPlacementState,
   type PlacementNotice,
   type StoredTie,
 } from './localPlacementStore';
@@ -26,7 +27,7 @@ export interface ReconcileDeps {
   currentUserId: () => Promise<string | null>;
   isOnline: () => boolean;
   /** True while this device still holds a change the server has not acknowledged. */
-  hasPendingWrites: () => Promise<boolean>;
+  hasPendingWrites: (classIds: string[]) => Promise<boolean>;
   /** Records a coin flip on myK9Show (`set_class_tie_order`), one group per entry of `orders`. */
   sendFlips: (input: { classId: string; orders: string[][] }) => Promise<void>;
   /** Downloads the show's entries so the server's placements are on this device. */
@@ -84,12 +85,21 @@ function noticeFor(classId: string, className: string, lines: string[]): Placeme
   return { id: `${classId}:${Date.now()}:${noticeCounter}`, classId, className, lines };
 }
 
+async function pullFor(deps: ReconcileDeps, state: LocalPlacementState): Promise<void> {
+  const trialIds = new Set(state.flips.map(f => f.trialId));
+  await deps.pullShow(trialIds.size === 1 ? ([...trialIds][0] ?? null) : null);
+}
+
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
   const start = readLocalPlacements(deps.showId);
   const classIds = new Set([...Object.keys(start.snapshots), ...start.flips.map(f => f.classId)]);
   if (classIds.size === 0) return 'nothing';
   if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
-  if (!deps.isOnline() || (await deps.hasPendingWrites())) return 'waiting';
+  if (!deps.isOnline() || (await deps.hasPendingWrites([...classIds]))) return 'waiting';
+
+  // The scores on this device are the server's only after a fresh download: another device may
+  // have corrected a tied dog while this laptop was away.
+  if (start.flips.length > 0) await pullFor(deps, start);
 
   // 1. The flips, after the scores they were judged against reached the server. Each tie order
   // is settled on its own (sent, dropped or refused) and leaves the store in the same step as
@@ -124,8 +134,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   const notices: PlacementNotice[] = [];
 
   // 2. The server's placements, then the comparison.
-  const trialIds = new Set(start.flips.map(f => f.trialId));
-  await deps.pullShow(trialIds.size === 1 ? ([...trialIds][0] ?? null) : null);
+  await pullFor(deps, start);
   for (const classId of classIds) {
     const snapshot = start.snapshots[classId];
     if (!snapshot) continue;

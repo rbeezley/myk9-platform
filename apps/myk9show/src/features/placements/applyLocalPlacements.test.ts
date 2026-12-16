@@ -10,6 +10,7 @@ function entry(id: string, patch: Partial<OverlayEntry> = {}): OverlayEntry {
     dogName: `Dog ${id}`,
     className: 'Container Novice',
     timed: true,
+    ruleKnown: true,
     entryStatus: 'confirmed',
     isScored: true,
     resultStatus: 'qualified',
@@ -196,5 +197,14 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(offlineRun.snapshots['class-1']).toBeDefined();
     const online = applyLocalPlacements([entry('a'), entry('b')], offline([], state, false));
     expect(online.snapshots).toEqual({});
+  });
+
+  it('does not place a class whose ranking rule could not be read on this device', () => {
+    const result = applyLocalPlacements(
+      [entry('a', { ruleKnown: false }), entry('b')],
+      offline(['a'])
+    );
+    expect(result.placements.size).toBe(0);
+    expect(result.snapshots).toEqual({});
   });
 });

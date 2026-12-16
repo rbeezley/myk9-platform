@@ -10,6 +10,7 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
     getEntriesByShow: vi.fn(async () => mocks.entries),
     getSyncMetadata: vi.fn(async () => ({ totalRows: mocks.entries.length })),
+    getCurrentAuthUserId: vi.fn(async () => 'user-1'),
   },
 }));
 vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
@@ -19,13 +20,19 @@ vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
   replicatedDogsTable: { getAllDogs: vi.fn(async () => []) },
 }));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
-  replicatedClassesTable: { getAllOrThrow: vi.fn(async () => []) },
+  replicatedClassesTable: {
+    getAllOrThrow: vi.fn(async () => [
+      { id: 'class-1', trialId: 'trial-1', name: 'Container Novice' },
+    ]),
+  },
 }));
 vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
   replicatedArmbandsTable: { getByShow: vi.fn(async () => []) },
 }));
 vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
-  replicatedTrialsTable: { getTrialsByShow: vi.fn(async () => []) },
+  replicatedTrialsTable: {
+    getTrialsByShow: vi.fn(async () => [{ id: 'trial-1', trialType: 'Scent Work' }]),
+  },
 }));
 vi.mock('./handlerHydration', async importOriginal => ({
   ...(await importOriginal<typeof import('./handlerHydration')>()),

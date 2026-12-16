@@ -77,7 +77,12 @@ function storage(): Storage | null {
 }
 
 export function readLocalPlacements(showId: string): LocalPlacementState {
-  const raw = storage()?.getItem(KEY_PREFIX + showId);
+  let raw: string | null | undefined;
+  try {
+    raw = storage()?.getItem(KEY_PREFIX + showId);
+  } catch {
+    return EMPTY_STATE;
+  }
   if (!raw) return EMPTY_STATE;
   try {
     const parsed = JSON.parse(raw) as Partial<LocalPlacementState>;
@@ -100,28 +105,35 @@ export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean 
   );
 }
 
-export function writeLocalPlacements(showId: string, state: LocalPlacementState): void {
+/** True when the state is on this device (or there was nothing to change); false when it could not be kept. */
+export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
   const store = storage();
-  if (!store) return;
-  const before = store.getItem(KEY_PREFIX + showId);
-  if (isLocalPlacementStateEmpty(state)) {
-    if (before === null) return;
-    store.removeItem(KEY_PREFIX + showId);
-  } else {
-    const next = JSON.stringify(state);
-    if (next === before) return;
-    store.setItem(KEY_PREFIX + showId, next);
+  if (!store) return isLocalPlacementStateEmpty(state);
+  try {
+    const before = store.getItem(KEY_PREFIX + showId);
+    if (isLocalPlacementStateEmpty(state)) {
+      if (before === null) return true;
+      store.removeItem(KEY_PREFIX + showId);
+    } else {
+      const next = JSON.stringify(state);
+      if (next === before) return true;
+      store.setItem(KEY_PREFIX + showId, next);
+    }
+  } catch {
+    // Storage full or blocked: the caller decides whether that matters.
+    return false;
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { showId } }));
   }
+  return true;
 }
 
 export function updateLocalPlacements(
   showId: string,
   change: (state: LocalPlacementState) => LocalPlacementState
-): void {
-  writeLocalPlacements(showId, change(readLocalPlacements(showId)));
+): boolean {
+  return writeLocalPlacements(showId, change(readLocalPlacements(showId)));
 }
 
 export function subscribeLocalPlacements(showId: string, listener: () => void): () => void {
@@ -133,20 +145,93 @@ export function subscribeLocalPlacements(showId: string, listener: () => void): 
   return () => window.removeEventListener(CHANGE_EVENT, handler);
 }
 
-/** Saves a flip, replacing an earlier unsent one for the same class. */
-export function addPendingFlip(showId: string, flip: PendingFlip, userId: string | null): void {
+export type AddFlipResult = 'saved' | 'not-yours' | 'not-kept';
+
+/**
+ * Saves a flip, replacing an earlier unsent one for the same tied dogs. Fails closed: with no
+ * signed-in account known, or while another account's work waits on this laptop, nothing is saved.
+ */
+export function addPendingFlip(
+  showId: string,
+  flip: PendingFlip,
+  userId: string | null
+): AddFlipResult {
+  const current = readLocalPlacements(showId);
+  if (userId === null || !ownsLocalPlacements(current, userId)) return 'not-yours';
+  const sameDogs = (order: StoredFlipOrder) =>
+    flip.orders.some(o => o.entryIds.some(id => order.entryIds.includes(id)));
+  const kept = current.flips
+    .filter(f => f.classId === flip.classId)
+    .flatMap(f => f.orders.filter(order => !sameDogs(order)));
+  const merged: PendingFlip = { ...flip, orders: [...kept, ...flip.orders] };
+  const ok = writeLocalPlacements(showId, {
+    ...current,
+    userId,
+    flips: [...current.flips.filter(f => f.classId !== flip.classId), merged],
+  });
+  return ok ? 'saved' : 'not-kept';
+}
+
+/** An online coin flip replaces any queued order for the same dogs, so it can never replay over it. */
+export function retireFlipOrders(
+  showId: string,
+  classId: string,
+  groups: readonly (readonly string[])[]
+): void {
+  const ids = new Set(groups.flat());
   updateLocalPlacements(showId, state => ({
     ...state,
-    userId: state.userId ?? userId,
-    flips: [...state.flips.filter(f => f.classId !== flip.classId), flip],
+    flips: state.flips.flatMap(flip => {
+      if (flip.classId !== classId) return [flip];
+      const orders = flip.orders.filter(o => !o.entryIds.some(id => ids.has(id)));
+      return orders.length > 0 ? [{ ...flip, orders }] : [];
+    }),
   }));
 }
 
-export function dismissPlacementNotice(showId: string, noticeId: string): void {
-  updateLocalPlacements(showId, state => ({
-    ...state,
-    notices: state.notices.filter(n => n.id !== noticeId),
-  }));
+export function dismissPlacementNotice(
+  showId: string,
+  noticeId: string,
+  userId: string | null
+): void {
+  updateLocalPlacements(showId, state =>
+    ownsLocalPlacements(state, userId)
+      ? { ...state, notices: state.notices.filter(n => n.id !== noticeId) }
+      : state
+  );
+}
+
+function localPlacementShowIds(): string[] {
+  const store = storage();
+  if (!store) return [];
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (key?.startsWith(KEY_PREFIX)) ids.push(key.slice(KEY_PREFIX.length));
+    }
+  } catch {
+    return [];
+  }
+  return ids;
+}
+
+/**
+ * Whether any account's coin flip or comparison for this class is still waiting on this laptop.
+ * Posting results waits for it: the server may still hold the older winner.
+ */
+export function classHasPendingPlacementWork(classId: string): boolean {
+  return localPlacementShowIds().some(showId => {
+    const state = readLocalPlacements(showId);
+    return state.flips.some(f => f.classId === classId) || Boolean(state.snapshots[classId]);
+  });
+}
+
+/** Any change to any show's waiting placement work, for screens that gate on it. */
+export function subscribeAnyLocalPlacements(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  window.addEventListener(CHANGE_EVENT, listener);
+  return () => window.removeEventListener(CHANGE_EVENT, listener);
 }
 
 /** The score a flip was judged against; any change to it voids the recorded order. */
@@ -158,9 +243,10 @@ export function scoreSignature(entry: {
   return `${entry.faults ?? ''}|${entry.points ?? ''}|${entry.time ?? ''}`;
 }
 
-/** Whether the signed-in account may see and send what is stored (an unowned store is open). */
+/** Whether the signed-in account may see and send what is stored. Nothing stored is anyone's. */
 export function ownsLocalPlacements(state: LocalPlacementState, userId: string | null): boolean {
-  return state.userId === null || state.userId === userId;
+  if (isLocalPlacementStateEmpty(state)) return true;
+  return userId !== null && state.userId === userId;
 }
 
 /** Removes one sent, refused or dropped tie order from its class's waiting flip. */

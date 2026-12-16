@@ -36,7 +36,7 @@ function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
 }
 
 const withState = (state: Partial<LocalPlacementState>) =>
-  writeLocalPlacements(SHOW, { ...EMPTY_STATE, ...state });
+  writeLocalPlacements(SHOW, { ...EMPTY_STATE, userId: 'user-1', ...state });
 
 describe('reconcileLocalPlacements (MYK9-3130)', () => {
   beforeEach(() => {
@@ -95,7 +95,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
         },
       })
     );
-    expect(order).toEqual(['send b,a', 'pull']);
+    expect(order).toEqual(['pull', 'send b,a', 'pull']);
     expect(readLocalPlacements(SHOW).flips).toEqual([]);
   });
 
@@ -180,6 +180,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
   });
 
   it('keeps a refusal notice even when the download then fails', async () => {
+    let pulls = 0;
     withState({
       flips: [
         {
@@ -197,7 +198,8 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
             throw Object.assign(new Error('refused'), { code: 'MK017' });
           },
           pullShow: async () => {
-            throw new Error('offline again');
+            pulls += 1;
+            if (pulls > 1) throw new Error('offline again');
           },
         })
       )

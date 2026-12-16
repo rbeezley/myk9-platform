@@ -210,6 +210,8 @@ function useResultsTabRows(
     queryKey: showRankingKeyQueryKey(showId),
     queryFn: () => replicatedShowsTable.getShowById(showId),
     enabled: Boolean(showId),
+    // A replica read: it must run with no connection, or the coin flip dialog has no groups.
+    networkMode: 'always',
   });
   const isNationals = showQuery.data ? showIsNationals(showQuery.data) : null;
   // The coin flip groups ties the way the server validates them: by the stored flag, not the switch.

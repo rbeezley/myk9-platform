@@ -93,6 +93,7 @@ export async function computeLocalPlacements(
           'Unknown dog',
         className: cls?.name ?? 'this class',
         timed: isTimedTrialType(trial?.trialType),
+        ruleKnown: show !== null && show !== undefined && trial !== undefined,
         entryStatus: stringField(entry, 'entryStatus', 'entry_status'),
         checkInStatus: stringField(entry, 'checkInStatus', 'check_in_status'),
         isScored: field(entry, 'isScored', 'is_scored') === true,
@@ -110,7 +111,9 @@ export async function computeLocalPlacements(
     isNationals: show?.isNationals === true,
     state,
   });
-  if (Object.keys(result.snapshots).length > 0) {
+  // Only an account that is known can keep what the laptop showed; a failed write must not hide
+  // the entries themselves.
+  if (Object.keys(result.snapshots).length > 0 && userId !== null) {
     updateLocalPlacements(showId, current => ({
       ...current,
       userId: current.userId ?? userId,

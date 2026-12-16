@@ -12,10 +12,17 @@
  */
 import { useEffect, useState } from 'react';
 
+import {
+  classHasPendingPlacementWork,
+  subscribeAnyLocalPlacements,
+} from '@/features/placements/localPlacementStore';
 import { replicatedEntriesTable } from '@/services/replication';
 
 /** The check itself, for callers that must not trust a hook value that may be a render behind. */
 export async function classHasUnsyncedScores(classId: string): Promise<boolean> {
+  // A coin flip or placement comparison still waiting on this laptop counts too: the server may
+  // hold an older winner, so results must not be posted yet.
+  if (classHasPendingPlacementWork(classId)) return true;
   const entries = await replicatedEntriesTable.getEntriesByClass(classId);
   const flags = await Promise.all(
     entries.map(entry => replicatedEntriesTable.hasUnsyncedLocalWork(entry.id))
@@ -27,13 +34,15 @@ export function useClassUnsyncedScores(classId: string | null): boolean | null {
   const [state, setState] = useState<{ classId: string; unsynced: boolean } | null>(null);
   const [notices, setNotices] = useState(0);
 
-  useEffect(
-    () =>
-      replicatedEntriesTable.subscribe(() => setNotices(count => count + 1), {
-        emitCurrent: false,
-      }),
-    []
-  );
+  useEffect(() => {
+    const bump = () => setNotices(count => count + 1);
+    const unsubscribeReplica = replicatedEntriesTable.subscribe(bump, { emitCurrent: false });
+    const unsubscribePlacements = subscribeAnyLocalPlacements(bump);
+    return () => {
+      unsubscribeReplica();
+      unsubscribePlacements();
+    };
+  }, []);
 
   useEffect(() => {
     if (!classId) return;

@@ -1,11 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { addPendingFlip, scoreSignature } from '@/features/placements/localPlacementStore';
+import {
+  addPendingFlip,
+  retireFlipOrders,
+  scoreSignature,
+} from '@/features/placements/localPlacementStore';
 import { currentAuthUserId } from '@/features/placements/placementOwner';
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
-import { queryKeys } from '@/lib/queryClient';
+import { invalidatePlacementReaders } from '@/features/placements/invalidatePlacementReaders';
 import { errorHelpAction } from '@/utils/errorHelp';
 import { getUserFriendlyError, mappedErrorMessage } from '@/utils/errorMessages';
 
@@ -44,7 +48,7 @@ export function useRecordCoinFlip(showId: string) {
     mutationFn: async (input: CoinFlipInput): Promise<'sent' | 'kept'> => {
       if (!input.online) {
         const userId = await currentAuthUserId();
-        addPendingFlip(
+        const result = addPendingFlip(
           showId,
           {
             classId: input.classId,
@@ -57,10 +61,23 @@ export function useRecordCoinFlip(showId: string) {
           },
           userId
         );
-        await queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
+        if (result === 'not-yours') {
+          throw new Error(
+            'Another account has unsent placements on this laptop. Sign in with it to send them, then record the flip.'
+          );
+        }
+        if (result === 'not-kept') {
+          throw new Error(
+            'This laptop could not keep the coin flip (its storage is full or blocked). Free some space and try again.'
+          );
+        }
+        invalidatePlacementReaders(queryClient, showId);
         return 'kept';
       }
       await recordCoinFlips({ classId: input.classId, orders: input.orders });
+      // The server now holds this order; an older one queued offline must never replay over it.
+      retireFlipOrders(showId, input.classId, input.orders);
+      invalidatePlacementReaders(queryClient, showId);
       return 'sent';
     },
     onSuccess: outcome =>

@@ -2,21 +2,34 @@ import { useEffect, useState } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { currentAuthUserId } from './placementOwner';
 import {
   dismissPlacementNotice,
+  ownsLocalPlacements,
   readLocalPlacements,
   subscribeLocalPlacements,
   type PlacementNotice,
 } from './localPlacementStore';
 
 function useClassNotices(showId: string, classId: string): PlacementNotice[] {
-  const read = () => readLocalPlacements(showId).notices.filter(n => n.classId === classId);
-  const [notices, setNotices] = useState(read);
+  const [notices, setNotices] = useState<PlacementNotice[]>([]);
   useEffect(() => {
-    const refresh = () =>
-      setNotices(readLocalPlacements(showId).notices.filter(n => n.classId === classId));
+    let cancelled = false;
+    const refresh = () => {
+      void currentAuthUserId().then(userId => {
+        if (cancelled) return;
+        const state = readLocalPlacements(showId);
+        setNotices(
+          ownsLocalPlacements(state, userId) ? state.notices.filter(n => n.classId === classId) : []
+        );
+      });
+    };
     refresh();
-    return subscribeLocalPlacements(showId, refresh);
+    const unsubscribe = subscribeLocalPlacements(showId, refresh);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [showId, classId]);
   return notices;
 }
@@ -47,7 +60,9 @@ export function PlacementNotices({ showId, classId }: { showId: string; classId:
               type="button"
               variant="outline"
               className="min-h-11"
-              onClick={() => dismissPlacementNotice(showId, notice.id)}
+              onClick={() =>
+                void currentAuthUserId().then(id => dismissPlacementNotice(showId, notice.id, id))
+              }
             >
               Got it
             </Button>

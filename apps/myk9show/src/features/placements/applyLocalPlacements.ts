@@ -29,6 +29,11 @@ export interface OverlayEntry {
   className: string;
   /** A timed discipline never ranks a Qualified with no time. */
   timed: boolean;
+  /**
+   * False when the class, trial or show this entry ranks under could not be read on this device:
+   * the ranking rule is then unknown, and the class is not placed here at all.
+   */
+  ruleKnown: boolean;
   entryStatus?: string | undefined;
   checkInStatus?: string | undefined;
   isScored?: boolean | undefined;
@@ -118,6 +123,7 @@ export function applyLocalPlacements(
   const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
   for (const [classId, members] of byClass) {
+    if (members.some(m => !m.ruleKnown)) continue;
     const flip = context.state.flips.find(f => f.classId === classId);
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
     const waiting = Boolean(context.state.snapshots[classId]);

@@ -3,8 +3,9 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
-import { queryKeys } from '@/lib/queryClient';
+import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { classHasUnsyncedScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
@@ -36,7 +37,15 @@ function depsFor(showId: string): ReconcileDeps {
     showId,
     currentUserId: currentAuthUserId,
     isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
-    hasPendingWrites: () => replicatedEntriesTable.hasPendingWritesForShow(showId),
+    hasPendingWrites: async classIds => {
+      if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
+      // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
+      // scores through a download, so they are not the server's answer.
+      for (const classId of classIds) {
+        if (await classHasUnsyncedScores(classId)) return true;
+      }
+      return false;
+    },
     sendFlips: recordCoinFlips,
     pullShow: async () => {
       // A download already running may have started before the flips were sent.
@@ -121,7 +130,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
   } finally {
     run.running = false;
   }
-  if (changed) void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
+  if (changed) invalidatePlacementReaders(queryClient, showId);
   if (outcome === 'waiting') {
     run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
   }

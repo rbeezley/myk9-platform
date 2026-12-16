@@ -9,8 +9,18 @@ const profilesRef = vi.hoisted(() => ({ current: [] as unknown[] }));
 
 vi.mock('@/hooks/queries/useClubVenueProfiles', () => ({
   useClubVenueProfiles: () => ({ data: profilesRef.current, isLoading: false }),
-  useCreateVenueProfile: () => ({ mutateAsync: createMock, isPending: false, isError: false }),
-  useUpdateVenueProfile: () => ({ mutateAsync: updateMock, isPending: false, isError: false }),
+  useCreateVenueProfile: () => ({
+    mutateAsync: createMock,
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
+  useUpdateVenueProfile: () => ({
+    mutateAsync: updateMock,
+    reset: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
   useDeleteVenueProfile: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 

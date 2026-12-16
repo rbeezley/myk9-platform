@@ -65,12 +65,16 @@ export function VenueProfilesSection({ clubId }: Props) {
   const failed = createMutation.isError || updateMutation.isError;
 
   function openCreate() {
+    createMutation.reset();
+    updateMutation.reset();
     setForm(blankDraft(clubId));
     setEditing(null);
     setCreating(true);
   }
 
   function openEdit(profile: ClubVenueProfile) {
+    createMutation.reset();
+    updateMutation.reset();
     const draft: Draft = {
       clubId: profile.clubId,
       venueName: profile.venueName,
@@ -137,7 +141,8 @@ export function VenueProfilesSection({ clubId }: Props) {
 
       {isError && (
         <p role="alert" className="text-xs text-destructive">
-          Could not load the venues. Reload before adding one, so a venue is not entered twice.
+          Could not load the venues. Restart the app before adding one, so a venue is not entered
+          twice.
         </p>
       )}
       {deleteMutation.isError && (

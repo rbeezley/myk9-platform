@@ -10,10 +10,8 @@
  *    is exhibitor-self-service ONLY; on-behalf modes are rejected here (the UI
  *    already hides the option — this guards loaded drafts and any other bypass).
  *  - everything else → submit through `submitShowRegistration`, surface armband
- *    failures, sync, and advance to the confirmation step.
- *
- * Extracted from the page so the orchestration is isolated from JSX. The submit
- * functions are imported (not injected) so existing module mocks still apply.
+ *    failures, sync, and advance to the confirmation step. The submit functions
+ *    are imported (not injected) so existing module mocks still apply.
  */
 
 import { notifications } from '@/lib/notifications';

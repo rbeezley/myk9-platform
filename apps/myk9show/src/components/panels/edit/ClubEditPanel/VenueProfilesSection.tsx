@@ -69,12 +69,14 @@ export function VenueProfilesSection({ clubId }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
 
   function openCreate() {
+    setProblem(null);
     setForm(blankDraft(clubId));
     setEditing(null);
     setCreating(true);
   }
 
   function openEdit(profile: ClubVenueProfile) {
+    setProblem(null);
     const draft: Draft = {
       clubId: profile.clubId,
       venueName: profile.venueName,
@@ -286,6 +288,7 @@ export function VenueProfilesSection({ clubId }: Props) {
             <Button
               variant="ghost"
               onClick={() => {
+                setProblem(null);
                 setEditing(null);
                 setCreating(false);
               }}

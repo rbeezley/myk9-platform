@@ -25,6 +25,10 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import {
+  buildOfflineLateEntryRegistrationNumber,
+  handledClasses,
+} from './submitPaymentStep.helpers';
 import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
@@ -115,6 +119,8 @@ export interface SubmitPaymentStepContext {
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
+  /** MYK9-3111: records her "Follow this club" tick for the show. Never throws, waits at most a moment. */
+  followHostingClub?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
   refreshWaivers?: (() => void) | undefined;
   /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
@@ -192,36 +198,6 @@ async function readDeskFormOutcome(
   }
 }
 
-function buildOfflineLateEntryRegistrationNumber(entryIds: string[]): string {
-  const token = entryIds[0]
-    ?.replace(/[^a-z0-9]/gi, '')
-    .slice(0, 8)
-    .toUpperCase();
-  return token ? `LOCAL-${token}` : 'LOCAL-PENDING';
-}
-
-function handledClasses(
-  selections: ClassSelectionData[],
-  outcomes?: EntrySubmissionOutcome[]
-): HandledDraftClass[] {
-  if (outcomes) {
-    // Outcomes do not include trialId. If the same dog/class pair was filed
-    // in one trial and denied in another, keep both local lines for recovery.
-    const deniedPairs = new Set(
-      outcomes
-        .filter(outcome => outcome.outcome === 'denied')
-        .map(({ dogId, classId }) => `${dogId}|${classId}`)
-    );
-    return outcomes
-      .filter(outcome => outcome.outcome !== 'denied')
-      .filter(({ dogId, classId }) => !deniedPairs.has(`${dogId}|${classId}`))
-      .map(({ dogId, classId }) => ({ dogId, classId }));
-  }
-  return selections.flatMap(selection =>
-    selection.selectedClasses.map(({ classId }) => ({ dogId: selection.dogId, classId }))
-  );
-}
-
 /**
  * MYK9-2685: an exhibitor's "Join waitlist" goes through the cart checkout, whatever the picker
  * held: it files each line through `add_to_waitlist` and asks for no payment method.
@@ -296,7 +272,11 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
-    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.recordWaiverAcceptances?.();
+    if (ctx.currentWorkflowMode === 'exhibitor') {
+      await ctx.recordWaiverAcceptances?.();
+      // MYK9-3111: only her tick is sent; the server follows once an entry of hers exists.
+      await ctx.followHostingClub?.();
+    }
     if (ctx.currentWorkflowMode === 'exhibitor')
       await saveExhibitorNoteDraft(ctx.userId, ctx.showId);
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {

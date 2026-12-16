@@ -1,10 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClubPremiumTemplate } from '@/types/premium-types';
-import {
-  SUGGESTED_AKC_AWARDS,
-  SUGGESTED_AKC_NOTICES,
-} from '@/features/premium/premiumSuggestedWording';
+import { SUGGESTED_AKC_NOTICES } from '@/features/premium/premiumSuggestedWording';
 import { PremiumTemplatesTab } from '../PremiumTemplatesTab';
 
 const updateMock = vi.hoisted(() => vi.fn());
@@ -48,26 +45,28 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     templatesRef.current = [];
   });
 
-  it('fills empty notices, keeps written awards until confirmed, and saves both', async () => {
+  it('fills the empty notices, hides the awards button over written text, and saves both', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
     render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
+    // Awards hold the club's own text: no way to overwrite it.
+    expect(screen.queryByRole('button', { name: 'Use suggested AKC awards wording' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Use suggested AKC awards wording' }));
-    // Awards already hold the club's own text: one click only asks.
-    expect(screen.getByDisplayValue('Our own ribbons only.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Click again to replace what is written' }));
+    // Once filled, the button goes away too.
+    expect(
+      screen.queryByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
+    ).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(updateMock).toHaveBeenCalledWith({
         id: 'tpl-1',
         updates: expect.objectContaining({
-          awardsDescription: SUGGESTED_AKC_AWARDS,
+          awardsDescription: 'Our own ribbons only.',
           additionalNotes: SUGGESTED_AKC_NOTICES,
         }),
       })

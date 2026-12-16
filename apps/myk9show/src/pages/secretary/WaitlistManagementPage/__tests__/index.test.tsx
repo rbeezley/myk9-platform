@@ -211,6 +211,58 @@ describe('WaitlistManagementPage', () => {
     expect(text.indexOf('Rexy')).toBeLessThan(text.indexOf('Tera'));
   });
 
+  // MYK9-3148: the chosen day's details open far below the day cards; the heading must be
+  // scrolled to and focused so the click visibly does something.
+  it('View Waitlist scrolls to and focuses the chosen day heading, for the first and last day', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<WaitlistManagementPage showId="show-1" />);
+    await screen.findByText('Otherjudge');
+
+    viewWaitList('Judge One');
+    const heading = await screen.findByTestId('waitlist-selected-heading');
+    expect(heading).toHaveTextContent('Judge One');
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scroll).toHaveBeenCalled();
+    expect(scroll.mock.contexts).toContain(heading);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show every class' }));
+    await screen.findByText('Otherjudge');
+    scroll.mockClear();
+
+    viewWaitList('Judge Two');
+    const second = await screen.findByTestId('waitlist-selected-heading');
+    expect(second).toHaveTextContent('Judge Two');
+    await waitFor(() => expect(second).toHaveFocus());
+    expect(scroll.mock.contexts).toContain(second);
+  });
+
+  it('"Back to this day\'s card" returns to the originating card and its button', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<WaitlistManagementPage showId="show-1" />);
+    await screen.findByText('Otherjudge');
+    viewWaitList('Judge One');
+    await screen.findByTestId('waitlist-selected-heading');
+    scroll.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: "Back to this day's card" }));
+
+    const card = document.querySelector('[id^="judge-day-card-"]') as HTMLElement;
+    expect(
+      scroll.mock.contexts.some(c => (c as HTMLElement).id.startsWith('judge-day-card-'))
+    ).toBe(true);
+    expect(card).toBeTruthy();
+    expect(screen.getByTestId('waitlist-selected-heading')).toBeInTheDocument();
+    expect(document.activeElement).toBe(
+      within(
+        scroll.mock.contexts.find(c =>
+          (c as HTMLElement).id.startsWith('judge-day-card-')
+        ) as HTMLElement
+      ).getByRole('button', { name: 'View Waitlist' })
+    );
+  });
+
   it("shows the judge-day numbers, not a class's, under the stat cards", async () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Otherjudge');

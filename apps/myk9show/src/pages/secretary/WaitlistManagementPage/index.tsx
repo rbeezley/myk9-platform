@@ -8,7 +8,7 @@
  * again are listed above it (MYK9-1988).
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -29,7 +29,7 @@ import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
 import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { AccessRestrictedState } from './EmptyStates';
-import { JudgeCapacityOverview } from '@/components/waitlist/JudgeCapacityOverview';
+import { JudgeCapacityOverview, judgeDayCardId } from '@/components/waitlist/JudgeCapacityOverview';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
@@ -82,6 +82,26 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     if (!wantsJudgeLimits || !hasJudgeDays) return;
     document.getElementById(JUDGE_LIMITS_ELEMENT_ID)?.scrollIntoView?.({ block: 'start' });
   }, [wantsJudgeLimits, hasJudgeDays]);
+
+  // MYK9-3148: "View Waitlist" fills in below every day card, so bring the chosen day's heading
+  // into view and focus it (keyboard and screen-reader users land there too).
+  const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const selectedKey = selectedJudgeDay
+    ? `${selectedJudgeDay.judgeId}|${selectedJudgeDay.showDate}`
+    : null;
+  useEffect(() => {
+    if (!selectedKey) return;
+    const heading = selectedHeadingRef.current;
+    heading?.scrollIntoView?.({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  }, [selectedKey]);
+
+  const returnToCard = () => {
+    if (!selectedJudgeDay) return;
+    const cardId = judgeDayCardId(selectedJudgeDay.judgeId, selectedJudgeDay.showDate);
+    document.getElementById(cardId)?.scrollIntoView?.({ block: 'center' });
+    document.getElementById(`${cardId}-view`)?.focus({ preventScroll: true });
+  };
 
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));
@@ -209,13 +229,23 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
       {selectedJudgeDay && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold">
+            <h3
+              ref={selectedHeadingRef}
+              tabIndex={-1}
+              className="scroll-mt-20 text-lg font-semibold outline-none"
+              data-testid="waitlist-selected-heading"
+            >
               Waitlist for {selectedJudgeDay.judgeName},{' '}
               {formatWeekdayMonthDay(selectedJudgeDay.showDate)}
             </h3>
-            <Button variant="outline" onClick={showAllClasses}>
-              Show every class
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={returnToCard}>
+                Back to this day's card
+              </Button>
+              <Button variant="outline" onClick={showAllClasses}>
+                Show every class
+              </Button>
+            </div>
           </div>
           <JudgeDayStatsCards
             judgeDay={selectedJudgeDay}

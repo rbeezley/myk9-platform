@@ -55,7 +55,7 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
 
   return (
     <div className="space-y-3" data-testid="judge-day-capacity-breakdown">
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           icon={Users}
           title="Entry limit"

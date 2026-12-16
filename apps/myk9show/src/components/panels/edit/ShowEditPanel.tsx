@@ -8,10 +8,14 @@ import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 import { showToFormData, changedShowSaveData, hasShowChanges } from './ShowEditPanel.helpers';
 import { showSchemas } from '@/lib/validation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import { withDayOfEntryClose } from './showEditDayOfEntryClose';
 import { withPublishedEntryWindow } from './showEditPublishedWindow';
+import { withDrawWindowMinimum } from './showEditDrawWindow';
+import { drawStateKey, readDrawState } from '@/components/shows/drawState';
+import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
+import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { ShowEditForm } from './ShowEditForm';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateShowField } from './ShowEditPanel.validationTab';
@@ -94,6 +98,7 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   const [openedFormData] = useState(() => showToFormData(initialShowData));
 
   // MYK9-2642: the Personnel tab's draft (officials, mailing addresses, committee).
+  const queryClient = useQueryClient();
   const personnel = usePersonnelDraftState(showId);
   const { save: savePersonnelDraft, dirty: personnelDirty } = personnel;
   // What the last successful show save wrote, so a retry after a Personnel failure does not
@@ -148,6 +153,9 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   const handleSave = useCallback(
     async (formData: ShowEditFormData) => {
       await saveShow(formData);
+      // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period field
+      // checks against the dates just saved, not the ones from up to five minutes ago.
+      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       if (!personnelDirty) return;
       const allSaved = await savePersonnelDraft();
       if (allSaved) return;
@@ -157,20 +165,33 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
       );
       throw new PanelSaveHandledError();
     },
-    [saveShow, personnelDirty, savePersonnelDraft, setActiveTab]
+    [saveShow, queryClient, showId, personnelDirty, savePersonnelDraft, setActiveTab]
   );
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
   // MYK9-3065: and a show that takes day-of entries cannot move its close off the event day.
   const dayOfEntry = useQuery(dayOfEntrySettingsQueryOptions(showId)).data;
+  // MYK9-3070: and a random-draw show cannot keep entries open for less than 7 days before its draw.
+  const drawSettings = useQuery(waitListSettingsQueryOptions(showId)).data;
+  // Once the draw has run the window is a record: the database stops checking it, and so does this form.
+  const drawRan =
+    useQuery({
+      queryKey: drawStateKey(showId),
+      queryFn: () => readDrawState(showId),
+      enabled: drawSettings?.entryMethod === 'random_draw',
+    }).data?.run != null;
   const schema = useMemo(
     () =>
-      withDayOfEntryClose(
-        withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-        dayOfEntry,
+      withDrawWindowMinimum(
+        withDayOfEntryClose(
+          withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
+          dayOfEntry,
+          openedFormData
+        ),
+        drawSettings && { ...drawSettings, drawRan },
         openedFormData
       ),
-    [initialShowData?.status, openedFormData, dayOfEntry]
+    [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
   );
 
   // MYK9-2236: above the panel, so premium edits outlive the body and tab unmounts.

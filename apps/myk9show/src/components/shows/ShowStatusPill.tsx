@@ -1,3 +1,4 @@
+import { drawWindowRefusalMessage } from '@/features/_shared/drawWindowMinimum';
 import { Fragment } from 'react';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { ChevronDown } from 'lucide-react';
@@ -175,7 +176,8 @@ export function ShowStatusPill({
         }
         return;
       }
-      toast.error(SHOW_ADMIN_COPY.statusChangeFailed);
+      // MYK9-3070: a random-draw show whose entries are open under 7 days before the draw.
+      toast.error(drawWindowRefusalMessage(error) ?? SHOW_ADMIN_COPY.statusChangeFailed);
     }
   }
 

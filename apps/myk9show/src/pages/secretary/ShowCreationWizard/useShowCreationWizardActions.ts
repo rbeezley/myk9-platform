@@ -16,6 +16,7 @@ import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRo
 import { useQueryClient } from '@tanstack/react-query';
 import type { ShowPasscodes } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
+import { copyCloneWaiverPicks, warnCloneWaiversNeedConnection } from './copyCloneWaiverPicks';
 import { notifications } from '@/lib/notifications';
 import { useWizardStore } from '@/store/wizardStore';
 import { useShowStore } from '@/store/showStore';
@@ -307,6 +308,8 @@ export function useShowCreationWizardActions({
 
           // MYK9-3043: judge-day entry limits need the judge's assignment rows the RPC just wrote.
           await saveAndReportJudgeDayLimits(realShowId, trials, notifications);
+          // MYK9-3064: a cloned show requires the same club waivers as its source.
+          await copyCloneWaiverPicks(realShowId, notifications);
 
           // A draft save INSERTS a real show, so the wizard releases it whether
           // completion continues through the overlay or directly to show detail.
@@ -423,6 +426,7 @@ export function useShowCreationWizardActions({
 
         // Offline, the judges' assignment rows are not on the server yet.
         warnJudgeDayLimitsNeedConnection(trials, notifications);
+        warnCloneWaiversNeedConnection(notifications, editMode);
 
         // Grant official roles scoped to the show. Throws
         // OfficialsNotAssignedError on failure (a PARTIAL success -- the show
@@ -502,6 +506,7 @@ export function useShowCreationWizardActions({
           });
           // The show and its judge assignments are committed, so the judge limits still apply.
           await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
+          await copyCloneWaiverPicks(error.showId, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

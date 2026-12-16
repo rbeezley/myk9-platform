@@ -71,7 +71,13 @@ export const BUDGETS = {
   // launcher, so it ships in this chunk; it measured 1254.5 KB against main's 1213.3 KB. Raised to
   // about 1.2% above that.
   routerChunkKb: 1270,
-  precacheTotalKb: 12544, // everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3) with the site-admin pages cached on first use
+  // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
+  // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
+  // so any new screen tripped it. The club waiver screens and their library load on first use
+  // (ON_DEMAND_CHUNKS, about 14 KB kept out); what stays is the clone copy and offline warning in
+  // the show wizard and the hooks in Entry Management and Show details, measured 12547.6.
+  // Raised to 12552 with the coordinator's agreement, rather than cutting unrelated code.
+  precacheTotalKb: 12552,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 
@@ -113,6 +119,12 @@ export const ON_DEMAND_CHUNKS = [
   'RoleRequestsPage',
   'OnboardingInboxPage',
   'admin-help',
+  // MYK9-3064: the club waivers card (Edit show) and the secretary's waivers on file (Entry
+  // Management), and the library code they and a cloned show's waiver copy share. All work only
+  // online, so a first visit need not download them (components/common/onDemandOnline.tsx).
+  'ClubWaiversCard',
+  'EnrollmentWaiversSection',
+  'clubWaiverLibrary',
 ];
 
 /**

@@ -5,7 +5,8 @@
 --
 -- W1  wiring: anon has no table privilege and cannot execute the functions; authenticated cannot write any table
 -- W2  library: an exhibitor cannot save a waiver (42501); the secretary creates version 1; saving the same text
---     adds no version; an edit adds version 2; a version row can never be updated, even by the owner (55000)
+--     adds no version; an edit adds version 2; an edit written from an older version, or naming none, is refused
+--     (40001, club_waiver_changed); a version row can never be updated, even by the owner (55000)
 -- W3  the feature is off: set_show_waivers refuses to require a waiver while private.club_waivers_available() is
 --     false (55000); clearing is always allowed. (The rest of this file switches it on inside the transaction.)
 -- W4  set_show_waivers: an exhibitor is refused (42501); another club's waiver is refused (22023)
@@ -30,6 +31,12 @@
 -- W14 wait list: a request needs the dog's acceptances, like an entry (owner, co-owner and managers checked)
 -- W15 typed-name signature: required online, stored trimmed, part of the identity, immutable
 -- W11 retiring keeps existing requirements and blocks adding the waiver to another show
+-- W16 get_club_waiver_library (PR 3b-2, the show's settings card): an exhibitor is refused; the secretary gets her
+--     club's waivers only, with the current version, who changed it, the open shows requiring it and a COUNT of the
+--     entries left on that version (never a name, dog or signature); a show that requires nothing says so
+-- W17 the secretary's view of the copies on file: get_show_waiver_acceptances lists every acceptance with its own
+--     version, the current version, method, signer and recorder; get_waiver_acceptance_text returns the exact old
+--     text; the exhibitor and the club admin are refused both (42501)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -182,7 +189,7 @@ SELECT pg_temp.expect_eq(
    FROM unnest(ARRAY['club_waivers', 'club_waiver_versions', 'show_waivers', 'waiver_acceptances']) AS t)::text,
   'false', 'W1b authenticated cannot write any waiver table directly');
 SELECT pg_temp.expect_eq(
-  (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text)', 'EXECUTE')
+  (has_function_privilege('anon', 'public.save_club_waiver(uuid, uuid, text, text, uuid)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.set_show_waivers(uuid, uuid[])', 'EXECUTE')
    OR has_function_privilege('anon', 'public.get_show_waivers(uuid)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.record_waiver_acceptances(uuid, uuid[], uuid[], text, uuid, text)', 'EXECUTE')
@@ -204,12 +211,23 @@ SELECT set_config('myk9.w1',
 SELECT pg_temp.expect_eq((current_setting('myk9.w1')::jsonb->>'version'), '1', 'W2b the secretary creates version 1');
 SELECT pg_temp.expect_eq(
   (public.save_club_waiver(pg_temp.id('021'), (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid,
-                           ' Release of liability ', 'Version one text.')->>'created_new_version'),
+                           ' Release of liability ', 'Version one text.',
+                           (current_setting('myk9.w1')::jsonb->>'version_id')::uuid)->>'created_new_version'),
   'false', 'W2c saving the same text adds no version');
 SELECT set_config('myk9.w2',
   public.save_club_waiver(pg_temp.id('021'), (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid,
-                          'Release of liability', 'Version two text.')::text, true);
+                          'Release of liability', 'Version two text.',
+                          (current_setting('myk9.w1')::jsonb->>'version_id')::uuid)::text, true);
 SELECT pg_temp.expect_eq((current_setting('myk9.w2')::jsonb->>'version'), '2', 'W2d an edit adds version 2');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.save_club_waiver(%L, %L, 'Release of liability', 'Stale edit.', %L)$q$,
+         pg_temp.id('021'), current_setting('myk9.w1')::jsonb->>'waiver_id',
+         current_setting('myk9.w1')::jsonb->>'version_id'),
+  '40001', 'W2d2 an edit written from version 1 after version 2 was saved is refused', 'club_waiver_changed');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.save_club_waiver(%L, %L, 'Release of liability', 'No base.')$q$,
+         pg_temp.id('021'), current_setting('myk9.w1')::jsonb->>'waiver_id'),
+  '40001', 'W2d3 an edit that names no base version is refused', 'club_waiver_changed');
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.club_waiver_versions
    WHERE waiver_id = (current_setting('myk9.w1')::jsonb->>'waiver_id')::uuid)::text,
@@ -688,5 +706,105 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.waiver_acceptances
    WHERE dog_id = pg_temp.id('402') AND method = 'paper' AND signed_name = 'Jo Other')::text,
   '1', 'W15g a paper copy can carry the name printed on it');
+
+-- ---------------------------------------------------------------------------
+-- W16 get_club_waiver_library (PR 3b-2): what the show's Club waivers settings card reads.
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.get_club_waiver_library(%L)', pg_temp.id('101')),
+  '42501', 'W16a an exhibitor cannot read the club waiver library');
+SELECT pg_temp.as_user('014');
+SELECT set_config('myk9.w16', public.get_club_waiver_library(pg_temp.id('101'))::text, true);
+SELECT set_config('myk9.w16b', public.get_club_waiver_library(pg_temp.id('102'))::text, true);
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', l->>'available', l->>'can_edit_library', jsonb_array_length(l->'waivers'))
+   FROM (SELECT current_setting('myk9.w16')::jsonb AS l) x),
+  'true/true/1', 'W16b the secretary gets her own club''s one waiver, never the other club''s');
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', w->>'version', w->>'required_here', w->>'retired', w->>'changed_by_name', w->'open_shows'::text)
+   FROM (SELECT current_setting('myk9.w16')::jsonb->'waivers'->0 AS w) x),
+  '2/true/true/Sam Secretary3064/["MYK9-3064 Waiver Show"]',
+  'W16c the current version, who changed it, and the open show that requires it');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16')::jsonb->'waivers'->0->>'entries_on_current_version'),
+  (SELECT count(*) FROM public.entries e
+   WHERE e.show_id = pg_temp.id('101') AND e.deleted_at IS NULL
+     AND EXISTS (SELECT 1 FROM public.waiver_acceptances a
+                 WHERE a.show_id = e.show_id AND a.dog_id = e.dog_id
+                   AND a.waiver_version_id = (current_setting('myk9.w2')::jsonb->>'version_id')::uuid))::text,
+  'W16d the count of live entries with the current version on file');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16') LIKE '%Pat Owner%' OR current_setting('myk9.w16') LIKE '%' || pg_temp.id('401') || '%')::text,
+  'false', 'W16e the library names no signer and no dog');
+SELECT pg_temp.expect_eq(
+  (current_setting('myk9.w16b')::jsonb->'waivers'->0->>'required_here'),
+  'false', 'W16f a show that requires no waiver says so');
+SELECT pg_temp.expect_eq(
+  has_function_privilege('anon', 'public.get_club_waiver_library(uuid)', 'EXECUTE')::text,
+  'false', 'W16g anon cannot execute get_club_waiver_library');
+
+-- ---------------------------------------------------------------------------
+-- W17 the secretary's view of the copies on file (Entry Management).
+-- ---------------------------------------------------------------------------
+-- Read as postgres BEFORE switching roles: a real acceptance id and every dog with a copy.
+SELECT set_config('myk9.w17_id',
+  (SELECT id::text FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101') ORDER BY created_at, id LIMIT 1),
+  true);
+SELECT set_config('myk9.w17_dogs',
+  (SELECT array_agg(DISTINCT dog_id)::text FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101')),
+  true);
+SELECT pg_temp.expect_eq((current_setting('myk9.w17_id') <> '')::text, 'true',
+  'W17 setup: the show has an acceptance to test against');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('012');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT * FROM public.get_show_waiver_acceptances(%L, %L::uuid[])', pg_temp.id('101'), current_setting('myk9.w17_dogs')),
+  '42501', 'W17a an exhibitor cannot list accepted waivers');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.get_waiver_acceptance_text(%L)', current_setting('myk9.w17_id')),
+  '42501', 'W17a2 nor read an existing accepted text');
+SELECT pg_temp.as_user('016');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT * FROM public.get_show_waiver_acceptances(%L, %L::uuid[])', pg_temp.id('101'), current_setting('myk9.w17_dogs')),
+  '42501', 'W17b a club admin who is not the secretary cannot list them either');
+SELECT pg_temp.expect_sqlstate(
+  format('SELECT public.get_waiver_acceptance_text(%L)', current_setting('myk9.w17_id')),
+  '42501', 'W17c nor read an existing accepted text');
+SELECT pg_temp.as_user('014');
+CREATE TEMP TABLE w17 ON COMMIT DROP AS
+  SELECT * FROM public.get_show_waiver_acceptances(pg_temp.id('101'), current_setting('myk9.w17_dogs')::uuid[]);
+CREATE TEMP TABLE w17_one ON COMMIT DROP AS
+  SELECT * FROM public.get_show_waiver_acceptances(pg_temp.id('101'), ARRAY[pg_temp.id('403')]);
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM w17)::text,
+  (SELECT count(*) FROM public.waiver_acceptances WHERE show_id = pg_temp.id('101'))::text,
+  'W17d the secretary sees every acceptance for the dogs asked about');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FILTER (WHERE dog_id <> pg_temp.id('403')) || '/' || (count(*) > 0)::text FROM w17_one),
+  '0/true', 'W17d2 the list is scoped to the entry''s dogs');
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('/', version, current_version, method, signer_name, recorded_by_name)
+   FROM w17 WHERE dog_id = pg_temp.id('403') AND version = 1 LIMIT 1),
+  '1/2/paper/Jo Other3064/Sam Secretary3064',
+  'W17e an old paper copy keeps its version beside the current one, with signer and recorder');
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(DISTINCT signed_name, ',' ORDER BY signed_name) FROM w17
+   WHERE dog_id = pg_temp.id('401') AND method = 'online' AND signed_name IS NOT NULL),
+  'Pat Owner,Patricia Owner', 'W17f each typed name is listed as signed');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(
+  (SELECT public.get_waiver_acceptance_text(acceptance_id)->>'body'
+   FROM w17 WHERE dog_id = pg_temp.id('403') AND version = 1 LIMIT 1),
+  'Version one text.', 'W17g the secretary reads the exact version-1 text that was accepted');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (has_function_privilege('anon', 'public.get_show_waiver_acceptances(uuid, uuid[])', 'EXECUTE')
+   OR has_function_privilege('anon', 'public.get_waiver_acceptance_text(uuid)', 'EXECUTE'))::text,
+  'false', 'W17h anon cannot execute either');
 
 ROLLBACK;

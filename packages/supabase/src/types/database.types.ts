@@ -15537,6 +15537,7 @@ export type Database = {
           person_name: string
         }[]
       }
+      get_club_waiver_library: { Args: { p_show_id: string }; Returns: Json }
       get_deleted_classes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -16145,6 +16146,24 @@ export type Database = {
           waitlist_taken: number
         }[]
       }
+      get_show_waiver_acceptances: {
+        Args: { p_dog_ids: string[]; p_show_id: string }
+        Returns: {
+          acceptance_id: string
+          accepted_at: string
+          current_version: number
+          dog_id: string
+          method: string
+          recorded_by_name: string
+          signed_name: string
+          signer_name: string
+          signer_person_id: string
+          title: string
+          version: number
+          waiver_id: string
+          waiver_version_id: string
+        }[]
+      }
       get_show_waivers: {
         Args: { p_show_id: string }
         Returns: {
@@ -16222,6 +16241,10 @@ export type Database = {
           person_id: string
           role_name: string
         }[]
+      }
+      get_waiver_acceptance_text: {
+        Args: { p_acceptance_id: string }
+        Returns: Json
       }
       grant_club_admin: {
         Args: { p_club_id: string; p_person_id: string }
@@ -17449,6 +17472,7 @@ export type Database = {
       sample_app_presence: { Args: Record<PropertyKey, never>; Returns: number }
       save_club_waiver: {
         Args: {
+          p_base_version_id?: string
           p_body: string
           p_club_id: string
           p_title: string

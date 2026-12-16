@@ -77,6 +77,15 @@ describe('DayOfEntryCard', () => {
     );
   });
 
+  it('says Saved beside the switch once a change saves (MYK9-3089)', async () => {
+    render(<DayOfEntryCard showId="show-1" />);
+    const toggle = await screen.findByRole('switch', { name: SWITCH });
+    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
   it('will not turn on while the close is not the first trial day, and says why', async () => {
     mockSingle.mockResolvedValue({
       data: makeRow({ entry_close_date: '2027-03-01T00:00:00+00:00' }),

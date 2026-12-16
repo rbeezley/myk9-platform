@@ -53,6 +53,7 @@ function BeforeYouCanPublishContent({ show: routeShow, trials, classes, judges }
       <PremiumRequirementsNotice
         items={premiumRequirements.items}
         registry={premiumRequirements.registry}
+        published={show.status !== 'draft'}
       />
       <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
     </>
@@ -79,7 +80,9 @@ function BeforeYouCanPublishContent({ show: routeShow, trials, classes, judges }
           aria-hidden="true"
         />
         {hasKnownItems
-          ? 'Before you publish: items to fix'
+          ? show.status === 'draft'
+            ? 'Before you publish: items to fix'
+            : 'Items to fix'
           : blockers.state === 'offline'
             ? 'Publishing check waits for a connection'
             : 'Publishing check could not run'}

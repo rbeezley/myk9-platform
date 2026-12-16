@@ -71,6 +71,9 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
           <Label htmlFor="accepts-day-of-entries" className="flex min-h-11 items-center">
             We take day-of entries
           </Label>
+          <span role="status" className="text-sm text-muted-foreground">
+            {control.justSaved ? 'Saved' : ''}
+          </span>
         </div>
         <p className="text-sm text-muted-foreground" id="accepts-day-of-entries-help">
           {unknown

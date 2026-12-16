@@ -118,4 +118,29 @@ describe('DrawHeldField (MYK9-3071)', () => {
     fireEvent.click(saveButton());
     expect(await screen.findByText(/Couldn't save the draw details/)).toBeInTheDocument();
   });
+
+  it('keeps a half-typed time blocking Save after the day is edited (agy PR 5342)', () => {
+    renderField({ on: '2027-03-02', time: '19:00', place: null });
+    const time = screen.getByLabelText('Draw time') as HTMLInputElement;
+    const day = screen.getByLabelText('When and where the draw is held') as HTMLInputElement;
+    // A half-typed time reads as empty with badInput.
+    Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(time, { target: { value: '' } });
+    expect(saveButton()).toBeDisabled();
+    // Editing the day (valid) must not clear the time's problem.
+    fireEvent.change(day, { target: { value: '2027-03-03' } });
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(/whole date and time/);
+  });
+
+  it('marks all three inputs invalid and described by the help text', () => {
+    renderField();
+    const place = screen.getByLabelText('Draw place');
+    fireEvent.change(place, { target: { value: 'x'.repeat(201) } });
+    for (const label of ['When and where the draw is held', 'Draw time', 'Draw place']) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveAttribute('aria-describedby', 'draw-held-help');
+    }
+  });
 });

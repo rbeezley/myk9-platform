@@ -33,7 +33,8 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
   const [day, setDay] = useState<string | null>(stored.on);
   const [time, setTime] = useState<string | null>(stored.time);
   const [place, setPlace] = useState(stored.place ?? '');
-  const [badInput, setBadInput] = useState(false);
+  const [badDay, setBadDay] = useState(false);
+  const [badTime, setBadTime] = useState(false);
 
   const save = useMutation({
     mutationFn: async (next: { day: string | null; time: string | null; place: string | null }) => {
@@ -54,9 +55,10 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
   });
 
   const trimmedPlace = place.trim();
-  const problem = badInput
-    ? 'Enter the whole date and time, or clear the field.'
-    : drawHeldProblem(day, time, place);
+  const problem =
+    badDay || badTime
+      ? 'Enter the whole date and time, or clear the field.'
+      : drawHeldProblem(day, time, place);
   const dirty =
     day !== stored.on ||
     (day ? time : null) !== stored.time ||
@@ -75,11 +77,14 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
           disabled={save.isPending}
           value={day ?? ''}
           onChange={e => {
-            setBadInput(e.target.validity.badInput);
+            setBadDay(e.target.validity.badInput);
             const next = e.target.value || null;
             setDay(next);
-            // Clearing the day clears the time with it.
-            if (!next && !e.target.validity.badInput) setTime(null);
+            // Clearing the day clears the time with it, a half-typed time included.
+            if (!next && !e.target.validity.badInput) {
+              setTime(null);
+              setBadTime(false);
+            }
           }}
         />
         <Input
@@ -87,10 +92,12 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
           type="time"
           className="min-h-11 w-auto"
           aria-label="Draw time"
+          aria-describedby="draw-held-help"
+          aria-invalid={!!problem}
           disabled={!day || save.isPending}
           value={day ? (time ?? '') : ''}
           onChange={e => {
-            setBadInput(e.target.validity.badInput);
+            setBadTime(e.target.validity.badInput);
             if (!e.target.validity.badInput) setTime(e.target.value || null);
           }}
         />
@@ -99,6 +106,8 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
         id="draw-held-place"
         className="min-h-11"
         aria-label="Draw place"
+        aria-describedby="draw-held-help"
+        aria-invalid={!!problem}
         placeholder="Place, for example the club house address"
         maxLength={DRAW_PLACE_MAX + 50}
         disabled={save.isPending}

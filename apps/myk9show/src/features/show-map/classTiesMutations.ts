@@ -17,8 +17,6 @@ export async function recordCoinFlips(input: {
   classId: string;
   /** Each group's entry ids, the dog that won the flip first. */
   orders: readonly (readonly string[])[];
-  /** Called right after each group is saved, so a later refusal cannot leave it unaccounted for. */
-  onGroupSaved?: (order: readonly string[]) => void;
 }): Promise<void> {
   for (const order of input.orders) {
     const { error } = await supabase.rpc('set_class_tie_order', {
@@ -26,6 +24,5 @@ export async function recordCoinFlips(input: {
       p_entry_ids: [...order],
     });
     if (error) throw error;
-    input.onGroupSaved?.(order);
   }
 }

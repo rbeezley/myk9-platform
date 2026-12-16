@@ -184,16 +184,11 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          classId: 'class-1',
-          trialId: 'trial-1',
-          className: 'Containers Novice',
-          orders: [['Rex', 'Bella']],
-          scores: { Bella: '0||41', Rex: '0||41' },
-          online: true,
-        })
-      )
+      expect(save).toHaveBeenCalledWith({
+        classId: 'class-1',
+        trialId: 'trial-1',
+        orders: [['Rex', 'Bella']],
+      })
     );
   });
 
@@ -224,16 +219,11 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          classId: 'class-1',
-          trialId: 'trial-1',
-          className: 'Containers Novice',
-          orders: [['Rex', 'Bella']],
-          scores: { Bella: '0||41', Rex: '0||41' },
-          online: true,
-        })
-      )
+      expect(save).toHaveBeenCalledWith({
+        classId: 'class-1',
+        trialId: 'trial-1',
+        orders: [['Rex', 'Bella']],
+      })
     );
   });
 
@@ -274,16 +264,11 @@ describe('Show Desk coin flip correction', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save coin flip' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          classId: 'class-1',
-          trialId: 'trial-1',
-          className: 'Containers Novice',
-          orders: [['Rex', 'Bella']],
-          scores: { Bella: '0|20|41', Rex: '2|20|41' },
-          online: true,
-        })
-      )
+      expect(save).toHaveBeenCalledWith({
+        classId: 'class-1',
+        trialId: 'trial-1',
+        orders: [['Rex', 'Bella']],
+      })
     );
   });
 });

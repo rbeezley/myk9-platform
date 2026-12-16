@@ -2,17 +2,13 @@ import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
-import { withPlacementLock } from './placementLock';
 import {
   isLocalPlacementStateEmpty,
-  purgeRetiredOrders,
   readLocalPlacements,
-  scoreSignature,
   subscribeLocalPlacements,
   type StoredTie,
 } from './localPlacementStore';
@@ -48,24 +44,12 @@ function depsFor(showId: string): ReconcileDeps {
       }
       return false;
     },
-    sendFlips: recordCoinFlips,
     pullShow: async () => {
-      // A download already running may have started before the flips were sent.
+      // A download already running may have started before the last score was acknowledged.
       await replicatedEntriesTable.whenShowSyncSettles(showId);
       const result = await replicatedEntriesTable.sync(showId);
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
-    readScores: async classId =>
-      Object.fromEntries(
-        (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => [
-          entry.id,
-          scoreSignature({
-            faults: entry.totalFaults ?? null,
-            points: entry.points_earned ?? null,
-            time: entry.searchTimeSeconds ?? null,
-          }),
-        ])
-      ),
     readServerClass: async classId =>
       (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
         id: entry.id,
@@ -108,8 +92,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
     run.again = true;
     return;
   }
-  const cleaned = purgeRetiredOrders(showId);
-  if (cleaned && isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
   if (run.timer) clearTimeout(run.timer);
   run.timer = undefined;
   run.running = true;
@@ -118,9 +101,9 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
   try {
     do {
       run.again = false;
-      outcome = await withPlacementLock(showId, () =>
-        reconcileLocalPlacements(depsFor(showId))
-      ).catch(() => 'waiting' as ReconcileOutcome);
+      outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
+        () => 'waiting' as ReconcileOutcome
+      );
       if (outcome === 'done') changed = true;
       const notices = readLocalPlacements(showId).notices.length;
       if (notices > run.noticesSeen) {
@@ -140,7 +123,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
 }
 
 /**
- * MYK9-3130: while this laptop holds placements or coin flips the server has not answered, keep
+ * MYK9-3130: while this laptop holds placements the server has not answered, keep
  * trying to reconcile them (on reconnecting, on a change, and every few seconds while a score is
  * still being sent). Mounted with the show's entries read, so it runs wherever the secretary works.
  */

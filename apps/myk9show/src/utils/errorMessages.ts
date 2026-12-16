@@ -58,16 +58,6 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   // MYK9-1473: coin flips for dogs tied on score and time.
   MK016: 'These dogs are no longer tied. Close this and look at the class again.',
   MK017: 'This tie is below the ribbons, so no coin flip is needed.',
-  PLACEMENTS_OTHER_ACCOUNT:
-    'Another account has unsent placements on this laptop. Sign in with it to send them, then record the flip.',
-  PLACEMENTS_NO_ACCOUNT:
-    'We could not tell which account is signed in on this laptop. Connect once to refresh your sign-in, then record the flip.',
-  PLACEMENTS_PARTLY_SAVED:
-    'The coin flip was only partly saved. One group was refused, so look at the class again. An older flip this laptop is holding also could not be cleared: free some space and record the flip again.',
-  PLACEMENTS_STALE_FLIP:
-    'The new coin flip was saved, but this laptop could not clear an older one waiting to be sent. Free some space and record it again.',
-  PLACEMENTS_NOT_KEPT:
-    'This laptop could not keep the coin flip because its storage is full or blocked. Free some space and try again.',
   MK018:
     'A tie for a ribbon still needs its coin flip. Record the coin flip, then check the scores.',
   // lock_not_available: set_class_tie_order refuses to wait for a score being saved.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalPlacements, type OverlayEntry } from './applyLocalPlacements';
-import { EMPTY_STATE, scoreSignature, type LocalPlacementState } from './localPlacementStore';
+import { EMPTY_STATE, type LocalPlacementState } from './localPlacementStore';
 
 function entry(id: string, patch: Partial<OverlayEntry> = {}): OverlayEntry {
   return {
@@ -96,66 +96,11 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(placed(result, 'c')).toEqual([null, null]);
   });
 
-  it('marks an exact tie unresolved until a flip is recorded, then orders by the flip', () => {
+  it('marks an exact tie unresolved, since a coin flip needs a connection', () => {
     const tied = [entry('a'), entry('b')];
     const unresolved = applyLocalPlacements(tied, offline(['a']));
     expect(placed(unresolved, 'a')).toEqual([1, 'unresolved']);
     expect(placed(unresolved, 'b')).toEqual([2, 'unresolved']);
-
-    const scores = {
-      a: scoreSignature({ faults: 0, points: null, time: 30 }),
-      b: scoreSignature({ faults: 0, points: null, time: 30 }),
-    };
-    const state: LocalPlacementState = {
-      ...EMPTY_STATE,
-      flips: [
-        {
-          classId: 'class-1',
-          trialId: 't',
-          className: 'x',
-          orders: [{ entryIds: ['b', 'a'], scores }],
-        },
-      ],
-    };
-    const flipped = applyLocalPlacements(tied, offline([], state, false));
-    expect(placed(flipped, 'a')).toEqual([2, null]);
-    expect(placed(flipped, 'b')).toEqual([1, null]);
-    expect(flipped.placements.get('b')?.tiebreak).toBe(1);
-  });
-
-  it('voids a flip when a tied score changed after it was recorded', () => {
-    const scores = {
-      a: scoreSignature({ faults: 0, points: null, time: 30 }),
-      b: scoreSignature({ faults: 0, points: null, time: 30 }),
-    };
-    const state: LocalPlacementState = {
-      ...EMPTY_STATE,
-      flips: [
-        {
-          classId: 'class-1',
-          trialId: 't',
-          className: 'x',
-          orders: [{ entryIds: ['b', 'a'], scores }],
-        },
-      ],
-    };
-    const changed = applyLocalPlacements(
-      [entry('a', { time: 31 }), entry('b')],
-      offline([], state, false)
-    );
-    expect(placed(changed, 'a')).toEqual([2, null]);
-    expect(placed(changed, 'b')).toEqual([1, null]);
-    expect(changed.placements.get('a')?.tiebreak).toBeNull();
-    expect(changed.placements.get('b')?.tiebreak).toBeNull();
-
-    // Both dogs moved to the same new time: tied again, and the old order must not decide it.
-    const retied = applyLocalPlacements(
-      [entry('a', { time: 31 }), entry('b', { time: 31 })],
-      offline([], state, false)
-    );
-    expect(placed(retied, 'a')).toEqual([1, 'unresolved']);
-    expect(placed(retied, 'b')).toEqual([2, 'unresolved']);
-    expect(retied.placements.get('a')?.tiebreak).toBeNull();
   });
 
   it('does not rank a withdrawn or absent dog', () => {
@@ -175,28 +120,6 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
   it('ranks an Obedience Qualified with no time (untimed discipline)', () => {
     const result = applyLocalPlacements([entry('a', { time: 0, timed: false })], offline(['a']));
     expect(placed(result, 'a')).toEqual([1, null]);
-  });
-
-  it('freezes the snapshot once connected, even while a flip waits to be sent', () => {
-    const scores = {
-      a: scoreSignature({ faults: 0, points: null, time: 30 }),
-      b: scoreSignature({ faults: 0, points: null, time: 30 }),
-    };
-    const state: LocalPlacementState = {
-      ...EMPTY_STATE,
-      flips: [
-        {
-          classId: 'class-1',
-          trialId: 't',
-          className: 'x',
-          orders: [{ entryIds: ['b', 'a'], scores }],
-        },
-      ],
-    };
-    const offlineRun = applyLocalPlacements([entry('a'), entry('b')], offline([], state, true));
-    expect(offlineRun.snapshots['class-1']).toBeDefined();
-    const online = applyLocalPlacements([entry('a'), entry('b')], offline([], state, false));
-    expect(online.snapshots).toEqual({});
   });
 
   it('does not place a class whose ranking rule could not be read on this device', () => {

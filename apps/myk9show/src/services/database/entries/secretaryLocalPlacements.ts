@@ -57,7 +57,7 @@ function stringField(entry: ReplicatedEntry, camel: string, snake: string): stri
 
 /**
  * MYK9-3130: the placements this laptop works out itself for the classes of `replicated` that
- * hold a score not yet sent while offline, a coin flip waiting to be sent, or a snapshot waiting
+ * hold a score not yet sent while offline, or a snapshot waiting
  * for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
  * Saves what it shows as the snapshot the server's answer is compared with after reconnecting.
  *
@@ -75,7 +75,7 @@ export async function computeLocalPlacements(
   const state = stored;
   const unsyncedIds = new Set(replicated.filter(hasUnsyncedLocalWrite).map(entry => entry.id));
   const offline = isOffline();
-  const hasState = Object.keys(state.snapshots).length > 0 || state.flips.length > 0;
+  const hasState = Object.keys(state.snapshots).length > 0;
   if (!hasState && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([

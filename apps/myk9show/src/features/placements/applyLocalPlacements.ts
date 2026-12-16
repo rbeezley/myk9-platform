@@ -3,19 +3,16 @@
  * server has not seen (or whose answer has not been compared yet). Pure: the caller loads the
  * entries and puts the answer on whatever shape it reads.
  *
- * A class is placed here when, with no connection, it holds a score not yet sent; or it has a
- * coin flip waiting to be sent; or it has a snapshot waiting to be compared with the server. In
- * any other case the server's placements are left alone. Like the server, a class is placed only
+ * A class is placed here when, with no connection, it holds a score not yet sent, or it has a
+ * snapshot waiting to be compared with the server. In any other case the server's placements are left alone. Like the server, a class is placed only
  * once every dog it still owes a run is accounted for (`refresh_class_scoring_state`); before
  * that its placements are cleared.
  */
 import { isAccountedFor, isExpectedEntry } from '@/features/_shared/entryAccounting';
 import { rankClass, type PlacementInput } from './placementRule';
 import {
-  scoreSignature,
   type ClassSnapshot,
   type LocalPlacementState,
-  type PendingFlip,
   type StoredTie,
 } from './localPlacementStore';
 
@@ -91,23 +88,6 @@ function toInput(entry: OverlayEntry): PlacementInput {
   };
 }
 
-/** The flip orders that still describe the scores on the device, as entry id to 1-based rank. */
-export function validFlipRanks(
-  flip: PendingFlip | undefined,
-  inputs: ReadonlyMap<string, Pick<PlacementInput, 'faults' | 'points' | 'time'>>
-): Map<string, number> {
-  const ranks = new Map<string, number>();
-  for (const order of flip?.orders ?? []) {
-    const stillThere = order.entryIds.every(id => {
-      const input = inputs.get(id);
-      return input !== undefined && scoreSignature(input) === order.scores[id];
-    });
-    if (!stillThere) continue;
-    order.entryIds.forEach((id, index) => ranks.set(id, index + 1));
-  }
-  return ranks;
-}
-
 export function applyLocalPlacements(
   entries: readonly OverlayEntry[],
   context: OverlayContext
@@ -123,10 +103,9 @@ export function applyLocalPlacements(
   const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
   for (const [classId, members] of byClass) {
-    const flip = context.state.flips.find(f => f.classId === classId);
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
     const waiting = Boolean(context.state.snapshots[classId]);
-    if (!holdsUnsent && !flip && !waiting) continue;
+    if (!holdsUnsent && !waiting) continue;
     if (members.some(m => !m.ruleKnown)) {
       // The ranking rule could not be read here: show no placements rather than old winners.
       for (const member of members) {
@@ -136,10 +115,6 @@ export function applyLocalPlacements(
     }
 
     const inputs = new Map(members.map(m => [m.id, toInput(m)]));
-    for (const [id, rank] of validFlipRanks(flip, inputs)) {
-      const input = inputs.get(id);
-      if (input) input.tiebreak = rank;
-    }
     const complete = isClassComplete(members);
     const ranked = complete
       ? rankClass([...inputs.values()], {
@@ -150,7 +125,7 @@ export function applyLocalPlacements(
 
     const snapshot: ClassSnapshot = {
       classId,
-      className: members[0]?.className ?? flip?.className ?? 'this class',
+      className: members[0]?.className ?? 'this class',
       entries: {},
     };
     for (const member of members) {
@@ -168,7 +143,7 @@ export function applyLocalPlacements(
     }
     // What the laptop showed while it was offline. Once connected the snapshot is frozen: a later
     // pass must compare against what may already be printed, not against a newer answer.
-    if (context.offline && (holdsUnsent || flip)) snapshots[classId] = snapshot;
+    if (context.offline && holdsUnsent) snapshots[classId] = snapshot;
   }
   return { placements, snapshots };
 }

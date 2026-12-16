@@ -35,8 +35,8 @@ function useClassNotices(showId: string, classId: string): PlacementNotice[] {
 }
 
 /**
- * MYK9-3130: what changed when the server answered for a class this laptop placed on its own, or
- * a coin flip the server would not take. Kept until dismissed: the class may already be printed.
+ * MYK9-3130: what changed when the server answered for a class this laptop placed on its own.
+ * Kept until dismissed: the class may already be printed.
  */
 export function PlacementNotices({ showId, classId }: { showId: string; classId: string }) {
   const notices = useClassNotices(showId, classId);

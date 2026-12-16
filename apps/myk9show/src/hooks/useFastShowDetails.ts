@@ -97,6 +97,9 @@ export function useFastShowDetails(explicitShowId?: string): FastShowDetailsResu
     queryFn: async () => {
       const { data, error } = await getShowById(showId!);
       if (error) throw error;
+      // MYK9-3115: no row (never existed, deleted, or not visible) is an answer, not a failure.
+      // Mapping null threw, which left the page loading and then on a retry error.
+      if (!data) return null;
       return mapDatabaseToShow(data as MappableShowRow);
     },
     enabled: isReadableId && readsReplica,

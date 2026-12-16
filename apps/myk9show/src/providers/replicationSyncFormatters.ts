@@ -145,7 +145,12 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     detail.mutations.length > 0 &&
     detail.mutations.every(mutation => mutation.rpc?.name === MOVE_UP_ENTRY_RPC)
   ) {
-    return "We couldn't change this dog's class. Discard to put the dog back in its old class, or try again.";
+    const moves = new Set(
+      detail.mutations.map(mutation => String(mutation.rpc?.args?.p_new_entry_id ?? mutation.id))
+    );
+    return moves.size > 1
+      ? `We couldn't change the class of ${moves.size} dogs. Discard to put them back in their old classes, or try again.`
+      : "We couldn't change this dog's class. Discard to put the dog back in its old class, or try again.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

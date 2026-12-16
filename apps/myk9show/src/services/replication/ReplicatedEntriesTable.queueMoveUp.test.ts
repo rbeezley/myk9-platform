@@ -234,6 +234,21 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
     expect(await manager.getPendingMutationsForRow('entries', NEW_ID)).toEqual([]);
   });
 
+  it('discarding the source alone removes the destination that later work was saved on', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: '22023', message: 'This dog is already entered in that class.' },
+    });
+    await table.queueMoveUpEntry(MOVE);
+    await table.updateCheckInStatus(NEW_ID, 'at-gate');
+
+    // The source's discard event is the only trigger: the destination row is kept by the
+    // orphan cleanup because the check-in still names it.
+    expect(await table.settleDiscardedMoveUp(SOURCE)).toBe(true);
+    expect(await table.get(NEW_ID)).toBeFalsy();
+    expect(await manager.getPendingMutationsForRow('entries', NEW_ID)).toEqual([]);
+  });
+
   it('leaves the new row alone while its own write is still queued', async () => {
     await table.queueMoveUpEntry(MOVE);
 

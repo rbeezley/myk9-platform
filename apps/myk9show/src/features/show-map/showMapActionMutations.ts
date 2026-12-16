@@ -392,6 +392,7 @@ export async function moveUpShowMapEntry({
       sourceEntryId: entryId,
       targetClass,
       newEntryId,
+      sourceTrialId: sourceTrialId ?? undefined,
       reason,
     });
     await logReplicatedEntryStatusChange({

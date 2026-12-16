@@ -6,6 +6,8 @@ import type { ShowEditFormData } from './ShowEditPanel.types';
 interface DrawWindowSettings {
   entryMethod: EntryMethod;
   drawPeriod: Pick<DrawPeriodSettings, 'closeDate' | 'closeTime'>;
+  /** The draw has run: the window is a record and the database no longer checks it. */
+  drawRan?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ export function withDrawWindowMinimum(
   settings: DrawWindowSettings | undefined,
   opened: ShowEditFormData
 ): z.ZodSchema<ShowEditFormData> {
-  if (settings?.entryMethod !== 'random_draw') return schema;
+  if (settings?.entryMethod !== 'random_draw' || settings.drawRan) return schema;
   return (schema as z.ZodType<ShowEditFormData>).superRefine((data, ctx) => {
     const fields = (form: ShowEditFormData) => ({
       entryOpenDate: form.entryOpenDate,

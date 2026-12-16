@@ -171,6 +171,63 @@ COMMENT ON FUNCTION private.enforce_draw_window_minimum() IS
 REVOKE ALL ON FUNCTION private.enforce_draw_window_minimum() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.enforce_draw_window_minimum() TO service_role;
 
+-- The publish readiness list (private.show_publish_blockers_for, which public.show_publish_blockers returns and
+-- the publish gate reads) gets one more line, so a draft that would be refused shows it before the secretary
+-- clicks Publish (Codex PR 5343 r1). Copied from its LATEST definition, 20261201231700 (MYK9-2675), with only
+-- the last UNION branch added; the same helper and the same completed-draw exemption as the trigger above.
+CREATE OR REPLACE FUNCTION private.show_publish_blockers_for(p_show public.shows)
+RETURNS TABLE (key text, waiting_on text, eta text, "position" integer)
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $fn$
+  SELECT b.key, b.waiting_on, b.eta, b."position"
+    FROM private.club_publish_blockers_for(p_show.club_id) b
+  UNION ALL
+  -- Every show takes online entries (MYK9-2163); a legacy draft stored with
+  -- them off is refused at publish (ONLINE_ENTRIES_REQUIRED_MESSAGE).
+  SELECT 'online_entries_off'::text, 'secretary'::text, NULL::text, 25
+   WHERE p_show.online_entries_enabled IS NOT TRUE
+  UNION ALL
+  -- Premium published = url and at both non-blank (premiumPublishState.ts);
+  -- a stale premium still counts. A club that publishes its own is exempt.
+  SELECT 'premium_not_published'::text, 'secretary'::text, NULL::text, 30
+   WHERE NOT coalesce(p_show.publishes_own_premium, false)
+     AND NOT (nullif(btrim(p_show.published_premium_url), '') IS NOT NULL
+              AND p_show.published_premium_at IS NOT NULL)
+  UNION ALL
+  SELECT 'entry_dates_missing'::text, 'secretary'::text, NULL::text, 40
+   WHERE p_show.entry_open_date IS NULL OR p_show.entry_close_date IS NULL
+  UNION ALL
+  -- MYK9-2675: the moments, not the days. The row passed in supplies the dates, the times and the id (the id
+  -- only picks the timezone), so a BEFORE trigger sees the PROPOSED window, not the stored one.
+  SELECT 'entry_dates_out_of_order'::text, 'secretary'::text, NULL::text, 50
+   WHERE p_show.entry_open_date IS NOT NULL AND p_show.entry_close_date IS NOT NULL
+     AND EXISTS (
+       SELECT 1
+         FROM private.show_entry_window(
+                p_show.id, p_show.entry_open_date, p_show.entry_open_time,
+                p_show.entry_close_date, p_show.entry_close_time) w
+        WHERE w.opens_at >= w.closes_at
+     )
+  UNION ALL
+  -- MYK9-3070: a random draw needs entries open at least 7 days before the draw.
+  SELECT 'draw_window_too_short'::text, 'secretary'::text, NULL::text, 55
+   WHERE p_show.entry_method = 'random_draw'
+     AND private.draw_window_earliest_end(
+           p_show.entry_open_date, p_show.entry_open_time,
+           p_show.entry_close_date, p_show.entry_close_time,
+           p_show.draw_close_date, p_show.draw_close_time) IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.draw_runs d WHERE d.show_id = p_show.id);
+$fn$;
+
+COMMENT ON FUNCTION private.show_publish_blockers_for(public.shows) IS
+  'MYK9-2197, window moments MYK9-2675, draw window MYK9-3070: every blocker on publishing a show, evaluated on the row passed in (a trigger passes NEW, the RPC the stored row), ordered by position, which is the order the refusals fire in. Club lines come from private.club_publish_blockers_for; premium_not_published is exempt when shows.publishes_own_premium; entry_dates_out_of_order compares the opening and closing moments from private.show_entry_window (MYK9-2675); draw_window_too_short is a random-draw show with under 7 days between entries opening and the draw period ending, unless its draw has run (MYK9-3070). Called only by the publish triggers and public.show_publish_blockers (SECURITY DEFINER).';
+
+REVOKE ALL ON FUNCTION private.show_publish_blockers_for(public.shows) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.show_publish_blockers_for(public.shows) FROM anon;
+REVOKE ALL ON FUNCTION private.show_publish_blockers_for(public.shows) FROM authenticated;
+
 DROP TRIGGER IF EXISTS shows_enforce_draw_window_minimum ON public.shows;
 CREATE TRIGGER shows_enforce_draw_window_minimum
   BEFORE INSERT OR UPDATE OF entry_method, entry_open_date, entry_open_time, entry_close_date, entry_close_time,

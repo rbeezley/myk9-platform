@@ -85,6 +85,11 @@ export function ShowPublishBlockers({
         return onEditEntryDates
           ? { onFix: onEditEntryDates }
           : { href: getShowEntryDatesHref(showId) };
+      case 'draw_window_too_short':
+        // MYK9-3070: the draft cannot hold a fix the list does not see, so always send them to the dates.
+        return onEditEntryDates
+          ? { onFix: onEditEntryDates }
+          : { href: getShowEntryDatesHref(showId) };
       default:
         return undefined;
     }

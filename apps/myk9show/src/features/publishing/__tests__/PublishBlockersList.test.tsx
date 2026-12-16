@@ -39,7 +39,7 @@ describe('PublishBlockersList (MYK9-2198)', () => {
     );
   });
 
-  it('renders every one of the six keys', () => {
+  it('renders every one of the seven keys', () => {
     render(
       <PublishBlockersList
         viewerIsClubAdmin
@@ -50,7 +50,7 @@ describe('PublishBlockersList (MYK9-2198)', () => {
         }}
       />
     );
-    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
   });
 
   it('opens the place to fix it through onFix', async () => {

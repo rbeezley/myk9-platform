@@ -10,6 +10,7 @@
 -- D8 after the draw has run the window is a record: entry close may change, no check
 -- D9 the draw writes down its own deadline on a legacy short window without being refused
 -- D10 anon and authenticated cannot execute the helpers
+-- D11 the publish readiness list carries the rule
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -174,6 +175,23 @@ UPDATE public.shows SET entry_close_date = pg_temp.day(-1) WHERE id = pg_temp.id
 SELECT pg_temp.expect_eq(
   (SELECT (entry_close_date AT TIME ZONE 'UTC')::date::text FROM public.shows WHERE id = pg_temp.id('103')),
   ((now() AT TIME ZONE 'UTC')::date - 1)::text, 'D9 after the draw the entry close can change');
+
+-- D11 the publish readiness list says so before the secretary tries (Codex PR 5343 r1)
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text FROM private.show_publish_blockers_for((SELECT s FROM public.shows s WHERE s.id = pg_temp.id('103'))) b
+    WHERE b.key = 'draw_window_too_short'),
+  '0', 'D11a no blocker once the draw has run (show 103 ran above)');
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text FROM private.show_publish_blockers_for((SELECT s FROM public.shows s WHERE s.id = pg_temp.id('101'))) b
+    WHERE b.key = 'draw_window_too_short'),
+  '0', 'D11b no blocker for a first-received show');
+ALTER TABLE public.shows DISABLE TRIGGER shows_enforce_draw_window_minimum;
+UPDATE public.shows SET entry_close_date = pg_temp.day(3) WHERE id = pg_temp.id('102');
+ALTER TABLE public.shows ENABLE TRIGGER shows_enforce_draw_window_minimum;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text FROM private.show_publish_blockers_for((SELECT s FROM public.shows s WHERE s.id = pg_temp.id('102'))) b
+    WHERE b.key = 'draw_window_too_short'),
+  '1', 'D11c a random-draw draft with a short window is listed as blocked');
 
 -- D10 not callable by clients
 SELECT pg_temp.expect_eq(

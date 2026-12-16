@@ -57,6 +57,10 @@ describe('withDrawWindowMinimum (MYK9-3070)', () => {
     expect(!result.success && result.error.issues[0]?.path).toEqual(['entryOpenDate']);
   });
 
+  it('stops checking once the draw has run', () => {
+    expect(withDrawWindowMinimum(base, { ...draw, drawRan: true }, opened)).toBe(base);
+  });
+
   it('counts a separate draw period end', () => {
     const schema = withDrawWindowMinimum(
       base,

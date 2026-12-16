@@ -35,8 +35,8 @@ describe('parsePublishBlockers', () => {
 });
 
 describe('wording', () => {
-  it('has a plain sentence for each of the six keys and none with an em dash', () => {
-    expect(PUBLISH_BLOCKER_KEYS).toHaveLength(6);
+  it('has a plain sentence for each of the seven keys and none with an em dash', () => {
+    expect(PUBLISH_BLOCKER_KEYS).toHaveLength(7);
     for (const key of PUBLISH_BLOCKER_KEYS) {
       const sentence = publishBlockerSentence(club(key, 'secretary', null));
       expect(sentence.length).toBeGreaterThan(10);

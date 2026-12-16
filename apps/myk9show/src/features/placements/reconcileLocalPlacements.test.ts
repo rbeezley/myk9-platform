@@ -38,7 +38,9 @@ const withState = (state: Partial<LocalPlacementState>) =>
   writeLocalPlacements(SHOW, { ...EMPTY_STATE, ...state });
 
 describe('reconcileLocalPlacements (MYK9-3130)', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   it('does nothing when the laptop holds no placements', async () => {
     expect(await reconcileLocalPlacements(deps())).toBe('nothing');

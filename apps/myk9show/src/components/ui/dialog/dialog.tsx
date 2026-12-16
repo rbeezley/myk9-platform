@@ -88,6 +88,17 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
 /** Marks the Close button DialogContent draws itself: always the last tab stop in the popup. */
 const BUILT_IN_CLOSE_ATTRIBUTE = 'data-dialog-built-in-close';
 
+/** A native radio the browser skips: unchecked, in a named group that has a checked radio. */
+function isSkippedRadio(el: HTMLElement): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || el.checked || !el.name) {
+    return false;
+  }
+  const root = el.form ?? el.getRootNode();
+  return Array.from(
+    (root as ParentNode).querySelectorAll<HTMLInputElement>('input[type="radio"]')
+  ).some(radio => radio.name === el.name && radio.form === el.form && radio.checked);
+}
+
 /** The first control Tab should reach when it wraps: visible, enabled, not the built-in Close. */
 function firstTabStop(popup: HTMLElement): HTMLElement | undefined {
   const isVisible = (el: HTMLElement) =>
@@ -102,6 +113,7 @@ function firstTabStop(popup: HTMLElement): HTMLElement | undefined {
     el =>
       !el.hasAttribute(BUILT_IN_CLOSE_ATTRIBUTE) &&
       !el.hasAttribute('disabled') &&
+      !isSkippedRadio(el) &&
       el.tabIndex >= 0 &&
       !el.closest('[hidden],[inert]') &&
       isVisible(el)

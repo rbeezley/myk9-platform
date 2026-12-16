@@ -112,4 +112,25 @@ describe('Dialog Tab wrapping', () => {
     expect(notPrevented).toBe(true);
     expect(screen.getByRole('button', { name: 'Outer control' })).not.toHaveFocus();
   });
+
+  it('wraps to the checked radio, not an unchecked one the browser skips', async () => {
+    const { user } = render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Delete user</DialogTitle>
+          <DialogDescription>Choose</DialogDescription>
+          <input type="radio" name="mode" aria-label="Deactivate" defaultChecked={false} />
+          <input type="radio" name="mode" aria-label="Permanently delete" defaultChecked />
+        </DialogContent>
+      </Dialog>
+    );
+    const checked = await screen.findByRole('radio', { name: 'Permanently delete' });
+
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await user.tab();
+    expect(checked).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
 });

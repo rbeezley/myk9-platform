@@ -4,7 +4,6 @@ import { Printer } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { PlacementNotices } from '@/features/placements/PlacementNotices';
 import { ClassResultsTable } from '@/features/results-tab/ClassResultsTable';
 import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
 import { CoinFlipPanel } from '@/features/results-tab/CoinFlipPanel';
@@ -118,7 +117,6 @@ export function FocusedClassResults({
         />
       )}
       {results.refreshFailed && <ResultsRefreshFailedAlert onRetry={results.retry} />}
-      <PlacementNotices showId={showId} classId={classId} />
       <ClassResultsTable showId={showId} row={row} returnTo={fixReturnTo} />
       {coinFlipAction(row) === 'change' && (
         <div className="space-y-1">

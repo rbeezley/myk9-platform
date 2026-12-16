@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { readArmbandDeviceEntries } from './readArmbandDeviceEntries';
 import { supabase } from '@/lib/supabase';
 import { ARMBAND_LABEL_ENTRIES_KEY, type ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
@@ -79,15 +81,16 @@ export interface ArmbandLabelDataResult {
   isError: boolean;
   /** The latest read failed but an earlier one exists: labels use that copy (MYK9-2739). */
   usingCachedCopy: boolean;
+  /** No internet: the labels are built from this device's copy of the show's entries (MYK9-3138). */
+  usingDeviceCopy: boolean;
 }
 
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
-  const {
-    data: entriesRaw,
-    isPending: entriesPending,
-    isFetching: entriesFetching,
-    isError: entriesError,
-  } = useQuery({
+  // MYK9-3138: with no internet the labels read this device's copy (the same one the check-in
+  // sheet and catalog print from). Online, the fresh server read below stays the only source, and
+  // a failed read while online still refuses to print.
+  const isOnline = useIsOnline();
+  const serverQuery = useQuery({
     queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId],
     queryFn: async () => {
       if (!showId) return [];
@@ -108,7 +111,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
         'select_armband_labels'
       );
     },
-    enabled: !!showId,
+    enabled: !!showId && isOnline,
     retry: 1,
     // Must run offline too: the default 'online' mode pauses it without calling it, so the
     // labels would wait forever. Offline it fails and shows the error state instead.
@@ -119,6 +122,27 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  const deviceQuery = useQuery({
+    queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, 'device-copy', showId],
+    queryFn: () => readArmbandDeviceEntries(showId as string),
+    enabled: !!showId && !isOnline,
+    retry: false,
+    networkMode: 'always',
+    // Read again each time the labels open, like the server read: a late entry or a pull made
+    // since the last look changes who gets a label.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    gcTime: 0,
+  });
+  const usingDeviceCopy = !isOnline;
+  const active = usingDeviceCopy ? deviceQuery : serverQuery;
+  const {
+    data: entriesRaw,
+    isPending: entriesPending,
+    isFetching: entriesFetching,
+    isError: entriesError,
+  } = active;
 
   // MYK9-1162: no label for an entry awaiting a registration number. The flag is
   // computed server-side in the entry-results view and read every page at a time;
@@ -183,6 +207,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     wifiPassword: venueWifi?.venueWifiPassword ?? null,
     isLoading: wifiLoading || entriesWithheld,
     isError: entriesError && !hasCachedRows,
-    usingCachedCopy: entriesError && hasCachedRows,
+    usingCachedCopy: entriesError && hasCachedRows && !usingDeviceCopy,
+    usingDeviceCopy: usingDeviceCopy && !entriesError,
   };
 }

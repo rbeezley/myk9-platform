@@ -10,6 +10,7 @@ import { currentAuthUserId } from './placementOwner';
 import { withPlacementLock } from './placementLock';
 import {
   isLocalPlacementStateEmpty,
+  purgeRetiredOrders,
   readLocalPlacements,
   scoreSignature,
   subscribeLocalPlacements,
@@ -107,7 +108,8 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
     run.again = true;
     return;
   }
-  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  const cleaned = purgeRetiredOrders(showId);
+  if (cleaned && isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
   if (run.timer) clearTimeout(run.timer);
   run.timer = undefined;
   run.running = true;

@@ -7,6 +7,7 @@
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import {
   isFlipOrderQueued,
+  purgeRetiredOrders,
   ownsLocalPlacements,
   readLocalPlacements,
   settleFlipOrder,
@@ -94,6 +95,8 @@ async function pullFor(deps: ReconcileDeps, state: LocalPlacementState): Promise
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
   const start = readLocalPlacements(deps.showId);
   const classIds = new Set([...Object.keys(start.snapshots), ...start.flips.map(f => f.classId)]);
+  // Cleanup of orders an online flip replaced comes first: they must be gone from storage too.
+  if (!purgeRetiredOrders(deps.showId)) return 'waiting';
   if (classIds.size === 0) return 'nothing';
   if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
   if (!deps.isOnline() || (await deps.hasPendingWrites([...classIds]))) return 'waiting';

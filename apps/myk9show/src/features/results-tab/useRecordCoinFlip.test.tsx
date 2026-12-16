@@ -61,7 +61,9 @@ describe('useRecordCoinFlip', () => {
         classId: 'class-1',
         trialId: 'trial-1',
         className: 'Container Novice',
-        orders: [{ entryIds: ['a', 'b'], scores: { a: '0||30', b: '0||30' } }],
+        orders: [
+          { id: expect.any(String), entryIds: ['a', 'b'], scores: { a: '0||30', b: '0||30' } },
+        ],
       },
     ]);
     expect(toastSuccess).toHaveBeenCalledWith(COIN_FLIP_KEPT_MESSAGE);
@@ -153,10 +155,42 @@ describe('useRecordCoinFlip', () => {
       const fail = () => {
         throw new Error('storage blocked');
       };
-      vi.spyOn(localStorage, 'setItem').mockImplementation(fail);
-      vi.spyOn(localStorage, 'removeItem').mockImplementation(fail);
+      const spies = [
+        vi.spyOn(localStorage, 'setItem').mockImplementation(fail),
+        vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
+      ];
       arg.onGroupSaved(['a', 'b']);
-      vi.restoreAllMocks();
+      spies.forEach(spy => spy.mockRestore());
+    });
+    const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
+
+    await act(() => result.current.save(input).catch(() => undefined));
+
+    expect(toastError.mock.calls[0]?.[0]).toMatch(/older one waiting to be sent/);
+  });
+
+  it('online: still reports an older flip left queued when a later group is then refused', async () => {
+    addPendingFlip(
+      'show-1',
+      {
+        classId: 'class-1',
+        trialId: 'trial-1',
+        className: 'x',
+        orders: [{ entryIds: ['b', 'a'], scores: {} }],
+      },
+      'user-1'
+    );
+    recordCoinFlips.mockImplementation(async (arg: { onGroupSaved: (o: string[]) => void }) => {
+      const fail = () => {
+        throw new Error('storage blocked');
+      };
+      const spies = [
+        vi.spyOn(localStorage, 'setItem').mockImplementation(fail),
+        vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
+      ];
+      arg.onGroupSaved(['a', 'b']);
+      spies.forEach(spy => spy.mockRestore());
+      throw { code: 'MK016' };
     });
     const { result } = renderHook(() => useRecordCoinFlip('show-1'), { wrapper });
 

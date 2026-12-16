@@ -29,6 +29,8 @@ export interface ClassSnapshot {
 
 /** One tied group's recorded order, with the scores it was judged against. */
 export interface StoredFlipOrder {
+  /** Identifies this save; a re-recorded order for the same dogs is a different save. */
+  id?: string;
   /** Entry ids, the dog that won the flip first. */
   entryIds: string[];
   /** `faults|points|time` per entry id when the flip was recorded; a changed score voids it. */
@@ -76,7 +78,7 @@ function storage(): Storage | null {
   }
 }
 
-export function readLocalPlacements(showId: string): LocalPlacementState {
+function readStored(showId: string): LocalPlacementState {
   let raw: string | null | undefined;
   try {
     raw = storage()?.getItem(KEY_PREFIX + showId);
@@ -95,6 +97,28 @@ export function readLocalPlacements(showId: string): LocalPlacementState {
   } catch {
     return EMPTY_STATE;
   }
+}
+
+/**
+ * Orders an online flip has replaced on the server. Kept in memory as well as in storage, so an
+ * older order whose removal could not be written is never shown or sent over the newer one.
+ */
+const retiredOrders = new Set<string>();
+let orderCounter = 0;
+const orderKey = (showId: string, classId: string, order: StoredFlipOrder) =>
+  `${showId}|${classId}|${order.id ?? JSON.stringify(order)}`;
+
+/** What is waiting on this laptop: the stored state without any order already replaced online. */
+export function readLocalPlacements(showId: string): LocalPlacementState {
+  const stored = readStored(showId);
+  if (retiredOrders.size === 0) return stored;
+  return {
+    ...stored,
+    flips: stored.flips.flatMap(flip => {
+      const orders = flip.orders.filter(o => !retiredOrders.has(orderKey(showId, flip.classId, o)));
+      return orders.length > 0 ? [{ ...flip, orders }] : [];
+    }),
+  };
 }
 
 export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean {
@@ -164,7 +188,12 @@ export function addPendingFlip(
   const kept = current.flips
     .filter(f => f.classId === flip.classId)
     .flatMap(f => f.orders.filter(order => !sameDogs(order)));
-  const merged: PendingFlip = { ...flip, orders: [...kept, ...flip.orders] };
+  orderCounter += 1;
+  const fresh = flip.orders.map((o, i) => ({
+    ...o,
+    id: o.id ?? `${Date.now()}-${orderCounter}-${i}`,
+  }));
+  const merged: PendingFlip = { ...flip, orders: [...kept, ...fresh] };
   const ok = writeLocalPlacements(showId, {
     ...current,
     userId,
@@ -173,21 +202,12 @@ export function addPendingFlip(
   return ok ? 'saved' : 'not-kept';
 }
 
-/**
- * Orders an online flip has replaced on the server. Kept in memory as well as in storage, so an
- * older order whose removal could not be written is still never sent over the newer one.
- */
-const retiredOrders = new Set<string>();
-const retiredKey = (showId: string, classId: string, order: StoredFlipOrder) =>
-  `${showId}|${classId}|${JSON.stringify(order)}`;
-
 /** True while the order is still waiting to be sent: stored, and not replaced since. */
 export function isFlipOrderQueued(
   showId: string,
   classId: string,
   order: StoredFlipOrder
 ): boolean {
-  if (retiredOrders.has(retiredKey(showId, classId, order))) return false;
   const key = JSON.stringify(order);
   return readLocalPlacements(showId).flips.some(
     flip => flip.classId === classId && flip.orders.some(o => JSON.stringify(o) === key)
@@ -195,8 +215,9 @@ export function isFlipOrderQueued(
 }
 
 /**
- * An online coin flip replaces any queued order for the same dogs, so it can never replay over it.
- * False when the removal could not be written; the order is still never sent this session.
+ * An online coin flip replaces any queued order for the same dogs, so it can never replay over
+ * it. The order disappears at once (from the overlay, the Release gate and reconnecting); false
+ * means its removal from storage could not be written yet, and `purgeRetiredOrders` retries it.
  */
 export function retireFlipOrders(
   showId: string,
@@ -204,22 +225,26 @@ export function retireFlipOrders(
   groups: readonly (readonly string[])[]
 ): boolean {
   const ids = new Set(groups.flat());
-  for (const flip of readLocalPlacements(showId).flips) {
+  for (const flip of readStored(showId).flips) {
     if (flip.classId !== classId) continue;
     for (const order of flip.orders) {
       if (order.entryIds.some(id => ids.has(id))) {
-        retiredOrders.add(retiredKey(showId, classId, order));
+        retiredOrders.add(orderKey(showId, classId, order));
       }
     }
   }
-  return updateLocalPlacements(showId, state => ({
-    ...state,
-    flips: state.flips.flatMap(flip => {
-      if (flip.classId !== classId) return [flip];
-      const orders = flip.orders.filter(o => !o.entryIds.some(id => ids.has(id)));
-      return orders.length > 0 ? [{ ...flip, orders }] : [];
-    }),
-  }));
+  return purgeRetiredOrders(showId);
+}
+
+/** Writes the state without retired orders; false while storage still refuses it. */
+export function purgeRetiredOrders(showId: string): boolean {
+  if (retiredOrders.size === 0) return true;
+  const stored = readStored(showId);
+  const present = stored.flips.some(flip =>
+    flip.orders.some(o => retiredOrders.has(orderKey(showId, flip.classId, o)))
+  );
+  if (!present) return true;
+  return writeLocalPlacements(showId, readLocalPlacements(showId));
 }
 
 export function dismissPlacementNotice(

@@ -5,6 +5,7 @@ import {
   dismissPlacementNotice,
   readLocalPlacements,
   isFlipOrderQueued,
+  purgeRetiredOrders,
   retireFlipOrders,
   writeLocalPlacements,
   EMPTY_STATE,
@@ -77,11 +78,18 @@ describe('localPlacementStore (MYK9-3130)', () => {
     }
   });
 
-  it('never lets a retired order be sent again, even when its removal could not be written', () => {
-    addPendingFlip('show-9', flip(['b', 'a']), 'user-1');
-    const order = readLocalPlacements('show-9').flips[0]?.orders[0];
+  it('treats a re-recorded order for the same dogs as a new save, never as the retired one', () => {
+    addPendingFlip('show-8', flip(['b', 'a']), 'user-1');
+    retireFlipOrders('show-8', 'class-1', [['a', 'b']]);
+    expect(readLocalPlacements('show-8').flips).toEqual([]);
+    addPendingFlip('show-8', flip(['b', 'a']), 'user-1');
+    const order = readLocalPlacements('show-8').flips[0]?.orders[0];
     if (!order) throw new Error('order missing');
-    expect(isFlipOrderQueued('show-9', 'class-1', order)).toBe(true);
+    expect(isFlipOrderQueued('show-8', 'class-1', order)).toBe(true);
+  });
+
+  it('hides a retired order from every reader until its removal is written, then writes it', () => {
+    addPendingFlip('show-7', flip(['b', 'a']), 'user-1');
     const fail = () => {
       throw new Error('storage blocked');
     };
@@ -90,11 +98,14 @@ describe('localPlacementStore (MYK9-3130)', () => {
       vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
     ];
     try {
-      expect(retireFlipOrders('show-9', 'class-1', [['a', 'b']])).toBe(false);
+      expect(retireFlipOrders('show-7', 'class-1', [['a', 'b']])).toBe(false);
+      expect(readLocalPlacements('show-7').flips).toEqual([]);
+      expect(classHasPendingPlacementWork('class-1')).toBe(false);
+      expect(purgeRetiredOrders('show-7')).toBe(false);
     } finally {
       spies.forEach(spy => spy.mockRestore());
     }
-    expect(readLocalPlacements('show-9').flips).toHaveLength(1);
-    expect(isFlipOrderQueued('show-9', 'class-1', order)).toBe(false);
+    expect(purgeRetiredOrders('show-7')).toBe(true);
+    expect(localStorage.getItem('myk9.localPlacements.v1:show-7')).toBeNull();
   });
 });

@@ -80,6 +80,11 @@ export function useRecordCoinFlip(showId: string) {
       }
       await withPlacementLock(showId, async () => {
         let retireFailed = false;
+        const staleFlip = (cause?: unknown) =>
+          Object.assign(new Error('An older coin flip could not be cleared'), {
+            code: 'PLACEMENTS_STALE_FLIP',
+            cause,
+          });
         try {
           // The server now holds each saved order; an older one queued offline must never
           // replay over it, even when a later group is refused.
@@ -90,14 +95,13 @@ export function useRecordCoinFlip(showId: string) {
               if (!retireFlipOrders(showId, input.classId, [order])) retireFailed = true;
             },
           });
+        } catch (error) {
+          // A refusal of a later group must not hide that an earlier cleanup failed.
+          throw retireFailed ? staleFlip(error) : error;
         } finally {
           invalidatePlacementReaders(queryClient, showId);
         }
-        if (retireFailed) {
-          throw Object.assign(new Error('An older coin flip could not be cleared'), {
-            code: 'PLACEMENTS_STALE_FLIP',
-          });
-        }
+        if (retireFailed) throw staleFlip();
       });
       return 'sent';
     },

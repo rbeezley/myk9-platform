@@ -8,7 +8,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { logger } from '@/services/LoggingService';
 import {
@@ -297,12 +296,6 @@ export function useWaitlistManagementData(showId: string) {
       }));
   }, [classes, waitlistEntries, searchTerm]);
 
-  // The show's entry-window zone: its first trial's, as the entry window itself is read.
-  const trialTimeZone = useMemo(
-    () => getEntryWindowTimezone(classes.flatMap(cls => (cls.trial ? [cls.trial] : []))),
-    [classes]
-  );
-
   // Where a spot is open and who is next in line: the one calculation the Show Desk pill reads
   // too. The judge-day figures are the server's own answer; until they are loaded nothing is
   // decided ("unknown"), never "a spot is open".
@@ -333,7 +326,6 @@ export function useWaitlistManagementData(showId: string) {
     selectedJudgeDay,
     waitlistEntries,
     groups,
-    trialTimeZone,
     spots,
     offers: offersRead.offers,
     runOutOffers: offersRead.runOutOffers,

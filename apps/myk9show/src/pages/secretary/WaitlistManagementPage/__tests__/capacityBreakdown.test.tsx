@@ -193,6 +193,32 @@ describe('capacity breakdown', () => {
       }
     );
 
+    it('does not call a full or over-limit day unused, and hides the waitlist refusal', () => {
+      const closedProps = { ...OPEN, entryWindow: closedWindow };
+      const refused = { state: 'full' as const, limit: 5, taken: 5, closesAt: null };
+      const { rerender } = render(
+        <JudgeDayStatsCards
+          {...closedProps}
+          judgeDay={day({ showDate: '2026-12-18', availableSpots: 0, mailInReserved: 3 })}
+          waitlistState={refused}
+        />
+      );
+      const hero = screen.getByTestId('available-online');
+      expect(hero).not.toHaveTextContent('even though spots are unused');
+      expect(hero).toHaveTextContent('Exhibitors can no longer enter this day online.');
+      expect(hero).toHaveTextContent('3 spots are held for mail-in entries.');
+      expect(screen.queryByTestId('waitlist-refusal')).not.toBeInTheDocument();
+      rerender(
+        <JudgeDayStatsCards
+          {...closedProps}
+          judgeDay={day({ showDate: '2026-12-18', confirmedCount: 128, availableSpots: 0 })}
+        />
+      );
+      expect(screen.getByTestId('available-online')).not.toHaveTextContent(
+        'even though spots are unused'
+      );
+    });
+
     it('claims nothing while the window is unread', () => {
       render(
         <JudgeDayStatsCards

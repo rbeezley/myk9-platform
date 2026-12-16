@@ -80,20 +80,26 @@ function momentLabel(day: string | null, time: string, instant: Date | null, zon
   return abbreviation ? `${label} ${abbreviation}` : label;
 }
 
-/** Why online entries cannot reach this day; the unused spots stay visible beside it. */
-export function entryAccessSentence({ access, window }: EntryAccessResult): string | null {
+/**
+ * Why online entries cannot reach this day. `unused` is whether the day has spots left to say
+ * something about; a full or over-limit day gets no "spots are unused" clause.
+ */
+export function entryAccessSentence(
+  { access, window }: EntryAccessResult,
+  unused: boolean
+): string | null {
   if (access === 'unknown') {
-    return 'Whether online entries are open could not be read, so these spots are only unused room.';
+    return `Whether online entries are open could not be read.${unused ? ' These spots are only unused room.' : ''}`;
   }
   if (!window) return null;
   if (access === 'closed') {
     const lastMinute = window.closesAt ? new Date(window.closesAt.getTime() - 60_000) : null;
     const when = momentLabel(window.closeDay, window.closeTime, lastMinute, window.timeZone);
-    return `${when ? `Entries closed ${when}. ` : ''}Exhibitors can no longer enter this day online, even though spots are unused.`;
+    return `${when ? `Entries closed ${when}. ` : ''}Exhibitors can no longer enter this day online${unused ? ', even though spots are unused' : ''}.`;
   }
   if (access === 'not_yet_open') {
     const when = momentLabel(window.openDay, window.openTime, window.opensAt, window.timeZone);
-    return `${when ? `Entries open ${when}. ` : ''}These spots are not yet taking online entries.`;
+    return `${when ? `Entries open ${when}. ` : ''}${unused ? 'These spots are not yet taking online entries.' : 'Online entries have not started.'}`;
   }
   if (access === 'day_over') {
     return 'This judge-day date is behind us, so no online entry can be made for it.';

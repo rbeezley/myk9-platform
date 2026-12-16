@@ -74,12 +74,14 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
   });
   const access: EntryAccess = accessResult.access;
   const accessHeadline = entryAccessHeadline(access);
-  const accessSentence = entryAccessSentence(accessResult);
+  const unusedSpots = judgeDay.capacity > 0 && judgeDay.availableSpots > 0;
+  const accessSentence = entryAccessSentence(accessResult, unusedSpots);
   const tone = access === 'open' ? availabilityTone(judgeDay) : 'closed';
   // Same wording as the judge-day card (MYK9-1006): a day can sit over its limit on purpose.
   const overLimit =
     judgeDay.capacity > 0 ? overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity) : null;
-  const refusal = waitlistRefusalSentence(waitlistState);
+  // "An entry that does not fit is turned away" only makes sense while entries can still be made.
+  const refusal = access === 'open' ? waitlistRefusalSentence(waitlistState) : null;
   const releaseIso = upcomingReleaseDate(mailInRelease);
   // Only meaningful while spots are actually held (the setting can outlive the reserve).
   const releaseLabel =

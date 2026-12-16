@@ -330,7 +330,6 @@ handle<GeneratePremiumPayload>(
       supplemental: {
         vetClinic,
         accommodations,
-        venueProfileKey,
         coverImageUrl:
           ((template as Record<string, unknown> | null)?.cover_image_url as string | null) ?? null,
         hospitalityNotes:

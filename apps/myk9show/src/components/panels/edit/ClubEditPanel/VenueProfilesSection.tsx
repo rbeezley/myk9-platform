@@ -132,7 +132,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       <p className="text-xs text-muted-foreground">
         What depends on where a trial is held. A show&apos;s premium uses the venue whose name
         matches the show&apos;s Location (set under Edit show), so moving a show changes the vet and
-        hotels it prints.
+        hotels it prints once the premium is regenerated.
       </p>
 
       {isError && (

@@ -20,7 +20,7 @@ const premiumStyle = z.enum([
   'heritage',
 ]);
 
-export const generatedPremiumSchema = z.object({
+const generatedPremiumSchema = z.object({
   org: z.enum(['AKC', 'UKC', 'ASCA']),
   style: premiumStyle,
   templateId: nullableText,
@@ -148,8 +148,6 @@ export const generatedPremiumSchema = z.object({
   supplemental: z.object({
     vetClinic: z.object({ name: z.string(), address: z.string(), phone: z.string() }).nullable(),
     accommodations: z.array(z.object({ name: looseText, address: looseText, phone: looseText })),
-    // MYK9-3128: optional, so an older premium parses and zod keeps it on a new one.
-    venueProfileKey: z.string().nullable().optional(),
     coverImageUrl: nullableText,
     hospitalityNotes: nullableText,
     awardsDescription: nullableText,

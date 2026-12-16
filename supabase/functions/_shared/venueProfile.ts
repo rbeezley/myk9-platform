@@ -24,13 +24,18 @@ export interface VenueProfileRow {
  * saved venue name is read-only there), so a profile is matched on the Location, or on the saved venue name when the Location is blank.
  * Null when no profile has either name.
  */
+/** The show wizard accepts a venue name followed by its address on later lines; the name is the first line. */
+function firstLine(text: string | null | undefined): string {
+  return (text ?? '').split(/\r?\n/)[0] ?? '';
+}
+
 export function matchVenueProfileKey(
   profileKeys: ReadonlyArray<string>,
   show: { venueName?: string | null | undefined; location?: string | null | undefined }
 ): string | null {
   // The Location is what the show editor changes, so when it is filled in it alone decides: a show moved to a
   // venue with no profile falls back to the template, never to the old saved venue name.
-  const candidate = venueKey(show.location) ?? venueKey(show.venueName);
+  const candidate = venueKey(firstLine(show.location)) ?? venueKey(show.venueName);
   return candidate && profileKeys.includes(candidate) ? candidate : null;
 }
 

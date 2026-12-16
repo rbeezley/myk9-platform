@@ -1,6 +1,5 @@
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 
-import { reconcileVenueSupplemental } from './venueProfileForShow';
 export interface PremiumEditorCopy {
   style: PremiumStyle | string;
   supplemental: GeneratedPremium['supplemental'];
@@ -19,8 +18,7 @@ export function applyEditorCopyToPremium(
   return {
     ...facts,
     style: copy.style as GeneratedPremium['style'],
-    // MYK9-3128: the one merge point (open, publish, restored draft): saved edits stand unless the venue changed.
-    supplemental: reconcileVenueSupplemental(copy.supplemental, facts.supplemental),
+    supplemental: copy.supplemental,
     narratives: copy.narratives,
   };
 }

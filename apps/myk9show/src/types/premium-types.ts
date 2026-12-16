@@ -87,8 +87,6 @@ export interface ClubVenueProfile {
 export interface PremiumSupplemental {
   vetClinic: { name: string; address: string; phone: string } | null;
   accommodations: Array<{ name: string; address: string; phone: string }>;
-  /** MYK9-3128: the venue profile these contacts came from; absent or null when none matched. */
-  venueProfileKey?: string | null;
   coverImageUrl: string | null;
   hospitalityNotes: string | null;
   awardsDescription: string | null;

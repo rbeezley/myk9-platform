@@ -8,7 +8,6 @@ import type { GeneratedPremium } from '@/types/premium-types';
  * changes?" waits for an answer). The editor's own state died with it, so the edits were lost
  * and, on a show with no premium yet, a fresh generation ran over them.
  */
-import { reconcileVenueSupplemental } from './venueProfileForShow';
 export interface PremiumEditorDraft {
   showId: string;
   /** What the editor first held (or last regenerated): the facts and the edit baseline. */
@@ -53,12 +52,7 @@ export function withFreshFacts(
   restored: GeneratedPremium
 ): GeneratedPremium {
   if (fresh.org !== restored.org) return restored;
-  // MYK9-3128: venue contacts follow the show's current venue; the rest of the saved text stands.
-  return {
-    ...fresh,
-    supplemental: reconcileVenueSupplemental(restored.supplemental, fresh.supplemental),
-    narratives: restored.narratives,
-  };
+  return { ...fresh, supplemental: restored.supplemental, narratives: restored.narratives };
 }
 
 /** The edit baseline's key: the raw editor state, never the cover-resolved final premium. */

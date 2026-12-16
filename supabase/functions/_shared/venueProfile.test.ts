@@ -81,6 +81,11 @@ describe('matchVenueProfileKey (MYK9-3128)', () => {
       'heartland park'
     );
   });
+  it('matches the venue name on the first line of a Location that continues with an address', () => {
+    expect(matchVenueProfileKey(keys, { location: 'Town Armory\n123 Main St' })).toBe(
+      'town armory'
+    );
+  });
   it('is null when neither name has a profile', () => {
     expect(matchVenueProfileKey(keys, { venueName: 'Elsewhere', location: null })).toBeNull();
   });

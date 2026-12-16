@@ -50,21 +50,3 @@ export function resolveShowVenueContacts(
     asRow(profile)
   );
 }
-
-/**
- * A republished premium keeps the secretary's saved edits, except what depends on the venue: when the show now
- * resolves to another venue profile than the one the saved premium was built from, the freshly resolved vet and
- * hotels replace the saved ones.
- */
-export function reconcileVenueSupplemental(
-  saved: PremiumSupplemental,
-  fresh: PremiumSupplemental
-): PremiumSupplemental {
-  if ((saved.venueProfileKey ?? null) === (fresh.venueProfileKey ?? null)) return saved;
-  return {
-    ...saved,
-    vetClinic: fresh.vetClinic,
-    accommodations: fresh.accommodations,
-    venueProfileKey: fresh.venueProfileKey ?? null,
-  };
-}

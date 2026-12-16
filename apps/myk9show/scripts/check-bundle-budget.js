@@ -79,7 +79,9 @@ export const BUDGETS = {
   // Raised to 12552 with the coordinator's agreement, rather than cutting unrelated code.
   // 2026-12-16 MYK9-3070: the 7-day draw rule (one shared helper, the Edit Show check, the publish line)
   // measured 12552.7; raised to 12560 with the coordinator's agreement so the next small PR keeps room.
-  precacheTotalKb: 12560,
+  // 2026-12-16 MYK9-3130: the device's placement rule, its coin-flip store and the reconnect
+  // comparison (one shared read path, no new screen) measured 12573.8; raised to 12576.
+  precacheTotalKb: 12576,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 

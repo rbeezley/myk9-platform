@@ -231,45 +231,25 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   }
 
   /**
-   * After a refused class change is discarded: drop the work queued on the destination
-   * meanwhile (a check-in, a score), and the row itself. Those writes belong to a row the
-   * server never held, so they can only fail; the dog is back in its old class.
-   * Leaves everything alone while the destination's own write is still queued or failed.
+   * The refused class change was discarded, so the dog is back in its old class: drop the
+   * destination row (found by its link back to the source) and every write saved on it
+   * meanwhile (a check-in, a score). The server never held that row. The event that triggers
+   * this is the source's, because the destination's own discard can be skipped while later
+   * work still names it.
    *
-   * @returns whether the destination was removed.
+   * @returns whether a destination was removed.
    */
-  async settleDiscardedMoveUp(discardedRowId: string): Promise<boolean> {
+  async settleDiscardedMoveUp(sourceEntryId: string): Promise<boolean> {
     const manager = this.mutationManager;
     if (!manager) return false;
-    const isMoveUpDestination = (row: ReplicatedEntry | null | undefined): row is ReplicatedEntry =>
-      Boolean(row?._localOnly && (row.movedFromEntryId ?? row.moved_from_entry_id));
-    const row = await this.get(discardedRowId);
-    // Discard of the refused source: the move is cancelled, so its destination (found by the
-    // link back to the source) goes with it, whatever else was saved on it meanwhile.
-    // Discard of the destination alone settles only once nothing of the move is left to send.
-    const sourceCancelled = !isMoveUpDestination(row);
-    const destinations = sourceCancelled
-      ? (await this.getAllOrThrow()).filter(
-          candidate =>
-            isMoveUpDestination(candidate) &&
-            (candidate.movedFromEntryId ?? candidate.moved_from_entry_id) === discardedRowId
-        )
-      : [row];
-    let settled = false;
+    const destinations = (await this.getAllOrThrow()).filter(
+      row => row._localOnly && (row.movedFromEntryId ?? row.moved_from_entry_id) === sourceEntryId
+    );
     for (const destination of destinations) {
-      if (!destination) continue;
-      const destinationId = destination.id;
-      if (!sourceCancelled) {
-        const pending = await manager.getPendingMutationsForRow(this.getTableName(), destinationId);
-        if (pending.some(mutation => mutation.operation === 'INSERT')) continue;
-        const failed = await manager.getFailedMutations();
-        if (failed.some(mutation => String(mutation.rowId) === destinationId)) continue;
-      }
-      await manager.discardPendingMutationsForRow(this.getTableName(), destinationId);
-      await this.delete(destinationId);
-      settled = true;
+      await manager.discardPendingMutationsForRow(this.getTableName(), destination.id);
+      await this.delete(destination.id);
     }
-    return settled;
+    return destinations.length > 0;
   }
 
   /**

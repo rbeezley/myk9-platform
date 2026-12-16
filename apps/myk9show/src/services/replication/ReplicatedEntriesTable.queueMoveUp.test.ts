@@ -229,7 +229,7 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
       await manager.discardFailedMutation(mutation.id);
     }
 
-    expect(await table.settleDiscardedMoveUp(NEW_ID)).toBe(true);
+    expect(await table.settleDiscardedMoveUp(SOURCE)).toBe(true);
     expect(await table.get(NEW_ID)).toBeFalsy();
     expect(await manager.getPendingMutationsForRow('entries', NEW_ID)).toEqual([]);
   });
@@ -247,13 +247,6 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
     expect(await table.settleDiscardedMoveUp(SOURCE)).toBe(true);
     expect(await table.get(NEW_ID)).toBeFalsy();
     expect(await manager.getPendingMutationsForRow('entries', NEW_ID)).toEqual([]);
-  });
-
-  it('leaves the new row alone while its own write is still queued', async () => {
-    await table.queueMoveUpEntry(MOVE);
-
-    expect(await table.settleDiscardedMoveUp(NEW_ID)).toBe(false);
-    expect(await table.get(NEW_ID)).toBeDefined();
   });
 
   it('once sent, asks for the server rows of the source and the destination', async () => {

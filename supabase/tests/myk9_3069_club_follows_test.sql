@@ -291,6 +291,16 @@ SELECT pg_temp.expect_eq(
    FROM unnest(ARRAY['anon', 'authenticated']) AS r)::text,
   'false', 'F8b nobody but the service role touches the ticks directly');
 
+-- Her cart is being paid (card fulfilment has no signed-in user, so the cart names the payer).
+INSERT INTO public.exhibitor_profiles (id, person_id, auth_user_id)
+VALUES (pg_temp.id('801'), pg_temp.id('011'), pg_temp.id('012'))
+ON CONFLICT (auth_user_id) DO UPDATE SET person_id = excluded.person_id;
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('811'), ep.id, pg_temp.id('101'), 'fulfilling' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('811'), pg_temp.id('401'), pg_temp.id('301'), 3000),
+       (pg_temp.id('811'), pg_temp.id('402'), pg_temp.id('302'), 3000);
+
 -- F8c a tick alone follows nothing; an entry for her dog does, and consumes the tick
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
@@ -376,6 +386,22 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
   (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
   '0/1', 'F8j an entry filed by someone else neither follows nor spends her tick');
+
+-- F8k her checkout was abandoned and a co-owner pays: the service-role entry does not spend her tick
+DELETE FROM public.entry_carts WHERE id = pg_temp.id('811');
+INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status)
+SELECT pg_temp.id('812'), ep.id, pg_temp.id('101'), 'active' FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.entry_cart_items (cart_id, dog_id, class_id, entry_fee_cents)
+VALUES (pg_temp.id('812'), pg_temp.id('402'), pg_temp.id('303'), 3000);
+SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('707'), pg_temp.id('402'), pg_temp.id('303'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
+RESET ROLE;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0/1', 'F8k a co-owner paying does not follow for her or spend her tick');
 
 -- F8i a Ringside (anonymous) session cannot record a tick
 SET LOCAL ROLE authenticated;

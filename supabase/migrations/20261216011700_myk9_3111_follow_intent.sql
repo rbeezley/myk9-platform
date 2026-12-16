@@ -99,7 +99,21 @@ BEGIN
          AND d.id = p_dog_id
          AND p.id IN (d.owner_id, d.co_owner_id)
          AND p.auth_user_id = i.auth_user_id
-         AND (auth.uid() IS NULL OR auth.uid() = i.auth_user_id)
+         AND (
+           auth.uid() = i.auth_user_id
+           -- Card fulfilment has no signed-in user. Then only the account whose
+           -- cart is being paid (or was just paid) for this dog spends its tick,
+           -- never a co-owner's tick who abandoned their own checkout.
+           OR (auth.uid() IS NULL AND EXISTS (
+                 SELECT 1
+                   FROM public.entry_carts ec
+                   JOIN public.exhibitor_profiles ep ON ep.id = ec.exhibitor_id
+                   JOIN public.entry_cart_items eci ON eci.cart_id = ec.id
+                  WHERE ep.auth_user_id = i.auth_user_id
+                    AND ec.show_id = p_show_id
+                    AND ec.status IN ('fulfilling', 'submitted')
+                    AND eci.dog_id = p_dog_id))
+         )
       RETURNING i.auth_user_id, i.created_at
     LOOP
       CONTINUE WHEN r.created_at < now() - interval '6 hours';

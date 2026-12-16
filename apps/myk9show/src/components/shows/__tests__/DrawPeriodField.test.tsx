@@ -143,6 +143,25 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
+  it('clearing the day drops a half-typed time with it (Codex PR 5303 r8)', async () => {
+    renderField();
+    const day = await openDay();
+    fireEvent.change(day, { target: { value: '2027-02-15' } });
+    const time = screen.getByLabelText('Draw period ending time');
+    Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(time, { target: { value: '' } });
+    delete (time as unknown as { validity?: unknown }).validity;
+    fireEvent.change(day, { target: { value: '' } });
+    fireEvent.change(day, { target: { value: '2027-02-16' } });
+    fireEvent.blur(day, { target: { value: '2027-02-16' } });
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({
+        draw_close_date: '2027-02-16',
+        draw_close_time: '23:59',
+      })
+    );
+  });
+
   it('clearing the day saves no draw period end (it ends with entries)', async () => {
     renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
     const day = await openDay();

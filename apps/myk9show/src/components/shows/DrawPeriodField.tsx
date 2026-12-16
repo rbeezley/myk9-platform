@@ -118,6 +118,8 @@ export function DrawPeriodField({
             setBadInput(e.target.validity.badInput);
             const next = e.target.value || null;
             setDate(next);
+            // Clearing the date clears the time with it, half-typed edit included (Codex r8).
+            if (!next && !e.target.validity.badInput) setBadTime(false);
             if (next && !time) setTime(DEFAULT_ENTRY_CLOSE_TIME);
           }}
           onBlur={e =>

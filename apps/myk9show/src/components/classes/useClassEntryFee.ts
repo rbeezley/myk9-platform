@@ -8,6 +8,8 @@ export interface ClassFeeShow {
   dayOfShowFee?: string | undefined;
   startDate: string;
   entryCloseDate?: string | undefined;
+  /** `shows.early_discount_ends_on` (MYK9-3098). */
+  earlyDiscountEndsOn?: string | null | undefined;
 }
 
 /**
@@ -36,6 +38,7 @@ export function useClassEntryFee(
       dayOfShowFee: parentShow.dayOfShowFee,
       startDate: parentShow.startDate,
       entryCloseDate: parentShow.entryCloseDate,
+      earlyDiscountEndsOn: parentShow.earlyDiscountEndsOn,
       entryWindowTimezone: timeZone,
     },
     { entryFee: classEntryFee }

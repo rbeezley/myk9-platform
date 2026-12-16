@@ -30,7 +30,10 @@ import {
   compErrorMessage,
 } from './entryManagementErrorCopy';
 
-import { buildExportRow, type ExportEntry } from '@/utils/entryExportUtils';
+import { buildExportRow, ENTRY_EXPORT_HEADERS, type ExportEntry } from '@/utils/entryExportUtils';
+import { buildCsvContent } from '@/utils/csvEscape';
+import { downloadCsv } from '@/utils/downloadCsv';
+import { selectExportColumns } from '@/utils/exportColumns';
 import { changeSecretaryEntryStatus } from '@/services/secretary/entry-workflow';
 import type {
   EntryManagementEntry,
@@ -80,7 +83,7 @@ interface UseEntryManagementActionsReturn {
     status: CheckInStatus
   ) => Promise<void>;
   handleEnrollmentBulkStatusChange: BulkStatusChangeHandler;
-  handleExportCSV: () => Promise<void>;
+  handleExportCSV: (columns?: readonly string[]) => Promise<void>;
   handleCompEntry: (entryId: string, reason: string) => Promise<void>;
   handleUncompEntry: (entryId: string) => Promise<void>;
   /**
@@ -438,83 +441,54 @@ export function useEntryManagementActions({
   );
 
   // Handle CSV export
-  const handleExportCSV = useCallback(async () => {
-    if (!selectedShowId || isProcessing) return;
+  const handleExportCSV = useCallback(
+    async (columns?: readonly string[]) => {
+      if (!selectedShowId || isProcessing) return;
 
-    setIsProcessing(true);
-    try {
-      const { data, error: dbError } = await getEntriesForExport(selectedShowId);
+      setIsProcessing(true);
+      try {
+        const { data, error: dbError } = await getEntriesForExport(selectedShowId);
 
-      if (dbError) {
-        setError(friendlyDbError(dbError, COPY.exportLoadFailed));
-        return;
+        if (dbError) {
+          setError(friendlyDbError(dbError, COPY.exportLoadFailed));
+          return;
+        }
+
+        if (!data || data.length === 0) {
+          setError('No entries found for this show');
+          return;
+        }
+
+        const picked = selectExportColumns(
+          ENTRY_EXPORT_HEADERS,
+          data.map(entry => buildExportRow(entry as ExportEntry)),
+          columns ?? ENTRY_EXPORT_HEADERS
+        );
+        downloadCsv(
+          `entries_export_${new Date().toISOString().split('T')[0]}.csv`,
+          buildCsvContent(picked.headers, picked.rows)
+        );
+
+        await auditService.log({
+          action: AuditAction.EXPORT,
+          entityType: 'entries_export',
+          entityId: selectedShowId,
+          metadata: {
+            format: 'csv',
+            entryCount: data.length,
+            columns: picked.headers,
+            secretaryId: user?.id,
+          },
+        });
+      } catch (err) {
+        setError(COPY.exportFailed);
+        logger.error('Error exporting entries:', 'secretary', {}, err as Error);
+      } finally {
+        setIsProcessing(false);
       }
-
-      if (!data || data.length === 0) {
-        setError('No entries found for this show');
-        return;
-      }
-
-      const headers = [
-        'Armband',
-        'Dog Name',
-        'Call Name',
-        'Breed',
-        'Registration #',
-        'Owner First Name',
-        'Owner Last Name',
-        'Owner Email',
-        'Owner Phone',
-        'Handler',
-        'Entry Status',
-        'Payment Status',
-        'Total Fees',
-        'Classes',
-        'Special Requests',
-      ];
-
-      const rows = data.map(entry => buildExportRow(entry as ExportEntry));
-
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row =>
-          row
-            .map(cell => {
-              const s = String(cell).replace(/[\r\n]+/g, ' ');
-              const safe = /^[=+\-@\t]/.test(s) ? `\t${s}` : s;
-              return `"${safe.replace(/"/g, '""')}"`;
-            })
-            .join(',')
-        ),
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `entries_export_${new Date().toISOString().split('T')[0]}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 100);
-
-      await auditService.log({
-        action: AuditAction.EXPORT,
-        entityType: 'entries_export',
-        entityId: selectedShowId,
-        metadata: {
-          format: 'csv',
-          entryCount: data.length,
-          secretaryId: user?.id,
-        },
-      });
-    } catch (err) {
-      setError(COPY.exportFailed);
-      logger.error('Error exporting entries:', 'secretary', {}, err as Error);
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [selectedShowId, isProcessing, setError, user]);
+    },
+    [selectedShowId, isProcessing, setError, user]
+  );
 
   // Handle comp entry
   const handleCompEntry = useCallback(

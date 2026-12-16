@@ -23,6 +23,10 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import {
+  buildOfflineLateEntryRegistrationNumber,
+  handledClasses,
+} from './submitPaymentStep.helpers';
 import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
@@ -44,12 +48,6 @@ import type {
 } from '@/types/show-registration-types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
-import type {
-  CartWithDetails,
-  CheckoutResult,
-  EnsureCartResult,
-  NewCartItem,
-} from '@/store/cartStore';
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
@@ -57,38 +55,8 @@ import type { StaffCardRequest } from './staffCardHandoff';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
 import { targetsForTables } from '@/providers/showScopeTargets';
+import type { PaymentStepCartDeps, PaymentStepShowFeeInfo } from './submitPaymentStep.types';
 import type { UploadSyncTarget } from '@/providers/ringsideUploadSyncTargets';
-
-/** Subset of the cart store actions the checkout handoff needs. */
-export interface PaymentStepCartDeps {
-  clearCart: () => Promise<boolean>;
-  ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
-  addItem: (item: NewCartItem) => Promise<boolean>;
-  abandonCart: () => Promise<boolean>;
-  /** MYK9-1964: what card checkout reads and runs once the cart is filled. */
-  getCart: () => CartWithDetails | null;
-  checkoutWithWaitlist: (
-    exhibitorId: string,
-    waitlistCartItemIds: Set<string>
-  ) => Promise<CheckoutResult | null>;
-  removeItem: (itemId: string) => Promise<boolean>;
-}
-
-/** Per-show fee inputs shared by both submission paths. */
-export interface PaymentStepShowFeeInfo {
-  preEntryFee: string;
-  dayOfShowFee?: string | undefined;
-  startDate: string;
-  entryOpenDate?: string | undefined;
-  entryCloseDate?: string | undefined;
-  /** Stored `HH:MM` entry window times; absent means the whole-day defaults. */
-  entryOpenTime?: string | undefined;
-  entryCloseTime?: string | undefined;
-  /** The show's status, so a closed-out show refuses a staff entry at submit (MYK9-2622). */
-  status?: string | undefined;
-  entryWindowTimezone?: string | undefined;
-  juniorHandlerFee?: string | undefined;
-}
 
 export interface SubmitPaymentStepContext {
   // Identity / submission inputs
@@ -112,6 +80,8 @@ export interface SubmitPaymentStepContext {
    * Runs before anything is filed or paid, so the entries check and the card checkout find them.
    */
   recordWaiverAcceptances?: (() => Promise<void>) | undefined;
+  /** MYK9-3111: records her "Follow this club" tick for the show. Never throws, waits at most a moment. */
+  followHostingClub?: (() => Promise<void>) | undefined;
   /** MYK9-3064: reload the show's waiver list after a refusal; ticks for unchanged versions stay. */
   refreshWaivers?: (() => void) | undefined;
   /** MYK9-3045: random-draw show; each dog and class is a draw request, nothing charged. */
@@ -187,36 +157,6 @@ async function readDeskFormOutcome(
     console.error('Reading what the entry form still owes failed:', error);
     return { formId, owedCents: null };
   }
-}
-
-function buildOfflineLateEntryRegistrationNumber(entryIds: string[]): string {
-  const token = entryIds[0]
-    ?.replace(/[^a-z0-9]/gi, '')
-    .slice(0, 8)
-    .toUpperCase();
-  return token ? `LOCAL-${token}` : 'LOCAL-PENDING';
-}
-
-function handledClasses(
-  selections: ClassSelectionData[],
-  outcomes?: EntrySubmissionOutcome[]
-): HandledDraftClass[] {
-  if (outcomes) {
-    // Outcomes do not include trialId. If the same dog/class pair was filed
-    // in one trial and denied in another, keep both local lines for recovery.
-    const deniedPairs = new Set(
-      outcomes
-        .filter(outcome => outcome.outcome === 'denied')
-        .map(({ dogId, classId }) => `${dogId}|${classId}`)
-    );
-    return outcomes
-      .filter(outcome => outcome.outcome !== 'denied')
-      .filter(({ dogId, classId }) => !deniedPairs.has(`${dogId}|${classId}`))
-      .map(({ dogId, classId }) => ({ dogId, classId }));
-  }
-  return selections.flatMap(selection =>
-    selection.selectedClasses.map(({ classId }) => ({ dogId: selection.dogId, classId }))
-  );
 }
 
 /**
@@ -295,6 +235,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     }
     // Before anything is filed, drawn or paid: her typed signature, or the desk's paper ticks.
     await ctx.recordWaiverAcceptances?.();
+    // MYK9-3111: only her tick is sent; the server follows once an entry of hers exists.
+    if (ctx.currentWorkflowMode === 'exhibitor') await ctx.followHostingClub?.();
     if (ctx.currentWorkflowMode === 'exhibitor')
       await saveExhibitorNoteDraft(ctx.userId, ctx.showId);
     if (await submitDrawEntryIfRequired(ctx, selectionsOfSelectedDogs(ctx))) {

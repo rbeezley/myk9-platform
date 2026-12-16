@@ -20,6 +20,11 @@ export interface DayOfEntrySettings {
   accepts: boolean;
   /** MYK9-3085: the last day of the early-entry discount the premium states; null = none. */
   earlyDiscountEndsOn: string | null;
+  /**
+   * MYK9-3098: whether the date can change a price: the day-of fee is above the pre-entry fee.
+   * The same test `private.show_early_discount_over` makes; false when either fee is unset.
+   */
+  discountHasHigherPrice: boolean;
   /** The problem with turning it on right now, undefined when fine or unknown. */
   problem: DayOfEntryProblem | undefined;
   entryCloseDate: string | null;
@@ -37,7 +42,7 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
       const { data, error } = await supabase
         .from('shows')
         .select(
-          'accepts_day_of_entries, early_discount_ends_on, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
+          'accepts_day_of_entries, early_discount_ends_on, pre_entry_fee, day_of_show_fee, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
         )
         .eq('id', showId)
         .single();
@@ -48,6 +53,10 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
       return {
         accepts: data.accepts_day_of_entries,
         earlyDiscountEndsOn: data.early_discount_ends_on,
+        discountHasHigherPrice:
+          data.pre_entry_fee != null &&
+          data.day_of_show_fee != null &&
+          Number(data.day_of_show_fee) > Number(data.pre_entry_fee),
         problem: dayOfEntryCloseProblem({
           entryCloseDate: data.entry_close_date,
           entryCloseTime: data.entry_close_time,
@@ -128,9 +137,13 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
   };
 }
 
-/** MYK9-3085: saves the early-discount end date alone (null clears it). Statement only. */
+/**
+ * MYK9-3085: saves the early-discount end date alone (null clears it). Since MYK9-3098 it sets
+ * the price: from the next day new entries pay the day-of fee.
+ */
 export function useEarlyDiscountEnd(showId: string) {
   const queryClient = useQueryClient();
+  const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   return useMutation({
     mutationFn: async (endsOn: string | null) => {
       const { error } = await supabase
@@ -141,10 +154,19 @@ export function useEarlyDiscountEnd(showId: string) {
         .single();
       if (error) throw error;
     },
-    onSuccess: (_result, endsOn) => {
+    onSuccess: async (_result, endsOn) => {
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current ? { ...current, earlyDiscountEndsOn: endsOn } : current
       );
+      // MYK9-3098: registration prices from the replicated show, so pull it now, or a desk
+      // that goes offline before the next sync would price with the old date.
+      try {
+        await syncTable?.('shows');
+      } catch {
+        // Offline or failed: the refetch below still runs; the next sync catches up.
+      }
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
+      void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
     },
   });
 }

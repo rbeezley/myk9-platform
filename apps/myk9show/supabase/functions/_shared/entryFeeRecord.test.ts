@@ -70,6 +70,7 @@ describe('recovery of an existing entry records what was charged', () => {
     pre_entry_fee: 30,
     day_of_show_fee: 45,
     start_date: '2099-05-01',
+    early_discount_ends_on: null,
     junior_handler_fee: 15,
     timezone: 'America/New_York',
   };

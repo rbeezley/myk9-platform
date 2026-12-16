@@ -99,6 +99,8 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
     onlineEntriesEnabled: replicated.onlineEntriesEnabled,
     allowsWaitlist: replicated.allowsWaitlist,
     acceptsDayOfEntries: replicated.acceptsDayOfEntries,
+    // MYK9-3098: registration prices from it, so the store Show must carry it.
+    earlyDiscountEndsOn: replicated.earlyDiscountEndsOn ?? null,
     usesDeviceScoring: replicated.usesDeviceScoring,
     usesPaperPacket: replicated.usesPaperPacket,
     usesVolunteers: replicated.usesVolunteers,

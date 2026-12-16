@@ -34,6 +34,18 @@ export async function followClub(clubId: string): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * MYK9-3111: record (or clear) her "Follow this club" tick for a show. The server follows the club only
+ * when one of her entries for that show is actually filed, so a refused or abandoned checkout follows nothing.
+ */
+export async function recordClubFollowIntent(showId: string, follow: boolean): Promise<void> {
+  const { error } = await supabase.rpc('record_club_follow_intent', {
+    p_show_id: showId,
+    p_follow: follow,
+  });
+  if (error) throw error;
+}
+
 export async function unfollowClub(clubId: string): Promise<void> {
   const { error } = await supabase.rpc('unfollow_club', { p_club_id: clubId });
   if (error) throw error;

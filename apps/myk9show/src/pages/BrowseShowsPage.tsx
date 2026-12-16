@@ -65,6 +65,8 @@ import { MonthScrubber } from '@/components/shows/browse/MonthScrubber';
 import { ShowLocationField } from '@/components/shows/browse/ShowLocationField';
 import { ShowsMapPanel } from '@/components/shows/browse/ShowsMapPanel';
 import { ShowsEmptyState } from '@/components/shows/browse/ShowsEmptyState';
+import { SavedSearchBar } from '@/components/shows/browse/SavedSearchBar';
+import { applySavedSearch, useSavedBrowseSearch } from '@/hooks/useSavedBrowseSearch';
 import {
   pastEmptyStateProps,
   summarizePastShows,
@@ -149,6 +151,7 @@ const BrowseShowsPage: React.FC = () => {
     hasActiveFilters,
     clearAllFilters,
   } = useBrowseShowsFilters({ shows, entries, userContext, selectedTab, origin });
+  const savedSearch = useSavedBrowseSearch();
 
   // Sync filtered shows into state for the data hook (avoids second hook call)
   useEffect(() => {
@@ -546,6 +549,16 @@ const BrowseShowsPage: React.FC = () => {
                 )}
               </div>
             </div>
+            {!isManagingTab && (
+              <SavedSearchBar
+                filters={filters}
+                hasLocation={origin !== null}
+                saved={savedSearch.saved}
+                onSave={savedSearch.save}
+                onUseSaved={saved => setFilters(prev => applySavedSearch(prev, saved))}
+                onForget={savedSearch.forget}
+              />
+            )}
             <ListResultLine
               shown={allEnhancedShows.length}
               total={tabShows.length}

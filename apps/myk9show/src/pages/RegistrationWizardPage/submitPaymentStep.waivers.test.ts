@@ -94,6 +94,41 @@ describe('submitPaymentStep records club waivers first (MYK9-3064)', () => {
     expect(refreshWaivers).toHaveBeenCalledTimes(1);
   });
 
+  it('an exhibitor records her follow tick right after the acceptances and before anything is sent; staff never do', async () => {
+    const order: string[] = [];
+    const recordWaiverAcceptances = vi.fn(async () => {
+      order.push('record');
+    });
+    const followHostingClub = vi.fn(async () => {
+      order.push('tick');
+    });
+    submitShowRegistrationMock.mockImplementation(async () => {
+      order.push('send');
+      return {
+        aborted: false,
+        registrationNumber: 'REG-1',
+        armbandAssignments: [],
+        armbandFailures: [],
+      };
+    });
+    const { ctx } = makeContextAndOrder({
+      paymentMethod: 'check',
+      recordWaiverAcceptances,
+      followHostingClub,
+    });
+    await submitPaymentStep(ctx);
+    expect(order.slice(0, 3)).toEqual(['record', 'tick', 'send']);
+
+    const staffTick = vi.fn();
+    const { ctx: staffCtx } = makeContextAndOrder({
+      paymentMethod: 'check',
+      currentWorkflowMode: 'secretary_new',
+      followHostingClub: staffTick,
+    });
+    await submitPaymentStep(staffCtx);
+    expect(staffTick).not.toHaveBeenCalled();
+  });
+
   it("a staff entry records the desk's paper waivers before it files anything (part 3b)", async () => {
     const order: string[] = [];
     const recordWaiverAcceptances = vi.fn(async () => {

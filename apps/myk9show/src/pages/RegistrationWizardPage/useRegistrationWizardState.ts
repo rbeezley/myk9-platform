@@ -31,6 +31,7 @@ import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
@@ -341,6 +342,7 @@ export function useRegistrationWizardState() {
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
   const [handlerClashPending, setHandlerClashPending] = useState(0);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
+  const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(PaymentStatus.PENDING);
@@ -474,6 +476,7 @@ export function useRegistrationWizardState() {
               dayOfShowFee: currentShow.dayOfShowFee,
               startDate: currentShow.startDate,
               entryCloseDate: currentShow.entryCloseDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               entryWindowTimezone,
             },
             capacityReady ? registrationCapacity.waitlistClassIds : new Set()
@@ -601,10 +604,13 @@ export function useRegistrationWizardState() {
         classes,
         currentShow && entryWindowTimezoneReady
           ? {
-              preEntryFee: currentShow.preEntryFee || '0',
+              // Blank stays blank: '0' would read as a $0 pre-entry fee and add the whole day-of fee
+              // to a class's own fee, which the server (pre-entry NULL) never charges (MYK9-3098).
+              preEntryFee: currentShow.preEntryFee ?? '',
               dayOfShowFee: currentShow.dayOfShowFee,
               juniorHandlerFee: currentShow.juniorHandlerFee,
               startDate: currentShow.startDate,
+              earlyDiscountEndsOn: currentShow.earlyDiscountEndsOn,
               // The running total on screen must be the tier the submission
               // will actually charge. Without the close date and the show's
               // timezone this hook applied the OLD start-date-only rule while
@@ -699,6 +705,11 @@ export function useRegistrationWizardState() {
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, ownerResolution),
   });
+  const followClub = useWizardFollowClub({
+    clubId: currentShow?.clubId,
+    showId,
+    enabled: currentWorkflowMode === 'exhibitor',
+  });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -707,6 +718,7 @@ export function useRegistrationWizardState() {
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
     cartOpenFailed,
+    classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
     totalFees: liveTotalFees,
@@ -750,6 +762,7 @@ export function useRegistrationWizardState() {
     // Stores / data
     dogs,
     clubWaivers,
+    followClub,
     dogsLoading,
     dogsReady,
     dogsError: dogsReady ? null : dogsError || (!exhibitorProfile ? profileError : null),
@@ -798,6 +811,7 @@ export function useRegistrationWizardState() {
     setHandlerClashDeferred,
     setHandlerClashPending,
     setCartOpenFailed,
+    setClassCopyBusy,
     registrationId,
     setRegistrationId,
     registrationNumber,

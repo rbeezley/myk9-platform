@@ -19,6 +19,7 @@ const cents = (row: ClassFeeCase) =>
     showPreEntryFee: row.pre,
     showDayOfShowFee: row.dos,
     showStartDate: START,
+    showEarlyDiscountEndsOn: null,
     classEntryFee: row.classFee,
     showJuniorHandlerFee: row.junior,
     juniorDeclared: row.juniorOverride,

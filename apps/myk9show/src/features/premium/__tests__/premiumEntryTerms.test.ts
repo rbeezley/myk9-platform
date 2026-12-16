@@ -244,6 +244,40 @@ describe('premiumDrawPeriodText (MYK9-3091, AKC Scent Work s.26)', () => {
     ).toBe(drawOnly);
   });
 
+  it('states when and where the draw is held, whatever of it is stated (MYK9-3071)', () => {
+    const base =
+      'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';
+    expect(
+      premiumDrawPeriodText({
+        ...show,
+        drawHeldOn: '2027-03-02',
+        drawHeldTime: '19:00:00',
+        drawHeldPlace: ' Club house ',
+      })
+    ).toBe(`${base} The draw is held Tuesday, March 2, 2027, 7:00 PM Central, at Club house.`);
+    expect(premiumDrawPeriodText({ ...show, drawHeldOn: '2027-03-02' })).toBe(
+      `${base} The draw is held Tuesday, March 2, 2027.`
+    );
+    expect(premiumDrawPeriodText({ ...show, drawHeldPlace: 'Club house' })).toBe(
+      `${base} The draw is held at Club house.`
+    );
+    expect(premiumDrawPeriodText({ ...show, drawHeldPlace: '   ' })).toBe(base);
+  });
+
+  it('puts the draw held sentence before the first-received sentence', () => {
+    expect(
+      premiumDrawPeriodText({
+        ...show,
+        drawCloseDate: '2027-02-15',
+        drawCloseTime: '17:00',
+        drawHeldOn: '2027-02-16',
+        drawHeldPlace: 'Club house',
+      })
+    ).toMatch(
+      /held after that\. The draw is held Tuesday, February 16, 2027, at Club house\. Entries received after the draw/
+    );
+  });
+
   it('says the draw period ends with entries when it has no end of its own, or a later one', () => {
     const withEntries =
       'Entries are taken by random draw. The draw period ends when entries close: entries received by then go into the draw, which is held after that.';

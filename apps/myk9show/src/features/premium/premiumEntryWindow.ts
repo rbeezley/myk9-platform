@@ -74,6 +74,9 @@ export function buildEntryWindowFacts(
     drawCloseDate?: string | null;
     drawCloseTime?: string | null;
     drawRan?: boolean;
+    drawHeldOn?: string | null;
+    drawHeldTime?: string | null;
+    drawHeldPlace?: string | null;
   },
   trials: { date?: string | null }[] = []
 ): {

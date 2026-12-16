@@ -27,6 +27,16 @@ export interface WaitListSettings {
   entryMethod: EntryMethod;
   /** MYK9-3091: the draw period end and the entry open it must follow; days YYYY-MM-DD, times HH:MM. */
   drawPeriod: DrawPeriodSettings;
+  /** MYK9-3071: when and where the draw is held, printed on the premium. */
+  drawHeld: DrawHeldSettings;
+}
+
+export interface DrawHeldSettings {
+  /** shows.draw_held_on, YYYY-MM-DD. */
+  on: string | null;
+  /** shows.draw_held_time, HH:MM. */
+  time: string | null;
+  place: string | null;
 }
 
 export interface DrawPeriodSettings {

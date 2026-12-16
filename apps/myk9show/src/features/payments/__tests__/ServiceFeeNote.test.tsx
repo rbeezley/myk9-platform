@@ -56,8 +56,9 @@ describe('ServiceFeeNote', () => {
     expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
     expect(screen.getByText(/A service fee applies/)).not.toHaveTextContent('%');
     // The exact figure is for where money changes hands: the Payment step's breakdown.
-    expect(screen.getByText('myK9Show fee')).toBeInTheDocument();
-    expect(screen.getByText('Card processing')).toBeInTheDocument();
+    // 9% of $30 is $2.70: Card processing $1.25 (2.9% of $32.70 + $0.30), myK9Show fee $1.45.
+    expect(screen.getByText('myK9Show fee').parentElement).toHaveTextContent('$1.45');
+    expect(screen.getByText('Card processing').parentElement).toHaveTextContent('$1.25');
     expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 

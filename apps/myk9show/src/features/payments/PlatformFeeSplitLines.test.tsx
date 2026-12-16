@@ -51,6 +51,17 @@ describe('PlatformFeeSplitLines', () => {
     expect(shown).toBe(calculatePlatformFeeCents(subtotalCents, rates));
   });
 
+  // Pinned by hand, not by calling the same calculation: 12.5% of $25 + 40c is
+  // $3.53, and Stripe's 2.9% + 30c on the $28.53 charged is $1.13.
+  it('charges the configured rate, not a compiled-in 7%, with fixed expected amounts', () => {
+    const rates: PlatformFeeRates = { percent: 12.5, flatCents: 40, minCents: 0 };
+    render(<PlatformFeeSplitLines subtotalCents={2500} rates={rates} />);
+
+    expect(calculatePlatformFeeCents(2500, rates)).toBe(353);
+    expect(amountOn('Card processing')).toBe('$1.13');
+    expect(amountOn('myK9Show fee')).toBe('$2.40');
+  });
+
   it('says what each line is, who keeps it, and that the club keeps the entry fees', () => {
     render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
 
@@ -81,8 +92,13 @@ describe('PlatformFeeSplitLines', () => {
   it('says so when card processing takes the whole fee, instead of a bare $0.00', () => {
     render(<PlatformFeeSplitLines subtotalCents={100} rates={LIVE} />);
 
+    expect(amountOn('Card processing')).toBe('$0.07');
     expect(amountOn('myK9Show fee')).toBe('$0.00');
     expect(screen.getByText(/takes the whole fee here/i)).toBeInTheDocument();
+    // $0.07 is not 2.9% + $0.30 of the charge, so the rate is not claimed.
+    expect(screen.getByText(/Card processing pays for taking your card/)).not.toHaveTextContent(
+      /standard rate/
+    );
   });
 
   // The clamp binds at EVERY size below ~3%, so the note must not blame size.

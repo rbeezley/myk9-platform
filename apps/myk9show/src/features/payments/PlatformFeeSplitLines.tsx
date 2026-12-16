@@ -61,9 +61,12 @@ export function PlatformFeeSplitLines({
         )}
         {showExplanation && (
           <p className="text-xs text-muted-foreground">
-            Card processing pays for taking your card, at Stripe&rsquo;s standard rate (
-            {formatCardRateLabel()}). The myK9Show fee is what myK9Show keeps. The club receives
-            100% of the entry fees.
+            {/* When capped, the amount is NOT the standard rate (the note above
+                says why), so the rate is named only when it is the rate charged. */}
+            {split.cardProcessingCoversWholeFee
+              ? 'Card processing pays for taking your card.'
+              : `Card processing pays for taking your card, at Stripe’s standard rate (${formatCardRateLabel()}).`}{' '}
+            The myK9Show fee is what myK9Show keeps. The club receives 100% of the entry fees.
           </p>
         )}
         <p className="text-xs text-muted-foreground">

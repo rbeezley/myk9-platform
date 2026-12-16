@@ -6,10 +6,15 @@ import { VenueWifiCard } from '@/components/secretary/VenueWifiCard';
 import { RefundAllEntriesCard } from '@/components/shows/RefundAllEntriesCard';
 import { ClassChangeSettingsCard } from '@/components/shows/ClassChangeSettingsCard';
 import { DayOfEntryCard } from '@/components/shows/DayOfEntryCard';
-import { ClubWaiversCard } from '@/components/shows/ClubWaiversCard';
+import { onDemandOnline } from '@/components/common/onDemandOnline';
 import { WithdrawalPolicyCard } from '@/components/shows/WithdrawalPolicyCard';
 import { useVenueWifiMutation } from '@/hooks/mutations/useVenueWifiMutation';
 import { useShowVenueWifi } from '@/hooks/queries/useShowVenueWifi';
+
+// Online-only, so downloaded on first use rather than with the app (MYK9-3064).
+const ClubWaiversCard = onDemandOnline('ClubWaiversCard', () =>
+  import('@/components/shows/ClubWaiversCard').then(module => module.ClubWaiversCard)
+);
 
 /**
  * Venue Wi-Fi, composed so the card never seeds its inputs from an unloaded read: it is mounted

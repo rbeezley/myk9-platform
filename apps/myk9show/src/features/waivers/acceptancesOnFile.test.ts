@@ -37,7 +37,7 @@ const required = [
 ];
 
 describe('waiversOnFile', () => {
-  it('groups one checkout over several dogs, and names the dogs with nothing on file', () => {
+  it('lists each acceptance of each dog on its own line, and names the dogs with nothing on file', () => {
     const waivers = waiversOnFile(dogs, required, [
       row(),
       row({ acceptanceId: 'a2', dogId: 'd2' }),
@@ -46,8 +46,7 @@ describe('waiversOnFile', () => {
     ]);
     expect(waivers.map(waiver => waiver.title)).toEqual(['Grounds rules', 'Release of liability']);
     const release = waivers[1]!;
-    expect(release.groups).toHaveLength(1);
-    expect(release.groups[0]!.dogNames).toEqual(['Biscuit', 'Juniper']);
+    expect(release.groups.map(group => group.dogNames)).toEqual([['Biscuit'], ['Juniper']]);
     expect(release.missingDogNames).toEqual(['Rex']);
     expect(waivers[0]!.missingDogNames).toEqual(['Biscuit', 'Juniper', 'Rex']);
   });
@@ -62,19 +61,6 @@ describe('waiversOnFile', () => {
     expect(waivers[0]!.required).toBe(false);
     expect(waivers[0]!.groups).toHaveLength(2);
     expect(waivers[0]!.missingDogNames).toEqual([]);
-  });
-
-  it('keeps two checkouts with the same typed name as two acceptances, each with its own time', () => {
-    const waivers = waiversOnFile(
-      dogs.slice(0, 2),
-      [],
-      [row(), row({ acceptanceId: 'a2', dogId: 'd2', acceptedAt: '2026-12-14T16:05:00Z' })]
-    );
-    const groups = waivers[0]!.groups;
-    expect(groups.map(group => [group.first.acceptedAt, group.dogNames])).toEqual([
-      ['2026-12-13T01:41:00Z', ['Biscuit']],
-      ['2026-12-14T16:05:00Z', ['Juniper']],
-    ]);
   });
 });
 

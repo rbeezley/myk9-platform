@@ -161,6 +161,35 @@ describe('ClubWaiversCard', () => {
     expect(within(editor).getByRole('button', { name: 'Save as version 5' })).toBeInTheDocument();
   });
 
+  it('does not open the editor when the waiver was retired meanwhile, or the read fails', async () => {
+    library = { ...library, waivers: [row({ required_here: true })] };
+    render(<ClubWaiversCard showId="show-1" />);
+    const edit = await screen.findByRole('button', { name: 'Edit Release of liability' });
+    library = { ...library, waivers: [row({ required_here: true, retired: true })] };
+    await userEvent.click(edit);
+    expect(
+      await screen.findByText('That waiver was retired, so it can no longer be edited.')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('group', { name: 'Edit Release of liability' })
+    ).not.toBeInTheDocument();
+    // Adding still works: nothing was left half-open.
+    const add = screen.getByRole('button', { name: 'Add a waiver' });
+    expect(add).toBeEnabled();
+    rpc.mockImplementation(async (name: string) =>
+      name === 'get_club_waiver_library'
+        ? { data: null, error: { code: '08006', message: 'network' } }
+        : answer(name)
+    );
+    await userEvent.click(add);
+    expect(
+      await screen.findByText(
+        "Couldn't load the latest waivers. Check your connection and try again."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Add a waiver' })).not.toBeInTheDocument();
+  });
+
   it('says so when someone else saved a newer version while this one was open', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
     rpc.mockImplementation(async (name: string) =>

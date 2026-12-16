@@ -36,9 +36,14 @@ import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
 import { EnrollmentCommunicationSection } from './EnrollmentCommunicationSection';
-import { EnrollmentWaiversSection } from './EnrollmentWaiversSection';
+import { onDemandOnline } from '@/components/common/onDemandOnline';
 import { groupEntriesByEmailRecipient, latestDecisionEmailedAt } from '@/features/lifecycle-emails';
 import { joinNames } from '@/features/lifecycle-emails/multiEntryDecision';
+
+// The secretary's waivers on file: online-only, so downloaded on first use (MYK9-3064).
+const EnrollmentWaiversSection = onDemandOnline('EnrollmentWaiversSection', () =>
+  import('./EnrollmentWaiversSection').then(module => module.EnrollmentWaiversSection)
+);
 
 export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   group,

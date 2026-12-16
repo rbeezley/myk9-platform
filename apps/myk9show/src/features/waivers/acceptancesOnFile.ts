@@ -3,8 +3,8 @@
  * secretary sees them in Entry Management. Only the show's secretary may read acceptances (not
  * other club admins or staff), so for anyone else the server refuses and the section is not shown.
  *
- * Every acceptance is its own row on the server (per dog, version, method, signer and recorder).
- * Rows that differ only by dog are one acceptance to a person ("covers Biscuit and Juniper").
+ * Every acceptance is its own row on the server (per dog, version, method, signer and recorder),
+ * and each is listed as its own line.
  */
 import { supabase } from '@/lib/supabase';
 import { namesForWaiver, type ShowWaiver } from './clubWaivers';
@@ -74,7 +74,7 @@ export async function fetchAcceptedText(acceptanceId: string): Promise<AcceptedT
   return { title: text.title ?? '', version: Number(text.version ?? 0), body: text.body ?? '' };
 }
 
-/** One acceptance as a person reads it: one signing event (see identity), for these dogs. */
+/** One acceptance of one dog, as a person reads it. */
 export interface AcceptanceGroup {
   /** One of its rows, for "View accepted text" (every row holds the same version). */
   first: AcceptanceRow;
@@ -96,22 +96,6 @@ export interface EntryDog {
   dogName: string;
 }
 
-/**
- * One signing event: the same version, method, signer, typed name and recorder, recorded at the
- * same moment (one checkout or one desk save writes all its rows in one transaction, so they share
- * a time). Two checkouts with the same typed name stay two acceptances, each with its own time.
- */
-function identity(row: AcceptanceRow): string {
-  return [
-    row.acceptedAt,
-    row.waiverVersionId,
-    row.method,
-    row.signerPersonId,
-    row.signedName ?? '',
-    row.recordedByName ?? '',
-  ].join('|');
-}
-
 /** The waivers to show for one entry: every required waiver, plus any it has a copy of. */
 export function waiversOnFile(
   dogs: readonly EntryDog[],
@@ -128,20 +112,19 @@ export function waiversOnFile(
   return [...titles.entries()]
     .map(([waiverId, title]) => {
       const rows = mine.filter(row => row.waiverId === waiverId);
-      const groups = new Map<string, AcceptanceGroup>();
-      for (const row of rows) {
-        const key = identity(row);
-        const group = groups.get(key) ?? { first: row, dogNames: [] };
-        const dogName = nameOf.get(row.dogId) ?? 'a dog';
-        if (!group.dogNames.includes(dogName)) group.dogNames.push(dogName);
-        groups.set(key, group);
-      }
+      // One line per dog and acceptance, as the server records them. Rows are not merged into
+      // "one signing": the table has no signing-event id, and guessing one from times and names
+      // either split one checkout or merged two (Codex, PR 5333 rounds 1 and 2).
+      const groups: AcceptanceGroup[] = rows.map(row => ({
+        first: row,
+        dogNames: [nameOf.get(row.dogId) ?? 'a dog'],
+      }));
       const covered = new Set(rows.map(row => row.dogId));
       return {
         waiverId,
         title,
         required: requiredIds.has(waiverId),
-        groups: [...groups.values()],
+        groups,
         missingDogNames: requiredIds.has(waiverId)
           ? dogs.filter(dog => !covered.has(dog.dogId)).map(dog => dog.dogName)
           : [],

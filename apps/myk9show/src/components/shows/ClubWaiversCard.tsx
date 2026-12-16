@@ -32,7 +32,7 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   const isOnline = useIsOnline();
   const [wantOn, setWantOn] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editingState, setEditing] = useState<Editing>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -57,6 +57,12 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   if (!data.available) return null;
 
   const picked = data.waivers.filter(waiver => waiver.requiredHere).map(waiver => waiver.waiverId);
+  // An editor whose waiver is gone or retired since (another manager) closes rather than leaving
+  // every Edit and Add disabled with nothing on screen to cancel.
+  const editing =
+    editingState?.kind === 'edit' && !isEditable(data.waivers, editingState.waiverId)
+      ? null
+      : editingState;
   const on = picked.length > 0 || wantOn;
   const busy = !isOnline || library.picks.isPending;
   const canEdit = data.canEditLibrary && !!data.clubId;
@@ -91,13 +97,21 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   // Read the library again BEFORE the editor opens: it starts from the latest text and version,
   // and its warning states live counts. The save still names that version, so a newer one saved
   // by someone else meanwhile is refused rather than overwritten.
+  // A failed read, or a waiver retired meanwhile, opens nothing and says why.
   const openEditor = async (next: Editing) => {
     setOpening(true);
-    try {
-      await refetch();
-    } finally {
-      setOpening(false);
+    const latest = await refetch().finally(() => setOpening(false));
+    const fresh = latest.isError ? undefined : latest.data;
+    if (!fresh?.available) {
+      setPickError("Couldn't load the latest waivers. Check your connection and try again.");
+      return;
     }
+    if (!fresh.canEditLibrary) return; // Edit and Add disappear with the refreshed card.
+    if (next?.kind === 'edit' && !isEditable(fresh.waivers, next.waiverId)) {
+      setPickError('That waiver was retired, so it can no longer be edited.');
+      return;
+    }
+    setPickError(null);
     setEditing(next);
   };
 
@@ -204,6 +218,11 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
       </CardContent>
     </Card>
   );
+}
+
+function isEditable(waivers: readonly LibraryWaiver[], waiverId: string): boolean {
+  const waiver = waivers.find(candidate => candidate.waiverId === waiverId);
+  return !!waiver && !waiver.retired;
 }
 
 function WaiverRow({

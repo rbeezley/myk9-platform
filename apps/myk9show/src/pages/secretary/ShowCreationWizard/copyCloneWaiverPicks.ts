@@ -4,7 +4,6 @@
  * are copied after the create, like the judge-day limits. Never anyone's acceptance: the new show
  * starts with none. A retired waiver cannot be picked for a new show, so it is left out and named.
  */
-import { fetchClubWaiverLibrary, setShowWaivers } from '@/features/waivers/clubWaiverLibrary';
 import { joinTitles } from '@/features/waivers/clubWaivers';
 import {
   knownShowRequiresWaivers,
@@ -32,6 +31,10 @@ export async function copyCloneWaiverPicks(newShowId: string, notifications: War
   const sourceShowId = cloneSourceShowId();
   if (!sourceShowId) return;
   try {
+    // Online-only, so the library code is downloaded on first use (ON_DEMAND_CHUNKS); a failed
+    // download is a failed copy, warned about below.
+    const { fetchClubWaiverLibrary, setShowWaivers } =
+      await import('@/features/waivers/clubWaiverLibrary');
     const library = await fetchClubWaiverLibrary(sourceShowId);
     if (!library.available) return;
     const required = library.waivers.filter(waiver => waiver.requiredHere);

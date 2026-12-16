@@ -30,6 +30,15 @@ describe('onDemandOnline', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it('once shown, stays mounted when the signal drops', async () => {
+    const Section = onDemandOnline('Hello', async () => Hello);
+    const { rerender } = render(<Section name="Laura" />);
+    expect(await screen.findByText('Hello Laura')).toBeInTheDocument();
+    network.online = false;
+    rerender(<Section name="Laura" />);
+    expect(screen.getByText('Hello Laura')).toBeInTheDocument();
+  });
+
   it('a failed download shows nothing instead of breaking the page', async () => {
     const Section = onDemandOnline<{ name: string }>('Hello', () =>
       Promise.reject(new Error('Failed to fetch'))

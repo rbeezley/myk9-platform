@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   deviceRead: vi.fn(),
   serverCalls: 0,
   serverError: null as unknown,
+  heldCalls: 0,
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -47,7 +48,10 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   },
 }));
 vi.mock('@/services/database/entries/serverHeldFlags', () => ({
-  loadServerHeldEntryIds: async () => new Set<string>(),
+  loadServerHeldEntryIds: async () => {
+    state.heldCalls += 1;
+    return new Set<string>();
+  },
 }));
 vi.mock('../useShowVenueWifi', () => ({
   useShowVenueWifi: () => ({ data: null, isLoading: false }),
@@ -86,6 +90,7 @@ describe('useArmbandLabelData with no internet (MYK9-3138)', () => {
     state.deviceError = null;
     state.deviceRead.mockClear();
     state.serverCalls = 0;
+    state.heldCalls = 0;
     state.serverError = null;
   });
 
@@ -101,6 +106,8 @@ describe('useArmbandLabelData with no internet (MYK9-3138)', () => {
     expect(result.current.isError).toBe(false);
     expect(state.deviceRead).toHaveBeenCalledWith('show-1');
     expect(state.serverCalls).toBe(0);
+    // The held-entry lookup is a server read too; offline the replica's holds apply instead.
+    expect(state.heldCalls).toBe(0);
   });
 
   it('refuses when this device has no saved copy of the show', async () => {

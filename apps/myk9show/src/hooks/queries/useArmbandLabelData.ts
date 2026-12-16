@@ -124,7 +124,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   });
 
   const deviceQuery = useQuery({
-    queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, 'device-copy', showId],
+    queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId, 'device-copy'],
     queryFn: () => readArmbandDeviceEntries(showId as string),
     enabled: !!showId && !isOnline,
     retry: false,
@@ -156,7 +156,9 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   } = useQuery({
     queryKey: [...ARMBAND_LABEL_HELD_ENTRIES_KEY, showId],
     queryFn: async () => (showId ? [...(await loadServerHeldEntryIds([showId]))] : []),
-    enabled: !!showId,
+    // Offline there is no server to ask: the replica's holds (useArmbandReplicaVerdicts) apply,
+    // and the lookup's retries would stall the labels for seconds (MYK9-3138).
+    enabled: !!showId && isOnline,
     // Always re-asked when labels open: a number added or removed since the last
     // look changes which labels may print. Registration changes also invalidate it
     // (refreshRegistrationReads).
@@ -171,7 +173,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // A disabled query (no show yet) is pending forever; it holds nothing back.
   // A refetch counts as unsettled too: the cached answer it replaces may predate
   // a number being removed, so the labels wait for the current one.
-  const heldPending = !!showId && (heldQueryPending || heldQueryFetching);
+  const heldPending = !!showId && isOnline && (heldQueryPending || heldQueryFetching);
   // Same for the entries read itself: on reopen the cached rows may predate a pull, so
   // nothing is built from them until this open's read has settled (MYK9-2739).
   const entriesSettling = !!showId && (entriesPending || entriesFetching);

@@ -13,7 +13,7 @@
         { "key": "e", "status": "absent", "faults": 0, "time": 0 },
         { "key": "f", "status": "withdrawn", "faults": 0, "time": 0 },
         { "key": "g", "status": "qualified", "faults": 0, "time": 5, "deleted": true },
-        { "key": "h", "status": "not_qualified", "faults": 0, "time": 5 }
+        { "key": "h", "status": "nq", "faults": 0, "time": 5 }
       ],
       "expected": { "a": [3, null], "b": [1, null], "c": [2, null], "d": [null, null], "e": [null, null], "f": [null, null], "g": [null, null], "h": [null, null] }
     },

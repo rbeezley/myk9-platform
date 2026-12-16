@@ -143,10 +143,9 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  it('clearing the day drops a half-typed time with it (Codex PR 5303 r8)', async () => {
-    renderField();
+  it('clearing the day drops the time with it, half-typed edit included (Codex PR 5303 r8, r9)', async () => {
+    renderField({ closeDate: '2027-02-15', closeTime: '17:00' });
     const day = await openDay();
-    fireEvent.change(day, { target: { value: '2027-02-15' } });
     const time = screen.getByLabelText('Draw period ending time');
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });

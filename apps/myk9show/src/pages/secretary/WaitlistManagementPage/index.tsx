@@ -8,7 +8,7 @@
  * again are listed above it (MYK9-1988).
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -85,6 +85,8 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
   // MYK9-3148: "View Waitlist" fills in below every day card, so bring the chosen day's heading
   // into view and focus it (keyboard and screen-reader users land there too).
+  // Counts View Waitlist taps, so tapping the already-selected day again scrolls again.
+  const [viewRequests, setViewRequests] = useState(0);
   const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
   const selectedKey = selectedJudgeDay
     ? `${selectedJudgeDay.judgeId}|${selectedJudgeDay.showDate}`
@@ -94,7 +96,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     const heading = selectedHeadingRef.current;
     heading?.scrollIntoView?.({ block: 'start' });
     heading?.focus({ preventScroll: true });
-  }, [selectedKey]);
+  }, [selectedKey, viewRequests]);
 
   const returnToCard = () => {
     if (!selectedJudgeDay) return;
@@ -220,7 +222,10 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
         <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20">
           <JudgeCapacityOverview
             judgeDays={judgeDays}
-            onViewWaitList={viewJudgeDay}
+            onViewWaitList={(judgeId, showDate) => {
+              viewJudgeDay(judgeId, showDate);
+              setViewRequests(n => n + 1);
+            }}
             capacityShowId={showId}
           />
         </div>

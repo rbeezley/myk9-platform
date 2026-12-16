@@ -5,7 +5,7 @@
  * already scoped to one show, no longer asks for a show or a class.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, createTestQueryClient } from '@/test/utils/testUtils';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
 import WaitlistManagementPage from '../index';
@@ -213,54 +213,58 @@ describe('WaitlistManagementPage', () => {
 
   // MYK9-3148: the chosen day's details open far below the day cards; the heading must be
   // scrolled to and focused so the click visibly does something.
-  it('View Waitlist scrolls to and focuses the chosen day heading, for the first and last day', async () => {
+  describe('scrolling to the chosen day', () => {
+    const original = Element.prototype.scrollIntoView;
     const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    render(<WaitlistManagementPage showId="show-1" />);
-    await screen.findByText('Otherjudge');
+    beforeEach(() => {
+      scroll.mockClear();
+      Element.prototype.scrollIntoView = scroll;
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    const scrolledIds = () => scroll.mock.contexts.map(c => (c as HTMLElement).id);
 
-    viewWaitList('Judge One');
-    const heading = await screen.findByTestId('waitlist-selected-heading');
-    expect(heading).toHaveTextContent('Judge One');
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(scroll).toHaveBeenCalled();
-    expect(scroll.mock.contexts).toContain(heading);
+    it('focuses and scrolls to the heading for the first and last day', async () => {
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show every class' }));
-    await screen.findByText('Otherjudge');
-    scroll.mockClear();
+      viewWaitList('Judge One');
+      const heading = await screen.findByTestId('waitlist-selected-heading');
+      expect(heading).toHaveTextContent('Judge One');
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
 
-    viewWaitList('Judge Two');
-    const second = await screen.findByTestId('waitlist-selected-heading');
-    expect(second).toHaveTextContent('Judge Two');
-    await waitFor(() => expect(second).toHaveFocus());
-    expect(scroll.mock.contexts).toContain(second);
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Show every class' }));
+      await screen.findByText('Otherjudge');
+      scroll.mockClear();
 
-  it('"Back to this day\'s card" returns to the originating card and its button', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    render(<WaitlistManagementPage showId="show-1" />);
-    await screen.findByText('Otherjudge');
-    viewWaitList('Judge One');
-    await screen.findByTestId('waitlist-selected-heading');
-    scroll.mockClear();
+      viewWaitList('Judge Two');
+      const second = await screen.findByTestId('waitlist-selected-heading');
+      expect(second).toHaveTextContent('Judge Two');
+      await waitFor(() => expect(second).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(second);
+    });
 
-    fireEvent.click(screen.getByRole('button', { name: "Back to this day's card" }));
+    it("returns to the chosen day's own card, and View Waitlist works again from there", async () => {
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
+      viewWaitList('Judge Two');
+      const heading = await screen.findByTestId('waitlist-selected-heading');
+      await waitFor(() => expect(heading).toHaveFocus());
+      scroll.mockClear();
 
-    const card = document.querySelector('[id^="judge-day-card-"]') as HTMLElement;
-    expect(
-      scroll.mock.contexts.some(c => (c as HTMLElement).id.startsWith('judge-day-card-'))
-    ).toBe(true);
-    expect(card).toBeTruthy();
-    expect(screen.getByTestId('waitlist-selected-heading')).toBeInTheDocument();
-    expect(document.activeElement).toBe(
-      within(
-        scroll.mock.contexts.find(c =>
-          (c as HTMLElement).id.startsWith('judge-day-card-')
-        ) as HTMLElement
-      ).getByRole('button', { name: 'View Waitlist' })
-    );
+      fireEvent.click(screen.getByRole('button', { name: "Back to this day's card" }));
+      expect(scrolledIds()).toEqual(['judge-day-card-j2-2026-10-10']);
+      const viewButton = document.getElementById('judge-day-card-j2-2026-10-10-view');
+      expect(viewButton).toHaveFocus();
+      scroll.mockClear();
+
+      // Same day again: still the selected day, but the tap scrolls back down.
+      fireEvent.click(viewButton as HTMLElement);
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
+    });
   });
 
   it("shows the judge-day numbers, not a class's, under the stat cards", async () => {

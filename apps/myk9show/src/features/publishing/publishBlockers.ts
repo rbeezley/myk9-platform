@@ -17,6 +17,7 @@ export const PUBLISH_BLOCKER_KEYS = [
   'premium_not_published',
   'entry_dates_missing',
   'entry_dates_out_of_order',
+  'draw_window_too_short',
 ] as const;
 
 export type PublishBlockerKey = (typeof PUBLISH_BLOCKER_KEYS)[number];
@@ -61,6 +62,8 @@ export function publishBlockerSentence(blocker: PublishBlocker): string {
       return 'Set when entries open and close.';
     case 'entry_dates_out_of_order':
       return 'Entries have to open before they close.';
+    case 'draw_window_too_short':
+      return 'Keep entries open at least 7 days before the random draw.';
     default:
       return 'Something else still needs attention before this show can publish.';
   }

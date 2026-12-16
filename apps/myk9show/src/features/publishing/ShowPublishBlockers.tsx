@@ -1,9 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import {
   clubPaymentsHref,
   useCanOpenClubPayments,
 } from '@/features/payments/useCanOpenClubPayments';
 import { getShowEntryDatesHref, getShowOwnPremiumHref } from '@/components/shows/showEditRoutes';
 import { useShowStore } from '@/store/showStore';
+import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
+import { drawWindowProblem } from '@/features/_shared/drawWindowMinimum';
 import { PublishBlockersList, type PublishBlockerFix } from './PublishBlockersList';
 import { entryWindowPublishError } from '@/features/payments/onlineEntryGate';
 import type { PublishBlocker } from './publishBlockers';
@@ -48,6 +51,13 @@ export function ShowPublishBlockers({
   const state = usePublishBlockers(showId, isDraft);
   const canOpenPayments = useCanOpenClubPayments(resolvedClubId);
 
+  // MYK9-3070: the draw line is judged on the draft's dates against the show's stored draw period end.
+  const hasDrawWindowLine = state.blockers.some(blocker => blocker.key === 'draw_window_too_short');
+  const drawPeriod = useQuery({
+    ...waitListSettingsQueryOptions(showId),
+    enabled: hasDrawWindowLine && !!draftEntryDates,
+  }).data?.drawPeriod;
+
   const waitsOnClubAdminPayouts = state.blockers.some(
     blocker => blocker.key === 'payouts_not_enabled' && blocker.waitingOn === 'club_admin'
   );
@@ -80,6 +90,25 @@ export function ShowPublishBlockers({
             draftEntryDates.closeTime,
             draftEntryDates.timezone
           )
+        )
+          return { fixedInDraft: true };
+        return onEditEntryDates
+          ? { onFix: onEditEntryDates }
+          : { href: getShowEntryDatesHref(showId) };
+      case 'draw_window_too_short':
+        // MYK9-3070: the saved row is short; the draft may already hold dates that satisfy the rule.
+        if (
+          draftEntryDates?.open &&
+          draftEntryDates.close &&
+          drawPeriod &&
+          !drawWindowProblem({
+            entryOpenDate: draftEntryDates.open,
+            entryOpenTime: draftEntryDates.openTime,
+            entryCloseDate: draftEntryDates.close,
+            entryCloseTime: draftEntryDates.closeTime,
+            drawCloseDate: drawPeriod.closeDate,
+            drawCloseTime: drawPeriod.closeTime,
+          })
         )
           return { fixedInDraft: true };
         return onEditEntryDates

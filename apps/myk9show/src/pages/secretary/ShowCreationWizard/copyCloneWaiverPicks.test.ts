@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useWizardStore } from '@/store/wizardStore';
 import { copyCloneWaiverPicks, warnCloneWaiversNeedConnection } from './copyCloneWaiverPicks';
 import { rememberShowRequiresWaivers } from '@/features/waivers/knownShowWaivers';
+import { pickPersistedDraft } from '@/store/wizardStore.draft';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
@@ -23,11 +24,11 @@ function row(id: string, title: string, retired: boolean, requiredHere = true) {
 }
 
 function clonedFrom(sourceShowId: string | null) {
+  // A resumed draft: the clone's hydration state is gone, only the draft's own record remains.
   useWizardStore.setState({
     editBaselineJudgeIds: null,
-    cloneHydration: sourceShowId
-      ? { status: 'ready', sourceShowId, sourceShowName: 'Source' }
-      : { status: 'idle', sourceShowId: null, sourceShowName: null },
+    cloneSourceShowId: sourceShowId,
+    cloneHydration: { status: 'idle', sourceShowId: null, sourceShowName: null },
   });
 }
 
@@ -94,5 +95,12 @@ describe('copyCloneWaiverPicks', () => {
     expect(warning).toHaveBeenCalledWith(
       'The show you cloned requires club waivers, and they can only be copied online. Pick them in Edit show, Venue & policies.'
     );
+  });
+});
+
+describe('cloned draft on this device', () => {
+  it('keeps the clone source with the draft written to disk', () => {
+    clonedFrom('source-show');
+    expect(pickPersistedDraft(useWizardStore.getState()).cloneSourceShowId).toBe('source-show');
   });
 });

@@ -17,12 +17,15 @@ type Warn = { warning: (message: string) => void };
 
 const EDIT_HINT = 'Pick them in Edit show, Venue & policies.';
 
-/** The source show this new show was cloned from, or null. */
+/**
+ * The source show this new show was cloned from, or null. Read from the draft itself, which
+ * keeps it on this device, so a cloned draft resumed after a reload still copies its waivers.
+ */
 function cloneSourceShowId(): string | null {
-  const { cloneHydration, editBaselineJudgeIds } = useWizardStore.getState();
+  const { cloneSourceShowId: sourceShowId, editBaselineJudgeIds } = useWizardStore.getState();
   // An edit draft (Add trials / Add classes) is never a new show.
   if (editBaselineJudgeIds !== null) return null;
-  return cloneHydration.status === 'ready' ? cloneHydration.sourceShowId : null;
+  return sourceShowId ?? null;
 }
 
 export async function copyCloneWaiverPicks(newShowId: string, notifications: Warn): Promise<void> {

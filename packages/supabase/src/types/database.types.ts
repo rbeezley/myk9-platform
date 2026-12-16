@@ -16147,7 +16147,7 @@ export type Database = {
         }[]
       }
       get_show_waiver_acceptances: {
-        Args: { p_show_id: string }
+        Args: { p_dog_ids: string[]; p_show_id: string }
         Returns: {
           acceptance_id: string
           accepted_at: string
@@ -17472,6 +17472,7 @@ export type Database = {
       sample_app_presence: { Args: Record<PropertyKey, never>; Returns: number }
       save_club_waiver: {
         Args: {
+          p_base_version_id?: string
           p_body: string
           p_club_id: string
           p_title: string

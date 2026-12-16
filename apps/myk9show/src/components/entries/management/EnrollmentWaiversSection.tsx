@@ -5,7 +5,7 @@
  * or required. "View accepted text" opens the exact version that was accepted, even after the
  * club changed it.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,9 +45,10 @@ export function EnrollmentWaiversSection({
   dogs: readonly EntryDog[];
 }) {
   const [viewing, setViewing] = useState<AcceptanceGroup | null>(null);
+  const dogIds = useMemo(() => dogs.map(dog => dog.dogId), [dogs]);
   const acceptances = useQuery({
-    queryKey: showWaiverAcceptancesKey(showId ?? ''),
-    queryFn: () => fetchShowWaiverAcceptances(showId!),
+    queryKey: showWaiverAcceptancesKey(showId ?? '', dogIds),
+    queryFn: () => fetchShowWaiverAcceptances(showId!, dogIds),
     enabled: !!showId,
     staleTime: 30_000,
     // A refusal means "not the secretary": asking again changes nothing.

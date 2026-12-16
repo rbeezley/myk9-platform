@@ -34,6 +34,7 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   const [showRetired, setShowRetired] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
 
   if (!data) {
     if (!isError) return null;
@@ -87,10 +88,17 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
     );
   };
 
-  const openEditor = (next: Editing) => {
+  // Read the library again BEFORE the editor opens: it starts from the latest text and version,
+  // and its warning states live counts. The save still names that version, so a newer one saved
+  // by someone else meanwhile is refused rather than overwritten.
+  const openEditor = async (next: Editing) => {
+    setOpening(true);
+    try {
+      await refetch();
+    } finally {
+      setOpening(false);
+    }
     setEditing(next);
-    // The warning states live counts: read them again before someone edits.
-    void refetch();
   };
 
   return (
@@ -138,9 +146,9 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
                     key={waiver.waiverId}
                     waiver={waiver}
                     disabled={busy || (waiver.retired && !waiver.requiredHere)}
-                    canEdit={canEdit && !waiver.retired && editing === null && isOnline}
+                    canEdit={canEdit && !waiver.retired && editing === null && isOnline && !opening}
                     onPick={checked => pick(waiver, checked)}
-                    onEdit={() => openEditor({ kind: 'edit', waiverId: waiver.waiverId })}
+                    onEdit={() => void openEditor({ kind: 'edit', waiverId: waiver.waiverId })}
                   />
                 )
               )}
@@ -164,8 +172,8 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
                   type="button"
                   variant="outline"
                   className="min-h-11"
-                  disabled={!isOnline || editing !== null}
-                  onClick={() => openEditor({ kind: 'new' })}
+                  disabled={!isOnline || editing !== null || opening}
+                  onClick={() => void openEditor({ kind: 'new' })}
                 >
                   Add a waiver
                 </Button>

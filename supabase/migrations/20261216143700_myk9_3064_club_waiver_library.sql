@@ -91,8 +91,10 @@ GRANT EXECUTE ON FUNCTION public.get_club_waiver_library(uuid) TO authenticated,
 -- The secretary's view of the copies on file (Entry Management, each exhibitor's entry card). Same
 -- permission as reading waiver_acceptances: the show's secretary only, never other club admins or staff.
 -- The list carries no waiver text; the exact accepted text is read one acceptance at a time.
+-- Scoped to one entry's dogs, so a large show never runs into the API's row cap and reports
+-- copies past it as missing.
 -- ---------------------------------------------------------------------------
-CREATE FUNCTION public.get_show_waiver_acceptances(p_show_id uuid)
+CREATE FUNCTION public.get_show_waiver_acceptances(p_show_id uuid, p_dog_ids uuid[])
 RETURNS TABLE (
   acceptance_id uuid,
   dog_id uuid,
@@ -131,11 +133,12 @@ BEGIN
   FROM public.waiver_acceptances a
   JOIN public.club_waiver_versions v ON v.id = a.waiver_version_id
   WHERE a.show_id = p_show_id
-  ORDER BY a.dog_id, v.title, a.created_at;
+    AND a.dog_id = ANY (COALESCE(p_dog_ids, '{}'::uuid[]))
+  ORDER BY a.dog_id, v.title, a.created_at, a.id;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.get_show_waiver_acceptances(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_show_waiver_acceptances(uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_show_waiver_acceptances(uuid, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_waiver_acceptances(uuid, uuid[]) TO authenticated, service_role;
 
 -- The exact text behind one acceptance ("View accepted text"), even after the club moved the waiver on.
 CREATE FUNCTION public.get_waiver_acceptance_text(p_acceptance_id uuid)
@@ -164,5 +167,98 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.get_waiver_acceptance_text(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_waiver_acceptance_text(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- save_club_waiver: an edit now names the version it was written from (p_base_version_id), and is
+-- refused when another manager saved a newer version in the meantime. Copied from
+-- 20261215042300 (its only definition) with that one check added. Adding a parameter makes a new
+-- signature, so the old one is dropped first.
+-- ---------------------------------------------------------------------------
+DROP FUNCTION public.save_club_waiver(uuid, uuid, text, text);
+
+CREATE FUNCTION public.save_club_waiver(
+  p_club_id uuid,
+  p_waiver_id uuid,
+  p_title text,
+  p_body text,
+  p_base_version_id uuid DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_title text := btrim(COALESCE(p_title, ''));
+  v_body text := btrim(COALESCE(p_body, ''));
+  v_waiver public.club_waivers;
+  v_latest public.club_waiver_versions;
+  v_version_id uuid;
+  v_next integer;
+BEGIN
+  IF NOT (SELECT private.can_manage_club_waivers(p_club_id)) THEN
+    RAISE EXCEPTION 'Only the club''s secretary or a club admin can change its waivers.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF char_length(v_title) NOT BETWEEN 1 AND 120 THEN
+    RAISE EXCEPTION 'Give the waiver a name of up to 120 characters.' USING ERRCODE = '22023';
+  END IF;
+  IF char_length(v_body) NOT BETWEEN 1 AND 20000 THEN
+    RAISE EXCEPTION 'Enter the waiver text (up to 20,000 characters).' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_waiver_id IS NULL THEN
+    INSERT INTO public.club_waivers (club_id, created_by)
+    VALUES (p_club_id, auth.uid())
+    RETURNING * INTO v_waiver;
+
+    INSERT INTO public.club_waiver_versions (waiver_id, version, title, body, created_by)
+    VALUES (v_waiver.id, 1, v_title, v_body, auth.uid())
+    RETURNING id INTO v_version_id;
+
+    RETURN jsonb_build_object('waiver_id', v_waiver.id, 'version_id', v_version_id, 'version', 1,
+                              'created_new_version', true);
+  END IF;
+
+  -- Lock the waiver so two saves cannot both take the same next version number.
+  SELECT * INTO v_waiver FROM public.club_waivers w WHERE w.id = p_waiver_id FOR UPDATE;
+  IF NOT FOUND OR v_waiver.club_id IS DISTINCT FROM p_club_id THEN
+    RAISE EXCEPTION 'That waiver is not in this club''s library.' USING ERRCODE = '22023';
+  END IF;
+  IF v_waiver.retired_at IS NOT NULL THEN
+    RAISE EXCEPTION 'That waiver is retired, so it can no longer be edited.' USING ERRCODE = '55000';
+  END IF;
+
+  SELECT * INTO v_latest
+  FROM public.club_waiver_versions v
+  WHERE v.waiver_id = p_waiver_id
+  ORDER BY v.version DESC
+  LIMIT 1;
+
+  -- An edit names the version it was written from. If someone else saved a newer one since, this
+  -- edit would silently replace their text, so it is refused (Codex, PR 5333).
+  IF p_base_version_id IS NULL OR v_latest.id IS DISTINCT FROM p_base_version_id THEN
+    RAISE EXCEPTION 'Someone else changed this waiver after you opened it. Cancel, then open it again to see the latest text.'
+      USING ERRCODE = '40001', HINT = 'club_waiver_changed';
+  END IF;
+
+  IF v_latest.title = v_title AND v_latest.body = v_body THEN
+    RETURN jsonb_build_object('waiver_id', p_waiver_id, 'version_id', v_latest.id, 'version', v_latest.version,
+                              'created_new_version', false);
+  END IF;
+
+  v_next := COALESCE(v_latest.version, 0) + 1;
+  INSERT INTO public.club_waiver_versions (waiver_id, version, title, body, created_by)
+  VALUES (p_waiver_id, v_next, v_title, v_body, auth.uid())
+  RETURNING id INTO v_version_id;
+
+  RETURN jsonb_build_object('waiver_id', p_waiver_id, 'version_id', v_version_id, 'version', v_next,
+                            'created_new_version', true);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.save_club_waiver(uuid, uuid, text, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.save_club_waiver(uuid, uuid, text, text, uuid) TO authenticated, service_role;
 
 COMMIT;

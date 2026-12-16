@@ -26,11 +26,21 @@ export interface AcceptanceRow {
   acceptedAt: string;
 }
 
-export const showWaiverAcceptancesKey = (showId: string) =>
-  ['shows', showId, 'waiver-acceptances'] as const;
+export const showWaiverAcceptancesKey = (showId: string, dogIds: readonly string[]) =>
+  ['shows', showId, 'waiver-acceptances', [...dogIds].sort().join(',')] as const;
 
-export async function fetchShowWaiverAcceptances(showId: string): Promise<AcceptanceRow[]> {
-  const { data, error } = await supabase.rpc('get_show_waiver_acceptances', { p_show_id: showId });
+/**
+ * The copies on file for one entry's dogs. Scoped to those dogs, so a large show never hits the
+ * API's row cap and shows copies past it as missing.
+ */
+export async function fetchShowWaiverAcceptances(
+  showId: string,
+  dogIds: readonly string[]
+): Promise<AcceptanceRow[]> {
+  const { data, error } = await supabase.rpc('get_show_waiver_acceptances', {
+    p_show_id: showId,
+    p_dog_ids: [...dogIds],
+  });
   if (error) throw error;
   return (data ?? []).map(row => ({
     acceptanceId: row.acceptance_id,
@@ -64,7 +74,7 @@ export async function fetchAcceptedText(acceptanceId: string): Promise<AcceptedT
   return { title: text.title ?? '', version: Number(text.version ?? 0), body: text.body ?? '' };
 }
 
-/** One acceptance as a person reads it: the same version, method, signer and recorder, for these dogs. */
+/** One acceptance as a person reads it: one signing event (see identity), for these dogs. */
 export interface AcceptanceGroup {
   /** One of its rows, for "View accepted text" (every row holds the same version). */
   first: AcceptanceRow;
@@ -86,8 +96,14 @@ export interface EntryDog {
   dogName: string;
 }
 
+/**
+ * One signing event: the same version, method, signer, typed name and recorder, recorded at the
+ * same moment (one checkout or one desk save writes all its rows in one transaction, so they share
+ * a time). Two checkouts with the same typed name stay two acceptances, each with its own time.
+ */
 function identity(row: AcceptanceRow): string {
   return [
+    row.acceptedAt,
     row.waiverVersionId,
     row.method,
     row.signerPersonId,

@@ -28,7 +28,8 @@ function row(overrides: Record<string, unknown> = {}) {
     version: 3,
     title: 'Release of liability',
     body: 'Version three text.',
-    changed_at: '2026-12-02T15:00:00Z',
+    // This year, so the status line never gains a year whenever the suite runs.
+    changed_at: `${new Date().getFullYear()}-12-02T15:00:00Z`,
     changed_by_name: 'Laura M',
     open_shows: ['Topeka Scent Work Trial', 'Topeka Winter Trial'],
     entries_on_current_version: 41,
@@ -112,7 +113,7 @@ describe('ClubWaiversCard', () => {
     library = { ...library, waivers: [row({ required_here: true })] };
     render(<ClubWaiversCard showId="show-1" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Release of liability' }));
-    const editor = screen.getByRole('group', { name: 'Edit Release of liability' });
+    const editor = await screen.findByRole('group', { name: 'Edit Release of liability' });
     expect(
       within(editor).getByText(
         'Saving changes what new entrants see at both open shows that require this waiver (Topeka Scent Work Trial, Topeka Winter Trial). 41 existing entries will continue to have only version 3 on file. They will not be asked to accept version 4.'
@@ -131,6 +132,7 @@ describe('ClubWaiversCard', () => {
         p_waiver_id: 'w1',
         p_title: 'Release of liability',
         p_body: 'Version four text.',
+        p_base_version_id: 'v3',
       })
     );
     await waitFor(() =>
@@ -138,6 +140,54 @@ describe('ClubWaiversCard', () => {
         screen.queryByRole('group', { name: 'Edit Release of liability' })
       ).not.toBeInTheDocument()
     );
+  });
+
+  it('the editor opens on the latest version, read again when Edit is pressed', async () => {
+    library = { ...library, waivers: [row({ required_here: true })] };
+    render(<ClubWaiversCard showId="show-1" />);
+    const edit = await screen.findByRole('button', { name: 'Edit Release of liability' });
+    // Another manager saved version 4 since this card loaded.
+    library = {
+      ...library,
+      waivers: [
+        row({ required_here: true, version_id: 'v4', version: 4, body: 'Their version four.' }),
+      ],
+    };
+    await userEvent.click(edit);
+    const editor = await screen.findByRole('group', { name: 'Edit Release of liability' });
+    expect(within(editor).getByLabelText('Text exhibitors read')).toHaveValue(
+      'Their version four.'
+    );
+    expect(within(editor).getByRole('button', { name: 'Save as version 5' })).toBeInTheDocument();
+  });
+
+  it('says so when someone else saved a newer version while this one was open', async () => {
+    library = { ...library, waivers: [row({ required_here: true })] };
+    rpc.mockImplementation(async (name: string) =>
+      name === 'save_club_waiver'
+        ? {
+            data: null,
+            error: {
+              code: '40001',
+              hint: 'club_waiver_changed',
+              message:
+                'Someone else changed this waiver after you opened it. Cancel, then open it again to see the latest text.',
+            },
+          }
+        : answer(name)
+    );
+    render(<ClubWaiversCard showId="show-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Release of liability' }));
+    const editor = await screen.findByRole('group', { name: 'Edit Release of liability' });
+    const text = within(editor).getByLabelText('Text exhibitors read');
+    await userEvent.clear(text);
+    await userEvent.type(text, 'My stale edit.');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save as version 4' }));
+    expect(
+      await within(editor).findByText(
+        'Someone else changed this waiver after you opened it. Cancel, then open it again to see the latest text.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('a show manager who cannot edit the library can still pick, but not edit or add', async () => {

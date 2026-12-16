@@ -37,6 +37,9 @@ export function ClubWaiverEditor({
   const ids = useId();
   const [title, setTitle] = useState(waiver?.title ?? '');
   const [body, setBody] = useState(waiver?.body ?? '');
+  // The version this text was opened from: the save names it, so another manager's newer version
+  // is never overwritten unseen (the server refuses instead).
+  const [baseVersionId] = useState(waiver?.versionId ?? null);
   const [confirmRetire, setConfirmRetire] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = disabled || library.save.isPending || library.retire.isPending;
@@ -46,7 +49,7 @@ export function ClubWaiverEditor({
   const submit = () => {
     setError(null);
     library.save.mutate(
-      { clubId, waiverId: waiver?.waiverId ?? null, title, body },
+      { clubId, waiverId: waiver?.waiverId ?? null, baseVersionId, title, body },
       {
         onSuccess: saved => {
           notifications.success(

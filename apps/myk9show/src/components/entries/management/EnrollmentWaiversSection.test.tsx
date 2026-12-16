@@ -86,7 +86,10 @@ describe('EnrollmentWaiversSection', () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'no' } });
     const { container } = render(<EnrollmentWaiversSection showId="show-1" dogs={dogs} />);
     await waitFor(() =>
-      expect(rpc).toHaveBeenCalledWith('get_show_waiver_acceptances', { p_show_id: 'show-1' })
+      expect(rpc).toHaveBeenCalledWith('get_show_waiver_acceptances', {
+        p_show_id: 'show-1',
+        p_dog_ids: ['d1', 'd2'],
+      })
     );
     expect(container).toBeEmptyDOMElement();
     expect(rpc).toHaveBeenCalledTimes(1);

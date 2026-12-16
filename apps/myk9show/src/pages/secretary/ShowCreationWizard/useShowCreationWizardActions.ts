@@ -506,6 +506,7 @@ export function useShowCreationWizardActions({
           });
           // The show and its judge assignments are committed, so the judge limits still apply.
           await saveAndReportJudgeDayLimits(error.showId, trials, notifications);
+          await copyCloneWaiverPicks(error.showId, notifications);
           completePartialShowSave(error, {
             warn: notifications.warning,
             resetWizard,

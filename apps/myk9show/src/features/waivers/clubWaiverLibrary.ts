@@ -111,6 +111,8 @@ export interface SavedWaiver {
 export async function saveClubWaiver(input: {
   clubId: string;
   waiverId: string | null;
+  /** An edit: the version the editor was opened on. The server refuses if a newer one exists. */
+  baseVersionId?: string | null;
   title: string;
   body: string;
 }): Promise<SavedWaiver> {
@@ -120,6 +122,7 @@ export async function saveClubWaiver(input: {
     p_waiver_id: input.waiverId as string,
     p_title: input.title,
     p_body: input.body,
+    ...(input.baseVersionId ? { p_base_version_id: input.baseVersionId } : {}),
   });
   if (error) throw error;
   const saved = (data ?? {}) as {

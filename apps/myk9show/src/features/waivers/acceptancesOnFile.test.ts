@@ -63,6 +63,19 @@ describe('waiversOnFile', () => {
     expect(waivers[0]!.groups).toHaveLength(2);
     expect(waivers[0]!.missingDogNames).toEqual([]);
   });
+
+  it('keeps two checkouts with the same typed name as two acceptances, each with its own time', () => {
+    const waivers = waiversOnFile(
+      dogs.slice(0, 2),
+      [],
+      [row(), row({ acceptanceId: 'a2', dogId: 'd2', acceptedAt: '2026-12-14T16:05:00Z' })]
+    );
+    const groups = waivers[0]!.groups;
+    expect(groups.map(group => [group.first.acceptedAt, group.dogNames])).toEqual([
+      ['2026-12-13T01:41:00Z', ['Biscuit']],
+      ['2026-12-14T16:05:00Z', ['Juniper']],
+    ]);
+  });
 });
 
 describe('lines', () => {

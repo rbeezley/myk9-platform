@@ -102,7 +102,11 @@ export function PageHeader({
                     to={item.href}
                     onClick={item.onClick}
                     title={item.label}
-                    className="truncate transition-colors hover:text-foreground"
+                    className={cn(
+                      'truncate transition-colors hover:text-foreground',
+                      // The Home icon was the 44px tap target; its crumb takes over (MYK9-3106).
+                      i === 0 && leadsWithHome && '-my-2 inline-flex min-h-11 items-center'
+                    )}
                   >
                     {item.label}
                   </Link>

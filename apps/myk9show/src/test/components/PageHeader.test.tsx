@@ -45,6 +45,7 @@ describe('PageHeader', () => {
       'href',
       '/secretary/dashboard'
     );
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('min-h-11');
   });
 
   it('renders sr-only title for accessibility', () => {

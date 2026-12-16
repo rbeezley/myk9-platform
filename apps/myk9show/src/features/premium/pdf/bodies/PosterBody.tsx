@@ -313,6 +313,21 @@ export function PosterBody({ data, tokens }: Props) {
           {f.entry.closes ?? TO_BE_ANNOUNCED_LABEL}
         </Text>
       </View>
+      {f.sportRules.length > 0 && (
+        <>
+          {f.sportRules.map((rule, i) => (
+            <View
+              key={rule.label}
+              style={i === f.sportRules.length - 1 ? { marginBottom: 22 } : { marginBottom: 8 }}
+              wrap={false}
+            >
+              {i === 0 && <Text style={labelStyle}>Rules &amp; Procedures</Text>}
+              <Text style={{ ...bodyStyle, fontWeight: 700 }}>{rule.label}</Text>
+              <Text style={bodyStyle}>{rule.text}</Text>
+            </View>
+          ))}
+        </>
+      )}
     </Page>
   );
 }

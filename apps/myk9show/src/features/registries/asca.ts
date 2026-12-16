@@ -125,6 +125,7 @@ export const ascaRegistry: Registry = {
   // MYK9-2043: the rulebook requires no scouting statement in the premium.
   premiumScoutingStatement: null,
   premiumRequiredStatement: ASCA_PREMIUM_REQUIRED_STATEMENT,
+  premiumSportRules: [],
   registrationField: {
     // Accepts LEP / QT (QTracker) / REGULAR ids.
     label: 'ASCA Registration # (LEP/QT/REGULAR)',

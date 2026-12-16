@@ -339,6 +339,22 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           <Text style={s.body}>{f.additionalNotes}</Text>
         </>
       )}
+      {f.sportRules.length > 0 && (
+        <>
+          {f.sportRules.map((rule, i) => (
+            <View key={rule.label} style={s.trialBlock} wrap={false}>
+              {i === 0 && (
+                <>
+                  {divider}
+                  <Text style={s.sectionTitle}>Rules &amp; Procedures</Text>
+                </>
+              )}
+              <Text style={s.trialTitle}>{rule.label}</Text>
+              <Text style={s.body}>{rule.text}</Text>
+            </View>
+          ))}
+        </>
+      )}
     </Page>
   );
 }

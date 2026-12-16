@@ -1,3 +1,4 @@
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import ReactDOMServer from 'react-dom/server';
 import { LABEL_TEMPLATES, DEFAULT_TEMPLATE_ID, getAllTemplates } from '@/lib/labels/labelTemplates';
@@ -72,7 +73,9 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     isLoading,
     isError,
     usingCachedCopy,
+    usingDeviceCopy,
   } = useArmbandLabelData(showId);
+  const isOffline = !useIsOnline();
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
   const skip = Math.min(Math.max(0, prefs.skip), template.labelsPerSheet - 1);
@@ -243,8 +246,9 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
         role="alert"
         className="flex items-center justify-center p-8 text-center text-destructive"
       >
-        Could not check the latest entries, so labels cannot print right now. Check the connection
-        and try again.
+        {isOffline
+          ? "No internet, and this device has no saved copy of the show's entries yet. Connect once to load them, then labels can print offline."
+          : 'Could not check the latest entries, so labels cannot print right now. Check the connection and try again.'}
       </div>
     );
   }
@@ -254,6 +258,11 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
 
   return (
     <div className="w-full max-w-[8.5in] mx-auto">
+      {usingDeviceCopy && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          No internet. These labels come from this device&apos;s copy of the show&apos;s entries.
+        </p>
+      )}
       {usingCachedCopy && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Could not check for changes from other devices. These labels use this device&apos;s copy.

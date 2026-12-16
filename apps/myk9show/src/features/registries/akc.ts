@@ -106,6 +106,39 @@ export const AKC_EXHIBITOR_AGREEMENT = [
 export const AKC_PREMIUM_SCOUTING_STATEMENT =
   'It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.';
 
+/**
+ * MYK9-3126: the standing rules an AKC Scent Work premium repeats for exhibitors, put in our own
+ * words from the Regulations for AKC Scent Work (amended August 2025). Nothing here is club
+ * specific: a club's own check-in times and deadlines belong in its Show Hours and Trial
+ * Information, so none is named in these paragraphs.
+ */
+export const AKC_PREMIUM_SPORT_RULES: ReadonlyArray<{ label: string; text: string }> = [
+  {
+    label: 'Eligible Dogs and Condition of the Dog',
+    text: 'AKC Scent Work classes are open to dogs at least six months old that are individually registered with the AKC, recorded in the FSS program, have a PAL number, or are enrolled in the AKC Canine Partners program. A dog with an acceptable foreign registration that is not yet registered with the AKC may compete for 30 days under that number. A dog with bandages, sutures or visible wounds is not eligible, and a female in season may not participate. Dogs with physical challenges, and deaf or blind dogs, may enter under the conditions in the Regulations.',
+  },
+  {
+    label: 'Novice A and Novice B',
+    text: 'Novice A is open to dogs that have not completed a title for that element or a comparable title with another organization, and whose handler is neither a Scent Work judge nor has ever worked as a professional detection dog handler. Novice B is open to all dogs. Advanced requires the Novice title for that element, Excellent requires the Advanced title, and Master requires the Excellent title. The Detective class requires a Master title in the Odor Search division. A dog may enter up to two levels of difficulty for an element in a trial, and may enter a class only once per event.',
+  },
+  {
+    label: 'Moving Up and Entering the Wrong Class',
+    text: 'A dog may enter only classes for which it is eligible, and may enter a class only once per event. A move-up transfer may be requested when, by the owner’s records, the dog and handler are eligible and the dog completed the title requirements after the closing date. A move-down transfer may be requested when the owner mistakenly entered a class the dog is not eligible for, and a lateral transfer when the owner mistakenly entered the dog in Section A and it is not eligible. A club is not required to accept transfers after entries close, and the premium states whether it does. Where a premium does not say, transfers are allowed. A transfer request must be in writing and presented to the trial secretary; the AKC Scent Work Regulations, Chapter 3, Section 21, set the timing, and a premium states any different rule for moving up between concurrently held trials. A transfer is always a change from one entry into another: adding a new entry is not a transfer and cannot be accepted after entries close.',
+  },
+  {
+    label: 'Check-In and Handler’s Briefing',
+    text: 'Handlers check in at the trial secretary’s table in the staging area. The judge gives a short handler’s briefing before each class, within view of the search area. It covers the off-leash option, the number of hides when known, the maximum hide height and the maximum search time, and handlers may ask questions. The judge states the number and type of distractions but does not point them out. No dogs may be present during the briefing.',
+  },
+  {
+    label: 'Warm-Up Area',
+    text: 'The club designates a warm-up area with one labeled container for each target odor used in that day’s trial. Each team should limit its warm-up to two minutes or less so that others can use the area. Training on the trial grounds is allowed only in the designated warm-up area.',
+  },
+  {
+    label: 'Posting of Results',
+    text: 'The results of each class are posted at the trial location as soon as is feasible after the class ends, with placements one through four marked. Posted results are preliminary and may change on the judge’s review.',
+  },
+];
+
 export const akcRegistry: Registry = {
   id: 'AKC',
   name: 'American Kennel Club',
@@ -115,6 +148,7 @@ export const akcRegistry: Registry = {
   exhibitorAgreement: AKC_EXHIBITOR_AGREEMENT,
   premiumScoutingStatement: AKC_PREMIUM_SCOUTING_STATEMENT,
   premiumRequiredStatement: null,
+  premiumSportRules: AKC_PREMIUM_SPORT_RULES,
   registrationField: {
     label: 'A.K.C. registration number',
     pattern: null,

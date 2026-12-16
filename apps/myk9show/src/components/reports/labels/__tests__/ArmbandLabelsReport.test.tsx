@@ -3,7 +3,14 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ArmbandLabelsReport } from '../ArmbandLabelsReport';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 
-const readState = vi.hoisted(() => ({ isError: false, usingCachedCopy: false }));
+const readState = vi.hoisted(() => ({
+  isError: false,
+  usingCachedCopy: false,
+  usingDeviceCopy: false,
+  online: true,
+}));
+
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => readState.online }));
 
 vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
   useArmbandLabelData: () => ({
@@ -38,6 +45,7 @@ vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
     isLoading: false,
     isError: readState.isError,
     usingCachedCopy: readState.usingCachedCopy,
+    usingDeviceCopy: readState.usingDeviceCopy,
   }),
 }));
 
@@ -83,6 +91,37 @@ describe('ArmbandLabelsReport', () => {
       expect(screen.queryByTestId('label-preview-cell')).toBeNull();
       expect(screen.queryByText('No entries with armbands assigned for this show')).toBeNull();
     } finally {
+      readState.isError = false;
+    }
+  });
+
+  it('says the labels come from this device when offline, and keeps them printable (MYK9-3138)', () => {
+    readState.online = false;
+    readState.usingDeviceCopy = true;
+    try {
+      render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "No internet. These labels come from this device's copy of the show's entries."
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getAllByTestId('label-preview-cell').length).toBeGreaterThan(0);
+    } finally {
+      readState.online = true;
+      readState.usingDeviceCopy = false;
+    }
+  });
+
+  it('offline with no saved copy, names the missing copy instead of blaming the connection (MYK9-3138)', () => {
+    readState.online = false;
+    readState.isError = true;
+    try {
+      render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "No internet, and this device has no saved copy of the show's entries yet."
+      );
+      expect(screen.queryByTestId('label-preview-cell')).toBeNull();
+    } finally {
+      readState.online = true;
       readState.isError = false;
     }
   });

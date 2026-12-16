@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 import { threeDayPremium, UNASSIGNED_CLASS_PREFIX } from './fixtures/threeDayPremium';
+import { getPremiumSportRules } from '@/features/registries';
 import { formatPremiumClassLabel } from '../premiumClassLabel';
 import { renderPremiumPages, type PdfPage } from './fixtures/renderRealPdf';
 
@@ -54,6 +55,8 @@ function expectedFacts(p: GeneratedPremium): string[] {
     p.supplemental.additionalNotes ?? '',
     p.narratives.showHours,
     p.narratives.trialInformation,
+    // MYK9-3126: the registry's standing rules print whole, in every style.
+    ...getPremiumSportRules(p.org).flatMap(rule => [rule.label, rule.text]),
   ].filter(Boolean);
 }
 
@@ -91,6 +94,8 @@ const HEADINGS = new Set(
     'Lodging',
     'Emergency Vet',
     'Notices',
+    'Rules & Procedures',
+    'Rules',
   ].map(squash)
 );
 

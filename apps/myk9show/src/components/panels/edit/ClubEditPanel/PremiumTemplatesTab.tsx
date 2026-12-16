@@ -28,6 +28,11 @@ import { detectFrequentOverrides } from '../../../../features/premium/detectFreq
 import type { ClubPremiumTemplate, PremiumStyle } from '../../../../types/premium-types';
 import { TemplateHotelsEditor } from './TemplateHotelsEditor';
 import { cleanTemplateHotels } from './templateHotels';
+import { SuggestedWordingButton } from './SuggestedWordingButton';
+import {
+  SUGGESTED_AKC_AWARDS,
+  SUGGESTED_AKC_NOTICES,
+} from '@/features/premium/premiumSuggestedWording';
 
 interface Props {
   clubId: string;
@@ -281,6 +286,11 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               value={form.awardsDescription ?? ''}
               onChange={e => setForm(f => ({ ...f, awardsDescription: e.target.value || null }))}
             />
+            <SuggestedWordingButton
+              label="Use suggested AKC awards wording"
+              value={form.awardsDescription}
+              onUse={() => setForm(f => ({ ...f, awardsDescription: SUGGESTED_AKC_AWARDS }))}
+            />
           </div>
           <div className="space-y-1">
             <Label className="text-xs" htmlFor="limited-mobility-notes">
@@ -312,6 +322,11 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               rows={2}
               value={form.additionalNotes ?? ''}
               onChange={e => setForm(f => ({ ...f, additionalNotes: e.target.value || null }))}
+            />
+            <SuggestedWordingButton
+              label="Use suggested AKC safety and conduct wording"
+              value={form.additionalNotes}
+              onUse={() => setForm(f => ({ ...f, additionalNotes: SUGGESTED_AKC_NOTICES }))}
             />
           </div>
 

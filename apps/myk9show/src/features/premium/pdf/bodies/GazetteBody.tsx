@@ -288,6 +288,22 @@ export function GazetteBody({ data, tokens }: Props) {
         </View>
       )}
 
+      {f.sportRules.length > 0 && (
+        <>
+          <View style={{ marginTop: 16 }} wrap={false} minPresenceAhead={110}>
+            <View style={headerWrapStyle}>
+              <Text style={headerTextStyle}>Rules &amp; Procedures</Text>
+            </View>
+          </View>
+          {f.sportRules.map(rule => (
+            <View key={rule.label} style={{ marginTop: 8 }} wrap={false}>
+              <Text style={{ ...bodyTextStyle, fontWeight: 700 }}>{rule.label}</Text>
+              <Text style={bodyTextStyle}>{rule.text}</Text>
+            </View>
+          ))}
+        </>
+      )}
+
       {hasNotices && (
         <View style={{ marginTop: 16 }}>
           <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>

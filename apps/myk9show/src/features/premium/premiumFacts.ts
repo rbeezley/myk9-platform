@@ -26,6 +26,7 @@ import {
 import {
   getPremiumRequiredStatement,
   getPremiumScoutingStatement,
+  getPremiumSportRules,
   type RegistryId,
 } from '@/features/registries';
 import { resolveEffectiveWithdrawalTerms } from '@/features/payments/effectiveWithdrawalTerms';
@@ -60,6 +61,7 @@ export type PremiumFactId =
   | 'fees'
   | 'withdrawalPolicy'
   | 'scoutingStatement'
+  | 'sportRules'
   | 'recordingFee'
   | 'classes'
   | 'judges'
@@ -124,6 +126,9 @@ export const PREMIUM_FACT_CATALOG: readonly PremiumFactDefinition[] = [
     source: 'registry',
     requiredBy: ['AKC'],
   },
+  // MYK9-3126: the registry's standing sport rules (eligibility, move-ups, check-in, warm-up,
+  // results); the club types nothing. Not a registry requirement, so no registry lists it.
+  { id: 'sportRules', label: 'Sport rules', source: 'registry', requiredBy: [] },
   // MYK9-2044: AKC Ch. 3 §15, "AKC recording fee shall be stated"; from the dated table in code.
   { id: 'recordingFee', label: 'AKC recording fee', source: 'registry', requiredBy: ['AKC'] },
   { id: 'classes', label: 'Classes offered', source: 'class', requiredBy: ['AKC', 'ASCA'] },
@@ -374,6 +379,8 @@ export interface PremiumFacts {
   withdrawalPolicy: PremiumWithdrawalPolicyFact | null;
   /** The registry's fixed statement (AKC scouting, ASCA §1.5 statements); null for UKC. */
   scoutingStatement: PremiumRegistryStatementFact | null;
+  /** MYK9-3126: the registry's standing sport rules, in print order; empty for UKC and ASCA. */
+  sportRules: PremiumRegistryStatementFact[];
   entry: ReturnType<typeof buildEntryWindowFacts>;
   secretary: {
     name: string | null;
@@ -449,6 +456,7 @@ export function buildPremiumFacts(
         : [],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
+    sportRules: getPremiumSportRules(registry).map(rule => ({ ...rule })),
     entry: buildEntryWindowFacts(show, data.trials),
     secretary: {
       name: secretary.name,

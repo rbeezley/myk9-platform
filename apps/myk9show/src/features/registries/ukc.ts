@@ -89,6 +89,7 @@ export const ukcRegistry: Registry = {
   // MYK9-2043: the rulebook requires no scouting statement in the premium.
   premiumScoutingStatement: null,
   premiumRequiredStatement: null,
+  premiumSportRules: [],
   registrationField: {
     // Accepts a permanent UKC registration number, or a PL/LP/TL number.
     label: 'UKC registration number',

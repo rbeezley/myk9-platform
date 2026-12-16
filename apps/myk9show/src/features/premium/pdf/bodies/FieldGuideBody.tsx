@@ -333,6 +333,14 @@ export function FieldGuideBody({ data, tokens }: Props) {
           {f.awardsDescription && <Text style={bodyStyle}>{f.awardsDescription}</Text>}
         </View>
       )}
+
+      {f.sportRules.map((rule, i) => (
+        <View key={rule.label} style={blockStyle} wrap={false}>
+          {i === 0 && renderHeader('§08', 'Rules')}
+          <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>{rule.label}</Text>
+          <Text style={bodyStyle}>{rule.text}</Text>
+        </View>
+      ))}
     </Page>
   );
 }

@@ -81,6 +81,13 @@ export function getPremiumRequiredStatement(
   return getRegistry(registryId).premiumRequiredStatement;
 }
 
+/** MYK9-3126: the registry's standing sport rules for a premium, or an empty list when none. */
+export function getPremiumSportRules(
+  registryId: RegistryId
+): ReadonlyArray<{ label: string; text: string }> {
+  return getRegistry(registryId).premiumSportRules;
+}
+
 /**
  * Resolve the Registry config for a trial. Defaults to AKC when registry_id
  * is missing — every trial in the system today is AKC-sanctioned.

@@ -13,12 +13,12 @@ describe('overrideConsequence', () => {
   });
 
   // MYK9-3114: a show blocked only by money records that are not paid entries.
-  it('says how many payment or checkout records stay on file', () => {
+  it('says how many payment records stay on file', () => {
     expect(overrideConsequence(preview({ money: 1 }))).toBe(
-      'Deleting anyway removes it. 1 payment or checkout record stays on file. No refund is issued.'
+      'Deleting anyway removes it. 1 payment record stays on file. No refund is issued.'
     );
     expect(overrideConsequence(preview({ paid: 1, paid_amount: 30, money: 3 }))).toBe(
-      'Deleting anyway removes 1 paid entry, $30.00 recorded. 3 payment or checkout records stay on file. No refund is issued.'
+      'Deleting anyway removes 1 paid entry, $30.00 recorded. 3 payment records stay on file. No refund is issued.'
     );
   });
 });

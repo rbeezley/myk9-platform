@@ -11,7 +11,7 @@ const entries = (n: number) => (n === 1 ? 'entry' : 'entries');
 /**
  * "Deleting anyway removes 14 paid entries, $420.00 recorded, and 3 scored entries.
  * No refund is issued." MYK9-3114: a show blocked only by other money records
- * (refunds, desk payments, card orders, checkouts, payment links) says how many
+ * (refunds, desk payments, card orders, paid carts and links) says how many
  * stay on file.
  */
 export function overrideConsequence(preview: DeletePreview): string {
@@ -30,7 +30,7 @@ export function overrideConsequence(preview: DeletePreview): string {
       : 'Deleting anyway removes it.';
   const money =
     preview.money > 0
-      ? ` ${preview.money} payment or checkout ${preview.money === 1 ? 'record stays' : 'records stay'} on file.`
+      ? ` ${preview.money} payment ${preview.money === 1 ? 'record stays' : 'records stay'} on file.`
       : '';
   return `${removes}${money} No refund is issued.`;
 }

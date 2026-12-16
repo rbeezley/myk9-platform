@@ -2,18 +2,19 @@
 -- no money has touched it.
 --
 -- Asserted here:
---   * a show with only unpaid entries, an idle cart, a cart whose Stripe page
---     expired over an hour ago, a failed card order, an expired payment link
---     and an open link older than its page's life still deletes for a club
---     secretary (owner decision 2026-12-15: unpaid entries go with the show),
---     and its preview reads money 0, blocking 0;
---   * each money or checkout record alone refuses the delete with MK010 and
+--   * a show with only unpaid entries, an idle cart, an expired cart with a
+--     session, a failed card order and expired or open payment links still
+--     deletes for a club secretary (owner decision 2026-12-15: unpaid entries
+--     go with the show), and its preview reads money 0, blocking 0;
+--   * a Stripe page that is merely open (a cart's live session, an abandoned
+--     cart that kept its session, an open payment link) is NOT a blocker: the
+--     guard counts recorded money only, and a late payment for a deleted show
+--     is queued for refund approval (reason show_deleted, accepted below);
+--   * each recorded money record alone refuses the delete with MK010 and
 --     leaves the show live: a refunded Stripe entry, an enrollment with money,
---     a desk payment, a pending card order, a cart with a live Stripe session,
---     a cart being fulfilled, an open payment link, an ABANDONED cart whose
---     page is still payable, a refund request, and a card order linked only
---     through the show's enrollment; the preview reports money 1 and
---     blocking 1 for each;
+--     a desk payment, a pending card order, a cart being fulfilled, a paid
+--     payment link, a refund request, and a card order linked only through the
+--     show's enrollment; the preview reports money 1 and blocking 1 for each;
 --   * a site admin's override with a reason still deletes such a show;
 --   * private.count_show_money_blockers is executable by nobody but its owner.
 --
@@ -127,17 +128,15 @@ SELECT '00000000-0000-0000-0000-000003114076', ep.id, '00000000-0000-0000-0000-0
 FROM public.exhibitor_profiles ep
 WHERE ep.auth_user_id = '00000000-0000-0000-0000-000003114104';
 
--- S0: an expired payment link, and an open one whose 23-hour page has long
--- expired. S7: an open one made just now.
+-- S0: an expired payment link, and an open one. S7: a paid one.
 INSERT INTO public.entry_payment_links (show_id, entry_ids, stripe_checkout_session_id, status, amount_cents, created_at)
 VALUES
   ('00000000-0000-0000-0000-000003114030', ARRAY[]::uuid[], 'cs_myk9_3114_link_expired', 'expired', 3000, now()),
   ('00000000-0000-0000-0000-000003114030', ARRAY[]::uuid[], 'cs_myk9_3114_link_stale', 'open', 3000, now() - interval '2 days'),
-  ('00000000-0000-0000-0000-000003114037', ARRAY[]::uuid[], 'cs_myk9_3114_link_open', 'open', 3000, now());
+  ('00000000-0000-0000-0000-000003114037', ARRAY[]::uuid[], 'cs_myk9_3114_link_paid', 'paid', 3000, now());
 
--- S0: an expired cart whose Stripe page expired three hours ago. S8: a cart the
--- exhibitor cleared during checkout (abandoned, session kept) whose page is
--- still payable.
+-- S0: an expired cart that kept its session. S8: a cart the exhibitor cleared
+-- during checkout (abandoned, session kept) whose page is still open.
 INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status, stripe_checkout_session_id, expires_at)
 SELECT '00000000-0000-0000-0000-000003114071', ep.id, '00000000-0000-0000-0000-000003114030', 'expired', 'cs_myk9_3114_stale', now() - interval '3 hours'
 FROM public.exhibitor_profiles ep
@@ -203,10 +202,8 @@ BEGIN
       ('00000000-0000-0000-0000-000003114032'::uuid, 'enrollment with money'),
       ('00000000-0000-0000-0000-000003114033'::uuid, 'desk payment'),
       ('00000000-0000-0000-0000-000003114034'::uuid, 'pending card order'),
-      ('00000000-0000-0000-0000-000003114035'::uuid, 'cart with a live session'),
       ('00000000-0000-0000-0000-000003114036'::uuid, 'cart being fulfilled'),
-      ('00000000-0000-0000-0000-000003114037'::uuid, 'open payment link'),
-      ('00000000-0000-0000-0000-000003114038'::uuid, 'abandoned cart with a payable page'),
+      ('00000000-0000-0000-0000-000003114037'::uuid, 'paid payment link'),
       ('00000000-0000-0000-0000-000003114039'::uuid, 'refund request'),
       ('00000000-0000-0000-0000-00000311403a'::uuid, 'card order through an enrollment')
     ) AS cases(show_id, label)
@@ -225,7 +222,20 @@ BEGIN
       RAISE EXCEPTION 'FAIL % show is not live after the refusal', v_label;
     END IF;
   END LOOP;
-  RAISE NOTICE 'PASS each money or checkout record refuses a secretary''s show delete (MK010) and the preview counts it';
+  RAISE NOTICE 'PASS each recorded money record refuses a secretary''s show delete (MK010) and the preview counts it';
+
+  FOR v_show, v_label IN
+    SELECT * FROM (VALUES
+      ('00000000-0000-0000-0000-000003114035'::uuid, 'cart with a live session'),
+      ('00000000-0000-0000-0000-000003114038'::uuid, 'abandoned cart with an open page')
+    ) AS cases(show_id, label)
+  LOOP
+    v_preview := public.delete_preview('show', v_show);
+    IF NOT (v_preview @> '{"money":0,"blocking":0}'::jsonb) THEN
+      RAISE EXCEPTION 'FAIL % should not block: %', v_label, v_preview;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS an open Stripe page alone does not block a show delete';
 END;
 $$;
 
@@ -283,7 +293,29 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4. The helper is internal.
+-- 4. A payment that lands after the delete can be queued for refund approval
+--    with reason show_deleted (stripe-webhook's path for it).
+-- ---------------------------------------------------------------------------
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE
+  v_outcome text;
+BEGIN
+  SELECT q.outcome INTO v_outcome
+  FROM public.queue_unfulfilled_charge_refund(
+    'cs_myk9_3114_late', 'pi_myk9_3114_late', 3000, 'show_deleted',
+    '00000000-0000-0000-0000-000003114075', '00000000-0000-0000-0000-000003114035', '{}'::jsonb
+  ) AS q;
+  IF v_outcome IS DISTINCT FROM 'queued' THEN
+    RAISE EXCEPTION 'FAIL show_deleted was not queued: %', v_outcome;
+  END IF;
+  RAISE NOTICE 'PASS a late payment for a deleted show queues with reason show_deleted';
+END;
+$$;
+RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- 5. The helper is internal.
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN

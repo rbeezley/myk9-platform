@@ -38,6 +38,7 @@ describe('stripe-webhook: a paid checkout that created nothing is queued (MYK9-9
       'cart_not_claimable',
       'no_cart',
       'paid_amount_mismatch',
+      'show_deleted',
       'stale_checkout',
     ]);
     for (const call of calls) expect(call).toMatch(/copy: [a-zA-Z]+ChargeAlert\(/);
@@ -52,5 +53,12 @@ describe('stripe-webhook: a paid checkout that created nothing is queued (MYK9-9
 
   it('a cart READ error is retried (5xx), never queued as a missing cart', () => {
     expect(source).toContain("if (cartError && cartError.code !== 'PGRST116')");
+  });
+
+  it('a paid checkout for a deleted show queues before any entry is made (MYK9-3114)', () => {
+    const deletedCheck = source.indexOf('if (showFees.deleted_at)');
+    expect(deletedCheck).toBeGreaterThan(0);
+    expect(source.indexOf("reason: 'show_deleted'", deletedCheck)).toBeGreaterThan(deletedCheck);
+    expect(deletedCheck).toBeLessThan(source.indexOf('beginCartFulfillment(refundQueueDeps'));
   });
 });

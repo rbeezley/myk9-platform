@@ -1,12 +1,17 @@
 -- MYK9-3114: a secretary may delete a show only while no money has touched it.
 --
 -- soft_delete_show refused only when an entry was marked paid (or scored). A
--- club secretary could still delete a show with an exhibitor partway through
--- card checkout, a live Stripe order, desk cash or check money, an open payment
--- link, or entries that were paid and then refunded. Now any of those refuses
--- it with the same MK010 the dialog already handles, and delete_preview counts
--- them (new "money" field, folded into "blocking") so the dialog shows Delete
--- off with the reason before anyone presses it.
+-- club secretary could still delete a show with a live Stripe order, desk cash
+-- or check money, a refund request, a paid payment link, a cart being
+-- fulfilled, or entries that were paid and then refunded. Now any of those
+-- refuses it with the same MK010 the dialog already handles, and delete_preview
+-- counts them (new "money" field, folded into "blocking") so the dialog shows
+-- Delete off with the reason before anyone presses it.
+--
+-- A Stripe page still open when the show is deleted is not a blocker (see
+-- private.count_show_money_blockers): if it is paid later, the payment webhook
+-- queues the full charge for refund approval with the new reason show_deleted,
+-- which queue_unfulfilled_charge_refund now accepts.
 --
 -- Unpaid entries still go with the show (owner decision, 2026-12-15).
 -- Who may delete, the site-admin override and its audit row are unchanged.
@@ -15,10 +20,19 @@
 
 BEGIN;
 
--- MYK9-3114: the money and checkout records that keep a show from being
--- deleted, beyond the paid entries private.is_blocking_entry already counts.
--- One predicate for soft_delete_show (after it locks the rows) and
--- delete_preview (the dialog's read), so the dialog and the refusal agree.
+-- MYK9-3114: the money records that keep a show from being deleted, beyond the
+-- paid entries private.is_blocking_entry already counts. One predicate for
+-- soft_delete_show (after it locks the rows) and delete_preview (the dialog's
+-- read), so the dialog and the refusal agree.
+--
+-- RECORDED money only. Whether a Stripe page that is still open will be paid
+-- (a cart's checkout, a detached old page, a payment link with a delayed method,
+-- a webhook still in flight) cannot be known from these rows, and guessing it
+-- from elapsed time leaves gaps either way (Codex rounds 1-2). Money that
+-- arrives after the delete is caught where it lands instead: a cart payment for
+-- a deleted show queues its full charge for refund approval (reason
+-- show_deleted, below and in stripe-webhook), and a payment link for deleted
+-- entries refunds the invalid portion the same way (entryPaymentRequest.ts).
 CREATE OR REPLACE FUNCTION private.count_show_money_blockers(p_show_id uuid)
 RETURNS integer
 LANGUAGE sql
@@ -75,35 +89,21 @@ AS $$
           OR rr.entry_payment_link_id IN (
             SELECT pl.id FROM public.entry_payment_links pl WHERE pl.show_id = p_show_id
           ))
-    -- Carts past checkout, and any cart, in whatever status (an abandoned cart
-    -- keeps its session), whose Stripe page may still be paid. link_cart_checkout
-    -- sets expires_at to the page's own expiry; an hour of grace covers a
-    -- payment made just before expiry whose webhook has not landed yet.
+    -- Carts the payment webhook has taken over (being fulfilled, fulfilled,
+    -- or holding a charge to refund).
     + (SELECT count(*) FROM public.entry_carts ec
         WHERE ec.show_id = p_show_id
-          AND (
-            ec.status IN ('fulfilling', 'submitted', 'refund_pending')
-            OR (
-              ec.stripe_checkout_session_id IS NOT NULL
-              AND COALESCE(ec.expires_at, 'infinity'::timestamptz) > now() - interval '1 hour'
-            )
-          ))
-    -- Payment links already paid, or open and still payable. A link's Stripe
-    -- page lives 23 hours from just before the row is written
-    -- (stripe-payment-link LINK_LIFETIME_SECONDS); 25 hours adds the same grace.
+          AND ec.status IN ('fulfilling', 'submitted', 'refund_pending'))
+    -- Payment links already paid.
     + (SELECT count(*) FROM public.entry_payment_links pl
         WHERE pl.show_id = p_show_id
-          AND (
-            pl.status = 'paid'
-            OR (pl.status = 'open' AND pl.created_at > now() - interval '25 hours')
-          ))
+          AND pl.status = 'paid')
   )::integer;
 $$;
 COMMENT ON FUNCTION private.count_show_money_blockers(uuid) IS
-  'MYK9-3114: money and checkout records (refunded or Stripe-touched entries, enrollments '
-  'with money, desk payments, live Stripe orders, refund requests, carts with a payable or '
-  'paid checkout, payable or paid payment links) that refuse soft_delete_show. Read by '
-  'delete_preview too. Internal.';
+  'MYK9-3114: recorded money (refunded or Stripe-touched entries, enrollments with money, '
+  'desk payments, live Stripe orders, refund requests, carts taken over by the webhook, '
+  'paid payment links) that refuses soft_delete_show. Read by delete_preview too. Internal.';
 REVOKE ALL ON FUNCTION private.count_show_money_blockers(uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 
@@ -152,7 +152,7 @@ BEGIN
   -- MYK9-1596: an override needs a typed reason (22023 when blank); null otherwise.
   v_reason := private.require_override_reason(p_override, p_reason);
 
-  -- MYK9-3114: money or a checkout anywhere in the show refuses the delete, not
+  -- MYK9-3114: recorded money anywhere in the show refuses the delete, not
   -- only an entry marked paid. Lock first, then count, so the check and the
   -- tombstone are one decision: FOR UPDATE on the show row waits for (and
   -- blocks) any insert that references it (a new order, cart, desk payment or
@@ -178,7 +178,7 @@ BEGIN
   FOR UPDATE;
   v_money := private.count_show_money_blockers(p_show_id);
   IF v_money > 0 AND p_override IS NOT TRUE THEN
-    RAISE EXCEPTION 'This show has payments or a checkout in progress. Cancel the show instead of deleting it.'
+    RAISE EXCEPTION 'This show has payments on record. Cancel the show instead of deleting it.'
       USING ERRCODE = 'MK010',
             DETAIL = format('scope=show money_records=%s', v_money);
   END IF;
@@ -318,7 +318,7 @@ BEGIN
         )
       );
 
-    -- MYK9-3114: the same money and checkout records soft_delete_show refuses on.
+    -- MYK9-3114: the same money records soft_delete_show refuses on.
     v_money := private.count_show_money_blockers(p_id);
     v_blocking := v_blocking + v_money;
 
@@ -522,6 +522,133 @@ REVOKE ALL ON FUNCTION public.soft_delete_show(uuid, boolean, text) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION public.soft_delete_show(uuid, boolean, text) TO authenticated, service_role;
 REVOKE ALL ON FUNCTION public.delete_preview(text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.delete_preview(text, uuid) TO authenticated, service_role;
+
+-- MYK9-3114: queue_unfulfilled_charge_refund accepts reason show_deleted. Body
+-- copied from 20261005013700_myk9_963_unfulfilled_charge_refund.sql (its only
+-- definition); only the reason list changes.
+CREATE OR REPLACE FUNCTION public.queue_unfulfilled_charge_refund(
+  p_session_id text,
+  p_payment_intent_id text,
+  p_amount_cents integer,
+  p_reason text,
+  p_cart_id uuid DEFAULT NULL,
+  p_show_id uuid DEFAULT NULL,
+  p_detail jsonb DEFAULT '{}'::jsonb
+)
+RETURNS TABLE (
+  outcome text,
+  refund_request_id uuid,
+  request_status text,
+  amount_cents integer,
+  reason text,
+  stripe_payment_intent_id text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_cart_id uuid;
+  v_show_id uuid;
+  v_req public.refund_requests%ROWTYPE;
+  v_id uuid;
+BEGIN
+  IF p_session_id IS NULL OR p_payment_intent_id IS NULL
+     OR p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
+    RAISE EXCEPTION 'queue_unfulfilled_charge_refund: session, intent and a positive amount are required'
+      USING errcode = '22023';
+  END IF;
+  IF p_reason IS NULL OR p_reason NOT IN (
+       'no_cart', 'cart_classes_not_in_show', 'paid_amount_mismatch',
+       'cart_not_claimable', 'stale_checkout',
+       -- MYK9-3114: a cart paid for a show deleted since.
+       'show_deleted') THEN
+    RAISE EXCEPTION 'queue_unfulfilled_charge_refund: unknown reason %', p_reason
+      USING errcode = '22023';
+  END IF;
+
+  -- Lock order everywhere: entry_carts row first.
+  IF p_cart_id IS NOT NULL THEN
+    SELECT c.id INTO v_cart_id
+      FROM public.entry_carts c
+     WHERE c.id = p_cart_id
+     FOR UPDATE;
+  END IF;
+
+  SELECT * INTO v_req
+    FROM public.refund_requests r
+   WHERE r.stripe_checkout_session_id = p_session_id
+     AND r.kind = 'unfulfilled_charge'
+     AND r.stripe_payment_intent_id = p_payment_intent_id;
+  IF v_req.id IS NOT NULL THEN
+    RETURN QUERY SELECT 'already_queued'::text, v_req.id, v_req.status, v_req.amount_cents,
+      v_req.reason, v_req.stripe_payment_intent_id;
+    RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.refund_requests r
+              WHERE r.stripe_checkout_session_id = p_session_id
+                 OR r.stripe_payment_intent_id = p_payment_intent_id) THEN
+    RETURN QUERY SELECT 'other_request'::text, NULL::uuid, NULL::text, NULL::integer,
+      NULL::text, NULL::text;
+    RETURN;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.stripe_orders o
+              WHERE o.stripe_checkout_session_id = p_session_id)
+     OR EXISTS (SELECT 1 FROM public.cart_fulfillments f
+                 WHERE f.stripe_checkout_session_id = p_session_id)
+     OR EXISTS (SELECT 1 FROM public.entries e
+                 WHERE e.stripe_payment_intent_id = p_payment_intent_id) THEN
+    RETURN QUERY SELECT 'delivered'::text, NULL::uuid, NULL::text, NULL::integer,
+      NULL::text, NULL::text;
+    RETURN;
+  END IF;
+
+  IF p_show_id IS NOT NULL THEN
+    SELECT s.id INTO v_show_id FROM public.shows s WHERE s.id = p_show_id;
+  END IF;
+
+  INSERT INTO public.refund_requests (
+    kind, stripe_checkout_session_id, stripe_payment_intent_id, amount_cents,
+    reason, cart_id, show_id, detail
+  )
+  VALUES (
+    'unfulfilled_charge', p_session_id, p_payment_intent_id, p_amount_cents,
+    p_reason, v_cart_id, v_show_id,
+    COALESCE(p_detail, '{}'::jsonb)
+      || jsonb_strip_nulls(jsonb_build_object('cart_id', p_cart_id, 'show_id', p_show_id))
+  )
+  -- No conflict target: either unique index (once per (session, kind), or
+  -- one LIVE request per session / per payment intent, section 5) makes
+  -- this a no-op, reported from what is there.
+  ON CONFLICT DO NOTHING
+  RETURNING id INTO v_id;
+
+  -- ON CONFLICT DO NOTHING may have yielded to ANOTHER row: report a request
+  -- as ours only when it is this session's unfulfilled_charge on this intent.
+  SELECT * INTO v_req
+    FROM public.refund_requests r
+   WHERE r.stripe_checkout_session_id = p_session_id
+     AND r.kind = 'unfulfilled_charge'
+     AND r.stripe_payment_intent_id = p_payment_intent_id;
+  IF v_req.id IS NULL THEN
+    RETURN QUERY SELECT 'other_request'::text, NULL::uuid, NULL::text, NULL::integer,
+      NULL::text, NULL::text;
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT
+    CASE WHEN v_id IS NULL THEN 'already_queued' ELSE 'queued' END,
+    v_req.id, v_req.status, v_req.amount_cents, v_req.reason, v_req.stripe_payment_intent_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.queue_unfulfilled_charge_refund(text, text, integer, text, uuid, uuid, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.queue_unfulfilled_charge_refund(text, text, integer, text, uuid, uuid, jsonb)
+  TO service_role;
+
 
 NOTIFY pgrst, 'reload schema';
 

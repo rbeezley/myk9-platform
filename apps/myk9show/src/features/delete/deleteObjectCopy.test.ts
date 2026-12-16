@@ -115,7 +115,7 @@ describe('delete dialog copy', () => {
     );
     // MYK9-3114: a refund, desk payment, card order, checkout or payment link blocks too.
     expect(blockedReason('show', preview({ money: 2, blocking: 2 }))).toBe(
-      'Payments or a checkout in progress are recorded, so this show cannot be deleted. If it is not going ahead, cancel it.'
+      'Payments are on record, so this show cannot be deleted. If it is not going ahead, cancel it.'
     );
     expect(blockedReason('show', preview({ paid: 1, money: 1, blocking: 2 }))).toBe(
       '1 entry is paid, so this show cannot be deleted. If it is not going ahead, cancel it. Refunds are not automatic: after cancelling, open Show details to refund online-paid entries.'

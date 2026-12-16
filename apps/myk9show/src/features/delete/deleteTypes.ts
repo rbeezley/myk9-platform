@@ -51,8 +51,8 @@ export interface DeletePreview {
   /** Dollars still held on those entries (entry_fee minus refund_amount). */
   stripe_retained_amount: number;
   /**
-   * Show only (MYK9-3114): money and checkout records beyond paid entries, such as
-   * refunded entries, desk payments, card orders, carts in checkout and open
+   * Show only (MYK9-3114): recorded money beyond paid entries, such as
+   * refunded entries, desk payments, card orders, refund requests, paid carts and paid
    * payment links. Already counted in `blocking`.
    */
   money: number;

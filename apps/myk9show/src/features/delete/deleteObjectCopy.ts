@@ -134,7 +134,7 @@ function showBlockedPhrase(preview: DeletePreview): string {
  * A show whose only blocker is money that is not a paid entry: a refund, a desk
  * payment, a card order, a checkout or a payment link (MYK9-3114).
  */
-export const SHOW_MONEY_PHRASE = 'Payments or a checkout in progress are recorded';
+export const SHOW_MONEY_PHRASE = 'Payments are on record';
 
 /** Why a single item cannot be deleted, naming the paid or scored work. */
 export function blockedReason(

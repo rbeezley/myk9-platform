@@ -23,6 +23,7 @@ import { isReportForeignToScope, type TrialReportOption } from './reportScopedRe
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
 import { buildPages, selectionHasEntries } from './reportPreviewPages';
+import { useFitPreviewScale } from './useFitPreviewScale';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
 import { resolveClassJudgeName } from '@/utils/classJudgeDisplay';
 import { officialFormJudgeBlock } from './reportJudgeGate';
@@ -97,6 +98,9 @@ export function ReportPreview({
   const iframeRef = externalIframeRef ?? internalIframeRef;
   const report = getReportById(reportType);
   const [pdfRetryKey, setPdfRetryKey] = useState(0);
+  const [scrollArea, setScrollArea] = useState<HTMLDivElement | null>(null);
+  // p-2 on each side of the scroll area (16px) plus its 1px borders.
+  const previewScale = useFitPreviewScale(scrollArea, 18);
 
   // The check-in sheet and scoresheet render from the shared trial-packet PDF
   // renderer (`report.buildPdf`) instead of a React component, so the paper
@@ -464,6 +468,7 @@ export function ReportPreview({
 
   return (
     <div
+      ref={setScrollArea}
       className="max-w-full overflow-x-auto rounded-lg border border-border bg-muted p-2"
       aria-label="Report preview scroll area"
       aria-busy={isRefreshing}
@@ -480,7 +485,7 @@ export function ReportPreview({
           Building the sheet…
         </p>
       )}
-      <div className="min-w-[8.5in]">
+      <div className="min-w-[8.5in]" style={{ zoom: previewScale }}>
         <iframe
           ref={iframeRef}
           title="Report Preview"

@@ -26,7 +26,7 @@ export interface VenueProfileRow {
  */
 /** The show wizard accepts a venue name followed by its address on later lines; the name is the first line. */
 function firstLine(text: string | null | undefined): string {
-  return (text ?? '').split(/\r?\n/)[0] ?? '';
+  return (text ?? '').trim().split(/\r?\n/)[0] ?? '';
 }
 
 export function matchVenueProfileKey(

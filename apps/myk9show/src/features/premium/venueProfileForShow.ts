@@ -4,11 +4,7 @@ import {
   venueKey,
   type VenueProfileRow,
 } from '../../../../../supabase/functions/_shared/venueProfile.ts';
-import type {
-  ClubPremiumTemplate,
-  ClubVenueProfile,
-  PremiumSupplemental,
-} from '@/types/premium-types';
+import type { ClubPremiumTemplate, ClubVenueProfile } from '@/types/premium-types';
 
 /** MYK9-3128: the club venue profile that applies to a show, by the same rule generate-premium uses. */
 export function profileForShow(

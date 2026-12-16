@@ -86,6 +86,11 @@ describe('matchVenueProfileKey (MYK9-3128)', () => {
       'town armory'
     );
   });
+  it('ignores leading blank lines in the Location', () => {
+    expect(matchVenueProfileKey(keys, { location: '\n  Town Armory\n123 Main St' })).toBe(
+      'town armory'
+    );
+  });
   it('is null when neither name has a profile', () => {
     expect(matchVenueProfileKey(keys, { venueName: 'Elsewhere', location: null })).toBeNull();
   });

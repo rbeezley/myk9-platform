@@ -23,6 +23,7 @@ import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { toast } from 'sonner';
 import { HandlerClashSection } from './HandlerClashSection';
+import { DogHandlerSection } from './DogHandlerSection';
 import type {
   ClassSelectionStepProps,
   ElementGroup,
@@ -30,7 +31,6 @@ import type {
 } from './ClassSelectionStep.types';
 import {
   getDogById,
-  isClassSelected,
   getClassFee,
   getCartCountForDog,
   buildDisplayLabel,
@@ -48,11 +48,9 @@ import {
 import { AlreadyEnteredNotice } from './AlreadyEnteredNotice';
 import { NoRegistrationNumberHelp } from '@/components/dogs/NoRegistrationNumberHelp';
 import { resolveConfiguredRegistryId } from '@/features/registries';
-import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 import AddRegistrationPanel from '@/components/dogs/DogDetails/Registrations/AddRegistrationPanel';
 import { useInlineDogRegistration } from './useInlineDogRegistration';
-import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
 import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
 import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
@@ -62,11 +60,15 @@ import {
   getClassEntryWindow,
   isAvailabilityUnreadable,
 } from './ClassSelectionStep.availability';
-import { buildFullChipReason } from './ClassSelectionStep.fullReason';
 import { useCartToggleGate } from './ClassSelectionStep.cartReady';
 import { WaitlistFreeNote } from '../waitlistFreeCopy';
 import { canManageShowSurface } from '@/utils/roleScopes';
 import { ClosedClassRemovedNotice } from '@/components/cart/ClosedClassRemovedNotice';
+import { formatWeekdayLongMonthDay } from '@/lib/format/dates';
+import { ClassCopyControls } from './ClassCopyControls';
+import { useClassCopy } from './useClassCopy';
+import { sourceClasses } from './ClassSelectionStep.copyPlan';
+import { enrichElementGroups, type EnrichContext } from './ClassSelectionStep.enrich';
 
 export type { ClassSelectionStepProps } from './ClassSelectionStep.types';
 
@@ -80,6 +82,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onClassCopyBusyChange,
   workflowMode,
   ownerAddressWarnOnly = false,
 }) => {
@@ -565,6 +568,51 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     });
   };
 
+  const getEnrichContext = (): EnrichContext => ({
+    availabilityMap,
+    availabilityClasses,
+    availabilityLoading,
+    cartItems,
+    classSelections,
+    isStaff,
+    isOwnAddress,
+    ownerAddressWarnOnly,
+    secretaryContact: show?.clubEmail,
+    getExistingEntry,
+    getReEntryBlockReason,
+  });
+  // Trials that list classes; "Apply to all" and "Same as previous" walk these in order.
+  const copyableTrialIds = showTrials
+    .filter(trial => (classesByTrialElement.get(trial.id) ?? []).length > 0)
+    .map(trial => trial.id);
+  const copyTrialLabel = (trialId: string) => {
+    const trial = showTrials.find(t => t.id === trialId);
+    return [trial?.name || 'Unnamed Trial', formatWeekdayLongMonthDay(trial?.trialDate)]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const copy = useClassCopy({
+    showTrials,
+    groupsByTrial: classesByTrialElement,
+    dogs,
+    getContext: getEnrichContext,
+    useCartFlow,
+    isCartReady: cartReady,
+    onBlockedByCart,
+    classSelections,
+    onSelectionChange,
+    addItem,
+    removeItem,
+    addingItemRef,
+    expandTrials: ids => setExpandedTrials(prev => new Set([...prev, ...ids])),
+  });
+
+  const copyBusy = copy.busy;
+  useEffect(() => {
+    onClassCopyBusyChange?.(copyBusy);
+    return () => onClassCopyBusyChange?.(false);
+  }, [copyBusy, onClassCopyBusyChange]);
+
   if (selectedDogs.length === 0) {
     return (
       <Alert>
@@ -636,6 +684,19 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           const existingEntryCount = getEntriesForDog(dogId).length;
           const dog = getDogById(dogs, dogId);
           const dogName = dog?.callName || dog?.name || 'This dog';
+          const enrichContext = getEnrichContext();
+          const enrichedByTrial = new Map(
+            showTrials.map(trial => [
+              trial.id,
+              enrichElementGroups(
+                enrichContext,
+                dogId,
+                dog,
+                trial,
+                classesByTrialElement.get(trial.id) ?? []
+              ),
+            ])
+          );
           const readinessItems = readinessByDog.get(dogId) ?? [];
 
           return (
@@ -678,7 +739,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                             onClick={() => {
                               if (item.fix === 'registration') {
                                 setRegistrationRegistryId(
-                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                                  item.registryId ??
+                                    resolveConfiguredRegistryId(showTrials[0]?.registryId)
                                 );
                                 openRegistrationEditor(dogId);
                               } else if (dog?.owner) {
@@ -709,27 +771,24 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                   ) : (
                     <div className="space-y-2">
                       {showTrials.map(trial => {
-                        const elementGroups = classesByTrialElement.get(trial.id) || [];
+                        const elementGroups = enrichedByTrial.get(trial.id) || [];
                         if (elementGroups.length === 0) return null;
 
-                        const selectedCount = elementGroups.reduce((count, group) => {
-                          return (
-                            count +
-                            group.levels.filter(l =>
-                              isClassSelected(dogId, l.classId, cartItems, classSelections)
-                            ).length
-                          );
-                        }, 0);
-
-                        // Depends only on the trial, so it is resolved once
-                        // here rather than per level inside the map below.
+                        const selectedCount = elementGroups.reduce(
+                          (count, group) => count + group.levels.filter(l => l.isSelected).length,
+                          0
+                        );
                         const trialRegistryId = resolveConfiguredRegistryId(trial.registryId);
-                        const addressPrerequisite = getOwnerAddressPrerequisite({
-                          owner: dog?.owner,
-                          registryId: trial.registryId,
-                          isOwnAddress,
-                          warnOnly: ownerAddressWarnOnly,
-                        });
+                        const trialIndex = copyableTrialIds.indexOf(trial.id);
+                        const previousId =
+                          trialIndex > 0 ? copyableTrialIds[trialIndex - 1] : undefined;
+                        const previousHolds =
+                          previousId !== undefined &&
+                          sourceClasses(enrichedByTrial.get(previousId) ?? []).length > 0;
+                        const copyResult =
+                          copy.result?.dogId === dogId && copy.result.originTrialId === trial.id
+                            ? copy.result
+                            : null;
 
                         return (
                           <TrialSection
@@ -740,6 +799,34 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                             selectedCount={selectedCount}
                             isExpanded={expandedTrials.has(trial.id)}
                             onToggle={() => toggleTrial(trial.id)}
+                            actions={
+                              <ClassCopyControls
+                                dogName={dogName}
+                                previousTrialName={
+                                  previousHolds && previousId ? copyTrialLabel(previousId) : null
+                                }
+                                canApplyToAll={
+                                  copyableTrialIds.length > 1 &&
+                                  sourceClasses(elementGroups).length > 0
+                                }
+                                busy={copy.busy}
+                                showWorking={
+                                  copy.busyTrialId === trial.id && copy.busyDogId === dogId
+                                }
+                                blockedReason={useCartFlow ? blockedReason : null}
+                                onCopyPrevious={() =>
+                                  previousId &&
+                                  void copy.run(dogId, previousId, 'previous', [trial.id])
+                                }
+                                onApplyToAll={() =>
+                                  void copy.run(dogId, trial.id, 'all', copyableTrialIds)
+                                }
+                                result={copyResult}
+                                trialName={copyTrialLabel}
+                                onUndo={() => void copy.undo()}
+                                onDismiss={copy.dismiss}
+                              />
+                            }
                           >
                             {elementGroups.map(group => (
                               <ElementCard
@@ -748,56 +835,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                 fee={group.fee}
                                 isSingleClass={group.isSingleClass}
                                 dogName={dog?.callName || dog?.name || 'this dog'}
-                                levels={group.levels.map(l => {
-                                  const avail = availabilityMap.get(l.classId);
-                                  const prerequisite = getRegistrationPrerequisite({
-                                    registrations: dog?.registrations,
-                                    registryId: trialRegistryId,
-                                    trialType: trial.trialType,
-                                    className: l.className,
-                                    element: group.element,
-                                    level: l.level,
-                                    managerExemption: isStaff,
-                                  });
-                                  // Anyone but this show's own staff cannot re-enter a class the
-                                  // dog withdrew from (MYK9-982). Staff add it by hand;
-                                  // `isStaff` is club-scoped, so another club's secretary
-                                  // entering here is an exhibitor and stays blocked.
-                                  const reEntryBlock = isStaff
-                                    ? null
-                                    : getReEntryBlockReason(dogId, l.classId);
-                                  return {
-                                    ...l,
-                                    ...(reEntryBlock !== null && {
-                                      isClassClosed: true,
-                                      classClosedReason: reEntryBlock,
-                                    }),
-                                    isSelected: isClassSelected(
-                                      dogId,
-                                      l.classId,
-                                      cartItems,
-                                      classSelections
-                                    ),
-                                    isAlreadyEntered: !!getExistingEntry(dogId, l.classId),
-                                    ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
-                                    isAvailabilityUnknown:
-                                      availabilityLoading || avail === undefined,
-                                    ...(avail !== undefined && {
-                                      isFull: avail.isFull,
-                                      waitlistCount: avail.waitlistCount,
-                                      allowsWaitlist: avail.allowsWaitlist,
-                                      // A "Full" badge with no explanation is a
-                                      // dead end; the sentence comes from the
-                                      // server's own payload (MYK9-515).
-                                      fullReason: buildFullChipReason({
-                                        classId: l.classId,
-                                        availability: availabilityClasses,
-                                        secretaryContact: show?.clubEmail,
-                                        forStaff: !isOwnAddress,
-                                      }),
-                                    }),
-                                  };
-                                })}
+                                levels={group.levels}
                                 cartBlockedReason={blockedReason}
                                 onToggle={classId =>
                                   handleClassToggle(dogId, trial.id, classId, group.fee)
@@ -830,6 +868,16 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           );
         })}
       </Tabs>
+
+      {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
+        <DogHandlerSection
+          showId={showId}
+          selectedDogs={selectedDogs}
+          classSelections={classSelections}
+          handlerAssignments={handlerAssignments}
+          onHandlerAssignmentChange={onHandlerAssignmentChange}
+        />
+      )}
 
       {handlerAssignments && onHandlerAssignmentChange && handlerClash && (
         <HandlerClashSection

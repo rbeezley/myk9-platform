@@ -44,8 +44,17 @@ describe('getDogReadinessItems (MYK9-3093)', () => {
 
   it('names a missing registration', () => {
     const items = getDogReadinessItems({ ...base, dog: makeDog({ registrations: [] }) });
-    expect(items).toEqual([{ fix: 'registration', label: 'AKC registration' }]);
+    expect(items).toEqual([{ fix: 'registration', label: 'AKC registration', registryId: 'AKC' }]);
     expect(dogReadinessChipText(items)).toBe('1 step to enter');
+  });
+
+  it('points the registration fix at the registry that is missing, not the first trial', () => {
+    const items = getDogReadinessItems({
+      ...base,
+      trials: [base.trials[0]!, { ...base.trials[0]!, registryId: 'UKC' }],
+      dog: makeDog(),
+    });
+    expect(items).toEqual([{ fix: 'registration', label: 'UKC registration', registryId: 'UKC' }]);
   });
 
   it('names a missing owner address as the exhibitor’s own', () => {

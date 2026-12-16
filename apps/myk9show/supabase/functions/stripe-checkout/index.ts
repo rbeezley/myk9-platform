@@ -488,7 +488,7 @@ async function checkoutUnderLease(
   const { data: showFees, error: showFeesError } = await supabase
     .from('shows')
     .select(
-      `name, pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, status,
+      `name, pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, status,
         entry_open_date, entry_open_time, entry_close_date, entry_close_time, club_id, online_entries_enabled,
         trials(id, date, timezone)`
     )

@@ -109,9 +109,36 @@ export function MyDayProgress({
       <p className="mt-1 text-2xl font-extrabold leading-tight" data-testid="my-day-how-soon">
         {isNext && !next.inRing ? "You're next" : how}
       </p>
+      {next.classProgress && <ClassProgressLine progress={next.classProgress} />}
       <p className="mt-1 text-sm text-muted-foreground">
         {formatRunsCompleted(doneRuns, totalRuns)}
       </p>
+    </div>
+  );
+}
+
+/**
+ * MYK9-3080: "11 of 24 dogs have finished this class". A neutral bar: it counts every finished
+ * run alike, so it says nothing about how any dog did.
+ */
+function ClassProgressLine({ progress }: { progress: { finished: number; total: number } }) {
+  const percent = Math.round((progress.finished / progress.total) * 100);
+  return (
+    <div className="mt-2" data-testid="my-day-class-progress">
+      <p className="text-sm font-medium">
+        {progress.finished} of {progress.total} {progress.total === 1 ? 'dog has' : 'dogs have'}{' '}
+        finished this class
+      </p>
+      <div
+        className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Dogs finished in this class"
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.finished}
+      >
+        <div className="h-full bg-muted-foreground" style={{ width: `${percent}%` }} />
+      </div>
     </div>
   );
 }

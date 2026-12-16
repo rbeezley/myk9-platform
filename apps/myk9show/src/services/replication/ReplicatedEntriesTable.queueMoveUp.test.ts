@@ -135,6 +135,13 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
     expect(refresh).toHaveBeenCalledWith([SOURCE], expect.objectContaining({ insert: 'always' }));
   });
 
+  it('counts the saved moves into a class, for the capacity guard', async () => {
+    await table.queueMoveUpEntry(MOVE);
+
+    expect(await table.countPendingMovesInto('class-2')).toBe(1);
+    expect(await table.countPendingMovesInto('class-3')).toBe(0);
+  });
+
   it('refuses an entry this device does not hold, saving nothing', async () => {
     await expect(table.queueMoveUpEntry({ ...MOVE, sourceEntryId: 'missing' })).rejects.toThrow(
       'not saved on this device'

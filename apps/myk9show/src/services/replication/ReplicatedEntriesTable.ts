@@ -197,6 +197,18 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   }
 
   /**
+   * Saved class changes into a class that no pull has shown yet: each holds a seat the server
+   * will give it, so the capacity guard counts them (the server does not enforce the limit).
+   */
+  async countPendingMovesInto(classId: string): Promise<number> {
+    const pending = await this.mutationManager?.getPendingMutationsForTable(this.getTableName());
+    return (pending ?? []).filter(
+      mutation =>
+        mutation.rpc?.name === MOVE_UP_ENTRY_RPC && mutation.rpc.args?.p_target_class_id === classId
+    ).length;
+  }
+
+  /**
    * A saved class change reached the server: store the server's source row now, so counts and
    * lists match without waiting for the next pull (which brings the new class's row). Best effort.
    */

@@ -372,10 +372,12 @@ export async function moveUpShowMapEntry({
   // the replica is incomplete; server sync/conflict review remains the backstop
   // for concurrent move-ups or stale devices.
   // It counts the seats the server's capacity gate counts (MYK9-754).
-  const acceptedCount = targetEntries.filter(entry => {
-    if (entry.deletedAt ?? entry.deleted_at) return false;
-    return SEAT_HOLDING_ENTRY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? '');
-  }).length;
+  // MYK9-3139: moves saved offline into this class hold their seats before any pull shows them.
+  const acceptedCount =
+    targetEntries.filter(entry => {
+      if (entry.deletedAt ?? entry.deleted_at) return false;
+      return SEAT_HOLDING_ENTRY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? '');
+    }).length + (await replicatedEntriesTable.countPendingMovesInto(targetClassId));
   const limit = targetClass.maxEntries ?? 999;
   if (acceptedCount >= limit) {
     throw new MoveUpRpcError('refused', `${targetClass.name} is full.`);

@@ -71,6 +71,16 @@ describe('matchVenueProfileKey (MYK9-3128)', () => {
       'town armory'
     );
   });
+  it('does not fall back to the old venue name when the Location has no profile', () => {
+    expect(
+      matchVenueProfileKey(keys, { venueName: 'Heartland Park', location: 'Elsewhere' })
+    ).toBeNull();
+  });
+  it('uses the saved venue name when the Location is blank', () => {
+    expect(matchVenueProfileKey(keys, { venueName: 'Heartland Park', location: '  ' })).toBe(
+      'heartland park'
+    );
+  });
   it('is null when neither name has a profile', () => {
     expect(matchVenueProfileKey(keys, { venueName: 'Elsewhere', location: null })).toBeNull();
   });

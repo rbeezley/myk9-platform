@@ -18,6 +18,7 @@ import { fileToDataUrl, resolvePdfCoverImageSrc } from './coverImageDataUrl';
 import { withGenerationTimeout } from './withGenerationTimeout';
 import { stripPlaceholderNarratives } from './premiumNarratives';
 import { PremiumPdfPreviewOverlay } from './PremiumPdfPreviewOverlay';
+import { reconcileVenueSupplemental } from './venueProfileForShow';
 import { cachedDraftFor, withFreshFacts, type PremiumDraftCache } from './premiumDraftCache';
 import { buildFinalPremium } from './buildFinalPremium';
 import { usePremiumDraftSync } from './usePremiumDraftSync';
@@ -169,6 +170,8 @@ export function PremiumContentEditor({
     if (original && factsPendingRef.current) {
       factsPendingRef.current = false;
       setOriginal(withFreshFacts(initialPremium, original));
+      // The restored text keeps its edits, but the venue's vet and hotels follow the show's venue.
+      setSupplemental(s => (s ? reconcileVenueSupplemental(s, initialPremium.supplemental) : s));
       return;
     }
     if (original) return;

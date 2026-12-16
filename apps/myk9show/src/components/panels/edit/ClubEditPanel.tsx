@@ -19,7 +19,7 @@ import ClubPhotoDialog from '@/components/clubs/ClubPhotoDialog';
 import { AccentColorPicker } from '@/components/ui/accent-color-picker';
 import type { Club } from '@/types/club-types';
 import { PremiumTemplatesTab } from './ClubEditPanel/PremiumTemplatesTab';
-import { VenueProfilesSection } from './ClubEditPanel/VenueProfilesSection';
+import { onDemandOnline } from '@/components/common/onDemandOnline';
 import { ClubTabsList } from './ClubEditPanel/ClubTabsList';
 import {
   CLUB_TAB_LABEL,
@@ -33,6 +33,10 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { ClubNumbersCard } from './ClubEditPanel/ClubNumbersCard';
 import type { ClubNumbersDraft } from './ClubEditPanel/useClubNumbersDraft';
 import { useClubPanelSave } from './ClubEditPanel/useClubPanelSave';
+
+const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
+  import('./ClubEditPanel/VenueProfilesSection').then(module => module.VenueProfilesSection)
+);
 
 interface ClubEditPanelProps {
   open: boolean;

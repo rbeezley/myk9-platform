@@ -21,17 +21,17 @@ export interface VenueProfileRow {
 
 /**
  * The key of the profile that applies to a show. The show editor saves the venue as the show's Location (the
- * saved venue name is read-only there), so a profile is matched on the Location first, then on the saved venue name.
+ * saved venue name is read-only there), so a profile is matched on the Location, or on the saved venue name when the Location is blank.
  * Null when no profile has either name.
  */
 export function matchVenueProfileKey(
   profileKeys: ReadonlyArray<string>,
   show: { venueName?: string | null | undefined; location?: string | null | undefined }
 ): string | null {
-  for (const candidate of [venueKey(show.location), venueKey(show.venueName)]) {
-    if (candidate && profileKeys.includes(candidate)) return candidate;
-  }
-  return null;
+  // The Location is what the show editor changes, so when it is filled in it alone decides: a show moved to a
+  // venue with no profile falls back to the template, never to the old saved venue name.
+  const candidate = venueKey(show.location) ?? venueKey(show.venueName);
+  return candidate && profileKeys.includes(candidate) ? candidate : null;
 }
 
 export function venueKey(venueName: string | null | undefined): string | null {

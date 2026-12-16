@@ -25,7 +25,7 @@ describe('PageHeader', () => {
         title="Shows"
       />
     );
-    expect(screen.getByText('Home')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
     // "Shows" appears in both the sr-only h1 and the breadcrumb
     expect(screen.getAllByText('Shows')).toHaveLength(2);
   });
@@ -45,7 +45,8 @@ describe('PageHeader', () => {
       'href',
       '/secretary/dashboard'
     );
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('min-h-11');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('h-11', 'w-11');
+    expect(screen.queryByText('Home')).not.toBeInTheDocument();
   });
 
   it('renders sr-only title for accessibility', () => {

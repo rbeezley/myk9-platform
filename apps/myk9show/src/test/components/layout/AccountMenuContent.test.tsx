@@ -480,9 +480,16 @@ describe('AccountMenuContent sign-out guard (MYK9-202)', () => {
 });
 
 describe('AccountMenuContent save status', () => {
+  it('describes queued edits as local while online', async () => {
+    syncState.status = 'pending';
+    syncState.queueSize = 1;
+    renderOpenAccountMenu();
+    await waitFor(() => expect(screen.getByText('Changes saved on this device')).toBeVisible());
+  });
+
   it.each([
     { isOnline: true, status: 'synced' as const, expected: 'All changes saved' },
-    { isOnline: true, status: 'pending' as const, expected: 'Saving changes...' },
+    { isOnline: true, status: 'pending' as const, expected: 'Checking for changes…' },
     { isOnline: true, status: 'error' as const, expected: 'Some changes need attention' },
     {
       isOnline: false,

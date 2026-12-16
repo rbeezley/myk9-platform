@@ -189,6 +189,10 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
 
     // The only trial holding a class offers "Apply to all"; none has a previous trial yet
     // except the ones after it, and those hold nothing.
+    // The button states exactly what it copies before the tap (MYK9-3149).
+    expect(screen.getByRole('button', { name: /Apply to all trials/ })).toHaveTextContent(
+      'Copy 1 class to 2 trials'
+    );
     await user.click(screen.getByRole('button', { name: /Apply to all trials/ }));
 
     await waitFor(() =>

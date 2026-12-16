@@ -1994,7 +1994,7 @@ VALUES
    'withdrawn', 'refunded', 30.00, NULL, NULL, false,
    'Exhibitor withdrew before the show; full refund issued.',
    30.00, 'Demo refund for the withdrawn-entry walk fixture.',
-   ((CURRENT_DATE - 16)::timestamp AT TIME ZONE 'UTC'), 1),
+   ((CURRENT_DATE - 10)::timestamp AT TIME ZONE 'UTC'), 1),
   ('dededede-0000-0000-0000-000000000060',
    'dededede-0000-0000-0000-000000000042', 'dec1a55e-0000-0000-0000-000000000033',
    'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000021',
@@ -2002,7 +2002,7 @@ VALUES
    'withdrawn', 'refunded', 30.00, NULL, NULL, false,
    'Exhibitor withdrew before the show; full refund issued.',
    30.00, 'Demo refund for the withdrawn-entry walk fixture (exhibitor-owned).',
-   ((CURRENT_DATE - 16)::timestamp AT TIME ZONE 'UTC'), 1);
+   ((CURRENT_DATE - 10)::timestamp AT TIME ZONE 'UTC'), 1);
 
 -- 9b. ENTRY FORMS FOR EVERY OTHER SEEDED ENTRY (MYK9-2190). Every seeded entry that is not
 --    a card entry has an entry form, one per exhibitor per show, as MYK9-1930 gives a desk
@@ -2036,6 +2036,11 @@ WHERE id IN (
   'dededede-0000-0000-0000-000000000058',
   'dededede-0000-0000-0000-000000000069'
 );
+-- MYK9-3132: the same order also paid for the withdrawn, refunded pair (059, 060), so their
+-- $30 refund stamps (refunded_at after paid_at) have card money behind them: the Financial
+-- Report counts $60 collected and $60 refunded for them instead of a "Refunded" line the
+-- totals never contain. A refund stamp makes an entry not card-paid
+-- (private.entry_is_card_paid), so the form's card coverage stays the six entries' $180.
 -- The six paid entries on ...070 (051, 052, 055, 056, 067, 068) are card-paid in the demo
 -- story, so their $180 is CARD COVERAGE, not desk money: one succeeded Stripe order lists
 -- them, exactly as a real succeeded order does (private.enrollment_card_covered_cents counts
@@ -2055,11 +2060,12 @@ VALUES (
   'dededede-0000-0000-0000-000000000072',
   'dededede-0000-0000-0000-000000000010',
   'dededede-0000-0000-0000-000000000070',
-  'succeeded', 'entry', 18000, 18000, 0, 0,
+  'succeeded', 'entry', 24000, 24000, 0, 0,
   ARRAY[
     'dededede-0000-0000-0000-000000000051', 'dededede-0000-0000-0000-000000000052',
     'dededede-0000-0000-0000-000000000055', 'dededede-0000-0000-0000-000000000056',
-    'dededede-0000-0000-0000-000000000067', 'dededede-0000-0000-0000-000000000068'
+    'dededede-0000-0000-0000-000000000067', 'dededede-0000-0000-0000-000000000068',
+    'dededede-0000-0000-0000-000000000059', 'dededede-0000-0000-0000-000000000060'
   ]::uuid[],
   'pi_seeddemo_multidog_order',
   ((CURRENT_DATE - 14)::timestamp AT TIME ZONE 'UTC')

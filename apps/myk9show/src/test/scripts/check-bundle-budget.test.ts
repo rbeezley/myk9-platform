@@ -454,7 +454,8 @@ describe('check-bundle-budget — precache rules', () => {
   // had 0.5 KB left; the club waiver screens load on first use, the wizard's clone copy stays).
   // Then 12560 (MYK9-3070, 2026-12-16: the draw window rule measured 12552.7).
   // Then 12568 (MYK9-3126, 2026-12-16: the premium rule text measured 12562.4).
-  // Then 12576 (MYK9-3128, 2026-12-16: the venue profile resolver measured 12570.8).
+  // Then 12576 (MYK9-3147, 2026-12-16: the entry-access wording measured 12568.6).
+  // MYK9-3128 (2026-12-16): the venue profile resolver measured 12574, so 12576 stands.
   // It only comes down from here.
   it('pins the precache ceilings', () => {
     expect(BUDGETS.precacheTotalKb).toBe(12576);

@@ -5,9 +5,10 @@
  * already scoped to one show, no longer asks for a show or a class.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, createTestQueryClient } from '@/test/utils/testUtils';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
+import { useTrialStore } from '@/store/trialStore';
 import WaitlistManagementPage from '../index';
 
 const state = vi.hoisted(() => ({
@@ -132,7 +133,15 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
     queryFn: () =>
       state.settingsPending
         ? new Promise<never>(() => undefined)
-        : Promise.resolve({ config: { waitlistPaymentDeadlineHours: 24 }, autoOffer: false }),
+        : Promise.resolve({
+            config: {
+              waitlistPaymentDeadlineHours: 24,
+              entryCloseDate: '2026-09-01',
+              entryCloseTime: null,
+            },
+            autoOffer: false,
+            drawPeriod: { entryOpenDate: null, entryOpenTime: null },
+          }),
   }),
 }));
 
@@ -209,6 +218,62 @@ describe('WaitlistManagementPage', () => {
     expect(text.indexOf('Bella')).toBeGreaterThan(-1);
     expect(text.indexOf('Bella')).toBeLessThan(text.indexOf('Rexy'));
     expect(text.indexOf('Rexy')).toBeLessThan(text.indexOf('Tera'));
+  });
+
+  // MYK9-3148: the chosen day's details open far below the day cards; the heading must be
+  // scrolled to and focused so the click visibly does something.
+  describe('scrolling to the chosen day', () => {
+    const original = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    beforeEach(() => {
+      scroll.mockClear();
+      Element.prototype.scrollIntoView = scroll;
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    const scrolledIds = () => scroll.mock.contexts.map(c => (c as HTMLElement).id);
+
+    it('focuses and scrolls to the heading for the first and last day', async () => {
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
+
+      viewWaitList('Judge One');
+      const heading = await screen.findByTestId('waitlist-selected-heading');
+      expect(heading).toHaveTextContent('Judge One');
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show every class' }));
+      await screen.findByText('Otherjudge');
+      scroll.mockClear();
+
+      viewWaitList('Judge Two');
+      const second = await screen.findByTestId('waitlist-selected-heading');
+      expect(second).toHaveTextContent('Judge Two');
+      await waitFor(() => expect(second).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(second);
+    });
+
+    it("returns to the chosen day's own card, and View Waitlist works again from there", async () => {
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
+      viewWaitList('Judge Two');
+      const heading = await screen.findByTestId('waitlist-selected-heading');
+      await waitFor(() => expect(heading).toHaveFocus());
+      scroll.mockClear();
+
+      fireEvent.click(screen.getByRole('button', { name: "Back to this day's card" }));
+      expect(scrolledIds()).toEqual(['judge-day-card-j2-2026-10-10']);
+      const viewButton = document.getElementById('judge-day-card-j2-2026-10-10-view');
+      expect(viewButton).toHaveFocus();
+      scroll.mockClear();
+
+      // Same day again: still the selected day, but the tap scrolls back down.
+      fireEvent.click(viewButton as HTMLElement);
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
+    });
   });
 
   it("shows the judge-day numbers, not a class's, under the stat cards", async () => {
@@ -515,5 +580,45 @@ describe('WaitlistManagementPage', () => {
       expect(button.className).toContain('h-11');
       expect(button.className).not.toContain('h-8');
     }
+  });
+
+  // MYK9-3147: the page hands the card the show's entry window and the show's zone.
+  describe('entry access wiring', () => {
+    const readTrials = (ready: boolean) =>
+      useTrialStore.setState({
+        trials: ready
+          ? ([
+              { id: 't1', showId: 'show-1', trialDate: '2026-10-10', timezone: 'America/Chicago' },
+            ] as never)
+          : [],
+        trialsReadStatus: ready ? 'ready' : 'loading',
+      });
+
+    it('reads the settings window in the show zone and leads with the closed moment', async () => {
+      // Before the judge-day (Oct 10) and after the settings' close day (Sep 1), so the window
+      // decides, and a Chicago close prints CDT: a dropped zone would print EDT.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T15:00:00Z') });
+      try {
+        readTrials(true);
+        render(<WaitlistManagementPage showId="show-1" />);
+        await screen.findByText('Otherjudge');
+        viewWaitList('Judge One');
+        expect(await screen.findByText('Online entries closed')).toBeInTheDocument();
+        expect(screen.getByTestId('available-online')).toHaveTextContent(
+          'Entries closed Sep 1 at 11:59 PM CDT.'
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('claims nothing while the show zone is unread', async () => {
+      readTrials(false);
+      render(<WaitlistManagementPage showId="show-1" />);
+      await screen.findByText('Otherjudge');
+      viewWaitList('Judge One');
+      expect(await screen.findByText('Unused spots')).toBeInTheDocument();
+      expect(screen.queryByText('This day has passed')).not.toBeInTheDocument();
+    });
   });
 });

@@ -175,4 +175,26 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     const result = applyLocalPlacements([entry('a', { time: 0, timed: false })], offline(['a']));
     expect(placed(result, 'a')).toEqual([1, null]);
   });
+
+  it('freezes the snapshot once connected, even while a flip waits to be sent', () => {
+    const scores = {
+      a: scoreSignature({ faults: 0, points: null, time: 30 }),
+      b: scoreSignature({ faults: 0, points: null, time: 30 }),
+    };
+    const state: LocalPlacementState = {
+      ...EMPTY_STATE,
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 't',
+          className: 'x',
+          orders: [{ entryIds: ['b', 'a'], scores }],
+        },
+      ],
+    };
+    const offlineRun = applyLocalPlacements([entry('a'), entry('b')], offline([], state, true));
+    expect(offlineRun.snapshots['class-1']).toBeDefined();
+    const online = applyLocalPlacements([entry('a'), entry('b')], offline([], state, false));
+    expect(online.snapshots).toEqual({});
+  });
 });

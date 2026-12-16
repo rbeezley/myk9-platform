@@ -3,8 +3,10 @@ import {
   type LocalPlacement,
   type OverlayEntry,
 } from '@/features/placements/applyLocalPlacements';
+import { currentAuthUserId } from '@/features/placements/placementOwner';
 import { isTimedTrialType } from '@/features/placements/placementRule';
 import {
+  ownsLocalPlacements,
   readLocalPlacements,
   updateLocalPlacements,
 } from '@/features/placements/localPlacementStore';
@@ -54,7 +56,11 @@ export async function computeLocalPlacements(
   showId: string,
   replicated: readonly ReplicatedEntry[]
 ): Promise<Map<string, LocalPlacement> | null> {
-  const state = readLocalPlacements(showId);
+  const stored = readLocalPlacements(showId);
+  const userId = await currentAuthUserId();
+  // Another account's waiting placements are neither shown nor sent here.
+  if (!ownsLocalPlacements(stored, userId)) return null;
+  const state = stored;
   const unsyncedIds = new Set(replicated.filter(hasUnsyncedLocalWrite).map(entry => entry.id));
   const offline = isOffline();
   const hasState = Object.keys(state.snapshots).length > 0 || state.flips.length > 0;
@@ -107,6 +113,7 @@ export async function computeLocalPlacements(
   if (Object.keys(result.snapshots).length > 0) {
     updateLocalPlacements(showId, current => ({
       ...current,
+      userId: current.userId ?? userId,
       snapshots: { ...current.snapshots, ...result.snapshots },
     }));
   }

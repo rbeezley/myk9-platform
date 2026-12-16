@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { queryKeys } from '@/lib/queryClient';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
   readLocalPlacements,
@@ -19,11 +20,6 @@ import {
 } from './reconcileLocalPlacements';
 
 const RETRY_MS = 4000;
-interface Runner {
-  again: boolean;
-  promise: Promise<ReconcileOutcome>;
-}
-const running = new Map<string, Runner>();
 
 function storedTie(value: unknown): StoredTie {
   return value === 'unresolved' || value === 'shared' ? value : null;
@@ -38,10 +34,13 @@ function placementNumber(value: unknown): number | null {
 function depsFor(showId: string): ReconcileDeps {
   return {
     showId,
+    currentUserId: currentAuthUserId,
     isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
     hasPendingWrites: () => replicatedEntriesTable.hasPendingWritesForShow(showId),
     sendFlips: recordCoinFlips,
     pullShow: async () => {
+      // A download already running may have started before the flips were sent.
+      await replicatedEntriesTable.whenShowSyncSettles(showId);
       const result = await replicatedEntriesTable.sync(showId);
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
@@ -66,67 +65,83 @@ function depsFor(showId: string): ReconcileDeps {
 }
 
 /**
+ * One reconciler per show for the whole page, not per mounted reader: it owns its own retry
+ * timer, so a screen unmounting never strands the work. A request that arrives while a pass runs
+ * marks it to go round again.
+ */
+interface ShowRun {
+  running: boolean;
+  again: boolean;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  noticesSeen: number;
+}
+const runs = new Map<string, ShowRun>();
+
+function runFor(showId: string): ShowRun {
+  let run = runs.get(showId);
+  if (!run) {
+    run = {
+      running: false,
+      again: false,
+      timer: undefined,
+      noticesSeen: readLocalPlacements(showId).notices.length,
+    };
+    runs.set(showId, run);
+  }
+  return run;
+}
+
+export async function requestReconcile(showId: string, queryClient: QueryClient): Promise<void> {
+  const run = runFor(showId);
+  if (run.running) {
+    run.again = true;
+    return;
+  }
+  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  if (run.timer) clearTimeout(run.timer);
+  run.timer = undefined;
+  run.running = true;
+  let outcome: ReconcileOutcome = 'nothing';
+  let changed = false;
+  try {
+    do {
+      run.again = false;
+      outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
+        () => 'waiting' as ReconcileOutcome
+      );
+      if (outcome === 'done') changed = true;
+      const notices = readLocalPlacements(showId).notices.length;
+      if (notices > run.noticesSeen) {
+        toast.warning('Some placements changed after reconnecting', {
+          description: 'Open the class to see which dogs.',
+        });
+      }
+      run.noticesSeen = notices;
+    } while (run.again && outcome !== 'waiting');
+  } finally {
+    run.running = false;
+  }
+  if (changed) void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
+  if (outcome === 'waiting') {
+    run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
+  }
+}
+
+/**
  * MYK9-3130: while this laptop holds placements or coin flips the server has not answered, keep
- * trying to reconcile them (on reconnecting, and every few seconds while a score is still being
- * sent). Mounted with the show's entries read, so it runs wherever the secretary works.
+ * trying to reconcile them (on reconnecting, on a change, and every few seconds while a score is
+ * still being sent). Mounted with the show's entries read, so it runs wherever the secretary works.
  */
 export function useReconcileLocalPlacements(showId: string, enabled: boolean): void {
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!showId || !enabled) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const attempt = async () => {
-      if (cancelled || isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
-      // One pass per show at a time, shared by every mounted reader. A request that arrives
-      // while a pass runs marks it to go round again, so a change saved mid-pass is not missed.
-      const existing = running.get(showId);
-      if (existing) {
-        existing.again = true;
-        return;
-      }
-      const runner: Runner = { again: false, promise: Promise.resolve('nothing') };
-      running.set(showId, runner);
-      runner.promise = (async () => {
-        let outcome: ReconcileOutcome = 'nothing';
-        let changed = false;
-        do {
-          runner.again = false;
-          const before = readLocalPlacements(showId).notices.length;
-          outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
-            () => 'waiting' as ReconcileOutcome
-          );
-          if (outcome === 'done') {
-            changed = true;
-            if (readLocalPlacements(showId).notices.length > before) {
-              toast.warning('Some placements changed after reconnecting', {
-                description: 'Open the class to see which dogs.',
-              });
-            }
-          }
-        } while (runner.again && outcome !== 'waiting');
-        if (changed) {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
-        }
-        return outcome;
-      })().finally(() => running.delete(showId));
-      const outcome = await runner.promise;
-      if (cancelled) return;
-      if (outcome === 'waiting') timer = setTimeout(() => void attempt(), RETRY_MS);
-    };
-
-    const start = () => {
-      if (timer) clearTimeout(timer);
-      void attempt();
-    };
+    const start = () => void requestReconcile(showId, queryClient);
     start();
     window.addEventListener('online', start);
     const unsubscribe = subscribeLocalPlacements(showId, start);
     return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
       window.removeEventListener('online', start);
       unsubscribe();
     };

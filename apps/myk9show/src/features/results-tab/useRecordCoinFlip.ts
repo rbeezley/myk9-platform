@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { addPendingFlip, scoreSignature } from '@/features/placements/localPlacementStore';
+import { currentAuthUserId } from '@/features/placements/placementOwner';
 import { recordCoinFlips } from '@/features/show-map/classTiesMutations';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import { queryKeys } from '@/lib/queryClient';
@@ -42,15 +43,20 @@ export function useRecordCoinFlip(showId: string) {
     retry: false,
     mutationFn: async (input: CoinFlipInput): Promise<'sent' | 'kept'> => {
       if (!input.online) {
-        addPendingFlip(showId, {
-          classId: input.classId,
-          trialId: input.trialId,
-          className: input.className,
-          orders: input.orders.map(entryIds => ({
-            entryIds: [...entryIds],
-            scores: Object.fromEntries(entryIds.map(id => [id, input.scores[id] ?? ''])),
-          })),
-        });
+        const userId = await currentAuthUserId();
+        addPendingFlip(
+          showId,
+          {
+            classId: input.classId,
+            trialId: input.trialId,
+            className: input.className,
+            orders: input.orders.map(entryIds => ({
+              entryIds: [...entryIds],
+              scores: Object.fromEntries(entryIds.map(id => [id, input.scores[id] ?? ''])),
+            })),
+          },
+          userId
+        );
         await queryClient.invalidateQueries({ queryKey: queryKeys.showEntries(showId) });
         return 'kept';
       }

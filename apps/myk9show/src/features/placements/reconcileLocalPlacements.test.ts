@@ -21,6 +21,7 @@ const snapshot = (placementOfB: number) => ({
 function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
   return {
     showId: SHOW,
+    currentUserId: async () => 'user-1',
     isOnline: () => true,
     hasPendingWrites: async () => false,
     sendFlips: vi.fn(async () => undefined),
@@ -227,5 +228,81 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     await reconcileLocalPlacements(deps());
     const ids = readLocalPlacements(SHOW).notices.map(n => n.id);
     expect(new Set(ids).size).toBe(2);
+  });
+
+  it('settles each tie order alone: a refused first order does not discard the second', async () => {
+    const sent: string[] = [];
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [
+            { entryIds: ['b', 'a'], scores: { a: 's', b: 's' } },
+            { entryIds: ['d', 'c'], scores: { c: 's', d: 's' } },
+          ],
+        },
+      ],
+    });
+    await reconcileLocalPlacements(
+      deps({
+        readScores: async () => ({ a: 's', b: 's', c: 's', d: 's' }),
+        sendFlips: async input => {
+          const ids = input.orders[0]?.join(',') ?? '';
+          sent.push(ids);
+          if (ids === 'b,a') throw Object.assign(new Error('refused'), { code: 'MK016' });
+        },
+      })
+    );
+    expect(sent).toEqual(['b,a', 'd,c']);
+    const state = readLocalPlacements(SHOW);
+    expect(state.flips).toEqual([]);
+    expect(state.notices).toHaveLength(1);
+  });
+
+  it('keeps the second order when the first fails for a network reason', async () => {
+    withState({
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [
+            { entryIds: ['b', 'a'], scores: { a: 's', b: 's' } },
+            { entryIds: ['d', 'c'], scores: { c: 's', d: 's' } },
+          ],
+        },
+      ],
+    });
+    const outcome = await reconcileLocalPlacements(
+      deps({
+        readScores: async () => ({ a: 's', b: 's', c: 's', d: 's' }),
+        sendFlips: async () => {
+          throw new Error('network dropped');
+        },
+      })
+    );
+    expect(outcome).toBe('waiting');
+    expect(readLocalPlacements(SHOW).flips[0]?.orders).toHaveLength(2);
+  });
+
+  it('never sends or compares what another account recorded', async () => {
+    const sendFlips = vi.fn(async () => undefined);
+    withState({
+      userId: 'someone-else',
+      snapshots: { 'class-1': snapshot(3) },
+      flips: [
+        {
+          classId: 'class-1',
+          trialId: 'trial-1',
+          className: 'Container Novice',
+          orders: [{ entryIds: ['b', 'a'], scores: { a: 's', b: 's' } }],
+        },
+      ],
+    });
+    expect(await reconcileLocalPlacements(deps({ sendFlips }))).toBe('nothing');
+    expect(sendFlips).not.toHaveBeenCalled();
+    expect(readLocalPlacements(SHOW).flips).toHaveLength(1);
   });
 });

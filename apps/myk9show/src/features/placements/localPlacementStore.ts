@@ -51,6 +51,8 @@ export interface PlacementNotice {
 }
 
 export interface LocalPlacementState {
+  /** The signed-in account that recorded this; another account never sees or sends it. */
+  userId: string | null;
   flips: PendingFlip[];
   snapshots: Record<string, ClassSnapshot>;
   notices: PlacementNotice[];
@@ -59,7 +61,12 @@ export interface LocalPlacementState {
 const KEY_PREFIX = 'myk9.localPlacements.v1:';
 const CHANGE_EVENT = 'myk9:local-placements-changed';
 
-export const EMPTY_STATE: LocalPlacementState = { flips: [], snapshots: {}, notices: [] };
+export const EMPTY_STATE: LocalPlacementState = {
+  userId: null,
+  flips: [],
+  snapshots: {},
+  notices: [],
+};
 
 function storage(): Storage | null {
   try {
@@ -75,6 +82,7 @@ export function readLocalPlacements(showId: string): LocalPlacementState {
   try {
     const parsed = JSON.parse(raw) as Partial<LocalPlacementState>;
     return {
+      userId: typeof parsed.userId === 'string' ? parsed.userId : null,
       flips: Array.isArray(parsed.flips) ? parsed.flips : [],
       snapshots: parsed.snapshots && typeof parsed.snapshots === 'object' ? parsed.snapshots : {},
       notices: Array.isArray(parsed.notices) ? parsed.notices : [],
@@ -126,9 +134,10 @@ export function subscribeLocalPlacements(showId: string, listener: () => void): 
 }
 
 /** Saves a flip, replacing an earlier unsent one for the same class. */
-export function addPendingFlip(showId: string, flip: PendingFlip): void {
+export function addPendingFlip(showId: string, flip: PendingFlip, userId: string | null): void {
   updateLocalPlacements(showId, state => ({
     ...state,
+    userId: state.userId ?? userId,
     flips: [...state.flips.filter(f => f.classId !== flip.classId), flip],
   }));
 }
@@ -147,4 +156,28 @@ export function scoreSignature(entry: {
   time: number | null;
 }): string {
   return `${entry.faults ?? ''}|${entry.points ?? ''}|${entry.time ?? ''}`;
+}
+
+/** Whether the signed-in account may see and send what is stored (an unowned store is open). */
+export function ownsLocalPlacements(state: LocalPlacementState, userId: string | null): boolean {
+  return state.userId === null || state.userId === userId;
+}
+
+/** Removes one sent, refused or dropped tie order from its class's waiting flip. */
+export function settleFlipOrder(
+  showId: string,
+  classId: string,
+  order: StoredFlipOrder,
+  notice: PlacementNotice | null
+): void {
+  const key = JSON.stringify(order);
+  updateLocalPlacements(showId, state => ({
+    ...state,
+    flips: state.flips.flatMap(flip => {
+      if (flip.classId !== classId) return [flip];
+      const orders = flip.orders.filter(o => JSON.stringify(o) !== key);
+      return orders.length > 0 ? [{ ...flip, orders }] : [];
+    }),
+    notices: notice ? [...state.notices, notice] : state.notices,
+  }));
 }

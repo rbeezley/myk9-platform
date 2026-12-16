@@ -154,7 +154,9 @@ export function applyLocalPlacements(
         label: member.armband ? `Armband ${member.armband}, ${member.dogName}` : member.dogName,
       };
     }
-    if (holdsUnsent || flip) snapshots[classId] = snapshot;
+    // What the laptop showed while it was offline. Once connected the snapshot is frozen: a later
+    // pass must compare against what may already be printed, not against a newer answer.
+    if (context.offline && (holdsUnsent || flip)) snapshots[classId] = snapshot;
   }
   return { placements, snapshots };
 }

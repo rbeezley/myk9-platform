@@ -6,10 +6,11 @@
  */
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import {
+  ownsLocalPlacements,
   readLocalPlacements,
+  settleFlipOrder,
   updateLocalPlacements,
   type ClassSnapshot,
-  type PendingFlip,
   type PlacementNotice,
   type StoredTie,
 } from './localPlacementStore';
@@ -22,6 +23,7 @@ export interface ServerEntryPlacement {
 
 export interface ReconcileDeps {
   showId: string;
+  currentUserId: () => Promise<string | null>;
   isOnline: () => boolean;
   /** True while this device still holds a change the server has not acknowledged. */
   hasPendingWrites: () => Promise<boolean>;
@@ -63,6 +65,11 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
   return lines;
 }
 
+const DROPPED_LINE =
+  'A coin flip recorded here was dropped because a score changed. Record it again if the dogs are still tied.';
+const REFUSED_LINE =
+  'The coin flip recorded here could not be saved on myK9Show, because the scores changed. Record it again.';
+
 let noticeCounter = 0;
 
 /** Only the server's own refusals (the group is no longer exactly one tie) void a flip. */
@@ -81,46 +88,36 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   const start = readLocalPlacements(deps.showId);
   const classIds = new Set([...Object.keys(start.snapshots), ...start.flips.map(f => f.classId)]);
   if (classIds.size === 0) return 'nothing';
+  if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
   if (!deps.isOnline() || (await deps.hasPendingWrites())) return 'waiting';
 
-  // 1. The flips, after the scores they were judged against reached the server. Each flip is
-  // settled on its own: sent, or voided with a notice, and removed from the store in the same
-  // step, so a failure later never loses the notice or sends the flip twice.
-  const noticeFor1 = (flip: PendingFlip, line: string) =>
-    noticeFor(flip.classId, flip.className, [line]);
+  // 1. The flips, after the scores they were judged against reached the server. Each tie order
+  // is settled on its own (sent, dropped or refused) and leaves the store in the same step as
+  // its notice, so a later failure never loses a notice, sends it twice or voids another order.
   for (const flip of start.flips) {
-    const settle = (notice: PlacementNotice | null) =>
-      updateLocalPlacements(deps.showId, current => ({
-        ...current,
-        flips: current.flips.filter(f => JSON.stringify(f) !== JSON.stringify(flip)),
-        notices: notice ? [...current.notices, notice] : current.notices,
-      }));
     const scores = await deps.readScores(flip.classId);
-    const kept = flip.orders.filter(order =>
-      order.entryIds.every(id => scores[id] !== undefined && scores[id] === order.scores[id])
-    );
-    const dropped =
-      kept.length < flip.orders.length
-        ? noticeFor1(
-            flip,
-            'A coin flip recorded here was dropped because a score changed. Record it again if the dogs are still tied.'
-          )
-        : null;
-    if (kept.length === 0) {
-      settle(dropped);
-      continue;
-    }
-    try {
-      await deps.sendFlips({ classId: flip.classId, orders: kept.map(o => o.entryIds) });
-      settle(dropped);
-    } catch (error) {
-      if (!isFlipRefusal(error)) return 'waiting';
-      settle(
-        noticeFor1(
-          flip,
-          'The coin flip recorded here could not be saved on myK9Show, because the scores changed. Record it again.'
-        )
+    for (const order of flip.orders) {
+      const settle = (line: string | null) =>
+        settleFlipOrder(
+          deps.showId,
+          flip.classId,
+          order,
+          line ? noticeFor(flip.classId, flip.className, [line]) : null
+        );
+      const unchanged = order.entryIds.every(
+        id => scores[id] !== undefined && scores[id] === order.scores[id]
       );
+      if (!unchanged) {
+        settle(DROPPED_LINE);
+        continue;
+      }
+      try {
+        await deps.sendFlips({ classId: flip.classId, orders: [order.entryIds] });
+        settle(null);
+      } catch (error) {
+        if (!isFlipRefusal(error)) return 'waiting';
+        settle(REFUSED_LINE);
+      }
     }
   }
 
@@ -145,7 +142,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
       }
     }
     return {
-      flips: current.flips,
+      ...current,
       snapshots,
       notices: [...current.notices, ...notices],
     };

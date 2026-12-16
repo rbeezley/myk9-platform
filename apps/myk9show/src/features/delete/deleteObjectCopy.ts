@@ -124,6 +124,18 @@ const SHOW_REFUND_NOTE =
 const SHOW_REFUND_NOTE_CANCELLED =
   ' Refunds are not automatic: open Show details to refund online-paid entries.';
 
+/** What keeps a show: its paid or scored entries, its other money records (MYK9-3114), or both. */
+function showBlockedPhrase(preview: DeletePreview): string {
+  if (preview.money > 0 && preview.paid === 0 && preview.scored === 0) return SHOW_MONEY_PHRASE;
+  return paidScoredPhrase(preview.paid, preview.scored);
+}
+
+/**
+ * A show whose only blocker is money that is not a paid entry: a refund, a desk
+ * payment, a card order, a checkout or a payment link (MYK9-3114).
+ */
+export const SHOW_MONEY_PHRASE = 'Payments are on record';
+
 /** Why a single item cannot be deleted, naming the paid or scored work. */
 export function blockedReason(
   kind: DeleteObjectKind,
@@ -132,7 +144,7 @@ export function blockedReason(
 ): string {
   switch (kind) {
     case 'show': {
-      const phrase = paidScoredPhrase(preview.paid, preview.scored);
+      const phrase = showBlockedPhrase(preview);
       if (showStatus === 'completed') {
         // A closed show already ran: "cancel it" is not an option (MYK9-2430).
         return `${phrase}, so this show cannot be deleted.`;
@@ -173,7 +185,7 @@ export function bulkBlockedReason(
     case 'person':
       return `${names} still ${plural ? 'own' : 'owns'} dogs. ${leaveOut}`;
     case 'show':
-      return `${names} ${has} paid or scored entries, so ${plural ? 'they cannot' : 'it cannot'} be deleted. If ${plural ? 'they are' : 'it is'} not going ahead, cancel ${plural ? 'them' : 'it'}. ${leaveOut}`;
+      return `${names} ${has} payments or scored entries, so ${plural ? 'they cannot' : 'it cannot'} be deleted. If ${plural ? 'they are' : 'it is'} not going ahead, cancel ${plural ? 'them' : 'it'}. ${leaveOut}`;
     case 'entry':
       return `${names} ${plural ? 'are' : 'is'} paid or scored. Use Withdraw or Pull instead. ${leaveOut}`;
     default:

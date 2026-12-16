@@ -106,7 +106,7 @@ describe('deleteRecords: the one client delete service', () => {
       {
         target: show,
         message:
-          'This show has paid or scored entries, so it cannot be deleted. If it is not going ahead, cancel it.',
+          'This show has payments or scored entries, so it cannot be deleted. If it is not going ahead, cancel it.',
       },
     ]);
   });
@@ -234,7 +234,7 @@ describe('server refusals in plain language (no raw error text)', () => {
     [
       'show',
       'MK010',
-      'This show has paid or scored entries, so it cannot be deleted. If it is not going ahead, cancel it.',
+      'This show has payments or scored entries, so it cannot be deleted. If it is not going ahead, cancel it.',
     ],
     [
       'trial',
@@ -357,6 +357,7 @@ describe('delete_preview reply and failures', () => {
         paid_amount: 420.5,
         stripe_retained: 1,
         stripe_retained_amount: 30,
+        money: 2,
       })
     ).toEqual({
       trials: 2,
@@ -370,6 +371,7 @@ describe('delete_preview reply and failures', () => {
       paid_amount: 420.5,
       stripe_retained: 1,
       stripe_retained_amount: 30,
+      money: 2,
     });
   });
 });

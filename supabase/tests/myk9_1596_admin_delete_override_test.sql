@@ -51,7 +51,8 @@ FROM public.roles r WHERE r.name = 'site_admin';
 
 -- S1/T1/K1: the show-scope arena. E1 paid through Stripe ($30), E2 paid in cash ($20),
 --   E5 Stripe $30 refunded $5 (status 'refunded', $25 still held), E6 Stripe $20 refunded
---   in full (nothing held). E5 and E6 are not blocking.
+--   in full (nothing held). E5 and E6 are not paid, but a show delete counts them as
+--   money records (MYK9-3114), so the show preview's blocking is 4.
 -- S2/T2/K2: the trial-scope arena. E3 paid through Stripe ($40).
 -- S3/T3/K3: the class-scope arena. E4 scored, never paid.
 INSERT INTO public.shows (id, name, organization, start_date, end_date, status, club_id)
@@ -170,7 +171,7 @@ DECLARE
   v_preview jsonb;
 BEGIN
   v_preview := public.delete_preview('show', '00000000-0000-0000-0000-000001596031');
-  IF NOT (v_preview @> '{"paid":2,"blocking":2,"paid_amount":50,"stripe_retained":2,"stripe_retained_amount":55}'::jsonb) THEN
+  IF NOT (v_preview @> '{"paid":2,"blocking":4,"money":2,"paid_amount":50,"stripe_retained":2,"stripe_retained_amount":55}'::jsonb) THEN
     RAISE EXCEPTION 'FAIL show preview money wrong: %', v_preview;
   END IF;
   v_preview := public.delete_preview('trial', '00000000-0000-0000-0000-000001596042');

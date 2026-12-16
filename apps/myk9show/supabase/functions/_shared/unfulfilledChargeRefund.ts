@@ -36,7 +36,9 @@ export type UnfulfilledChargeReason =
   | 'cart_classes_not_in_show'
   | 'paid_amount_mismatch'
   | 'cart_not_claimable'
-  | 'stale_checkout';
+  | 'stale_checkout'
+  // MYK9-3114: the show was deleted before the payment landed.
+  | 'show_deleted';
 
 export interface UnfulfilledChargeInput {
   sessionId: string;

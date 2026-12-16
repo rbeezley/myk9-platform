@@ -125,6 +125,7 @@ const REASON_TEXT: Record<string, string> = {
   paid_amount_mismatch: 'The amount paid did not match the cart total, so no entries were made.',
   cart_not_claimable: 'The cart could not be turned into entries, so no entries were made.',
   stale_checkout: 'Paid on an out-of-date checkout, so no entries were made.',
+  show_deleted: 'Paid after the show was deleted, so no entries were made.',
   // MYK9-2497: queue_duplicate_subscription_refund.
   duplicate_subscription:
     'A second premium subscription for a customer who already had one, so its first payment is owed back.',

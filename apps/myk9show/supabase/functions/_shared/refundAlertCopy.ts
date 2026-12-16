@@ -162,6 +162,20 @@ export function noCartChargeAlert(input: { sessionId: string; cartId: string }):
   };
 }
 
+/**
+ * The cart's show was deleted before this payment landed (reason show_deleted,
+ * MYK9-3114): a secretary may delete a show with no money on record while a
+ * Stripe page for it is still open.
+ */
+export function showDeletedChargeAlert(input: { sessionId: string; cartId: string }): AlertCopy {
+  return {
+    title: 'Paid checkout for a deleted show — refund awaiting approval',
+    html: `Checkout session <code>${input.sessionId}</code> was PAID, but the show of cart
+     <code>${input.cartId}</code> had been deleted. ${QUEUED_IN_FULL} If the show is
+     restored and you enter the entries by hand instead, resolve the request without a refund.`,
+  };
+}
+
 /** A cart class failed the show-membership filter (reason cart_classes_not_in_show). */
 export function cartClassesNotInShowChargeAlert(input: {
   sessionId: string;
@@ -415,6 +429,7 @@ export const REFUND_ALERT_BUILDERS: Record<string, () => AlertCopy> = {
     }),
   unclaimableCartChargeAlert: () =>
     unclaimableCartChargeAlert({ sessionId: 'cs_1', cartId: 'cart-1', cartStatus: 'submitted' }),
+  showDeletedChargeAlert: () => showDeletedChargeAlert({ sessionId: 'cs_1', cartId: 'cart-1' }),
   staleCheckoutChargeAlert: () =>
     staleCheckoutChargeAlert({ sessionId: 'cs_1', cartId: 'cart-1', staleReason: 'cart changed' }),
   unfulfilledChargeMissingInputsAlert: () =>

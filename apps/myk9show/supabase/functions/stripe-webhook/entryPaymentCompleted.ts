@@ -20,6 +20,7 @@ import {
   cartClassesNotInShowChargeAlert,
   noCartChargeAlert,
   paidAmountMismatchChargeAlert,
+  showDeletedChargeAlert,
   staleCheckoutChargeAlert,
 } from '../_shared/refundAlertCopy.ts';
 import {
@@ -202,7 +203,7 @@ export async function handleEntryPaymentCompleted(
     .from('shows')
     // MYK9-1198: the trials carry the show's zone, which decides the day-of tier.
     .select(
-      'pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, trials(id, date, timezone)'
+      'pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, deleted_at, trials(id, date, timezone)'
     )
     .eq('id', cart.show_id)
     .single();
@@ -236,6 +237,24 @@ export async function handleEntryPaymentCompleted(
        re-send the event from the Stripe dashboard (Developers → Events → Resend).</p>`,
       { source: 'stripe-webhook', dedupeKey: `checkout-verify-failed-${session.id}` }
     );
+    return;
+  }
+
+  // MYK9-3114: the show was deleted while this page was open (a secretary may
+  // delete a show with no money on record). Entries cannot be created under a
+  // deleted show, so the full charge waits for refund approval.
+  if (showFees.deleted_at) {
+    console.error(
+      `CRITICAL: paid session ${session.id} for cart ${cartId} of deleted show ${cart.show_id}`
+    );
+    await queueUnfulfilledCharge(session, {
+      reason: 'show_deleted',
+      cartId,
+      showId: cart.show_id ?? null,
+      detail: { show_deleted_at: showFees.deleted_at },
+      chargedCents: freshTotalCents,
+      copy: showDeletedChargeAlert({ sessionId: session.id, cartId }),
+    });
     return;
   }
 

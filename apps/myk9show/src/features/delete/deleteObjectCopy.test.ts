@@ -113,6 +113,13 @@ describe('delete dialog copy', () => {
     expect(blockedReason('show', preview({ paid: 3, scored: 2, blocking: 5 }), 'completed')).toBe(
       '3 entries are paid and 2 are scored, so this show cannot be deleted.'
     );
+    // MYK9-3114: a refund, desk payment, card order, checkout or payment link blocks too.
+    expect(blockedReason('show', preview({ money: 2, blocking: 2 }))).toBe(
+      'Payments are on record, so this show cannot be deleted. If it is not going ahead, cancel it.'
+    );
+    expect(blockedReason('show', preview({ paid: 1, money: 1, blocking: 2 }))).toBe(
+      '1 entry is paid, so this show cannot be deleted. If it is not going ahead, cancel it. Refunds are not automatic: after cancelling, open Show details to refund online-paid entries.'
+    );
     expect(blockedReason('trial', preview({ scored: 2, blocking: 2 }))).toBe(
       '2 entries are scored. Withdraw or Pull those entries first.'
     );
@@ -139,7 +146,7 @@ describe('delete dialog copy', () => {
     expect(bulkNameList(many.slice(0, 5))).toBe('A, B, C, D and E');
     expect(bulkNameList(many)).toBe('A, B, C, D, E and 2 more');
     expect(bulkBlockedReason('show', [target('Spring Show')])).toBe(
-      'Spring Show has paid or scored entries, so it cannot be deleted. If it is not going ahead, cancel it. Leave it out of the selection to delete the rest.'
+      'Spring Show has payments or scored entries, so it cannot be deleted. If it is not going ahead, cancel it. Leave it out of the selection to delete the rest.'
     );
   });
 

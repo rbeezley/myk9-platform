@@ -8,7 +8,12 @@ import type { DeleteObjectKind, DeletePreview } from './deleteTypes';
 
 const entries = (n: number) => (n === 1 ? 'entry' : 'entries');
 
-/** "14 paid entries, $420.00 recorded, and 3 scored entries". */
+/**
+ * "Deleting anyway removes 14 paid entries, $420.00 recorded, and 3 scored entries.
+ * No refund is issued." MYK9-3114: a show blocked only by other money records
+ * (refunds, desk payments, card orders, paid carts and links) says how many
+ * stay on file.
+ */
 export function overrideConsequence(preview: DeletePreview): string {
   const parts: string[] = [];
   if (preview.paid > 0) {
@@ -19,7 +24,15 @@ export function overrideConsequence(preview: DeletePreview): string {
   if (preview.scored > 0) {
     parts.push(`${preview.scored} scored ${entries(preview.scored)}`);
   }
-  return `Deleting anyway removes ${joinWords(parts)}. No refund is issued.`;
+  const removes =
+    parts.length > 0
+      ? `Deleting anyway removes ${joinWords(parts)}.`
+      : 'Deleting anyway removes it.';
+  const money =
+    preview.money > 0
+      ? ` ${preview.money} payment ${preview.money === 1 ? 'record stays' : 'records stay'} on file.`
+      : '';
+  return `${removes}${money} No refund is issued.`;
 }
 
 /** The online payments that stay captured. Only when some were paid by card with no refund. */

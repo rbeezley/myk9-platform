@@ -50,6 +50,12 @@ export interface DeletePreview {
   stripe_retained: number;
   /** Dollars still held on those entries (entry_fee minus refund_amount). */
   stripe_retained_amount: number;
+  /**
+   * Show only (MYK9-3114): recorded money beyond paid entries, such as
+   * refunded entries, desk payments, card orders, refund requests, paid carts and paid
+   * payment links. Already counted in `blocking`.
+   */
+  money: number;
 }
 
 /** Why the counts are not known. Each one keeps Delete disabled and says so. */

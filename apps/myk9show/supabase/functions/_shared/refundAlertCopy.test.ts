@@ -13,6 +13,7 @@ import {
   noCartChargeAlert,
   paidAmountMismatchChargeAlert,
   REFUND_ALERT_BUILDERS,
+  showDeletedChargeAlert,
   staleCheckoutChargeAlert,
   unclaimableCartChargeAlert,
 } from './refundAlertCopy';
@@ -180,6 +181,7 @@ const UNFULFILLED: [UnfulfilledChargeReason, AlertCopy][] = [
     unclaimableCartChargeAlert({ sessionId: 'cs', cartId: 'c', cartStatus: 'submitted' }),
   ],
   ['stale_checkout', staleCheckoutChargeAlert({ sessionId: 'cs', cartId: 'c', staleReason: 'x' })],
+  ['show_deleted', showDeletedChargeAlert({ sessionId: 'cs', cartId: 'c' })],
 ];
 
 function unfulfilledScenario(

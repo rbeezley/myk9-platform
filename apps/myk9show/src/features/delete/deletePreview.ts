@@ -25,6 +25,7 @@ const FIELDS = [
   'paid_amount',
   'stripe_retained',
   'stripe_retained_amount',
+  'money',
 ] as const satisfies readonly (keyof DeletePreview)[];
 
 export const EMPTY_PREVIEW: DeletePreview = {
@@ -39,6 +40,7 @@ export const EMPTY_PREVIEW: DeletePreview = {
   paid_amount: 0,
   stripe_retained: 0,
   stripe_retained_amount: 0,
+  money: 0,
 };
 
 /**

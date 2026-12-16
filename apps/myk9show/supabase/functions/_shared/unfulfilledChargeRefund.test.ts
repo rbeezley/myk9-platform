@@ -9,6 +9,7 @@ import {
   instructsManualRefund,
   noCartChargeAlert,
   paidAmountMismatchChargeAlert,
+  showDeletedChargeAlert,
   staleCheckoutChargeAlert,
   unclaimableCartChargeAlert,
 } from './refundAlertCopy';
@@ -72,6 +73,7 @@ const CASES: [UnfulfilledChargeReason, UnfulfilledChargeInput['copy']][] = [
     'stale_checkout',
     staleCheckoutChargeAlert({ sessionId: S, cartId: 'cart-1', staleReason: 'cart changed' }),
   ],
+  ['show_deleted', showDeletedChargeAlert({ sessionId: S, cartId: 'cart-1' })],
 ];
 
 function input(

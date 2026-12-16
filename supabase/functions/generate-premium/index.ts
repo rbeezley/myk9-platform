@@ -12,6 +12,7 @@ import {
 } from './showOfficialsRow.ts';
 import { narrativesForResponse } from './premiumNarratives.ts';
 import { premiumPublicFields } from './premiumPublicFields.ts';
+import { resolveVenueSupplemental, venueKey, type VenueProfileRow } from './venueProfile.ts';
 import {
   PREMIUM_JUDGE_ASSIGNMENTS_SELECT,
   premiumTrialJudges,
@@ -229,21 +230,21 @@ handle<GeneratePremiumPayload>(
     // MYK9-2635: the club and venue every public surface prints (null when unknown).
     const publicFields = premiumPublicFields(show, clubData);
 
-    // Build vetClinic as nested object matching PremiumSupplemental.vetClinic
-    const vetClinicName =
-      ((template as Record<string, unknown> | null)?.vet_clinic_name as string | null) ?? null;
-    const vetClinicAddress =
-      ((template as Record<string, unknown> | null)?.vet_clinic_address as string | null) ?? null;
-    const vetClinicPhone =
-      ((template as Record<string, unknown> | null)?.vet_clinic_phone as string | null) ?? null;
-    const vetClinic =
-      vetClinicName || vetClinicAddress || vetClinicPhone
-        ? {
-            name: vetClinicName ?? '',
-            address: vetClinicAddress ?? '',
-            phone: vetClinicPhone ?? '',
-          }
-        : null;
+    // MYK9-3128: what depends on where the trial is held (the vet, the hotels) comes from the club's profile for
+    // the show's venue; the template's own values stand in where the venue has none.
+    const profileKey = venueKey(show.venue_name as string | null);
+    const { data: venueProfile } = profileKey
+      ? await userClient
+          .from('club_venue_profiles')
+          .select('vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations')
+          .eq('club_id', show.club_id)
+          .eq('venue_key', profileKey)
+          .maybeSingle()
+      : { data: null };
+    const { vetClinic, accommodations } = resolveVenueSupplemental(
+      template as Record<string, unknown> | null,
+      venueProfile as VenueProfileRow | null
+    );
 
     const resolvedStyle = resolvePremiumStyle(
       (show as Record<string, unknown>).style as string | null | undefined,
@@ -316,7 +317,7 @@ handle<GeneratePremiumPayload>(
       trials,
       supplemental: {
         vetClinic,
-        accommodations: (template as Record<string, unknown> | null)?.accommodations ?? [],
+        accommodations,
         coverImageUrl:
           ((template as Record<string, unknown> | null)?.cover_image_url as string | null) ?? null,
         hospitalityNotes:

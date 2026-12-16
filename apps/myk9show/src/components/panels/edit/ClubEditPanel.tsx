@@ -19,6 +19,7 @@ import ClubPhotoDialog from '@/components/clubs/ClubPhotoDialog';
 import { AccentColorPicker } from '@/components/ui/accent-color-picker';
 import type { Club } from '@/types/club-types';
 import { PremiumTemplatesTab } from './ClubEditPanel/PremiumTemplatesTab';
+import { VenueProfilesSection } from './ClubEditPanel/VenueProfilesSection';
 import { ClubTabsList } from './ClubEditPanel/ClubTabsList';
 import {
   CLUB_TAB_LABEL,
@@ -282,7 +283,10 @@ const ClubEditForm: React.FC<{
               it has been created.
             </p>
           ) : (
-            <PremiumTemplatesTab clubId={clubId} onClose={onClose} />
+            <>
+              <PremiumTemplatesTab clubId={clubId} onClose={onClose} />
+              <VenueProfilesSection clubId={clubId} />
+            </>
           )}
         </TabsContent>
       </Tabs>

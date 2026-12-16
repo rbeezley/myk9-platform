@@ -103,7 +103,27 @@ function readStored(showId: string): LocalPlacementState {
  * Orders an online flip has replaced on the server. Kept in memory as well as in storage, so an
  * older order whose removal could not be written is never shown or sent over the newer one.
  */
-const retiredOrders = new Set<string>();
+const RETIRED_SESSION_KEY = 'myk9.localPlacements.retired.v1';
+function loadRetired(): Set<string> {
+  try {
+    const raw =
+      typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(RETIRED_SESSION_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter(k => typeof k === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+/** Also kept in this tab's session storage (its own quota), so a reload cannot bring one back. */
+const retiredOrders = loadRetired();
+function rememberRetired(key: string): void {
+  retiredOrders.add(key);
+  try {
+    sessionStorage.setItem(RETIRED_SESSION_KEY, JSON.stringify([...retiredOrders]));
+  } catch {
+    // Memory still holds it for this page load.
+  }
+}
 let orderCounter = 0;
 const orderKey = (showId: string, classId: string, order: StoredFlipOrder) =>
   `${showId}|${classId}|${order.id ?? JSON.stringify(order)}`;
@@ -229,7 +249,7 @@ export function retireFlipOrders(
     if (flip.classId !== classId) continue;
     for (const order of flip.orders) {
       if (order.entryIds.some(id => ids.has(id))) {
-        retiredOrders.add(orderKey(showId, classId, order));
+        rememberRetired(orderKey(showId, classId, order));
       }
     }
   }

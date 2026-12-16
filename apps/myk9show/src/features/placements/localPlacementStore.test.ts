@@ -108,4 +108,24 @@ describe('localPlacementStore (MYK9-3130)', () => {
     expect(purgeRetiredOrders('show-7')).toBe(true);
     expect(localStorage.getItem('myk9.localPlacements.v1:show-7')).toBeNull();
   });
+
+  it('keeps an order retired across a reload even when storage refused its removal', async () => {
+    addPendingFlip('show-6', flip(['b', 'a']), 'user-1');
+    const fail = () => {
+      throw new Error('storage blocked');
+    };
+    const spies = [
+      vi.spyOn(localStorage, 'setItem').mockImplementation(fail),
+      vi.spyOn(localStorage, 'removeItem').mockImplementation(fail),
+    ];
+    try {
+      retireFlipOrders('show-6', 'class-1', [['a', 'b']]);
+    } finally {
+      spies.forEach(spy => spy.mockRestore());
+    }
+    // A reload empties memory but not this tab's session storage.
+    vi.resetModules();
+    const reloaded = await import('./localPlacementStore');
+    expect(reloaded.readLocalPlacements('show-6').flips).toEqual([]);
+  });
 });

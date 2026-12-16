@@ -196,6 +196,6 @@ describe('useRecordCoinFlip', () => {
 
     await act(() => result.current.save(input).catch(() => undefined));
 
-    expect(toastError.mock.calls[0]?.[0]).toMatch(/older one waiting to be sent/);
+    expect(toastError.mock.calls[0]?.[0]).toMatch(/only partly saved/);
   });
 });

@@ -85,6 +85,11 @@ export function useRecordCoinFlip(showId: string) {
             code: 'PLACEMENTS_STALE_FLIP',
             cause,
           });
+        const partlySaved = (cause: unknown) =>
+          Object.assign(new Error('Coin flip partly saved'), {
+            code: 'PLACEMENTS_PARTLY_SAVED',
+            cause,
+          });
         try {
           // The server now holds each saved order; an older one queued offline must never
           // replay over it, even when a later group is refused.
@@ -97,7 +102,7 @@ export function useRecordCoinFlip(showId: string) {
           });
         } catch (error) {
           // A refusal of a later group must not hide that an earlier cleanup failed.
-          throw retireFailed ? staleFlip(error) : error;
+          throw retireFailed ? partlySaved(error) : error;
         } finally {
           invalidatePlacementReaders(queryClient, showId);
         }

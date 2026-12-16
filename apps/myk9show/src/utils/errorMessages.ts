@@ -62,6 +62,8 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
     'Another account has unsent placements on this laptop. Sign in with it to send them, then record the flip.',
   PLACEMENTS_NO_ACCOUNT:
     'We could not tell which account is signed in on this laptop. Connect once to refresh your sign-in, then record the flip.',
+  PLACEMENTS_PARTLY_SAVED:
+    'The coin flip was only partly saved. One group was refused, so look at the class again. An older flip this laptop is holding also could not be cleared: free some space and record the flip again.',
   PLACEMENTS_STALE_FLIP:
     'The new coin flip was saved, but this laptop could not clear an older one waiting to be sent. Free some space and record it again.',
   PLACEMENTS_NOT_KEPT:

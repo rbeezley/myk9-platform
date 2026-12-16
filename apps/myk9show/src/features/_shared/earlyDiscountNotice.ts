@@ -22,7 +22,7 @@ export interface EarlyDiscountNoticeInput {
 
 function parseFee(value: string | null | undefined): number | null {
   const fee = parseFloat((value ?? '').replace(/[$,]/g, ''));
-  return Number.isFinite(fee) ? fee : null;
+  return Number.isFinite(fee) && fee >= 0 ? fee : null;
 }
 
 function formatMoney(amount: number): string {

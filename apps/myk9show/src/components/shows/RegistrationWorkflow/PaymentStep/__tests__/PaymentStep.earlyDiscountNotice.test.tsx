@@ -5,10 +5,11 @@ import { PaymentStep } from '../index';
 import { usePaymentMethodResolution } from '../usePaymentMethodResolution';
 import type { PaymentStepProps } from '../types';
 
+const zone = vi.hoisted(() => ({ isReady: true }));
 vi.mock('@/hooks/useEntryWindowTimezone', () => ({
   useEntryWindowTimezone: () => ({
     timeZone: 'America/Chicago',
-    isReady: true,
+    isReady: zone.isReady,
     isUnavailable: false,
   }),
 }));
@@ -89,6 +90,21 @@ describe('PaymentStep: early-entry price line (MYK9-3101)', () => {
         'Early-entry price through Tuesday, March 3, 2099. After that the regular entry fee is $5 higher.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('says nothing until the show zone is known', () => {
+    zone.isReady = false;
+    try {
+      render(<PaymentStepHarness {...baseProps} />);
+      expect(screen.queryByText(/early-entry price/i)).not.toBeInTheDocument();
+    } finally {
+      zone.isReady = true;
+    }
+  });
+
+  it('says nothing on a random-draw entry, where nothing is due today', () => {
+    render(<PaymentStepHarness {...baseProps} drawEntry />);
+    expect(screen.queryByText(/early-entry price/i)).not.toBeInTheDocument();
   });
 
   it('says nothing on a waitlist-only selection, which takes no fee', () => {

@@ -47,6 +47,19 @@ describe('earlyDiscountNotice (MYK9-3101)', () => {
     expect(earlyDiscountNotice(input, ZONE, ON_LAST_DAY)).toBeNull();
   });
 
+  it("reads the date in the show's zone, not UTC", () => {
+    // 9 PM on March 3 in Chicago is already March 4 in UTC.
+    const lateEvening = new Date('2027-03-04T03:00:00Z');
+    expect(earlyDiscountNotice(show, ZONE, lateEvening)).toContain('Early-entry price through');
+    expect(earlyDiscountNotice(show, 'UTC', lateEvening)).toBe(
+      'The early-entry discount ended Wednesday, March 3, 2027.'
+    );
+  });
+
+  it('shows nothing for a negative fee, as the price rule ignores it', () => {
+    expect(earlyDiscountNotice({ ...show, preEntryFee: '-5' }, ZONE, ON_LAST_DAY)).toBeNull();
+  });
+
   it('shows nothing without a show', () => {
     expect(earlyDiscountNotice(undefined, ZONE, ON_LAST_DAY)).toBeNull();
   });

@@ -81,14 +81,16 @@ DialogOverlay.displayName = 'DialogOverlay';
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Popup> {
   /** False when the dialog draws its own close button where its layout needs it (the launcher). */
   showCloseButton?: boolean;
+  /** Extra classes for the backdrop (the launcher lifts it above the install banner). */
+  overlayClassName?: string;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Popup>,
   DialogContentProps
->(({ className, children, showCloseButton = true, ...props }, ref) => (
+>(({ className, overlayClassName, children, showCloseButton = true, ...props }, ref) => (
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay className={overlayClassName} />
     <DialogPrimitive.Popup
       ref={ref}
       className={cn(

@@ -157,6 +157,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        // Backdrop between the install banner (z-60) and the panel (z-70), so the banner dims too.
+        overlayClassName="z-[65]"
         initialFocus={inputRef}
         data-testid="launcher"
         style={drag.offset > 0 ? { transform: `translateY(${drag.offset}px)` } : undefined}
@@ -166,6 +168,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
           // A phone gets a bottom sheet; from sm up it is the centred panel.
           'max-w-none max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:translate-x-0 max-sm:translate-y-0',
           'rounded-t-2xl sm:rounded-lg',
+          // Above the fixed install banner (z-60) so its search box and close button stay clear.
+          'z-[70]',
           DESKTOP_WIDTH[layout.columns.length] ?? 'sm:max-w-5xl'
         )}
       >
@@ -210,7 +214,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
           <Command.List
             ref={listRef}
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-y-auto bg-background p-2 outline-none"
+            className="min-h-0 flex-1 overflow-y-auto bg-background p-2 pb-4 outline-none"
           >
             {/* One live region, always mounted, so the note is announced however many rows match. */}
             <p role="status" className="sr-only" data-testid="launcher-entries-status">

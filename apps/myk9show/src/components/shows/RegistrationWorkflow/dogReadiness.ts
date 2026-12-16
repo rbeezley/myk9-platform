@@ -9,6 +9,8 @@ export interface DogReadinessItem {
   fix: RegistrationFix;
   /** Short name for the chip's tooltip, e.g. "AKC registration". */
   label: string;
+  /** For a registration item: the first blocked registry, so the fix opens on the right one. */
+  registryId?: string | undefined;
 }
 
 export interface ReadinessTrial {
@@ -49,6 +51,7 @@ export function getDogReadinessItems({
   const items: DogReadinessItem[] = [];
 
   const registryLabels: string[] = [];
+  let firstBlockedRegistry: string | undefined;
   for (const trial of trials) {
     // Same resolution the class cards use, so the chip never disagrees with them.
     const registry = resolveConfiguredRegistryId(trial.registryId);
@@ -65,12 +68,19 @@ export function getDogReadinessItems({
         }).allowed
     );
     const name = registry ?? 'sanctioning organization';
-    if (blocked && !registryLabels.includes(name)) registryLabels.push(name);
+    if (blocked && !registryLabels.includes(name)) {
+      registryLabels.push(name);
+      if (registry && !firstBlockedRegistry) firstBlockedRegistry = registry;
+    }
   }
   // Reads empty for a failed read as well as for a dog with none; the class
   // cards say nothing then, so neither do we.
   if (registryLabels.length > 0 && dog.registrationsReadComplete !== false) {
-    items.push({ fix: 'registration', label: `${registryLabels.join(' / ')} registration` });
+    items.push({
+      fix: 'registration',
+      label: `${registryLabels.join(' / ')} registration`,
+      registryId: firstBlockedRegistry,
+    });
   }
 
   const addressBlocked = trials.some(

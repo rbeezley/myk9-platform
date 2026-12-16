@@ -30,6 +30,7 @@ const fees = {
   showPreEntryFee: 25,
   showDayOfShowFee: 35,
   showStartDate: '2026-11-10T00:00:00+00:00',
+  showEarlyDiscountEndsOn: null,
   classEntryFee: null,
 };
 
@@ -110,6 +111,7 @@ describe('cart pricing threads the show zone through', () => {
     pre_entry_fee: 25,
     day_of_show_fee: 35,
     start_date: '2026-11-10T00:00:00+00:00',
+    early_discount_ends_on: null,
     junior_handler_fee: null,
     timezone: 'America/New_York',
   };

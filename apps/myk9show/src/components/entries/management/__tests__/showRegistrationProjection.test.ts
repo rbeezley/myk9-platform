@@ -160,6 +160,7 @@ describe('groupEntriesByShowRegistration', () => {
       'needs-review': 1,
       'missing-information': 1,
       'payment-due': 1,
+      'has-note': 0,
       all: 3,
     });
     expect(
@@ -458,6 +459,46 @@ describe('groupEntriesByShowRegistration', () => {
     expect(inTrial.page.items.map(group => group.groupKey)).toEqual(['registration-trial-1']);
   });
 
+  it("lists one dog's search matches in trial order, not submission order (MYK9-3105)", () => {
+    const inTrial = (id: string, trialNumber: string, trialDate: string, submitted: string) =>
+      entry({
+        id,
+        registrationId: `registration-${id}`,
+        dogId: 'dog-willow',
+        dogName: 'Willow',
+        submittedAt: new Date(submitted),
+        classes: [
+          {
+            id,
+            classId: `class-${id}`,
+            name: 'Container Novice A',
+            number: 'CN-A',
+            fee: 25,
+            status: 'entered',
+            trialNumber,
+            trialDate,
+          },
+        ],
+      });
+    const groups = groupEntriesByShowRegistration([
+      inTrial('t5', 'Trial 5', '2026-12-14', '2026-07-01T10:00:00Z'),
+      inTrial('t1', 'Trial 1', '2026-12-14', '2026-07-03T10:00:00Z'),
+      inTrial('t3', 'Trial 3', '2026-12-14', '2026-07-02T10:00:00Z'),
+    ]);
+
+    const searched = buildShowRegistrationPage(groups, {
+      queues: ['all'],
+      search: 'Willow',
+      pageIndex: 0,
+    });
+
+    expect(searched.page.items.map(group => group.groupKey)).toEqual([
+      'registration-t1',
+      'registration-t3',
+      'registration-t5',
+    ]);
+  });
+
   it('treats an explicitly selected Trial with no loaded Classes as an empty scope', () => {
     const groups = groupEntriesByShowRegistration([
       entry({ id: 'entry-1', dogId: 'dog-1', dogName: 'Poppy' }),
@@ -474,6 +515,7 @@ describe('groupEntriesByShowRegistration', () => {
       'needs-review': 0,
       'missing-information': 0,
       'payment-due': 0,
+      'has-note': 0,
       all: 0,
     });
   });

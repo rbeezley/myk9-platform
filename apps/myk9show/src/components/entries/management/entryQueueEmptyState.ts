@@ -35,9 +35,11 @@ export function describeEmptyEntryQueue(
   const heading =
     state.queues.length === 1 && only === 'needs-review'
       ? 'Nothing needs review'
-      : state.queues.length === 1 && only
-        ? `Nothing in ${SHOW_REGISTRATION_QUEUE_LABELS[only]}`
-        : 'Nothing in these queues';
+      : state.queues.length === 1 && only === 'has-note'
+        ? 'No notes from exhibitors'
+        : state.queues.length === 1 && only
+          ? `Nothing in ${SHOW_REGISTRATION_QUEUE_LABELS[only]}`
+          : 'Nothing in these queues';
   const one = scopedAllCount === 1;
   const noun = one ? 'entry form is' : 'entry forms are';
   return {

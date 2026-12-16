@@ -100,6 +100,8 @@ export function EntryManagementViewToolbar({
               placeholder="Search exhibitor, dog, handler, armband, confirmation, class…"
               // Finding an entry is this tab's main job: a full field on a phone, never the icon.
               alwaysOpen
+              // Wide enough that the long placeholder is not cut off mid-phrase (MYK9-3105).
+              className="lg:w-96 xl:w-[28rem]"
             />
             <ListFilterMenu fields={filterFields} triggerRef={filterButtonRef} />
           </div>
@@ -109,6 +111,8 @@ export function EntryManagementViewToolbar({
             fields={filterFields}
             onClearAll={onClearAll}
             alsoNarrowed={state.search.trim() !== ''}
+            // A search covers the whole show, so the chips are shown paused, not as if applied.
+            suspended={state.search.trim() !== ''}
             focusTargetRef={filterButtonRef}
           />
         }

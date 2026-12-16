@@ -102,6 +102,8 @@ interface TrialSectionProps {
   selectedCount: number;
   isExpanded: boolean;
   onToggle: () => void;
+  /** MYK9-3092: the copy buttons, shown under the header when the section is open. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -112,6 +114,7 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
   selectedCount,
   isExpanded,
   onToggle,
+  actions,
   children,
 }) => {
   // INTENT: exhibitors choose by DAY ("I can only come Saturday"); the trial
@@ -163,6 +166,7 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
           {selectedCount} selected
         </span>
       </button>
+      {isExpanded && actions}
       {isExpanded && <div className="mt-3 space-y-2 pl-6">{children}</div>}
     </div>
   );

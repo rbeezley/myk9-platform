@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageSquareText } from 'lucide-react';
 import { entryFormDogLabels } from './entryFormDogLabels';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -113,6 +113,20 @@ function paymentLabel(group: ShowRegistrationGroup): string {
 }
 
 const reviewLabel = getRegistrationReviewLabel;
+
+/** MYK9-3095: says on the row that the exhibitor left a note; the opened form shows it in full. */
+function ExhibitorNoteMarker({ group }: { group: ShowRegistrationGroup }) {
+  if (!group.exhibitorNote) return null;
+  return (
+    <p
+      data-testid="exhibitor-note-marker"
+      className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-info"
+    >
+      <MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      Note from exhibitor
+    </p>
+  );
+}
 
 /**
  * The review line. The list opens on every form (MYK9-1594), so a form that needs review has to
@@ -260,7 +274,7 @@ export function EntryRegistrationQueue({
                 key={group.groupKey}
                 role="listitem"
                 aria-current={focused ? 'true' : undefined}
-                aria-label={`${group.exhibitorName}, ${group.entryCount} ${group.entryCount === 1 ? 'Entry' : 'Entries'}, ${reviewLabel(group)}, ${group.recommendedAction.label}`}
+                aria-label={`${group.exhibitorName}, ${group.entryCount} ${group.entryCount === 1 ? 'Entry' : 'Entries'}, ${reviewLabel(group)}${group.exhibitorNote ? ', note from exhibitor' : ''}, ${group.recommendedAction.label}`}
                 className={cn(
                   'group cursor-pointer items-center border-b px-3 outline-none transition-colors last:border-b-0 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring',
                   compact
@@ -293,6 +307,7 @@ export function EntryRegistrationQueue({
                           {group.confirmationNumber ?? 'No confirmation'} ·{' '}
                           {formatSubmittedAt(group.submittedAt)}
                         </p>
+                        <ExhibitorNoteMarker group={group} />
                       </div>
                     </div>
 
@@ -338,6 +353,7 @@ export function EntryRegistrationQueue({
                         {group.confirmationNumber ?? 'No confirmation'} ·{' '}
                         {formatSubmittedAt(group.submittedAt)}
                       </p>
+                      <ExhibitorNoteMarker group={group} />
                     </div>
 
                     <div className="min-w-0">

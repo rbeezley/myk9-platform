@@ -86,10 +86,11 @@ export function buildEntryWindowFacts(
     dayOfEntries: premiumDayOfEntryText(
       show,
       closes,
-      // MYK9-3085: a date left behind after the first trial moved earlier would state a discount
-      // that cannot exist, so it prints nothing; the settings card flags it for the secretary.
+      // MYK9-3085 / MYK9-3098: the day-of price starts on the first trial day, so a date on or
+      // after it (left behind when the trial moved earlier) would state a discount that cannot
+      // exist. It prints nothing; the settings card flags it for the secretary.
       show.earlyDiscountEndsOn &&
-        (!firstTrialDate || show.earlyDiscountEndsOn.slice(0, 10) <= firstTrialDate)
+        (!firstTrialDate || show.earlyDiscountEndsOn.slice(0, 10) < firstTrialDate)
         ? formatPremiumEntryMoment(show.earlyDiscountEndsOn, null, zone)
         : null
     ),

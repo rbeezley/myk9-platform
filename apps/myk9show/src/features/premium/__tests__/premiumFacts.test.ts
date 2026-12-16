@@ -327,6 +327,11 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
       },
     ];
     expect(buildPremiumFacts(premium).entry.dayOfEntries).not.toMatch(/discount/);
+    // MYK9-3098: the first trial day itself charges the day-of price, so it is no discount day.
+    premium.show.earlyDiscountEndsOn = '2026-12-12';
+    expect(buildPremiumFacts(premium).entry.dayOfEntries).not.toMatch(/discount/);
+    premium.show.earlyDiscountEndsOn = '2026-12-11';
+    expect(buildPremiumFacts(premium).entry.dayOfEntries).toMatch(/discount ends/);
   });
 
   it('has nothing to print without a date', () => {

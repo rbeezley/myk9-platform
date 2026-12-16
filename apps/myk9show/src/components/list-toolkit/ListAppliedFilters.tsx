@@ -31,6 +31,11 @@ interface ListAppliedFiltersProps {
    * Filter button. Without it, focus is lost to the page when the last control disappears.
    */
   focusTargetRef?: RefObject<HTMLElement | null>;
+  /**
+   * The filters are not narrowing the list right now (a page-wide search overrides them). Chips
+   * stay so they can be removed, but read as paused instead of contradicting the results.
+   */
+  suspended?: boolean;
   className?: string;
 }
 
@@ -46,6 +51,7 @@ export function ListAppliedFilters({
   onClearAll,
   alsoNarrowed = false,
   focusTargetRef,
+  suspended = false,
   className,
 }: ListAppliedFiltersProps) {
   const groupRef = useRef<HTMLDivElement>(null);
@@ -73,7 +79,7 @@ export function ListAppliedFilters({
       <p role="status" className="sr-only">
         {count === 0
           ? 'No filters applied'
-          : `${count} ${count === 1 ? 'filter' : 'filters'} applied`}
+          : `${count} ${count === 1 ? 'filter' : 'filters'} ${suspended ? 'paused by search' : 'applied'}`}
       </p>
       {showRow && (
         <div
@@ -85,10 +91,17 @@ export function ListAppliedFilters({
           {applied.map(({ field, sentence }) => (
             <span
               key={field.key}
-              title={sentence}
-              className="inline-flex min-h-11 max-w-full items-center rounded-lg bg-muted pl-3 text-sm"
+              title={suspended ? `${sentence} (paused while searching)` : sentence}
+              data-suspended={suspended ? '' : undefined}
+              className={cn(
+                'inline-flex min-h-11 max-w-full items-center rounded-lg bg-muted pl-3 text-sm',
+                suspended && 'opacity-60'
+              )}
             >
-              <span className="min-w-0 break-words py-2">{sentence}</span>
+              <span className={cn('min-w-0 break-words py-2', suspended && 'line-through')}>
+                {sentence}
+              </span>
+              {suspended && <span className="sr-only">, paused while searching</span>}
               <button
                 type="button"
                 data-remove-filter=""

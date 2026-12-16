@@ -320,9 +320,31 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4. A payment that lands after the delete can be queued for refund approval
---    with reason show_deleted (stripe-webhook's path for it).
+-- 4. S5 (only an open Stripe page) is deleted by the secretary; a payment on
+--    that page afterwards queues for refund approval with reason show_deleted
+--    (stripe-webhook's path), keeping the show, cart, session and amount.
 -- ---------------------------------------------------------------------------
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003114101', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000003114101","role":"authenticated"}', true);
+DO $$
+BEGIN
+  PERFORM public.soft_delete_show('00000000-0000-0000-0000-000003114035');
+END;
+$$;
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.shows s
+    WHERE s.id = '00000000-0000-0000-0000-000003114035' AND s.deleted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'FAIL the show with only an open Stripe page was not deleted';
+  END IF;
+END;
+$$;
+
 SET LOCAL ROLE service_role;
 DO $$
 DECLARE
@@ -330,16 +352,36 @@ DECLARE
 BEGIN
   SELECT q.outcome INTO v_outcome
   FROM public.queue_unfulfilled_charge_refund(
-    'cs_myk9_3114_late', 'pi_myk9_3114_late', 3000, 'show_deleted',
+    'cs_myk9_3114_live', 'pi_myk9_3114_live', 3000, 'show_deleted',
     '00000000-0000-0000-0000-000003114075', '00000000-0000-0000-0000-000003114035', '{}'::jsonb
   ) AS q;
   IF v_outcome IS DISTINCT FROM 'queued' THEN
     RAISE EXCEPTION 'FAIL show_deleted was not queued: %', v_outcome;
   END IF;
-  RAISE NOTICE 'PASS a late payment for a deleted show queues with reason show_deleted';
 END;
 $$;
 RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.refund_requests r
+    WHERE r.stripe_checkout_session_id = 'cs_myk9_3114_live'
+      AND r.stripe_payment_intent_id = 'pi_myk9_3114_live'
+      AND r.kind = 'unfulfilled_charge'
+      AND r.status = 'pending'
+      AND r.reason = 'show_deleted'
+      AND r.amount_cents = 3000
+      AND r.show_id = '00000000-0000-0000-0000-000003114035'
+      AND r.cart_id = '00000000-0000-0000-0000-000003114075'
+  ) THEN
+    RAISE EXCEPTION 'FAIL the queued request lost its show, cart, session or amount: %',
+      (SELECT jsonb_agg(to_jsonb(r)) FROM public.refund_requests r
+        WHERE r.stripe_checkout_session_id = 'cs_myk9_3114_live');
+  END IF;
+  RAISE NOTICE 'PASS a payment on a deleted show''s open page queues with reason show_deleted';
+END;
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 5. The helper is internal.

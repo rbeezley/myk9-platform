@@ -110,8 +110,11 @@ describe('MonthScrubber', () => {
 
     render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
 
-    expect(screen.getByTestId('month-scrubber').scrollLeft).toBe(400 - 80 - 8);
-    expect(screen.getByRole('radio', { name: /All upcoming/ })).toHaveClass('sticky', 'left-0');
+    expect(screen.getByTestId('month-scrubber').scrollLeft).toBe(400);
+    expect(screen.getByRole('radio', { name: /All upcoming/ })).not.toHaveClass('sticky');
+    expect(screen.getByTestId('month-scrubber')).not.toContainElement(
+      screen.getByRole('radio', { name: /All upcoming/ })
+    );
     offsetLeft.mockRestore();
     offsetWidth.mockRestore();
   });

@@ -49,18 +49,18 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
   const tiles = useMemo(() => buildMonthTiles(shows, new Date(), value), [shows, value]);
   const selectedRef = useRef<HTMLButtonElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLButtonElement>(null);
   const currentKey = useMemo(() => currentMonthKey(), []);
 
-  // Land with the selected tile in view (past months sit to its left). With All upcoming selected
-  // that tile is pinned at the left edge, so the strip opens on the current month beside it
-  // instead of on the oldest past month (MYK9-2989).
+  // Land with the selected tile in view. With All upcoming selected, the strip opens on the
+  // current month instead of on the oldest past month (MYK9-2989). All upcoming sits outside
+  // the scrolling strip, so a month can never slide under it (MYK9-3116).
   useEffect(() => {
     const strip = stripRef.current;
     const current = currentRef.current;
     if (value === ALL_MONTHS_KEY && strip && current) {
-      const pinned = selectedRef.current;
-      strip.scrollLeft = Math.max(0, current.offsetLeft - (pinned ? pinned.offsetWidth + 8 : 0));
+      strip.scrollLeft = Math.max(0, current.offsetLeft);
       return;
     }
     // Guarded: jsdom has no scrollIntoView.
@@ -76,89 +76,91 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     const next = tiles[(index + delta + tiles.length) % tiles.length];
     if (!next) return;
     onChange(next.key);
-    const buttons =
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-        'button[role="radio"]'
-      );
+    const buttons = groupRef.current?.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
     buttons?.[(index + delta + tiles.length) % tiles.length]?.focus();
   };
 
+  const renderTile = (tile: MonthTile, index: number) => {
+    const selected = tile.key === value;
+    return (
+      <button
+        key={tile.key}
+        ref={el => {
+          if (selected) selectedRef.current = el;
+          if (tile.key === currentKey) currentRef.current = el;
+        }}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        aria-label={tileAriaLabel(tile)}
+        data-past={tile.isPast ? 'true' : undefined}
+        tabIndex={selected ? 0 : -1}
+        onClick={() => onChange(tile.key)}
+        onKeyDown={event => handleKeyDown(event, index)}
+        className={cn(
+          // Phone: one 44 px line (label and count side by side); sm and up keeps the tall tile.
+          'flex min-h-11 flex-none flex-row items-center justify-center gap-1.5 rounded-xl border bg-card px-3 py-1 text-foreground shadow-card transition-[transform,box-shadow] duration-150',
+          'sm:min-h-[64px] sm:min-w-[76px] sm:flex-col sm:gap-1 sm:py-2',
+          'hover:-translate-y-px hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          selected ? 'border-primary ring-1 ring-primary' : 'border-border',
+          // Past months read as past by a dashed border and muted count, never
+          // by opacity: opacity took the year label to 3.09:1 (a11y smoke).
+          tile.isPast && !selected && 'border-dashed'
+        )}
+      >
+        <span
+          className={cn(
+            'text-xs font-bold tracking-[0.06em]',
+            selected ? 'text-primary' : 'text-muted-foreground'
+          )}
+        >
+          {tile.label}
+          {tile.year !== null && tile.key !== ALL_MONTHS_KEY && (
+            <span className="ml-1 font-semibold tracking-normal">
+              {'\u2019'}
+              {String(tile.year).slice(2)}
+            </span>
+          )}
+        </span>
+        <span
+          className={cn(
+            'text-base font-extrabold leading-none sm:text-lg',
+            tile.isPast && !selected && 'text-muted-foreground'
+          )}
+        >
+          {tile.count}
+        </span>
+        {tile.key === ALL_MONTHS_KEY ? (
+          <span className="hidden text-xs font-semibold text-primary sm:inline">upcoming</span>
+        ) : (
+          <span className="hidden h-1.5 gap-[3px] sm:flex" aria-hidden="true">
+            {tile.dots.map((dot, i) => (
+              <i key={i} className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASS[dot])} />
+            ))}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const allTile = tiles.find(tile => tile.key === ALL_MONTHS_KEY);
+  const monthTiles = tiles.filter(tile => tile.key !== ALL_MONTHS_KEY);
+
   return (
     <div
-      ref={stripRef}
+      ref={groupRef}
       role="radiogroup"
       aria-label="Filter shows by month"
-      data-testid="month-scrubber"
-      className={cn(
-        // scroll-pl keeps a month that scrollIntoView brings in from landing under the pinned All tile.
-        'relative flex scroll-pl-24 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1',
-        className
-      )}
+      className={cn('flex gap-2', className)}
     >
-      {tiles.map((tile, index) => {
-        const selected = tile.key === value;
-        return (
-          <button
-            key={tile.key}
-            ref={el => {
-              if (selected) selectedRef.current = el;
-              if (tile.key === currentKey) currentRef.current = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={tileAriaLabel(tile)}
-            data-past={tile.isPast ? 'true' : undefined}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(tile.key)}
-            onKeyDown={event => handleKeyDown(event, index)}
-            className={cn(
-              // Phone: one 44 px line (label and count side by side); sm and up keeps the tall tile.
-              'flex min-h-11 flex-none flex-row items-center justify-center gap-1.5 rounded-xl border bg-card px-3 py-1 text-foreground shadow-card transition-[transform,box-shadow] duration-150',
-              'sm:min-h-[64px] sm:min-w-[76px] sm:flex-col sm:gap-1 sm:py-2',
-              // All upcoming stays on screen while earlier and later months scroll under it.
-              tile.key === ALL_MONTHS_KEY && 'sticky left-0 z-10',
-              'hover:-translate-y-px hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              selected ? 'border-primary ring-1 ring-primary' : 'border-border',
-              // Past months read as past by a dashed border and muted count, never
-              // by opacity: opacity took the year label to 3.09:1 (a11y smoke).
-              tile.isPast && !selected && 'border-dashed'
-            )}
-          >
-            <span
-              className={cn(
-                'text-xs font-bold tracking-[0.06em]',
-                selected ? 'text-primary' : 'text-muted-foreground'
-              )}
-            >
-              {tile.label}
-              {tile.year !== null && tile.key !== ALL_MONTHS_KEY && (
-                <span className="ml-1 font-semibold tracking-normal">
-                  {'\u2019'}
-                  {String(tile.year).slice(2)}
-                </span>
-              )}
-            </span>
-            <span
-              className={cn(
-                'text-base font-extrabold leading-none sm:text-lg',
-                tile.isPast && !selected && 'text-muted-foreground'
-              )}
-            >
-              {tile.count}
-            </span>
-            {tile.key === ALL_MONTHS_KEY ? (
-              <span className="hidden text-xs font-semibold text-primary sm:inline">upcoming</span>
-            ) : (
-              <span className="hidden h-1.5 gap-[3px] sm:flex" aria-hidden="true">
-                {tile.dots.map((dot, i) => (
-                  <i key={i} className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASS[dot])} />
-                ))}
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {allTile && renderTile(allTile, tiles.indexOf(allTile))}
+      <div
+        ref={stripRef}
+        data-testid="month-scrubber"
+        className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
+      >
+        {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
+      </div>
     </div>
   );
 }

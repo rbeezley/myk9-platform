@@ -34,7 +34,7 @@ import { loadProvisionalHolds } from './provisionalHold';
 import {
   assertMayRecordDeskPayment,
   assertReceivedMethodChosen,
-  receivedPaymentReference,
+  groupPaymentNote,
   secretaryReceivedMethod,
 } from './secretaryReceivedPayment';
 
@@ -203,8 +203,9 @@ export async function submitOfflineLateEntry({
   );
   assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
-  // MYK9-3131: a club or group payment files its own group reference, and no date typed under
-  // another choice (the group choice shows no date field, so it is dated today).
+  // MYK9-3131: a club or group payment files no date or reference typed under another choice
+  // (the group choice shows no date field, so it is dated today). Its group reference goes in
+  // the payment note, never the reference, which the server copies into the check number.
   const isGroupPayment = paymentMethod === 'group_payment';
   const paymentReceivedOn = lateEntryPaymentReceivedOn(
     entryPaymentStatus,
@@ -212,8 +213,11 @@ export async function submitOfflineLateEntry({
     showFeeInfo.entryWindowTimezone
   );
   const receivedReference = isGroupPayment
-    ? receivedPaymentReference(paymentMethod, paymentDetails)
+    ? null
     : (paymentDetails?.paymentReference ?? paymentDetails?.checkNumber ?? null);
+  const receivedNotes = isGroupPayment
+    ? groupPaymentNote(paymentMethod, paymentDetails)
+    : (paymentDetails?.paymentNotes ?? null);
 
   const capacitySelections = classSelections.flatMap(selection =>
     selection.selectedClasses.map(selectedClass => ({
@@ -332,8 +336,8 @@ export async function submitOfflineLateEntry({
         payment_reference: receivedReference,
         paymentReceivedOn,
         payment_received_on: paymentReceivedOn,
-        paymentNotes: paymentDetails?.paymentNotes ?? null,
-        payment_notes: paymentDetails?.paymentNotes ?? null,
+        paymentNotes: receivedNotes,
+        payment_notes: receivedNotes,
         submittedAt,
         updated_at: submittedAt,
         // View-only: never uploaded (`entryToSupabaseRow`); the server's verdict

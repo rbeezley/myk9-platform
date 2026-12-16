@@ -304,7 +304,7 @@ describe('submitShowRegistration', () => {
         expect.objectContaining({
           paymentMethod: 'check',
           entries: [expect.objectContaining({ paymentMethod: 'check' })],
-          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+          payment: { method: 'check', receivedOn: null, reference: null },
         })
       );
     });
@@ -323,7 +323,7 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+          payment: { method: 'check', receivedOn: null, reference: null },
         })
       );
     });
@@ -361,7 +361,7 @@ describe('submitShowRegistration', () => {
 
       expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
         expect.objectContaining({
-          payment: { method: 'check', receivedOn: null, reference: 'Club batch 7' },
+          payment: { method: 'check', receivedOn: null, reference: null },
         })
       );
     });

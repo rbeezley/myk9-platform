@@ -437,8 +437,12 @@ describe('submitOfflineLateEntry', () => {
       expect.objectContaining({
         paymentMethod: 'check',
         paymentStatus: 'paid',
-        paymentReference: 'Club batch 7',
-        payment_reference: 'Club batch 7',
+        // The server copies a check's reference into the form's check number; the group
+        // reference is not one, so it rides in the note.
+        paymentReference: null,
+        payment_reference: null,
+        paymentNotes: 'Club or group reference: Club batch 7',
+        payment_notes: 'Club or group reference: Club batch 7',
       }),
       ['dog-mutation-1', 'registration-mutation-1', 'armband-mutation-1']
     );

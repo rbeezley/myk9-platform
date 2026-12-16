@@ -37,8 +37,11 @@ export function secretaryReceivedMethod(
  * FINAL choice shows count, as `paymentDetailsForMethod` picks them, so a number typed under
  * another choice and left behind by a switch is never filed (MYK9-3131): cash or check
  * received, the receipt or check number typed (a pay-at-show check number only for a received
- * check); a club or group payment, its group reference; a check at the show, its number.
- * Blank is not typed.
+ * check); a check at the show, its number. Blank is not typed.
+ *
+ * A club or group payment files none: the server copies a check's reference into the form's
+ * check number, and a group reference such as "Club batch 7" is not one. It is kept in the
+ * form's group reference online and in the payment note offline (`groupPaymentNote`).
  */
 export function receivedPaymentReference(
   paymentMethod: PaymentMethod | undefined,
@@ -46,10 +49,24 @@ export function receivedPaymentReference(
 ): string | null {
   const picked = paymentDetailsForMethod(paymentMethod, paymentDetails);
   return (
-    [picked.groupReference, picked.paymentReference, picked.checkNumber]
+    [picked.paymentReference, picked.checkNumber]
       .map(value => value?.trim())
       .find(value => !!value) ?? null
   );
+}
+
+/**
+ * MYK9-3131: the payment note for a club or group payment saved offline, which carries its
+ * group reference (an offline entry has no group reference field). `null` for any other choice
+ * or a blank reference.
+ */
+export function groupPaymentNote(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): string | null {
+  if (paymentMethod !== 'group_payment') return null;
+  const reference = paymentDetails?.groupReference?.trim();
+  return reference ? `Club or group reference: ${reference}` : null;
 }
 
 /**

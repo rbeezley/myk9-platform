@@ -35,6 +35,9 @@ const WAIVER_BODY =
 const UNSIGNED_REASON = 'Read the club waivers, then type your full name to accept them.';
 
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
+// One project only (Codex PR 5335 r1): the walk changes the shared Heartland show's waiver
+// requirement, so a second browser project running it at the same time would see the other's
+// waiver at Payment. playwright.ci.config.ts runs chromium alone, with one worker.
 test.skip(!isIsolatedTarget(), 'writes real rows: isolated Supabase target only');
 test.skip(
   !TEST_USERS.SECRETARY?.password || !TEST_USERS.DEMO_EXHIBITOR?.password,
@@ -49,13 +52,19 @@ async function snap(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
-/** Removes every waiver this spec ever made for the show's club, and the show's picks of them. */
-async function removeSpecWaivers() {
+/**
+ * Removes this run's waiver (or, before the walk, an earlier run's left over for an hour or more),
+ * with the show's picks of it and any acceptance of it. Never another live run's rows.
+ */
+async function removeSpecWaivers(which: 'this run' | 'stale') {
   const client = getIsolatedAdminClient();
-  const { data: versions, error } = await client
-    .from('club_waiver_versions')
-    .select('waiver_id')
-    .like('title', `${TITLE_PREFIX}%`);
+  const query = client.from('club_waiver_versions').select('waiver_id');
+  const { data: versions, error } =
+    which === 'this run'
+      ? await query.eq('title', title)
+      : await query
+          .like('title', `${TITLE_PREFIX}%`)
+          .lt('created_at', new Date(Date.now() - 60 * 60 * 1000).toISOString());
   if (error) throw new Error(`Could not read spec waivers: ${error.message}`);
   const waiverIds = [...new Set((versions ?? []).map(row => row.waiver_id as string))];
   if (waiverIds.length === 0) return;
@@ -70,6 +79,31 @@ async function removeSpecWaivers() {
   }
 }
 
+async function userIdFor(email: string): Promise<string> {
+  const { data, error } = await getIsolatedAdminClient().auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw new Error(`Could not list users: ${error.message}`);
+  const id = data.users.find(user => user.email === email)?.id;
+  if (!id) throw new Error(`No seeded user ${email}`);
+  return id;
+}
+
+/** The demo exhibitor's new cart line for the class this walk picked: nothing another test made. */
+async function removeWalkCartLines(classId: string | null, preexisting: Set<string>) {
+  const client = getIsolatedAdminClient();
+  if (!classId) return;
+  const { data: after, error: afterError } = await client
+    .from('entry_cart_items')
+    .select('id, entry_carts!inner(exhibitor_profiles!inner(auth_user_id))')
+    .eq('class_id', classId)
+    .eq(
+      'entry_carts.exhibitor_profiles.auth_user_id',
+      await userIdFor(TEST_USERS.DEMO_EXHIBITOR.email)
+    );
+  if (afterError) throw new Error(`Could not read cart lines: ${afterError.message}`);
+  const created = (after ?? []).map(line => line.id as string).filter(id => !preexisting.has(id));
+  if (created.length) await client.from('entry_cart_items').delete().in('id', created);
+}
+
 async function specWaiver(): Promise<{ waiverId: string; versionId: string } | null> {
   const { data, error } = await getIsolatedAdminClient()
     .from('club_waiver_versions')
@@ -80,8 +114,11 @@ async function specWaiver(): Promise<{ waiverId: string; versionId: string } | n
   return data ? { waiverId: data.waiver_id as string, versionId: data.id as string } : null;
 }
 
-test.beforeAll(removeSpecWaivers);
-test.afterAll(removeSpecWaivers);
+test.beforeAll(async () => {
+  test.skip(test.info().project.name !== 'chromium', 'one project: shared show requirement');
+  await removeSpecWaivers('stale');
+});
+test.afterAll(() => removeSpecWaivers('this run'));
 
 test('the secretary adds a club waiver and requires it for the show', async ({ page }, info) => {
   await signInAsSecretary(page, `/shows/${SHOW_ID}?edit=true&editTab=venue`);
@@ -127,6 +164,7 @@ test('the exhibitor must type her full name at Payment', async ({ page }, info) 
   const { data: existing, error } = await client.from('entry_cart_items').select('id');
   if (error) throw new Error(`Could not read cart lines: ${error.message}`);
   const preexisting = new Set((existing ?? []).map(item => item.id as string));
+  let selectedClassId: string | null = null;
   try {
     await signInAsExhibitor(page, `/shows/${SHOW_ID}/register`);
     await selectFirstDogAndContinue(page);
@@ -134,7 +172,9 @@ test('the exhibitor must type her full name at Payment', async ({ page }, info) 
       timeout: 30_000,
     });
     await waitForChipsToSettle(page);
-    await aSelectedClass(page);
+    const selected = await aSelectedClass(page);
+    // Only a line this walk added is removed afterwards, never one it found in the cart.
+    if (selected.added) selectedClassId = selected.id.replace(/^chip-/, '');
     // The seeded exhibitor already has other dogs in that class: leave each handler to the show.
     const clashes = page.getByTestId('handler-clashes');
     if (await clashes.isVisible({ timeout: 3_000 }).catch(() => false)) {
@@ -169,9 +209,7 @@ test('the exhibitor must type her full name at Payment', async ({ page }, info) 
     await expect(pay).toBeEnabled();
     await snap(page, info, 'exhibitor-payment-signed');
   } finally {
-    const { data: after } = await client.from('entry_cart_items').select('id');
-    const created = (after ?? []).map(item => item.id as string).filter(id => !preexisting.has(id));
-    if (created.length) await client.from('entry_cart_items').delete().in('id', created);
+    await removeWalkCartLines(selectedClassId, preexisting);
   }
 });
 
@@ -195,10 +233,7 @@ test("the secretary sees the waiver on file on the dog's entry form", async ({ p
     { owner_id: string } | undefined;
   expect(dog?.owner_id, 'the seeded show has an entry with an owner on file').toBeTruthy();
 
-  const { data: users, error: usersError } = await client.auth.admin.listUsers({ perPage: 200 });
-  if (usersError) throw new Error(`Could not list users: ${usersError.message}`);
-  const secretaryId = users.users.find(user => user.email === TEST_USERS.SECRETARY.email)?.id;
-  expect(secretaryId, 'the seeded secretary exists').toBeDefined();
+  const secretaryId = await userIdFor(TEST_USERS.SECRETARY.email);
 
   const { error: insertError } = await client.from('waiver_acceptances').insert({
     show_id: SHOW_ID,

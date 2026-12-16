@@ -6,6 +6,33 @@ import { useShowRegistrationStore } from '@/store/showRegistrationStore';
 import { EntryStatus, type ShowRegistration } from '@/types/show-registration-types';
 
 describe('useExistingEntries', () => {
+  it('carries the handler stored on a filed entry (MYK9-3100)', async () => {
+    mockSupabase.from.mockReturnValue(
+      createChainableQuery({
+        data: [
+          {
+            id: 'e1',
+            dog_id: 'dog-1',
+            class_id: 'class-1',
+            registration_id: 'r1',
+            entry_status: EntryStatus.ACCEPTED,
+            payment_status: 'paid_online',
+            handler_id: 'person-1',
+            handler: 'Sam',
+          },
+        ],
+        error: null,
+      })
+    );
+    const { result } = renderHook(() => useExistingEntries('show-handler'));
+    await waitFor(() => {
+      expect(result.current.getExistingEntry('dog-1', 'class-1')).toMatchObject({
+        handlerId: 'person-1',
+        handler: 'Sam',
+      });
+    });
+  });
+
   it('does not block class re-entry for terminal server entries', async () => {
     mockSupabase.from.mockReturnValue(
       createChainableQuery({

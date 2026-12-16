@@ -105,6 +105,9 @@ const REGRESSION_SPECS = [
   // MYK9-2979: the open Entry Forms Review form (multi-dog, balance due) and its menus fit a 375 and
   // 390px phone, and the list fits after Back to list. Read-only; seeded isolated target only.
   '**/secretary/entryFormsReviewPhoneFit.spec.ts',
+  // MYK9-3078: the Waitlist tab's judge-day capacity breakdown cards fit and do not clip text at
+  // 375x812. Read-only; seeded isolated target only.
+  '**/secretary/waitlistCapacityPhoneFit.spec.ts',
   // MYK9-2970: the open entry form's one filled next step and first entry are above the fold at
   // 1280x800, 1440x900 and 375px. Read-only; needs the seeded Heartland show.
   '**/secretary/entryFormActionsAboveFold.spec.ts',

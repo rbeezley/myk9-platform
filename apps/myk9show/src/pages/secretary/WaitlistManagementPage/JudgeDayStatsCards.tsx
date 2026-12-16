@@ -15,6 +15,13 @@ import { cn } from '@/lib/utils';
 import { OVER_LIMIT_EXPLANATION, overLimitLabel } from '@/utils/overLimitLabel';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
 import type { ShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
+import type { EntryWindowFields } from '@/features/_shared/entryWindowMoment';
+import {
+  entryAccessFor,
+  entryAccessHeadline,
+  entryAccessSentence,
+  type EntryAccess,
+} from './entryAccess';
 import {
   availabilitySentence,
   availabilityTone,
@@ -30,24 +37,51 @@ interface JudgeDayStatsCardsProps {
   mailInRelease?: MailInRelease | undefined;
   /** The show's waitlist as the server gate reads it; null until read (MYK9-3077). */
   waitlistState?: ShowWaitlistState | null | undefined;
+  /** The show's entry window (MYK9-3147); undefined while unread, which claims nothing. */
+  entryWindow?: EntryWindowFields | undefined;
+  /** The show's entry-window zone, to read "today" and the window in. */
+  timeZone?: string | undefined;
+  /** Injectable clock for tests. */
+  now?: Date | undefined;
 }
 
-const TONE_CLASSES: Record<AvailabilityTone, string> = {
+const TONE_CLASSES: Record<AvailabilityTone | 'closed', string> = {
+  closed: 'border-border bg-muted/40',
   open: 'border-emerald-500/60 bg-emerald-500/10',
   exhausted: 'border-amber-500/60 bg-amber-500/10',
   over: 'border-destructive/60 bg-destructive/10',
 };
 
+function heldNote(held: number, releaseLabel: string | null): string {
+  if (held <= 0) return '';
+  return ` ${held} ${held === 1 ? 'spot is' : 'spots are'} held for mail-in entries${releaseLabel ? ` until ${releaseLabel}` : ''}.`;
+}
+
 export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
   judgeDay,
   mailInRelease,
   waitlistState = null,
+  entryWindow,
+  timeZone = 'America/New_York',
+  now,
 }) => {
-  const tone = availabilityTone(judgeDay);
+  // MYK9-3147: capacity says how much room is unused; the window says whether anyone can use it.
+  const accessResult = entryAccessFor({
+    window: entryWindow,
+    timeZone,
+    showDate: judgeDay.showDate,
+    ...(now ? { now } : {}),
+  });
+  const access: EntryAccess = accessResult.access;
+  const accessHeadline = entryAccessHeadline(access);
+  const unusedSpots = judgeDay.capacity > 0 && judgeDay.availableSpots > 0;
+  const accessSentence = entryAccessSentence(accessResult, unusedSpots);
+  const tone = access === 'open' ? availabilityTone(judgeDay) : 'closed';
   // Same wording as the judge-day card (MYK9-1006): a day can sit over its limit on purpose.
   const overLimit =
     judgeDay.capacity > 0 ? overLimitLabel(judgeDay.confirmedCount, judgeDay.capacity) : null;
-  const refusal = waitlistRefusalSentence(waitlistState);
+  // "An entry that does not fit is turned away" only makes sense while entries can still be made.
+  const refusal = access === 'open' ? waitlistRefusalSentence(waitlistState) : null;
   const releaseIso = upcomingReleaseDate(mailInRelease);
   // Only meaningful while spots are actually held (the setting can outlive the reserve).
   const releaseLabel =
@@ -92,10 +126,27 @@ export const JudgeDayStatsCards: React.FC<JudgeDayStatsCardsProps> = ({
         data-testid="available-online"
         data-tone={tone}
       >
-        <p className="text-muted-foreground text-sm font-medium">Available online</p>
-        <p className="text-3xl font-bold tabular-nums">{overLimit ?? judgeDay.availableSpots}</p>
+        <p
+          className={cn(
+            'text-sm font-medium',
+            accessHeadline ? 'text-foreground' : 'text-muted-foreground'
+          )}
+          data-testid="entry-access-headline"
+        >
+          {accessHeadline ?? 'Available online'}
+        </p>
+        <p className="text-3xl font-bold tabular-nums">
+          {overLimit ?? judgeDay.availableSpots}
+          {accessHeadline && !overLimit && ' '}
+          {accessHeadline && !overLimit && (
+            <span className="text-muted-foreground ml-2 text-base font-medium">
+              unused {judgeDay.availableSpots === 1 ? 'spot' : 'spots'}
+            </span>
+          )}
+        </p>
         <p className="mt-1 text-sm">
-          {availabilitySentence(judgeDay, releaseLabel, waitlistState)}
+          {accessSentence ?? availabilitySentence(judgeDay, releaseLabel, waitlistState)}
+          {accessSentence && heldNote(judgeDay.mailInReserved, releaseLabel)}
         </p>
         {refusal && (
           <p className="mt-1 text-sm font-medium" data-testid="waitlist-refusal">

@@ -26,6 +26,7 @@ import { formatTrialLabel } from './trialLabel';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
 import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
+import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { AccessRestrictedState } from './EmptyStates';
@@ -108,6 +109,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));
   const { waitlistState } = useShowWaitlistState(showId);
+  const entryZone = useEntryWindowTimezone(showId);
   // The dialog's class: a waiting dog's class card, or the open offer being withdrawn.
   const dialogClass = groups.find(g => g.cls.id === actionDialog.entry?.class_id)?.cls;
   const dialogOffer = offers.find(o => o.id === actionDialog.entry?.id);
@@ -255,6 +257,18 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           <JudgeDayStatsCards
             judgeDay={selectedJudgeDay}
             waitlistState={waitlistState}
+            timeZone={entryZone.timeZone}
+            entryWindow={
+              // Unread (settings, or the show's trials and so its zone) claims nothing.
+              waitListSettings && entryZone.isReady
+                ? {
+                    entryOpenDate: waitListSettings.drawPeriod.entryOpenDate,
+                    entryOpenTime: waitListSettings.drawPeriod.entryOpenTime,
+                    entryCloseDate: waitListSettings.config.entryCloseDate,
+                    entryCloseTime: waitListSettings.config.entryCloseTime,
+                  }
+                : undefined
+            }
             mailInRelease={
               waitListSettings
                 ? {

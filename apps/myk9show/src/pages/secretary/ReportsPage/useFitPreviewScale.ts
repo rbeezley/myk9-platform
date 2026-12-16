@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useRef } from 'react';
 
 /** The scroll area's own p-2 (16px) and 1px borders. */
 const SCROLL_AREA_CHROME_PX = 18;
@@ -16,27 +16,27 @@ export function fitPreviewScale(containerWidth: number): number {
   return Math.min(1, containerWidth / REPORT_SHEET_WIDTH_PX);
 }
 
+/** Marks the sheet wrapper inside the scroll area; `usePreviewFit` zooms it. */
+export const PREVIEW_SHEET_ATTR = 'data-report-preview-sheet';
+
 /**
- * Tracks the width of `el` and returns the zoom that fits the sheet inside it. Takes the element
- * itself (from a callback ref), because the preview area is not rendered on every pass.
+ * A callback ref for the preview scroll area. It zooms the sheet inside it to fit, straight on
+ * the DOM and never through React state: a re-render of the preview would re-write the report
+ * into its iframe, and the sheet must not flicker while it is read or printed.
  */
-export function useFitPreviewScale(el: HTMLElement | null, padding: number): number {
-  const [scale, setScale] = useState(1);
+export function usePreviewFit(): (el: HTMLDivElement | null) => void {
+  const observerRef = useRef<ResizeObserver | null>(null);
 
-  useEffect(() => {
+  return useCallback((el: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const update = () => setScale(fitPreviewScale(el.clientWidth - padding));
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el, padding]);
-
-  return scale;
-}
-
-/** A callback ref for the preview scroll area, and the zoom that fits the sheet inside it. */
-export function usePreviewFit(): [(el: HTMLDivElement | null) => void, number] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  return [setEl, useFitPreviewScale(el, SCROLL_AREA_CHROME_PX)];
+    const apply = () => {
+      const sheet = el.querySelector<HTMLElement>(`[${PREVIEW_SHEET_ATTR}]`);
+      if (sheet) sheet.style.zoom = String(fitPreviewScale(el.clientWidth - SCROLL_AREA_CHROME_PX));
+    };
+    apply();
+    observerRef.current = new ResizeObserver(apply);
+    observerRef.current.observe(el);
+  }, []);
 }

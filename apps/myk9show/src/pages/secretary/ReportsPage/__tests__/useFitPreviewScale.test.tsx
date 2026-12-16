@@ -1,6 +1,11 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { REPORT_SHEET_WIDTH_PX, fitPreviewScale, useFitPreviewScale } from '../useFitPreviewScale';
+import {
+  PREVIEW_SHEET_ATTR,
+  REPORT_SHEET_WIDTH_PX,
+  fitPreviewScale,
+  usePreviewFit,
+} from '../useFitPreviewScale';
 
 describe('fitPreviewScale', () => {
   it('shows the sheet at full size when it fits', () => {
@@ -20,12 +25,12 @@ describe('fitPreviewScale', () => {
   });
 });
 
-describe('useFitPreviewScale', () => {
+describe('usePreviewFit', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('follows the width of the element as it resizes', () => {
+  it('zooms the sheet inside the scroll area as the area resizes, without React state', () => {
     let notify: () => void = () => {};
     class FakeObserver {
       constructor(cb: () => void) {
@@ -35,15 +40,19 @@ describe('useFitPreviewScale', () => {
       disconnect() {}
     }
     vi.stubGlobal('ResizeObserver', FakeObserver);
-    const el = document.createElement('div');
+    const area = document.createElement('div');
+    const sheet = document.createElement('div');
+    sheet.setAttribute(PREVIEW_SHEET_ATTR, '');
+    area.appendChild(sheet);
     let width = 400;
-    Object.defineProperty(el, 'clientWidth', { get: () => width });
+    Object.defineProperty(area, 'clientWidth', { get: () => width });
 
-    const { result } = renderHook(() => useFitPreviewScale(el, 18));
-    expect(result.current).toBeCloseTo((400 - 18) / REPORT_SHEET_WIDTH_PX);
+    const { result } = renderHook(() => usePreviewFit());
+    result.current(area);
+    expect(Number(sheet.style.zoom)).toBeCloseTo((400 - 18) / REPORT_SHEET_WIDTH_PX);
 
     width = 1000;
     act(() => notify());
-    expect(result.current).toBe(1);
+    expect(Number(sheet.style.zoom)).toBe(1);
   });
 });

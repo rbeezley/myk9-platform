@@ -458,7 +458,7 @@ describe('showMapActionMutations', () => {
     expect(mockQueueMoveUpEntry).toHaveBeenCalledWith(
       expect.objectContaining({
         sourceEntryId: 'entry-1',
-        targetClassId: 'class-2',
+        targetClass: expect.objectContaining({ id: 'class-2' }),
         newEntryId: result.newEntryId,
         reason: 'Qualified today',
       })

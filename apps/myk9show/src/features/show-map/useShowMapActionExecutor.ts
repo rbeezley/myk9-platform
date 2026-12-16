@@ -252,6 +252,9 @@ export function useShowMapActionExecutor({
   });
 
   const moveUpMutation = useMutation({
+    // MYK9-3139: it must run with no connection (it saves on the device), not wait for one,
+    // and a paused mutation is lost on a reload.
+    networkMode: 'always',
     mutationFn: async ({
       action,
       targetClassId,

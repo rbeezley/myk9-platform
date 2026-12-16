@@ -4,9 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { NetworkConnectivityContext } from '@/hooks/useNetworkStatus';
-import {
-  CHANGE_HANDLER_OFFLINE_REASON,
-} from '@/features/show-map/changeClassEligibility';
+import { CHANGE_HANDLER_OFFLINE_REASON } from '@/features/show-map/changeClassEligibility';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryListCard } from '../EntryListCard';

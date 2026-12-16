@@ -89,10 +89,10 @@ describe('useDiscardRevertCacheSync (MYK9-1076)', () => {
     expect(stale()).toEqual([]);
   });
 
-  it('drops the unsent preview of a refused class change after an entry Discard (MYK9-3139)', async () => {
+  it('settles a refused class change after an entry Discard (MYK9-3139)', async () => {
     const { stale } = setup();
-    const remove = vi.spyOn(replicatedEntriesTable, 'removeUnsentMoveUpDestinations');
-    remove.mockResolvedValue(1);
+    const remove = vi.spyOn(replicatedEntriesTable, 'settleDiscardedMoveUp');
+    remove.mockResolvedValue(true);
 
     replaced('entries');
 

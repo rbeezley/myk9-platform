@@ -58,11 +58,11 @@ export function useDiscardRevertCacheSync(): void {
       else if (tableName === 'entries') {
         refreshEntryCachesAfterDiscard(queryClient);
         // MYK9-3139: Discard of a refused class change put the dog back in its old class; the
-        // preview of the new class that the server never held must go too, and the reads again.
+        // work queued on the new class's row, which the server never held, goes with it.
         void replicatedEntriesTable
-          .removeUnsentMoveUpDestinations(rowId)
-          .then(removed => {
-            if (removed > 0) refreshEntryCachesAfterDiscard(queryClient);
+          .settleDiscardedMoveUp(rowId)
+          .then(settled => {
+            if (settled) refreshEntryCachesAfterDiscard(queryClient);
           })
           .catch(() => undefined);
       }

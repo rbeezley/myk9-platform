@@ -216,10 +216,10 @@ const DECLARED_RAW_DELETES: Record<string, Record<string, number>> = {
     'this.delete(': 1,
   },
   // moves, withdrawals and undo: user mutations (the pair refresh and a confirmed server
-  // deletion in the base layer, the reverse move-up in the table, and Discard of a refused
-  // offline class change dropping its unsent preview, MYK9-3139).
+  // deletion in the base layer, the reverse move-up in the table, and an offline class change
+  // that could not be queued whole or was refused and discarded, MYK9-3139).
   'ReplicatedEntriesTable.base.ts': { 'this.delete(': 2 },
-  'ReplicatedEntriesTable.ts': { 'this.delete(': 2 },
+  'ReplicatedEntriesTable.ts': { 'this.delete(': 3 },
   'ReplicatedJudgeAssignmentsTable.ts': { 'this.delete(': 1 },
 };
 const RAW_SINKS = [

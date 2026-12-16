@@ -26,6 +26,15 @@ describe('a class change the server refused (MYK9-3139)', () => {
     );
   });
 
+  it('says it once when both queued writes of the change failed', () => {
+    const both: SyncFailedEventDetail = {
+      ...refused,
+      count: 2,
+      mutations: [refused.mutations[0]!, { ...refused.mutations[0]!, id: 'm2' }],
+    };
+    expect(formatSyncFailureToast(both)).toBe(formatSyncFailureToast(refused));
+  });
+
   it("shows the server's sentence as the reason", () => {
     expect(formatSyncFailureReason(refused)).toBe(
       'Reason: This dog is already entered in that class.'

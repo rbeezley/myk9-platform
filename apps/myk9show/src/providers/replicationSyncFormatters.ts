@@ -140,7 +140,11 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   if (detail.count === 1 && gateMessage) {
     return `We couldn't save this show change. ${gateMessage}`;
   }
-  if (detail.count === 1 && first?.rpc?.name === MOVE_UP_ENTRY_RPC) {
+  // A class change is two queued writes that fail together; say it once.
+  if (
+    detail.mutations.length > 0 &&
+    detail.mutations.every(mutation => mutation.rpc?.name === MOVE_UP_ENTRY_RPC)
+  ) {
     return "We couldn't change this dog's class. Discard to put the dog back in its old class, or try again.";
   }
   if (detail.count === 1 && first) {

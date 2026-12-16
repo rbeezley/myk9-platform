@@ -19,8 +19,7 @@ const LABEL_TONE: Record<StepPhase, string> = {
 
 /**
  * The checklist at a glance (MYK9-2968): one segment per checklist item, colored by its state,
- * with each step's words under the segments it covers. Print paperwork spans two segments under a
- * bracket. Hidden from screen readers: the summary line beside it says the same thing in words,
+ * with that item's words under it (MYK9-3081). Hidden from screen readers: the summary line beside it says the same thing in words,
  * and the step list holds every step. A phone shows the segments only; the summary line names the
  * next step there.
  */
@@ -57,18 +56,8 @@ export function ClassStepSegments({
           <span
             key={group.id}
             data-phase={group.phase}
-            style={{ gridColumn: `span ${Math.max(group.states.length, 1)}` }}
             className={cn('min-w-0 break-words text-xs leading-snug', LABEL_TONE[group.phase])}
           >
-            {/* A bracket over a step that covers more than one segment: a line with short ends.
-                Every label keeps the bracket's room, so all the labels start on one line. */}
-            <span
-              className={cn(
-                'mb-1 block h-1.5',
-                group.states.length > 1 &&
-                  'rounded-t-sm border-x border-t border-muted-foreground/40'
-              )}
-            />
             {group.phase === 'done' && (
               <Check className="mr-0.5 inline h-3.5 w-3.5 align-[-2px] text-success" />
             )}

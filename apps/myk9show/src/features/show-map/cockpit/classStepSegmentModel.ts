@@ -63,11 +63,15 @@ function judgeStepLabel(step: Pick<ClassStep, 'label' | 'detail'>, phase: StepPh
   return step.label;
 }
 
+/** The two sheets the Print paperwork step stands for, each under its own segment. */
+const BUNDLE_SHEET_LABELS: readonly string[] = ['Check-in sheet', 'Score sheets'];
+
 /**
- * The bar's groups, in order. Every checklist item is one segment, so a seven-item checklist is
- * seven segments however the steps are merged; the Print paperwork step spans the items it stands
- * for (check-in sheet and score sheets). Segment colors come from the items, the label from the
- * step: the first step not yet done is current, as on the summary line.
+ * The bar's groups, in order. Every checklist item is one segment with its own label under it
+ * (MYK9-3081), so a seven-item checklist shows seven segments and seven labels. The Print paperwork
+ * step stands for two items (check-in sheet and score sheets) and shows one group for each: the
+ * step's own words still name its button and the summary line. Segment colors come from the items;
+ * the first step not yet done is current, as on the summary line.
  */
 export function buildStepSegmentGroups(
   steps: readonly ClassStep[],
@@ -76,12 +80,20 @@ export function buildStepSegmentGroups(
   const nextId = steps.find(step => step.state !== 'done')?.id;
   const bundleSpan = summary.total - (steps.length - 1);
   let cursor = 0;
-  return steps.map(step => {
+  return steps.flatMap(step => {
     const span = step.id === PRINT_BUNDLE_ID ? Math.max(1, bundleSpan) : 1;
     const states = summary.states.slice(cursor, cursor + span);
     cursor += span;
     const phase: StepPhase =
       step.state === 'done' ? 'done' : step.id === nextId ? 'current' : 'later';
-    return { id: step.id, phase, label: stepPhaseLabel(step, phase), states };
+    if (step.id !== PRINT_BUNDLE_ID) {
+      return [{ id: step.id, phase, label: stepPhaseLabel(step, phase), states }];
+    }
+    return states.map((state, index) => ({
+      id: `${step.id}-${index}`,
+      phase: (state === 'done' ? 'done' : phase === 'done' ? 'later' : phase) as StepPhase,
+      label: BUNDLE_SHEET_LABELS[index] ?? step.label,
+      states: [state],
+    }));
   });
 }

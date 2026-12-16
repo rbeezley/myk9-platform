@@ -9,7 +9,9 @@
 --   * private.apply_club_follow_intent(show, dog)      consumes the intent when an entry, a wait-list row or a draw
 --                                                      request exists for a dog she owns or co-owns; never raises
 --   * AFTER INSERT triggers on entries, waitlist_entries and entry_draw_requests call it
--- An intent older than 2 days is ignored. A club that turned following off, or an account at the 200-follow cap,
+-- An intent older than 6 hours is ignored (long enough to finish a checkout and pay, short enough that an abandoned
+-- one cannot attach to a later entry), and it is spent only by an entry filed by HER (a signed-in submitter who is
+-- someone else, such as a secretary or a co-owner, leaves it alone) or by the service role (card fulfilment). A club that turned following off, or an account at the 200-follow cap,
 -- follows nothing. No foreign keys, so the show delete manifest is untouched.
 -- Rollback: DROP the three triggers and their functions, record_club_follow_intent and apply_club_follow_intent,
 --           then DROP TABLE public.club_follow_intents.
@@ -25,7 +27,7 @@ CREATE TABLE public.club_follow_intents (
   PRIMARY KEY (auth_user_id, show_id)
 );
 COMMENT ON TABLE public.club_follow_intents IS
-  'MYK9-3111: an exhibitor ticked "Follow this club" for a show. Consumed by the first entry, wait-list row or draw request filed for one of her dogs in that show; ignored after 2 days. Written only by record_club_follow_intent and the entry triggers.';
+  'MYK9-3111: an exhibitor ticked "Follow this club" for a show. Consumed by the first entry, wait-list row or draw request she (or the service role, for a paid card cart) files for one of her dogs in that show; ignored after 6 hours. Written only by record_club_follow_intent and the entry triggers.';
 CREATE INDEX club_follow_intents_show_idx ON public.club_follow_intents (show_id);
 
 ALTER TABLE public.club_follow_intents ENABLE ROW LEVEL SECURITY;
@@ -57,7 +59,7 @@ BEGIN
 
   -- Her own old ticks never pile up.
   DELETE FROM public.club_follow_intents i
-   WHERE i.auth_user_id = v_uid AND i.created_at < now() - interval '2 days';
+   WHERE i.auth_user_id = v_uid AND i.created_at < now() - interval '6 hours';
 
   IF NOT p_follow THEN
     DELETE FROM public.club_follow_intents i WHERE i.auth_user_id = v_uid AND i.show_id = p_show_id;
@@ -97,9 +99,10 @@ BEGIN
          AND d.id = p_dog_id
          AND p.id IN (d.owner_id, d.co_owner_id)
          AND p.auth_user_id = i.auth_user_id
+         AND (auth.uid() IS NULL OR auth.uid() = i.auth_user_id)
       RETURNING i.auth_user_id, i.created_at
     LOOP
-      CONTINUE WHEN r.created_at < now() - interval '2 days';
+      CONTINUE WHEN r.created_at < now() - interval '6 hours';
       INSERT INTO public.club_follows (auth_user_id, club_id)
       SELECT r.auth_user_id, s.club_id
         FROM public.shows s

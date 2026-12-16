@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useDirectoryViewer } from '@/hooks/useDirectoryViewer';
 import { recordClubFollowIntent } from './clubFollowApi';
-import { useClubFollowState } from './useClubFollow';
+import { CLUB_FOLLOW_QUERY_ROOT, useClubFollowState } from './useClubFollow';
 
 export interface WizardFollowClub {
   /** Whether the box shows: a signed-in exhibitor, a club that takes followers, not following yet. */
@@ -36,11 +37,25 @@ export function useWizardFollowClub({
   const { isSignedIn } = useDirectoryViewer();
   const active = enabled && isSignedIn && Boolean(clubId) && Boolean(showId);
   const { data } = useClubFollowState(clubId ?? '', active);
+  const queryClient = useQueryClient();
+  const sentTick = useRef(false);
   const [checked, setChecked] = useState(true);
   const visible = active && data?.enabled === true && data.following === false;
 
+  // The server follows when her entry is filed, which this page cannot see. When she leaves the page the
+  // club's Follow button, her followed list and the club's count are read fresh (Codex PR 5313).
+  useEffect(
+    () => () => {
+      if (sentTick.current) {
+        void queryClient.invalidateQueries({ queryKey: CLUB_FOLLOW_QUERY_ROOT });
+      }
+    },
+    [queryClient]
+  );
+
   const record = useCallback(async () => {
     if (!visible || !showId) return;
+    sentTick.current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([

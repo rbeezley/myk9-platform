@@ -58,6 +58,37 @@ describe('useWizardFollowClub', () => {
     expect(api.followClub).not.toHaveBeenCalled();
   });
 
+  it('refreshes the club follow queries when she leaves the page after sending her tick', async () => {
+    const client = createTestQueryClient();
+    const spy = vi.spyOn(client, 'invalidateQueries');
+    const { result, unmount } = renderHook(
+      () => useWizardFollowClub({ clubId: 'c1', showId: 's1', enabled: true }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(result.current.visible).toBe(true));
+    unmount();
+    expect(spy).not.toHaveBeenCalled();
+
+    const second = renderHook(
+      () => useWizardFollowClub({ clubId: 'c1', showId: 's1', enabled: true }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(second.result.current.visible).toBe(true));
+    await act(async () => {
+      await second.result.current.record();
+    });
+    second.unmount();
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['club-follow'] });
+  });
+
   it('sends an untick as off, so the server follows nothing', async () => {
     const { result } = hook();
     await waitFor(() => expect(result.current.visible).toBe(true));

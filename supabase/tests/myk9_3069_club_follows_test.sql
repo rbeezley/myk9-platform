@@ -272,7 +272,8 @@ SELECT pg_temp.expect_eq((SELECT count(*) FROM public.club_follows WHERE auth_us
 -- F8 (MYK9-3111) the server follows when her entry exists. The client only records her tick.
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries)
 VALUES (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 20),
-       (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 20);
+       (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 20),
+       (pg_temp.id('303'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30, 20);
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-3111 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('402'), 'MYK9-3111 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.id('011')),
@@ -299,6 +300,7 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
   '0', 'F8c a tick alone follows nothing');
 SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('701'), pg_temp.id('401'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
@@ -315,6 +317,7 @@ SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
 SELECT public.record_club_follow_intent(pg_temp.id('101'), false);
 RESET ROLE;
 SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('702'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
@@ -328,6 +331,7 @@ SELECT pg_temp.as_user('012');
 SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
 RESET ROLE;
 SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('703'), pg_temp.id('403'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
@@ -339,6 +343,7 @@ SELECT pg_temp.expect_eq(
 -- F8g a club with following off follows nothing; an old tick is ignored
 UPDATE public.club_follow_settings SET enabled = false WHERE club_id = pg_temp.id('021');
 SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('704'), pg_temp.id('401'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
@@ -350,14 +355,27 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('012');
 SELECT public.record_club_follow_intent(pg_temp.id('101'), true);
 RESET ROLE;
-UPDATE public.club_follow_intents SET created_at = now() - interval '3 days' WHERE auth_user_id = pg_temp.id('012');
+UPDATE public.club_follow_intents SET created_at = now() - interval '7 hours' WHERE auth_user_id = pg_temp.id('012');
 SET LOCAL ROLE service_role;
+SELECT pg_temp.as_service();
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
 VALUES (pg_temp.id('705'), pg_temp.id('402'), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('201'), 'paid');
 RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text,
-  '0', 'F8h a tick older than 2 days is ignored');
+  '0', 'F8h a tick older than 6 hours is ignored');
+
+-- F8j someone else filing for her dog (a secretary) neither follows nor spends her tick
+INSERT INTO public.club_follow_intents (auth_user_id, show_id) VALUES (pg_temp.id('012'), pg_temp.id('101'))
+ON CONFLICT (auth_user_id, show_id) DO UPDATE SET created_at = now();
+SELECT pg_temp.as_user('014');
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
+VALUES (pg_temp.id('706'), pg_temp.id('401'), pg_temp.id('303'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed');
+SELECT pg_temp.as_service();
+SELECT pg_temp.expect_eq(
+  (SELECT count(*) FROM public.club_follows WHERE auth_user_id = pg_temp.id('012'))::text || '/' ||
+  (SELECT count(*) FROM public.club_follow_intents WHERE auth_user_id = pg_temp.id('012'))::text,
+  '0/1', 'F8j an entry filed by someone else neither follows nor spends her tick');
 
 -- F8i a Ringside (anonymous) session cannot record a tick
 SET LOCAL ROLE authenticated;

@@ -66,7 +66,12 @@ describe('ClubWaiversCard', () => {
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('get_club_waiver_library', { p_show_id: 'show-1' })
     );
-    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it('keeps a focus target on the page while the library loads (MYK9-3150)', () => {
+    const { container } = render(<ClubWaiversCard showId="show-1" />);
+    expect(container.querySelector('#club-waivers-heading')).not.toBeNull();
   });
 
   it('is off by default; turning it on lists the library and asks for a pick', async () => {

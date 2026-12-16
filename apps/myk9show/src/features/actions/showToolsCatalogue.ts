@@ -154,7 +154,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-show-day',
     label: 'Check-in desk',
     description: 'Look up exhibitors by name, dog or armband and check them in',
-    aliases: ['check in', 'check-in', 'arrivals', 'qr', 'qr code'],
+    aliases: ['check in', 'check-in', 'arrivals'],
     icon: 'check-in',
     href: showId => getCheckInDeskHref({ showId }),
   },

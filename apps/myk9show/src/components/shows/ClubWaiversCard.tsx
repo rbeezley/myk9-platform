@@ -38,7 +38,11 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   const [opening, setOpening] = useState(false);
 
   if (!data) {
-    if (!isError) return null;
+    // While the library loads, keep the heading's id on the page so a link to this card still
+    // has something to scroll to (MYK9-3150).
+    if (!isError) {
+      return <div id={SHOW_EDIT_FOCUS_TARGETS['club-waivers']} tabIndex={-1} />;
+    }
     return (
       <Card>
         <CardHeader>

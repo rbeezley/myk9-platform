@@ -203,6 +203,8 @@ describe('search finds the destinations added after the first catalogue (MYK9-31
     expect(ids).toEqual(
       expect.arrayContaining(['show-tool-day-of-entries', 'show-tool-self-checkin'])
     );
+    // The manual roster has no QR code, so it must not turn up for one.
+    expect(ids).not.toContain('show-tool-check-in-desk');
   });
 
   it('opens Ribbon Counts and the two Venue & policies cards, keeping the page she is on', () => {

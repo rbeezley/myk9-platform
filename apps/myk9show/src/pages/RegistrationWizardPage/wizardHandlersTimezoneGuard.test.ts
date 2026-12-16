@@ -46,6 +46,7 @@ function stateWith(overrides: Record<string, unknown>): RegistrationWizardState 
     paymentDetailsRef: { current: {} },
     ownerResolution: { ok: true, ownerId: 'person-1' },
     clubWaivers: { record: vi.fn(async () => {}), refresh: vi.fn() },
+    followClub: { record: vi.fn(async () => {}) },
     markStepComplete: vi.fn(),
     navigate: vi.fn(),
     ...overrides,

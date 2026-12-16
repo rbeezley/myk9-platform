@@ -25,6 +25,10 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import {
+  buildOfflineLateEntryRegistrationNumber,
+  handledClasses,
+} from './submitPaymentStep.helpers';
 import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
@@ -190,36 +194,6 @@ async function readDeskFormOutcome(
     console.error('Reading what the entry form still owes failed:', error);
     return { formId, owedCents: null };
   }
-}
-
-function buildOfflineLateEntryRegistrationNumber(entryIds: string[]): string {
-  const token = entryIds[0]
-    ?.replace(/[^a-z0-9]/gi, '')
-    .slice(0, 8)
-    .toUpperCase();
-  return token ? `LOCAL-${token}` : 'LOCAL-PENDING';
-}
-
-function handledClasses(
-  selections: ClassSelectionData[],
-  outcomes?: EntrySubmissionOutcome[]
-): HandledDraftClass[] {
-  if (outcomes) {
-    // Outcomes do not include trialId. If the same dog/class pair was filed
-    // in one trial and denied in another, keep both local lines for recovery.
-    const deniedPairs = new Set(
-      outcomes
-        .filter(outcome => outcome.outcome === 'denied')
-        .map(({ dogId, classId }) => `${dogId}|${classId}`)
-    );
-    return outcomes
-      .filter(outcome => outcome.outcome !== 'denied')
-      .filter(({ dogId, classId }) => !deniedPairs.has(`${dogId}|${classId}`))
-      .map(({ dogId, classId }) => ({ dogId, classId }));
-  }
-  return selections.flatMap(selection =>
-    selection.selectedClasses.map(({ classId }) => ({ dogId: selection.dogId, classId }))
-  );
 }
 
 /**

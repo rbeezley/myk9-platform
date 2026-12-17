@@ -99,6 +99,7 @@ const HEADINGS = new Set(
     'Lodging',
     'Emergency Vet',
     'Emergency Line',
+    'Judging Assignments',
     'Animal Hospitals',
     'Camping',
     'Directions',

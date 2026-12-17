@@ -1,3 +1,4 @@
+import { JudgeGridTable } from '../JudgeGridTable';
 import { Fragment } from 'react';
 import { Page, Text, View } from '@react-pdf/renderer';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
@@ -195,6 +196,13 @@ export function PosterBody({ data, tokens }: Props) {
               {judgeLine(j)}
             </Text>
           ))}
+          {trial.judgeGrid && (
+            <JudgeGridTable
+              grid={trial.judgeGrid}
+              textStyle={{ ...bodyStyle, marginBottom: 0 }}
+              borderColor={tokens.accentColor}
+            />
+          )}
           {trial.classLabels.length > 0 && (
             <Text style={{ ...bodyStyle, marginTop: 4 }}>{trial.classLabels.join(' · ')}</Text>
           )}

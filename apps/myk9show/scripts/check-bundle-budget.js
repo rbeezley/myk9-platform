@@ -89,7 +89,10 @@ export const BUDGETS = {
   // added cost; measured 12568.3, raised to 12576 (small user-facing logic, not shrinkable).
   // 2026-12-16 MYK9-3139: the offline class change (one saved write, capacity count, destination pull)
   // measured 12569.5 on the first build; raised with MYK9-3147 and MYK9-3128 to 12584 together.
-  precacheTotalKb: 12584,
+  // 2026-12-16 MYK9-3130: the device's placement rule and the reconnect comparison
+  // (one shared read path, no new screen) added about 24 more on top; raised to 12600.
+  // MYK9-3130 on top of main's 12584 (+24 over the old 12576 baseline): raised to 12608.
+  precacheTotalKb: 12608,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 

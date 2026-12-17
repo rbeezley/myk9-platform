@@ -12,10 +12,18 @@
  */
 import { useEffect, useState } from 'react';
 
+import {
+  classHasPendingPlacementWork,
+  subscribeAnyLocalPlacements,
+} from '@/features/placements/localPlacementStore';
 import { replicatedEntriesTable } from '@/services/replication';
 
-/** The check itself, for callers that must not trust a hook value that may be a render behind. */
-export async function classHasUnsyncedScores(classId: string): Promise<boolean> {
+/**
+ * Whether this device still holds a score for the class that the server has not acknowledged
+ * (a dirty row, or a pending or failed mutation). The replica only: reconciling placements waits
+ * on exactly this, so it must not include the placement work it exists to clear.
+ */
+export async function classHasUnsyncedReplicaScores(classId: string): Promise<boolean> {
   const entries = await replicatedEntriesTable.getEntriesByClass(classId);
   const flags = await Promise.all(
     entries.map(entry => replicatedEntriesTable.hasUnsyncedLocalWork(entry.id))
@@ -23,17 +31,28 @@ export async function classHasUnsyncedScores(classId: string): Promise<boolean> 
   return flags.some(Boolean);
 }
 
+/**
+ * The Release gate: unsent scores, or a coin flip or placement comparison still queued on this
+ * laptop (the server may hold an older winner).
+ */
+export async function classHasUnsyncedScores(classId: string): Promise<boolean> {
+  if (classHasPendingPlacementWork(classId)) return true;
+  return classHasUnsyncedReplicaScores(classId);
+}
+
 export function useClassUnsyncedScores(classId: string | null): boolean | null {
   const [state, setState] = useState<{ classId: string; unsynced: boolean } | null>(null);
   const [notices, setNotices] = useState(0);
 
-  useEffect(
-    () =>
-      replicatedEntriesTable.subscribe(() => setNotices(count => count + 1), {
-        emitCurrent: false,
-      }),
-    []
-  );
+  useEffect(() => {
+    const bump = () => setNotices(count => count + 1);
+    const unsubscribeReplica = replicatedEntriesTable.subscribe(bump, { emitCurrent: false });
+    const unsubscribePlacements = subscribeAnyLocalPlacements(bump);
+    return () => {
+      unsubscribeReplica();
+      unsubscribePlacements();
+    };
+  }, []);
 
   useEffect(() => {
     if (!classId) return;

@@ -119,6 +119,13 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   // On the payment step the itemized list is the review, so it opens on arrival (MYK9-3176).
   // Null until the exhibitor toggles it: until then the step decides.
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  // One panel stays mounted across the wizard steps, so a toggle made on one kind of step
+  // is dropped when the kind changes and each arrival starts from its default.
+  const [toggledOnPayment, setToggledOnPayment] = useState(isPayment);
+  if (toggledOnPayment !== isPayment) {
+    setToggledOnPayment(isPayment);
+    setDetailsToggled(null);
+  }
   const detailsOpen = resolveDetailsOpen(detailsToggled, isPayment);
   const totals = isPayment
     ? computePaymentTotals({

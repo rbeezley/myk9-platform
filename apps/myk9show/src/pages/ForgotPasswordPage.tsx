@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { Link, useLocation } from 'react-router-dom';
 import { Mail, CheckCircle } from 'lucide-react';
@@ -16,6 +16,9 @@ function carriedEmail(state: unknown): string {
   return typeof state.email === 'string' ? state.email : '';
 }
 
+/** Seconds before another link can be sent, matching the sign-up resend. */
+const RESEND_COOLDOWN_SECONDS = 60;
+
 const ForgotPasswordPage: React.FC = () => {
   const location = useLocation();
   const [email, setEmail] = useState(() => carriedEmail(location.state));
@@ -29,8 +32,15 @@ const ForgotPasswordPage: React.FC = () => {
   const turnstileSiteKey = getTurnstileSiteKey();
   const captchaRequired = turnstileSiteKey.length > 0;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [cooldown, setCooldown] = useState(0);
+  const isCoolingDown = cooldown > 0;
+  useEffect(() => {
+    if (!isCoolingDown) return;
+    const timer = window.setInterval(() => setCooldown(prev => (prev <= 1 ? 0 : prev - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [isCoolingDown]);
+
+  const sendLink = async () => {
     if (submissionPendingRef.current || (captchaRequired && !captchaToken)) return;
     submissionPendingRef.current = true;
     setLoading(true);
@@ -43,6 +53,7 @@ const ForgotPasswordPage: React.FC = () => {
         await resetPassword(email);
       }
       setSubmitted(true);
+      setCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       // Network errors — show generic error so user knows to retry
       // Auth errors (user not found, etc.) — show success to prevent enumeration
@@ -52,12 +63,18 @@ const ForgotPasswordPage: React.FC = () => {
         setError(commonAuthFailure(err) ?? "We couldn't send the reset link. Try again.");
       } else {
         setSubmitted(true);
+        setCooldown(RESEND_COOLDOWN_SECONDS);
       }
     } finally {
       if (captchaRequired) turnstileRef.current?.reset();
       submissionPendingRef.current = false;
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void sendLink();
   };
 
   if (submitted) {
@@ -73,11 +90,50 @@ const ForgotPasswordPage: React.FC = () => {
             </div>
           </div>
           <h2 className="text-2xl font-bold mb-2">Check your email</h2>
-          <p className="text-muted-foreground mb-6">
-            If an account exists for this email, check your inbox. If no link arrives, wait a minute
-            and try again. Reset links expire in 24 hours.
+          <p className="text-muted-foreground mb-2">
+            If an account exists for this email, check your inbox. Reset links expire in 24 hours.
           </p>
-          <Link to="/sign-in" className="text-primary hover:underline font-medium">
+          <p className="mb-2 text-foreground">
+            We used <strong>{email}</strong>
+          </p>
+          <p className="text-muted-foreground mb-6">
+            If no link arrives, wait a minute and try again, or check your spam folder.
+          </p>
+          {captchaRequired && (
+            <TurnstileChallenge
+              ref={turnstileRef}
+              siteKey={turnstileSiteKey}
+              action="password_recovery"
+              onTokenChange={setCaptchaToken}
+            />
+          )}
+          {error && <div className="text-destructive mb-4">{error}</div>}
+          <button
+            type="button"
+            onClick={() => void sendLink()}
+            disabled={loading || isCoolingDown || (captchaRequired && !captchaToken)}
+            className="mb-3 min-h-11 w-full rounded-md border border-input bg-background px-4 font-medium text-foreground hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground"
+          >
+            {loading
+              ? 'Sending...'
+              : isCoolingDown
+                ? `Send another link in ${cooldown}s`
+                : 'Send another link'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSubmitted(false);
+              setError('');
+            }}
+            className="mb-4 min-h-11 w-full rounded-md border border-input bg-background px-4 font-medium text-foreground hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            Change email
+          </button>
+          <Link
+            to="/sign-in"
+            className="inline-flex min-h-11 items-center text-primary underline font-medium"
+          >
             &larr; Back to sign in
           </Link>
         </div>
@@ -115,7 +171,7 @@ const ForgotPasswordPage: React.FC = () => {
                 placeholder="you@example.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-muted-foreground"
                 required
               />
             </div>
@@ -165,7 +221,7 @@ const ForgotPasswordPage: React.FC = () => {
         </form>
         <div className="text-center mt-6">
           <span className="text-muted-foreground">Remember your password? </span>
-          <Link to="/sign-in" className="text-primary hover:underline font-medium">
+          <Link to="/sign-in" className="text-primary underline font-medium">
             Sign in
           </Link>
         </div>

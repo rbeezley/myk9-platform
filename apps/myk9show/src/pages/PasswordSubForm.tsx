@@ -62,7 +62,7 @@ export const PasswordSubForm: React.FC<PasswordSubFormProps> = ({
             autoComplete="current-password"
             value={password}
             onChange={e => onPasswordChange(e.target.value)}
-            className="h-11 w-full rounded-md border border-input bg-background p-2 pl-10 pr-12 text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            className="h-11 w-full rounded-md border border-input bg-background p-2 pl-10 pr-12 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
           <button
             type="button"
@@ -109,11 +109,11 @@ export const PasswordSubForm: React.FC<PasswordSubFormProps> = ({
           submitLabel
         )}
       </button>
-      <div className="text-center mt-2">
+      <div className="flex justify-center">
         <Link
           to="/forgot-password"
           state={forgotPasswordEmail ? { email: forgotPasswordEmail } : undefined}
-          className="text-primary hover:underline text-sm font-medium"
+          className="-mb-5 inline-flex min-h-11 items-center px-3 text-primary underline font-medium"
         >
           Forgot your password?
         </Link>

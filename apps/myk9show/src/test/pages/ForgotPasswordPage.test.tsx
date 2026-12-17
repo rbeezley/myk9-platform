@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
@@ -201,5 +201,44 @@ describe('ForgotPasswordPage', () => {
     });
     const link = screen.getByRole('link', { name: /back to sign in/i });
     expect(link).toHaveAttribute('href', '/sign-in');
+  });
+
+  it('confirmation repeats the address and offers Change email and Send another link', async () => {
+    mockResetPassword.mockResolvedValue(undefined);
+    renderPage();
+
+    await userEvent.type(screen.getByLabelText('Email address'), 'usr@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('usr@example.com')).toBeInTheDocument();
+    });
+    // The 60 second wait stops mashing the button; the label says how long is left.
+    expect(screen.getByRole('button', { name: /send another link in \d+s/i })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change email' }));
+    expect(screen.getByLabelText('Email address')).toHaveValue('usr@example.com');
+    expect(screen.getByRole('button', { name: 'Send Reset Link' })).toBeInTheDocument();
+  });
+
+  it('sends another link once the wait is over', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockResetPassword.mockResolvedValue(undefined);
+      renderPage();
+
+      await userEvent.type(screen.getByLabelText('Email address'), 'usr@example.com');
+      await userEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+      await screen.findByText('usr@example.com');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Send another link' }));
+      expect(mockResetPassword).toHaveBeenCalledTimes(2);
+      expect(mockResetPassword).toHaveBeenLastCalledWith('usr@example.com');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

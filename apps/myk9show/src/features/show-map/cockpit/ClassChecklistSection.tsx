@@ -9,7 +9,6 @@ import {
   getShowHomeHref,
 } from './cockpitRoutes';
 import { PlacementNotices } from '@/features/placements/PlacementNotices';
-import { useClassFinishedOnThisLaptop } from '@/features/placements/useClassFinishedOnThisLaptop';
 import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
@@ -136,11 +135,7 @@ export function ClassChecklistSection({
   }, [recordsRequest]);
   const printable = paperwork.filter(item => Boolean(item.printHref));
   // A complete class shows its scores and its one post-and-print step here (MYK9-2693).
-  // A class this laptop placed offline is finished before the server updates its status, and a
-  // score undone since then reopens it even while the cached status still says complete (MYK9-3162).
-  const finishedHere = useClassFinishedOnThisLaptop(showId, sourceClass.id);
-  const finished =
-    items.length > 0 && (finishedHere ?? sourceClass.lifecycle === 'complete') && canManageShow;
+  const finished = items.length > 0 && sourceClass.lifecycle === 'complete' && canManageShow;
   // The one-line checklist keeps the records behind Show steps, so only where that button exists
   // (a class with steps); a cancelled class with paperwork shows them outright (MYK9-2968).
   const recordsBehindSteps = compact && items.length > 0;

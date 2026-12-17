@@ -41,6 +41,11 @@ export interface BuildSecretaryCockpitSnapshotInput {
   paperworkAvailable?: boolean;
   /** Any raw print record exists for the show; see `isPrintTrackingInUse`. */
   hasPrintRecords?: boolean;
+  /**
+   * The status this laptop gives a class it placed itself, ahead of the server's stored one
+   * (MYK9-3162), so the checklist, the focused class and its results all agree.
+   */
+  lifecycleOverrides?: ReadonlyMap<string, 'complete' | 'in-progress'>;
 }
 
 export function lifecycleFor(status: string | undefined): CockpitLifecycle | null {
@@ -155,6 +160,7 @@ export function buildSecretaryCockpitSnapshot({
   paperworkByClassId,
   paperworkAvailable = true,
   hasPrintRecords = false,
+  lifecycleOverrides,
 }: BuildSecretaryCockpitSnapshotInput): SecretaryCockpitSnapshot {
   const printTrackingInUse = isPrintTrackingInUse({
     paperworkByClassId,
@@ -201,7 +207,7 @@ export function buildSecretaryCockpitSnapshot({
       classOrder: classItem.displayOrder ?? index,
       scheduledStart: classItem.time ?? null,
       revisedExpectedStart: classItem.revisedExpectedStart ?? null,
-      lifecycle: lifecycleFor(classItem.status),
+      lifecycle: lifecycleOverrides?.get(classItem.id) ?? lifecycleFor(classItem.status),
       status: classItem.status ?? null,
       actualStart: classItem.actualStartTime ?? null,
       actualFinish: classItem.actualFinishTime ?? null,

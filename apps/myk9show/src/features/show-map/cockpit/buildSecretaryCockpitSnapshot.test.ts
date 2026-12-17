@@ -81,6 +81,46 @@ describe('buildSecretaryCockpitSnapshot', () => {
     expect(cls?.scoredCount).toBeNull();
   });
 
+  it('lets the status this laptop gives a class override the server status (MYK9-3162)', () => {
+    const build = (overrides?: ReadonlyMap<string, 'complete' | 'in-progress'>) =>
+      buildSecretaryCockpitSnapshot({
+        showId: 'show-1',
+        trials: [
+          {
+            id: 'trial-1',
+            showId: 'show-1',
+            showName: 'Show',
+            name: 'Sunday AM',
+            trialDate: '2026-07-20',
+            trialNumber: '2',
+            status: 'In Progress',
+            order: '2',
+            _version: 1,
+            _lastModified: new Date(),
+            _lastModifiedBy: 'user-1',
+            _syncStatus: 'synced',
+          },
+        ],
+        classes: [
+          { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'In Progress' },
+          { id: 'class-2', trialId: 'trial-1', name: 'Container Open', status: 'Completed' },
+        ],
+        tree,
+        pendingSignals: [],
+        returnTo: '/shows/show-1/show-day',
+        now: new Date('2026-07-20T15:10:00.000Z'),
+        ...(overrides ? { lifecycleOverrides: overrides } : {}),
+      });
+    expect(build().classes.map(c => c.lifecycle)).toEqual(['in-progress', 'complete']);
+    const overridden = build(
+      new Map<string, 'complete' | 'in-progress'>([
+        ['class-1', 'complete'],
+        ['class-2', 'in-progress'],
+      ])
+    );
+    expect(overridden.classes.map(c => c.lifecycle)).toEqual(['complete', 'in-progress']);
+  });
+
   it('still carries a real zero through as zero', () => {
     const snapshot = buildSecretaryCockpitSnapshot({
       showId: 'show-1',

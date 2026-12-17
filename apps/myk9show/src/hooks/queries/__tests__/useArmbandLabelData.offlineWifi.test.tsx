@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   serverCalls: 0,
   serverError: null as unknown,
   heldCalls: 0,
+  wifiCalls: 0,
+  online: false,
 }));
 
 vi.mock('@/lib/supabase', () => ({
@@ -56,20 +58,22 @@ vi.mock('@/services/database/entries/serverHeldFlags', () => ({
 // offline leaves TanStack's onlineManager reporting online, so the read starts and hangs.
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
-    from: () => ({
-      select: () => ({ eq: () => ({ single: () => new Promise(() => undefined) }) }),
-    }),
+    from: () => {
+      state.wifiCalls += 1;
+      return {
+        select: () => ({ eq: () => ({ single: () => new Promise(() => undefined) }) }),
+      };
+    },
   },
 }));
 
 import { useArmbandLabelData } from '../useArmbandLabelData';
 
-function wrapperFor(isOnline: boolean) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function wrapperFor(client: QueryClient) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <NetworkStatusTestProvider value={{ isOnline, quality: null }}>
+        <NetworkStatusTestProvider value={{ isOnline: state.online, quality: null }}>
           {children}
         </NetworkStatusTestProvider>
       </QueryClientProvider>
@@ -85,14 +89,33 @@ describe('useArmbandLabelData venue WiFi read with no internet (MYK9-3138)', () 
     state.serverCalls = 0;
     state.heldCalls = 0;
     state.serverError = null;
+    state.wifiCalls = 0;
   });
 
-  it('finishes loading offline while a venue WiFi read would never answer', async () => {
+  it('offline: never asks for the venue WiFi and finishes loading', async () => {
+    state.online = false;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => useArmbandLabelData('show-1'), {
-      wrapper: wrapperFor(false),
+      wrapper: wrapperFor(client),
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.usingDeviceCopy).toBe(true);
     expect(result.current.wifiNetwork).toBeNull();
+    expect(state.wifiCalls).toBe(0);
+  });
+
+  it('loses the connection while the venue WiFi read is in flight: loading clears', async () => {
+    state.online = true;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result, rerender } = renderHook(() => useArmbandLabelData('show-1'), {
+      wrapper: wrapperFor(client),
+    });
+    // Online, the hanging WiFi read keeps the labels loading.
+    await waitFor(() => expect(state.wifiCalls).toBe(1));
+    expect(result.current.isLoading).toBe(true);
+    state.online = false;
+    rerender();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.usingDeviceCopy).toBe(true);
   });
 });

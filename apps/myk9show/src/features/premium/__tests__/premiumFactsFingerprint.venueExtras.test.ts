@@ -13,4 +13,16 @@ describe('printed facts and venue extras (MYK9-3128)', () => {
     const premium = threeDayPremium('monogram', 'AKC');
     expect(printedFactsOf(premium).venueExtras).toBeDefined();
   });
+
+  it('leaves judgeGrid out of a trial that has none, so an earlier premium keeps its fingerprint (MYK9-3129)', () => {
+    const premium = threeDayPremium('monogram', 'AKC');
+    premium.trials = premium.trials.map(trial => ({ ...trial, judges: trial.judges.slice(0, 1) }));
+    const trials = printedFactsOf(premium).trials as Array<Record<string, unknown>>;
+    expect(trials.every(trial => !('judgeGrid' in trial))).toBe(true);
+    expect(
+      (
+        printedFactsOf(threeDayPremium('monogram', 'AKC')).trials as Array<Record<string, unknown>>
+      ).every(trial => 'judgeGrid' in trial)
+    ).toBe(true);
+  });
 });

@@ -4,6 +4,7 @@
 // long judges section) makes column-equalization brittle. Tall sections spill
 // naturally to the next column. Sections use wrap={false} so individual
 // classifieds don't split mid-row.
+import { JudgeGridTable } from '../JudgeGridTable';
 import { judgeBlockText } from './judgeLine';
 import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
@@ -129,6 +130,14 @@ export function GazetteBody({ data, tokens }: Props) {
                       {judgeBlockText(j)}
                     </Text>
                   ))}
+                  {trial.judgeGrid && (
+                    <JudgeGridTable
+                      grid={trial.judgeGrid}
+                      textStyle={denseStyle}
+                      borderColor={tokens.accentColor}
+                      variant="lines"
+                    />
+                  )}
                 </View>
               )
           )}
@@ -319,8 +328,12 @@ export function GazetteBody({ data, tokens }: Props) {
       )}
 
       {hasNotices && (
-        <View style={{ marginTop: 16 }}>
-          <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
+        // Short notices stay in one piece so the heading cannot be left at the bottom of a page; long ones flow.
+        <View
+          style={{ marginTop: 16 }}
+          wrap={(f.additionalNotes?.length ?? 0) + (f.hospitalityNotes?.length ?? 0) > 700}
+        >
+          <View style={headerWrapStyle} wrap={false} minPresenceAhead={80}>
             <Text style={headerTextStyle}>Notices</Text>
           </View>
           {f.additionalNotes && <Text style={bodyTextStyle}>{f.additionalNotes}</Text>}

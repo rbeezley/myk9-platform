@@ -56,6 +56,11 @@ export function printedFactsOf(premium: GeneratedPremium): Record<string, unknow
   const printed: Record<string, unknown> = { ...buildPremiumFacts(canonicalPremium(premium)) };
   for (const key of NOT_PRINTED_FACTS) delete printed[key];
   // MYK9-3128: a show with no venue extras prints nothing more than before, so a premium published earlier is not stale.
+  // MYK9-3129: likewise a trial with no judge grid (fewer than two judges) prints what it always did.
+  printed.trials = (printed.trials as Array<Record<string, unknown>>).map(trial => {
+    const { judgeGrid, ...rest } = trial;
+    return judgeGrid ? trial : rest;
+  });
   if (Array.isArray(printed.venueExtras) && printed.venueExtras.length === 0) {
     delete printed.venueExtras;
   }

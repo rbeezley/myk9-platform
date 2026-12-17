@@ -1,6 +1,7 @@
 // Numbered §00–§07 sections, each rendering its data as dense rows. Sections
 // hide entirely when their data is empty. No multi-column at the body level —
 // long sections flow vertically and react-pdf paginates.
+import { JudgeGridTable } from '../JudgeGridTable';
 import { judgeBlockText } from './judgeLine';
 import { Page, Text, View } from '@react-pdf/renderer';
 import type { GeneratedPremium } from '../../../../types/premium-types';
@@ -179,6 +180,29 @@ export function FieldGuideBody({ data, tokens }: Props) {
                 <Text style={valueStyle}>{judgeBlockText(j)}</Text>
               </View>
             ))
+          )}
+        </View>
+      )}
+
+      {trials.some(t => t.judgeGrid) && (
+        <View style={blockStyle}>
+          <View wrap={false} minPresenceAhead={100}>
+            {renderHeader('§02a', 'Judging Assignments')}
+          </View>
+          {trials.map(
+            (trial, i) =>
+              trial.judgeGrid && (
+                <View key={i}>
+                  <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>
+                    {trial.name} - {trial.date}
+                  </Text>
+                  <JudgeGridTable
+                    grid={trial.judgeGrid}
+                    textStyle={bodyStyle}
+                    borderColor={tokens.accentColor}
+                  />
+                </View>
+              )
           )}
         </View>
       )}

@@ -13,6 +13,7 @@
 import { stripPlaceholderNarrative } from './premiumNarratives';
 import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
+import { buildJudgeGrid, type PremiumJudgeGrid } from './premiumJudgeGrid';
 import { buildVenueExtraBlocks, type VenueExtraBlock } from './premiumVenueExtras';
 import {
   publicClubName,
@@ -33,7 +34,7 @@ import {
 import { resolveEffectiveWithdrawalTerms } from '@/features/payments/effectiveWithdrawalTerms';
 import { buildWithdrawalDisclosure } from '@/features/payments/withdrawalPolicyText';
 import { formatLongDate } from '@/lib/format/dates';
-import type { GeneratedPremium, PremiumSupplemental } from '@/types/premium-types';
+import type { GeneratedPremium } from '@/types/premium-types';
 import { makeClassComparator } from './pdf/bodies/classOrder';
 import { premiumRecordingFeeText } from './premiumRecordingFeeStatement';
 import { premiumEntryLimitText } from './premiumEntryLimit';
@@ -232,30 +233,8 @@ export function formatPhone(raw: string | null | undefined): string {
 
 export { buildMonogram } from './premiumMonogram';
 
-// ─── The supplemental slice (club template content), shared with the public page ────────
-
-export interface SupplementalFacts {
-  vetClinic: PremiumSupplemental['vetClinic'];
-  accommodations: PremiumSupplemental['accommodations'];
-  coverImageUrl: string | null;
-  hospitalityNotes: string | null;
-  awardsDescription: string | null;
-  additionalNotes: string | null;
-}
-
-/** One normalisation of the template-sourced facts, for the PDF and the public landing alike. */
-export function pickSupplementalFacts(
-  supplemental: Partial<PremiumSupplemental> | null | undefined
-): SupplementalFacts {
-  return {
-    vetClinic: supplemental?.vetClinic ?? null,
-    accommodations: supplemental?.accommodations ?? [],
-    coverImageUrl: supplemental?.coverImageUrl ?? null,
-    hospitalityNotes: supplemental?.hospitalityNotes ?? null,
-    awardsDescription: supplemental?.awardsDescription ?? null,
-    additionalNotes: supplemental?.additionalNotes ?? null,
-  };
-}
+export { pickSupplementalFacts, type SupplementalFacts } from './premiumSupplementalFacts';
+import { pickSupplementalFacts } from './premiumSupplementalFacts';
 
 // ─── The list of facts ──────────────────────────────────────────────────────────────────
 
@@ -330,6 +309,8 @@ export interface PremiumTrialFacts {
   startTime: string | null;
   eventNumber: string | null;
   judges: PremiumTrialJudgeFact[];
+  /** MYK9-3129: who judges which level and element that day; null with fewer than two judges. */
+  judgeGrid: PremiumJudgeGrid | null;
   /** "Element Level Section" in the registry's progression order. */
   classLabels: string[];
   /** MYK9-2231: "Classes taking a waitlist: ..." for this trial, else null. */
@@ -472,13 +453,15 @@ export function buildPremiumFacts(
     officers: buildOfficerFacts(data.officers),
     committee: buildCommitteeFacts(data.committee),
     trials: (data.trials ?? []).map(trial => {
-      const classLabels = [...(trial.classes ?? [])].sort(comparator).map(formatPremiumClassLabel);
+      const sorted = [...(trial.classes ?? [])].sort(comparator);
+      const classLabels = sorted.map(formatPremiumClassLabel);
       return {
         name: trial.name,
         date: formatPremiumDate(trial.date),
         startTime: trial.startTime,
         eventNumber: trial.eventNumber,
         judges: buildTrialJudgeFacts(trial.judges, classLabels, registry),
+        judgeGrid: buildJudgeGrid({ ...trial, judges: trial.judges ?? [] }, sorted, registry),
         classLabels,
         waitlist: premiumTrialWaitlistText(trial, show, comparator),
         classFees: premiumTrialClassFeeText(trial, show, comparator),

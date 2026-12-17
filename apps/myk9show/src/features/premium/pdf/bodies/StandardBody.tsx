@@ -1,4 +1,5 @@
 // Shared body for both AKC and UKC. The 'org' prop is the seam for future org-specific divergence; today both orgs render identically.
+import { JudgeGridTable } from '../JudgeGridTable';
 import type { ReactNode } from 'react';
 import { judgeBlockText } from './judgeLine';
 import { Page, Text, View } from '@react-pdf/renderer';
@@ -260,6 +261,9 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
               <Text style={s.value}>{judgeBlockText(j, trial.classLabels)}</Text>
             </View>
           ))}
+          {trial.judgeGrid && (
+            <JudgeGridTable grid={trial.judgeGrid} textStyle={s.body} borderColor={t.accentColor} />
+          )}
           {trial.classLabels.length > 0 && (
             <View style={s.row} wrap={false}>
               <Text style={s.label}>Classes</Text>

@@ -184,7 +184,10 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   const entriesWithheld = heldPending || entriesSettling || replicaPending;
   const hasCachedRows = entriesRaw !== undefined;
 
-  const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null);
+  // The WiFi line is a server read that adds nothing the labels need to print. Offline it is not
+  // asked and never holds the labels back: a page that booted offline lets the read start and hang
+  // (MYK9-3138).
+  const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null, isOnline);
 
   // Labels are built only once the current held lookup has settled (answered, or
   // failed and fallen back to "nothing held"), first fetch or refetch alike, so a
@@ -207,7 +210,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     entries,
     wifiNetwork: venueWifi?.venueWifiNetwork ?? null,
     wifiPassword: venueWifi?.venueWifiPassword ?? null,
-    isLoading: wifiLoading || entriesWithheld,
+    isLoading: (isOnline && wifiLoading) || entriesWithheld,
     isError: entriesError && !hasCachedRows,
     usingCachedCopy: entriesError && hasCachedRows && !usingDeviceCopy,
     // Stale device rows after a failed re-read still say where they came from.

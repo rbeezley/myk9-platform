@@ -29,11 +29,16 @@ async function fetchShowVenueWifi(showId: string): Promise<ShowVenueWifi> {
   };
 }
 
-export function useShowVenueWifi(showId: string | null) {
+/**
+ * `enabled: false` is for a caller that knows there is no internet (MYK9-3138): a page that booted
+ * offline leaves TanStack's onlineManager reporting online, so this read would otherwise start,
+ * hang and keep the caller's loading state up.
+ */
+export function useShowVenueWifi(showId: string | null, enabled = true) {
   return useQuery({
     queryKey: [...showQueryKeys.detail(showId!), 'venueWifi'],
     queryFn: () => fetchShowVenueWifi(showId!),
-    enabled: !!showId,
+    enabled: !!showId && enabled,
     ...cacheStrategies.moderate,
   });
 }

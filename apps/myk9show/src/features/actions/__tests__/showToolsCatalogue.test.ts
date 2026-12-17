@@ -175,3 +175,46 @@ describe('search finds the secretary audit tasks in her own words (MYK9-3055)', 
     expect(top(query)).toContain(id);
   });
 });
+
+describe('search finds the destinations added after the first catalogue (MYK9-3150)', () => {
+  const rowsAt = (path: string) =>
+    resolveAt(path).map(a => ({
+      id: a.id,
+      label: a.label,
+      kind: 'action' as const,
+      keywords: [...(a.aliases ?? []), ...(a.description ? [a.description] : [])],
+    }));
+  const first = (path: string, query: string) =>
+    rankLauncherRows(rowsAt(path), query, Number.POSITIVE_INFINITY)[0]?.id;
+
+  it.each(TAB_PATHS)('on %s, the exact destination is the first suggestion', path => {
+    expect(first(path, 'ribbon')).toBe('show-tool-ribbon-counts');
+    expect(first(path, 'ribbon counts')).toBe('show-tool-ribbon-counts');
+    expect(first(path, 'waiver')).toBe('show-tool-club-waivers');
+    expect(first(path, 'day-of')).toBe('show-tool-day-of-entries');
+    expect(first(path, 'day of show')).toBe('show-tool-day-of-entries');
+    expect(first(path, 'qr')).toBeDefined();
+  });
+
+  it('QR reaches the two tools that use one', () => {
+    const ids = rankLauncherRows(rowsAt(TAB_PATHS[0]!), 'qr', Number.POSITIVE_INFINITY).map(
+      r => r.id
+    );
+    expect(ids).toEqual(
+      expect.arrayContaining(['show-tool-day-of-entries', 'show-tool-self-checkin'])
+    );
+    // The manual roster has no QR code, so it must not turn up for one.
+    expect(ids).not.toContain('show-tool-check-in-desk');
+  });
+
+  it('opens Ribbon Counts and the two Venue & policies cards, keeping the page she is on', () => {
+    const href = (path: string, id: string) => resolveAt(path).find(a => a.id === id)?.href;
+    expect(href(TAB_PATHS[3]!, 'show-tool-ribbon-counts')).toBe(
+      `/shows/${SHOW_ID}/reports?report=ribbon-counts`
+    );
+    expect(href(TAB_PATHS[1]!, 'show-tool-club-waivers')).toBe('?edit=true&editTab=venue');
+    expect(href(`/shows/${SHOW_ID}/trials/t1`, 'show-tool-day-of-entries')).toBe(
+      `/shows/${SHOW_ID}?edit=true&editTab=venue&editFocus=day-of-entries`
+    );
+  });
+});

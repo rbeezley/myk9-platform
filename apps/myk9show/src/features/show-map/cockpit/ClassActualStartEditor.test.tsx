@@ -77,6 +77,22 @@ describe('ClassActualStartEditor', () => {
     expect(screen.queryByLabelText('Start time for Vehicle Elite B')).not.toBeInTheDocument();
   });
 
+  it('confirms device storage only after the Show Desk write succeeds', async () => {
+    let finish!: (id: string) => void;
+    updateClass.mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    const { user } = render(<Harness hasStart />);
+    await user.type(field(), '9:42 AM');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Saving…')).toBeVisible();
+    expect(screen.queryByText('Saved on this device')).toBeNull();
+    finish('mutation-1');
+    expect(await screen.findByText('Saved on this device')).toBeVisible();
+  });
+
   it('saves an edited start as the trial-local instant', async () => {
     const { user } = render(<Harness hasStart />);
 
@@ -135,6 +151,30 @@ describe('ClassActualStartEditor', () => {
 
     expect(updateClass).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('restores the retry target when an Enter save fails after focus drops', async () => {
+    let rejectWrite!: (error: Error) => void;
+    updateClass.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectWrite = reject;
+      })
+    );
+    const { user } = render(<Harness hasStart />);
+    await user.type(field(), '9:42 AM{Enter}');
+    expect(field()).toBeDisabled();
+    // jsdom keeps focus when disabling an input. Model the browser's focus loss.
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    outside.remove();
+    expect(document.body).toHaveFocus();
+    rejectWrite(new Error('device write failed'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Saved on this device')).toBeVisible();
+    expect(updateClass).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the form open with feedback when saving an edit is rejected', async () => {

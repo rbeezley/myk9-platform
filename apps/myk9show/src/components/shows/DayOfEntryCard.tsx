@@ -9,6 +9,7 @@
  */
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { SHOW_EDIT_FOCUS_TARGETS } from '@/components/shows/showEditRoutes';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -29,7 +30,9 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Day-of entries</CardTitle>
+          <CardTitle id={SHOW_EDIT_FOCUS_TARGETS['day-of-entries']} tabIndex={-1}>
+            Day-of entries
+          </CardTitle>
           <CardDescription>
             Couldn't load this show's day-of entry setting. Check your connection and try again.
           </CardDescription>
@@ -50,7 +53,9 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Day-of entries</CardTitle>
+        <CardTitle id={SHOW_EDIT_FOCUS_TARGETS['day-of-entries']} tabIndex={-1}>
+          Day-of entries
+        </CardTitle>
         <CardDescription>
           Choose whether you take entries on the day of the trial. Off means pre-entry only.
         </CardDescription>

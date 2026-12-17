@@ -12,18 +12,12 @@ import {
 import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import {
-  CHANGE_CLASS_OFFLINE_REASON,
-  CHANGE_HANDLER_OFFLINE_REASON,
-} from '../changeClassEligibility';
+import { CHANGE_HANDLER_OFFLINE_REASON } from '../changeClassEligibility';
 import { PEOPLE_ROUTE_ROLES } from '@/routes/peopleRouteRoles';
 import { getPaperScoringEntryHref } from '@/pages/scoring/scoringRoutes';
 import { canMarkAbsent } from './entryRowLinks';
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
 import type { CockpitLifecycle, SecretaryCockpitEntryAction } from './secretaryCockpitTypes';
-
-/** The engine's Change class command (`<action id>:<node id>`). */
-const isChangeClassCommand = (commandId: string) => commandId.startsWith('move-up-entry:');
 
 /** A menu label with, when the item is disabled, the reason under it. */
 function ItemLabel({ label, reason }: { label: string; reason: string | undefined }) {
@@ -110,23 +104,16 @@ export function ClassEntryRowMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {actions.map(action => {
-          const offlineReason =
-            !isOnline && isChangeClassCommand(action.commandId)
-              ? CHANGE_CLASS_OFFLINE_REASON
-              : undefined;
-          return (
-            <DropdownMenuItem
-              key={action.commandId}
-              className="min-h-11"
-              title={offlineReason ?? (action.why || undefined)}
-              disabled={offlineReason !== undefined}
-              onClick={() => onCommand(action.commandId)}
-            >
-              <ItemLabel label={action.label} reason={offlineReason ?? action.note} />
-            </DropdownMenuItem>
-          );
-        })}
+        {actions.map(action => (
+          <DropdownMenuItem
+            key={action.commandId}
+            className="min-h-11"
+            title={action.why || undefined}
+            onClick={() => onCommand(action.commandId)}
+          >
+            <ItemLabel label={action.label} reason={action.note} />
+          </DropdownMenuItem>
+        ))}
         {isOnline ? (
           onChangeHandler ? (
             <DropdownMenuItem className="min-h-11" onClick={() => onChangeHandler(entry)}>

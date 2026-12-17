@@ -55,21 +55,53 @@ function ClassActualStartEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  const retryTarget = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (saving || !error) return;
+    // A disabled field can lose focus on Enter. Leave a deliberate move elsewhere alone.
+    if (document.activeElement === document.body)
+      retryTarget.current?.focus({ preventScroll: true });
+    retryTarget.current = null;
+  }, [saving, error]);
+
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    if (editing) {
+      setSaved(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSaved(false), 2500);
+    return () => window.clearTimeout(timer);
+  }, [editing, saved]);
+
   const write = async (actualStart: string | undefined) => {
     setSaving(true);
     setError(null);
     try {
       await replicatedClassesTable.updateClass(classId, { actual_start_time: actualStart });
       setEditing(false);
+      setSaved(true);
       setDraft('');
     } catch {
+      retryTarget.current = actualStart ? saveButton.current : clearButton.current;
       setError('Could not save the start time. Try again.');
     } finally {
       setSaving(false);
     }
   };
 
-  if (!editing) return null;
+  if (!editing)
+    return saved ? (
+      <p
+        role="status"
+        className="mt-2 text-sm text-muted-foreground motion-safe:animate-in motion-safe:fade-in-50 motion-safe:duration-state"
+      >
+        Saved on this device
+      </p>
+    ) : null;
 
   const save = () => {
     const iso = hasTrialTime(draft) ? clockOnDateToIso(trialDate, draft, timeZone) : null;
@@ -88,6 +120,7 @@ function ClassActualStartEditorForm({
       >
         <ClockTimeInput
           autoFocus
+          disabled={saving}
           id={`class-start-${classId}`}
           ariaLabel={`Start time for ${className}`}
           value={draft}
@@ -102,12 +135,13 @@ function ClassActualStartEditorForm({
           }}
         />
         <div className="flex shrink-0 items-start gap-2" data-testid="clock-time-actions">
-          <Button type="button" size="touch" disabled={saving} onClick={save}>
+          <Button ref={saveButton} type="button" size="touch" disabled={saving} onClick={save}>
             Save
           </Button>
           <Button
             type="button"
             variant="ghost"
+            disabled={saving}
             size="touch"
             onClick={() => {
               setEditing(false);
@@ -124,11 +158,17 @@ function ClassActualStartEditorForm({
           variant="ghost"
           size="touch"
           disabled={saving}
+          ref={clearButton}
           onClick={() => void write(undefined)}
           aria-label={`Clear start time for ${className}`}
         >
           Clear start
         </Button>
+      )}
+      {saving && (
+        <span role="status" className="text-sm text-muted-foreground">
+          Saving…
+        </span>
       )}
       {error && (
         <p role="alert" className="w-full text-xs text-destructive">

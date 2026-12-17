@@ -62,8 +62,8 @@ export const MUTATION_TARGET_DEFS = {
     testFiles: ['packages/core/src/utils/parseDuration.test.ts'],
   },
   placement: {
-    mutate: ['apps/myk9show/src/services/scoring/PlacementCalculatorService.helpers.ts'],
-    testFiles: ['apps/myk9show/src/services/scoring/PlacementCalculatorService.helpers.test.ts'],
+    mutate: ['apps/myk9show/src/features/placements/placementRule.ts'],
+    testFiles: ['apps/myk9show/src/features/placements/placementRuleParity.test.ts'],
   },
   'replication-conflict': {
     mutate: [

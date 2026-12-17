@@ -141,6 +141,8 @@ export function useReconcileLocalPlacements(showId: string, enabled: boolean): v
     // The uplink dying (or coming back) is not a replica change, yet it decides whether the
     // laptop places a class: readers already on screen are told, and a return reconciles (MYK9-3162).
     let lastReachable = isServerReachableNow();
+    // Mounted during an outage: the cached readers were filled before it began (MYK9-3162).
+    if (!lastReachable) invalidatePlacementReaders(queryClient, showId);
     const unsubscribeReachability = subscribeServerReachability(() => {
       const now = isServerReachableNow();
       if (now === lastReachable) return;

@@ -41,4 +41,17 @@ describe('useReconcileLocalPlacements uplink changes (MYK9-3162)', () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reports', 'show-1'] });
   });
+
+  it('refreshes the cached readers on mount when the uplink is already down', () => {
+    markServerUnreachable();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    renderHook(() => useReconcileLocalPlacements('show-1', true), { wrapper });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reports', 'show-1'] });
+  });
 });

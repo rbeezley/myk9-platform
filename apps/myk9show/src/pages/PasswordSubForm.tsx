@@ -109,11 +109,11 @@ export const PasswordSubForm: React.FC<PasswordSubFormProps> = ({
           submitLabel
         )}
       </button>
-      <div className="mt-1 text-center">
+      <div className="flex justify-center">
         <Link
           to="/forgot-password"
           state={forgotPasswordEmail ? { email: forgotPasswordEmail } : undefined}
-          className="inline-flex min-h-11 items-center px-3 text-primary underline font-medium"
+          className="-mb-5 inline-flex min-h-11 items-center px-3 text-primary underline font-medium"
         >
           Forgot your password?
         </Link>

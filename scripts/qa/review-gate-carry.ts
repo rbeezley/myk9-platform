@@ -94,7 +94,7 @@ function filesInCompare(
     'api',
     '--paginate',
     '--jq',
-    '.files[] | [.filename, (.previous_filename // "")] | @tsv',
+    '(.files // [])[] | [.filename, (.previous_filename // "")] | @tsv', // pages past the first may carry commits only
     `repos/${repo}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}?per_page=100`,
   ])
     .split('\n')

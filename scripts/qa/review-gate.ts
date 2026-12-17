@@ -596,7 +596,11 @@ function evidenceAppliesToHead(e: GateEvidence, head: string, carriedFrom?: stri
  * it keeps blocking instead of letting an earlier clean review come back.
  */
 export function carriesToNewerHead(e: GateEvidence): boolean {
-  return e.reviewer !== 'owner' || !overrideAccepted(e);
+  if (e.reviewer === 'owner') return !overrideAccepted(e);
+  // A clean fallback review is a deferred debt tracked per merged SHA (deferred-reviews.ts), so it
+  // stays on its own head; its withdrawal still carries and blocks.
+  if (e.reviewer === 'fallback') return !verdictMatchesTier(e.verdict, e.tier);
+  return true;
 }
 
 function carriedNoteFor(latest: GateEvidence, head: string, carriedFrom?: string): string {

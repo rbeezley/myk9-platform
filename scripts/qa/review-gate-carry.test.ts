@@ -250,6 +250,23 @@ describe('evaluateReviewGate with carriedFrom', () => {
     expect(result.state).toBe('failure');
   });
 
+  it('never carries a clean fallback review, whose deferred re-review is tracked per SHA', () => {
+    const body = [
+      `Review gate: fallback reviewed abc1234..${REVIEWED.slice(0, 9)} — 2 lenses, all findings addressed`,
+      'Fallback reason: Codex unavailable — limit; agy unavailable — limit',
+      'Deferred re-review: MYK9-1',
+      'Adversarial subagent review: a',
+      'Adversarial subagent review: b',
+    ].join('\n');
+    const result = evaluateReviewGate({
+      headSha: MERGE,
+      carriedFrom: REVIEWED,
+      changedFiles: ['docs/user-guides/x.md'],
+      comments: [gateComment(body)],
+    });
+    expect(result.description).not.toContain('carried');
+  });
+
   it('never carries an owner override', () => {
     const body = [
       `Review gate: owner reviewed abc1234..${REVIEWED.slice(0, 9)} — override, floor was independent`,

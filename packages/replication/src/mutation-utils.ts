@@ -268,9 +268,15 @@ export function isAuthorizationError(error: unknown): boolean {
  *
  * MYK9-1327: `set_class_judge` raises P0002 (class or person not found) and 22023
  * (invalid_parameter_value, a deleted person).
+ *
+ * MYK9-3139: `move_up_entry` raises 22023 for a refusal that only a change of the data can cure
+ * (the dog is already in that class, the entry was pulled or has run, a different show). Its
+ * P0002 stays retryable: the entry may be one this device queued that the server has not
+ * received yet.
  */
 export const RPC_PERMANENT_CODES: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_class_judge', new Set(['P0002', '22023'])],
+  ['move_up_entry', new Set(['22023'])],
 ]);
 
 /** HTTP statuses of a gateway that answered but could not reach a healthy backend (MYK9-1488). */

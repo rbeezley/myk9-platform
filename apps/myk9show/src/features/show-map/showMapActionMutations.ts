@@ -36,6 +36,11 @@ export interface ShowMapMoveUpInput {
    * Left off, the ladder applies: the exhibitor move-up REQUEST approval uses it.
    */
   anyOpenClass?: boolean | undefined;
+  /**
+   * MYK9-3139: there is no connection. Save the change on this device and send it when
+   * the connection returns, instead of calling the server now.
+   */
+  queueWhenOffline?: boolean | undefined;
 }
 
 export interface ShowMapMoveUpUndoInput {
@@ -50,6 +55,8 @@ export interface ShowMapMoveUpUndoInput {
 
 export interface ShowMapMoveUpResult extends ShowMapMoveUpUndoInput {
   targetClassName: string | null;
+  /** The change is saved on this device and not yet sent: the server has not confirmed it. */
+  queued?: boolean;
 }
 
 export interface ShowMapHandlerMessageTarget {
@@ -307,13 +314,14 @@ export async function getShowMapHandlerMessageTarget(
 // INTENT: the move-up is a SHOW-DAY operation and stays on the replicated entry
 // layer for its READS (source, classes, trial, capacity) so the secretary sees
 // the same data offline. The WRITE is one server transaction — see
-// `moveUpEntryViaRpc` for why it is online-only and why the previous queued
-// pair of writes had to go.
+// `moveUpEntryViaRpc` for why the previous queued PAIR of writes had to go. With no
+// connection it is queued as ONE write that makes the same call later (MYK9-3139).
 export async function moveUpShowMapEntry({
   entryId,
   targetClassId,
   reason,
   anyOpenClass = false,
+  queueWhenOffline = false,
 }: ShowMapMoveUpInput): Promise<ShowMapMoveUpResult> {
   const currentEntry = await replicatedEntriesTable.getEntryById(entryId);
 
@@ -364,10 +372,12 @@ export async function moveUpShowMapEntry({
   // the replica is incomplete; server sync/conflict review remains the backstop
   // for concurrent move-ups or stale devices.
   // It counts the seats the server's capacity gate counts (MYK9-754).
-  const acceptedCount = targetEntries.filter(entry => {
-    if (entry.deletedAt ?? entry.deleted_at) return false;
-    return SEAT_HOLDING_ENTRY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? '');
-  }).length;
+  // MYK9-3139: moves saved offline into this class hold their seats before any pull shows them.
+  const acceptedCount =
+    targetEntries.filter(entry => {
+      if (entry.deletedAt ?? entry.deleted_at) return false;
+      return SEAT_HOLDING_ENTRY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? '');
+    }).length + (await replicatedEntriesTable.countPendingMovesInto(targetClassId));
   const limit = targetClass.maxEntries ?? 999;
   if (acceptedCount >= limit) {
     throw new MoveUpRpcError('refused', `${targetClass.name} is full.`);
@@ -376,6 +386,36 @@ export async function moveUpShowMapEntry({
   const previousEntryStatus =
     currentEntry.entryStatus ?? currentEntry.entry_status ?? currentEntry.status ?? null;
   const newEntryId = generateUUID();
+
+  if (queueWhenOffline) {
+    // MYK9-3139: no connection. One queued write that makes the same server call later, so
+    // the server's rules still apply when it arrives; see `queueMoveUpEntry`.
+    await replicatedEntriesTable.queueMoveUpEntry({
+      sourceEntryId: entryId,
+      targetClassId: targetClass.id,
+      newEntryId,
+      reason,
+    });
+    await logReplicatedEntryStatusChange({
+      entryId,
+      fromStatus: previousEntryStatus,
+      toStatus: 'moved',
+      action: 'mark_entry_moved',
+      reason,
+      metadata: {
+        targetClassName: targetClass.name,
+        destinationEntryId: newEntryId,
+        destinationEntryStatus: destinationEntryStatusFor(previousEntryStatus),
+        queuedOffline: true,
+      },
+    });
+    return {
+      originalEntryId: entryId,
+      newEntryId,
+      targetClassName: targetClass.name,
+      queued: true,
+    };
+  }
 
   // ONE server call. It inserts the money-neutral destination carrying
   // `moved_from_entry_id`, copies the check-in only when it is a check-in, and

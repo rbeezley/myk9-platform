@@ -148,6 +148,20 @@ describe('targetsForUploadedEntryInserts', () => {
   };
   const getEntry = vi.fn(async (id: string) => localRows[id] ?? null);
 
+  it('also names the show of a saved class change, so the new class row is pulled (MYK9-3139)', async () => {
+    const targets = await targetsForUploadedEntryInserts(
+      {
+        tables: ['entries'],
+        count: 1,
+        mutations: [
+          { tableName: 'entries', rowId: 'late-3', operation: 'UPDATE', rpcName: 'move_up_entry' },
+        ],
+      },
+      getEntry
+    );
+    expect(targets).toEqual([{ name: 'entries', scopeId: 'show-2' }]);
+  });
+
   it('names each show of a plain entries INSERT once, entries only', async () => {
     const targets = await targetsForUploadedEntryInserts(
       {

@@ -85,6 +85,8 @@ export const BUDGETS = {
   // measured 12568.6; raised to 12576, the wording is app text on an existing screen.
   // 2026-12-16 MYK9-3128: the venue profile resolver (editor on demand) measured 12574 on top of MYK9-3147;
   // the ceiling stays 12576.
+  // 2026-12-16 MYK9-3149: Apply to all trials names its copy scope (picks, else entered) and the
+  // added cost; measured 12568.3, raised to 12576 (small user-facing logic, not shrinkable).
   precacheTotalKb: 12576,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };

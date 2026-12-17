@@ -45,9 +45,7 @@ import { createRunOrderUpdater } from './runOrderUpdater';
 import { useRingsideEffectiveRole } from './useRingsideEffectiveRole';
 import { useAtShowShowHydration } from './useAtShowShowHydration';
 import { EntryListNotices } from './StaleReadNotice';
-import { SavedScoreLine } from './SavedScoreLine';
-import { MarkClassCompleteOffer } from './MarkClassCompleteOffer';
-import { ClassScoresNotSentLine } from './ClassScoresNotSentLine';
+import { ClassHeaderBanner } from './ClassHeaderBanner';
 import { AtShowEntriesNotOnDeviceAction } from './AtShowEntriesNotOnDeviceAction';
 import { createAtShowDataDependencies } from './atShowDataAdapter';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
@@ -424,20 +422,18 @@ export const AtShowEntryListPage: React.FC = () => {
             // MYK9-2012: pinned inside the header's sticky block.
             // MYK9-2013: once every dog has a result, one tap marks the class complete.
             banner: (
-              <>
-                <UnreadMessagesStrip />
-                <SavedScoreLine />
-                <ClassScoresNotSentLine showId={showId} classIds={[classId]} />
-                <MarkClassCompleteOffer
-                  classIds={[classId]}
-                  statusCounts={classInfo?.statusCounts}
-                  canManage={canManageClasses}
-                  replication={replication}
-                  refresh={() => refresh()}
-                  version={classInfo}
-                />
-              </>
+              <ClassHeaderBanner
+                showId={showId}
+                classIds={[classId]}
+                statusCounts={classInfo?.statusCounts}
+                canManage={canManageClasses}
+                replication={replication}
+                refresh={() => refresh()}
+                version={classInfo}
+              />
             ),
+            // MYK9-3182: under the header, scrolling with the list, never pinned over scoring.
+            belowHeader: <UnreadMessagesStrip />,
             up: { label: 'Classes', to: resolveClassListRoute(showId) },
             // One menu (MYK9-1697): the class actions list inside it.
             menu: classActions => (

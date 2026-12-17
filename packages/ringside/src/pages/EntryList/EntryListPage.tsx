@@ -254,6 +254,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
         up={context.up}
         menu={context.menu}
         banner={context.banner}
+        belowHeader={context.belowHeader}
         CompactOfflineIndicator={layout.CompactOfflineIndicator}
         SyncIndicator={layout.SyncIndicator}
         RefreshIndicator={layout.RefreshIndicator}

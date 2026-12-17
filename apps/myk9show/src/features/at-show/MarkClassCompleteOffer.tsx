@@ -14,7 +14,7 @@ import {
   type ClassCompletionFields,
 } from './markClassComplete';
 
-interface MarkClassCompleteOfferProps {
+export interface MarkClassCompleteOfferProps {
   classIds: readonly (string | undefined)[];
   statusCounts: { pending: number; completed: number } | undefined;
   canManage: boolean;

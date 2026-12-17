@@ -10,11 +10,13 @@ import { useAnnouncementStore } from '@/store/announcementStore';
  * unread badge and its Announcements item, which opens the Message Center over
  * the screen (MYK9-1508).
  *
- * INTENT (MYK9-1697, owner decision D1, 2026-11-04): there is deliberately no
- * announcements bar here. It used to pin a second, inline copy of the same feed
- * above every ringside screen, the scoresheet included: 45px of a phone, noise
- * over a calm scoring screen, and it covered the entry list's Up button while
- * the list scrolled. Announcements have one home, the menu. Do not add the bar back.
+ * INTENT (MYK9-1697, owner decision D1, 2026-11-04; narrowed by MYK9-3182, 2026-12-17): there
+ * is deliberately no always-on announcements bar. It used to pin a second, inline copy of the
+ * feed above every ringside screen, the scoresheet included: 45px of a phone, noise over a calm
+ * scoring screen, and it covered the entry list's Up button while the list scrolled.
+ * Announcements live in the menu. The one exception the owner approved is `UnreadMessagesStrip`:
+ * a single row under the header, only while something is unread, scrolling with the list and
+ * never on the scoresheet. Do not pin it and do not add any other bar.
  *
  * Anon ringside-passcode sessions are Supabase anonymous-auth sessions
  * (Postgres role `authenticated`, non-null auth.uid()). Their server-stamped,

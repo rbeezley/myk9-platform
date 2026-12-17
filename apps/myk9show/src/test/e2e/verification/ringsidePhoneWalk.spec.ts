@@ -400,17 +400,27 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
     .single();
   if (error || !note) throw new Error('Announcement seed failed: ' + error?.message);
   try {
+    // The combined A/B list pairs this class with a second one of the same trial.
+    const { data: other } = await client
+      .from('classes')
+      .select('id')
+      .eq('trial_id', f.trialId)
+      .neq('id', f.classId)
+      .is('deleted_at', null)
+      .limit(1)
+      .single();
+    if (!other) throw new Error('No second class in the fixture trial for the combined list');
+    const stops = [
+      ['class-list', `/at-show/${f.showId}?view=all`],
+      ['entry-list', `/at-show/${f.showId}/class/${f.classId}`],
+      ['combined-list', `/at-show/${f.showId}/class/${f.classId}/${other.id}`],
+    ] as const;
     for (const viewport of [{ width: 320, height: 640 }, PHONE, { width: 1366, height: 800 }]) {
-      for (const [stop, path] of [
-        ['class-list', `/at-show/${f.showId}`],
-        ['entry-list', `/at-show/${f.showId}/class/${f.classId}`],
-      ] as const) {
-        // Opening the Message Center marks the inbox read; make it unread again for each stop.
-        await client.from('show_announcement_reads').delete().eq('announcement_id', note.id);
+      for (const [stop, path] of stops) {
         // An exhibitor with a dog today: the announcement store only loads for shows the
         // account has entries in (or manages), which a judge on this fixture does not.
-        const judge = await rolePage(browser, 'DEMO_EXHIBITOR', path, viewport);
-        const page = judge.page;
+        const exhibitor = await rolePage(browser, 'DEMO_EXHIBITOR', path, viewport);
+        const page = exhibitor.page;
         const strip = page.getByTestId('ringside-unread-strip');
         await expect(strip, `${stop} at ${viewport.width}`).toBeVisible({ timeout: 60_000 });
         await expect(strip).toContainText(/^Messages and announcements \(\d+\)$/);
@@ -427,7 +437,7 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
         await screenshot(page, info, `unread-strip-${stop}-${viewport.width}`);
         await strip.click();
         await expect(page.getByRole('dialog')).toBeVisible();
-        await judge.context.close();
+        await exhibitor.context.close();
       }
     }
   } finally {

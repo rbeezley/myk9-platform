@@ -113,46 +113,13 @@ function readAccounts(showId: string): StoredAccounts {
 }
 
 /**
- * What this account has waiting on this laptop. Work stored before accounts were tracked is taken
- * over by the first signed-in account that reads it, and saved as its own at once; nothing is ever
- * read as another account's.
+ * Saves every account's work for a show in one write. True when it is on this device (or there was
+ * nothing to change); false when it could not be kept, in which case the stored data is untouched.
  */
-export function readLocalPlacements(showId: string, userId: string | null): LocalPlacementState {
-  if (userId === null) return EMPTY_STATE;
-  const accounts = readAccounts(showId);
-  const own = accounts[userId];
-  if (own) return own;
-  const untagged = accounts[UNTAGGED];
-  if (!untagged) return EMPTY_STATE;
-  // Adopted now, on disk, so a second account signing in afterwards finds it taken.
-  const adopted = { ...untagged, userId };
-  writeLocalPlacements(showId, adopted);
-  return adopted;
-}
-
-/** Whether any account has anything waiting on this show (a gate for passes that need no account). */
-export function hasAnyLocalPlacementWork(showId: string): boolean {
-  return Object.keys(readAccounts(showId)).length > 0;
-}
-
-export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean {
-  return state.notices.length === 0 && Object.keys(state.snapshots).length === 0;
-}
-
-/**
- * Keeps `state` as its account's work, leaving every other account's alone. True when it is on this
- * device (or there was nothing to change); false when it could not be kept.
- */
-export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
+function persistAccounts(showId: string, accounts: StoredAccounts): boolean {
   const store = storage();
-  const accounts = readAccounts(showId);
-  const id = state.userId ?? UNTAGGED;
-  // An account's first save takes over what was stored for no account.
-  if (state.userId !== null) delete accounts[UNTAGGED];
-  if (isLocalPlacementStateEmpty(state)) delete accounts[id];
-  else accounts[id] = state;
   const empty = Object.keys(accounts).length === 0;
-  if (!store) return isLocalPlacementStateEmpty(state);
+  if (!store) return empty;
   try {
     const before = store.getItem(KEY_PREFIX + showId);
     if (empty) {
@@ -173,7 +140,46 @@ export function writeLocalPlacements(showId: string, state: LocalPlacementState)
   return true;
 }
 
-/** Changes this account's work. Without an account there is nothing to change and nothing is kept. */
+/**
+ * What this account has waiting on this laptop. Work stored before accounts were tracked is taken
+ * over by the first signed-in account that reads it, but only once that hand-over is saved: if it
+ * cannot be saved, nobody is shown it and it stays as it was. Nothing is ever read as another
+ * account's.
+ */
+export function readLocalPlacements(showId: string, userId: string | null): LocalPlacementState {
+  if (userId === null) return EMPTY_STATE;
+  const accounts = readAccounts(showId);
+  const own = accounts[userId];
+  if (own) return own;
+  const untagged = accounts[UNTAGGED];
+  if (!untagged) return EMPTY_STATE;
+  const adopted = { ...untagged, userId };
+  const { [UNTAGGED]: _taken, ...rest } = accounts;
+  return persistAccounts(showId, { ...rest, [userId]: adopted }) ? adopted : EMPTY_STATE;
+}
+
+/** Whether any account has anything waiting on this show (a gate for passes that need no account). */
+export function hasAnyLocalPlacementWork(showId: string): boolean {
+  return Object.keys(readAccounts(showId)).length > 0;
+}
+
+export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean {
+  return state.notices.length === 0 && Object.keys(state.snapshots).length === 0;
+}
+
+/**
+ * Keeps `state` as its account's work, leaving every other account's alone (and work stored for no
+ * account, which only a hand-over may take). True when it is on this device (or there was nothing
+ * to change); false when it could not be kept.
+ */
+export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
+  const accounts = readAccounts(showId);
+  const id = state.userId ?? UNTAGGED;
+  if (isLocalPlacementStateEmpty(state)) delete accounts[id];
+  else accounts[id] = state;
+  return persistAccounts(showId, accounts);
+}
+
 export function updateLocalPlacements(
   showId: string,
   userId: string | null,

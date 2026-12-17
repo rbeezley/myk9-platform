@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   classHasPendingPlacementWork,
   dismissPlacementNotice,
@@ -108,6 +108,26 @@ describe('localPlacementStore (MYK9-3130)', () => {
       expect(readLocalPlacements('show-1', 'user-1').notices).toHaveLength(1);
     });
 
+    it('shows nobody the legacy work, and keeps it untouched, when the hand-over cannot be saved', () => {
+      const stored = JSON.stringify({
+        userId: null,
+        snapshots: {},
+        notices: [{ id: 'old', classId: 'class-1', className: 'x', lines: ['y'] }],
+      });
+      localStorage.setItem('myk9.localPlacements.v1:show-1', stored);
+      const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+      try {
+        expect(readLocalPlacements('show-1', 'user-1')).toEqual(EMPTY_STATE);
+        expect(readLocalPlacements('show-1', 'user-2')).toEqual(EMPTY_STATE);
+        dismissPlacementNotice('show-1', 'old', 'user-2');
+      } finally {
+        spy.mockRestore();
+      }
+      expect(localStorage.getItem('myk9.localPlacements.v1:show-1')).toBe(stored);
+      expect(readLocalPlacements('show-1', 'user-1').notices).toHaveLength(1);
+    });
     it("reads the first stored format as that account's work", () => {
       localStorage.setItem(
         'myk9.localPlacements.v1:show-1',

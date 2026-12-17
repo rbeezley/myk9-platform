@@ -18,7 +18,8 @@ export function applyEditorCopyToPremium(
   return {
     ...facts,
     style: copy.style as GeneratedPremium['style'],
-    supplemental: copy.supplemental,
+    // MYK9-3128: the venue's contacts are not editable, so the fresh ones win over the editor's snapshot.
+    supplemental: { ...copy.supplemental, venueInfo: facts.supplemental.venueInfo ?? null },
     narratives: copy.narratives,
   };
 }

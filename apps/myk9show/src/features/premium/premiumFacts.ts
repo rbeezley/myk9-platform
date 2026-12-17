@@ -13,6 +13,7 @@
 import { stripPlaceholderNarrative } from './premiumNarratives';
 import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
+import { buildVenueExtraBlocks, type VenueExtraBlock } from './premiumVenueExtras';
 import {
   publicClubName,
   VENUE_TO_BE_ANNOUNCED,
@@ -391,6 +392,7 @@ export interface PremiumFacts {
   trials: PremiumTrialFacts[];
   vetClinic: { name: string; address: string; phone: string } | null;
   accommodations: Array<{ name: string; address: string; phone: string }>;
+  venueExtras: VenueExtraBlock[];
   coverImageUrl: string | null;
   hospitalityNotes: string | null;
   awardsDescription: string | null;
@@ -482,13 +484,12 @@ export function buildPremiumFacts(
         classFees: premiumTrialClassFeeText(trial, show, comparator),
       };
     }),
-    vetClinic: supplemental.vetClinic
-      ? { ...supplemental.vetClinic, phone: formatPhone(supplemental.vetClinic.phone) }
-      : null,
-    accommodations: supplemental.accommodations.map(a => ({
-      ...a,
-      phone: formatPhone(a.phone),
-    })),
+    vetClinic: supplemental.vetClinic && {
+      ...supplemental.vetClinic,
+      phone: formatPhone(supplemental.vetClinic.phone),
+    },
+    accommodations: supplemental.accommodations.map(a => ({ ...a, phone: formatPhone(a.phone) })),
+    venueExtras: buildVenueExtraBlocks(data.supplemental?.venueInfo, formatPhone),
     coverImageUrl: supplemental.coverImageUrl,
     hospitalityNotes: supplemental.hospitalityNotes,
     awardsDescription: supplemental.awardsDescription,

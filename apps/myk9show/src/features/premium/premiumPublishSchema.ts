@@ -155,6 +155,16 @@ const generatedPremiumSchema = z.object({
     // MYK9-2291: optional, so an older premium parses and zod keeps them on a new one.
     limitedMobilityNotes: nullableText.optional(),
     rvHookupNotes: nullableText.optional(),
+    // MYK9-3128: optional, so an older premium parses and zod keeps it on a new one.
+    venueInfo: z
+      .object({
+        emergencyLine: nullableText,
+        hospitals: z.array(z.object({ name: looseText, address: looseText, phone: looseText })),
+        campgrounds: z.array(z.object({ name: looseText, address: looseText, phone: looseText })),
+        directions: nullableText,
+      })
+      .nullable()
+      .optional(),
   }),
   narratives: z.object({ showHours: z.string(), trialInformation: z.string() }),
   // MYK9-2280: optional, so an older response parses and zod keeps it on a new one.

@@ -14,6 +14,7 @@ import { narrativesForResponse } from './premiumNarratives.ts';
 import { premiumPublicFields } from './premiumPublicFields.ts';
 import {
   matchVenueProfileKey,
+  resolveVenueInfo,
   resolveVenueSupplemental,
   type VenueProfileRow,
 } from '../_shared/venueProfile.ts';
@@ -242,7 +243,7 @@ handle<GeneratePremiumPayload>(
       ? await userClient
           .from('club_venue_profiles')
           .select(
-            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations'
+            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations, emergency_line, hospitals, campgrounds, directions'
           )
           .eq('club_id', show.club_id)
       : { data: [], error: null };
@@ -259,6 +260,7 @@ handle<GeneratePremiumPayload>(
       template as Record<string, unknown> | null,
       venueProfile
     );
+    const venueInfo = resolveVenueInfo(venueProfile);
 
     const resolvedStyle = resolvePremiumStyle(
       (show as Record<string, unknown>).style as string | null | undefined,
@@ -332,6 +334,7 @@ handle<GeneratePremiumPayload>(
       supplemental: {
         vetClinic,
         accommodations,
+        venueInfo,
         coverImageUrl:
           ((template as Record<string, unknown> | null)?.cover_image_url as string | null) ?? null,
         hospitalityNotes:

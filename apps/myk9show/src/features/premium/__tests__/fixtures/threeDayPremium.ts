@@ -133,6 +133,30 @@ export function threeDayPremium(
         address: `${100 + i} Hotel Road, Springfield, KS 66000`,
         phone: `555-02${String(i).padStart(2, '0')}`,
       })),
+      venueInfo: {
+        emergencyLine: 'Example Emergency Line 555-0199',
+        hospitals: [
+          {
+            name: 'Example Animal Hospital',
+            address: '9 Sample Lane, Springfield, KS',
+            phone: '555-0150',
+          },
+          {
+            name: 'Example Overnight Pet ER',
+            address: '11 Sample Lane, Springfield, KS',
+            phone: '555-0151',
+          },
+        ],
+        campgrounds: [
+          {
+            name: 'Example Creek Campground',
+            address: '5 Camp Road, Springfield, KS',
+            phone: '555-0160',
+          },
+        ],
+        directions:
+          'Take exit 12 from the interstate, go north two miles, and turn left at the Example Feed Store.',
+      },
       coverImageUrl: null,
       hospitalityNotes:
         'Coffee and water are provided in the Main Hall each morning. A volunteer lunch is sold on site on Saturday and Sunday; please bring cash. Crating space is first come, first served, and handlers are asked to leave aisles clear. Vendors will be set up along the east wall from 8:00 am each day, and a sample table of club information sits beside the check-in desk.',

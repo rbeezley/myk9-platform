@@ -14,6 +14,7 @@ import { supabase } from '@/services/database/supabaseClient';
 import { rowToEntry, type ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 import {
   classifyMoveUpRpcError,
+  MoveUpRpcError,
   MOVE_BACK_FAILED,
   MOVE_UP_ENTRY_RPC,
   MOVE_UP_FAILED,
@@ -78,7 +79,7 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   /**
    * Move an entry up a class, as ONE server transaction (MYK9-639/MYK9-640).
    *
-   * ONLINE-ONLY and NOT queued through the MutationManager, for exactly the
+   * The ONLINE path: NOT queued through the MutationManager, for exactly the
    * reason `withdrawOwnEntry` above is not, and the reason is worth restating
    * because the obvious alternative has already been tried and failed here:
    *
@@ -103,6 +104,8 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
     sourceEntryId: string;
     targetClassId: string;
     newEntryId: string;
+    /** The trial of the class the dog is leaving; the server compares the new class's trial with it. */
+    sourceTrialId?: string | undefined;
     reason?: string | undefined;
   }): Promise<string> {
     const sourceWasCached = Boolean(await this.get(input.sourceEntryId));
@@ -121,6 +124,102 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
       `[${this.getTableName()}] Moved entry ${input.sourceEntryId} -> ${destinationId} via ${MOVE_UP_ENTRY_RPC}`
     );
     return destinationId;
+  }
+
+  /**
+   * Move an entry up a class with NO connection (MYK9-3139): save the change on this device and
+   * send it when the connection returns.
+   *
+   * This reverses the "online-only" decision above, for the offline case only, because the thing
+   * that decision could not do now exists. It ruled out an optimistic write since a refused one
+   * "could never be reverted" (MYK9-535). Discard on the failed-changes notice now puts a refused
+   * row back (`revertsOnDiscard`, MYK9-1076), so a refusal has a way home.
+   *
+   * ONE saved write on the source entry (status `moved`) that carries the `move_up_entry` call.
+   * Nothing is created in the new class on this device: the new class's row arrives with the
+   * next pull once the server has done the move, so there is no second row to keep in step. The
+   * write waits for anything already saved on the entry (a check-in), and the server applies
+   * every rule on arrival; a refusal parks the write and Discard restores the old class
+   * (`RPC_PERMANENT_CODES`). A resend after a lost answer finds the move done and succeeds
+   * (migration 20261216213700).
+   *
+   * @returns the destination entry id the move will create.
+   */
+  async queueMoveUpEntry(input: {
+    sourceEntryId: string;
+    targetClassId: string;
+    newEntryId: string;
+    reason?: string | undefined;
+  }): Promise<string> {
+    const source = await this.get(input.sourceEntryId);
+    if (!source) {
+      throw new MoveUpRpcError(
+        'not-found',
+        'This entry is not saved on this device yet, so its class cannot be changed without a connection.'
+      );
+    }
+    const earlier = await this.mutationManager?.getPendingMutationsForRow(
+      this.getTableName(),
+      input.sourceEntryId
+    );
+    const movedSource: ReplicatedEntry = {
+      ...source,
+      status: 'moved',
+      entryStatus: 'moved',
+      entry_status: 'moved',
+      _lastModified: new Date(),
+      _syncStatus: 'pending',
+    };
+    const moved = await this.writeAndQueue(input.sourceEntryId, movedSource, {
+      operation: 'UPDATE',
+      payload: {
+        id: input.sourceEntryId,
+        entry_status: 'moved',
+        updated_at: new Date().toISOString(),
+      },
+      rpc: {
+        name: MOVE_UP_ENTRY_RPC,
+        args: {
+          p_entry_id: input.sourceEntryId,
+          p_target_class_id: input.targetClassId,
+          p_new_entry_id: input.newEntryId,
+          p_reason: input.reason ?? null,
+        },
+      },
+      ...(earlier?.length ? { dependsOn: earlier.map(mutation => mutation.id) } : {}),
+    });
+    this.reportSetResult(input.sourceEntryId, moved.result);
+    if (!moved.mutationId) throw new MoveUpRpcError('unavailable', MOVE_UP_FAILED);
+    logger.log(
+      `[${this.getTableName()}] Queued move-up ${input.sourceEntryId} -> ${input.newEntryId} via ${MOVE_UP_ENTRY_RPC}`
+    );
+    return input.newEntryId;
+  }
+
+  /**
+   * Saved class changes into a class whose new row no pull has brought yet: each holds a seat
+   * the server will give it, so the capacity guard counts them (the server does not enforce
+   * the limit). Best effort, like the guard itself (see the INTENT note in
+   * `moveUpShowMapEntry`): once a change uploads it stops counting until the pull brings the
+   * new row, so a move made in that window can overbook a class by a seat (owner accepted,
+   * 2026-12-16).
+   */
+  async countPendingMovesInto(classId: string): Promise<number> {
+    const pending = await this.mutationManager?.getPendingMutationsForTable(this.getTableName());
+    return (pending ?? []).filter(
+      mutation =>
+        mutation.rpc?.name === MOVE_UP_ENTRY_RPC && mutation.rpc.args?.p_target_class_id === classId
+    ).length;
+  }
+
+  /**
+   * A saved class change reached the server: store the server's source row now, so counts and
+   * lists match without waiting for the next pull (which brings the new class's row). Best effort.
+   */
+  async settleUploadedMoveUp(sourceEntryId: string): Promise<void> {
+    const row = await this.get(sourceEntryId);
+    if (!row?.showId) return;
+    await this.hydrateMovedPair([sourceEntryId], true);
   }
 
   /**

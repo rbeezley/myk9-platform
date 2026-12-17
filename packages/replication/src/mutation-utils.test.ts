@@ -47,6 +47,16 @@ describe('isRetryableError', () => {
         );
       });
 
+      it('parks a move_up_entry on 22023 (a refusal), but retries its P0002 (entry not sent yet)', () => {
+        const moveUp = { rpc: { name: 'move_up_entry' } };
+        expect(isRetryableError({ message: 'already in class', code: '22023' }, moveUp)).toBe(
+          false
+        );
+        expect(
+          isRetryableError({ message: 'That entry no longer exists.', code: 'P0002' }, moveUp)
+        ).toBe(true);
+      });
+
       it('keeps retrying a plain UPDATE on 22023, and any error with no mutation given', () => {
         expect(isRetryableError({ message: 'bad parameter', code: '22023' }, {})).toBe(true);
         expect(isRetryableError({ message: 'bad parameter', code: '22023' })).toBe(true);

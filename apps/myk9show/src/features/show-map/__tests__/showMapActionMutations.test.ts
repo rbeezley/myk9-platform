@@ -25,6 +25,8 @@ const mockGetReplicatedClassById = vi.fn();
 const mockGetReplicatedEntriesByClass = vi.fn();
 const mockGetReplicatedTrialById = vi.fn();
 const mockMoveUpEntryViaRpc = vi.fn();
+const mockQueueMoveUpEntry = vi.fn();
+const mockCountPendingMovesInto = vi.fn();
 const mockReverseMoveUpEntryViaRpc = vi.fn();
 const mockAuditLog = vi.fn((..._args: unknown[]) => Promise.resolve());
 
@@ -52,6 +54,8 @@ vi.mock('@/services/replication', () => ({
     getEntryById: (...args: unknown[]) => mockGetReplicatedEntryById(...args),
     getEntriesByClass: (...args: unknown[]) => mockGetReplicatedEntriesByClass(...args),
     moveUpEntryViaRpc: (...args: unknown[]) => mockMoveUpEntryViaRpc(...args),
+    queueMoveUpEntry: (...args: unknown[]) => mockQueueMoveUpEntry(...args),
+    countPendingMovesInto: (...args: unknown[]) => mockCountPendingMovesInto(...args),
     reverseMoveUpEntryViaRpc: (...args: unknown[]) => mockReverseMoveUpEntryViaRpc(...args),
   },
   replicatedTrialsTable: {
@@ -89,6 +93,7 @@ function makeSelectSingleChain(result: {
 describe('showMapActionMutations', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCountPendingMovesInto.mockResolvedValue(0);
     mockUpdateReplicatedCheckInStatus.mockResolvedValue('mutation-1');
     mockUpdateReplicatedDayOfScratch.mockResolvedValue('mutation-2');
     mockUpdateReplicatedEntry.mockResolvedValue('entry-mutation-1');
@@ -436,6 +441,72 @@ describe('showMapActionMutations', () => {
     await expect(getShowMapHandlerMessageTarget('entry-1')).rejects.toThrow(
       'does not have a handler assigned'
     );
+  });
+
+  it('with no connection saves the move on the device and never calls the server (MYK9-3139)', async () => {
+    const result = await moveUpShowMapEntry({
+      entryId: 'entry-1',
+      targetClassId: 'class-2',
+      reason: 'Qualified today',
+      queueWhenOffline: true,
+    });
+
+    expect(result).toMatchObject({
+      originalEntryId: 'entry-1',
+      targetClassName: 'Advanced A',
+      queued: true,
+    });
+    expect(mockMoveUpEntryViaRpc).not.toHaveBeenCalled();
+    expect(mockQueueMoveUpEntry).toHaveBeenCalledTimes(1);
+    expect(mockQueueMoveUpEntry).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceEntryId: 'entry-1',
+        targetClassId: 'class-2',
+        newEntryId: result.newEntryId,
+        reason: 'Qualified today',
+      })
+    );
+  });
+
+  it('with no connection still refuses a full class from the device copy (MYK9-3139)', async () => {
+    mockGetReplicatedEntriesByClass.mockResolvedValue(
+      Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, entryStatus: 'confirmed' }))
+    );
+    mockGetReplicatedClassById.mockImplementation(async (id: string) =>
+      id === 'class-2'
+        ? { id, name: 'Advanced A', maxEntries: 5, trialId: 'trial-1', classStatus: 'not-started' }
+        : { id, name: 'Novice A', trialId: 'trial-1', classStatus: 'not-started' }
+    );
+    await expect(
+      moveUpShowMapEntry({
+        entryId: 'entry-1',
+        targetClassId: 'class-2',
+        anyOpenClass: true,
+        queueWhenOffline: true,
+      })
+    ).rejects.toThrow('is full');
+    expect(mockQueueMoveUpEntry).not.toHaveBeenCalled();
+  });
+
+  it('counts moves already saved offline into the class toward its limit (MYK9-3139)', async () => {
+    mockGetReplicatedEntriesByClass.mockResolvedValue(
+      Array.from({ length: 4 }, (_, i) => ({ id: `e${i}`, entryStatus: 'confirmed' }))
+    );
+    mockCountPendingMovesInto.mockResolvedValue(1);
+    mockGetReplicatedClassById.mockImplementation(async (id: string) =>
+      id === 'class-2'
+        ? { id, name: 'Advanced A', maxEntries: 5, trialId: 'trial-1', classStatus: 'not-started' }
+        : { id, name: 'Novice A', trialId: 'trial-1', classStatus: 'not-started' }
+    );
+    await expect(
+      moveUpShowMapEntry({
+        entryId: 'entry-1',
+        targetClassId: 'class-2',
+        anyOpenClass: true,
+        queueWhenOffline: true,
+      })
+    ).rejects.toThrow('is full');
+    expect(mockCountPendingMovesInto).toHaveBeenCalledWith('class-2');
   });
 
   it('moves an entry up as ONE server call, and carries NO money with it', async () => {

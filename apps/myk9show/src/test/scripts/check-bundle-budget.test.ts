@@ -456,10 +456,12 @@ describe('check-bundle-budget — precache rules', () => {
   // Then 12568 (MYK9-3126, 2026-12-16: the premium rule text measured 12562.4).
   // Then 12576 (MYK9-3147, 2026-12-16: the entry-access wording measured 12568.6).
   // MYK9-3128 (2026-12-16): the venue profile resolver measured 12574, so 12576 stands.
-  // Then 12600 (MYK9-3130, 2026-12-16: the device's placement rule and the reconnect comparison).
+  // Then 12576 (MYK9-3149, 2026-12-16: the copy-scope label measured 12568.3).
+  // Then 12584 (MYK9-3139, with MYK9-3147 and MYK9-3128 together).
+  // Then 12608 (MYK9-3130, 2026-12-17: the device's placement rule and the reconnect comparison, on top of 12584).
   // It only comes down from here.
   it('pins the precache ceilings', () => {
-    expect(BUDGETS.precacheTotalKb).toBe(12600);
+    expect(BUDGETS.precacheTotalKb).toBe(12608);
     expect(BUDGETS.precacheNonCodeFileKb).toBe(1024);
   });
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SyncMetrics } from '@/types/sync-types';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
-import { useUnsentWork } from '@/hooks/useUnsentWork';
+import { useUnsentWorkState } from '@/hooks/useUnsentWork';
 
 export type SyncStatus = 'synced' | 'pending' | 'error' | 'conflict' | 'offline';
 
@@ -34,7 +34,7 @@ interface GlobalSyncState {
  */
 export function useGlobalSyncStatus(): GlobalSyncState {
   const { status: replication } = useReplicationSync();
-  const unsent = useUnsentWork();
+  const { work: unsent, status: readStatus } = useUnsentWorkState();
   const queueSize = unsent.total;
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -58,9 +58,9 @@ export function useGlobalSyncStatus(): GlobalSyncState {
   let status: SyncStatus;
   if (!isOnline) {
     status = 'offline';
-  } else if (hasError) {
+  } else if (hasError || readStatus === 'failed') {
     status = 'error';
-  } else if (replication.isSyncing || queueSize > 0) {
+  } else if (readStatus === 'loading' || replication.isSyncing || queueSize > 0) {
     status = 'pending';
   } else {
     status = 'synced';

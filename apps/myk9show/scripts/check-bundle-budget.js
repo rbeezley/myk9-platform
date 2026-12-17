@@ -83,8 +83,10 @@ export const BUDGETS = {
   // raised to 12568 (the rules are app text, not code that can shrink).
   // 2026-12-16 MYK9-3147: the Waitlist panel's entry-access states (closed, not yet open, day over)
   // measured 12568.6; raised to 12576, the wording is app text on an existing screen.
+  // 2026-12-16 MYK9-3128: the venue profile resolver (editor on demand) measured 12574 on top of MYK9-3147;
+  // the ceiling stays 12576.
   // 2026-12-16 MYK9-3139: the offline class change (one saved write, capacity count, destination pull)
-  // measured 12569.5 on the first build; raised with MYK9-3147 to 12584 together.
+  // measured 12569.5 on the first build; raised with MYK9-3147 and MYK9-3128 to 12584 together.
   precacheTotalKb: 12584,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
@@ -133,6 +135,8 @@ export const ON_DEMAND_CHUNKS = [
   'ClubWaiversCard',
   'EnrollmentWaiversSection',
   'clubWaiverLibrary',
+  // MYK9-3128: the club's venue profiles editor (Club > Premium tab); online-only.
+  'VenueProfilesSection',
 ];
 
 /**

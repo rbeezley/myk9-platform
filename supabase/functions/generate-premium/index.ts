@@ -13,6 +13,11 @@ import {
 import { narrativesForResponse } from './premiumNarratives.ts';
 import { premiumPublicFields } from './premiumPublicFields.ts';
 import {
+  matchVenueProfileKey,
+  resolveVenueSupplemental,
+  type VenueProfileRow,
+} from '../_shared/venueProfile.ts';
+import {
   PREMIUM_JUDGE_ASSIGNMENTS_SELECT,
   premiumTrialJudges,
   type PremiumJudgeAssignmentRow,
@@ -229,21 +234,31 @@ handle<GeneratePremiumPayload>(
     // MYK9-2635: the club and venue every public surface prints (null when unknown).
     const publicFields = premiumPublicFields(show, clubData);
 
-    // Build vetClinic as nested object matching PremiumSupplemental.vetClinic
-    const vetClinicName =
-      ((template as Record<string, unknown> | null)?.vet_clinic_name as string | null) ?? null;
-    const vetClinicAddress =
-      ((template as Record<string, unknown> | null)?.vet_clinic_address as string | null) ?? null;
-    const vetClinicPhone =
-      ((template as Record<string, unknown> | null)?.vet_clinic_phone as string | null) ?? null;
-    const vetClinic =
-      vetClinicName || vetClinicAddress || vetClinicPhone
-        ? {
-            name: vetClinicName ?? '',
-            address: vetClinicAddress ?? '',
-            phone: vetClinicPhone ?? '',
-          }
-        : null;
+    // MYK9-3128: what depends on where the trial is held (the vet, the hotels) comes from the club's profile for
+    // the show's venue; the template's own values stand in where the venue has none.
+    // The show editor saves the venue as the show's Location, so a profile matches on the venue name, then the
+    // Location. A failed read stops the premium: printing the template's contacts for another venue is worse.
+    const { data: profileRows, error: profileError } = show.club_id
+      ? await userClient
+          .from('club_venue_profiles')
+          .select(
+            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations'
+          )
+          .eq('club_id', show.club_id)
+      : { data: [], error: null };
+    if (profileError) throw new HttpError(500, 'Could not read the venue profiles');
+    const profiles = (profileRows ?? []) as Array<VenueProfileRow & { venue_key: string }>;
+    const venueProfileKey = matchVenueProfileKey(
+      profiles.map(p => p.venue_key),
+      { venueName: show.venue_name as string | null, location: show.location as string | null }
+    );
+    const venueProfile = venueProfileKey
+      ? (new Map(profiles.map(p => [p.venue_key, p])).get(venueProfileKey) ?? null)
+      : null;
+    const { vetClinic, accommodations } = resolveVenueSupplemental(
+      template as Record<string, unknown> | null,
+      venueProfile
+    );
 
     const resolvedStyle = resolvePremiumStyle(
       (show as Record<string, unknown>).style as string | null | undefined,
@@ -316,7 +331,7 @@ handle<GeneratePremiumPayload>(
       trials,
       supplemental: {
         vetClinic,
-        accommodations: (template as Record<string, unknown> | null)?.accommodations ?? [],
+        accommodations,
         coverImageUrl:
           ((template as Record<string, unknown> | null)?.cover_image_url as string | null) ?? null,
         hospitalityNotes:

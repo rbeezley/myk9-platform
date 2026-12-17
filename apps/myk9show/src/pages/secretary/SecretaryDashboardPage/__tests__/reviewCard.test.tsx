@@ -141,6 +141,8 @@ describe('wording', () => {
       "Review Owner w's entry: Ranger (Novice A, Advanced), Juni (Novice A) and Maple (Novice A)"
     );
     expect(heading).not.toContain('Willow');
+    // The count is of the classes the buttons decide, not the whole form's five.
+    expect(reviewDetail(group!, buildReviewCardModel([group!]))).toMatch(/^4 classes · /);
   });
 
   it('names a class entered on two days once per day (Codex, PR 5395)', () => {
@@ -168,6 +170,38 @@ describe('wording', () => {
     expect(reviewHeading(group!)).toBe(
       "Review Owner a's entry: Maple (Novice A on Mon, Nov 9 · Trial 1; Novice A on Tue, Nov 10 · Trial 2)"
     );
+  });
+
+  it('names the day of the one still pending when the other day is decided (Codex, PR 5395)', () => {
+    const day = (id: string, trialDate: string, overrides: Partial<EntryManagementEntry> = {}) =>
+      entry(id, {
+        registrationId: 'reg-a',
+        dogId: 'dog-maple',
+        dogName: 'Maple',
+        classes: [
+          {
+            id: `${id}-c`,
+            classId: `c-${id}`,
+            name: 'Novice A',
+            number: '1',
+            fee: 45,
+            status: 'entered',
+            trialId: `t-${id}`,
+            trialDate,
+            trialNumber: '1',
+          },
+        ],
+        ...overrides,
+      });
+    const [group] = groupsOf(
+      day('a', '2026-11-09', { entryStatus: EntryStatus.ACCEPTED }),
+      day('b', '2026-11-10')
+    );
+    expect(pendingEntryIds(group!)).toEqual(['b']);
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Maple (Novice A on Tue, Nov 10 · Trial 1)"
+    );
+    expect(reviewDetail(group!, buildReviewCardModel([group!]))).toMatch(/^1 class · /);
   });
 
   it('only decides the entries still pending', () => {

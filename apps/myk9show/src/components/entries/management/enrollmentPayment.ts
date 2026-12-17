@@ -33,7 +33,7 @@ export type PartialDialog = {
 export type RefundDialog = {
   open: boolean;
   amount: string;
-  method: 'check_mailed' | 'cash_returned' | 'stripe' | 'other';
+  method: 'check_mailed' | 'cash_returned' | 'other';
   notes: string;
   isPartial: boolean;
 };
@@ -71,9 +71,10 @@ export type LedgerConfirmState = {
 export const EMPTY_LEDGER_CONFIRM: LedgerConfirmState = { open: false, kind: 'paid-online' };
 
 /**
- * MYK9-3189 (S4): how money that ALREADY went back left the club. Recording one moves no money,
- * so the card option says the card refund happened elsewhere; a refund to the card is issued from
- * the entry's own "Refund payment" action. `noteLabel` is what the refund's notes start with: it
+ * MYK9-3189 (S4): how desk money that ALREADY went back left the club. Recording one moves no
+ * money. There is no card option: this cap and this refund are the desk's money only, so card money
+ * goes back through the entry's own "Refund payment" action (Codex, PR 5395: a card refund recorded
+ * here lowered the desk money while the card money still counted). `noteLabel` is what the refund's notes start with: it
  * keeps the original wording, because stored notes are read by that prefix (the MYK9-677 ledger
  * backfill matched 'Cash Returned%' / 'Check Mailed%').
  */
@@ -81,7 +82,6 @@ export const REFUND_METHODS: { value: RefundDialog['method']; label: string; not
   [
     { value: 'check_mailed', label: 'Check mailed', noteLabel: 'Check Mailed' },
     { value: 'cash_returned', label: 'Cash handed back', noteLabel: 'Cash Returned' },
-    { value: 'stripe', label: 'Card, refunded outside myK9', noteLabel: 'Card (manual)' },
     { value: 'other', label: 'Other', noteLabel: 'Other' },
   ];
 
@@ -147,7 +147,6 @@ export function refundOverLimitMessage(
 const REFUND_LEDGER_METHOD: Record<RefundDialog['method'], LedgerMethod | null> = {
   cash_returned: 'cash',
   check_mailed: 'check',
-  stripe: null,
   other: null,
 };
 

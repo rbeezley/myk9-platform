@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { classKeys } from '@/hooks/queries/useClassesDatabase';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
@@ -9,6 +9,7 @@ import {
 } from '@/hooks/queries/useJudgesWithQualifications';
 import { selectQualifiedJudges } from '@/features/judges/qualifiedJudges';
 import { judgeListCopyKey, recallJudgeList } from '@/features/judges/judgeListDeviceCopy';
+import { replicatedShowsTable } from '@/services/replication';
 import { upsertClassJudgeAssignment, type AssignedJudgeName } from '@/services/database/judges';
 import { UNASSIGNED_JUDGE_VALUE } from './ClassJudgeSelect';
 
@@ -51,22 +52,37 @@ export function useClassJudgeAssignment(
     judgesQuery.data === undefined && (judgesQuery.isError || judgesQuery.fetchStatus === 'paused');
   // MYK9-3139: with no live list, the copy the last online read left on this device. The pick is
   // saved on the device and sent later, so the picker must work with no signal.
+  // Used for as long as there is no live list (paused, failed, or a read on its way), so the
+  // picker does not unmount when a brief reconnect starts a fetch that may hang on a bad link.
+  const noLiveJudges = judgesQuery.data === undefined;
   const copiedJudges = useMemo(
-    () => (judgesUnavailable ? recallJudgeList(judgeListCopyKey()) : undefined),
-    [judgesUnavailable]
+    () => (noLiveJudges ? recallJudgeList(judgeListCopyKey()) : undefined),
+    [noLiveJudges]
   );
+  // The show's registry also comes from this device's copy of the show: the show query is an
+  // online read, so after a reload with no signal it has nothing, and the list could not be
+  // filtered to the registry.
+  const replicaShow = useQuery({
+    queryKey: ['show-registry-from-device', showId],
+    queryFn: () => replicatedShowsTable.getShowById(showId),
+    networkMode: 'always',
+    enabled: canManage && Boolean(showId),
+    staleTime: 60 * 1000,
+  });
+  const organization = show?.organization ?? replicaShow.data?.organization;
+  const showKnown = Boolean(show) || Boolean(replicaShow.data);
   const judges = judgesQuery.data ?? copiedJudges;
   // Scoped to the show's organization: assigning a judge here is what puts them on the show and
   // its registry paperwork, so an AKC show must not offer UKC- or ASCA-only judges.
   const availableJudges = useMemo(
-    () => selectQualifiedJudges(judges, show?.organization),
-    [judges, show?.organization]
+    () => selectQualifiedJudges(judges, organization),
+    [judges, organization]
   );
-  const showUnavailable = !show && (showQuery.isError || showQuery.fetchStatus === 'paused');
+  const showUnavailable = !showKnown && (showQuery.isError || showQuery.fetchStatus === 'paused');
   const judgeListStatus: JudgeListStatus =
     (judgesUnavailable && !copiedJudges) || showUnavailable
       ? 'error'
-      : judges === undefined || !show
+      : judges === undefined || !showKnown
         ? 'loading'
         : 'ready';
 
@@ -99,7 +115,7 @@ export function useClassJudgeAssignment(
   return {
     availableJudges,
     /** The show's organization, so the panel can say which registry a judge is not qualified for. */
-    showOrganization: show?.organization,
+    showOrganization: organization,
     judgeListStatus,
     judgeNamesFor,
     assignJudge: (cls: JudgeAssignableClass, judgeId: string) =>

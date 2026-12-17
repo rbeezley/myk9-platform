@@ -1,16 +1,19 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useClassJudgeAssignment } from './useClassJudgeAssignment';
 
 const state = vi.hoisted(() => ({
   judges: { data: undefined as unknown, isError: false, fetchStatus: 'idle' as string },
   copy: undefined as unknown,
+  show: { data: { organization: 'AKC' } as unknown, isError: false, fetchStatus: 'idle' as string },
+  replicaShow: null as unknown,
 }));
 
 vi.mock('@/hooks/queries/useShowsDatabase', () => ({
-  useShowQuery: () => ({ data: { organization: 'AKC' }, isError: false, fetchStatus: 'idle' }),
+  useShowQuery: () => state.show,
 }));
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => state.judges,
@@ -18,6 +21,9 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
 vi.mock('@/features/judges/judgeListDeviceCopy', () => ({
   judgeListCopyKey: () => 'key',
   recallJudgeList: () => state.copy,
+}));
+vi.mock('@/services/replication', () => ({
+  replicatedShowsTable: { getShowById: async () => state.replicaShow },
 }));
 vi.mock('@/services/database/judges', () => ({ upsertClassJudgeAssignment: vi.fn() }));
 
@@ -44,6 +50,8 @@ describe('class judge picker with no connection (MYK9-3139)', () => {
   beforeEach(() => {
     state.judges = { data: undefined, isError: false, fetchStatus: 'paused' };
     state.copy = undefined;
+    state.show = { data: { organization: 'AKC' }, isError: false, fetchStatus: 'idle' };
+    state.replicaShow = null;
   });
 
   it('uses the device copy when the live list is unavailable, still limited to the show registry', () => {
@@ -80,5 +88,25 @@ describe('class judge picker with no connection (MYK9-3139)', () => {
     };
     const { result } = renderHook(() => useClassJudgeAssignment('show-1', true), { wrapper });
     expect(result.current.availableJudges.map(j => j.id)).toEqual(['judge-9']);
+  });
+
+  it('after a reload with no signal, takes the registry from the show copy on the device', async () => {
+    state.copy = copied;
+    state.show = { data: undefined, isError: false, fetchStatus: 'paused' };
+    state.replicaShow = { organization: 'AKC' };
+    const { result } = renderHook(() => useClassJudgeAssignment('show-1', true), { wrapper });
+
+    await waitFor(() => expect(result.current.judgeListStatus).toBe('ready'));
+    expect(result.current.availableJudges).toEqual([{ id: 'judge-1', name: 'Pat Judge' }]);
+    expect(result.current.showOrganization).toBe('AKC');
+  });
+
+  it('keeps the picker, and the judge name on save, while a reconnect read is on its way', () => {
+    state.copy = copied;
+    state.judges = { data: undefined, isError: false, fetchStatus: 'fetching' };
+    const { result } = renderHook(() => useClassJudgeAssignment('show-1', true), { wrapper });
+
+    expect(result.current.judgeListStatus).toBe('ready');
+    expect(result.current.judgeNamesFor('judge-1')?.name).toBe('Pat Judge');
   });
 });

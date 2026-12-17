@@ -1,8 +1,12 @@
-/** Warn when mutation queue exceeds this size. */
-export const QUEUE_WARNING_THRESHOLD = 500;
+/**
+ * Warn when the unsent-change list reaches this size. A two-day show entered wholly offline
+ * leaves roughly 5 unsent changes per dog (check-in, run order, in-ring, score, placement), so
+ * a 300-dog weekend holds about 1,500 and a 600-dog one about 3,500 (MYK9-3135), well below.
+ */
+export const QUEUE_WARNING_THRESHOLD = 5000;
 
-/** Maximum mutation queue capacity. */
-export const QUEUE_MAX_SIZE = 1000;
+/** Maximum unsent changes; the next save is refused at this size. Twice the warning. */
+export const QUEUE_MAX_SIZE = 10000;
 
 export type MutationQueueCapacity = 'ok' | 'warning' | 'overflow';
 

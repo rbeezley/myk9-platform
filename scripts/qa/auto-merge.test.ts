@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  armMutation,
   autoMergeRefusal,
   excludedFiles,
   HOLD_LABEL,
@@ -11,18 +12,18 @@ import {
 const base: PrFacts = {
   draft: false,
   labels: [],
-  files: ['apps/myk9show/src/pages/Home/Home.tsx'],
+  files: ['apps/myk9show/src/styles/theme.css'],
   approvalsActive: true,
   baseRef: 'main',
 };
 
 describe('autoMergeRefusal', () => {
-  it('allows an everyday app change', () => {
+  it('allows an everyday style change', () => {
     expect(autoMergeRefusal(base)).toBeUndefined();
   });
 
-  it('allows docs that name a keyword topic', () => {
-    expect(autoMergeRefusal({ ...base, files: ['docs/user-guides/pricing.md'] })).toBeUndefined();
+  it('allows a user guide', () => {
+    expect(autoMergeRefusal({ ...base, files: ['docs/user-guides/judge.md'] })).toBeUndefined();
   });
 
   it.each([
@@ -52,6 +53,10 @@ describe('autoMergeRefusal', () => {
     'apps/myk9show/src/components/admin/users/bulkRoleRunner.ts',
     'docs/agents/standing-approvals.md',
     'vercel.json',
+    'apps/myk9show/src/features/step-up/StepUp.tsx',
+    'apps/myk9show/src/pages/exhibitor/AmountDueSection.tsx',
+    'apps/myk9show/src/components/Button.tsx',
+    'apps/myk9show/src/routes/anonymousAccessBoundary.ts',
   ])('refuses %s', file => {
     expect(excludedFiles([file])).toEqual([file]);
     expect(autoMergeRefusal({ ...base, files: [base.files[0]!, file] })).toContain(file);
@@ -94,7 +99,7 @@ describe('readPrFacts', () => {
     const facts = readPrFacts(
       7,
       run({ ...view, labels: [] }, [
-        { filename: 'docs/a.md', previous_filename: 'supabase/migrations/x.sql' },
+        { filename: 'docs/user-guides/a.md', previous_filename: 'supabase/migrations/x.sql' },
       ]),
       block
     );
@@ -123,5 +128,13 @@ describe('readPrFacts', () => {
         block
       )
     ).toBe('string');
+  });
+});
+
+describe('armMutation', () => {
+  it('uses the documented GraphQL mutation with a squash merge', () => {
+    expect(armMutation('PR_1')).toBe(
+      'mutation { enablePullRequestAutoMerge(input: {pullRequestId: "PR_1", mergeMethod: SQUASH}) { clientMutationId } }'
+    );
   });
 });

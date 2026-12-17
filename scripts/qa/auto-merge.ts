@@ -19,6 +19,9 @@
  * base change) re-checks an ALREADY armed PR and disarms it when it is no longer
  * eligible or the check cannot decide, so arming once never covers a later push.
  *
+ * `--sweep` (run on a push to main that changes standing-approvals.md) disarms every
+ * armed PR when the switch is not ACTIVE.
+ *
  * Exit 0 armed (or eligible, with --dry-run) · 1 not eligible · 2 could not decide.
  * The live-database half of the tripwire (Stripe mode, unknown clubs) cannot run
  * here, so the launch checklist turns repo auto-merge off before a real club exists.
@@ -32,18 +35,17 @@ import { INDEPENDENT_PATTERNS } from './review-tier.ts';
 const REPO = 'rbeezley/myk9-platform';
 export const HOLD_LABEL = 'no-auto-merge';
 
-/** Broad name matches on top of the review tier's guardrail list; lower-cased paths. */
-const EXCLUDED_PATTERNS: readonly RegExp[] = [
-  /^supabase\//, // migrations, tests, functions, config
-  /^packages\//,
-  /^package\.json$/,
-  /stripe|payment|refund|checkout|billing|invoice|payout|ledger|fee|promo|discount|price|money|cart|financ|account|total|balance|comp|waive/,
-  /rls|auth|security|rbac|permission|passcode|secret|credential|\.env|role|admin|user/,
-  /ringside|check-?in|scor|show-?day|at-?show|result|waitlist|armband|withdraw|delete/,
+/**
+ * Fail closed: only plainly everyday surfaces can be armed, the same list an agent
+ * may override on its own (agent-override-scope.ts). A keyword denylist over all app
+ * source never converged (Codex rounds 1-2 each found more sensitive paths), so widen
+ * this list folder by folder, by owner decision, never by keyword.
+ */
+const EVERYDAY_PATTERNS: readonly RegExp[] = [
+  /^docs\/user-guides\//,
+  /^apps\/[^/]+\/src\/(styles|assets)\//,
+  /^apps\/[^/]+\/public\//,
 ];
-
-/** Fail closed: only docs (never the agent rules) and app source can be armed. */
-const EVERYDAY_PATTERNS: readonly RegExp[] = [/^docs\/(?!agents\/)/, /^apps\/[^/]+\/src\//];
 
 export interface PrFacts {
   draft: boolean;
@@ -53,15 +55,14 @@ export interface PrFacts {
   baseRef: string;
 }
 
-/** Files that keep a PR off auto-merge. Docs prose may name any topic, so docs/ is not keyword-matched. */
+/** Files that keep a PR off auto-merge: anything outside the allowlist, or on a guardrail or ringside path. */
 export function excludedFiles(files: readonly string[]): string[] {
   const ringside = new Set(walkMatches(files, PHONE_WALK_PATHS));
   return files.filter(
     f =>
       !EVERYDAY_PATTERNS.some(p => p.test(f)) ||
       ringside.has(f) ||
-      INDEPENDENT_PATTERNS.some(p => p.test(f)) ||
-      (!/^docs\//.test(f) && EXCLUDED_PATTERNS.some(p => p.test(f.toLowerCase())))
+      INDEPENDENT_PATTERNS.some(p => p.test(f))
   );
 }
 
@@ -74,7 +75,7 @@ export function autoMergeRefusal(pr: PrFacts): string | undefined {
   if (pr.files.length === 0) return 'the PR has no changed files';
   const hits = excludedFiles(pr.files);
   if (hits.length > 0) {
-    return `only docs and app source can auto-merge; money, migration, security, authorization, ringside and review-tooling paths keep the manual merge path (${hits.slice(0, 5).join(', ')})`;
+    return `only user guides, styles, assets and public files can auto-merge; money, migration, security, authorization, ringside and review-tooling paths keep the manual merge path (${hits.slice(0, 5).join(', ')})`;
   }
   return undefined;
 }
@@ -125,6 +126,30 @@ export function readPrFacts(pr: number, run: Gh, approvalsMarkdown: string): PrS
   };
 }
 
+export function armMutation(nodeId: string): string {
+  return `mutation { enablePullRequestAutoMerge(input: {pullRequestId: "${nodeId}", mergeMethod: SQUASH}) { clientMutationId } }`;
+}
+
+/** GitHub's documented GraphQL mutation; cloud sessions refuse GraphQL, so fall back to the REST route they offer. */
+function arm(pr: number, run: Gh = gh): void {
+  const nodeId = (JSON.parse(run(['api', `repos/${REPO}/pulls/${pr}`])) as { node_id: string })
+    .node_id;
+  try {
+    run(['api', 'graphql', '-f', `query=${armMutation(nodeId)}`]);
+  } catch {
+    run([
+      'api',
+      '-X',
+      'PUT',
+      `repos/${REPO}/pulls/${pr}/ccr/auto_merge`,
+      '-f',
+      'merge_method=squash',
+    ]);
+  }
+  const after = JSON.parse(run(['api', `repos/${REPO}/pulls/${pr}`])) as { auto_merge: unknown };
+  if (!after.auto_merge) throw new Error('GitHub did not report auto-merge as armed');
+}
+
 function disarm(nodeId: string): void {
   gh([
     'api',
@@ -135,7 +160,7 @@ function disarm(nodeId: string): void {
 }
 
 /** Re-check an armed PR after any push, label or base change; disarm it when it no longer qualifies. */
-function guard(pr: number): number {
+function guardUnchecked(pr: number): number {
   const markdown = execFileSync('git', ['show', 'origin/main:docs/agents/standing-approvals.md'], {
     encoding: 'utf8',
     timeout: 30_000,
@@ -162,11 +187,61 @@ function guard(pr: number): number {
   return 0;
 }
 
+/** Fail closed: any thrown error while re-checking an armed PR disarms it. */
+function guard(pr: number): number {
+  try {
+    return guardUnchecked(pr);
+  } catch (error) {
+    console.error(`auto-merge guard: ${error instanceof Error ? error.message : error}`);
+    try {
+      const raw = JSON.parse(gh(['api', `repos/${REPO}/pulls/${pr}`])) as {
+        node_id: string;
+        auto_merge: unknown;
+      };
+      if (raw.auto_merge) disarm(raw.node_id);
+    } catch (second) {
+      console.error(
+        `auto-merge guard: could not disarm: ${second instanceof Error ? second.message : second}`
+      );
+    }
+    return 2;
+  }
+}
+
+/** When standing approvals are not ACTIVE on main, disarm every armed open PR. */
+function sweep(): number {
+  const markdown = execFileSync('git', ['show', 'origin/main:docs/agents/standing-approvals.md'], {
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  const approvals = parseApprovals(markdown);
+  if (approvals?.active) return 0;
+  const open = JSON.parse(gh(['api', `repos/${REPO}/pulls?state=open&per_page=100`])) as {
+    node_id: string;
+    number: number;
+    auto_merge: unknown;
+  }[];
+  for (const pr of open.filter(p => p.auto_merge)) {
+    disarm(pr.node_id);
+    console.log(`auto-merge sweep: disarmed PR ${pr.number}: standing approvals are not ACTIVE`);
+  }
+  return 0;
+}
+
 function main(argv: string[]): number {
+  if (argv.includes('--sweep')) {
+    try {
+      execFileSync('git', ['fetch', '--quiet', 'origin', 'main'], { timeout: 60_000 });
+      return sweep();
+    } catch (error) {
+      console.error(`auto-merge sweep: ${error instanceof Error ? error.message : error}`);
+      return 2;
+    }
+  }
   const prIndex = argv.indexOf('--pr');
   const pr = Number(argv[prIndex + 1]);
   if (prIndex < 0 || !Number.isInteger(pr) || pr <= 0) {
-    console.error('usage: pnpm qa:auto-merge --pr <n> [--dry-run | --guard]');
+    console.error('usage: pnpm qa:auto-merge --pr <n> [--dry-run | --guard] | --sweep');
     return 2;
   }
   try {
@@ -191,14 +266,7 @@ function main(argv: string[]): number {
       console.log(`auto-merge: PR ${pr} is eligible (dry run, nothing armed)`);
       return 0;
     }
-    gh([
-      'api',
-      '-X',
-      'PUT',
-      `repos/${REPO}/pulls/${pr}/ccr/auto_merge`,
-      '-f',
-      'merge_method=squash',
-    ]);
+    arm(pr);
     console.log(`auto-merge: armed on PR ${pr}; it merges when the review gate and CI are green`);
     return 0;
   } catch (error) {

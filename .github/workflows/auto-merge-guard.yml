@@ -9,6 +9,10 @@ name: Auto-merge guard
 on:
   pull_request_target:
     types: [synchronize, labeled, edited, converted_to_draft, reopened]
+  # The owner flips standing approvals to OFF on main: disarm every armed PR.
+  push:
+    branches: [main]
+    paths: [docs/agents/standing-approvals.md]
 
 permissions:
   contents: read
@@ -31,9 +35,18 @@ jobs:
           node-version: '22.23.4'
 
       - name: Re-check eligibility of an armed PR
+        if: github.event_name == 'pull_request_target'
         timeout-minutes: 2
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qa/auto-merge.ts --pr "$PR_NUMBER" --guard
+
+      - name: Disarm every armed PR when standing approvals are not ACTIVE
+        if: github.event_name == 'push'
+        timeout-minutes: 2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qa/auto-merge.ts --sweep

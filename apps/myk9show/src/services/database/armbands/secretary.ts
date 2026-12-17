@@ -5,6 +5,7 @@ import {
   type ReplicatedArmband,
 } from '@/services/replication/ReplicatedArmbandsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 
 /**
  * Returns the string representation of the highest assigned armband for a show,
@@ -25,6 +26,13 @@ async function fetchMaxArmbandForShow(showId: string): Promise<string | null> {
 }
 
 async function fetchStartingArmbandForShow(showId: string): Promise<number> {
+  // MYK9-3137: the device's own copy of the show carries the starting number,
+  // so the suggestion works with no signal. Only a show not on this device
+  // asks the server, and a failed read there still fails (MYK9-1411).
+  const cachedShow = await replicatedShowsTable.getShowById(showId).catch(() => null);
+  const cachedStart = Number(cachedShow?.startingArmbandNumber);
+  if (cachedShow && Number.isFinite(cachedStart) && cachedStart > 0) return cachedStart;
+
   const { data, error } = await supabase
     .from('shows')
     .select('starting_armband_number')

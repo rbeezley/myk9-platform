@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
+import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { currentAuthUserId } from './placementOwner';
 import {
@@ -28,6 +29,17 @@ function placementNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** "Armband 4, Rex" for a dog only the server placed, so the notice can name it. */
+async function serverDogLabel(entry: {
+  armband?: unknown;
+  dogId?: string | null | undefined;
+}): Promise<{ label?: string }> {
+  const dog = entry.dogId ? await replicatedDogsTable.get(entry.dogId) : undefined;
+  const name = dog?.callName || dog?.name;
+  if (!name) return {};
+  return { label: entry.armband ? `Armband ${String(entry.armband)}, ${name}` : name };
 }
 
 function depsFor(showId: string): ReconcileDeps {
@@ -56,11 +68,14 @@ function depsFor(showId: string): ReconcileDeps {
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
     readServerClass: async classId =>
-      (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
-        id: entry.id,
-        placement: placementNumber(entry.finalPlacement),
-        tie: storedTie(entry.placementTie),
-      })),
+      Promise.all(
+        (await replicatedEntriesTable.getEntriesByClass(classId)).map(async entry => ({
+          id: entry.id,
+          placement: placementNumber(entry.finalPlacement),
+          tie: storedTie(entry.placementTie),
+          ...(await serverDogLabel(entry)),
+        }))
+      ),
   };
 }
 

@@ -110,14 +110,14 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       deps({
         readServerClass: async () => [
           { id: 'a', placement: 1, tie: null },
-          { id: 'c', placement: 2, tie: null },
+          { id: 'c', placement: 2, tie: null, label: 'Armband 3, Moss' },
         ],
       })
     );
     const lines = readLocalPlacements(SHOW).notices[0]?.lines ?? [];
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on myK9Show/);
-    expect(lines[1]).toMatch(/2nd on myK9Show was not placed here/);
+    expect(lines[1]).toBe('Armband 3, Moss: not placed here, 2nd on myK9Show');
   });
 
   it('gives each notice its own id', async () => {

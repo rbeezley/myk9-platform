@@ -15,6 +15,8 @@ import {
 
 export interface ServerEntryPlacement {
   id: string;
+  /** "Armband 4, Rex": names a dog only the server placed. Absent when the dog is not known here. */
+  label?: string;
   placement: number | null;
   tie: StoredTie;
 }
@@ -58,7 +60,9 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
   // A dog the server placed that this laptop did not show.
   for (const row of server) {
     if (snapshot.entries[row.id] || row.placement === null) continue;
-    lines.push(`A dog placed ${describe(row.placement, row.tie)} on myK9Show was not placed here`);
+    lines.push(
+      `${row.label ?? 'A dog'}: not placed here, ${describe(row.placement, row.tie)} on myK9Show`
+    );
   }
   return lines;
 }

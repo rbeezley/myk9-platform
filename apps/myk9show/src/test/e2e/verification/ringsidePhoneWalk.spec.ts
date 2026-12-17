@@ -405,6 +405,8 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
         ['class-list', `/at-show/${f.showId}`],
         ['entry-list', `/at-show/${f.showId}/class/${f.classId}`],
       ] as const) {
+        // Opening the Message Center marks the inbox read; make it unread again for each stop.
+        await client.from('show_announcement_reads').delete().eq('announcement_id', note.id);
         const judge = await rolePage(browser, 'JUDGE', path, viewport);
         const page = judge.page;
         const strip = page.getByTestId('ringside-unread-strip');

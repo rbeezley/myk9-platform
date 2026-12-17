@@ -154,7 +154,7 @@ export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistI
       : {}),
   };
   return [
-    printItem('check-in-sheet', 'Check-in sheet', input.paperwork, countsKnown),
+    printItem('check-in-sheet', 'Run order (check-in sheet)', input.paperwork, countsKnown),
     printItem('scoresheet', 'Score sheets', input.paperwork, countsKnown),
     { id: 'class-started', label: 'Class started', state: started },
     scoring,

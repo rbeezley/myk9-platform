@@ -20,7 +20,8 @@ import { ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/status';
 import type { ResultCardModel } from '@/features/result-card';
-import { deriveDayCheckInTargets, type DayCheckInContext } from './dayCheckIn';
+import { todayCheckIn } from './todayCheckIn';
+import type { DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { MyShowClassRow } from './MyShowClassRow';
 import type { MyEntry } from './my-entries-types';
@@ -34,6 +35,7 @@ import { refundNoteText } from './refundNoteText';
 
 export interface MyShowDogCardProps {
   dog: MyShowDog;
+  allOrders: readonly MyEntry[];
   /** classId -> judge name, for the row's "Judge ..." text. */
   judgeByClassId?: JudgeByClassId | undefined;
   /** MYK9-1970: classes scored on paper. */
@@ -64,6 +66,7 @@ export interface MyShowDogCardProps {
 
 const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   dog,
+  allOrders,
   judgeByClassId,
   paperClassIds,
   ordersById,
@@ -85,7 +88,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
     isPastShow: checkInContext.isPastShow,
     isShowCancelled,
   });
-  const targets = deriveDayCheckInTargets(dog, checkInContext);
+  const { targets, classes, label, confirmation } = todayCheckIn(dog, checkInContext, allOrders);
   const dogClassIds = React.useMemo(
     () => new Set(dog.classes.flatMap(cls => (cls.classId ? [cls.classId] : []))),
     [dog.classes]
@@ -117,30 +120,28 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
         </div>
         <div className="myk9-entries-dog-card-actions">
           <StatusBadge family="entry" status={chip.status} label={chip.label} />
-          {targets.classes.length > 0 && (
-            // MYK9-809: every Button carries `whitespace-nowrap` (base variant),
-            // and this label's day name makes it the longest button text on the
-            // card. At a phone width the unwrapped line was wider than the card
-            // itself, so the row scrolled sideways instead of wrapping (2026-
-            // 09-26 exhibitor walk, E53). `size="touch"` drops the fixed `h-11`
-            // for a `min-h-11` floor, so a two-line label can grow the button
-            // instead of being clipped by it.
+          {confirmation && (
+            <span role="status" className="text-sm font-semibold text-foreground">
+              {confirmation}
+            </span>
+          )}
+          {targets.length > 0 && (
+            // The dog name and count must wrap even at phone widths (MYK9-809).
             <Button
               type="button"
               size="touch"
-              onClick={() => onCheckInDay(dog, targets.classes)}
-              aria-label={`Check in ${dog.dogName} for ${targets.weekday}`}
-              className="whitespace-normal text-center"
+              onClick={() => onCheckInDay(dog, targets)}
+              className="max-w-full whitespace-normal text-center [overflow-wrap:anywhere]"
             >
               <ClipboardCheck className="mr-1.5 h-5 w-5 shrink-0" />
-              Check in for {targets.weekday}
+              {label}
             </Button>
           )}
         </div>
       </div>
 
       <div className="myk9-entries-dog-classes">
-        {dog.classes.map(cls => (
+        {classes.map(cls => (
           <MyShowClassRow
             key={cls.id}
             cls={cls}

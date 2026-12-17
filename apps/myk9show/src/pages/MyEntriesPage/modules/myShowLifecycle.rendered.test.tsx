@@ -165,7 +165,7 @@ describe('My Shows lifecycle — a result recorded as withdrawn', () => {
     ]);
 
     expect(
-      within(dogCard()).queryByRole('button', { name: 'Check in Maple for Saturday' })
+      within(dogCard()).queryByRole('button', { name: 'Check in Maple for 1 class today' })
     ).toBeNull();
   });
 
@@ -173,7 +173,7 @@ describe('My Shows lifecycle — a result recorded as withdrawn', () => {
     renderRows([mapleRow('maple-live', 'Container Novice', 'confirmed')]);
 
     expect(
-      within(dogCard()).getByRole('button', { name: 'Check in Maple for Saturday' })
+      within(dogCard()).getByRole('button', { name: 'Check in Maple for 1 class today' })
     ).toBeInTheDocument();
   });
 

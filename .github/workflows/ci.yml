@@ -23,20 +23,21 @@ on:
     types: [checks_requested]
 
 # PR runs are superseded by the next push (one group per ref, cancel on push).
-# A `main` run is never cancelled OR replaced: merges land minutes apart and
-# the push-only coverage job takes ~25 min, so a ref-keyed group left 25 of 30
-# consecutive main runs without a verdict (2026-09-06/07) -- and GitHub keeps
-# only ONE queued run per group, so `cancel-in-progress: false` alone would
-# still let a third merge replace the second's pending run (Codex review of
-# #2110). Keying main's group by SHA gives every main commit its own run.
-# A merge-queue run gets the same treatment: cancelling it would leave the
-# queued PR without a verdict. The event name is in the key so the queue run
-# and the later `main` push run for the same SHA never share a group (the push
-# run's `queue-verdict` job waits on the queue run; a shared group would
-# deadlock that wait behind it).
+# `main` pushes share ONE group with `cancel-in-progress: false` (MYK9-3175):
+# the run in progress always finishes, and while it does GitHub keeps only the
+# NEWEST queued run, replacing older queued ones. Merges land every ~10 minutes,
+# and re-running the whole suite for each was ~40% of runner time (free plan:
+# ~20 concurrent jobs). A replaced commit gets no verdict of its own; the
+# newest commit still does, so Deploy myK9Show (newest green main commit) works.
+# Never `cancel-in-progress: true` here: on 2026-09-06/07 that cancelled 25 of
+# 30 consecutive `main` runs and `main` never carried a verdict. A merge-queue
+# run (MYK9-2239) keeps a per-SHA group, since cancelling or replacing one would
+# leave the queued PR without a verdict; the event name in the key keeps it
+# apart from the later `main` push run for the same SHA (that run's
+# `queue-verdict` job waits on the queue run; a shared group would deadlock).
 # scripts/qa/ci-concurrency.test.ts pins all three cases.
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || github.event_name == 'merge_group') && format('{0}-{1}', github.event_name, github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
 
 env:

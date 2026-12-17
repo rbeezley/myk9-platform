@@ -264,7 +264,8 @@ describe('evaluateReviewGate with carriedFrom', () => {
       changedFiles: ['docs/user-guides/x.md'],
       comments: [gateComment(body)],
     });
-    expect(result.description).not.toContain('carried');
+    // The optional-review path on a docs file also succeeds, but only a carried record sets evidence.
+    expect(result.evidence).toBeUndefined();
   });
 
   it('never carries an owner override', () => {

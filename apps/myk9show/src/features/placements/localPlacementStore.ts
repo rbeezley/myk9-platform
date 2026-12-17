@@ -8,8 +8,8 @@
  *  - `notices`: classes where the server's answer differed, until the secretary dismisses them.
  *
  * Each signed-in account keeps its own snapshots and notices under the show's key, so two accounts
- * on one laptop never see, send or lose each other's (MYK9-3162). What was stored before accounts
- * were tracked belongs to no one until the first signed-in account reads it, which adopts it.
+ * on one laptop never see, send or lose each other's (MYK9-3162). Nothing is kept for no account:
+ * the first stored format always recorded one, and a state that names none is not read.
  *
  * Coin flips are not kept here: recording one needs a connection.
  *
@@ -63,14 +63,10 @@ function storage(): Storage | null {
   }
 }
 
-/** Every account's work on this show, keyed by account id; `''` holds what no account was recorded for. */
+/** Every account's work on this show, keyed by account id. */
 type StoredAccounts = Record<string, LocalPlacementState>;
-const UNTAGGED = '';
 
-function cleanState(
-  parsed: Partial<LocalPlacementState>,
-  userId: string | null
-): LocalPlacementState {
+function cleanState(parsed: Partial<LocalPlacementState>, userId: string): LocalPlacementState {
   return {
     userId,
     snapshots: parsed.snapshots && typeof parsed.snapshots === 'object' ? parsed.snapshots : {},
@@ -85,15 +81,17 @@ function parseAccounts(raw: string): StoredAccounts {
   const accounts: StoredAccounts = {};
   if (parsed.accounts && typeof parsed.accounts === 'object') {
     for (const [id, state] of Object.entries(parsed.accounts)) {
-      const clean = cleanState(state ?? {}, id === UNTAGGED ? null : id);
-      if (!isLocalPlacementStateEmpty(clean)) accounts[id] = clean;
+      const clean = cleanState(state ?? {}, id);
+      if (id !== '' && !isLocalPlacementStateEmpty(clean)) accounts[id] = clean;
     }
     return accounts;
   }
-  // The first format: one account's state for the whole show.
-  const id = typeof parsed.userId === 'string' ? parsed.userId : UNTAGGED;
-  const clean = cleanState(parsed, typeof parsed.userId === 'string' ? parsed.userId : null);
-  if (!isLocalPlacementStateEmpty(clean)) accounts[id] = clean;
+  // The first format: one account's state for the whole show. One that names no account belongs
+  // to no one and is not read.
+  if (typeof parsed.userId === 'string' && parsed.userId !== '') {
+    const clean = cleanState(parsed, parsed.userId);
+    if (!isLocalPlacementStateEmpty(clean)) accounts[parsed.userId] = clean;
+  }
   return accounts;
 }
 
@@ -140,22 +138,10 @@ function persistAccounts(showId: string, accounts: StoredAccounts): boolean {
   return true;
 }
 
-/**
- * What this account has waiting on this laptop. Work stored before accounts were tracked is taken
- * over by the first signed-in account that reads it, but only once that hand-over is saved: if it
- * cannot be saved, nobody is shown it and it stays as it was. Nothing is ever read as another
- * account's.
- */
+/** What this account has waiting on this laptop; never another account's. */
 export function readLocalPlacements(showId: string, userId: string | null): LocalPlacementState {
   if (userId === null) return EMPTY_STATE;
-  const accounts = readAccounts(showId);
-  const own = accounts[userId];
-  if (own) return own;
-  const untagged = accounts[UNTAGGED];
-  if (!untagged) return EMPTY_STATE;
-  const adopted = { ...untagged, userId };
-  const { [UNTAGGED]: _taken, ...rest } = accounts;
-  return persistAccounts(showId, { ...rest, [userId]: adopted }) ? adopted : EMPTY_STATE;
+  return readAccounts(showId)[userId] ?? EMPTY_STATE;
 }
 
 /** Whether any account has anything waiting on this show (a gate for passes that need no account). */
@@ -168,15 +154,15 @@ export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean 
 }
 
 /**
- * Keeps `state` as its account's work, leaving every other account's alone (and work stored for no
- * account, which only a hand-over may take). True when it is on this device (or there was nothing
- * to change); false when it could not be kept.
+ * Keeps `state` as its account's work, leaving every other account's alone. True when it is on this
+ * device (or there was nothing to change); false when it could not be kept, including a state that
+ * names no account.
  */
 export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
+  if (state.userId === null) return isLocalPlacementStateEmpty(state);
   const accounts = readAccounts(showId);
-  const id = state.userId ?? UNTAGGED;
-  if (isLocalPlacementStateEmpty(state)) delete accounts[id];
-  else accounts[id] = state;
+  if (isLocalPlacementStateEmpty(state)) delete accounts[state.userId];
+  else accounts[state.userId] = state;
   return persistAccounts(showId, accounts);
 }
 

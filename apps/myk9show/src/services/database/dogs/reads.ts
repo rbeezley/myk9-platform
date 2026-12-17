@@ -235,6 +235,16 @@ async function readServerRegistrations(dogIds: string[]): Promise<{
   /** The dogs of batches the server could not be reached for. */
   unreachableDogIds: string[];
 }> {
+  // No network: report every dog as unreachable now, instead of waiting out the read layer's
+  // retries before the same answer (MYK9-3137).
+  if (serverUnreachable(null)) {
+    return {
+      data: null,
+      error: new Error('Failed to fetch'),
+      answered: 0,
+      unreachableDogIds: dogIds,
+    };
+  }
   // A thrown network error must surface as `error`, not reject the whole
   // read: the device copy may still be able to answer.
   try {

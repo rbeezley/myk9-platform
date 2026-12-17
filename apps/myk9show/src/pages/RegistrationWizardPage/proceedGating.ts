@@ -174,3 +174,29 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       return 'This step is not ready to continue yet.';
   }
 }
+
+export interface AgreementGateInput {
+  /** The show's registry; blank means there is no agreement question to ask. */
+  organization: string | undefined;
+  hasAgreement: boolean;
+  isLoading: boolean;
+  isFetching: boolean;
+  isSuccess: boolean;
+  isPlaceholderData: boolean;
+}
+
+/**
+ * What the entry agreement query means for the Payment step. Answered, for THIS registry, is the
+ * only state that lets anything through: a paused or failed query is "unavailable" (blocks), and
+ * only an answered `null` means "no agreement configured". Offline, the hook answers from the
+ * device copy (MYK9-3137), so this is also the gate a late entry at the table must pass.
+ */
+export function deriveAgreementGate(input: AgreementGateInput) {
+  const applies = !!input.organization;
+  const answered = applies && input.isSuccess && !input.isPlaceholderData;
+  const required = answered && input.hasAgreement;
+  // Order matters: an answer wins, then work in progress, then unknown.
+  const loadingNow = applies && !answered && (input.isLoading || input.isFetching);
+  const unavailable = applies && !answered && !loadingNow;
+  return { required, loadingNow, unavailable };
+}

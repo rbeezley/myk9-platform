@@ -34,6 +34,8 @@ interface AddDogPanelContentProps {
   showStartDate?: string | undefined;
   defaultRegistryId?: string | null | undefined;
   saveError: string | null;
+  /** Saving to this device with no internet: the registration number cannot be checked yet. */
+  offlineIdentityNote?: boolean;
   duplicateCandidate: DogIdentityCandidate | null;
   /** A dog the Registration step's "Find dog" matched by number (MYK9-1162). */
   registrationMatch: Dog | null;
@@ -71,6 +73,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   showStartDate,
   defaultRegistryId,
   saveError,
+  offlineIdentityNote = false,
   duplicateCandidate,
   registrationMatch,
   onFindDog,
@@ -176,6 +179,16 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
           <Alert className="border-destructive/30 bg-destructive/10 ">
             <AlertCircle className="h-4 w-4 text-destructive " />
             <AlertDescription className="text-destructive ">{saveError}</AlertDescription>
+          </Alert>
+        )}
+
+        {offlineIdentityNote && (
+          <Alert data-testid="offline-registration-note">
+            <AlertDescription>
+              No internet. This dog will be saved on this laptop. Its registration number is checked
+              when the laptop reconnects; if another dog already has that number, you will be asked
+              to fix it then.
+            </AlertDescription>
           </Alert>
         )}
 

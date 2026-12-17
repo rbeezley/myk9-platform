@@ -28,6 +28,7 @@ import {
   type DogIdentityCandidate,
   type DogRegistrationIdentity,
 } from '@/utils/dogIdentity';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isRegistryIdentityTaken } from '@/services/database/registrations';
 import { lookupRegistrationIdentity } from './registrationLookup';
 
@@ -111,6 +112,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   onSubModeChange,
 }) => {
   const { addDog, addDogOfflineFirst, dogs, error: saveError } = useDogStoreCompat();
+  const isOnline = useIsOnline();
   const [localSaveError, setLocalSaveError] = useState<string | null>(null);
   const [duplicateCandidate, setDuplicateCandidate] = useState<DogIdentityCandidate | null>(null);
   const [allowSeparateDog, setAllowSeparateDog] = useState(false);
@@ -397,6 +399,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         currentUserPersonId={currentUserPersonId}
         defaultOwnerId={defaultOwnerId}
         saveError={localSaveError ?? saveError}
+        offlineIdentityNote={offlineFirst && !isOnline}
         duplicateCandidate={duplicateCandidate}
         registrationMatch={registrationMatch}
         onFindDog={handleFindDog}

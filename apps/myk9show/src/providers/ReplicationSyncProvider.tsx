@@ -60,7 +60,6 @@ import { isAbortSyncError } from '@/services/replication/syncErrorUtils';
 import { invalidateEnrichmentForUpload } from '@/services/replication/classJudgePick';
 import { requestPersistentStorage } from '@/lib/persistentStorage';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
-import { backlogNoticeBand, backlogNoticeText, shouldAnnounceBacklog } from './backlogNotice';
 import type { SyncFailedEventDetail } from './replicationSyncFormatters';
 import { withoutListedScores } from '@/features/at-show/scoresNotSent/scoresNotSentFilter';
 import {
@@ -777,37 +776,6 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     return () => window.removeEventListener('replication:queue-overflow', handleQueueOverflow);
   }, []);
 
-  // Well before the hard cap: say plainly that the backlog is large, and keep saving. Level
-  // triggered (MYK9-3135): after saves settle, read the real count and speak when it enters a
-  // notice band, so writes that commit together cannot skip it.
-  useEffect(() => {
-    let lastBand = -1;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = async () => {
-      try {
-        const count = await mutationManager.getPendingCount();
-        if (shouldAnnounceBacklog(count, lastBand)) {
-          toast.warning(backlogNoticeText(count), {
-            id: 'replication-queue-warning',
-            duration: 10000,
-          });
-        }
-        lastBand = backlogNoticeBand(count);
-      } catch (error) {
-        logger.warn('Could not read the unsent-change count', 'replication', { error });
-      }
-    };
-    const onQueued = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => void check(), 500);
-    };
-    window.addEventListener('replication:mutation-queued', onQueued);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('replication:mutation-queued', onQueued);
-    };
-  }, []);
-
   // Listen for circuit breaker recovery — show toast and re-sync
   useEffect(() => {
     const handleRecovery = (event: Event) => {
@@ -831,7 +799,6 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // "backlog is full" overflow toast so it doesn't linger over a now-healthy
       // queue. (The overflow handler shows it with this fixed id.)
       toast.dismiss('replication-queue-overflow');
-      toast.dismiss('replication-queue-warning');
       invalidateEnrichmentForUpload(detail);
       for (const table of tables) {
         queryClient.invalidateQueries({ queryKey: [table] });

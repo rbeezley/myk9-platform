@@ -64,3 +64,21 @@ export function evaluatePdfChunkImports(
 export function parsePrecacheUrls(swSource: string): string[];
 export function collectBundleStats(distDir: string): BundleStats;
 export function evaluateBudgets(stats: BundleStats, budgets?: BundleBudgets): BudgetViolation[];
+
+export interface PrecacheAllowance {
+  issue: string;
+  kb: number;
+  reason: string;
+}
+
+export interface PrecacheAllowances {
+  entries: PrecacheAllowance[];
+  problems: string[];
+  totalKb: number;
+}
+
+export const PRECACHE_BASE_KB: number;
+export const MAX_ALLOWANCE_KB: number;
+export const MAX_ALLOWANCE_TOTAL_KB: number;
+export const PRECACHE_ALLOWANCE_DIR: string;
+export function readPrecacheAllowances(dir?: string): PrecacheAllowances;

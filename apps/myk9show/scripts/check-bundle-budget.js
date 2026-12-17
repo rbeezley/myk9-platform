@@ -60,6 +60,69 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // 2,872 KB). MYK9-2140 then moved the signed-in app out of the startup file, which is what
 // brought initialJs and maxChunk down to the figures below. The total is unchanged, so the
 // precache ceiling stays. Ratchet down only.
+// PER-PR HEADROOM (MYK9-3166). The precache ceiling used to be one number that every PR with a
+// new screen raised, so parallel PRs all edited the same line (and the figure pinned in the test)
+// and each merge forced the others to resolve a conflict, re-review and re-override. Now the
+// ceiling is PRECACHE_BASE_KB plus the sum of the allowance files in bundle-allowances/. A PR that
+// needs room adds ONE new file there, named for its issue (bundle-allowances/MYK9-1234.json:
+// {"issue":"MYK9-1234","kb":8,"reason":"why this cannot shrink"}), and never touches a shared line,
+// so two PRs cannot conflict. Rules: kb is a positive number up to MAX_ALLOWANCE_KB, the file name
+// matches the issue, the reason is written out, and the sum stays within MAX_ALLOWANCE_TOTAL_KB.
+// When the sum reaches the cap, a PR folds the allowances into PRECACHE_BASE_KB (deleting the files)
+// after trying to shrink the bundle. RATCHET DOWN ONLY applies to the base, and to the allowances.
+export const PRECACHE_BASE_KB = 12612;
+export const MAX_ALLOWANCE_KB = 64;
+export const MAX_ALLOWANCE_TOTAL_KB = 400;
+export const PRECACHE_ALLOWANCE_DIR = path.join(__dirname, 'bundle-allowances');
+
+/**
+ * Read the allowance files. Never throws (vite.config.ts imports this module, and a throw would
+ * break the build instead of naming the bad file): a file that breaks a rule is left out of the
+ * total and listed in `problems`, which the CLI turns into a failure and a unit test pins empty.
+ */
+export function readPrecacheAllowances(dir = PRECACHE_ALLOWANCE_DIR) {
+  const entries = [];
+  const problems = [];
+  let names = [];
+  try {
+    names = fs
+      .readdirSync(dir)
+      .filter(name => name.endsWith('.json'))
+      .sort();
+  } catch {
+    return { entries, problems, totalKb: 0 };
+  }
+  for (const name of names) {
+    const issueFromName = name.slice(0, -'.json'.length);
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    } catch {
+      problems.push(`${name}: not valid JSON`);
+      continue;
+    }
+    const { issue, kb, reason } = parsed ?? {};
+    if (!/^MYK9-\d+$/.test(issueFromName) || issue !== issueFromName) {
+      problems.push(`${name}: file name and "issue" must both be the same MYK9-<n>`);
+    } else if (typeof kb !== 'number' || !Number.isFinite(kb) || kb <= 0 || kb > MAX_ALLOWANCE_KB) {
+      problems.push(`${name}: "kb" must be a number above 0 and at most ${MAX_ALLOWANCE_KB}`);
+    } else if (typeof reason !== 'string' || reason.trim().length < 10) {
+      problems.push(`${name}: "reason" must say why this cannot shrink`);
+    } else {
+      entries.push({ issue, kb, reason });
+    }
+  }
+  const totalKb = entries.reduce((sum, e) => sum + e.kb, 0);
+  if (totalKb > MAX_ALLOWANCE_TOTAL_KB) {
+    problems.push(
+      `allowances total ${totalKb} KB, over ${MAX_ALLOWANCE_TOTAL_KB} KB: fold them into PRECACHE_BASE_KB (or shrink the bundle)`
+    );
+  }
+  return { entries, problems, totalKb };
+}
+
+const ALLOWANCES = readPrecacheAllowances();
+
 export const BUDGETS = {
   initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
   initialCssKb: 325, // stylesheets linked from index.html
@@ -94,7 +157,7 @@ export const BUDGETS = {
   // MYK9-3130 on top of main's 12584 (+24 over the old 12576 baseline): raised to 12608.
   // 2026-12-17 MYK9-3150: three more rows and their search aliases in the show catalogue (app text in
   // the shell's launcher) added about 2 KB on top of 12608; raised to 12612.
-  precacheTotalKb: 12612,
+  precacheTotalKb: PRECACHE_BASE_KB + ALLOWANCES.totalKb, // base plus bundle-allowances/*.json (MYK9-3166)
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 
@@ -498,6 +561,9 @@ function runCli() {
   }
 
   const violations = evaluateBudgets(stats);
+  for (const problem of ALLOWANCES.problems) {
+    violations.push({ message: `bundle-allowances/${problem}` });
+  }
   if (violations.length > 0) {
     console.error('❌ Bundle budget exceeded:');
     for (const v of violations) {
@@ -507,8 +573,9 @@ function runCli() {
           : `   ${v.metric}: ${v.actual} KB exceeds ${v.budget} KB budget`
       );
     }
-    console.error('\nReduce the bundle, or — only if the growth is justified — raise the');
-    console.error('budget in scripts/check-bundle-budget.js with a comment explaining why.');
+    console.error('\nReduce the bundle, or — only if the growth is justified — add ONE file');
+    console.error('scripts/bundle-allowances/MYK9-<n>.json (see PRECACHE_BASE_KB) for your issue;');
+    console.error('never edit the shared base number in a feature PR.');
     process.exit(1);
   }
   console.log('✅ All bundle budgets satisfied.');

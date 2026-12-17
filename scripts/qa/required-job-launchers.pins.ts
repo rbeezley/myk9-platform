@@ -106,7 +106,8 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   {
     pkgDir: '.',
     script: 'qa:review-gate:test',
-    command: 'vitest run scripts/qa/review-gate.test.ts scripts/qa/review-gate.fallback.test.ts',
+    command:
+      'vitest run scripts/qa/review-gate.test.ts scripts/qa/review-gate.fallback.test.ts scripts/qa/review-gate-carry.test.ts',
   },
   {
     pkgDir: '.',

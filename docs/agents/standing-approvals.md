@@ -50,6 +50,21 @@ Only while `status: ACTIVE`, and only after the tripwire exits 0 in the same ses
 
 Pre-approval removes the question, not the checks: the review gate, required CI and "merge is not deploy" evidence all still apply.
 
+## Review runs (MYK9-3166, owner 2026-12-17)
+
+Threads start independent reviews themselves, without the owner's typed words, so a green PR is not left waiting for a go-ahead. This one is not tied to `status:` above, because a review only reads the diff and writes the evidence comment.
+
+**Pre-approved:**
+
+- `pnpm qa:codex-review --post <pr>` and `pnpm qa:agy-review --post <pr>` for a PR in this repo, started from a FRESH Remote Control session on the Mac.
+- The evidence post that run makes from its OWN log: `bash scripts/qa/post-review-gate.sh <pr> codex|agy|adversarial <base-sha> <head-sha> "<verdict>" <log>`. Which reviewer is the default stays as the owner last said (everyday PRs agy; money, security, migrations and large diffs Codex; PLAYBOOK § 4).
+
+**Conditions:** at most two review runs on the Mac at once (`pgrep -fl 'codex|agy'`, wait if two are running); no builds, test suites or Playwright on the Mac; remove each review worktree right after its post; a rate-limited reviewer is reported to the owner, never retried in a loop.
+
+**Still needs the owner's typed words in the thread:** an `owner` override (including `convergence stop`, except the narrow everyday scope in `scripts/qa/agent-override-scope.ts`), a `fallback` or `none` post, `--withdraw`, rewriting or editing a review log, `supabase db push`, `supabase functions deploy`, Deploy myK9Show outside the table above, and `--accept-migration-hold`.
+
+The Mac's auto mode reads its own allow rules, so the matching entry (the text in `.claude/settings.local.json`'s `autoMode.allow`, MYK9-3166) is added by the owner himself; an agent's edit of that file is refused as undermining oversight.
+
 ## Never pre-approved
 
 - Anything that moves real money or changes Stripe mode, including the live cutover (MYK9-11) and refunds.

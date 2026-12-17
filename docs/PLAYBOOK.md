@@ -185,6 +185,24 @@ line as evidence at all; posting one is refused with a message naming the `owner
 override as the replacement. `post-review-gate.sh` never minted it, so nothing
 that follows this playbook can regress.
 
+- **A review survives a merge of the base branch (MYK9-3166).** The gate pins
+  evidence to the head SHA, so merging `main` into a PR used to void a clean
+  review even when the merge touched none of the PR's own files. Now
+  `scripts/qa/review-gate-carry.ts` carries the nearest earlier review
+  forward, and only when ALL of these hold: the head has no evidence of its own;
+  every commit on the first-parent chain from the head back to the reviewed
+  commit is a two-parent merge whose second parent is on the base branch (a
+  commit of the PR's own, an octopus or a merge of another branch ends it, 15
+  merges at most); what each merge brought in from the base AND the tree diff
+  from the reviewed commit touch none of the PR's files (changed now, changed at
+  the reviewed commit, or rename sources), so a conflict resolved by keeping the
+  PR's side, a reviewed file replaced by the base's version, or an edit hidden in
+  the merge all disqualify it; and every file list is complete (GitHub's compare
+  lists at most 300 files, so a list that reaches 300 is refused). The head's
+  own floor still applies. An `owner` override is never carried, but an owner
+  withdrawal is, so it keeps blocking; a later withdrawal on the reviewed commit
+  still wins; any GitHub error means no carry. Any push that is not such a merge
+  needs a fresh review as before.
 - **Deferred re-review reconciliation (MYK9-533).** The `owner` override's
   `Deferred re-review: <ISSUE-ID>` line is validated by shape only at merge
   time (`[A-Z][A-Z0-9]*-\d+`), never checked to resolve — `MYK9-999999` parses

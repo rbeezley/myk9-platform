@@ -13,6 +13,8 @@ import { getShowCardStatus } from '@/utils/showCardUtils';
 import { formatShowDateRange } from '@/lib/format/dates';
 import { formatMiles } from '@/features/location/distance';
 import type { Show } from '@/types/show-types';
+import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
+import { listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 
 export interface ShowCardHorizontalProps {
   show: Show;
@@ -45,6 +47,8 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
   const entryDogLink = useEntryDogLink();
   const entryStatus = getEntryStatus(show, userHasEntries);
   const showCardStatus = getShowCardStatus(show, entryStatus.status);
+  // MYK9-3179: the price that applies today, the same one the show page and the wizard print.
+  const listedFee = listedEntryFee(show, showEntryWindow(show));
   const place = showPlace(show);
 
   return (
@@ -127,8 +131,8 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
               .map(event => (
                 <React.Fragment key={event}>{getTypeBadge(event)}</React.Fragment>
               ))}
-            {show.preEntryFee && (
-              <span className="text-sm text-muted-foreground">{formatFee(show.preEntryFee)}</span>
+            {show.preEntryFee && listedFee !== null && (
+              <span className="text-sm text-muted-foreground">{formatFee(listedFee)}</span>
             )}
             <EntryStatusBadge show={show} userHasEntries={userHasEntries} size="sm" />
           </div>

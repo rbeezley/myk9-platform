@@ -240,7 +240,7 @@ describe('MYK9-1035 mail-in offer mapping and card', () => {
         )
       ).toBeInTheDocument();
       expect(offer.queryByText(/Claim by|Checking whether|expired/)).not.toBeInTheDocument();
-      expect(offer.queryByRole('button', { name: 'Complete payment' })).not.toBeInTheDocument();
+      expect(offer.queryByRole('button', { name: 'Review price and pay' })).not.toBeInTheDocument();
       expect(onOfferDeadlineElapsed).not.toHaveBeenCalled();
       act(() => {
         vi.advanceTimersByTime(30_000);
@@ -257,6 +257,6 @@ describe('MYK9-1035 mail-in offer mapping and card', () => {
 
     expect(offer.getByText(expected)).toBeInTheDocument();
     expect(!!onOfferDeadlineElapsed.mock.calls.length).toBe(elapsed);
-    expect(!!offer.queryByRole('button', { name: 'Complete payment' })).toBe(!elapsed);
+    expect(!!offer.queryByRole('button', { name: 'Review price and pay' })).toBe(!elapsed);
   });
 });

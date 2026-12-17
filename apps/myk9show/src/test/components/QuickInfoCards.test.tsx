@@ -25,7 +25,8 @@ describe('QuickInfoCards', () => {
 
   it('displays entry close date', () => {
     render(<QuickInfoCards show={baseShow} />);
-    expect(screen.getByText('Mar 15')).toBeInTheDocument();
+    // MYK9-3179: the close carries its clock time and the show's zone.
+    expect(screen.getByText(/^Mar 15 at 11:59 PM [A-Z]{2,4}$/)).toBeInTheDocument();
   });
 
   // Owner decision 6 (MYK9-930): a field the secretary should fill reads "Not

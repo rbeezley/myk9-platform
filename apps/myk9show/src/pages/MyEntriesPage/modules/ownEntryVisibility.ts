@@ -24,7 +24,7 @@ export function shouldRenderOwnEntry(
 /**
  * Leave out an open wait-list offer's unpaid entry when its wait-list card is on
  * the page (MYK9-2811). The card is the one place the offer appears until it is
- * paid, with its claim deadline, Complete payment and Decline; listed as an
+ * paid, with its claim deadline, Review price and pay and Decline; listed as an
  * entry as well, it read "Paid" and "Pending review" over money nobody had
  * paid, and offered "Pull or withdraw" beside the card's Decline.
  *

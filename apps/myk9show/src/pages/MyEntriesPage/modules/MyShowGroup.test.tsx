@@ -97,7 +97,7 @@ describe('balance due', () => {
 
     expect(screen.getByText("Scout's entry is waiting on payment")).toBeInTheDocument();
     expect(
-      screen.getByText('$45.00 in entry fees due. Plus a service fee, shown at payment.')
+      screen.getByText('$45.00 in entry fees due. Plus an online service fee, shown at payment.')
     ).toBeInTheDocument();
 
     // MYK9-631: the strip keeps its own button — a status banner does not

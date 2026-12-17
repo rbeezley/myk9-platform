@@ -55,11 +55,31 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof WaitListSe
 }
 
 describe('WaitListSection offered payment recovery', () => {
+  // MYK9-3179 (C4): dog, class, show and trial day read in full, and the button says the
+  // price comes before the payment.
+  it('names the dog, class, show and trial day, and says the total comes before paying', () => {
+    renderSection({ entries: [{ ...ACTIVE_OFFER, trialDate: '2026-07-18' }] });
+
+    expect(screen.getByText('Scout')).not.toHaveClass('truncate');
+    expect(screen.getByText('Novice Agility')).toBeInTheDocument();
+    expect(screen.getByText(/Fall Trial/)).toHaveTextContent('Fall Trial · Sat, Jul 18, 2026');
+    expect(
+      screen.getByText('You will see the total, with any online fees, before you pay.')
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the day out when the trial day is not known', () => {
+    renderSection();
+    expect(screen.getByText(/Fall Trial/)).toHaveTextContent(/^Fall Trial$/);
+  });
+
   it('keeps payment and decline on the existing offer row with touch-sized controls', () => {
     renderSection();
 
     expect(screen.getByText('Spot offered')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Complete payment' })).toHaveClass('min-h-[44px]');
+    expect(screen.getByRole('button', { name: 'Review price and pay' })).toHaveClass(
+      'min-h-[44px]'
+    );
     expect(screen.getByRole('button', { name: 'Decline' })).toHaveClass('min-h-[44px]');
   });
 
@@ -83,7 +103,7 @@ describe('WaitListSection offered payment recovery', () => {
     });
 
     expect(screen.getByRole('status')).toHaveTextContent(WAITLIST_CARD_PAUSED_MESSAGE);
-    expect(screen.getByRole('button', { name: 'Complete payment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review price and pay' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try payment again' })).not.toBeInTheDocument();
     expect(
       screen.queryByText('Your spot is still held. Please try payment again.')
@@ -101,7 +121,7 @@ describe('WaitListSection offered payment recovery', () => {
       'Try payment again'
     );
     expect(screen.getByRole('region', { name: /waitlist offer for rally/i })).toHaveTextContent(
-      'Complete payment'
+      'Review price and pay'
     );
   });
 
@@ -111,7 +131,7 @@ describe('WaitListSection offered payment recovery', () => {
     });
 
     expect(screen.getByText('This offer has expired.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Complete payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review price and pay' })).not.toBeInTheDocument();
     expect(props.onStartPayment).not.toHaveBeenCalled();
   });
 
@@ -121,7 +141,7 @@ describe('WaitListSection offered payment recovery', () => {
     });
 
     expect(screen.getByText('Checking whether this offer is still available.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Complete payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review price and pay' })).not.toBeInTheDocument();
     expect(props.onOfferDeadlineElapsed).toHaveBeenCalled();
   });
 

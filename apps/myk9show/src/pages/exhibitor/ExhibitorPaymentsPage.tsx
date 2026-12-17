@@ -308,78 +308,82 @@ export default function ExhibitorPaymentsPage() {
         isError={isBalanceError}
       />
 
-      {isLoading ? (
-        <Card>
-          <CardContent
-            role="status"
-            aria-label="Loading your payment history"
-            className="space-y-3 py-6"
-          >
-            <Skeleton className="h-6 w-full" />
-            <Skeleton className="h-6 w-5/6" />
-            <Skeleton className="h-6 w-4/6" />
-            <Skeleton className="h-6 w-5/6" />
-          </CardContent>
-        </Card>
-      ) : isError || isPaymentYearsError ? (
-        <Card>
-          {/* Cause-agnostic on purpose. The payment queries throw on any
-              failure, connectivity included but also permissions and 5xx, so
-              naming a cause here would be a guess — and promising it will
-              come back on its own is a guess that never resolves. Say what
-              happened, offer the retry, keep it calm (PRODUCT.md: poor
-              connectivity must not read as user failure). */}
-          <CardContent role="alert" className="space-y-3 py-12 text-center text-muted-foreground">
-            <p>We couldn&apos;t load your payment history just now.</p>
-            <Button
-              variant="outline"
-              size="touch"
-              onClick={() => {
-                void refetch();
-                if (needsPaymentYearMetadata) void refetchPaymentYears();
-              }}
-              disabled={isFetching || isPaymentYearsFetching}
+      {/* MYK9-3179 (C21): one titled history area under the amount due, in every state, so what
+          is owed and what was paid read as two separate things. */}
+      <section aria-labelledby="payment-history-heading" className="space-y-3">
+        {/* The filter sits with the heading it scopes, below the Amount due card, so it reads
+            as covering the history and not the balances above it. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="payment-history-heading" className="text-base font-semibold">
+            Payment history
+          </h2>
+          {!isLoading &&
+          !isError &&
+          !isPaymentYearsError &&
+          payments &&
+          payments.length > 0 &&
+          canFilterByYear ? (
+            <ListViewTabs
+              views={yearViews}
+              activeId={selectedYear}
+              onSelect={year => setSelectedYear(year)}
+              label="Filter payment history by year"
+              compact
+            />
+          ) : null}
+        </div>
+        {isLoading ? (
+          <Card>
+            <CardContent
+              role="status"
+              aria-label="Loading your payment history"
+              className="space-y-3 py-6"
             >
-              {isFetching || isPaymentYearsFetching ? 'Trying again...' : 'Try again'}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : !payments || payments.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            No payments yet. When you pay for entries online, they&apos;ll appear here.
-          </CardContent>
-        </Card>
-      ) : (
-        // One section, one heading. "Payment history" used to be a paragraph
-        // inside the totals card, which left the table card below it with no
-        // heading at all — the whole page exposed a single h1 to a screen
-        // reader's heading rotor.
-        <section aria-labelledby="payment-history-heading" className="space-y-3">
-          {/* The filter sits with the heading it scopes, below the Amount due
-              card, so it reads as covering the history and not the balances
-              above it. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="payment-history-heading" className="text-base font-semibold">
-              Payment history
-            </h2>
-            {canFilterByYear ? (
-              <ListViewTabs
-                views={yearViews}
-                activeId={selectedYear}
-                onSelect={year => setSelectedYear(year)}
-                label="Filter payment history by year"
-                compact
-              />
-            ) : null}
-          </div>
-          <PaymentsSummary
-            rows={visibleRows}
-            yearLabel={selectedYear === ALL_PAYMENT_YEARS ? null : selectedYear}
-          />
-          <PaymentsHistoryList rows={visibleRows} />
-        </section>
-      )}
+              <Skeleton className="h-6 w-full" />
+              <Skeleton className="h-6 w-5/6" />
+              <Skeleton className="h-6 w-4/6" />
+              <Skeleton className="h-6 w-5/6" />
+            </CardContent>
+          </Card>
+        ) : isError || isPaymentYearsError ? (
+          <Card>
+            {/* Cause-agnostic on purpose. The payment queries throw on any
+                failure, connectivity included but also permissions and 5xx, so
+                naming a cause here would be a guess — and promising it will
+                come back on its own is a guess that never resolves. Say what
+                happened, offer the retry, keep it calm (PRODUCT.md: poor
+                connectivity must not read as user failure). */}
+            <CardContent role="alert" className="space-y-3 py-12 text-center text-muted-foreground">
+              <p>We couldn&apos;t load your payment history just now.</p>
+              <Button
+                variant="outline"
+                size="touch"
+                onClick={() => {
+                  void refetch();
+                  if (needsPaymentYearMetadata) void refetchPaymentYears();
+                }}
+                disabled={isFetching || isPaymentYearsFetching}
+              >
+                {isFetching || isPaymentYearsFetching ? 'Trying again...' : 'Try again'}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : !payments || payments.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              No payments yet. When you pay for entries online, they&apos;ll appear here.
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <PaymentsSummary
+              rows={visibleRows}
+              yearLabel={selectedYear === ALL_PAYMENT_YEARS ? null : selectedYear}
+            />
+            <PaymentsHistoryList rows={visibleRows} />
+          </>
+        )}
+      </section>
     </div>
   );
 }

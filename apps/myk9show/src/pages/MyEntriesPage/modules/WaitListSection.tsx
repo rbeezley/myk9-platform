@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/alert-dialog/confirm-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatOfferDeadline } from '@/lib/format/offerDeadline';
+import { formatEntryDate } from '@/lib/format/dates';
 import type { WaitListEntry } from '@/types/waitlist-types';
 
 interface WaitListSectionProps {
@@ -62,6 +63,11 @@ function describeOfferTiming(entry: WaitListEntry): string {
   }
   const when = formatOfferDeadline(entry.offerExpiresAt, entry.trialTimezone);
   return when ? `Claim by ${when}` : 'Claim it before the offer ends.';
+}
+
+/** "Sat, Dec 19, 2026": the trial day the offered class runs on, or '' when it is not known. */
+function trialDayLabel(entry: WaitListEntry): string {
+  return formatEntryDate(entry.trialDate);
 }
 
 type ConfirmKind = 'decline' | 'withdraw';
@@ -205,18 +211,33 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                   }`}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
                       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-warning/10 text-sm font-semibold text-warning">
                         #{entry.position}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{entry.dogName}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {entry.className} <span aria-hidden="true">·</span> {entry.showName}
+                        {/* MYK9-3179 (C4): dog, class, show and day wrap in full, never clipped. */}
+                        <p className="break-words text-sm font-medium">{entry.dogName}</p>
+                        <p className="break-words text-sm text-muted-foreground">
+                          {entry.className}
+                        </p>
+                        <p className="break-words text-sm text-muted-foreground">
+                          {entry.showName}
+                          {trialDayLabel(entry) && (
+                            <>
+                              {' '}
+                              <span aria-hidden="true">·</span> {trialDayLabel(entry)}
+                            </>
+                          )}
                         </p>
                         {displayState === 'offered' && (
                           <p className="mt-1 text-sm font-medium text-success">
                             {describeOfferTiming(entry)}
+                          </p>
+                        )}
+                        {Boolean(isOfferActionable) && (
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            You will see the total, with any online fees, before you pay.
                           </p>
                         )}
                         {displayState === 'checking' && (
@@ -268,7 +289,7 @@ export const WaitListSection: React.FC<WaitListSectionProps> = ({
                               ? 'Starting payment…'
                               : hasPaymentError && !cardPausedOffer
                                 ? 'Try payment again'
-                                : 'Complete payment'}
+                                : 'Review price and pay'}
                           </button>
                           <button
                             onClick={() => askToConfirm('decline', entry.id)}

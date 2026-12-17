@@ -17,6 +17,7 @@
  * totals block) shows the longer explanation; the cart links to /fees.
  */
 
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { formatCartCurrency, type PlatformFeeRates } from '@/store/cartStore.helpers';
 import {
@@ -39,18 +40,27 @@ export function PlatformFeeSplitLines({
   rates,
   showExplanation = true,
 }: PlatformFeeSplitLinesProps) {
+  const headingId = useId();
   const split = splitPlatformFee(subtotalCents, rates);
   if (split.feeCents <= 0) return null;
 
   return (
     <div className="space-y-1" data-testid="platform-fee-lines">
-      <div className="flex justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">myK9Show fee</span>
-        <span className="tabular-nums">{formatCartCurrency(split.platformShareCents)}</span>
-      </div>
-      <div className="flex justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">Card processing</span>
-        <span className="tabular-nums">{formatCartCurrency(split.cardProcessingCents)}</span>
+      {/* MYK9-3179 (C16): the show page and the entries panel call this the online service
+          fee, so the two exact lines say they are that fee. A label only, never a combined
+          amount above them (MYK9-3108). */}
+      <p className="text-sm text-muted-foreground" id={headingId}>
+        Online service fee:
+      </p>
+      <div role="group" aria-labelledby={headingId} className="space-y-1 pl-3">
+        <div className="flex justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">myK9Show fee</span>
+          <span className="tabular-nums">{formatCartCurrency(split.platformShareCents)}</span>
+        </div>
+        <div className="flex justify-between gap-3 text-sm">
+          <span className="text-muted-foreground">Card processing</span>
+          <span className="tabular-nums">{formatCartCurrency(split.cardProcessingCents)}</span>
+        </div>
       </div>
 
       <div className="space-y-1">
@@ -69,7 +79,8 @@ export function PlatformFeeSplitLines({
             The myK9Show fee is what myK9Show keeps. The club receives 100% of the entry fees.
           </p>
         )}
-        <p className="text-xs text-muted-foreground">
+        {/* MYK9-3179 (C16): the refund rule at body size, not fine print. */}
+        <p className="text-sm text-foreground">
           A refund returns entry fees, not these two fees, except in the cases explained in{' '}
           <Link
             to="/fees"

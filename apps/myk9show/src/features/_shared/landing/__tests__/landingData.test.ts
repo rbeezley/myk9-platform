@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { Show } from '@/types/show-types';
 import { buildLandingData } from '../landingData';
@@ -299,5 +299,40 @@ describe('buildLandingData', () => {
     it('has no judges when there are no assignments', () => {
       expect(buildLandingData(show, t1, [t1, t2], 0).judges).toEqual([]);
     });
+  });
+});
+
+// MYK9-3179: once the early-entry discount has ended the landing must not still advertise the
+// lower price as the one to pay; browse and the wizard already charge the higher one.
+describe('buildLandingData fees after the early-entry discount', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const discounted = { ...show, earlyDiscountEndsOn: '2026-09-01' } as Show;
+
+  it('keeps the usual labels while the discount runs', () => {
+    vi.useFakeTimers({ now: new Date('2026-08-20T17:00:00Z') });
+    expect(buildLandingData(discounted, trials[1], trials, 12).fees).toEqual([
+      { label: 'First entry', amount: '$25.00' },
+      { label: 'Day-of entry', amount: '$35.00' },
+    ]);
+  });
+
+  it('says the early price ended and names the regular price once it has', () => {
+    vi.useFakeTimers({ now: new Date('2026-09-05T17:00:00Z') });
+    expect(buildLandingData(discounted, trials[1], trials, 12).fees).toEqual([
+      { label: 'Early entry (ended)', amount: '$25.00' },
+      { label: 'Regular entry', amount: '$35.00' },
+    ]);
+  });
+
+  it("reads the discount's last day in the show's zone, not a default one", () => {
+    // 9:30 PM Pacific on the last day: still the early price there, already the next day in
+    // Eastern time. The trials carry no zone, so only the show's own entry-window zone knows.
+    vi.useFakeTimers({ now: new Date('2026-09-02T04:30:00Z') });
+    const pacific = { ...discounted, entryWindowTimeZone: 'America/Los_Angeles' } as Show;
+    const zoneless = trials.map(trial => ({ ...trial, timezone: undefined })) as Trial[];
+    expect(buildLandingData(pacific, zoneless[1], zoneless, 12).fees[0]?.label).toBe('First entry');
   });
 });

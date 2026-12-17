@@ -124,7 +124,7 @@ test.describe('Wait list: join -> offer -> decline -> expire -> mail-in head', (
       await expectOnMyShows(exhibitor, 'Willow', 'Spot offered');
       const card = offerCard(exhibitor, 'Willow');
       await expect(card).toContainText(/Claim by /);
-      await expect(card.getByRole('button', { name: 'Complete payment' })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Review price and pay' })).toBeVisible();
       await card.getByRole('button', { name: 'Decline' }).click();
       // Declining asks before it gives up the place (MYK9-1839).
       await exhibitor
@@ -225,7 +225,7 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
     // here (the cron is never run in this journey), so only the secretary's Offer can.
     await setMaxEntries(admin, 2);
 
-    // Without this step Willow stays `waiting`, My Shows never shows "Complete payment", and
+    // Without this step Willow stays `waiting`, My Shows never shows "Review price and pay", and
     // stripe-payment-link refuses an exhibitor with no live offer (403): the leg cannot pass.
     await test.step('the secretary offers the open spot', async () => {
       await offerSpotAsSecretary(browser, 'Willow');
@@ -243,7 +243,7 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
     await test.step('the exhibitor completes payment on Stripe test-mode Checkout', async () => {
       await expectOnMyShows(exhibitor, 'Willow', 'Spot offered');
       await offerCard(exhibitor, 'Willow')
-        .getByRole('button', { name: 'Complete payment' })
+        .getByRole('button', { name: 'Review price and pay' })
         .click();
       const returnPath = await payOnStripeCheckout(exhibitor);
       expect(returnPath).toBe(`/exhibitor/entries?waitlistOffer=${willow.id}`);
@@ -266,7 +266,7 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
     await test.step('My Shows shows the claimed spot, with nothing left to pay', async () => {
       await expectOnMyShows(exhibitor, 'Willow', 'Payment is being confirmed', willow.id);
       const card = offerCard(exhibitor, 'Willow');
-      await expect(card.getByRole('button', { name: 'Complete payment' })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: 'Review price and pay' })).toHaveCount(0);
       await expect(card).not.toContainText('Spot offered');
     });
 

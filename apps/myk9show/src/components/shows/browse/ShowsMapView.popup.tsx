@@ -4,6 +4,9 @@ import type { ShowMarkerStatus } from '@/features/maps/markerStatus';
 import { formatShowDateRange } from '@/lib/format/dates';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
 import { STATUS_META, type LocatedShow } from './ShowsMapView.helpers';
+import { formatFee } from '@/utils/format';
+import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
+import { listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 
 export function StatusDot({ status, className }: { status: ShowMarkerStatus; className: string }) {
   return (
@@ -18,6 +21,8 @@ export function StatusDot({ status, className }: { status: ShowMarkerStatus; cla
 /** One show's popup body; a multi-show pin stacks several of these. */
 export function ShowPopupBody({ show, status }: LocatedShow) {
   const entryDogLink = useEntryDogLink();
+  // MYK9-3179: the price that applies today, the same one the list and the show page print.
+  const listedFee = listedEntryFee(show, showEntryWindow(show));
   return (
     <div className="min-w-[200px] space-y-1">
       <p className="font-semibold leading-snug">{show.name}</p>
@@ -28,9 +33,7 @@ export function ShowPopupBody({ show, status }: LocatedShow) {
       <p className="text-xs">
         <StatusDot status={status} className="mr-1.5 inline-block h-2 w-2 rounded-full" />
         {STATUS_META[status].label}
-        {show.preEntryFee && Number(show.preEntryFee) > 0 && (
-          <> &middot; entries from ${Number(show.preEntryFee).toFixed(2)}</>
-        )}
+        {listedFee !== null && listedFee > 0 && <> &middot; entry fee {formatFee(listedFee)}</>}
       </p>
       <Link
         to={entryDogLink(`/shows/${show.id}`)}

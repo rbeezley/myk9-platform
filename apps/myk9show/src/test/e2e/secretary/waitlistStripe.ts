@@ -13,7 +13,7 @@ export { assertNoSharedWebhookEndpoints };
 /**
  * Stripe test-mode plumbing for the wait-list journey's paid leg (MYK9-971).
  *
- * The paid leg runs the REAL path: the exhibitor's "Complete payment" calls the local
+ * The paid leg runs the REAL path: the exhibitor's "Review price and pay" calls the local
  * `stripe-payment-link`, which creates a test-mode Checkout Session with the sandbox key; the
  * browser pays on Stripe's hosted page with Stripe's published test card; and the local
  * `stripe-webhook` settles it. Two things here exist only because the runner is not a public
@@ -58,7 +58,7 @@ function rehome(url: unknown): unknown {
 const PAYMENT_LINK_ALLOW_HEADERS = 'authorization, x-client-info, apikey, content-type';
 
 /**
- * See (1) above. Install on the exhibitor's page before "Complete payment". The online entry's
+ * See (1) above. Install on the exhibitor's page before "Review price and pay". The online entry's
  * cart Pay calls `stripe-checkout` instead (MYK9-2760), whose return-URL allow-list and CORS
  * headers have the same shape, so the same rewrite serves it when `functionName` names it.
  *

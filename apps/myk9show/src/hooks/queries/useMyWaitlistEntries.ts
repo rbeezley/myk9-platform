@@ -34,6 +34,7 @@ interface WaitlistEntryRow {
     name: string;
     trials: {
       id: string;
+      date?: string | null;
       timezone: string | null;
       shows: { name: string } | null;
     } | null;
@@ -73,6 +74,7 @@ function mapWaitlistEntry(row: WaitlistEntryRow, exhibitorId: string): WaitListE
     offeredAt: row.offered_at,
     offerExpiresAt: row.offer_expires_at,
     trialTimezone: getTrialTimezone(row.classes?.trials),
+    trialDate: row.classes?.trials?.date ?? null,
     promotedEntryId: row.promoted_entry_id,
     createdAt: row.created_at,
   };
@@ -92,6 +94,7 @@ const WAITLIST_ENTRY_SELECT = `
     name,
     trials (
       id,
+      date,
       timezone,
       shows ( name )
     )

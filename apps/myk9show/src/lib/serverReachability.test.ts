@@ -186,6 +186,14 @@ describe('serverReachability (MYK9-864)', () => {
     expect(isServerReachableNow()).toBe(true);
   });
 
+  it('an answered upload probe clears an earlier unreachable mark', async () => {
+    markServerUnreachable();
+    expect(isServerReachableNow()).toBe(false);
+    fetchMock.mockResolvedValueOnce(answered());
+    expect(await probeServerForUploads()).toBe(true);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
   it('an answered upload probe leaves the server reachable', async () => {
     fetchMock.mockResolvedValueOnce(answered());
     expect(await probeServerForUploads()).toBe(true);

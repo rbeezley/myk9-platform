@@ -116,7 +116,8 @@ export function isServerReachableNow(): boolean {
  */
 export async function probeServerForUploads(): Promise<boolean> {
   const ok = await probeServer();
-  if (!ok) markServerUnreachable({ recoverWithoutListeners: true });
+  if (ok) setReachable(true);
+  else markServerUnreachable({ recoverWithoutListeners: true });
   return ok;
 }
 

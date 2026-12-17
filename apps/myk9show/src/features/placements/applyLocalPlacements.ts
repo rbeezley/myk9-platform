@@ -143,7 +143,9 @@ export function applyLocalPlacements(
     }
     // What the laptop showed while it was offline. Once connected the snapshot is frozen: a later
     // pass must compare against what may already be printed, not against a newer answer.
-    if (context.offline && holdsUnsent) snapshots[classId] = snapshot;
+    // Only placements the laptop actually produced can have been shown or printed; a class still
+    // incomplete has nothing to compare, and an earlier snapshot is left as it is.
+    if (context.offline && holdsUnsent && ranked) snapshots[classId] = snapshot;
   }
   return { placements, snapshots };
 }

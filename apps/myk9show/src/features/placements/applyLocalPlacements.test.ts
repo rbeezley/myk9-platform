@@ -132,4 +132,16 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(placed(result, 'b')).toEqual([null, null]);
     expect(result.snapshots).toEqual({});
   });
+
+  it('records no snapshot for a class that is still incomplete, so nothing false is compared later', () => {
+    const result = applyLocalPlacements(
+      [
+        entry('a'),
+        entry('b', { isScored: false, resultStatus: 'pending', entryStatus: 'confirmed' }),
+      ],
+      offline(['a'])
+    );
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(result.snapshots).toEqual({});
+  });
 });

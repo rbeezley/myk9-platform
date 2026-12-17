@@ -31,6 +31,8 @@ export interface PlacementNotice {
   id: string;
   classId: string;
   className: string;
+  /** The account the notice is for; another account never sees or dismisses it. */
+  userId?: string | null;
   /** One line per dog, ready to show. */
   lines: string[];
 }
@@ -128,16 +130,24 @@ export function subscribeLocalPlacements(showId: string, listener: () => void): 
   return () => window.removeEventListener(CHANGE_EVENT, handler);
 }
 
+/** Whether a notice is the signed-in account's: its own tag, else the state's owner. */
+export function noticeIsFor(
+  state: LocalPlacementState,
+  notice: PlacementNotice,
+  userId: string | null
+): boolean {
+  return userId !== null && (notice.userId ?? state.userId) === userId;
+}
+
 export function dismissPlacementNotice(
   showId: string,
   noticeId: string,
   userId: string | null
 ): void {
-  updateLocalPlacements(showId, state =>
-    ownsLocalPlacements(state, userId)
-      ? { ...state, notices: state.notices.filter(n => n.id !== noticeId) }
-      : state
-  );
+  updateLocalPlacements(showId, state => ({
+    ...state,
+    notices: state.notices.filter(n => n.id !== noticeId || !noticeIsFor(state, n, userId)),
+  }));
 }
 
 function localPlacementShowIds(): string[] {
@@ -173,8 +183,12 @@ export function subscribeAnyLocalPlacements(listener: () => void): () => void {
   return () => window.removeEventListener(CHANGE_EVENT, listener);
 }
 
-/** Whether the signed-in account may see and send what is stored. Nothing stored is anyone's. */
+/**
+ * Whether the signed-in account may use the waiting comparisons. Only snapshots (what may already
+ * be printed) belong to one account; a show holding nothing but notices is open to anyone, and
+ * each notice stays tagged for the account it is for.
+ */
 export function ownsLocalPlacements(state: LocalPlacementState, userId: string | null): boolean {
-  if (isLocalPlacementStateEmpty(state)) return true;
+  if (Object.keys(state.snapshots).length === 0) return true;
   return userId !== null && state.userId === userId;
 }

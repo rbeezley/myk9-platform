@@ -1,3 +1,4 @@
+import { isServerReachableNow } from '@/lib/serverReachability';
 import { toast } from 'sonner';
 
 import {
@@ -29,8 +30,11 @@ function warnPlacementsNotKept(): void {
   });
 }
 
+/** No browser link, or a link whose uplink is dead (the reachability flag, MYK9-864). */
 function isOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
+  return (
+    (typeof navigator !== 'undefined' && navigator.onLine === false) || !isServerReachableNow()
+  );
 }
 
 /** The row carries a local write the server has not acknowledged (the reads.ts pending signal). */
@@ -130,7 +134,8 @@ export async function computeLocalPlacements(
       userId !== null &&
       updateLocalPlacements(showId, current => ({
         ...current,
-        userId: current.userId ?? userId,
+        // The snapshots are the account's: with none waiting, a new account takes over the owner.
+        userId: Object.keys(current.snapshots).length === 0 ? userId : (current.userId ?? userId),
         snapshots: { ...current.snapshots, ...result.snapshots },
       }));
     if (!kept) {
@@ -176,5 +181,14 @@ export async function withLocalPlacementRows<T extends object>(
   const showId = replicated.find(entry => entry.showId)?.showId;
   if (!showId) return rows;
   const placements = await computeLocalPlacements(showId, replicated);
-  return placements ? rows.map(row => patch(row, placements)) : rows;
+  if (!placements) return rows;
+  // A tie still waiting for a coin flip has no winner yet: a printed sheet leaves it unplaced
+  // rather than naming an arbitrary one (the screen shows the tie itself).
+  const printable = new Map(
+    [...placements].map(([id, placed]) => [
+      id,
+      placed.tie === 'unresolved' ? { ...placed, placement: null } : placed,
+    ])
+  );
+  return rows.map(row => patch(row, printable));
 }

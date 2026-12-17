@@ -16,11 +16,15 @@ const PROBE_TIMEOUT_MS = 10_000;
 let reachable = true;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
 let probeInFlight = false;
+/** A failed score upload marked it: keep probing until the server answers, with or without a hint on screen. */
+let recoverWithoutListeners = false;
 const listeners = new Set<() => void>();
 
 function setReachable(next: boolean) {
   if (reachable === next) return;
   reachable = next;
+  if (next) recoverWithoutListeners = false;
+  syncWakeListeners();
   listeners.forEach(listener => listener());
 }
 
@@ -74,7 +78,7 @@ function clearProbe() {
  */
 function scheduleProbe(delayMs: number) {
   clearProbe();
-  if (reachable || listeners.size === 0) return;
+  if (reachable || (listeners.size === 0 && !recoverWithoutListeners)) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   probeTimer = setTimeout(() => {
     probeTimer = null;
@@ -100,8 +104,30 @@ function probeSoon() {
   scheduleProbe(0);
 }
 
-export function markServerUnreachable(): void {
-  if (!reachable) return;
+/** True until a transport failure marks the server unreachable; read by non-React code. */
+export function isServerReachableNow(): boolean {
+  return reachable;
+}
+
+/**
+ * The shared mutation manager's connectivity check: a score upload that failed while the server
+ * did not answer marks it unreachable, so the laptop works as offline (MYK9-3162). Recovery
+ * probing then runs on its own until the server answers.
+ */
+export async function probeServerForUploads(): Promise<boolean> {
+  const ok = await probeServer();
+  if (ok) setReachable(true);
+  else markServerUnreachable({ recoverWithoutListeners: true });
+  return ok;
+}
+
+export function markServerUnreachable(options?: { recoverWithoutListeners?: boolean }): void {
+  if (options?.recoverWithoutListeners) recoverWithoutListeners = true;
+  syncWakeListeners();
+  if (!reachable) {
+    if (recoverWithoutListeners && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
+    return;
+  }
   setReachable(false);
   scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
 }
@@ -119,32 +145,48 @@ export function markUnreachableIfTransportFailure(result: {
 
 const WINDOW_WAKE_EVENTS = ['online', 'focus'] as const;
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1 && typeof window !== 'undefined') {
+/**
+ * The wake events that restart probing (the browser coming back, the tab returning) stay installed
+ * while anyone shows the hint, and while a failed score upload is still waiting for the server:
+ * the last hint unmounting while offline must not strand the recovery (MYK9-3162).
+ */
+let wakeInstalled = false;
+function syncWakeListeners() {
+  if (typeof window === 'undefined') return;
+  const wanted = listeners.size > 0 || (recoverWithoutListeners && !reachable);
+  if (wanted === wakeInstalled) return;
+  wakeInstalled = wanted;
+  if (wanted) {
     WINDOW_WAKE_EVENTS.forEach(event => window.addEventListener(event, probeSoon));
     document.addEventListener('visibilitychange', probeSoon);
-    if (!reachable && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
+  } else {
+    WINDOW_WAKE_EVENTS.forEach(event => window.removeEventListener(event, probeSoon));
+    document.removeEventListener('visibilitychange', probeSoon);
   }
+}
+
+export function subscribeServerReachability(listener: () => void) {
+  listeners.add(listener);
+  syncWakeListeners();
+  if (!reachable && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== 'undefined') {
-      WINDOW_WAKE_EVENTS.forEach(event => window.removeEventListener(event, probeSoon));
-      document.removeEventListener('visibilitychange', probeSoon);
-      clearProbe();
-    }
+    syncWakeListeners();
+    if (listeners.size === 0 && !recoverWithoutListeners) clearProbe();
   };
 }
 
 const getSnapshot = () => reachable;
 
 export function useServerReachable(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useSyncExternalStore(subscribeServerReachability, getSnapshot, getSnapshot);
 }
 
 export function resetServerReachabilityForTests(): void {
   clearProbe();
   probeInFlight = false;
+  recoverWithoutListeners = false;
   reachable = true;
+  syncWakeListeners();
   listeners.forEach(listener => listener());
 }

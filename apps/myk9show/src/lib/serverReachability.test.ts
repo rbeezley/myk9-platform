@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   REACHABILITY_FIRST_PROBE_MS,
   REACHABILITY_PROBE_INTERVAL_MS,
+  isServerReachableNow,
   isTransportFailure,
+  probeServerForUploads,
+  subscribeServerReachability,
   markServerUnreachable,
   resetServerReachabilityForTests,
   timeoutSignal,
@@ -171,5 +174,66 @@ describe('serverReachability (MYK9-864)', () => {
     } finally {
       if (original) Object.defineProperty(AbortSignal, 'timeout', original);
     }
+  });
+
+  it('a failed upload probe marks the server unreachable and recovers with nothing on screen (MYK9-3162)', async () => {
+    fetchMock.mockRejectedValueOnce(unreachable());
+    expect(await probeServerForUploads()).toBe(false);
+    expect(isServerReachableNow()).toBe(false);
+
+    fetchMock.mockResolvedValueOnce(answered());
+    await vi.advanceTimersByTimeAsync(REACHABILITY_FIRST_PROBE_MS);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('an answered upload probe clears an earlier unreachable mark', async () => {
+    markServerUnreachable();
+    expect(isServerReachableNow()).toBe(false);
+    fetchMock.mockResolvedValueOnce(answered());
+    expect(await probeServerForUploads()).toBe(true);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('an answered upload probe leaves the server reachable', async () => {
+    fetchMock.mockResolvedValueOnce(answered());
+    expect(await probeServerForUploads()).toBe(true);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('an upload failure while the browser is offline still recovers once it comes back (MYK9-3162)', async () => {
+    setNavigatorOnline(false);
+    markServerUnreachable({ recoverWithoutListeners: true });
+    await vi.advanceTimersByTimeAsync(REACHABILITY_FIRST_PROBE_MS * 3);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    setNavigatorOnline(true);
+    fetchMock.mockResolvedValueOnce(answered());
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('keeps waking for recovery after the last hint unmounts while the browser is offline (MYK9-3162)', async () => {
+    const unsubscribe = subscribeServerReachability(() => undefined);
+    setNavigatorOnline(false);
+    markServerUnreachable({ recoverWithoutListeners: true });
+    unsubscribe();
+
+    setNavigatorOnline(true);
+    fetchMock.mockResolvedValueOnce(answered());
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('tells a subscriber when the uplink dies and when it returns (MYK9-3162)', async () => {
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeServerReachability(() => seen.push(isServerReachableNow()));
+    fetchMock.mockRejectedValueOnce(unreachable());
+    await probeServerForUploads();
+    fetchMock.mockResolvedValueOnce(answered());
+    await vi.advanceTimersByTimeAsync(REACHABILITY_FIRST_PROBE_MS);
+    unsubscribe();
+    expect(seen).toEqual([false, true]);
   });
 });

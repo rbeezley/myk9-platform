@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
@@ -34,7 +35,8 @@ function depsFor(showId: string): ReconcileDeps {
   return {
     showId,
     currentUserId: currentAuthUserId,
-    isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+    isOnline: () =>
+      (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
     hasPendingWrites: async classIds => {
       if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
@@ -136,9 +138,22 @@ export function useReconcileLocalPlacements(showId: string, enabled: boolean): v
     start();
     window.addEventListener('online', start);
     const unsubscribe = subscribeLocalPlacements(showId, start);
+    // The uplink dying (or coming back) is not a replica change, yet it decides whether the
+    // laptop places a class: readers already on screen are told, and a return reconciles (MYK9-3162).
+    let lastReachable = isServerReachableNow();
+    // Mounted during an outage: the cached readers were filled before it began (MYK9-3162).
+    if (!lastReachable) invalidatePlacementReaders(queryClient, showId);
+    const unsubscribeReachability = subscribeServerReachability(() => {
+      const now = isServerReachableNow();
+      if (now === lastReachable) return;
+      lastReachable = now;
+      invalidatePlacementReaders(queryClient, showId);
+      if (now) start();
+    });
     return () => {
       window.removeEventListener('online', start);
       unsubscribe();
+      unsubscribeReachability();
     };
   }, [showId, enabled, queryClient]);
 }

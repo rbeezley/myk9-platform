@@ -42,6 +42,7 @@ vi.mock('./secretaryPostgrest', () => ({
   postgrestGetSecretaryPullMetadataMap: vi.fn(async () => new Map()),
 }));
 
+import { markServerUnreachable, resetServerReachabilityForTests } from '@/lib/serverReachability';
 import { readLocalPlacements } from '@/features/placements/localPlacementStore';
 import { withLocalPlacementRows } from './secretaryLocalPlacements';
 import { getReplicatedSecretaryEntriesForShow } from './secretaryReadReplication';
@@ -72,6 +73,7 @@ function scoredClass(syncStatus: 'synced' | 'pending') {
 
 describe('secretary entries read with the laptop placing a class itself (MYK9-3130)', () => {
   beforeEach(() => {
+    resetServerReachabilityForTests();
     localStorage.clear();
     setOnline(true);
   });
@@ -84,6 +86,16 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
 
     expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
     expect(readLocalPlacements('show-1').snapshots['class-1']?.entries.e2?.placement).toBe(1);
+  });
+
+  it('places a class with a browser link but an unreachable server (a hotspot with a dead uplink, MYK9-3162)', async () => {
+    scoredClass('pending');
+    markServerUnreachable();
+
+    const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
+
+    expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
+    resetServerReachabilityForTests();
   });
 
   it('does not place a class while a dog it still owes a run is unscored', async () => {

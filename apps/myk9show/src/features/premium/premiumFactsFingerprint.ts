@@ -55,6 +55,10 @@ function canonicalPremium(premium: GeneratedPremium): GeneratedPremium {
 export function printedFactsOf(premium: GeneratedPremium): Record<string, unknown> {
   const printed: Record<string, unknown> = { ...buildPremiumFacts(canonicalPremium(premium)) };
   for (const key of NOT_PRINTED_FACTS) delete printed[key];
+  // MYK9-3128: a show with no venue extras prints nothing more than before, so a premium published earlier is not stale.
+  if (Array.isArray(printed.venueExtras) && printed.venueExtras.length === 0) {
+    delete printed.venueExtras;
+  }
   return printed;
 }
 

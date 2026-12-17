@@ -326,17 +326,23 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       )}
 
       {f.venueExtras.map(block => (
-        // The heading stays with its first entry when that is short. A long one (directions run to 4,000 characters)
-        // must be free to continue on the next page, or an unbreakable box taller than a page is cut off.
+        // A short first entry stays with its heading. A long one (directions run to 4,000 characters) must be free to
+        // continue on the next page, or an unbreakable box taller than a page is cut off; the heading alone then
+        // keeps room for a few lines after it.
         <View key={block.title}>
-          <View wrap={block.entries[0].detail.length > 300} minPresenceAhead={100}>
-            {divider}
-            <Text style={s.sectionTitle}>{block.title}</Text>
-            {block.entries.slice(0, 1).map(e => (
-              <VenueEntry key={e.name + e.detail} e={e} s={s} />
-            ))}
-          </View>
-          {block.entries.slice(1).map(e => (
+          {block.entries[0].detail.length > 300 ? (
+            <View wrap={false} minPresenceAhead={100}>
+              {divider}
+              <Text style={s.sectionTitle}>{block.title}</Text>
+            </View>
+          ) : (
+            <View wrap={false} minPresenceAhead={100}>
+              {divider}
+              <Text style={s.sectionTitle}>{block.title}</Text>
+              <VenueEntry e={block.entries[0]} s={s} />
+            </View>
+          )}
+          {block.entries.slice(block.entries[0].detail.length > 300 ? 0 : 1).map(e => (
             <VenueEntry key={e.name + e.detail} e={e} s={s} />
           ))}
         </View>

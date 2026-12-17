@@ -281,3 +281,47 @@ describe('buildReportPaperworkDescriptor: result finality (MYK9-2763)', () => {
     ).toBe(fingerprint('result-labels', { results_released_at: POSTED }));
   });
 });
+
+describe('buildReportPaperworkDescriptor: a tie awaiting its coin flip prints unplaced (MYK9-3162)', () => {
+  const row = (patch: Record<string, unknown>) =>
+    ({
+      id: 'entry-1',
+      class_id: 'class-1',
+      dog_id: 'dog-1',
+      show_id: 'show-1',
+      armband: 200,
+      is_scored: true,
+      result_status: 'qualified',
+      search_time_seconds: 42.31,
+      total_faults: 0,
+      ...patch,
+    }) as unknown as DbEntry;
+  const fingerprint = (entry: DbEntry) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId: 'results-sheet',
+      scope: SCOPE,
+      classes: [CLASS],
+      entries: [entry],
+    })?.fingerprint;
+
+  it('hashes the laptop-placed unresolved tie as unplaced, the way the sheet prints it', () => {
+    const printed = fingerprint(row({ final_placement: null, placement_tie: 'unresolved' }));
+    const secretaryRead = fingerprint(
+      row({
+        final_placement: 1,
+        placement_tie: 'unresolved',
+        placement_unplaced_on_print: true,
+      })
+    );
+    expect(printed).toBeDefined();
+    expect(secretaryRead).toBe(printed);
+  });
+
+  it('still hashes a decided placement, so a recorded coin flip reads as changed', () => {
+    const unplaced = fingerprint(
+      row({ final_placement: 1, placement_tie: 'unresolved', placement_unplaced_on_print: true })
+    );
+    expect(fingerprint(row({ final_placement: 1, placement_tie: null }))).not.toBe(unplaced);
+  });
+});

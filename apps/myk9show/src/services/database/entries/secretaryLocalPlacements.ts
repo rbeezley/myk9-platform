@@ -159,6 +159,9 @@ function patch<T extends object>(row: T, placements: Map<string, LocalPlacement>
     final_placement: placed.placement,
     placement_tie: placed.tie,
     placement_tiebreak: placed.tiebreak,
+    // A tie still waiting for its coin flip prints unplaced (withLocalPlacementRows). The
+    // fingerprint of the printed paper reads this mark, so it hashes what the paper shows.
+    ...(placed.tie === 'unresolved' ? { placement_unplaced_on_print: true } : {}),
   };
 }
 

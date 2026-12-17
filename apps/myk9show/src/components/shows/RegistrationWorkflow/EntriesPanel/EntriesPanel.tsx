@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -73,6 +73,12 @@ export interface EntriesPanelProps {
  * INTENT: exhibitor — "that took 30 seconds". The cost of the entry is never
  * something you have to go and look for.
  */
+/** The phone bar's disclosure is the itemized review on the payment step (MYK9-3176). */
+const detailsLabel = (isPayment: boolean): string => (isPayment ? 'Review and pay' : 'Details');
+
+const resolveDetailsOpen = (toggled: boolean | null, isPayment: boolean): boolean =>
+  toggled ?? isPayment;
+
 export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   groups,
   variant = 'default',
@@ -111,10 +117,9 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   const resolvedRates = rates ?? liveRates;
   const isPayment = variant === 'payment' && !!feeCalculation;
   // On the payment step the itemized list is the review, so it opens on arrival (MYK9-3176).
-  const [detailsOpen, setDetailsOpen] = useState(isPayment);
-  useEffect(() => {
-    if (isPayment) setDetailsOpen(true);
-  }, [isPayment]);
+  // Null until the exhibitor toggles it: until then the step decides.
+  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  const detailsOpen = resolveDetailsOpen(detailsToggled, isPayment);
   const totals = isPayment
     ? computePaymentTotals({
         paymentMethod,
@@ -257,10 +262,10 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             data-testid="entries-panel-details"
             aria-expanded={detailsOpen}
             aria-controls="entries-panel-details-list"
-            onClick={() => setDetailsOpen(open => !open)}
+            onClick={() => setDetailsToggled(!detailsOpen)}
             className="ml-auto gap-1 px-2 text-sm"
           >
-            {isPayment ? 'Review and pay' : 'Details'}
+            {detailsLabel(isPayment)}
             <ChevronDown
               className={cn('h-4 w-4 transition-transform', detailsOpen && 'rotate-180')}
             />

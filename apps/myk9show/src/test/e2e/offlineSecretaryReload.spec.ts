@@ -20,7 +20,7 @@ const COVERED = [
 ];
 const LEFT_OFF = '/secretary/messages';
 
-let server: ChunkFaultServer;
+let server: ChunkFaultServer | undefined;
 let origin: string;
 
 test.beforeAll(async () => {
@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await server.close().catch(() => undefined);
+  await server?.close().catch(() => undefined);
 });
 
 async function controlledPage(page: Page): Promise<void> {
@@ -49,7 +49,7 @@ test('offline reload on scoresheet and late-entry pages opens the app; others st
   page,
 }) => {
   await controlledPage(page);
-  await server.close();
+  await server?.close();
 
   const hasShell = () =>
     page.evaluate(() => !!document.querySelector('meta[name="myk9-supabase-origin"]'));

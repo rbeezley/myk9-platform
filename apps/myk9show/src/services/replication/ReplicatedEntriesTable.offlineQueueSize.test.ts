@@ -2,8 +2,8 @@
  * MYK9-3135: how many unsent changes a two-day show entered wholly offline leaves on the
  * laptop, counted by driving the real entries table (no network, nothing is ever sent).
  * Each write is one queued change; nothing merges changes to the same row while offline.
- * Measured 2026-12-17: 150 dogs, no re-sort = 510 unsent; 300 dogs, 1 re-sort = 1,320;
- * 600 dogs, 3 re-sorts = 3,840. The old limit of 1,000 refused saves at about dog 227 of 300.
+ * Measured 2026-12-17: 150 dogs, no re-sort = 660 unsent; 300 dogs, 1 re-sort = 1,620;
+ * 600 dogs, 3 re-sorts = 4,440. The old limit of 1,000 refused saves at about dog 227 of 300.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -14,7 +14,6 @@ import {
   REPLICATION_STORES,
 } from '@myk9/replication';
 import { ReplicatedEntriesTable, type ReplicatedEntry } from './ReplicatedEntriesTable';
-import { transitionToInRing } from '@/utils/checkInTransitions';
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: vi.fn(), from: vi.fn() },
@@ -55,7 +54,12 @@ async function runOneDog(
   for (let r = 0; r <= resorts; r++) {
     await table.updateEntry(id, { runOrder: indexInClass + 1 + r });
   }
-  await transitionToInRing(id).written;
+  // The same write transitionToInRing makes, on this test's table (that helper uses the global one).
+  await table.updateEntryWith(id, () => ({
+    checkInStatus: 'in-ring',
+    check_in_status: 'in-ring',
+    ring_entry_time: new Date().toISOString(),
+  }));
   await table.updateEntry(id, {
     result_status: 'qualified',
     resultStatus: 'qualified',
@@ -100,16 +104,17 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
   });
 
   it.each([
-    { entries: 150, resorts: 0 },
-    { entries: 300, resorts: 1 },
-    { entries: 600, resorts: 3 },
+    { entries: 150, resorts: 0, expected: 660 },
+    { entries: 300, resorts: 1, expected: 1620 },
+    { entries: 600, resorts: 3, expected: 4440 },
   ])(
     'a $entries-dog weekend (run order re-sorted $resorts more times) stays below the warning',
-    async ({ entries, resorts }) => {
+    async ({ entries, resorts, expected }) => {
       const ids = await seedEntries(table, entries);
       for (let i = 0; i < ids.length; i++) await runOneDog(table, ids[i]!, i % CLASS_SIZE, resorts);
       const db = await databaseManager.getDatabase('entries');
       const pending = await db.count(REPLICATION_STORES.PENDING_MUTATIONS);
+      expect(pending).toBe(expected);
       expect(pending).toBeLessThan(QUEUE_WARNING_THRESHOLD);
     },
     300000
@@ -138,10 +143,11 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
     window.addEventListener('replication:queue-warning', onWarning);
     try {
       await table.updateCheckInStatus(id!, 'checked-in');
+      await table.updateCheckInStatus(id!, 'at-gate');
     } finally {
       window.removeEventListener('replication:queue-warning', onWarning);
     }
     expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
-    expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 1);
+    expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 2);
   });
 });

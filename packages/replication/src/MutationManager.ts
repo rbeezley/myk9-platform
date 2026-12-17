@@ -210,6 +210,11 @@ export class MutationManager {
     }
   }
 
+  /** True once the large-backlog notice went out; cleared when the queue falls back under it. */
+  private backlogWarned = false;
+  /** The pending count to announce once the write that saw it has committed. */
+  private backlogWarningDue: number | undefined;
+
   /** Throws on queue overflow, warns near it. */
   private async assertQueueCapacity(): Promise<void> {
     const pendingCount = await this.getPendingCount();
@@ -227,12 +232,13 @@ export class MutationManager {
     }
     if (capacity === 'warning') {
       this.logger.warn(`[MutationManager] Queue warning: ${pendingCount} pending mutations`);
-      // Plain-words notice well before the refusal, so a save is never the first sign (MYK9-3135).
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(
-          new CustomEvent('replication:queue-warning', { detail: { count: pendingCount } })
-        );
-      }
+      // Plain-words notice well before the refusal (MYK9-3135): announced once per crossing,
+      // by announceQueued after the write commits, so a failed save never claims it was saved.
+      if (!this.backlogWarned) this.backlogWarningDue = pendingCount;
+    } else {
+      // Back under the threshold: the next crossing warns again.
+      this.backlogWarned = false;
+      this.backlogWarningDue = undefined;
     }
   }
 
@@ -282,6 +288,14 @@ export class MutationManager {
    * "N waiting to sync" signal would lag by the poll interval.
    */
   async announceQueued(rowId: string): Promise<void> {
+    if (this.backlogWarningDue !== undefined) {
+      const count = this.backlogWarningDue;
+      this.backlogWarningDue = undefined;
+      this.backlogWarned = true;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('replication:queue-warning', { detail: { count } }));
+      }
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('replication:mutation-queued', { detail: { rowId } }));
     }

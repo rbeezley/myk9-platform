@@ -28,6 +28,7 @@
 import { useClassCancelledStatus, useHoldTapUntilKnown } from './cancelledClassGuard';
 import { useCombinedHeaderClassInfo } from './useCombinedHeaderClassInfo';
 import { RingsideMenu } from './menu/RingsideMenu';
+import { UnreadMessagesStrip } from './menu/UnreadMessagesStrip';
 import { useRingsideListSnapshot } from './menu/useRingsideListSnapshot';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -465,6 +466,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
             // MYK9-2013: once every dog has a result, one tap marks the class complete.
             banner: (
               <>
+                <UnreadMessagesStrip />
                 <SavedScoreLine />
                 <ClassScoresNotSentLine showId={showId} classIds={[classIdA, classIdB]} />
                 <MarkClassCompleteOffer

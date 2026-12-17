@@ -23,6 +23,7 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isAwaitingPlaceInLine, type AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
 import { MyEntryRow } from './MyEntryRow';
 import { RingsideMenu } from './menu/RingsideMenu';
+import { UnreadMessagesStrip } from './menu/UnreadMessagesStrip';
 import { ListViewTabs, type ListView } from '@/components/list-toolkit';
 import { SAVED_INFO_NOTICE } from './myEntriesTodayCopy';
 import {
@@ -251,6 +252,7 @@ export const AtShowMyEntriesToday: React.FC<AtShowMyEntriesTodayProps> = ({
         <RingsideMenu showId={showId} />
         <RingsideUpButton label="Dashboard" onClick={() => navigate('/')} />
       </div>
+      <UnreadMessagesStrip className="mb-2 rounded-md border" />
       {(showName || showDateLabel || venue) && (
         <div className="mb-3 text-center" data-testid="at-show-identity">
           {showName && <p className="text-base font-semibold">{showName}</p>}

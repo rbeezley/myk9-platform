@@ -58,6 +58,7 @@ import {
 } from './atShowClassListFilter';
 
 import { ClassListUpAndMenu } from './ClassListUpAndMenu';
+import { UnreadMessagesStrip } from './menu/UnreadMessagesStrip';
 import { useRingsideListSnapshot } from './menu/useRingsideListSnapshot';
 import { selectNextUpForCard } from './atShowNextUpPreview';
 import { getClassDataProof } from './classDataProof';
@@ -431,6 +432,8 @@ export const AtShowClassListPage: React.FC = () => {
           <AtShowClassRefreshButton phase={refreshPhase} onRefresh={() => void refreshClasses()} />
         </div>
       </div>
+
+      <UnreadMessagesStrip className="mb-1 rounded-md border" />
 
       {/* MYK9-1697: the show name wraps on one compact block, and Find a dog
           and the cheat sheet live in the ringside menu, so the first class is

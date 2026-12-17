@@ -385,6 +385,7 @@ jobs:
           pnpm qa:no-ci-polling:test
           pnpm qa:shell-shape-guard:test
           pnpm qa:prelaunch-tripwire:test
+          pnpm qa:auto-merge:test
           pnpm qa:ci-concurrency:test
           pnpm qa:merge-queue:test
           pnpm qa:deploy-picker:test

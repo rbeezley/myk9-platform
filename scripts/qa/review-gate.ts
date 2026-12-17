@@ -580,6 +580,22 @@ function optionalReasonFor(input: EvaluateReviewGateInput): string | undefined {
   return optionalReviewReason({ ...input, fileListUnusable });
 }
 
+/** Evidence is for this head, or (never an owner override) for the earlier head it was carried from. */
+function evidenceAppliesToHead(e: GateEvidence, head: string, carriedFrom?: string): boolean {
+  if (head.startsWith(e.head.toLowerCase())) return true;
+  return (
+    carriedFrom !== undefined &&
+    e.reviewer !== 'owner' &&
+    carriedFrom.toLowerCase().startsWith(e.head.toLowerCase())
+  );
+}
+
+function carriedNoteFor(latest: GateEvidence, head: string, carriedFrom?: string): string {
+  return carriedFrom && !head.startsWith(latest.head.toLowerCase())
+    ? ` (carried over a merge of the base from ${latest.head.slice(0, 9)})`
+    : '';
+}
+
 export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   const head = input.headSha.toLowerCase();
   const short = head.slice(0, 9);
@@ -590,13 +606,7 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   // Latest by UPDATE, not creation: an older attestation edited to withdraw
   // a clean verdict must outrank a newer-created clean one (Codex, #2058).
   const forHead = parseGateComments(input.comments)
-    .filter(
-      e =>
-        head.startsWith(e.head.toLowerCase()) ||
-        (input.carriedFrom !== undefined &&
-          e.reviewer !== 'owner' &&
-          input.carriedFrom.toLowerCase().startsWith(e.head.toLowerCase()))
-    )
+    .filter(e => evidenceAppliesToHead(e, head, input.carriedFrom))
     .filter(e => tiersEnabled || LEGACY_REVIEWER_TOKENS.has(e.reviewer))
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const latest = forHead.at(-1);
@@ -747,10 +757,7 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
       };
     }
   }
-  const carriedNote =
-    input.carriedFrom && !head.startsWith(latest.head.toLowerCase())
-      ? ` (carried over a merge of the base from ${latest.head.slice(0, 9)})`
-      : '';
+  const carriedNote = carriedNoteFor(latest, head, input.carriedFrom);
   return {
     state: 'success',
     description: `${latest.reviewer} reviewed ${latest.base.slice(0, 9)}..${short}: ${latest.verdict}${carriedNote}`,

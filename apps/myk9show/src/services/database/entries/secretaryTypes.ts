@@ -41,6 +41,11 @@ export interface SecretaryEntry {
   placement_tie?: string | null;
   /** MYK9-1473: the recorded coin-flip order within a tie (1 = won); null = not recorded. */
   placement_tiebreak?: number | null;
+  /**
+   * MYK9-3162: this laptop placed the entry itself and its tie is still waiting for a coin flip,
+   * so the printed sheet leaves it unplaced. The paperwork fingerprint hashes what prints.
+   */
+  placement_unplaced_on_print?: boolean;
   judge_notes: string | null;
   disqualification_reason: string | null;
   scoring_completed_at: string | null;

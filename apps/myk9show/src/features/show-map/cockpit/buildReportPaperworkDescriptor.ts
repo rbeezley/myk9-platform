@@ -29,6 +29,18 @@ function numberOrNull(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * The placement a printed sheet shows. A tie a laptop placed itself and still awaiting its coin
+ * flip prints unplaced (`withLocalPlacementRows`), so the fingerprint must hash it unplaced too, or
+ * a reprint after reconnecting reads as changed (MYK9-3162).
+ */
+function printedPlacement(entry: {
+  final_placement?: unknown;
+  placement_unplaced_on_print?: unknown;
+}): number | null {
+  return entry.placement_unplaced_on_print === true ? null : numberOrNull(entry.final_placement);
+}
+
 export function buildReportPaperworkDescriptor(input: {
   reportId: string;
   scope: ReportScope;
@@ -66,7 +78,7 @@ export function buildReportPaperworkDescriptor(input: {
             resultText: entry.result_status,
             ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
             checkInStatus: entry.check_in_status,
-            finalPlacement: numberOrNull(entry.final_placement),
+            finalPlacement: printedPlacement(entry),
             awaitingRegistrationNumber: isReportEntryHeld(entry),
           })
         )
@@ -108,7 +120,7 @@ export function buildReportPaperworkDescriptor(input: {
           dogId: entry.dog_id ?? '',
           armband: entry.armband == null ? null : Number(entry.armband),
           resultStatus: entry.result_status,
-          placement: numberOrNull(entry.final_placement),
+          placement: printedPlacement(entry),
           searchTimeSeconds: numberOrNull(entry.search_time_seconds),
           ...(elementTimeSeconds !== null ? { elementTimeSeconds } : {}),
           totalFaults: numberOrNull(entry.total_faults),
@@ -118,7 +130,7 @@ export function buildReportPaperworkDescriptor(input: {
                   resultText: entry.result_status,
                   ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
                   checkInStatus: entry.check_in_status,
-                  finalPlacement: numberOrNull(entry.final_placement),
+                  finalPlacement: printedPlacement(entry),
                 }),
               }
             : {}),

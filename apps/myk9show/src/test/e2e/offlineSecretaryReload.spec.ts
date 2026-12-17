@@ -43,20 +43,25 @@ test('offline reload on scoresheet and late-entry pages opens the app; others st
   await controlledPage(page);
   await server.close();
 
+  const hasShell = () =>
+    page.evaluate(() => !!document.querySelector('meta[name="myk9-supabase-origin"]'));
+
   for (const path of COVERED) {
-    await page.goto(`${origin}${path}`, { waitUntil: 'load' });
-    await expect
-      .poll(() =>
-        page.evaluate(() => !!document.querySelector('meta[name="myk9-supabase-origin"]'))
-      )
-      .toBe(true);
-    await expect(page.locator('#root')).not.toBeEmpty();
-    await page.reload({ waitUntil: 'load' });
-    await expect
-      .poll(() =>
-        page.evaluate(() => !!document.querySelector('meta[name="myk9-supabase-origin"]'))
-      )
-      .toBe(true);
+    // A signed-out boot may be sent on to /sign-in once the app has started; that is the app running,
+    // not the browser's error page. The reload under test is the covered address itself, so each
+    // pass requests it again (twice) instead of reloading wherever a redirect ended up.
+    for (let pass = 0; pass < 2; pass += 1) {
+      await page.goto(`${origin}${path}`, { waitUntil: 'load' });
+      await expect.poll(hasShell).toBe(true);
+      // The app's own screen, never the loading skeleton: this hermetic build has no backend, so
+      // the boot ends on its sign-in screen or its "could not finish loading" notice.
+      await expect(
+        page
+          .getByRole('button', { name: /sign in/i })
+          .first()
+          .or(page.getByRole('heading', { name: 'myK9Show could not finish loading' }))
+      ).toBeVisible();
+    }
   }
 
   await expect(page.goto(`${origin}${LEFT_OFF}`, { waitUntil: 'load' })).rejects.toThrow();

@@ -5,6 +5,17 @@
  * signed-out boot never reads the shows replica (useBrowseShowsList, MYK9-780)
  * and My Shows is behind the auth guard. Only `/exhibitor/entries` is listed,
  * not `/exhibitor/*`, because other account pages are unreviewed offline.
+ *
+ * MYK9-3134: the paper scoresheet (`/scoring/classes/:classId/entries[/:entryId]`)
+ * and the secretary late-entry page (`/secretary/register/:showId`) are listed so
+ * a reload, a laptop restart or a restored tab mid-class opens the app, not the
+ * browser's own error page. Both sit behind ProtectedRoute (SECRETARY, JUDGE or
+ * SITE_ADMIN; late entry SECRETARY or SITE_ADMIN): a signed-out or wrong-account
+ * boot of the account-agnostic shell goes to sign-in or the role screen and
+ * reads no replica. Show Desk lives under `/shows/*`, already listed. The other
+ * `/secretary/*` pages (dashboard, messages, volunteers, reports, create-show)
+ * are deliberately left off: none is needed to keep scoring or entering at the
+ * table, and each is unreviewed for an offline cold boot.
  */
 export const OFFLINE_SHELL_ALLOWLIST: RegExp[] = [
   // The installed app's start_url (MYK9-1674): a cold offline launch must get the shell.
@@ -12,6 +23,10 @@ export const OFFLINE_SHELL_ALLOWLIST: RegExp[] = [
   /^\/at-show(?:[/?]|$)/,
   /^\/shows(?:[/?]|$)/,
   /^\/exhibitor\/entries(?:[/?]|$)/,
+  // MYK9-3134: paper scoresheet class list and single entry.
+  /^\/scoring\/classes\/[^/?]+\/entries(?:\/[^/?]+)?\/?(?:\?|$)/,
+  // MYK9-3134: secretary late entry.
+  /^\/secretary\/register\/[^/?]+\/?(?:\?|$)/,
 ];
 
 const APP_SHELL_MARKER = 'name="myk9-supabase-origin"';

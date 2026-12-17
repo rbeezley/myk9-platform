@@ -138,6 +138,37 @@ describe('OFFLINE_SHELL_ALLOWLIST', () => {
   });
 
   it.each([
+    '/scoring/classes/c1/entries',
+    '/scoring/classes/c1/entries/',
+    '/scoring/classes/c1/entries?view=all',
+    '/scoring/classes/c1/entries/e1',
+    '/scoring/classes/c1/entries/e1?x=1',
+    '/secretary/register/s1',
+    '/secretary/register/s1/',
+    '/secretary/register/s1?step=2',
+  ])('covers scoresheet and late-entry path %s (MYK9-3134)', path => {
+    expect(covered(path)).toBe(true);
+  });
+
+  it.each([
+    '/scoring',
+    '/scoring/classes',
+    '/scoring/classes/c1',
+    '/scoring/classes/c1/entriesx',
+    '/scoring/classes/c1/entries/e1/extra',
+    '/scoring/classes//entries',
+    '/secretary/register',
+    '/secretary/register/',
+    '/secretary/registerx/s1',
+    '/secretary/register/s1/extra',
+    '/secretary/dashboard',
+    '/secretary/messages',
+    '/secretary/volunteers',
+  ])('leaves %s untouched (MYK9-3134)', path => {
+    expect(covered(path)).toBe(false);
+  });
+
+  it.each([
     '/exhibitor',
     '/exhibitor/account',
     '/exhibitor/entries-foo',

@@ -13,6 +13,7 @@ const base: PrFacts = {
   labels: [],
   files: ['apps/myk9show/src/pages/Home/Home.tsx'],
   approvalsActive: true,
+  baseRef: 'main',
 };
 
 describe('autoMergeRefusal', () => {
@@ -29,6 +30,7 @@ describe('autoMergeRefusal', () => {
     ['draft', { draft: true }],
     ['hold label', { labels: [HOLD_LABEL] }],
     ['no files', { files: [] }],
+    ['stacked base', { baseRef: 'feature' }],
   ])('refuses: %s', (_name, patch) => {
     expect(autoMergeRefusal({ ...base, ...patch })).toBeTypeOf('string');
   });
@@ -45,6 +47,11 @@ describe('autoMergeRefusal', () => {
     'packages/replication/src/index.ts',
     'package.json',
     'CLAUDE.md',
+    'apps/myk9show/src/features/financial/entryAccounting.ts',
+    'apps/myk9show/src/components/reports/financialReportTotals.ts',
+    'apps/myk9show/src/components/admin/users/bulkRoleRunner.ts',
+    'docs/agents/standing-approvals.md',
+    'vercel.json',
   ])('refuses %s', file => {
     expect(excludedFiles([file])).toEqual([file]);
     expect(autoMergeRefusal({ ...base, files: [base.files[0]!, file] })).toContain(file);
@@ -54,24 +61,39 @@ describe('autoMergeRefusal', () => {
 describe('readPrFacts', () => {
   const block =
     '```standing-approvals\nstatus: ACTIVE\ntest-clubs:\n  - 11111111-1111-4111-8111-111111111111\n```\n';
+  const view = {
+    draft: false,
+    state: 'open',
+    node_id: 'PR_1',
+    base: { ref: 'main' },
+    auto_merge: null,
+    labels: [],
+    changed_files: 1,
+  };
   const run = (view: object, files: object[]) => (args: string[]) =>
     args[1]!.includes('/files') ? JSON.stringify(files) : JSON.stringify(view);
 
   it('reads draft, labels, files and the switch', () => {
     const facts = readPrFacts(
       7,
-      run({ draft: false, state: 'open', labels: [{ name: 'x' }], changed_files: 1 }, [
-        { filename: 'a.ts' },
-      ]),
+      run({ ...view, labels: [{ name: 'x' }] }, [{ filename: 'a.ts' }]),
       block
     );
-    expect(facts).toEqual({ draft: false, labels: ['x'], files: ['a.ts'], approvalsActive: true });
+    expect(facts).toEqual({
+      draft: false,
+      labels: ['x'],
+      files: ['a.ts'],
+      approvalsActive: true,
+      baseRef: 'main',
+      armed: false,
+      nodeId: 'PR_1',
+    });
   });
 
   it('counts the old name of a rename', () => {
     const facts = readPrFacts(
       7,
-      run({ draft: false, state: 'open', labels: [], changed_files: 1 }, [
+      run({ ...view, labels: [] }, [
         { filename: 'docs/a.md', previous_filename: 'supabase/migrations/x.sql' },
       ]),
       block
@@ -81,12 +103,23 @@ describe('readPrFacts', () => {
     ]);
   });
 
+  it('reports an armed PR and a base branch', () => {
+    const facts = readPrFacts(
+      7,
+      run({ ...view, auto_merge: { merge_method: 'squash' }, base: { ref: 'x' } }, [
+        { filename: 'a.ts' },
+      ]),
+      block
+    );
+    expect(facts).toMatchObject({ armed: true, baseRef: 'x' });
+  });
+
   it('cannot decide on a malformed approvals block or a short file list', () => {
     expect(typeof readPrFacts(7, run({}, []), 'nothing')).toBe('string');
     expect(
       typeof readPrFacts(
         7,
-        run({ draft: false, state: 'open', labels: [], changed_files: 3 }, [{ filename: 'a' }]),
+        run({ ...view, labels: [], changed_files: 3 }, [{ filename: 'a' }]),
         block
       )
     ).toBe('string');

@@ -1,3 +1,4 @@
+import { StatusChange } from '@/components/common/StatusChange';
 import { useEffect } from 'react';
 import { CloudDownload, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -79,12 +80,13 @@ function OfflineReadyStatus({
   }, [autoSaveKey, needsCopy, isOnline, priming, prime]);
 
   const noteTone = noteNeedsAttention ? 'text-warning' : 'text-muted-foreground';
+  const message = note && <StatusChange value={note}>{note}</StatusChange>;
   const noteText = !note ? null : noteHref ? (
     <Link to={noteHref} className={`inline-flex min-h-11 items-center underline ${noteTone}`}>
-      {note}
+      {message}
     </Link>
   ) : (
-    <span className={noteTone}>{note}</span>
+    <span className={noteTone}>{message}</span>
   );
 
   if (!readiness) {
@@ -162,7 +164,7 @@ function OfflineReadyStatus({
         >
           {priming ? (
             <>
-              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
+              <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
               Saving to this device…
             </>
           ) : (
@@ -208,7 +210,7 @@ function OfflineReadyStatus({
       >
         {priming ? (
           <>
-            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
+            <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
             Saving to this device…
           </>
         ) : primeFailed ? (

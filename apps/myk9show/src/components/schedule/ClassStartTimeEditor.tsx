@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { Check, Pencil, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,15 +68,33 @@ export function ClassStartTimeEditor({
   const [savedStartTime, setSavedStartTime] = useState(startTime);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [localSave, setLocalSave] = useState<string | null>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
   const inputId = useId();
 
   useEffect(() => {
     setSavedStartTime(startTime);
   }, [startTime]);
 
+  useEffect(() => {
+    if (!localSave) return;
+    if (document.activeElement === document.body)
+      editButton.current?.focus({ preventScroll: true });
+    const timer = window.setTimeout(() => setLocalSave(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [localSave]);
+
+  useEffect(() => {
+    if (error && !isSaving && document.activeElement === document.body) {
+      saveButton.current?.focus({ preventScroll: true });
+    }
+  }, [error, isSaving]);
+
   const displayTime = formatStartTime(savedStartTime) ?? TO_BE_ANNOUNCED_LABEL;
 
   function openEditor() {
+    setLocalSave(null);
     setDraft(toTimeInputValue(savedStartTime));
     setError(null);
     setIsEditing(true);
@@ -114,8 +132,9 @@ export function ClassStartTimeEditor({
     try {
       await replicatedClassesTable.updateClass(classId, { startTime: nextStartTime });
       setSavedStartTime(nextStartTime);
+      setLocalSave(nextStartTime);
       setIsEditing(false);
-      notifications.success(`Start time set to ${formatStartTime(nextStartTime)}`);
+      notifications.success(`Start time set to ${formatStartTime(nextStartTime)} on this device`);
       queryClient.invalidateQueries({ queryKey: ['shows', showId, 'schedule-timeline'] });
       queryClient.invalidateQueries({ queryKey: classKeys.detail(classId) });
       queryClient.invalidateQueries({ queryKey: classKeys.byTrial(trialId) });
@@ -148,7 +167,6 @@ export function ClassStartTimeEditor({
             ariaLabel={label ? `Start time for ${label}` : 'Start time'}
             invalid={!!error}
             describedBy={error ? `${inputId}-error` : undefined}
-            reserveHint={false}
           />
           <div className="flex shrink-0 items-start gap-2" data-testid="clock-time-actions">
             <Button
@@ -158,6 +176,7 @@ export function ClassStartTimeEditor({
               className="shrink-0"
               onClick={() => void save()}
               disabled={isSaving}
+              ref={saveButton}
               aria-label="Save start time"
             >
               <Check className="h-4 w-4" />
@@ -175,6 +194,11 @@ export function ClassStartTimeEditor({
             </Button>
           </div>
         </div>
+        {isSaving && (
+          <span role="status" className="text-xs text-muted-foreground">
+            Saving…
+          </span>
+        )}
         {error && (
           <span id={`${inputId}-error`} role="alert" className="w-full text-xs text-destructive">
             {error}
@@ -187,6 +211,7 @@ export function ClassStartTimeEditor({
   return (
     <button
       type="button"
+      ref={editButton}
       onClick={openEditor}
       className={cn(
         'flex min-h-[2.75rem] items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -196,7 +221,17 @@ export function ClassStartTimeEditor({
     >
       {label && <span>{label}:</span>}
       <span>{displayTime}</span>
-      <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+      {localSave && localSave === savedStartTime ? (
+        <span
+          role="status"
+          className="inline-flex items-center gap-1 motion-safe:animate-in motion-safe:fade-in-50 motion-safe:duration-state"
+        >
+          <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+          Saved on this device
+        </span>
+      ) : (
+        <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+      )}
     </button>
   );
 }

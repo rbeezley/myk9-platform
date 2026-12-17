@@ -104,6 +104,7 @@ describe('buildSecretaryCockpitSnapshot', () => {
         classes: [
           { id: 'class-1', trialId: 'trial-1', name: 'Container Novice', status: 'In Progress' },
           { id: 'class-2', trialId: 'trial-1', name: 'Container Open', status: 'Completed' },
+          { id: 'class-3', trialId: 'trial-1', name: 'Container Elite', status: 'Cancelled' },
         ],
         tree,
         pendingSignals: [],
@@ -111,14 +112,20 @@ describe('buildSecretaryCockpitSnapshot', () => {
         now: new Date('2026-07-20T15:10:00.000Z'),
         ...(overrides ? { lifecycleOverrides: overrides } : {}),
       });
-    expect(build().classes.map(c => c.lifecycle)).toEqual(['in-progress', 'complete']);
+    expect(build().classes.map(c => c.lifecycle)).toEqual(['in-progress', 'complete', 'cancelled']);
     const overridden = build(
       new Map<string, 'complete' | 'in-progress'>([
         ['class-1', 'complete'],
         ['class-2', 'in-progress'],
+        ['class-3', 'complete'],
       ])
     );
-    expect(overridden.classes.map(c => c.lifecycle)).toEqual(['complete', 'in-progress']);
+    // A cancelled class stays cancelled: that was the secretary's own decision.
+    expect(overridden.classes.map(c => c.lifecycle)).toEqual([
+      'complete',
+      'in-progress',
+      'cancelled',
+    ]);
   });
 
   it('still carries a real zero through as zero', () => {

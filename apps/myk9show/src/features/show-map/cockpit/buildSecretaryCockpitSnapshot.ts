@@ -48,6 +48,19 @@ export interface BuildSecretaryCockpitSnapshotInput {
   lifecycleOverrides?: ReadonlyMap<string, 'complete' | 'in-progress'>;
 }
 
+/**
+ * The status this laptop gives a class it placed itself wins over the server's stored one, except
+ * a cancelled class: cancelling is the secretary's own decision and stays (MYK9-3162).
+ */
+function lifecycleWithLaptop(
+  classId: string,
+  status: string | undefined,
+  overrides: ReadonlyMap<string, 'complete' | 'in-progress'> | undefined
+): CockpitLifecycle | null {
+  const stored = lifecycleFor(status);
+  return stored === 'cancelled' ? stored : (overrides?.get(classId) ?? stored);
+}
+
 export function lifecycleFor(status: string | undefined): CockpitLifecycle | null {
   switch ((status ?? '').trim().toLowerCase().replace(/\s+/g, '_')) {
     case 'setup':
@@ -207,7 +220,7 @@ export function buildSecretaryCockpitSnapshot({
       classOrder: classItem.displayOrder ?? index,
       scheduledStart: classItem.time ?? null,
       revisedExpectedStart: classItem.revisedExpectedStart ?? null,
-      lifecycle: lifecycleOverrides?.get(classItem.id) ?? lifecycleFor(classItem.status),
+      lifecycle: lifecycleWithLaptop(classItem.id, classItem.status, lifecycleOverrides),
       status: classItem.status ?? null,
       actualStart: classItem.actualStartTime ?? null,
       actualFinish: classItem.actualFinishTime ?? null,

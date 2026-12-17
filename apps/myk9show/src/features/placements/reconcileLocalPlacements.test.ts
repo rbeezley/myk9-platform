@@ -52,9 +52,9 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
   it('waits while offline or while a score is still being sent', async () => {
     withState({ snapshots: { 'class-1': snapshot(2) } });
     expect(await reconcileLocalPlacements(deps({ isOnline: () => false }))).toBe('waiting');
-    expect(await reconcileLocalPlacements(deps({ blockedClasses: async ids => new Set(ids) }))).toBe(
-      'waiting'
-    );
+    expect(
+      await reconcileLocalPlacements(deps({ blockedClasses: async ids => new Set(ids) }))
+    ).toBe('waiting');
     expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
   });
 

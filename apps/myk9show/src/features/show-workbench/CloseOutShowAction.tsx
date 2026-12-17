@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -35,13 +35,11 @@ import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
-import { saveClosedOpenLines } from '@/services/database/showCloseNotes';
-import type { ClosedOpenLine } from './showCloseNotes';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
-  clearPendingCloseNote,
+  flushPendingCloseNote,
   queuePendingCloseNote,
-  readPendingCloseNote,
+  usePendingCloseNote,
 } from './pendingCloseNotes';
 import { ReopenShowAction } from './ReopenShowAction';
 import { canCloseShowStatus } from './reopenShow';
@@ -106,6 +104,48 @@ function ConcernItem({
   );
 }
 
+/**
+ * S7 (MYK9-3190): says a closed show still has its open-items list to send, sends it when the
+ * connection is back, and lets the secretary send it now. Keyed by show, so it never carries one
+ * show's list to another.
+ */
+function PendingCloseNote({ showId }: { showId: string }) {
+  const online = useIsOnline();
+  const { lines, sending } = usePendingCloseNote(showId);
+  const waiting = lines !== null;
+  useEffect(() => {
+    if (waiting && online) void flushPendingCloseNote(showId);
+  }, [waiting, online, showId]);
+  if (!waiting) return null;
+  return (
+    <div
+      role="status"
+      data-testid="close-note-pending"
+      className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+    >
+      <p className="font-medium text-foreground">
+        {sending
+          ? 'Sending what was still open...'
+          : 'Closed on this device, outstanding items still to send'}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        {online
+          ? 'The list of what was still open has not reached myK9Show yet.'
+          : 'The list of what was still open needs a connection. It is kept on this device and sent when you are back online.'}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-2 min-h-11"
+        disabled={!online || sending}
+        onClick={() => void flushPendingCloseNote(showId)}
+      >
+        {sending ? 'Sending...' : 'Send now'}
+      </Button>
+    </div>
+  );
+}
+
 export function CloseOutShowAction({
   show,
   trials,
@@ -123,10 +163,6 @@ export function CloseOutShowAction({
   const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const online = useIsOnline();
-  // S7: the list of what was still open, kept on this device until the server has it.
-  const [pendingNote, setPendingNote] = useState(() => readPendingCloseNote(show.id));
-  const [sendingNote, setSendingNote] = useState(false);
-
   const readiness = useMemo(
     () =>
       buildCloseoutReadiness({
@@ -161,43 +197,6 @@ export function CloseOutShowAction({
   const showClosed = isShowClosedOut(show.status);
   const deskLink = flaggedPulls.status === 'read' && flaggedPulls.deskResolvable;
   const paymentDueLink = paymentDue?.status === 'read';
-
-  // One sender at a time: the close, the reconnect effect and "Send now" all go through here, so a
-  // list is never sent twice at once and a late failure cannot contradict an earlier success.
-  const sendingRef = useRef(false);
-  // The in-memory copy covers storage that is blocked or full, so a close still sends its list.
-  const memoryNoteRef = useRef<ClosedOpenLine[] | null>(null);
-  const sendPendingNote = useCallback(async (): Promise<boolean> => {
-    const lines = readPendingCloseNote(show.id) ?? memoryNoteRef.current;
-    if (!lines) return true;
-    if (sendingRef.current) return true;
-    sendingRef.current = true;
-    setSendingNote(true);
-    try {
-      await saveClosedOpenLines(show.id, lines);
-      clearPendingCloseNote(show.id);
-      memoryNoteRef.current = null;
-      setPendingNote(null);
-      return true;
-    } catch {
-      // It stays queued; the card keeps saying it is still to send.
-      return false;
-    } finally {
-      sendingRef.current = false;
-      setSendingNote(false);
-    }
-  }, [show.id]);
-
-  // A different show's Close step reads that show's own unsent list.
-  useEffect(() => {
-    setPendingNote(readPendingCloseNote(show.id));
-  }, [show.id]);
-
-  // Back online with an unsent list: send it without anyone having to remember.
-  const waitingNote = isShowClosedOut(show.status) && pendingNote !== null;
-  useEffect(() => {
-    if (waitingNote && online) void sendPendingNote();
-  }, [waitingNote, online, sendPendingNote]);
 
   async function closeOutShow() {
     setIsClosing(true);
@@ -247,10 +246,8 @@ export function CloseOutShowAction({
     setIsConfirmOpen(false);
     const openLines = [...readiness.openLines];
     queuePendingCloseNote(targets.showId, openLines);
-    memoryNoteRef.current = openLines;
-    setPendingNote(openLines);
     toast.success('Show closed.');
-    void sendPendingNote().then(saved => {
+    void flushPendingCloseNote(targets.showId).then(saved => {
       if (!saved) {
         toast.warning(
           'Closed on this device. The list of what was still open needs a connection, and will be sent when you are back online.'
@@ -284,33 +281,7 @@ export function CloseOutShowAction({
             <p className="mt-1 text-sm text-muted-foreground">
               This show is marked completed. Reports and submission history remain available here.
             </p>
-            {pendingNote && (
-              <div
-                role="status"
-                data-testid="close-note-pending"
-                className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
-              >
-                <p className="font-medium text-foreground">
-                  {sendingNote
-                    ? 'Sending what was still open...'
-                    : 'Closed on this device, outstanding items still to send'}
-                </p>
-                <p className="mt-1 text-muted-foreground">
-                  {online
-                    ? 'The list of what was still open has not reached myK9Show yet.'
-                    : 'The list of what was still open needs a connection. It is kept on this device and sent when you are back online.'}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mt-2 min-h-11"
-                  disabled={!online || sendingNote}
-                  onClick={() => void sendPendingNote()}
-                >
-                  {sendingNote ? 'Sending...' : 'Send now'}
-                </Button>
-              </div>
-            )}
+            <PendingCloseNote key={show.id} showId={show.id} />
             <ReopenShowAction showId={show.id} />
           </div>
         </div>

@@ -3,7 +3,11 @@ import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { NO_FLAGS } from '@/features/show-closeout/flaggedPullsTestUtils';
 import { CloseOutShowAction } from '../CloseOutShowAction';
-import { queuePendingCloseNote, readPendingCloseNote } from '../pendingCloseNotes';
+import {
+  clearPendingCloseNote,
+  queuePendingCloseNote,
+  readPendingCloseNote,
+} from '../pendingCloseNotes';
 
 const updateShowMock = vi.hoisted(() => vi.fn());
 const updateTrialMock = vi.hoisted(() => vi.fn());
@@ -56,6 +60,7 @@ describe('CloseOutShowAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    clearPendingCloseNote('show-1');
     network.online = true;
     updateShowMock.mockResolvedValue('show-mutation');
     updateTrialMock.mockResolvedValue('trial-mutation');
@@ -190,15 +195,31 @@ describe('CloseOutShowAction', () => {
     expect(readPendingCloseNote('show-1')).not.toBeNull();
   });
 
-  it('still sends the list when the device refuses storage', async () => {
+  it('still sends the list, for this show, when the device refuses storage', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
-    const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
-    await user.click(screen.getByRole('button', { name: 'Close the show' }));
-    await user.click(await screen.findByRole('button', { name: 'Close anyway' }));
-    await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
-    setItem.mockRestore();
+    try {
+      const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
+      await user.click(screen.getByRole('button', { name: 'Close the show' }));
+      await user.click(await screen.findByRole('button', { name: 'Close anyway' }));
+      await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
+      expect(saveOpenLinesMock).toHaveBeenCalledWith(
+        'show-1',
+        expect.arrayContaining([expect.objectContaining({ key: expect.any(String) })])
+      );
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("never sends one show's unsent list under another show", async () => {
+    queuePendingCloseNote('show-other', [{ key: 'other', count: 1 }]);
+    const closed = { id: 'show-2', status: 'completed' };
+    render(<CloseOutShowAction {...baseProps} show={closed} />);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(saveOpenLinesMock).not.toHaveBeenCalled();
+    clearPendingCloseNote('show-other');
   });
 
   it('a saved list leaves no copy behind', async () => {
@@ -261,7 +282,8 @@ describe('CloseOutShowAction', () => {
 
   it('finishes closing before the note save settles', async () => {
     const { toast } = await import('sonner');
-    saveOpenLinesMock.mockReturnValue(new Promise(() => undefined));
+    let finish: () => void = () => undefined;
+    saveOpenLinesMock.mockReturnValue(new Promise<void>(resolve => (finish = resolve)));
     const { user } = render(<CloseOutShowAction {...baseProps} />);
 
     await user.click(screen.getByRole('button', { name: 'Close the show' }));
@@ -270,6 +292,9 @@ describe('CloseOutShowAction', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Show closed.'));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(saveOpenLinesMock).toHaveBeenCalledTimes(1);
+    // Settle it, so no send stays in flight for the next test.
+    finish();
+    await waitFor(() => expect(readPendingCloseNote('show-1')).toBeNull());
   });
 
   it('reports a failed parent closeout after child updates queue', async () => {

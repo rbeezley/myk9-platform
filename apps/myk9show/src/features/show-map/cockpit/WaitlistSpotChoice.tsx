@@ -75,7 +75,7 @@ export function WaitlistSpotChoice({
         waitlistHref={waitlistHref}
         onResolved={done => {
           setLinkFailures(current => current.filter(item => item !== done));
-          setSent({ dogName: done.dogName, className: done.className });
+          if (done.showId === showId) setSent({ dogName: done.dogName, className: done.className });
         }}
       />
     ));

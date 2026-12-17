@@ -50,7 +50,6 @@ export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
       'same day',
       'qr',
       'qr code',
-      'entry period',
     ],
     icon: 'entry-forms',
     href: editTab('venue', 'day-of-entries'),

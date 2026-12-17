@@ -53,6 +53,31 @@ describe('useScrollToEditFocus', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps looking for a section that downloads on first use, and focuses its heading (MYK9-3150)', () => {
+    const onDone = vi.fn();
+    renderHook(() => useScrollToEditFocus('club-waivers', 'venue', onDone));
+
+    // Well past the usual half second: the chunk is still downloading.
+    vi.advanceTimersByTime(3000);
+    expect(onDone).not.toHaveBeenCalled();
+
+    const heading = document.createElement('div');
+    heading.id = 'club-waivers-heading';
+    heading.tabIndex = -1;
+    document.body.append(heading);
+    vi.advanceTimersByTime(100);
+
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(heading).toHaveFocus();
+  });
+
+  it('stops looking for it after about ten seconds, as when offline (MYK9-3150)', () => {
+    const onDone = vi.fn();
+    renderHook(() => useScrollToEditFocus('club-waivers', 'venue', onDone));
+    vi.advanceTimersByTime(12000);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing without a focus request', () => {
     const onDone = vi.fn();
     renderHook(() => useScrollToEditFocus(null, 'basic', onDone));

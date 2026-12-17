@@ -1228,7 +1228,7 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
       expect.objectContaining({ dogId: DOG_ID, classId: NEW_CLASS_ID })
     );
     expect(toast.success).toHaveBeenCalledWith('Added to your entry', {
-      description: 'Class added to your entry',
+      position: 'top-center',
     });
     expect(onSelectionChange).toHaveBeenCalled();
   });

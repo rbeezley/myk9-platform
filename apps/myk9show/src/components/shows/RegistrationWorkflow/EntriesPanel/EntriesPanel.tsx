@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronDown, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -109,9 +109,12 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
 
   const liveRates = usePlatformFeeRates();
   const resolvedRates = rates ?? liveRates;
-  const [detailsOpen, setDetailsOpen] = useState(false);
-
   const isPayment = variant === 'payment' && !!feeCalculation;
+  // On the payment step the itemized list is the review, so it opens on arrival (MYK9-3176).
+  const [detailsOpen, setDetailsOpen] = useState(isPayment);
+  useEffect(() => {
+    if (isPayment) setDetailsOpen(true);
+  }, [isPayment]);
   const totals = isPayment
     ? computePaymentTotals({
         paymentMethod,
@@ -257,7 +260,7 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             onClick={() => setDetailsOpen(open => !open)}
             className="ml-auto gap-1 px-2 text-sm"
           >
-            Details
+            {isPayment ? 'Review and pay' : 'Details'}
             <ChevronDown
               className={cn('h-4 w-4 transition-transform', detailsOpen && 'rotate-180')}
             />

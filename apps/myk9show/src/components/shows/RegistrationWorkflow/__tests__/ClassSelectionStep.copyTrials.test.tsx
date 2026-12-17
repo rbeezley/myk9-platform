@@ -191,7 +191,7 @@ describe('ClassSelectionStep: copy classes between trials (MYK9-3092)', () => {
     // except the ones after it, and those hold nothing.
     // The button states exactly what it copies before the tap (MYK9-3149).
     expect(screen.getByRole('button', { name: /Apply to all trials/ })).toHaveTextContent(
-      'Copy 1 class to 2 trials'
+      'Add this class to 2 trials'
     );
     await user.click(screen.getByRole('button', { name: /Apply to all trials/ }));
 
@@ -314,7 +314,7 @@ describe('Apply to all trials scope through the step (MYK9-3149)', () => {
     await screen.findAllByRole('checkbox');
     await user.click(screen.getAllByText('Master')[0]!);
     const apply = screen.getByRole('button', { name: /Apply to all trials/ });
-    expect(apply).toHaveTextContent('Copy 1 class to 2 trials');
+    expect(apply).toHaveTextContent('Add this class to 2 trials');
     await user.click(apply);
 
     await waitFor(() =>
@@ -334,7 +334,7 @@ describe('Apply to all trials scope through the step (MYK9-3149)', () => {
 
     await screen.findAllByRole('checkbox');
     const apply = screen.getAllByRole('button', { name: /Apply to all trials/ })[0]!;
-    expect(apply).toHaveTextContent('Copy 1 entered class to 2 trials');
+    expect(apply).toHaveTextContent('Add your entered class to 2 trials');
     await user.click(apply);
 
     await waitFor(() =>

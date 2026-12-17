@@ -115,9 +115,10 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
   });
 
   it('shows the same two lines in the phone bar details', async () => {
-    const { user } = renderCardPayment();
+    renderCardPayment();
     const bar = within(screen.getByTestId('entries-panel-bar'));
-    await user.click(bar.getByTestId('entries-panel-details'));
+    // MYK9-3176: on the payment step the itemized review is open on arrival, and named for what it is.
+    expect(bar.getByTestId('entries-panel-details')).toHaveTextContent('Review and pay');
     const details = within(screen.getByTestId('entries-panel-details-list'));
 
     expect(amountOn(details, 'myK9Show fee')).toBe(money(split.platformShareCents));

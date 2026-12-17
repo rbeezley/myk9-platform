@@ -562,8 +562,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       isAddInFlight: () => addingItemRef.current !== null,
       isCartReady: cartReady,
       onBlockedByCart,
-      notifyAdded: () =>
-        toast.success('Added to your entry', { description: 'Class added to your entry' }),
+      notifyAdded: () => toast.success('Added to your entry', { position: 'top-center' }),
       notifyError: message => toast.error(message),
     });
   };

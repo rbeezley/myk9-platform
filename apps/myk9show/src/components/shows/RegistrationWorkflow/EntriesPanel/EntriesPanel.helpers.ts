@@ -379,3 +379,30 @@ export function formatAmountDue({
   if (totals?.isFormMoney) return omitFormMoneySuffix ? amount : `${amount} in fees`;
   return amount;
 }
+
+/**
+ * What the phone bar says about its headline amount (MYK9-3151).
+ *
+ * Two $30 classes read $60.00 on the Classes step and $64.20 on a card payment.
+ * The bar labels the first as entry fees and, when the second carries the card
+ * fees, says so beside the total, from the same `computePaymentTotals` figures
+ * the Details block itemises. Placeholders, waived, received and form-money
+ * headlines already say what they are, so they get no extra words.
+ */
+export function getBarAmountNote({
+  capacityReady,
+  classCount,
+  totals,
+}: {
+  capacityReady: boolean;
+  classCount: number;
+  totals?: PaymentTotals | undefined;
+}): string | null {
+  if (!capacityReady || classCount === 0) return null;
+  if (!totals) return 'Entry fees';
+  if (totals.isWaived || totals.isSecretaryReceived || totals.isFormMoney) return null;
+  if (totals.isPayableCard && totals.serviceFeeCents > 0) {
+    return `Includes ${formatCartCurrency(totals.serviceFeeCents)} in fees`;
+  }
+  return totals.amountDueCents > 0 ? 'Entry fees' : null;
+}

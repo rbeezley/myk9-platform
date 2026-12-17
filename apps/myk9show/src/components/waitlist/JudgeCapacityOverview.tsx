@@ -7,6 +7,10 @@ import type { JudgeDayCapacity } from '@/types/waitlist-types';
 import { OVER_LIMIT_EXPLANATION, overLimitLabel } from '@/utils/overLimitLabel';
 import { pluralize } from '@/utils/pluralize';
 
+/** DOM id of a judge-day's card, so the selected view can return to it. */
+export const judgeDayCardId = (judgeId: string, showDate: string) =>
+  `judge-day-card-${judgeId}-${showDate}`;
+
 interface JudgeCapacityOverviewProps {
   judgeDays: JudgeDayCapacity[];
   capacityShowId?: string;
@@ -41,7 +45,10 @@ export function JudgeCapacityOverview({
         const overLimit = overLimitLabel(day.confirmedCount, day.capacity);
 
         return (
-          <Card key={`${day.judgeId}-${day.showDate}`}>
+          <Card
+            key={`${day.judgeId}-${day.showDate}`}
+            id={judgeDayCardId(day.judgeId, day.showDate)}
+          >
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-2">
                 {/* F20: the card was titled with a bare person name, so "Test Judge
@@ -114,6 +121,7 @@ export function JudgeCapacityOverview({
                 variant="outline"
                 size="sm"
                 className="w-full"
+                id={`${judgeDayCardId(day.judgeId, day.showDate)}-view`}
                 onClick={() => onViewWaitList(day.judgeId, day.showDate)}
               >
                 View Waitlist

@@ -29,11 +29,3 @@ export function appendSuggestedWording(notes: string | null, wording: string): s
   const current = (notes ?? '').trim();
   return current ? `${current}\n\n${wording}` : wording;
 }
-
-/** Whether the notes already speak of the judging-hours limit, however the club has reworded it. */
-export const hasSuggestedEntryLimits = (notes: string | null) =>
-  /judging is limited|hours (of judging )?per judge/i.test(notes ?? '');
-
-/** Whether the notes already carry the safety wording, however the club has trimmed it. */
-export const hasSuggestedNotices = (notes: string | null) =>
-  /responsible for any damage their dog inflicts/i.test(notes ?? '');

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
-  hasSuggestedEntryLimits,
   appendSuggestedWording,
   parseDetectiveTeams,
   suggestedEntryLimits,
@@ -49,12 +48,6 @@ describe('suggested entry-limit wording (MYK9-3129)', () => {
       'Judging is limited to 8 hours per judge per day. The Detective class is limited to 30 teams per day.'
     );
     expect(suggestedEntryLimits(1)).toContain('limited to 1 team per day');
-  });
-
-  it('notices when it has been added', () => {
-    expect(hasSuggestedEntryLimits(suggestedEntryLimits(12))).toBe(true);
-    expect(hasSuggestedEntryLimits('Our own notes.')).toBe(false);
-    expect(hasSuggestedEntryLimits(null)).toBe(false);
   });
 
   it('accepts only a whole number of one or more', () => {

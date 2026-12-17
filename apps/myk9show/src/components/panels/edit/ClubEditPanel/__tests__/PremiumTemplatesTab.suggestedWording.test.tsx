@@ -56,10 +56,6 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
     );
-    // Once filled, the button goes away too.
-    expect(
-      screen.queryByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
-    ).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -97,11 +93,8 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     expect(notes.value).toBe(
       'Crating is available.\n\nJudging is limited to 8 hours per judge per day. The Detective class is limited to 30 teams per day.'
     );
-    expect(
-      screen.queryByRole('button', {
-        name: 'Add suggested judging hours and Detective limit wording',
-      })
-    ).toBeNull();
+    // The number is cleared, so the button waits for a fresh one.
+    expect(add().disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -131,8 +124,18 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     expect(notes.value.startsWith('Judging is limited to 8 hours')).toBe(true);
     expect(notes.value).toContain('limited to 1 team per day');
     expect(notes.value.split(SUGGESTED_AKC_NOTICES)).toHaveLength(2);
-    expect(
-      screen.queryByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
-    ).toBeNull();
+  });
+
+  it('starts every template with an empty Detective number (MYK9-3129)', () => {
+    templatesRef.current = [
+      template,
+      { ...template, id: 'tpl-2', name: 'Other', isDefault: false },
+    ];
+    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    fireEvent.change(screen.getByLabelText('Detective teams per day'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    expect((screen.getByLabelText('Detective teams per day') as HTMLInputElement).value).toBe('');
   });
 });

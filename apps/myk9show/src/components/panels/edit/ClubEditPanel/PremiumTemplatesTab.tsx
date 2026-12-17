@@ -33,8 +33,6 @@ import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
   appendSuggestedWording,
-  hasSuggestedEntryLimits,
-  hasSuggestedNotices,
   parseDetectiveTeams,
   suggestedEntryLimits,
 } from '@/features/premium/premiumSuggestedWording';
@@ -89,11 +87,13 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
 
   function openCreate() {
     setForm(blank);
+    setDetectiveTeams('');
     setCreating(true);
     setEditing(null);
   }
 
   function openEdit(t: ClubPremiumTemplate) {
+    setDetectiveTeams('');
     setForm({
       clubId: t.clubId,
       name: t.name,
@@ -332,7 +332,8 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             <SuggestedWordingButton
               label="Use suggested AKC safety and conduct wording"
               value={form.additionalNotes}
-              hidden={hasSuggestedNotices(form.additionalNotes)}
+              hidden={false}
+
               onUse={() =>
                 setForm(f => ({
                   ...f,
@@ -340,7 +341,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
                 }))
               }
             />
-            {!hasSuggestedEntryLimits(form.additionalNotes) && (
+            {
               <div className="flex flex-wrap items-center gap-2">
                 <Label className="text-xs" htmlFor="detective-teams">
                   Detective teams per day
@@ -366,10 +367,11 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
                         suggestedEntryLimits(teams)
                       ),
                     }));
+                    setDetectiveTeams('');
                   }}
                 />
               </div>
-            )}
+            }
           </div>
 
           <div className="flex items-center gap-2">

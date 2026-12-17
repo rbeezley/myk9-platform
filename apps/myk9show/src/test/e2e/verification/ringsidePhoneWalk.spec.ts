@@ -375,7 +375,7 @@ test('Check-in desk status picker tells repeated classes apart by day and trial 
 /**
  * MYK9-3182: an unread announcement shows as a full-width strip under the ringside header, not a
  * control in the header row, so it cannot overflow a narrow phone. Walked at 320 and 375 px and
- * on a desktop width, on the class list and the entry list.
+ * on a desktop width, on the class list, the entry list and the combined list.
  */
 test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
   browser,
@@ -406,6 +406,7 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
       .select('id')
       .eq('trial_id', f.trialId)
       .neq('id', f.classId)
+      .order('id')
       .is('deleted_at', null)
       .limit(1)
       .single();

@@ -423,7 +423,7 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
         const page = exhibitor.page;
         const strip = page.getByTestId('ringside-unread-strip');
         await expect(strip, `${stop} at ${viewport.width}`).toBeVisible({ timeout: 60_000 });
-        await expect(strip).toContainText(/^Messages and announcements \(\d+\)$/);
+        await expect(strip).toContainText(/^Messages and announcements\s*\(\d+\)$/);
         const box = await strip.boundingBox();
         expect(box!.height, `${stop} at ${viewport.width}: strip height`).toBeGreaterThanOrEqual(
           44

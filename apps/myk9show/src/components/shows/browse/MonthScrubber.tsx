@@ -80,6 +80,21 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     updateMore();
   }, [value, tiles, updateMore]);
 
+  // Rotating a phone changes the strip's width without a scroll or a selection change.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => updateMore());
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [updateMore]);
+
+  // The arrow takes width from the strip when it appears; keep a selected month in view then.
+  useEffect(() => {
+    if (value !== ALL_MONTHS_KEY)
+      selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [moreToRight, value]);
+
   // Roving arrow keys, as a radio group expects: the strip is one tab stop
   // and Left/Right move the selection.
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {

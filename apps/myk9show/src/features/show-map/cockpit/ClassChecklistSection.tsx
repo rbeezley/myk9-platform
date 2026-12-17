@@ -8,6 +8,7 @@ import {
   getCockpitPaperScoringHref,
   getShowHomeHref,
 } from './cockpitRoutes';
+import { PlacementNotices } from '@/features/placements/PlacementNotices';
 import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
@@ -228,6 +229,8 @@ export function ClassChecklistSection({
 
   return (
     <>
+      {/* MYK9-3130: the reconnect notice stays reachable whatever state the server left the class in. */}
+      {canManageShow && <PlacementNotices showId={showId} classId={classId} />}
       {items.length > 0 && (
         <section aria-labelledby="class-checklist-heading">
           <h3 id="class-checklist-heading" className="sr-only">

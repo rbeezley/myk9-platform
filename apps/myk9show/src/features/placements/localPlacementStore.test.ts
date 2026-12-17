@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  classHasPendingPlacementWork,
+  dismissPlacementNotice,
+  readLocalPlacements,
+  writeLocalPlacements,
+  EMPTY_STATE,
+} from './localPlacementStore';
+
+const snapshot = {
+  classId: 'class-1',
+  className: 'Container Novice',
+  entries: { a: { placement: 1, tie: null, label: 'Armband 1, Rex' } },
+};
+
+describe('localPlacementStore (MYK9-3130)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('reports a class with a waiting comparison, whichever account recorded it', () => {
+    expect(classHasPendingPlacementWork('class-1')).toBe(false);
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'user-1',
+      snapshots: { 'class-1': snapshot },
+    });
+    expect(classHasPendingPlacementWork('class-1')).toBe(true);
+    expect(classHasPendingPlacementWork('class-2')).toBe(false);
+  });
+
+  it('does not let another account dismiss a notice', () => {
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'user-1',
+      notices: [{ id: 'n1', classId: 'class-1', className: 'x', lines: ['y'] }],
+    });
+    dismissPlacementNotice('show-1', 'n1', 'user-2');
+    expect(readLocalPlacements('show-1').notices).toHaveLength(1);
+    dismissPlacementNotice('show-1', 'n1', 'user-1');
+    expect(readLocalPlacements('show-1').notices).toEqual([]);
+  });
+});

@@ -5,7 +5,6 @@ import {
 } from '@/pages/RegistrationWizardPage.routes';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
 import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import {
   getEntryListHref,
@@ -19,8 +18,15 @@ import {
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { TRIAL_SECRETARY_ONLY_REASON } from './trialSecretaryAccess';
 import { buildSelectClassesAction } from './selectClassesAction';
-import type { ActionIconName, AppAction } from './actionRegistry';
+import type { AppAction } from './actionRegistry';
 import { REPORT_SEARCH_ALIASES } from '@/lib/reports/reportSearchAliases';
+import {
+  editTab,
+  reportHref,
+  SETUP_AND_REPORT_EXTRA_ROWS,
+  type CatalogueWhere,
+  type RowSpec,
+} from './showToolsCatalogueRows';
 import { SHOW_DESK_TOOL_PARAM, type ShowToolItem } from './showToolActions';
 
 /**
@@ -58,42 +64,13 @@ export interface ShowCatalogueViewer {
   showTools?: readonly ShowToolItem[] | undefined;
 }
 
-/** Where the viewer stands: a link into a surface that is already mounted stays search-only. */
-interface CatalogueWhere {
-  showHome: boolean;
-  shellMounted: boolean;
-}
-
-interface RowSpec {
-  /** The tool id: the action id is `show-tool-<id>`, and a page's registration matches on it. */
-  id: string;
-  group: ShowCatalogueGroupId;
-  label: string;
-  description?: string;
-  /** Words a secretary types that the label does not carry. Search-only, never shown. */
-  aliases?: readonly string[];
-  icon: ActionIconName;
-  href: (showId: string, where: CatalogueWhere) => string;
-  /** The row is for the trial secretary; a club admin sees it grey with the reason. */
-  secretaryOnly?: true;
-}
-
 // On Show Desk itself the link is search-only, so its day, filter and focus survive the panel
 // opening (the merge in `useCurrentActions`); from any other tab it goes to Show Desk.
 const deskTool = (id: string) => (showId: string, where: CatalogueWhere) => {
   const query = `?${SHOW_DESK_TOOL_PARAM}=${encodeURIComponent(id)}`;
   return where.showHome ? query : getShowHomeHref({ showId, state: {} }) + query;
 };
-// The Edit show panel opens over the tab she is on (search-only) where the shell is mounted.
-const editTab =
-  (tab: 'judges' | 'fees') =>
-  (showId: string, where: CatalogueWhere): string => {
-    const href = getShowEditHref(showId, tab);
-    return where.shellMounted ? href.slice(href.indexOf('?')) : href;
-  };
 const messagesHref = (showId: string) => `/secretary/messages?showId=${encodeURIComponent(showId)}`;
-const reportHref = (report: string) => (showId: string) =>
-  `/shows/${encodeURIComponent(showId)}/reports?report=${report}`;
 
 const ROWS: readonly RowSpec[] = [
   {
@@ -162,7 +139,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'self-checkin',
     group: 'tools-show-day',
     label: 'Self check-in',
-    aliases: ['self check in'],
+    aliases: ['self check in', 'qr', 'qr code', 'scan'],
     icon: 'self-check-in',
     href: deskTool('self-checkin'),
   },
@@ -248,6 +225,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'entry-forms',
     href: getJudgeLimitsHref,
   },
+  ...SETUP_AND_REPORT_EXTRA_ROWS,
   {
     id: 'run-order',
     group: 'tools-reports',

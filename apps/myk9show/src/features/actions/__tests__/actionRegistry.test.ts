@@ -160,6 +160,8 @@ describe('resolveActions — secretary on a show', () => {
       'show-tool-judges',
       'show-tool-entry-fees',
       'show-tool-entry-limits',
+      'show-tool-day-of-entries',
+      'show-tool-club-waivers',
     ]);
     // Closing the show is a block of its own, never a row among the routine tools.
     expect(inGroup(actions, 'tools-close').map(a => a.id)).toEqual(['show-close-out']);

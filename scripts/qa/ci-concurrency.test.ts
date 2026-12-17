@@ -3,13 +3,19 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
+ * MYK9-3175: `main` pushes share one group (the ref) with cancellation off, so
+ * the running run finishes and only the newest queued run waits; the older
+ * queued runs are replaced. That cuts the full-suite re-run per merge. The
+ * history below is why cancellation stays off.
+ *
  * `cancel-in-progress: true` on a ref-keyed group cancelled 25 of 30
  * consecutive `main` runs on 2026-09-06/07: merges landed faster than the
  * push-only coverage job finished, so `main` never carried a completed
  * verdict. Turning cancellation off is not enough: GitHub keeps ONE queued
  * run per group, so a third merge still replaces the second's pending run
- * (Codex review of #2110). Main runs therefore get a per-SHA group; PR runs
- * keep the per-ref group and are superseded on push.
+ * (Codex review of #2110). That per-SHA group was replaced by MYK9-3175, which
+ * accepts that a replaced queued run gets no verdict. PR runs keep the per-ref
+ * group and are superseded on push.
  *
  * Merge-queue runs (MYK9-2239) are treated like `main` runs: cancelling one
  * would leave the queued PR without a verdict. The event name is part of the
@@ -21,19 +27,23 @@ const ci = readFileSync(resolve(import.meta.dirname, '../../.github/workflows/ci
 describe('CI concurrency', () => {
   const block = ci.match(/^concurrency:\n((?:  .*\n)+)/m)?.[1] ?? '';
 
-  it('keys main and merge-queue runs by event and SHA so they are never cancelled or replaced', () => {
+  it('keys merge-queue runs by event and SHA, and lets main pushes share one never-cancelling group', () => {
     expect(block).toContain(
-      "group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || github.event_name == 'merge_group') && format('{0}-{1}', github.event_name, github.sha) || github.ref }}"
+      "group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref == 'refs/heads/main' && github.run_attempt > 1 && format('rerun-{0}-{1}', github.run_id, github.run_attempt) || github.ref }}"
     );
     expect(block).toContain(
       "cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}"
     );
   });
 
-  it('still keys PR runs by ref (positive control that the expression has both arms)', () => {
-    expect(block).toMatch(
-      /&& format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \|\| github\.ref \}\}/
+  it('gives a manual re-run of a main run its own group so it cannot replace the newest queued run', () => {
+    expect(block).toContain(
+      "github.ref == 'refs/heads/main' && github.run_attempt > 1 && format('rerun-{0}-{1}', github.run_id, github.run_attempt)"
     );
+  });
+
+  it('still keys PR runs by ref (positive control that the expression has both arms)', () => {
+    expect(block).toMatch(/\|\| github\.ref \}\}/);
   });
 });
 

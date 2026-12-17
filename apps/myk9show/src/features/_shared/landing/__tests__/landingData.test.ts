@@ -326,4 +326,13 @@ describe('buildLandingData fees after the early-entry discount', () => {
       { label: 'Regular entry', amount: '$35.00' },
     ]);
   });
+
+  it("reads the discount's last day in the show's zone, not a default one", () => {
+    // 9:30 PM Pacific on the last day: still the early price there, already the next day in
+    // Eastern time. The trials carry no zone, so only the show's own entry-window zone knows.
+    vi.useFakeTimers({ now: new Date('2026-09-02T04:30:00Z') });
+    const pacific = { ...discounted, entryWindowTimeZone: 'America/Los_Angeles' } as Show;
+    const zoneless = trials.map(trial => ({ ...trial, timezone: undefined })) as Trial[];
+    expect(buildLandingData(pacific, zoneless[1], zoneless, 12).fees[0]?.label).toBe('First entry');
+  });
 });

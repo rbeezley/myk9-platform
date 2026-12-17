@@ -406,8 +406,11 @@ export function buildLandingData(
   const fees: LandingFee[] = [];
   // The first-entry fee as set, a deliberate 0 included; the shared rule covers the day-of fee.
   // MYK9-3179: once the early-entry discount has ended, a new entry pays the higher price, so the
-  // landing says so, as the browse card and the wizard do (same rule, `entryFeeToday`).
-  const discountOver = show ? entryFeeToday(show, timezone)?.tier === 'early_discount_over' : false;
+  // landing says so, as the browse card and the wizard do (same rule, `entryFeeToday`, same zone).
+  // The show's entry-window zone, the one browse, the wizard and checkout price in.
+  const discountOver = show
+    ? entryFeeToday(show, entryWindow.timeZone)?.tier === 'early_discount_over'
+    : false;
   if (show?.preEntryFee) {
     fees.push({
       label: discountOver ? 'Early entry (ended)' : 'First entry',

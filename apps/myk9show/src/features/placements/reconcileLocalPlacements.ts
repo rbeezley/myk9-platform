@@ -36,6 +36,20 @@ export interface ReconcileDeps {
 }
 
 /** 'partial': some classes were compared and cleared, others are still held back. */
+/**
+ * How the notice names a dog only the server placed. The armband alone still names it when the dog
+ * record has not downloaded yet; no name and no armband leaves the generic wording.
+ */
+export function serverDogLabel(
+  armband: unknown,
+  name: string | null | undefined
+): string | undefined {
+  const band = armband === null || armband === undefined || armband === '' ? null : String(armband);
+  if (band && name) return `Armband ${band}, ${name}`;
+  if (band) return `Armband ${band}`;
+  return name || undefined;
+}
+
 export type ReconcileOutcome = 'nothing' | 'waiting' | 'partial' | 'done';
 
 function describe(placement: number | null, tie: StoredTie): string {

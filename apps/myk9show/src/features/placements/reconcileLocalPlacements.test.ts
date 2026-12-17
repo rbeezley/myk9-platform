@@ -7,6 +7,7 @@ import {
 } from './localPlacementStore';
 import {
   reconcileLocalPlacements,
+  serverDogLabel,
   type ReconcileDeps,
   type ServerEntryPlacement,
 } from './reconcileLocalPlacements';
@@ -152,5 +153,14 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(await reconcileLocalPlacements(deps({ pullShow }))).toBe('nothing');
     expect(pullShow).not.toHaveBeenCalled();
     expect(Object.keys(readLocalPlacements(SHOW).snapshots)).toEqual(['class-1']);
+  });
+});
+
+describe('serverDogLabel (MYK9-3162)', () => {
+  it('names the dog by armband and name, and by armband alone while the dog has not downloaded', () => {
+    expect(serverDogLabel(3, 'Moss')).toBe('Armband 3, Moss');
+    expect(serverDogLabel('3', undefined)).toBe('Armband 3');
+    expect(serverDogLabel(null, 'Moss')).toBe('Moss');
+    expect(serverDogLabel(null, undefined)).toBeUndefined();
   });
 });

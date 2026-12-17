@@ -15,6 +15,7 @@ import {
 } from './localPlacementStore';
 import {
   reconcileLocalPlacements,
+  serverDogLabel,
   type ReconcileDeps,
   type ReconcileOutcome,
 } from './reconcileLocalPlacements';
@@ -31,15 +32,14 @@ function placementNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** "Armband 4, Rex" for a dog only the server placed, so the notice can name it. */
-async function serverDogLabel(entry: {
+/** The label for a dog only the server placed, so the notice can name it. */
+async function labelFor(entry: {
   armband?: unknown;
   dogId?: string | null | undefined;
 }): Promise<{ label?: string }> {
   const dog = entry.dogId ? await replicatedDogsTable.get(entry.dogId) : undefined;
-  const name = dog?.callName || dog?.name;
-  if (!name) return {};
-  return { label: entry.armband ? `Armband ${String(entry.armband)}, ${name}` : name };
+  const label = serverDogLabel(entry.armband, dog?.callName || dog?.name);
+  return label ? { label } : {};
 }
 
 function depsFor(showId: string): ReconcileDeps {
@@ -73,7 +73,7 @@ function depsFor(showId: string): ReconcileDeps {
           id: entry.id,
           placement: placementNumber(entry.finalPlacement),
           tie: storedTie(entry.placementTie),
-          ...(await serverDogLabel(entry)),
+          ...(await labelFor(entry)),
         }))
       ),
   };

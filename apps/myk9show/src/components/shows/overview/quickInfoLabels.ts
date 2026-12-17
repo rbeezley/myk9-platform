@@ -11,7 +11,7 @@ import {
   formatEntryMoment,
   type EntryWindow,
 } from '@/features/_shared/entryWindowMoment';
-import { todayInTimeZone } from '@/features/payments/entryCloseDeadline';
+import { calendarDateInTimeZone } from '@/utils/calendarDate';
 import { getShowEntryFee } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { isDayOfShowEntry } from '@/features/_shared/isDayOfShowEntry';
 
@@ -44,7 +44,14 @@ export function entryCloseLabel(
     window.timeZone
   );
   const clock = `${formatEntryClock(window.closeTime)}${zone ? ` ${zone}` : ''}`;
-  const today = todayInTimeZone(now, window.timeZone);
+  // `calendarDateInTimeZone` builds `YYYY-MM-DD` from date parts, so no locale's separator can
+  // reach `nextDay`. A zone `Intl` refuses gives no relative day: the label names the date.
+  let today: string | null = null;
+  try {
+    today = calendarDateInTimeZone(now, window.timeZone);
+  } catch {
+    today = null;
+  }
   const closed = entryWindowPhase(window, now) === 'closed';
   let when: string;
   if (!closed && today === window.closeDay) when = `today at ${clock}`;

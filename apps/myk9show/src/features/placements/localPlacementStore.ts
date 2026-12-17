@@ -113,9 +113,9 @@ function readAccounts(showId: string): StoredAccounts {
 }
 
 /**
- * What this account has waiting on this laptop. Work stored before accounts were tracked is read as
- * this account's, and becomes its own the next time it saves; nothing is ever read as another
- * account's.
+ * What this account has waiting on this laptop. Work stored before accounts were tracked is taken
+ * over by the first signed-in account that reads it, and saved as its own at once; nothing is ever
+ * read as another account's.
  */
 export function readLocalPlacements(showId: string, userId: string | null): LocalPlacementState {
   if (userId === null) return EMPTY_STATE;
@@ -123,7 +123,11 @@ export function readLocalPlacements(showId: string, userId: string | null): Loca
   const own = accounts[userId];
   if (own) return own;
   const untagged = accounts[UNTAGGED];
-  return untagged ? { ...untagged, userId } : EMPTY_STATE;
+  if (!untagged) return EMPTY_STATE;
+  // Adopted now, on disk, so a second account signing in afterwards finds it taken.
+  const adopted = { ...untagged, userId };
+  writeLocalPlacements(showId, adopted);
+  return adopted;
 }
 
 /** Whether any account has anything waiting on this show (a gate for passes that need no account). */

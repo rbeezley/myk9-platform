@@ -32,13 +32,25 @@ function placementNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** The label for a dog only the server placed, so the notice can name it. */
+/**
+ * The label for a dog only the server placed, so the notice can name it. The entry already carries
+ * the dog's call name; the dog record is only a fallback, and a failed lookup never stops a pass.
+ */
 async function labelFor(entry: {
   armband?: unknown;
   dogId?: string | null | undefined;
+  dogCallName?: string | null | undefined;
 }): Promise<{ label?: string }> {
-  const dog = entry.dogId ? await replicatedDogsTable.get(entry.dogId) : undefined;
-  const label = serverDogLabel(entry.armband, dog?.callName || dog?.name);
+  let name = entry.dogCallName || undefined;
+  if (!name && entry.dogId) {
+    try {
+      const dog = await replicatedDogsTable.get(entry.dogId);
+      name = dog?.callName || dog?.name || undefined;
+    } catch {
+      // The notice names the dog by armband alone.
+    }
+  }
+  const label = serverDogLabel(entry.armband, name);
   return label ? { label } : {};
 }
 

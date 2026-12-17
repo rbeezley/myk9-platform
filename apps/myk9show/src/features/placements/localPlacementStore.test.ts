@@ -92,6 +92,22 @@ describe('localPlacementStore (MYK9-3130)', () => {
       expect(readLocalPlacements('show-1', 'user-1').notices).toHaveLength(1);
     });
 
+    it('persists the hand-over on the first read, so a second account signing in finds it taken', () => {
+      localStorage.setItem(
+        'myk9.localPlacements.v1:show-1',
+        JSON.stringify({
+          userId: null,
+          snapshots: {},
+          notices: [{ id: 'old', classId: 'class-1', className: 'x', lines: ['y'] }],
+        })
+      );
+      expect(readLocalPlacements('show-1', 'user-1').notices).toHaveLength(1);
+      // Nothing saved in between: user-2 still finds nothing, and cannot dismiss user-1's notice.
+      expect(readLocalPlacements('show-1', 'user-2')).toEqual(EMPTY_STATE);
+      dismissPlacementNotice('show-1', 'old', 'user-2');
+      expect(readLocalPlacements('show-1', 'user-1').notices).toHaveLength(1);
+    });
+
     it("reads the first stored format as that account's work", () => {
       localStorage.setItem(
         'myk9.localPlacements.v1:show-1',

@@ -1,3 +1,4 @@
+import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { useCallback, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -155,6 +156,8 @@ export default function ShowDeskPanel({
     available: paperworkAvailable,
     hasPrintRecords,
   } = paperwork;
+  // A class this laptop placed offline is finished (or reopened) before the server says so (MYK9-3162).
+  const lifecycleOverrides = useLaptopClassLifecycles(show.id, entries);
   const snapshot = useMemo(
     () =>
       buildSecretaryCockpitSnapshot({
@@ -168,9 +171,11 @@ export default function ShowDeskPanel({
         paperworkByClassId,
         paperworkAvailable,
         hasPrintRecords,
+        lifecycleOverrides,
       }),
     [
       classes,
+      lifecycleOverrides,
       effectiveScopeNow,
       hasPrintRecords,
       paperworkAvailable,

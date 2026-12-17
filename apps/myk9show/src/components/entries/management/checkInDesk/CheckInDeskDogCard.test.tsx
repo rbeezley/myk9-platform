@@ -79,6 +79,25 @@ describe('CheckInDeskDogCard (MYK9-1736 review)', () => {
     h.updateReplicatedCheckInStatus.mockResolvedValue(null);
   });
 
+  it('fades changed class badges without replacing the desk button', () => {
+    const desk = (status: CheckInStatus) => (
+      <CheckInDesk {...props} currentDate={NOW} entries={[poppy(status)]} />
+    );
+    const { rerender } = render(desk('no-status'));
+    const button = screen.getByRole('button', { name: /^Change status for Poppy/ });
+    expect(button.firstElementChild).not.toHaveClass('motion-safe:animate-in');
+    button.focus();
+    rerender(desk('checked-in'));
+    expect(button).toHaveFocus();
+    expect(button.firstElementChild).toHaveClass(
+      'motion-safe:animate-in',
+      'motion-safe:duration-state'
+    );
+    const badge = button.firstElementChild;
+    rerender(desk('checked-in'));
+    expect(button.firstElementChild).toBe(badge);
+  });
+
   it('closes the picker, writing nothing, when ringside takes the class while it is open', async () => {
     const { user, rerender } = render(
       <CheckInDesk {...props} currentDate={NOW} entries={[poppy('checked-in')]} />

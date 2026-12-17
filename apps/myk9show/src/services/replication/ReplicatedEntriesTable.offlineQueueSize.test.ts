@@ -119,38 +119,4 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
     },
     300000
   );
-
-  it('announces a large backlog at the warning size and still saves the change', async () => {
-    const [id] = await seedEntries(table, 1);
-    const db = await databaseManager.getDatabase('entries');
-    const tx = db.transaction(REPLICATION_STORES.PENDING_MUTATIONS, 'readwrite');
-    for (let i = 0; i < QUEUE_WARNING_THRESHOLD - 1; i++) {
-      void tx.store.put({
-        id: `filler-${i}`,
-        authUserId: 'secretary',
-        tableName: 'filler',
-        operation: 'UPDATE',
-        rowId: `f${i}`,
-        data: {},
-        timestamp: Date.now(),
-        retries: 0,
-        status: 'pending',
-      });
-    }
-    await tx.done;
-    const warned: number[] = [];
-    const onWarning = (event: Event) => warned.push((event as CustomEvent).detail.count);
-    window.addEventListener('replication:queue-warning', onWarning);
-    try {
-      await table.updateCheckInStatus(id!, 'checked-in');
-      // The save that reaches the warning size warns, with that size.
-      expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
-      await table.updateCheckInStatus(id!, 'at-gate');
-      // The next save does not repeat it.
-      expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
-    } finally {
-      window.removeEventListener('replication:queue-warning', onWarning);
-    }
-    expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 1);
-  });
 });

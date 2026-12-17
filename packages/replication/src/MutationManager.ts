@@ -15,11 +15,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Logger } from './dependencies';
 import { noopLogger } from './dependencies';
-import {
-  BACKLOG_REMINDER_EVERY,
-  getMutationQueueCapacity,
-  QUEUE_WARNING_THRESHOLD,
-} from './mutation-queue-capacity';
+import { getMutationQueueCapacity } from './mutation-queue-capacity';
 import { MutationQueueStore } from './MutationQueueStore';
 import { MutationIdentity } from './mutation-identity';
 import { abortableWait } from './abortable';
@@ -214,9 +210,6 @@ export class MutationManager {
     }
   }
 
-  /** The pending count to announce once the write that saw it has committed. */
-  private backlogWarningDue: number | undefined;
-
   /** Throws on queue overflow, warns near it. */
   private async assertQueueCapacity(): Promise<void> {
     const pendingCount = await this.getPendingCount();
@@ -232,19 +225,8 @@ export class MutationManager {
       }
       throw new Error(`Mutation queue overflow: ${pendingCount} pending`);
     }
-    // The count the queue holds once this write commits (the refusal above stays on the count
-    // before the write). Stateless on purpose (MYK9-3135): the save that reaches the warning
-    // size warns, then every BACKLOG_REMINDER_EVERY saves after it. A backlog that drains and
-    // grows back reaches the threshold again and warns again, with nothing to re-arm.
-    const afterWrite = pendingCount + 1;
-    const overBy = afterWrite - QUEUE_WARNING_THRESHOLD;
-    if (overBy >= 0 && overBy % BACKLOG_REMINDER_EVERY === 0) {
-      this.logger.warn(`[MutationManager] Queue warning: ${afterWrite} pending mutations`);
-      // Announced by announceQueued after the write commits, so a failed save never claims
-      // it was saved.
-      this.backlogWarningDue = afterWrite;
-    } else {
-      this.backlogWarningDue = undefined;
+    if (capacity === 'warning') {
+      this.logger.warn(`[MutationManager] Queue warning: ${pendingCount} pending mutations`);
     }
   }
 
@@ -294,13 +276,6 @@ export class MutationManager {
    * "N waiting to sync" signal would lag by the poll interval.
    */
   async announceQueued(rowId: string): Promise<void> {
-    if (this.backlogWarningDue !== undefined) {
-      const count = this.backlogWarningDue;
-      this.backlogWarningDue = undefined;
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('replication:queue-warning', { detail: { count } }));
-      }
-    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('replication:mutation-queued', { detail: { rowId } }));
     }

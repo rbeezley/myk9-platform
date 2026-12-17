@@ -27,7 +27,7 @@ function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
     showId: SHOW,
     currentUserId: async () => 'user-1',
     isOnline: () => true,
-    hasPendingWrites: async () => false,
+    blockedClasses: async () => new Set<string>(),
     pullShow: vi.fn(async () => undefined),
     readServerClass: async (): Promise<ServerEntryPlacement[]> => [
       { id: 'a', placement: 1, tie: null },
@@ -52,10 +52,26 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
   it('waits while offline or while a score is still being sent', async () => {
     withState({ snapshots: { 'class-1': snapshot(2) } });
     expect(await reconcileLocalPlacements(deps({ isOnline: () => false }))).toBe('waiting');
-    expect(await reconcileLocalPlacements(deps({ hasPendingWrites: async () => true }))).toBe(
-      'waiting'
-    );
+    expect(
+      await reconcileLocalPlacements(deps({ blockedClasses: async ids => new Set(ids) }))
+    ).toBe('waiting');
     expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+  });
+
+  it('compares the quiet classes while a busy class keeps waiting (MYK9-3162)', async () => {
+    withState({
+      snapshots: {
+        'class-1': snapshot(3),
+        'class-2': { ...snapshot(2), classId: 'class-2', className: 'Exterior Open' },
+      },
+    });
+    const outcome = await reconcileLocalPlacements(
+      deps({ blockedClasses: async () => new Set(['class-2']) })
+    );
+    expect(outcome).toBe('partial');
+    const state = readLocalPlacements(SHOW);
+    expect(Object.keys(state.snapshots)).toEqual(['class-2']);
+    expect(state.notices.map(notice => notice.classId)).toEqual(['class-1']);
   });
 
   it('clears the snapshot without a notice when the server agrees', async () => {

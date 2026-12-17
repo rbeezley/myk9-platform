@@ -75,6 +75,68 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
     return false;
   }
 
+  /**
+   * Which classes of a show hold a queued change (MYK9-3162). A change with no class it can be
+   * tied to (a cold insert, a row not cached) counts against every class, never against none.
+   * A move-up counts against both its old class and its destination, which has no local row yet.
+   * One queue read, and one row lookup per entry however many writes it has queued.
+   */
+  async pendingClassesForShow(showId: string): Promise<{ all: boolean; classIds: Set<string> }> {
+    const found = { all: false, classIds: new Set<string>() };
+    if (!this.entryMutationManager) return { all: true, classIds: found.classIds };
+    const mutations = await this.entryMutationManager.getPendingMutationsForTable('entries');
+    // One read-only batch for every queued row (no per-write lookups, no access-tracking writes).
+    const rows = await this.getReplicatedRowsIncludingOtherAccounts([
+      ...new Set(mutations.map(mutation => mutation.rowId)),
+    ]);
+    for (const mutation of mutations) {
+      const row = rows.get(mutation.rowId)?.data;
+      const mutationShowId = mutation.data.show_id ?? mutation.data.showId ?? row?.showId;
+      if (mutationShowId != null && mutationShowId !== showId) continue;
+      // The class the entry is in now. A move-up's destination is added below; it never stands in
+      // for an unknown source.
+      const sources = [mutation.data.class_id, mutation.data.classId, row?.classId].filter(
+        (value): value is string => typeof value === 'string' && value !== ''
+      );
+      if (sources.length === 0) found.all = true;
+      for (const classId of sources) found.classIds.add(classId);
+      const target = mutation.rpc?.args?.p_target_class_id;
+      if (typeof target === 'string' && target !== '') found.classIds.add(target);
+    }
+    return found;
+  }
+
+  /**
+   * Classes of a show (other than `skip`) holding a row that is dirty, local-only or has a refused
+   * upload, found with one read of the failed queue and one read-only batch of rows
+   * (MYK9-3162). Entries with a queued change are covered by pendingClassesForShow.
+   */
+  async unsyncedClassIdsForShow(
+    showId: string,
+    skip: ReadonlySet<string> = new Set()
+  ): Promise<Set<string>> {
+    const entries = (await this.getEntriesByShow(showId)).filter(
+      entry => entry.classId && !skip.has(entry.classId)
+    );
+    const classIds = new Set<string>();
+    if (entries.length === 0) return classIds;
+    const failed = this.entryMutationManager
+      ? await this.entryMutationManager.getFailedMutations()
+      : [];
+    const failedIds = new Set(
+      failed.filter(m => m.tableName === 'entries').map(m => String(m.rowId))
+    );
+    const rows = await this.getReplicatedRowsIncludingOtherAccounts(entries.map(entry => entry.id));
+    for (const entry of entries) {
+      const row = rows.get(entry.id);
+      const data = row?.data as { _localOnly?: unknown } | null | undefined;
+      if (failedIds.has(entry.id) || row?.isDirty || data?._localOnly === true) {
+        if (entry.classId) classIds.add(entry.classId);
+      }
+    }
+    return classIds;
+  }
+
   /** Get the mutation ID from the last create/update operation */
   get lastMutationId(): string | null {
     return this._lastMutationId;

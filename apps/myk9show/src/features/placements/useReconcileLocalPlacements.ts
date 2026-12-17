@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
@@ -37,14 +36,18 @@ function depsFor(showId: string): ReconcileDeps {
     currentUserId: currentAuthUserId,
     isOnline: () =>
       (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
-    hasPendingWrites: async classIds => {
-      if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
+    blockedClasses: async classIds => {
+      const pending = await replicatedEntriesTable.pendingClassesForShow(showId);
+      const blocked = new Set(
+        classIds.filter(classId => pending.all || pending.classIds.has(classId))
+      );
+      if (blocked.size === classIds.length) return blocked;
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
-      // scores through a download, so they are not the server's answer.
-      for (const classId of classIds) {
-        if (await classHasUnsyncedReplicaScores(classId)) return true;
-      }
-      return false;
+      // scores through a download, so they are not the server's answer. Classes already blocked
+      // are not looked at again.
+      const unsynced = await replicatedEntriesTable.unsyncedClassIdsForShow(showId, blocked);
+      for (const classId of classIds) if (unsynced.has(classId)) blocked.add(classId);
+      return blocked;
     },
     pullShow: async () => {
       // A download already running may have started before the last score was acknowledged.
@@ -106,7 +109,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
       outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
         () => 'waiting' as ReconcileOutcome
       );
-      if (outcome === 'done') changed = true;
+      if (outcome === 'done' || outcome === 'partial') changed = true;
       const notices = readLocalPlacements(showId).notices.length;
       if (notices > run.noticesSeen) {
         toast.warning('Some placements changed after reconnecting', {
@@ -114,12 +117,12 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
         });
       }
       run.noticesSeen = notices;
-    } while (run.again && outcome !== 'waiting');
+    } while (run.again && outcome !== 'waiting' && outcome !== 'partial');
   } finally {
     run.running = false;
   }
   if (changed) invalidatePlacementReaders(queryClient, showId);
-  if (outcome === 'waiting') {
+  if (outcome === 'waiting' || outcome === 'partial') {
     run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
   }
 }

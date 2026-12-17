@@ -100,6 +100,65 @@ describe('ReplicatedEntriesTable pending deletes (MYK9-762)', () => {
     expect(await table.hasPendingWritesForShow('show-2')).toBe(false);
   });
 
+  it('names the classes holding a queued change, and every class when one cannot be placed (MYK9-3162)', async () => {
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'UPDATE',
+        rowId: 'e1',
+        data: { show_id: 'show-1', class_id: 'class-1' },
+      }),
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'UPDATE',
+        rowId: 'other-show',
+        data: { show_id: 'show-2', class_id: 'class-9' },
+      })
+    );
+    await seed({ id: 'moved', classId: 'class-3', showId: 'show-1' });
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'RPC',
+        rowId: 'moved',
+        data: { show_id: 'show-1' },
+        rpc: { name: 'move_up_entry', args: { p_target_class_id: 'class-2' } },
+      })
+    );
+    const named = await table.pendingClassesForShow('show-1');
+    expect(named.all).toBe(false);
+    expect([...named.classIds].sort()).toEqual(['class-1', 'class-2', 'class-3']);
+
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'INSERT',
+        rowId: 'cold-entry',
+        data: { id: 'cold-entry', show_id: 'show-1' },
+      })
+    );
+    expect((await table.pendingClassesForShow('show-1')).all).toBe(true);
+
+    // A move-up whose source row is not cached: the destination never stands in for the source.
+    pending.length = 0;
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'RPC',
+        rowId: 'uncached-move',
+        data: { show_id: 'show-1' },
+        rpc: { name: 'move_up_entry', args: { p_target_class_id: 'class-2' } },
+      })
+    );
+    expect((await table.pendingClassesForShow('show-1')).all).toBe(true);
+  });
+
+  it('names the classes holding a dirty row or a refused upload with no queued change (MYK9-3162)', async () => {
+    await seed({ id: 'dirty-one', showId: 'show-1', classId: 'class-1' }, true);
+    await seed({ id: 'clean-one', showId: 'show-1', classId: 'class-2' });
+    expect([...(await table.unsyncedClassIdsForShow('show-1'))]).toEqual(['class-1']);
+  });
+
   /**
    * A DELETE an earlier client queued. No app path queues an entry DELETE any
    * more (CRUD standard Phase 2: soft_delete_entry), but a device can still hold

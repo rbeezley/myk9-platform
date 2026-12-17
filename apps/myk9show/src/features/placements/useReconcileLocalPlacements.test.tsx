@@ -8,14 +8,12 @@ import { useReconcileLocalPlacements } from './useReconcileLocalPlacements';
 
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
-    hasPendingWritesForShow: async () => false,
+    pendingClassesForShow: async () => ({ all: false, classIds: new Set<string>() }),
+    unsyncedClassIdsForShow: async () => new Set<string>(),
     whenShowSyncSettles: async () => undefined,
     sync: async () => ({ success: true }),
     getEntriesByClass: async () => [],
   },
-}));
-vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
-  classHasUnsyncedReplicaScores: async () => false,
 }));
 vi.mock('./placementOwner', () => ({ currentAuthUserId: async () => 'auth-me' }));
 

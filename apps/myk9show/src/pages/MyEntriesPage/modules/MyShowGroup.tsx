@@ -24,6 +24,7 @@ import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
 import type { ResultCardModel } from '@/features/result-card';
 import { EntryStatus } from '@/types/show-registration-types';
 import type { UserEntriesSource } from '@/services/database/entries';
+import { hasRunToday } from './todayCheckIn';
 import { buildDayCheckInContext, trialDayState } from './dayCheckIn';
 import { deriveShowCountdown } from './myShowCountdown';
 import { MyShowAddressLine } from './MyShowAddressLine';
@@ -57,7 +58,7 @@ export interface MyShowGroupProps {
   group: MyShowGroupModel;
   /**
    * The show's FULL, unfiltered order set — always at least `group.orders`.
-   * Read only by the paid confirmation strip below, so its total and dog
+   * Used to detect partial check-in lists and keep paid confirmation totals and dog
    * names never shift under the When/Status filters (MYK9-804). Everything
    * else on this card renders from `group`, which still reflects the active
    * filters.
@@ -131,6 +132,9 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     [group, now, selfCheckinByClassId]
   );
   const { isPastShow } = checkInContext;
+  const dogs = [...group.dogs].sort(
+    (a, b) => Number(hasRunToday(b, now)) - Number(hasRunToday(a, now))
+  );
   const resultsPrompt = findResultsPromptTarget(group, resultsPromptClassId);
   const money = deriveShowMoneyState(group.orders, now, source);
   const moneyUnknown = money.kind === 'unknown';
@@ -427,10 +431,11 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         )}
 
         <ul className="space-y-4">
-          {group.dogs.map(dog => (
+          {dogs.map(dog => (
             <li key={dog.dogId}>
               <MyShowDogCard
                 dog={dog}
+                allOrders={allOrders}
                 judgeByClassId={judgeByClassId}
                 paperClassIds={paperClassIds}
                 ordersById={ordersById}

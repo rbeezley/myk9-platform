@@ -144,7 +144,7 @@ describe('MyShowsList — check-in controls', () => {
     renderList({ onCheckInDay });
 
     await user.click(
-      within(dogCard('Scout')).getByRole('button', { name: /^Check in .* for Saturday$/ })
+      within(dogCard('Scout')).getByRole('button', { name: /^Check in .* for 1 class today$/ })
     );
 
     expect(onCheckInDay).toHaveBeenCalledTimes(1);
@@ -211,6 +211,83 @@ describe('MyShowsList — the self-check-in cascade and settled classes (task 3.
     ];
   }
 
+  it('names every eligible class in the day total and keeps individual actions', async () => {
+    const user = userEvent.setup();
+    const onCheckInDay = vi.fn();
+    renderList({ filteredEntries: toOrders(twoClassesTodayRows()), onCheckInDay });
+    await user.click(
+      screen.getByRole('button', { name: 'Check in Pilot for all 2 classes today' })
+    );
+    expect(onCheckInDay.mock.calls[0][1].map((cls: { id: string }) => cls.id)).toEqual([
+      'c-pilot-1',
+      'c-pilot-2',
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'Check in Pilot for Buried Novice A' })
+    ).toBeVisible();
+  });
+
+  it('puts today first and keeps the confirmation after reloading saved rows', () => {
+    const rows = twoClassesTodayRows();
+    const classes = rows[0].classes;
+    classes[0].trialDate = new Date(2026, 9, 23);
+    classes[1].checkInStatus = 'checked-in';
+    renderList({ filteredEntries: toOrders(rows) });
+    expect(screen.getByText('Checked in for 1 of 1 today')).toBeVisible();
+    expect(
+      screen
+        .getByText('Buried Novice A')
+        .compareDocumentPosition(screen.getByText('Interior Novice A')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.getByText('Change check-in')).toBeVisible();
+  });
+
+  it('puts a dog running today first and retries only the outstanding class', async () => {
+    const rows = twoClassesTodayRows();
+    rows[0].classes[0].checkInStatus = 'checked-in';
+    const past = makeRow({
+      id: 'old',
+      dogName: 'Rex',
+      classes: [makeClass({ trialDate: new Date(2026, 9, 23) })],
+    });
+    const onCheckInDay = vi.fn();
+    renderList({ filteredEntries: toOrders([past, ...rows]), onCheckInDay });
+    expect(dogCards()[0]).toBe(dogCard('Pilot'));
+    expect(within(dogCard('Pilot')).getByText('Checked in for 1 of 2 today')).toBeVisible();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Check in Pilot for 1 class today' }));
+    expect(onCheckInDay.mock.calls[0][1]).toEqual([expect.objectContaining({ id: 'c-pilot-2' })]);
+  });
+
+  it('never claims the whole day from a receipt for only one order', () => {
+    const rows = twoClassesTodayRows();
+    const extra = makeRow({
+      dogId: 'dog-pilot',
+      dogName: 'Pilot',
+      classes: [makeClass({ id: 'extra' })],
+    });
+    const scoped = () =>
+      renderList({ filteredEntries: toOrders(rows), allOrders: toOrders([...rows, extra]) });
+    const { unmount } = scoped();
+    expect(
+      screen.getByRole('button', { name: 'Check in Pilot for 2 classes today' })
+    ).toBeVisible();
+    unmount();
+    for (const cls of rows[0].classes) cls.checkInStatus = 'checked-in';
+    scoped();
+    expect(screen.getByText('Checked in for 2 classes shown today')).toBeVisible();
+  });
+
+  it('excludes settled classes from today’s check-in count', () => {
+    const rows = twoClassesTodayRows();
+    rows[0].classes[0].checkInStatus = 'checked-in';
+    rows[0].classes[1].resultStatus = 'withdrawn';
+    renderList({ filteredEntries: toOrders(rows) });
+    expect(screen.getByText('Checked in for 1 of 1 today')).toBeVisible();
+  });
+
   it('drops the closed class from the day button and hides only its row link', async () => {
     const user = userEvent.setup();
     // The secretary turned self check-in off for one class. The sibling class
@@ -229,7 +306,7 @@ describe('MyShowsList — the self-check-in cascade and settled classes (task 3.
       screen.queryByRole('button', { name: 'Check in Pilot for Buried Novice A' })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Check in .* for Saturday$/ }));
+    await user.click(screen.getByRole('button', { name: /^Check in .* for 1 class today$/ }));
     expect(onCheckInDay.mock.calls[0][1].map((cls: { id: string }) => cls.id)).toEqual([
       'c-pilot-1',
     ]);

@@ -28,6 +28,7 @@ import {
   useSecretaryShowEntriesQuery,
 } from '@/hooks/queries/useEntriesDatabase';
 import { useShowJudges } from '@/hooks/queries/useShowJudges';
+import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { useOwnedDogs } from '@/hooks/useOwnedDogs';
 import { ShowPublicLanding } from '@/components/shows/ShowDetails/ShowPublicLanding';
 import { ShowManagementShell } from '@/components/shows/ShowDetails/ShowManagementShell';
@@ -141,6 +142,9 @@ const ShowDetailsPage: React.FC = () => {
 
   const canManageShow = useShowManageGate(actualCurrentShow?.clubId);
   usePublishPageManagerView(canManageShow);
+  // MYK9-3137: a manager opening the show online leaves the registry's entry agreement on this
+  // device, so a late entry can be taken at the table with no signal.
+  useOrganizationAgreement(actualCurrentShow?.organization ?? '', canManageShow);
   const {
     data: secretaryEntries,
     isSuccess: secretaryEntriesLoaded,

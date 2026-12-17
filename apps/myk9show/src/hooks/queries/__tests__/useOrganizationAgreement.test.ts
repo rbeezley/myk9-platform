@@ -25,9 +25,112 @@ import { supabase } from '@/services/database/supabaseClient';
 
 const mockFrom = supabase.from as ReturnType<typeof vi.fn>;
 
+function mockRead(result: { data: unknown; error: unknown }) {
+  mockFrom.mockReturnValue({
+    select: vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue(result),
+      }),
+    }),
+  });
+}
+
 describe('useOrganizationAgreement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  });
+
+  // MYK9-3137: a late entry at the table with no internet.
+  describe('with no internet', () => {
+    it('serves the copy an earlier online read left on the device', async () => {
+      mockRead({
+        data: { organization: 'AKC', agreement_text: 'Saved agreement text' },
+        error: null,
+      });
+      const online = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      mockFrom.mockClear();
+      const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toEqual({
+        organization: 'AKC',
+        agreement_text: 'Saved agreement text',
+      });
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the copy when the read never reaches the server', async () => {
+      mockRead({
+        data: { organization: 'AKC', agreement_text: 'Saved agreement text' },
+        error: null,
+      });
+      const online = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+
+      mockRead({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } });
+      const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data?.agreement_text).toBe('Saved agreement text');
+    });
+
+    it('keeps blocking when this registry was never read online (never skips the agreement)', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      mockRead({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } });
+      const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(result.current.isSuccess).toBe(false);
+    });
+
+    it('remembers that a registry has no agreement', async () => {
+      mockRead({ data: null, error: null });
+      const online = renderHook(() => useOrganizationAgreement('UKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      const { result } = renderHook(() => useOrganizationAgreement('UKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toBeNull();
+    });
+
+    it('does not use the copy when the server answers with an error', async () => {
+      mockRead({
+        data: { organization: 'AKC', agreement_text: 'Saved agreement text' },
+        error: null,
+      });
+      const online = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+
+      mockRead({ data: null, error: { message: 'permission denied', code: '42501' } });
+      const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+    });
   });
 
   it('returns agreement text for a valid organization', async () => {

@@ -564,10 +564,11 @@ export function useRegistrationWizardState() {
   //   resolved with null   -> no agreement configured; nothing to present
   //   not resolved         -> unknown; block
   //
-  // Both failure modes here are silent. The client is networkMode 'online', so
-  // offline this query PAUSES: isLoading false, isError false, no data — which
-  // an earlier version read as "no agreement configured" and let the exhibitor
-  // submit without accepting the legal agreement. And the client sets a global
+  // Both failure modes here are silent. A paused query (isLoading false,
+  // isError false, no data) was once read as "no agreement configured" and let
+  // the exhibitor submit without accepting the legal agreement. The hook now
+  // runs offline and serves the device copy (MYK9-3137), but with no copy it
+  // still errors and this stays blocked. And the client sets a global
   // placeholderData that carries the PREVIOUS organization's agreement across a
   // key change, so `data` can be present and belong to a different show.
   // isSuccess plus !isPlaceholderData is the only combination that means

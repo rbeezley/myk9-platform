@@ -12,6 +12,8 @@ import {
   type TurnstileChallengeHandle,
 } from '@/components/security/TurnstileChallenge';
 import { getTurnstileSiteKey } from '@/config/turnstile';
+import { SignUpTermsAgreement } from './SignUpTermsAgreement';
+import { missingSignUpSteps } from './signUpMissingSteps';
 import { buildSignInPathForRedirect, getSignInReturnTo, isSignedIn } from './SignInPage.helpers';
 
 /** Seconds to disable the resend button, aligned with Supabase's email rate limit. */
@@ -53,6 +55,14 @@ const SignUp: React.FC = () => {
   // `?resend=1`: an expired confirmation link sends people here to get a new
   // one, so the card below asks for the email instead of reporting one sent.
   const resendOnly = searchParams.get('resend') === '1' && !emailSent;
+  const missingSteps = missingSignUpSteps({
+    agreedToTerms,
+    firstName,
+    lastName,
+    email,
+    passwordLength: password.length,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+  });
   const signInPath = hasRedirectTarget ? buildSignInPathForRedirect(signUpReturnTo) : '/sign-in';
 
   // Tick the resend cooldown down to zero. setState lives inside the interval
@@ -272,11 +282,12 @@ const SignUp: React.FC = () => {
             Sign in
           </Link>
         </div>
+        <SignUpTermsAgreement checked={agreedToTerms} onChange={setAgreedToTerms} />
         <button
           type="button"
           onClick={handleGoogleSignIn}
           disabled={isLoading || googleLoading || appleLoading || !agreedToTerms}
-          className="w-full flex items-center justify-center gap-3 border border-input bg-background text-foreground py-2 px-4 rounded-md hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="min-h-11 w-full flex items-center justify-center gap-3 border border-input bg-background text-foreground py-2 px-4 rounded-md hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <GoogleIcon className="h-5 w-5" />
           Continue with Google
@@ -285,7 +296,7 @@ const SignUp: React.FC = () => {
           type="button"
           onClick={handleAppleSignIn}
           disabled={isLoading || googleLoading || appleLoading || !agreedToTerms}
-          className="mt-3 w-full flex items-center justify-center gap-3 border border-input bg-background text-foreground py-2 px-4 rounded-md hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="mt-3 min-h-11 w-full flex items-center justify-center gap-3 border border-input bg-background text-foreground py-2 px-4 rounded-md hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <AppleIcon className="h-5 w-5" />
           Continue with Apple
@@ -295,7 +306,7 @@ const SignUp: React.FC = () => {
             <div className="w-full border-t border-input" />
           </div>
           <div className="relative flex justify-center text-sm">
-            <span className="bg-card px-2 text-muted-foreground">or</span>
+            <span className="bg-card px-2 text-muted-foreground">or sign up with your email</span>
           </div>
         </div>
         <form onSubmit={handleSubmit}>
@@ -315,7 +326,7 @@ const SignUp: React.FC = () => {
                   placeholder="First"
                   value={firstName}
                   onChange={e => setFirstName(e.target.value)}
-                  className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                  className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-muted-foreground"
                   required
                   autoComplete="given-name"
                 />
@@ -331,7 +342,7 @@ const SignUp: React.FC = () => {
                 placeholder="Last"
                 value={lastName}
                 onChange={e => setLastName(e.target.value)}
-                className="w-full p-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                className="w-full p-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-muted-foreground"
                 required
                 autoComplete="family-name"
               />
@@ -352,7 +363,7 @@ const SignUp: React.FC = () => {
                 placeholder="Email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                className="w-full p-2 pl-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-muted-foreground"
                 required
                 autoComplete="email"
               />
@@ -370,10 +381,11 @@ const SignUp: React.FC = () => {
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
-                placeholder={`Password (at least ${MIN_PASSWORD_LENGTH} characters)`}
+                placeholder="Password"
+                aria-describedby="password-rule"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                className="w-full p-2 pl-10 pr-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                className="w-full p-2 pl-10 pr-12 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-muted-foreground"
                 required
                 minLength={MIN_PASSWORD_LENGTH}
                 autoComplete="new-password"
@@ -381,32 +393,15 @@ const SignUp: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword(prev => !prev)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          </div>
-
-          <div className="mb-6 flex items-start gap-2">
-            <input
-              type="checkbox"
-              id="agreedToTerms"
-              checked={agreedToTerms}
-              onChange={e => setAgreedToTerms(e.target.checked)}
-              className="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-ring"
-            />
-            <label htmlFor="agreedToTerms" className="text-sm text-muted-foreground">
-              I agree to the{' '}
-              <Link to="/terms" className="text-primary hover:underline">
-                Terms of Service
-              </Link>{' '}
-              and{' '}
-              <Link to="/privacy" className="text-primary hover:underline">
-                Privacy Policy
-              </Link>
-            </label>
+            <p id="password-rule" className="mt-1 text-sm text-foreground">
+              At least {MIN_PASSWORD_LENGTH} characters
+            </p>
           </div>
 
           {error && <div className="text-destructive mb-4 text-center">{error}</div>}
@@ -423,7 +418,7 @@ const SignUp: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading || !agreedToTerms || (captchaRequired && !captchaToken)}
-            className="w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 dark:bg-primary/90 dark:text-primary-foreground dark:hover:bg-primary/80"
+            className="min-h-11 w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-input disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 dark:bg-primary/90 dark:text-primary-foreground dark:hover:bg-primary/80"
           >
             {isLoading ? (
               <>
@@ -453,6 +448,11 @@ const SignUp: React.FC = () => {
               'Create account'
             )}
           </button>
+          {missingSteps.length > 0 && (
+            <p className="mt-3 text-center text-sm text-foreground" data-testid="signup-missing">
+              To create your account: {missingSteps.join(', ')}.
+            </p>
+          )}
         </form>
       </div>
     </div>

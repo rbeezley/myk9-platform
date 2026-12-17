@@ -124,13 +124,32 @@ describe('SignUpPage', () => {
     });
   });
 
+  it('puts the agreement above Google and Apple, and says what is missing', () => {
+    render(
+      <MemoryRouter>
+        <SignUpPage />
+      </MemoryRouter>
+    );
+    const box = screen.getByLabelText(/I agree to the/i);
+    const google = screen.getByRole('button', { name: /continue with google/i });
+    expect(box.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/check this box first/i)).toBeInTheDocument();
+    expect(google).toBeDisabled();
+    expect(screen.getByTestId('signup-missing')).toHaveTextContent(
+      'tick the agreement box at the top, enter your first and last name, enter your email address, choose a password of at least 8 characters'
+    );
+    fireEvent.click(box);
+    expect(google).toBeEnabled();
+    expect(screen.getByTestId('signup-missing')).not.toHaveTextContent('agreement box');
+  });
+
   it('renders an "or" divider between Google button and email form', () => {
     render(
       <MemoryRouter>
         <SignUpPage />
       </MemoryRouter>
     );
-    expect(screen.getByText('or')).toBeInTheDocument();
+    expect(screen.getByText('or sign up with your email')).toBeInTheDocument();
   });
 
   describe('TOS Agreement Checkbox', () => {
@@ -302,10 +321,9 @@ describe('SignUpPage', () => {
       ).toBeInTheDocument();
       expect(mockSignUp).not.toHaveBeenCalled();
       expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('minlength', '8');
-      expect(screen.getByLabelText(/^password$/i)).toHaveAttribute(
-        'placeholder',
-        'Password (at least 8 characters)'
-      );
+      expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('placeholder', 'Password');
+      // The rule is body text that stays on screen, not a placeholder that vanishes.
+      expect(screen.getByText('At least 8 characters')).toBeVisible();
     });
 
     it('an email that already has an account is explained in plain words', async () => {

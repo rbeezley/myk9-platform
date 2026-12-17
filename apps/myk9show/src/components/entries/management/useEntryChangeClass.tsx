@@ -3,14 +3,12 @@ import { ArrowUpCircle } from 'lucide-react';
 
 import type { RowAction } from '@/components/ui/RowActionMenu';
 import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
-import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
   buildMoveUpClassLabeler,
   classIdsEnteredByDog,
 } from '@/features/show-map/buildMoveUpTargets';
 import { dayOfDogLabel } from '@/features/show-map/dayOfMessages';
 import {
-  CHANGE_CLASS_OFFLINE_REASON,
   getChangeClassBlock,
   getChangeClassNote,
 } from '@/features/show-map/changeClassEligibility';
@@ -73,7 +71,6 @@ export function useEntryChangeClass(
   entries: readonly EntryManagementEntry[],
   onEntriesChanged?: () => void
 ) {
-  const isOnline = useIsOnline();
   const classes = useChangeClassClasses(showId);
   const isShowClosed = useIsShowClosed(showId);
   const executor = useShowMapActionExecutor({
@@ -129,7 +126,7 @@ export function useEntryChangeClass(
           classStatusKind: classifyClassStatus(cls.status)?.kind,
           isShowClosed,
         });
-    const reason = block ?? (isOnline ? null : CHANGE_CLASS_OFFLINE_REASON);
+    const reason = block;
     // An enabled item carries the rulebook-deadline note in the slot a disabled one uses for its reason.
     const note =
       reason === null

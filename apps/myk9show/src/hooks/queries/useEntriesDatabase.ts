@@ -1,5 +1,6 @@
 // React Query hooks for database entry operations
 // Entry Store Integration - React Query Implementation
+import { useReconcileLocalPlacements } from '@/features/placements/useReconcileLocalPlacements';
 import { useQuery } from '@tanstack/react-query';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import {
@@ -80,6 +81,7 @@ export const useSecretaryShowEntriesQuery = (
   } = {}
 ) => {
   useRefreshShowEntriesOnOpen(showId, enabled);
+  useReconcileLocalPlacements(showId, enabled);
   return useQuery<SecretaryEntry[]>({
     queryKey: queryKeys.showEntries(showId),
     queryFn: async () => {

@@ -67,7 +67,7 @@ import { ClosedClassRemovedNotice } from '@/components/cart/ClosedClassRemovedNo
 import { formatWeekdayLongMonthDay } from '@/lib/format/dates';
 import { ClassCopyControls } from './ClassCopyControls';
 import { useClassCopy } from './useClassCopy';
-import { sourceClasses } from './ClassSelectionStep.copyPlan';
+import { applyAllLabel, applyAllScope, sourceClasses } from './ClassSelectionStep.copyPlan';
 import { enrichElementGroups, type EnrichContext } from './ClassSelectionStep.enrich';
 
 export type { ClassSelectionStepProps } from './ClassSelectionStep.types';
@@ -805,9 +805,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                 previousTrialName={
                                   previousHolds && previousId ? copyTrialLabel(previousId) : null
                                 }
-                                canApplyToAll={
+                                applyToAllLabel={
                                   copyableTrialIds.length > 1 &&
-                                  sourceClasses(elementGroups).length > 0
+                                  applyAllScope(elementGroups).classes.length > 0
+                                    ? applyAllLabel(
+                                        applyAllScope(elementGroups),
+                                        copyableTrialIds.length - 1
+                                      )
+                                    : null
                                 }
                                 busy={copy.busy}
                                 showWorking={

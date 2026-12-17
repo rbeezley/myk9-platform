@@ -48,6 +48,7 @@ import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTabl
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedDogRegistrationsTable } from '@/services/replication/ReplicatedDogRegistrationsTable';
 import { replicatedShowDeskPeopleTable } from '@/services/replication/ReplicatedShowDeskPeopleTable';
@@ -800,6 +801,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // queue. (The overflow handler shows it with this fixed id.)
       toast.dismiss('replication-queue-overflow');
       invalidateEnrichmentForUpload(detail);
+      // MYK9-3139: a class change made with no connection reached the server; swap the
+      // destination preview for the server's rows.
+      for (const uploaded of detail.mutations ?? []) {
+        if (uploaded.rpcName === MOVE_UP_ENTRY_RPC) {
+          void replicatedEntriesTable.settleUploadedMoveUp(uploaded.rowId);
+        }
+      }
       for (const table of tables) {
         queryClient.invalidateQueries({ queryKey: [table] });
       }

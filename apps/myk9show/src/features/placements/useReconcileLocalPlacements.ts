@@ -1,0 +1,144 @@
+import { useEffect } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+
+import { invalidatePlacementReaders } from './invalidatePlacementReaders';
+import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
+import { currentAuthUserId } from './placementOwner';
+import {
+  isLocalPlacementStateEmpty,
+  readLocalPlacements,
+  subscribeLocalPlacements,
+  type StoredTie,
+} from './localPlacementStore';
+import {
+  reconcileLocalPlacements,
+  type ReconcileDeps,
+  type ReconcileOutcome,
+} from './reconcileLocalPlacements';
+
+const RETRY_MS = 4000;
+
+function storedTie(value: unknown): StoredTie {
+  return value === 'unresolved' || value === 'shared' ? value : null;
+}
+
+function placementNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function depsFor(showId: string): ReconcileDeps {
+  return {
+    showId,
+    currentUserId: currentAuthUserId,
+    isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+    hasPendingWrites: async classIds => {
+      if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
+      // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
+      // scores through a download, so they are not the server's answer.
+      for (const classId of classIds) {
+        if (await classHasUnsyncedReplicaScores(classId)) return true;
+      }
+      return false;
+    },
+    pullShow: async () => {
+      // A download already running may have started before the last score was acknowledged.
+      await replicatedEntriesTable.whenShowSyncSettles(showId);
+      const result = await replicatedEntriesTable.sync(showId);
+      if (!result?.success) throw new Error('The show could not be downloaded yet');
+    },
+    readServerClass: async classId =>
+      (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
+        id: entry.id,
+        placement: placementNumber(entry.finalPlacement),
+        tie: storedTie(entry.placementTie),
+      })),
+  };
+}
+
+/**
+ * One reconciler per show for the whole page, not per mounted reader: it owns its own retry
+ * timer, so a screen unmounting never strands the work. A request that arrives while a pass runs
+ * marks it to go round again.
+ */
+interface ShowRun {
+  running: boolean;
+  again: boolean;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  noticesSeen: number;
+}
+const runs = new Map<string, ShowRun>();
+
+function runFor(showId: string): ShowRun {
+  let run = runs.get(showId);
+  if (!run) {
+    run = {
+      running: false,
+      again: false,
+      timer: undefined,
+      noticesSeen: readLocalPlacements(showId).notices.length,
+    };
+    runs.set(showId, run);
+  }
+  return run;
+}
+
+export async function requestReconcile(showId: string, queryClient: QueryClient): Promise<void> {
+  const run = runFor(showId);
+  if (run.running) {
+    run.again = true;
+    return;
+  }
+  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  if (run.timer) clearTimeout(run.timer);
+  run.timer = undefined;
+  run.running = true;
+  let outcome: ReconcileOutcome = 'nothing';
+  let changed = false;
+  try {
+    do {
+      run.again = false;
+      outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
+        () => 'waiting' as ReconcileOutcome
+      );
+      if (outcome === 'done') changed = true;
+      const notices = readLocalPlacements(showId).notices.length;
+      if (notices > run.noticesSeen) {
+        toast.warning('Some placements changed after reconnecting', {
+          description: 'Open the class to see which dogs.',
+        });
+      }
+      run.noticesSeen = notices;
+    } while (run.again && outcome !== 'waiting');
+  } finally {
+    run.running = false;
+  }
+  if (changed) invalidatePlacementReaders(queryClient, showId);
+  if (outcome === 'waiting') {
+    run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
+  }
+}
+
+/**
+ * MYK9-3130: while this laptop holds placements the server has not answered, keep
+ * trying to reconcile them (on reconnecting, on a change, and every few seconds while a score is
+ * still being sent). Mounted with the show's entries read, so it runs wherever the secretary works.
+ */
+export function useReconcileLocalPlacements(showId: string, enabled: boolean): void {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!showId || !enabled) return;
+    const start = () => void requestReconcile(showId, queryClient);
+    start();
+    window.addEventListener('online', start);
+    const unsubscribe = subscribeLocalPlacements(showId, start);
+    return () => {
+      window.removeEventListener('online', start);
+      unsubscribe();
+    };
+  }, [showId, enabled, queryClient]);
+}

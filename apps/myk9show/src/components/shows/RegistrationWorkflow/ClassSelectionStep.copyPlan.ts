@@ -71,6 +71,33 @@ export function sourceClasses(groups: readonly ElementGroup[]): Candidate[] {
   );
 }
 
+/**
+ * MYK9-3149: what "Apply to all trials" copies. The picks just made in this trial; only when
+ * there are none does it fall back to the classes already entered, so repeating an existing
+ * trial still works. The button names the scope before the tap.
+ */
+export interface ApplyAllScope {
+  kind: 'picks' | 'entered';
+  classes: Candidate[];
+}
+
+export function applyAllScope(groups: readonly ElementGroup[]): ApplyAllScope {
+  const picks = groups.flatMap(group =>
+    group.levels
+      .filter(level => level.isSelected && !level.isAlreadyEntered)
+      .map(level => ({ element: group.element, fee: group.fee, level }))
+  );
+  if (picks.length > 0) return { kind: 'picks', classes: picks };
+  return { kind: 'entered', classes: sourceClasses(groups) };
+}
+
+/** "Copy 1 class to 3 trials" / "Copy 2 entered classes to 3 trials". */
+export function applyAllLabel(scope: ApplyAllScope, trialCount: number): string {
+  const n = scope.classes.length;
+  const noun = `${scope.kind === 'entered' ? 'entered ' : ''}${n === 1 ? 'class' : 'classes'}`;
+  return `Copy ${n} ${noun} to ${trialCount} ${trialCount === 1 ? 'trial' : 'trials'}`;
+}
+
 /** The label a class carries when no twin forced a name onto it: level and division only. */
 const plainLabel = (level: LevelInfo): string =>
   level.displayLabel === '' ? '' : [level.level, level.section].filter(Boolean).join(' ');
@@ -144,9 +171,13 @@ export function planCopy(params: {
   sourceTrialId: string;
   targetTrialIds: readonly string[];
   groupsByTrial: ReadonlyMap<string, readonly ElementGroup[]>;
+  /** 'current' = "Apply to all trials" scope (picks, else entered); default copies all held. */
+  sourceScope?: 'held' | 'current';
 }): CopyPlan {
-  const { sourceTrialId, targetTrialIds, groupsByTrial } = params;
-  const sources = sourceClasses(groupsByTrial.get(sourceTrialId) ?? []);
+  const { sourceTrialId, targetTrialIds, groupsByTrial, sourceScope = 'held' } = params;
+  const sourceGroups = groupsByTrial.get(sourceTrialId) ?? [];
+  const sources =
+    sourceScope === 'current' ? applyAllScope(sourceGroups).classes : sourceClasses(sourceGroups);
   const plan: CopyPlan = { additions: [], skipped: [], alreadySelected: 0 };
   // Two source classes can resolve to one target; each target is counted once.
   const claimed = new Set<string>();

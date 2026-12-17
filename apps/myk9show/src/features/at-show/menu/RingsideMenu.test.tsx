@@ -441,13 +441,13 @@ describe('RingsideMenu', () => {
     }
   });
 
-  it('shows a visible, 44px "Show announcements" button only when something is unread (MYK9-3177)', async () => {
+  it('shows a visible, 44px "Messages and announcements" button only when something is unread (MYK9-3177)', async () => {
     const { user } = renderMenu();
-    expect(screen.queryByRole('button', { name: /Show announcements/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Messages and announcements \(/ })).toBeNull();
     useNotificationStore.setState({ unreadCount: 3 });
     try {
       const { user: user2 } = renderMenu();
-      const link = screen.getAllByRole('button', { name: 'Show announcements (3)' })[0]!;
+      const link = screen.getAllByRole('button', { name: 'Messages and announcements (3)' })[0]!;
       expect(link).toHaveClass('min-h-11');
       await user2.click(link);
       expect(useNotificationStore.getState().isCenterOpen).toBe(true);

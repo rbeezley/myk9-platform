@@ -329,7 +329,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
 
     return (
       <>
-        {resultLine?.isPreliminary && (
+        {resultLine?.isPreliminary && !cls.judgeSignedOffAt && (
           <span className="font-semibold text-foreground">Waiting for judge approval</span>
         )}
         {resultLine && (

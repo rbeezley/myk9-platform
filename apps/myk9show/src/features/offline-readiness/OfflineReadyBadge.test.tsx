@@ -18,6 +18,10 @@ vi.mock('./useOfflineReadiness', () => ({
   useOfflineReadiness: () => ({ ...hookState, prime: primeSpy }),
 }));
 
+vi.mock('@/features/unsent-copy/SaveUnsentCopyButton', () => ({
+  SaveUnsentCopyButton: () => null,
+}));
+
 const { held } = vi.hoisted(() => ({ held: { count: 0, reopen: vi.fn(async () => 1) } }));
 vi.mock('@/features/replication-conflicts/heldConflictStore', () => ({
   useHeldConflictCount: () => held.count,

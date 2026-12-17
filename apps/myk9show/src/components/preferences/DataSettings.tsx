@@ -25,6 +25,7 @@ import { Label } from '@/components/ui/label';
 import { useOfflineScoringStore } from '@/store/offlineScoringStore';
 import { withCacheClearLock } from '@/services/cacheClearGate';
 import { decideClearCache } from './clearCacheGuard';
+import { UnsentCopyPanel } from '@/features/unsent-copy/UnsentCopyPanel';
 
 const CACHE_KEYS_TO_CLEAR = [
   'myk9-cart-storage',
@@ -156,6 +157,7 @@ export function DataSettings() {
               {checkError}
             </p>
           )}
+          <UnsentCopyPanel />
           <p className="text-xs text-muted-foreground">
             myK9Show works offline automatically. Show data is saved on your device and sent when
             you are back online.

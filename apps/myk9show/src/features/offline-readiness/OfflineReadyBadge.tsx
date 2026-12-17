@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { CloudDownload, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOnlineStatus } from '@/lib/networkUtils';
+import { SaveUnsentCopyButton } from '@/features/unsent-copy/SaveUnsentCopyButton';
 import { ChoiceNeededButton } from './ChoiceNeededButton';
 import { OfflineStatusLine } from './OfflineStatusLine';
 import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
@@ -58,6 +59,7 @@ export function OfflineReadyBadge(props: OfflineReadyBadgeProps) {
     <>
       <ChoiceNeededButton showId={props.showId} />
       <OfflineReadyStatus {...props} />
+      <SaveUnsentCopyButton />
     </>
   );
 }

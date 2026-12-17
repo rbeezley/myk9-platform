@@ -79,7 +79,6 @@ const OFFLINE_EXEMPT_PATHS = [
   'components/common/SyncStatusIndicator.tsx',
   'hooks/useBackgroundSync.ts',
   'services/sync/',
-  'services/offline/DataBackupService.ts',
 ];
 /**
  * Visible text that keeps an offline word on purpose. Each entry says why; keep this short.

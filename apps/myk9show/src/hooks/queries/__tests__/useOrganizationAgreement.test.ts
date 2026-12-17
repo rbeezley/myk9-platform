@@ -1,7 +1,8 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useOrganizationAgreement } from '../useOrganizationAgreement';
 
 // [EXPANDED] testUtils exports createTestQueryClient but not a wrapper component.
@@ -43,6 +44,11 @@ describe('useOrganizationAgreement', () => {
     window.localStorage.clear();
     session.user = { id: 'u1', is_anonymous: false };
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    onlineManager.setOnline(true);
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
   });
 
   // MYK9-3137: a late entry at the table with no internet.
@@ -59,6 +65,7 @@ describe('useOrganizationAgreement', () => {
       online.unmount();
 
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      onlineManager.setOnline(false);
       mockFrom.mockClear();
       const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
         wrapper: createWrapper(),
@@ -97,6 +104,7 @@ describe('useOrganizationAgreement', () => {
 
     it('keeps blocking when this registry was never read online (never skips the agreement)', async () => {
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      onlineManager.setOnline(false);
       mockRead({
         data: null,
         error: { message: 'TypeError: Failed to fetch', code: '' },
@@ -122,6 +130,7 @@ describe('useOrganizationAgreement', () => {
       online.unmount();
 
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      onlineManager.setOnline(false);
       mockFrom.mockClear();
       const { result } = renderHook(() => useOrganizationAgreement('UKC'), {
         wrapper: createWrapper(),

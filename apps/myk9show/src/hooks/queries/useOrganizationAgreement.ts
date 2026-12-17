@@ -55,6 +55,9 @@ export const useOrganizationAgreement = (organization: string, enabled = true) =
         if (saved !== undefined) return saved;
         throw new NoSavedAgreementOffline();
       }
+      // Real account BEFORE the read too: a passcode session's read that outlives a
+      // sign-in must not be saved as if the account had made it.
+      const realBefore = await isRealAccountSession();
       const { data, error, status } = await supabase
         .from('organization_agreements')
         .select('organization, agreement_text')
@@ -72,7 +75,9 @@ export const useOrganizationAgreement = (organization: string, enabled = true) =
         if (saved !== undefined) return saved;
         throw error;
       }
-      if (await isRealAccountSession()) saveEntryAgreement(organization, data ?? null);
+      if (realBefore && (await isRealAccountSession())) {
+        saveEntryAgreement(organization, data ?? null);
+      }
       return data ?? null;
     },
     // 'always': the default 'online' mode PAUSES this query with no signal (no

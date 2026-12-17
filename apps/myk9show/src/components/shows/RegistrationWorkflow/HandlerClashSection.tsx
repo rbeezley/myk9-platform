@@ -18,6 +18,8 @@ import {
 
 /** The section's DOM id; the wizard footer's "Go to the question" button scrolls here. */
 export const HANDLER_CLASHES_ID = 'handler-clashes';
+/** Marks a clash card still waiting for an answer, so the footer jumps to the right one. */
+export const UNANSWERED_ATTR = 'data-unanswered';
 
 export interface HandlerClashSectionProps {
   selectedDogs: string[];
@@ -76,6 +78,8 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   useEffect(() => {
     onPendingChange(pending, firstQuestion);
   }, [pending, firstQuestion, onPendingChange]);
+  // Leaving the Classes step must not leave a stale question holding Next.
+  useEffect(() => () => onPendingChange(0, null), [onPendingChange]);
 
   // A deferral is stale once a handler is typed for the dog asked about (for example in
   // the per-dog field), so clearing that name later cannot leave it silently bypassing.
@@ -121,7 +125,13 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
         const deferred = deferredPairKeys.includes(clash.pairKey);
         const inputId = `handler-clash-${clash.pairKey}`;
         return (
-          <div key={clash.pairKey} className="rounded-lg border p-4 space-y-3">
+          <div
+            key={clash.pairKey}
+            className="rounded-lg border p-4 space-y-3"
+            {...(isClashAnswered(clash, handlerAssignments, deferredPairKeys)
+              ? {}
+              : { [UNANSWERED_ATTR]: 'true' })}
+          >
             <div className="flex items-start gap-2">
               <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               <label htmlFor={inputId} className="text-sm font-medium">

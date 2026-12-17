@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   CART_OPEN_FAILED_REASON,
   CLASS_COPY_BUSY_REASON,
+  handlerClashIsBlocking,
   proceedBlockedReason,
   type ProceedGatingContext,
 } from './proceedGating';
@@ -73,8 +74,21 @@ describe('proceedBlockedReason', () => {
           })
         )
       ).toBe(
-        'Pip and Moo are both in Interior Novice. Who handles Moo? Type a name below, or choose Decide at the show. (2 questions to answer)'
+        'Pip and Moo are both in Interior Novice. Who handles Moo? Answer it below. (2 questions to answer)'
       );
+    });
+
+    it('only offers the jump when the handler question is the reason shown (MYK9-3176)', () => {
+      const base = {
+        stepId: 'class-selection',
+        hasSelectedClasses: true,
+        unansweredHandlerClashCount: 1,
+      };
+      expect(handlerClashIsBlocking(ctx(base))).toBe(true);
+      expect(handlerClashIsBlocking(ctx({ ...base, classCopyBusy: true }))).toBe(false);
+      expect(handlerClashIsBlocking(ctx({ ...base, cartOpenFailed: true }))).toBe(false);
+      expect(handlerClashIsBlocking(ctx({ ...base, hasSelectedClasses: false }))).toBe(false);
+      expect(handlerClashIsBlocking(ctx({ ...base, stepId: 'payment' }))).toBe(false);
     });
 
     it('proceeds once every same-class handler question is answered', () => {

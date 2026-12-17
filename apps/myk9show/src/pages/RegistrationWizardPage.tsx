@@ -125,7 +125,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handleHandlerAssignmentChange,
     handlerClashDeferred,
     setHandlerClashDeferred,
-    handlerClashPending,
+    handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
     setClassCopyBusy,
@@ -196,11 +196,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
       >
         {showBlockedReason ? proceedBlocked : ''}
       </p>
-      <HandlerQuestionJump
-        blocked={showBlockedReason}
-        stepId={currentStepId}
-        pending={handlerClashPending}
-      />
+      <HandlerQuestionJump blocking={showBlockedReason && handlerClashBlocking} />
       <WizardNavigation
         currentStep={currentStep}
         totalSteps={steps.length}

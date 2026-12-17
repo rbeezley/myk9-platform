@@ -62,4 +62,10 @@ describe('findResumableEntryDraft (MYK9-3176)', () => {
     });
     expect(findResumableEntryDraft('u1')).toBeNull();
   });
+
+  it('skips a malformed entry list and still finds other shows (MYK9-3176)', () => {
+    localStorage.setItem(draftMetadataKey(PREFIX, 's-bad', 'u1'), '{"oops":true}');
+    saveDraft({ showId: 's-1', userId: 'u1', id: 'a', timestamp: 100, dogs: ['d1'] });
+    expect(findResumableEntryDraft('u1')?.showId).toBe('s-1');
+  });
 });

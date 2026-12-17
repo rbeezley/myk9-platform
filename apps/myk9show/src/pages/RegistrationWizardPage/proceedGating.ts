@@ -78,13 +78,24 @@ export function handlerClashReason(count: number, question?: string | null): str
   if (!question) {
     return `Choose who handles the second dog, or Decide at the show, to continue.${more}`;
   }
-  return `${question} Type a name below, or choose Decide at the show.${more}`;
+  return `${question} Answer it below.${more}`;
 }
 
 function handlerReason(count: number): string {
   return count === 1
     ? 'Assign a handler to the remaining entry to continue.'
     : `Assign a handler to each entry to continue (${count} remaining).`;
+}
+
+/** True when the handler question is the reason Next is blocked (higher-priority reasons win). */
+export function handlerClashIsBlocking(ctx: ProceedGatingContext): boolean {
+  return (
+    ctx.stepId === 'class-selection' &&
+    !ctx.cartOpenFailed &&
+    !ctx.classCopyBusy &&
+    ctx.hasSelectedClasses &&
+    ctx.unansweredHandlerClashCount > 0
+  );
 }
 
 export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {

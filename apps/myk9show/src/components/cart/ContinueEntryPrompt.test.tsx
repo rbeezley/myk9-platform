@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { ContinueEntryPrompt } from './ContinueEntryPrompt';
 import { useShowStore } from '@/store/showStore';
@@ -41,5 +42,29 @@ describe('ContinueEntryPrompt (MYK9-3176)', () => {
     render(<ContinueEntryPrompt />);
     const link = screen.getByRole('link', { name: 'Continue entry for Blue Sky Scent Work' });
     expect(link).toHaveAttribute('href', '/shows/s-1/register');
+  });
+
+  it('lets the exhibitor discard the saved entry', async () => {
+    const metadata = {
+      id: 'a',
+      showId: 's-1',
+      userId: 'u1',
+      timestamp: 1,
+      stepCompleted: 'class-selection',
+      title: 't',
+      preview: '1 dog',
+    };
+    localStorage.setItem(
+      draftKey('registration-draft', 's-1', 'u1', 'a'),
+      JSON.stringify({ metadata, data: { selectedDogs: ['d1'] } })
+    );
+    localStorage.setItem(
+      draftMetadataKey('registration-draft', 's-1', 'u1'),
+      JSON.stringify([metadata])
+    );
+    render(<ContinueEntryPrompt />);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard this entry' }));
+    expect(screen.queryByTestId('cart-continue-entry')).toBeNull();
+    expect(localStorage.getItem(draftKey('registration-draft', 's-1', 'u1', 'a'))).toBeNull();
   });
 });

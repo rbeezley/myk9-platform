@@ -69,7 +69,11 @@ import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
-import { proceedBlockedReason } from './proceedGating';
+import {
+  handlerClashIsBlocking,
+  proceedBlockedReason,
+  type ProceedGatingContext,
+} from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
 import { useShowHandlersByDog } from './useShowHandlersByDog';
@@ -722,7 +726,7 @@ export function useRegistrationWizardState() {
     showId,
     enabled: currentWorkflowMode === 'exhibitor',
   });
-  const proceedBlocked = proceedBlockedReason({
+  const proceedContext: ProceedGatingContext = {
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
@@ -746,7 +750,9 @@ export function useRegistrationWizardState() {
     blockedClassCount: registrationCapacity.blockedClassIds.size,
     capacityUnavailable,
     waiversBlockedReason: clubWaivers.blockedReason,
-  });
+  };
+  const proceedBlocked = proceedBlockedReason(proceedContext);
+  const handlerClashBlocking = handlerClashIsBlocking(proceedContext);
   const canProceed = () => proceedBlocked === null;
   const isLastStep = currentStep === steps.length - 1;
 
@@ -822,7 +828,7 @@ export function useRegistrationWizardState() {
     setHandlerAssignments,
     handlerClashDeferred,
     setHandlerClashDeferred,
-    handlerClashPending,
+    handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
     setClassCopyBusy,

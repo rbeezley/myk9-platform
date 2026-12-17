@@ -73,6 +73,8 @@ export interface EntryListEmptyStateProps {
   up: { label: string; to: string };
   onUp: () => void;
   onGoBack: () => void;
+  /** A host row (MYK9-3182) shown right under Up, as it is under the populated header. */
+  belowHeader?: React.ReactNode;
 }
 
 export const EntryListEmptyState: React.FC<EntryListEmptyStateProps> = ({
@@ -81,9 +83,11 @@ export const EntryListEmptyState: React.FC<EntryListEmptyStateProps> = ({
   up,
   onUp,
   onGoBack,
+  belowHeader,
 }) => (
   <div className="p-3">
     <RingsideUpButton label={up.label} onClick={onUp} />
+    {belowHeader}
     <div className="flex flex-col items-center justify-center gap-2 px-3 py-8 text-center text-muted-foreground">
       {/* These used semantic class names (`empty-state-icon`, `btn
           btn-secondary`, ...) that have had NO CSS since the Tailwind
@@ -111,6 +115,8 @@ export interface EntryListNotOnDeviceStateProps {
   up: { label: string; to: string };
   onUp: () => void;
   onGoBack: () => void;
+  /** A host row (MYK9-3182) shown right under Up, as it is under the populated header. */
+  belowHeader?: React.ReactNode;
 }
 
 /**
@@ -124,9 +130,11 @@ export const EntryListNotOnDeviceState: React.FC<EntryListNotOnDeviceStateProps>
   up,
   onUp,
   onGoBack,
+  belowHeader,
 }) => (
   <div className="p-3">
     <RingsideUpButton label={up.label} onClick={onUp} />
+    {belowHeader}
     <div className="flex flex-col items-center justify-center gap-2 px-3 py-8 text-center text-muted-foreground">
       <CloudOff size={48} aria-hidden="true" />
       <h2 className="m-0 text-lg font-semibold text-foreground">Entries are not on this device</h2>

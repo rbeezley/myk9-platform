@@ -105,6 +105,14 @@ describe('EntryListHeader', () => {
     expect(header).toContainElement(screen.getByRole('button', { name: 'Refresh entries' }));
   });
 
+  it('renders a host belowHeader row outside the sticky header, so it scrolls away (MYK9-3182)', () => {
+    renderHeader({ belowHeader: <div data-testid="host-row">Unread</div> });
+
+    const header = screen.getByRole('banner');
+    expect(screen.getByTestId('host-row')).toBeInTheDocument();
+    expect(header).not.toContainElement(screen.getByTestId('host-row'));
+  });
+
   it('shows the Up control with the parent name and goes to its fixed route', () => {
     render(
       <MemoryRouter initialEntries={['/at-show/show-1/class/c1']}>

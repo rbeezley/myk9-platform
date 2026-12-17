@@ -197,39 +197,35 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
   // for a show whose entries this device never downloaded (MYK9-1520).
   if (hasCompletedInitialLoad && entries.length === 0 && notOnDevice) {
     return (
-      <>
-        {context.belowHeader}
-        <EntryListNotOnDeviceState
-          className={classInfo?.className}
-          action={notOnDevice}
-          // A deep link can open this with no (or foreign) history, so go to the
-          // fixed class list the header's Up uses rather than back.
-          up={context.up}
-          onUp={() => navigate(context.up.to)}
-          onGoBack={() => navigate(context.up.to)}
-        />
-      </>
+      <EntryListNotOnDeviceState
+        className={classInfo?.className}
+        action={notOnDevice}
+        // A deep link can open this with no (or foreign) history, so go to the
+        // fixed class list the header's Up uses rather than back.
+        up={context.up}
+        onUp={() => navigate(context.up.to)}
+        onGoBack={() => navigate(context.up.to)}
+        belowHeader={context.belowHeader}
+      />
     );
   }
 
   // Empty state - the class(es) exist but have no entries
   if (hasCompletedInitialLoad && entries.length === 0) {
     return (
-      <>
-        {context.belowHeader}
-        <EntryListEmptyState
-          className={classInfo?.className}
-          description={
-            isCombined
-              ? 'Neither section has entries yet. They will appear here once they are registered.'
-              : "This class doesn't have any entries yet. Entries will appear once they are registered."
-          }
-          // Same as not-on-device: a deep link has no (or foreign) history.
-          up={context.up}
-          onUp={() => navigate(context.up.to)}
-          onGoBack={() => navigate(context.up.to)}
-        />
-      </>
+      <EntryListEmptyState
+        className={classInfo?.className}
+        description={
+          isCombined
+            ? 'Neither section has entries yet. They will appear here once they are registered.'
+            : "This class doesn't have any entries yet. Entries will appear once they are registered."
+        }
+        // Same as not-on-device: a deep link has no (or foreign) history.
+        up={context.up}
+        onUp={() => navigate(context.up.to)}
+        onGoBack={() => navigate(context.up.to)}
+        belowHeader={context.belowHeader}
+      />
     );
   }
 

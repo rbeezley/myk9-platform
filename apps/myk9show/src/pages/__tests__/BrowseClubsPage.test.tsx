@@ -298,6 +298,15 @@ describe('BrowseClubsPage (shared primitives migration)', () => {
     expect(screen.getByText('Golden State Dog Club')).toBeInTheDocument();
   });
 
+  it('opens an exhibitor on cards, not the staff table (MYK9-3180)', () => {
+    mockAuthReturn = { ...mockAuthReturn, userWithRoles: { roles: ['exhibitor'] } };
+
+    renderPage();
+
+    expect(screen.getByTestId('clubs-grid')).toBeInTheDocument();
+    expect(screen.queryByTestId('clubs-list')).not.toBeInTheDocument();
+  });
+
   it('honors a stored cards preference', () => {
     localStorage.setItem('view-pref-clubs', 'cards');
 

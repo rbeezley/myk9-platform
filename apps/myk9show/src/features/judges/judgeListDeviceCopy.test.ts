@@ -43,9 +43,11 @@ describe('judge list device copy (MYK9-3139)', () => {
   });
 
   it('never writes contact details to device storage', () => {
-    rememberJudgeList([judge], judgeListCopyKey());
+    const key = judgeListCopyKey();
+    if (!key) throw new Error('expected a signed-in account');
+    rememberJudgeList([judge], key);
 
-    const stored = window.localStorage.getItem(judgeListCopyKey());
+    const stored = window.localStorage.getItem(key);
     expect(stored).not.toBeNull();
     expect(stored).toContain('Pat');
     expect(stored).not.toContain('pat@example.com');

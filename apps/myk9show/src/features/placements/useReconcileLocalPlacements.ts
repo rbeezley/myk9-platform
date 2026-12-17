@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
@@ -39,14 +38,14 @@ function depsFor(showId: string): ReconcileDeps {
       (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
     blockedClasses: async classIds => {
       const pending = await replicatedEntriesTable.pendingClassesForShow(showId);
-      const blocked = new Set<string>();
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
       // scores through a download, so they are not the server's answer.
-      for (const classId of classIds) {
-        if (pending.all || pending.classIds.has(classId)) blocked.add(classId);
-        else if (await classHasUnsyncedReplicaScores(classId)) blocked.add(classId);
-      }
-      return blocked;
+      const unsynced = await replicatedEntriesTable.unsyncedClassIdsForShow(showId);
+      return new Set(
+        classIds.filter(
+          classId => pending.all || pending.classIds.has(classId) || unsynced.has(classId)
+        )
+      );
     },
     pullShow: async () => {
       // A download already running may have started before the last score was acknowledged.

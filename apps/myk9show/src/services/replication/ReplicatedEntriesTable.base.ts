@@ -78,22 +78,53 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
   /**
    * Which classes of a show hold a queued change (MYK9-3162). A change with no class it can be
    * tied to (a cold insert, a row not cached) counts against every class, never against none.
+   * A move-up counts against both its old class and its destination, which has no local row yet.
+   * One queue read, and one row lookup per entry however many writes it has queued.
    */
   async pendingClassesForShow(showId: string): Promise<{ all: boolean; classIds: Set<string> }> {
     const found = { all: false, classIds: new Set<string>() };
     if (!this.entryMutationManager) return { all: true, classIds: found.classIds };
     const mutations = await this.entryMutationManager.getPendingMutationsForTable('entries');
+    const rows = new Map<string, Awaited<ReturnType<typeof this.get>>>();
     for (const mutation of mutations) {
-      const row = await this.get(mutation.rowId);
+      if (!rows.has(mutation.rowId)) rows.set(mutation.rowId, await this.get(mutation.rowId));
+      const row = rows.get(mutation.rowId);
       const mutationShowId = mutation.data.show_id ?? mutation.data.showId ?? row?.showId;
       if (mutationShowId != null && mutationShowId !== showId) continue;
-      const classes = [mutation.data.class_id, mutation.data.classId, row?.classId].filter(
-        (value): value is string => typeof value === 'string' && value !== ''
-      );
+      const classes = [
+        mutation.data.class_id,
+        mutation.data.classId,
+        mutation.rpc?.args?.p_target_class_id,
+        row?.classId,
+      ].filter((value): value is string => typeof value === 'string' && value !== '');
       if (classes.length === 0) found.all = true;
       for (const classId of classes) found.classIds.add(classId);
     }
     return found;
+  }
+
+  /**
+   * Classes of a show holding a row that is dirty, local-only or has a refused upload, found
+   * with one read of the failed queue and one row read per entry (MYK9-3162). Entries with a
+   * queued change are covered by pendingClassesForShow.
+   */
+  async unsyncedClassIdsForShow(showId: string): Promise<Set<string>> {
+    const failed = this.entryMutationManager
+      ? await this.entryMutationManager.getFailedMutations()
+      : [];
+    const failedIds = new Set(
+      failed.filter(m => m.tableName === 'entries').map(m => String(m.rowId))
+    );
+    const classIds = new Set<string>();
+    for (const entry of await this.getEntriesByShow(showId)) {
+      if (!entry.classId || classIds.has(entry.classId)) continue;
+      const row = await this.getReplicatedRowIncludingOtherAccounts(entry.id);
+      const data = row?.data as { _localOnly?: unknown } | null | undefined;
+      if (failedIds.has(entry.id) || row?.isDirty || data?._localOnly === true) {
+        classIds.add(entry.classId);
+      }
+    }
+    return classIds;
   }
 
   /** Get the mutation ID from the last create/update operation */

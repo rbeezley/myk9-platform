@@ -230,11 +230,14 @@ export class MutationManager {
       }
       throw new Error(`Mutation queue overflow: ${pendingCount} pending`);
     }
-    if (capacity === 'warning') {
-      this.logger.warn(`[MutationManager] Queue warning: ${pendingCount} pending mutations`);
+    // The count the queue holds once this write commits: the save that reaches the warning size
+    // is the one that warns (the refusal above stays on the count before the write).
+    const afterWrite = pendingCount + 1;
+    if (getMutationQueueCapacity(afterWrite) === 'warning') {
+      this.logger.warn(`[MutationManager] Queue warning: ${afterWrite} pending mutations`);
       // Plain-words notice well before the refusal (MYK9-3135): announced once per crossing,
       // by announceQueued after the write commits, so a failed save never claims it was saved.
-      if (!this.backlogWarned) this.backlogWarningDue = pendingCount;
+      if (!this.backlogWarned) this.backlogWarningDue = afterWrite;
     } else {
       // Back under the threshold: the next crossing warns again.
       this.backlogWarned = false;

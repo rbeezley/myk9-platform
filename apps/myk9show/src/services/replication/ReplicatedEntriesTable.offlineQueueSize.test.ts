@@ -124,7 +124,7 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
     const [id] = await seedEntries(table, 1);
     const db = await databaseManager.getDatabase('entries');
     const tx = db.transaction(REPLICATION_STORES.PENDING_MUTATIONS, 'readwrite');
-    for (let i = 0; i < QUEUE_WARNING_THRESHOLD; i++) {
+    for (let i = 0; i < QUEUE_WARNING_THRESHOLD - 1; i++) {
       void tx.store.put({
         id: `filler-${i}`,
         authUserId: 'secretary',
@@ -147,7 +147,8 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
     } finally {
       window.removeEventListener('replication:queue-warning', onWarning);
     }
+    // The save that reaches the warning size warns, once; the next save does not repeat it.
     expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
-    expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 2);
+    expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 1);
   });
 });

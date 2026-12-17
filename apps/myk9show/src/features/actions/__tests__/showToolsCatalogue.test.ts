@@ -212,9 +212,7 @@ describe('search finds the destinations added after the first catalogue (MYK9-31
     expect(href(TAB_PATHS[3]!, 'show-tool-ribbon-counts')).toBe(
       `/shows/${SHOW_ID}/reports?report=ribbon-counts`
     );
-    expect(href(TAB_PATHS[1]!, 'show-tool-club-waivers')).toBe(
-      '?edit=true&editTab=venue&editFocus=club-waivers'
-    );
+    expect(href(TAB_PATHS[1]!, 'show-tool-club-waivers')).toBe('?edit=true&editTab=venue');
     expect(href(`/shows/${SHOW_ID}/trials/t1`, 'show-tool-day-of-entries')).toBe(
       `/shows/${SHOW_ID}?edit=true&editTab=venue&editFocus=day-of-entries`
     );

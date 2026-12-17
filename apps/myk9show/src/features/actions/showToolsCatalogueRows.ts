@@ -61,7 +61,7 @@ export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
     description: 'Waivers exhibitors accept at checkout',
     aliases: ['waiver', 'waivers', 'liability', 'release form', 'agreement', 'sign'],
     icon: 'edit',
-    href: editTab('venue', 'club-waivers'),
+    href: editTab('venue'),
   },
   {
     id: 'ribbon-counts',

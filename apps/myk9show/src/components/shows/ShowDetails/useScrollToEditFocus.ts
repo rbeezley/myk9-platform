@@ -10,18 +10,10 @@ const FOCUS_TAB: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
   'own-premium': 'venue',
   'day-of-entries': 'venue',
-  'club-waivers': 'venue',
 };
 
 /** About half a second of frames: the panel and its tab mount just after the link lands. */
 const FIND_FRAMES = 30;
-/**
- * About ten seconds for a target inside a section that downloads on first use (the Club waivers
- * card, `onDemandOnline`): the code can take that long on a slow connection. Offline it never
- * mounts, so the search ends here and the panel simply stays where it opened.
- */
-const ON_DEMAND_FIND_FRAMES = 600;
-const ON_DEMAND_TARGETS: readonly ShowEditFocus[] = ['club-waivers'];
 /** About a second and a half of frames to keep the target in view while the layout settles. */
 const SETTLE_FRAMES = 90;
 /** Space kept between the target and the edge of the scroller. */
@@ -29,7 +21,7 @@ const EDGE_MARGIN_PX = 16;
 /** Anything the secretary does themselves ends the scroll: it must never fight their hand. */
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
-/** A button, or a card heading made focusable with tabIndex -1 (Day-of entries, Club waivers). */
+/** A button, or a card heading made focusable with tabIndex -1 (Day-of entries). */
 const isFocusTarget = (target: HTMLElement) =>
   target.tagName === 'BUTTON' || target.getAttribute('tabindex') === '-1';
 
@@ -77,7 +69,6 @@ export function useScrollToEditFocus(
   useEffect(() => {
     if (!focus || FOCUS_TAB[focus] !== activeTab) return;
     let frames = 0;
-    const findFrames = ON_DEMAND_TARGETS.includes(focus) ? ON_DEMAND_FIND_FRAMES : FIND_FRAMES;
     let settled = 0;
     let handle = 0;
     let finished = false;
@@ -103,7 +94,7 @@ export function useScrollToEditFocus(
       const target = document.getElementById(SHOW_EDIT_FOCUS_TARGETS[focus]);
       if (!target) {
         frames += 1;
-        if (frames >= findFrames) return finish();
+        if (frames >= FIND_FRAMES) return finish();
       } else if (!revealInScroller(target)) {
         // No scroller of its own: the page scrolls, once.
         target.scrollIntoView({ block: 'center' });

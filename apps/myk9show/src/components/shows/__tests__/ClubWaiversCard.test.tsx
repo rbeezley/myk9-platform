@@ -66,20 +66,7 @@ describe('ClubWaiversCard', () => {
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('get_club_waiver_library', { p_show_id: 'show-1' })
     );
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
-  });
-
-  it('keeps the same heading, and its focus, when the library finishes loading (MYK9-3150)', async () => {
-    render(<ClubWaiversCard showId="show-1" />);
-    const heading = screen.getByText('Club waivers');
-    // Every Club waivers deep link (editFocus=club-waivers) scrolls to this id.
-    expect(heading).toHaveAttribute('id', 'club-waivers-heading');
-    heading.focus();
-    expect(heading).toHaveFocus();
-    await screen.findByRole('switch', { name: 'Require club waivers' });
-    expect(screen.getByText('Club waivers')).toBe(heading);
-    expect(heading).toHaveFocus();
-    expect(heading).toHaveAttribute('id', 'club-waivers-heading');
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('is off by default; turning it on lists the library and asks for a pick', async () => {

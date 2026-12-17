@@ -143,12 +143,14 @@ describe('offline unsent-change count for a two-day show (MYK9-3135)', () => {
     window.addEventListener('replication:queue-warning', onWarning);
     try {
       await table.updateCheckInStatus(id!, 'checked-in');
+      // The save that reaches the warning size warns, with that size.
+      expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
       await table.updateCheckInStatus(id!, 'at-gate');
+      // The next save does not repeat it.
+      expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
     } finally {
       window.removeEventListener('replication:queue-warning', onWarning);
     }
-    // The save that reaches the warning size warns, once; the next save does not repeat it.
-    expect(warned).toEqual([QUEUE_WARNING_THRESHOLD]);
     expect(await db.count(REPLICATION_STORES.PENDING_MUTATIONS)).toBe(QUEUE_WARNING_THRESHOLD + 1);
   });
 });

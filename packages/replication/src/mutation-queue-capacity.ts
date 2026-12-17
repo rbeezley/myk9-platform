@@ -8,6 +8,9 @@ export const QUEUE_WARNING_THRESHOLD = 5000;
 /** Maximum unsent changes; the next save is refused at this size. Twice the warning. */
 export const QUEUE_MAX_SIZE = 10000;
 
+/** Past the warning size, the notice repeats on every Nth save (the toast replaces itself). */
+export const BACKLOG_REMINDER_EVERY = 250;
+
 export type MutationQueueCapacity = 'ok' | 'warning' | 'overflow';
 
 export function getMutationQueueCapacity(count: number): MutationQueueCapacity {

@@ -15,7 +15,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Logger } from './dependencies';
 import { noopLogger } from './dependencies';
-import { getMutationQueueCapacity } from './mutation-queue-capacity';
+import {
+  BACKLOG_REMINDER_EVERY,
+  getMutationQueueCapacity,
+  QUEUE_WARNING_THRESHOLD,
+} from './mutation-queue-capacity';
 import { MutationQueueStore } from './MutationQueueStore';
 import { MutationIdentity } from './mutation-identity';
 import { abortableWait } from './abortable';
@@ -210,8 +214,6 @@ export class MutationManager {
     }
   }
 
-  /** True once the large-backlog notice went out; cleared when the queue falls back under it. */
-  private backlogWarned = false;
   /** The pending count to announce once the write that saw it has committed. */
   private backlogWarningDue: number | undefined;
 
@@ -230,17 +232,18 @@ export class MutationManager {
       }
       throw new Error(`Mutation queue overflow: ${pendingCount} pending`);
     }
-    // The count the queue holds once this write commits: the save that reaches the warning size
-    // is the one that warns (the refusal above stays on the count before the write).
+    // The count the queue holds once this write commits (the refusal above stays on the count
+    // before the write). Stateless on purpose (MYK9-3135): the save that reaches the warning
+    // size warns, then every BACKLOG_REMINDER_EVERY saves after it. A backlog that drains and
+    // grows back reaches the threshold again and warns again, with nothing to re-arm.
     const afterWrite = pendingCount + 1;
-    if (getMutationQueueCapacity(afterWrite) === 'warning') {
+    const overBy = afterWrite - QUEUE_WARNING_THRESHOLD;
+    if (overBy >= 0 && overBy % BACKLOG_REMINDER_EVERY === 0) {
       this.logger.warn(`[MutationManager] Queue warning: ${afterWrite} pending mutations`);
-      // Plain-words notice well before the refusal (MYK9-3135): announced once per crossing,
-      // by announceQueued after the write commits, so a failed save never claims it was saved.
-      if (!this.backlogWarned) this.backlogWarningDue = afterWrite;
+      // Announced by announceQueued after the write commits, so a failed save never claims
+      // it was saved.
+      this.backlogWarningDue = afterWrite;
     } else {
-      // Back under the threshold: the next crossing warns again.
-      this.backlogWarned = false;
       this.backlogWarningDue = undefined;
     }
   }
@@ -294,7 +297,6 @@ export class MutationManager {
     if (this.backlogWarningDue !== undefined) {
       const count = this.backlogWarningDue;
       this.backlogWarningDue = undefined;
-      this.backlogWarned = true;
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('replication:queue-warning', { detail: { count } }));
       }

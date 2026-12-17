@@ -10,7 +10,13 @@ import { formatRunQueueState, runQueueStateNote } from '@myk9/ringside/run-queue
 import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
 import { useMyEntryQueuePlaces, type QueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
-import { isTrialDayAhead, isTrialDayPast } from '@/pages/MyEntriesPage/modules/dayCheckIn';
+import { useNow } from '@/hooks/useNow';
+import { SELECTED_SHOW_PARAM } from '@/pages/MyEntriesPage/modules/myShowSections';
+import {
+  isTrialDayToday,
+  isTrialDayAhead,
+  isTrialDayPast,
+} from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import { parseLocalDateString } from '@/utils/dateLocal';
 import { isAwaitingServerPlace, withServerPlace } from '@/utils/showEntryRunQueue';
 import { formatFaultCount } from '@/features/_shared/faultLabel';
@@ -32,6 +38,7 @@ interface WhereToBeProps {
 }
 
 export function WhereToBe({ entries, showId }: WhereToBeProps) {
+  const now = new Date(useNow(60_000));
   const scheduleEntries = entries.filter(entry => isRunnableScheduleStatus(entry.entryStatus));
   // Only dogs the row already calls waiting can take a server-counted place.
   const places = useMyEntryQueuePlaces(
@@ -47,13 +54,17 @@ export function WhereToBe({ entries, showId }: WhereToBeProps) {
   );
   const hasPendingScheduleDetails = hasUnpublishedScheduleDetails(scheduleEntries);
 
-  // Group by day, preserving the sorted order from the hook (already by date+time).
-  const dayMap = new Map<string, EnrichedShowEntry[]>();
-  for (const e of scheduleEntries) {
-    const bucket = dayMap.get(e.trialDate);
-    if (bucket) bucket.push(e);
-    else dayMap.set(e.trialDate, [e]);
+  // Separate simultaneous trial days in different zones. Never guess an unloaded trial's day.
+  const dayMap = new Map<string, { today: boolean; dayEntries: EnrichedShowEntry[] }>();
+  for (const entry of scheduleEntries) {
+    const zone = timezoneByTrialId.get(entry.trialId);
+    const today = !!zone && isTrialDayToday(parseLocalDateString(entry.trialDate), zone, now);
+    const key = `${entry.trialDate}-${today}`;
+    const bucket = dayMap.get(key);
+    if (bucket) bucket.dayEntries.push(entry);
+    else dayMap.set(key, { today, dayEntries: [entry] });
   }
+  const days = [...dayMap.entries()].sort(([, a], [, b]) => Number(b.today) - Number(a.today));
 
   return (
     <div className="rounded-xl border border-border bg-card p-5 space-y-4">
@@ -66,11 +77,21 @@ export function WhereToBe({ entries, showId }: WhereToBeProps) {
         <p className="text-sm text-muted-foreground">{UNPUBLISHED_SCHEDULE_DETAILS_MESSAGE}</p>
       )}
 
-      {Array.from(dayMap.entries()).map(([date, dayEntries]) => (
-        <div key={date}>
+      {days.map(([key, { today, dayEntries }]) => (
+        <div key={key}>
           <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-            {dayEntries[0]?.dayLabel ?? date}
+            {today && 'Today · '}
+            {dayEntries[0]?.dayLabel ?? dayEntries[0]?.trialDate}
           </p>
+          {today && (
+            <Link
+              className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline"
+              to={`/exhibitor/entries?${SELECTED_SHOW_PARAM}=${encodeURIComponent(showId)}`}
+            >
+              Check-in on My Shows
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          )}
           <div className="space-y-1.5">
             {dayEntries.map(entry => (
               <TimelineRow

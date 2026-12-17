@@ -78,7 +78,12 @@ export function useClassJudgeAssignment(
     () => selectQualifiedJudges(judges, organization),
     [judges, organization]
   );
-  const showUnavailable = !showKnown && (showQuery.isError || showQuery.fetchStatus === 'paused');
+  // Not "unavailable" until the device copy has been read too, so a reload with no signal does
+  // not flash the error line while the show row is still being read.
+  const showUnavailable =
+    !showKnown &&
+    !replicaShow.isPending &&
+    (showQuery.isError || showQuery.fetchStatus === 'paused');
   const judgeListStatus: JudgeListStatus =
     (judgesUnavailable && !copiedJudges) || showUnavailable
       ? 'error'

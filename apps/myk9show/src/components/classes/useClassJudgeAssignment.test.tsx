@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   copy: undefined as unknown,
   show: { data: { organization: 'AKC' } as unknown, isError: false, fetchStatus: 'idle' as string },
   replicaShow: null as unknown,
+  holdReplicaRead: false,
 }));
 
 vi.mock('@/hooks/queries/useShowsDatabase', () => ({
@@ -23,7 +24,10 @@ vi.mock('@/features/judges/judgeListDeviceCopy', () => ({
   recallJudgeList: () => state.copy,
 }));
 vi.mock('@/services/replication', () => ({
-  replicatedShowsTable: { getShowById: async () => state.replicaShow },
+  replicatedShowsTable: {
+    getShowById: () =>
+      state.holdReplicaRead ? new Promise(() => undefined) : Promise.resolve(state.replicaShow),
+  },
 }));
 vi.mock('@/services/database/judges', () => ({ upsertClassJudgeAssignment: vi.fn() }));
 
@@ -52,6 +56,7 @@ describe('class judge picker with no connection (MYK9-3139)', () => {
     state.copy = undefined;
     state.show = { data: { organization: 'AKC' }, isError: false, fetchStatus: 'idle' };
     state.replicaShow = null;
+    state.holdReplicaRead = false;
   });
 
   it('uses the device copy when the live list is unavailable, still limited to the show registry', () => {
@@ -108,5 +113,14 @@ describe('class judge picker with no connection (MYK9-3139)', () => {
 
     expect(result.current.judgeListStatus).toBe('ready');
     expect(result.current.judgeNamesFor('judge-1')?.name).toBe('Pat Judge');
+  });
+
+  it('reads as loading, not as an error, while the device copy of the show is still being read', () => {
+    state.copy = copied;
+    state.show = { data: undefined, isError: false, fetchStatus: 'paused' };
+    state.holdReplicaRead = true;
+    const { result } = renderHook(() => useClassJudgeAssignment('show-1', true), { wrapper });
+
+    expect(result.current.judgeListStatus).toBe('loading');
   });
 });

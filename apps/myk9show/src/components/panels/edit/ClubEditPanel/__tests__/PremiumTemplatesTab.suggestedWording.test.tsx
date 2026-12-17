@@ -89,7 +89,7 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
         name: 'Add suggested judging hours and Detective limit wording',
       })
     ).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain('Detective team limit');
+    expect(screen.getByRole('alert').textContent).toContain('number of Detective teams');
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
 
     const notes = screen.getByDisplayValue(/Crating is available\./) as HTMLTextAreaElement;
@@ -108,5 +108,46 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
         }),
       })
     );
+  });
+
+  it('holds Save while the Detective number is missing, even when the placeholder was deleted (MYK9-3129)', () => {
+    templatesRef.current = [template];
+    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add suggested judging hours and Detective limit wording',
+      })
+    );
+    const notes = screen.getByDisplayValue(/Judging is limited/) as HTMLTextAreaElement;
+    fireEvent.change(notes, { target: { value: notes.value.replace('[number] ', '') } });
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(notes, {
+      target: { value: notes.value.replace('class is limited to ', 'class is limited to 12 ') },
+    });
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(
+      false
+    );
+  });
+
+  it('offers both suggestions in either order and never overwrites or repeats the notes (MYK9-3129)', () => {
+    templatesRef.current = [{ ...template, additionalNotes: null }];
+    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add suggested judging hours and Detective limit wording',
+      })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
+    );
+    const notes = screen.getByDisplayValue(/Judging is limited/) as HTMLTextAreaElement;
+    expect(notes.value.startsWith('Judging is limited to 8 hours')).toBe(true);
+    expect(notes.value).toContain(SUGGESTED_AKC_NOTICES);
+    expect(notes.value.split(SUGGESTED_AKC_NOTICES)).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: 'Use suggested AKC safety and conduct wording' })
+    ).toBeNull();
   });
 });

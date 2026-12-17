@@ -32,10 +32,10 @@ import { SuggestedWordingButton } from './SuggestedWordingButton';
 import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
-  SUGGESTED_LIMITS_BLANK,
+  SUGGESTED_ENTRY_LIMITS,
+  appendSuggestedWording,
+  entryLimitProblem,
   hasSuggestedEntryLimits,
-  hasUnfilledLimitBlank,
-  withSuggestedEntryLimits,
 } from '@/features/premium/premiumSuggestedWording';
 
 interface Props {
@@ -330,7 +330,13 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             <SuggestedWordingButton
               label="Use suggested AKC safety and conduct wording"
               value={form.additionalNotes}
-              onUse={() => setForm(f => ({ ...f, additionalNotes: SUGGESTED_AKC_NOTICES }))}
+              hidden={(form.additionalNotes ?? '').includes(SUGGESTED_AKC_NOTICES)}
+              onUse={() =>
+                setForm(f => ({
+                  ...f,
+                  additionalNotes: appendSuggestedWording(f.additionalNotes, SUGGESTED_AKC_NOTICES),
+                }))
+              }
             />
             <SuggestedWordingButton
               label="Add suggested judging hours and Detective limit wording"
@@ -339,13 +345,16 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               onUse={() =>
                 setForm(f => ({
                   ...f,
-                  additionalNotes: withSuggestedEntryLimits(f.additionalNotes),
+                  additionalNotes: appendSuggestedWording(
+                    f.additionalNotes,
+                    SUGGESTED_ENTRY_LIMITS
+                  ),
                 }))
               }
             />
-            {hasUnfilledLimitBlank(form.additionalNotes) && (
+            {entryLimitProblem(form.additionalNotes) && (
               <p className="text-xs text-destructive" role="alert">
-                Replace {SUGGESTED_LIMITS_BLANK} with your Detective team limit before you save.
+                {entryLimitProblem(form.additionalNotes)}
               </p>
             )}
           </div>
@@ -378,7 +387,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               onClick={save}
               disabled={
                 !form.name ||
-                hasUnfilledLimitBlank(form.additionalNotes) ||
+                entryLimitProblem(form.additionalNotes) !== null ||
                 createMutation.isPending ||
                 updateMutation.isPending
               }

@@ -3,10 +3,9 @@ import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
   SUGGESTED_ENTRY_LIMITS,
-  SUGGESTED_LIMITS_BLANK,
   hasSuggestedEntryLimits,
-  hasUnfilledLimitBlank,
-  withSuggestedEntryLimits,
+  appendSuggestedWording,
+  entryLimitProblem,
 } from '../premiumSuggestedWording';
 
 describe('suggested AKC premium wording (MYK9-3127)', () => {
@@ -39,17 +38,25 @@ describe('suggested AKC premium wording (MYK9-3127)', () => {
 
 describe('suggested entry-limit wording (MYK9-3129)', () => {
   it('follows the notes already written, or stands alone when there are none', () => {
-    expect(withSuggestedEntryLimits(null)).toBe(SUGGESTED_ENTRY_LIMITS);
-    expect(withSuggestedEntryLimits('  Crating is available.  ')).toBe(
+    expect(appendSuggestedWording(null, SUGGESTED_ENTRY_LIMITS)).toBe(SUGGESTED_ENTRY_LIMITS);
+    expect(appendSuggestedWording('  Crating is available.  ', SUGGESTED_ENTRY_LIMITS)).toBe(
       `Crating is available.\n\n${SUGGESTED_ENTRY_LIMITS}`
     );
   });
 
-  it('notices when it has been added and when the Detective number is still the placeholder', () => {
-    const added = withSuggestedEntryLimits(null);
-    expect(hasSuggestedEntryLimits(added)).toBe(true);
-    expect(hasUnfilledLimitBlank(added)).toBe(true);
-    expect(hasUnfilledLimitBlank(added.replace(SUGGESTED_LIMITS_BLANK, '30'))).toBe(false);
+  it('notices when it has been added', () => {
+    expect(hasSuggestedEntryLimits(appendSuggestedWording(null, SUGGESTED_ENTRY_LIMITS))).toBe(
+      true
+    );
     expect(hasSuggestedEntryLimits('Our own notes.')).toBe(false);
+  });
+
+  it('flags the placeholder and a deleted number, and accepts a typed number or no sentence', () => {
+    expect(entryLimitProblem(SUGGESTED_ENTRY_LIMITS)).not.toBeNull();
+    expect(entryLimitProblem(SUGGESTED_ENTRY_LIMITS.replace('[number] ', ''))).not.toBeNull();
+    expect(entryLimitProblem(SUGGESTED_ENTRY_LIMITS.replace('[number]', 'many'))).not.toBeNull();
+    expect(entryLimitProblem(SUGGESTED_ENTRY_LIMITS.replace('[number]', '30'))).toBeNull();
+    expect(entryLimitProblem('Detectives are welcome.')).toBeNull();
+    expect(entryLimitProblem(null)).toBeNull();
   });
 });

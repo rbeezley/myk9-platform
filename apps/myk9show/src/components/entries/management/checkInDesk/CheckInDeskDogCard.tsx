@@ -1,3 +1,4 @@
+import { StatusChange } from '@/components/common/StatusChange';
 import { checkInDogAriaLabel, checkInDogLabel } from './checkInResultLines';
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
@@ -101,12 +102,14 @@ export function CheckInDeskDogCard({
         {dog.rows.map(row => {
           const putBackReason = deskPutBackReason(row, isOnline);
           const badge = (
-            <StatusBadge
-              family="entry"
-              status={row.statusValue}
-              label={row.statusLabel}
-              className="shrink-0 text-xs"
-            />
+            <StatusChange value={row.statusLabel}>
+              <StatusBadge
+                family="entry"
+                status={row.statusValue}
+                label={row.statusLabel}
+                className="shrink-0 text-xs"
+              />
+            </StatusChange>
           );
           return (
             <li

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planCopy } from './ClassSelectionStep.copyPlan';
+import { applyAllLabel, applyAllScope, planCopy } from './ClassSelectionStep.copyPlan';
 import type { ElementGroup, LevelInfo } from './ClassSelectionStep.types';
 
 const level = (classId: string, over: Partial<LevelInfo> = {}): LevelInfo => ({
@@ -289,5 +289,50 @@ describe('planCopy (MYK9-3092)', () => {
       }),
     });
     expect(plan).toEqual({ additions: [], skipped: [], alreadySelected: 0 });
+  });
+});
+
+describe('Apply to all trials scope (MYK9-3149)', () => {
+  const held = () =>
+    trials({
+      t1: [
+        group('Interior', [
+          level('i-nov', { section: 'B', displayLabel: 'Novice B', isAlreadyEntered: true }),
+        ]),
+        group('Buried', [
+          level('b-mas', { level: 'Master', displayLabel: 'Master', isSelected: true }),
+        ]),
+      ],
+      t2: [
+        group('Interior', [level('i-nov2', { section: 'B', displayLabel: 'Novice B' })]),
+        group('Buried', [level('b-mas2', { level: 'Master', displayLabel: 'Master' })]),
+      ],
+    });
+
+  it('copies only the picks made now, not classes already entered', () => {
+    const plan = planCopy({
+      sourceTrialId: 't1',
+      targetTrialIds: ['t2'],
+      groupsByTrial: held(),
+      sourceScope: 'current',
+    });
+    expect(plan.additions.map(a => a.classId)).toEqual(['b-mas2']);
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it('names the picks in the label and counts them', () => {
+    const scope = applyAllScope(held().get('t1')!);
+    expect(scope.kind).toBe('picks');
+    expect(applyAllLabel(scope, 3)).toBe('Copy 1 class to 3 trials');
+  });
+
+  it('falls back to entered classes when nothing new is picked, and says so', () => {
+    const groups = [
+      group('Interior', [level('i1', { isAlreadyEntered: true })]),
+      group('Buried', [level('b1', { isAlreadyEntered: true })]),
+    ];
+    const scope = applyAllScope(groups);
+    expect(scope.kind).toBe('entered');
+    expect(applyAllLabel(scope, 1)).toBe('Copy 2 entered classes to 1 trial');
   });
 });

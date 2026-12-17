@@ -9,6 +9,7 @@ import { getMoveUpErrorMessage } from '@/services/replication/moveUpEntryRpc';
 import { STATUS_UNDO_WINDOW_MS, showUndoToast } from '@/lib/undoToast';
 import { classChangedMessage } from './dayOfMessages';
 import { useMessageStore } from '@/store/messageStore';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import type { ExhibitorCheckInGroup } from '@/hooks/queries/useCheckInReport';
 import type { ShowDayDetailRow } from '@/types/show-day-types';
 import {
@@ -66,6 +67,7 @@ export function useShowMapActionExecutor({
   entryLabelOf,
 }: UseShowMapActionExecutorInput) {
   const queryClient = useQueryClient();
+  const isOnline = useIsOnline();
   const [moveUpAction, setMoveUpAction] = useState<ShowMapAction | null>(null);
   const [messageAction, setMessageAction] = useState<ShowMapAction | null>(null);
   const getOrCreateThread = useMessageStore(s => s.getOrCreateThread);
@@ -250,6 +252,9 @@ export function useShowMapActionExecutor({
   });
 
   const moveUpMutation = useMutation({
+    // MYK9-3139: it must run with no connection (it saves on the device), not wait for one,
+    // and a paused mutation is lost on a reload.
+    networkMode: 'always',
     mutationFn: async ({
       action,
       targetClassId,
@@ -262,7 +267,14 @@ export function useShowMapActionExecutor({
       const entryId = sourceIdFromShowMapNodeId(action.nodeId, 'entry');
       if (!entryId) throw new Error('Unable to find the entry for this action.');
 
-      return moveUpShowMapEntry({ entryId, targetClassId, reason, anyOpenClass: true });
+      return moveUpShowMapEntry({
+        entryId,
+        targetClassId,
+        reason,
+        anyOpenClass: true,
+        // MYK9-3139: no connection. The change is saved here and sent when it returns.
+        queueWhenOffline: !isOnline,
+      });
     },
     onSuccess: (result, { action, targetClassId }) => {
       const lastMoveUp: LastShowMapMoveUp = {
@@ -274,11 +286,18 @@ export function useShowMapActionExecutor({
         classId: action.classId,
       };
       setMoveUpAction(null);
-      showUndoToast({
-        message: classChangedMessage(lastMoveUp.entryLabel, result.targetClassName),
-        onUndo: () => undoMoveUpMutation.mutate(lastMoveUp),
-        duration: STATUS_UNDO_WINDOW_MS,
-      });
+      if (result.queued) {
+        // Not sent yet, so there is nothing for the server's Move back to undo.
+        toast.success(classChangedMessage(lastMoveUp.entryLabel, result.targetClassName), {
+          description: SHOW_MAP_COPY.moveUpQueued,
+        });
+      } else {
+        showUndoToast({
+          message: classChangedMessage(lastMoveUp.entryLabel, result.targetClassName),
+          onUndo: () => undoMoveUpMutation.mutate(lastMoveUp),
+          duration: STATUS_UNDO_WINDOW_MS,
+        });
+      }
       onEntriesChanged?.();
     },
     onError: error => {

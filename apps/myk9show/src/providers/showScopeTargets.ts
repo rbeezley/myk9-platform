@@ -9,6 +9,7 @@
  */
 import type { UploadCompleteEventDetail } from '@myk9/replication';
 import { replicatedTrialsTable } from '@/services/replication';
+import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 import type { UploadSyncTarget } from './ringsideUploadSyncTargets';
 
 type TargetName = UploadSyncTarget['name'];
@@ -84,7 +85,12 @@ export async function targetsForUploadedEntryInserts(
 ): Promise<UploadSyncTarget[]> {
   const rowIds = new Set(
     (detail.mutations ?? [])
-      .filter(row => row.tableName === 'entries' && row.operation === 'INSERT' && !row.rpcName)
+      .filter(
+        row =>
+          row.tableName === 'entries' &&
+          // MYK9-3139: a saved class change makes the server create the new class's row.
+          ((row.operation === 'INSERT' && !row.rpcName) || row.rpcName === MOVE_UP_ENTRY_RPC)
+      )
       .map(row => row.rowId)
   );
   const showIds = new Set<string>();

@@ -39,6 +39,7 @@ import {
 } from './secretaryPostgrest';
 import type { SecretaryEntry } from './secretaryTypes';
 import { joinRowsOrEmpty } from '../_shared/readRows';
+import { hasUnsyncedLocalWrite, withLocalPlacements } from './secretaryLocalPlacements';
 
 interface SecretaryPerson {
   id: string;
@@ -104,11 +105,6 @@ function numberFrom(value: unknown): number | null {
 
 function booleanFrom(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null;
-}
-
-/** The row carries a local write the server has not acknowledged (the reads.ts pending signal). */
-function hasUnsyncedLocalWrite(entry: ReplicatedEntry): boolean {
-  return entry._syncStatus !== undefined && entry._syncStatus !== 'synced';
 }
 
 function replicatedField(entry: ReplicatedEntry, camel: string, snake: string): unknown {
@@ -494,5 +490,9 @@ export async function getReplicatedSecretaryEntriesForShow(showId: string) {
       (a.created_at ?? a.submitted_at ?? a.id).localeCompare(b.created_at ?? b.submitted_at ?? b.id)
     );
 
-  return { data, error: null, isColdStore };
+  return {
+    data: await withLocalPlacements(showId, entriesWithOwners, data),
+    error: null,
+    isColdStore,
+  };
 }

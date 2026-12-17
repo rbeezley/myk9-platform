@@ -234,6 +234,7 @@ const EXPECTED_SUBMIT = {
   targetClassId: 'advanced',
   reason: undefined,
   anyOpenClass: true,
+  queueWhenOffline: false,
 };
 
 beforeEach(() => {
@@ -288,6 +289,21 @@ describe('Change class: two doors, one action (MYK9-1614)', () => {
     expect(mocks.moveUpShowMapEntry).toHaveBeenCalledTimes(1);
     // The form holds its own copy of the entries; it must re-read after the change.
     await waitFor(() => expect(onEntryRestored).toHaveBeenCalledTimes(1));
+  });
+
+  it('with no connection the same call asks to save the change on the device (MYK9-3139)', async () => {
+    mocks.isOnline.mockReturnValue(false);
+    const { user } = render(<EntryListCard {...cardProps} entries={[makeFormEntry()]} />);
+    await user.click(screen.getByRole('button', { name: /Actions for Rex/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Change class/ }));
+    await chooseAdvancedAndConfirm(user);
+
+    await waitFor(() =>
+      expect(mocks.moveUpShowMapEntry).toHaveBeenCalledWith({
+        ...EXPECTED_SUBMIT,
+        queueWhenOffline: true,
+      })
+    );
   });
 
   it('lists the dog’s own-trial classes and leaves out the class it is already in', async () => {
@@ -371,15 +387,15 @@ describe('entry form Change class eligibility (MYK9-1614)', () => {
     await waitFor(() => expect(item).toHaveTextContent('This entry has already run.'));
   });
 
-  it('the offline reason still wins on a started class', async () => {
+  it('a class that has started still leaves Change class enabled offline', async () => {
     rawClasses = [
       rawClass('novice-a', 'Novice', 'A', 'In Progress'),
       rawClass('advanced', 'Advanced', ''),
     ];
     mocks.isOnline.mockReturnValue(false);
     const item = await openMenu(makeFormEntry());
-    await waitFor(() => expect(item).toHaveAttribute('data-disabled'));
-    expect(item).toHaveTextContent('Changing a class needs a connection.');
+    expect(item).not.toHaveAttribute('data-disabled');
+    expect(item).not.toHaveTextContent('needs a connection');
   });
 
   it('is disabled with the reason for an entry that has already run', async () => {
@@ -394,10 +410,10 @@ describe('entry form Change class eligibility (MYK9-1614)', () => {
     expect(item).toHaveTextContent('Accept this entry first.');
   });
 
-  it('is disabled with the reason when offline (the move is an online-only RPC)', async () => {
+  it('stays enabled when offline (MYK9-3139: the change is saved on the device)', async () => {
     mocks.isOnline.mockReturnValue(false);
     const item = await openMenu(makeFormEntry());
-    await waitFor(() => expect(item).toHaveAttribute('data-disabled'));
-    expect(item).toHaveTextContent('Changing a class needs a connection.');
+    expect(item).not.toHaveAttribute('data-disabled');
+    expect(item).not.toHaveTextContent('needs a connection');
   });
 });

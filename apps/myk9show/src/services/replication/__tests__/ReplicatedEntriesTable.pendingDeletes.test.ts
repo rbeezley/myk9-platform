@@ -115,6 +115,7 @@ describe('ReplicatedEntriesTable pending deletes (MYK9-762)', () => {
         data: { show_id: 'show-2', class_id: 'class-9' },
       })
     );
+    await seed({ id: 'moved', classId: 'class-3', showId: 'show-1' });
     pending.push(
       fromAny<PendingMutation, unknown>({
         tableName: 'entries',
@@ -126,7 +127,7 @@ describe('ReplicatedEntriesTable pending deletes (MYK9-762)', () => {
     );
     const named = await table.pendingClassesForShow('show-1');
     expect(named.all).toBe(false);
-    expect([...named.classIds].sort()).toEqual(['class-1', 'class-2']);
+    expect([...named.classIds].sort()).toEqual(['class-1', 'class-2', 'class-3']);
 
     pending.push(
       fromAny<PendingMutation, unknown>({
@@ -134,6 +135,19 @@ describe('ReplicatedEntriesTable pending deletes (MYK9-762)', () => {
         operation: 'INSERT',
         rowId: 'cold-entry',
         data: { id: 'cold-entry', show_id: 'show-1' },
+      })
+    );
+    expect((await table.pendingClassesForShow('show-1')).all).toBe(true);
+
+    // A move-up whose source row is not cached: the destination never stands in for the source.
+    pending.length = 0;
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'RPC',
+        rowId: 'uncached-move',
+        data: { show_id: 'show-1' },
+        rpc: { name: 'move_up_entry', args: { p_target_class_id: 'class-2' } },
       })
     );
     expect((await table.pendingClassesForShow('show-1')).all).toBe(true);

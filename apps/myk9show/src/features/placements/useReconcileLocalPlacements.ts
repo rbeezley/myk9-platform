@@ -38,14 +38,16 @@ function depsFor(showId: string): ReconcileDeps {
       (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
     blockedClasses: async classIds => {
       const pending = await replicatedEntriesTable.pendingClassesForShow(showId);
-      // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
-      // scores through a download, so they are not the server's answer.
-      const unsynced = await replicatedEntriesTable.unsyncedClassIdsForShow(showId);
-      return new Set(
-        classIds.filter(
-          classId => pending.all || pending.classIds.has(classId) || unsynced.has(classId)
-        )
+      const blocked = new Set(
+        classIds.filter(classId => pending.all || pending.classIds.has(classId))
       );
+      if (blocked.size === classIds.length) return blocked;
+      // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
+      // scores through a download, so they are not the server's answer. Classes already blocked
+      // are not looked at again.
+      const unsynced = await replicatedEntriesTable.unsyncedClassIdsForShow(showId, blocked);
+      for (const classId of classIds) if (unsynced.has(classId)) blocked.add(classId);
+      return blocked;
     },
     pullShow: async () => {
       // A download already running may have started before the last score was acknowledged.

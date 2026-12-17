@@ -7,7 +7,9 @@ import {
   type RegistryId,
 } from '@/features/registries';
 import { useClubPremiumTemplates } from '@/hooks/queries/usePremiumTemplates';
-import type { ClubPremiumTemplate } from '@/types/premium-types';
+import { useClubVenueProfiles } from '@/hooks/queries/useClubVenueProfiles';
+import { profileForShow, resolveShowVenueContacts } from './venueProfileForShow';
+import type { ClubPremiumTemplate, ClubVenueProfile } from '@/types/premium-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { fetchShowClubOfficers } from '@/services/database/club-memberships/officers';
 import { fetchShowCommittee, getCommittee } from '@/services/database/club-memberships/committee';
@@ -194,6 +196,23 @@ export interface PremiumRequirements {
   loading?: boolean;
 }
 
+/** The template with its vet and hotels replaced by the show's venue profile where it has them. */
+function withVenueContacts(
+  template: ClubPremiumTemplate | null,
+  profile: ClubVenueProfile | null
+): ClubPremiumTemplate | null {
+  if (!profile) return template;
+  const { vetClinic, accommodations } = resolveShowVenueContacts(template, profile);
+  const base = template ?? ({ accommodations: [] } as unknown as ClubPremiumTemplate);
+  return {
+    ...base,
+    vetClinicName: vetClinic?.name ?? null,
+    vetClinicAddress: vetClinic?.address ?? null,
+    vetClinicPhone: vetClinic?.phone ?? null,
+    accommodations: accommodations as ClubPremiumTemplate['accommodations'],
+  };
+}
+
 const personName = (p: { firstName: string; lastName: string } | undefined) =>
   p ? `${p.firstName} ${p.lastName}`.trim() || null : null;
 
@@ -239,6 +258,10 @@ export function usePremiumRequirements(
   const templates = useClubPremiumTemplates(
     enabled && registry === 'ASCA' ? (show.clubId ?? '') : ''
   );
+  // MYK9-3128: the vet and hotels come from the show's venue profile where it has them.
+  const venueProfiles = useClubVenueProfiles(
+    enabled && registry === 'ASCA' ? (show.clubId ?? '') : ''
+  );
   // MYK9-2292: ASCA §1.5.7. The affiliation is typed on each judge's person record, which the
   // device's judge roster does not carry, so it is read (online) only where the roster is held.
   const affiliations = useQuery({
@@ -260,6 +283,7 @@ export function usePremiumRequirements(
     committee.isLoading ||
     officers.isLoading ||
     templates.isLoading ||
+    venueProfiles.isLoading ||
     affiliations.isLoading
   ) {
     return { items: [], registry, loading: true };
@@ -275,10 +299,10 @@ export function usePremiumRequirements(
     unavailable.add('secretaryContact');
     unavailable.add('chairContact');
   }
-  if (!templates.data) {
+  if (!templates.data) unavailable.add('awards');
+  if (!templates.data || venueProfiles.isError) {
     unavailable.add('vetClinic');
     unavailable.add('accommodations');
-    unavailable.add('awards');
   }
   if (!committee.data) unavailable.add('committee');
   if (!officers.data) unavailable.add('officers');
@@ -303,7 +327,10 @@ export function usePremiumRequirements(
     officers: officers.data,
     // The template the premium would read: the first live trial's type, else the default.
     template: templates.data
-      ? selectPremiumTemplate(templates.data, firstLiveTrialType(trials))
+      ? withVenueContacts(
+          selectPremiumTemplate(templates.data, firstLiveTrialType(trials)),
+          profileForShow(venueProfiles.data ?? [], show)
+        )
       : undefined,
   });
   return {

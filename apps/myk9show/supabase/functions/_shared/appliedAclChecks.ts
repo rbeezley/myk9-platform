@@ -43,6 +43,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   club_committee_members: 'SELECT,INSERT,UPDATE,DELETE',
   club_officers: 'SELECT,INSERT,UPDATE,DELETE',
   club_premium_templates: 'SELECT,INSERT,UPDATE,DELETE',
+  club_venue_profiles: 'SELECT,INSERT,UPDATE,DELETE',
   club_registry_numbers: 'SELECT,INSERT,UPDATE,DELETE',
   club_stripe_accounts: 'SELECT',
   clubs: 'SELECT,INSERT,UPDATE,DELETE',

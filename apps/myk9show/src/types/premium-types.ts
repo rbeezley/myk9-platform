@@ -60,6 +60,30 @@ export interface ClubPremiumTemplate {
   updatedAt: string;
 }
 
+/** MYK9-3128: one clinic, hospital, hotel or campground. */
+export interface VenueContact {
+  name: string;
+  address: string;
+  phone: string;
+}
+
+/** MYK9-3128: what a club knows about one venue; the premium reads the profile for the show's venue. */
+export interface ClubVenueProfile {
+  id: string;
+  clubId: string;
+  venueName: string;
+  vetClinicName: string | null;
+  vetClinicAddress: string | null;
+  vetClinicPhone: string | null;
+  emergencyLine: string | null;
+  hospitals: VenueContact[];
+  accommodations: VenueContact[];
+  campgrounds: VenueContact[];
+  directions: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PremiumSupplemental {
   vetClinic: { name: string; address: string; phone: string } | null;
   accommodations: Array<{ name: string; address: string; phone: string }>;

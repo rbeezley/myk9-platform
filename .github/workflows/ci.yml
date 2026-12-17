@@ -35,9 +35,11 @@ on:
 # leave the queued PR without a verdict; the event name in the key keeps it
 # apart from the later `main` push run for the same SHA (that run's
 # `queue-verdict` job waits on the queue run; a shared group would deadlock).
+# A manual re-run of a `main` run (run_attempt > 1) gets its own group, so an
+# old commit's retry can never replace the newest commit's queued run.
 # scripts/qa/ci-concurrency.test.ts pins all three cases.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref == 'refs/heads/main' && github.run_attempt > 1 && format('rerun-{0}-{1}', github.run_id, github.run_attempt) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}
 
 env:

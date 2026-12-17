@@ -29,17 +29,21 @@ describe('CI concurrency', () => {
 
   it('keys merge-queue runs by event and SHA, and lets main pushes share one never-cancelling group', () => {
     expect(block).toContain(
-      "group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref }}"
+      "group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && format('{0}-{1}', github.event_name, github.sha) || github.ref == 'refs/heads/main' && github.run_attempt > 1 && format('rerun-{0}-{1}', github.run_id, github.run_attempt) || github.ref }}"
     );
     expect(block).toContain(
       "cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'merge_group' }}"
     );
   });
 
-  it('still keys PR runs by ref (positive control that the expression has both arms)', () => {
-    expect(block).toMatch(
-      /&& format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \|\| github\.ref \}\}/
+  it('gives a manual re-run of a main run its own group so it cannot replace the newest queued run', () => {
+    expect(block).toContain(
+      "github.ref == 'refs/heads/main' && github.run_attempt > 1 && format('rerun-{0}-{1}', github.run_id, github.run_attempt)"
     );
+  });
+
+  it('still keys PR runs by ref (positive control that the expression has both arms)', () => {
+    expect(block).toMatch(/\|\| github\.ref \}\}/);
   });
 });
 

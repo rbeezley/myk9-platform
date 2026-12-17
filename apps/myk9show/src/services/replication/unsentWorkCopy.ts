@@ -157,9 +157,14 @@ function asWaitingChange(change: PendingMutation, accountId: string): PendingMut
  * whatever is already waiting. A change already on this laptop (same id) is left alone, so
  * loading the same file twice sends nothing twice. All or nothing: one transaction.
  */
+export interface QueueSequencer {
+  next: (persisted: number | undefined) => number;
+}
+
 export async function restoreUnsentWorkCopy(
   copy: UnsentWorkCopy,
-  accountId: string
+  accountId: string,
+  sequencer: QueueSequencer
 ): Promise<RestoreCopyResult> {
   if (copy.accountId !== accountId) {
     return {
@@ -173,6 +178,7 @@ export async function restoreUnsentWorkCopy(
       REPLICATION_STORES.PENDING_MUTATIONS,
       REPLICATION_STORES.FAILED_MUTATIONS,
       REPLICATION_STORES.SYNC_METADATA,
+      REPLICATION_STORES.REPLICATED_TABLES,
     ],
     'readwrite'
   );
@@ -195,10 +201,38 @@ export async function restoreUnsentWorkCopy(
       };
     }
 
-    const record = (await metadata.get(SEQUENCE_METADATA_KEY)) as { value?: number } | undefined;
-    let sequence = Math.max(record?.value ?? 0, ...existing.map(m => m.sequenceNumber ?? 0));
+    // A change to a row this laptop has never loaded cannot show a conflict if the server's
+    // copy has moved on, so the show's data must be on this laptop first.
+    const rows = tx.objectStore(REPLICATION_STORES.REPLICATED_TABLES);
+    let missingRows = 0;
     for (const change of toAdd) {
-      sequence += 1;
+      if (change.operation === 'INSERT') continue;
+      if (!(await rows.get([change.tableName, String(change.rowId)]))) missingRows += 1;
+    }
+    if (missingRows > 0) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      return {
+        ok: false,
+        reason:
+          'This laptop has not loaded the show these changes belong to. Open the show while connected so its data loads, then load the copy again. Nothing was loaded.',
+      };
+    }
+
+    const record = (await metadata.get(SEQUENCE_METADATA_KEY)) as { value?: number } | undefined;
+    const failedMax = Math.max(
+      0,
+      ...((await failedStore.getAll()) as PendingMutation[]).map(m => m.sequenceNumber ?? 0)
+    );
+    // Numbered through the queue's own counter, so it moves in memory as well as on disk and a
+    // change made right after loading sorts after the loaded ones.
+    let sequence = Math.max(
+      record?.value ?? 0,
+      failedMax,
+      ...existing.map(m => m.sequenceNumber ?? 0)
+    );
+    for (const change of toAdd) {
+      sequence = sequencer.next(sequence);
       void pendingStore.put({ ...asWaitingChange(change, accountId), sequenceNumber: sequence });
     }
     if (toAdd.length > 0) {

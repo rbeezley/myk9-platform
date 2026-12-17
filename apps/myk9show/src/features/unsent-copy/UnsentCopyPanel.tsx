@@ -3,14 +3,15 @@ import { Download, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useUnsentWork } from '@/hooks/useUnsentWork';
-import { useUnsentCopy } from './useUnsentCopy';
+import { useOwnUnsentCount, useUnsentCopy } from './useUnsentCopy';
 
 /** Save and load a copy of unsent work, in Saved data on the Account page (MYK9-3136). */
 export function UnsentCopyPanel() {
   const unsent = useUnsentWork();
-  const { save, load, busy, message } = useUnsentCopy();
+  const { save, load, busy, message, canUse, accountId } = useUnsentCopy();
   const fileInput = useRef<HTMLInputElement>(null);
-  const waiting = unsent.total;
+  const waiting = useOwnUnsentCount(accountId, unsent.total);
+  if (!canUse) return null;
   return (
     <div className="space-y-3">
       <div className="space-y-0.5">

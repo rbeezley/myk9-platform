@@ -5,19 +5,28 @@ import { SaveUnsentCopyButton } from './SaveUnsentCopyButton';
 import { UnsentCopyPanel } from './UnsentCopyPanel';
 
 const { sync, save, load } = vi.hoisted(() => ({
-  sync: { total: 0, online: true, refusedCount: 0 },
+  sync: { canUse: true, total: 0, online: true, refusedCount: 0 },
   save: vi.fn(async () => {}),
   load: vi.fn(async (_file: File) => {}),
 }));
 vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWork: () => sync }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => sync.online }));
 vi.mock('./useUnsentCopy', () => ({
-  useUnsentCopy: () => ({ save, load, busy: false, message: null }),
+  useUnsentCopy: () => ({
+    save,
+    load,
+    busy: false,
+    message: null,
+    canUse: sync.canUse,
+    accountId: 'me',
+  }),
+  useOwnUnsentCount: () => sync.total,
 }));
 
 beforeEach(() => {
   sync.total = 0;
   sync.online = true;
+  sync.canUse = true;
   sync.refusedCount = 0;
   vi.clearAllMocks();
 });
@@ -48,6 +57,21 @@ describe('SaveUnsentCopyButton', () => {
     sync.refusedCount = 1;
     render(<SaveUnsentCopyButton />);
     expect(screen.getByRole('button', { name: 'Save a copy of unsent work' })).toBeTruthy();
+  });
+});
+
+describe('a passcode session', () => {
+  it('is offered neither Save nor Load', () => {
+    sync.canUse = false;
+    sync.total = 2;
+    sync.online = false;
+    render(
+      <>
+        <SaveUnsentCopyButton />
+        <UnsentCopyPanel />
+      </>
+    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

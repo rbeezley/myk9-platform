@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { useUnsentWork } from '@/hooks/useUnsentWork';
 import { useOnlineStatus } from '@/lib/networkUtils';
-import { useUnsentCopy } from './useUnsentCopy';
+import { useOwnUnsentCount, useUnsentCopy } from './useUnsentCopy';
 
 /**
  * Save a copy of the changes this laptop has not sent yet (MYK9-3136). In the show header it
@@ -11,8 +11,9 @@ import { useUnsentCopy } from './useUnsentCopy';
 export function SaveUnsentCopyButton() {
   const unsent = useUnsentWork();
   const isOnline = useOnlineStatus();
-  const { save, busy, message } = useUnsentCopy();
-  if (unsent.total === 0 || !(!isOnline || unsent.refusedCount > 0)) return null;
+  const { save, busy, message, canUse, accountId } = useUnsentCopy();
+  const own = useOwnUnsentCount(accountId, unsent.total);
+  if (!canUse || own === 0 || !(!isOnline || unsent.refusedCount > 0)) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <button

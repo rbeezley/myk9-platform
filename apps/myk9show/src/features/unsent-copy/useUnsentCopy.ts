@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { readPersistedAuthUserId } from '@/services/database/persistedAuthUserId';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import {
   buildUnsentWorkCopy,
+  readUnsentChanges,
   parseUnsentWorkCopy,
   restoreUnsentWorkCopy,
 } from '@/services/replication/unsentWorkCopy';
@@ -21,6 +22,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function useUnsentCopy() {
   const { user } = useAuthContext();
   const accountId = user?.id ?? readPersistedAuthUserId();
+  // A passcode (ringside) session's work is not this account's to save or load.
+  const canUse = Boolean(accountId) && user?.is_anonymous !== true;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<CopyMessage | null>(null);
 
@@ -67,7 +70,11 @@ export function useUnsentCopy() {
           setMessage({ tone: 'problem', text: parsed.reason });
           return;
         }
-        const result = await restoreUnsentWorkCopy(parsed.copy, accountId);
+        const result = await restoreUnsentWorkCopy(
+          parsed.copy,
+          accountId,
+          mutationManager.sequencer
+        );
         if (!result.ok) {
           setMessage({ tone: 'problem', text: result.reason });
           return;
@@ -90,5 +97,28 @@ export function useUnsentCopy() {
     [accountId]
   );
 
-  return { save, load, busy, message };
+  return { save, load, busy, message, canUse, accountId };
+}
+
+/** How many unsent changes belong to this account (the copy holds only these). */
+export function useOwnUnsentCount(
+  accountId: string | null | undefined,
+  deviceTotal: number
+): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    if (!accountId) return;
+    readUnsentChanges(accountId)
+      .then(changes => {
+        if (!cancelled) setCount(changes.length);
+      })
+      .catch(() => {
+        if (!cancelled) setCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, deviceTotal]);
+  return accountId ? count : 0;
 }

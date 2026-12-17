@@ -120,7 +120,9 @@ describe('ResultsJudgeProgress', () => {
 
     const [first, second] = screen.getAllByRole('button');
     expect(first).toHaveAccessibleName('Print results for initials: Pat Donovan, Mon, Dec 7');
-    expect(second).toHaveAccessibleName('Record initials: Pat Donovan, Mon, Dec 7');
+    expect(second).toHaveAccessibleName(
+      'Already printed? Record initials: Pat Donovan, Mon, Dec 7'
+    );
     expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
     await user.click(first!);
     expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
@@ -203,7 +205,9 @@ describe('ResultsJudgeProgress', () => {
     render(<ResultsJudgeProgress {...props({ records: [record({ registryId: 'UKC' })] })} />);
 
     expect(
-      screen.getByRole('button', { name: 'Record signature: Pat Donovan, Mon, Dec 7' })
+      screen.getByRole('button', {
+        name: 'Already printed? Record signature: Pat Donovan, Mon, Dec 7',
+      })
     ).toBeInTheDocument();
   });
 

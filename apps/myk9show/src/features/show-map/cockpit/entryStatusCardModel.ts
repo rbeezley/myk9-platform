@@ -18,7 +18,9 @@ export type EntryStatusTone = 'warn' | 'info' | 'ok';
 
 export type EntryStatusAction =
   | { kind: 'finish-steps'; count: number }
-  | { kind: 'edit-dates' }
+  | { kind: 'edit-dates'; everyone?: true }
+  | { kind: 'publish' }
+  | { kind: 'late-entry' }
   | { kind: 'copy-link' }
   | { kind: 'preview' }
   | { kind: 'retry' };
@@ -75,6 +77,8 @@ function countdown(target: Date, now: Date, verb: 'Opens' | 'Closes'): string {
 }
 
 const DATES = { kind: 'edit-dates' } as const;
+const PUBLISH = { kind: 'publish' } as const;
+const LATE_ENTRY = { kind: 'late-entry' } as const;
 const PREVIEW = { kind: 'preview' } as const;
 const COPY = { kind: 'copy-link' } as const;
 
@@ -145,7 +149,7 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
         pill: 'Action needed',
         headline: 'Entries did not open as scheduled',
         detail: `Entries were scheduled to open ${opens}. ${why}`,
-        primary: steps.count > 0 ? { kind: 'finish-steps', count: steps.count } : null,
+        primary: steps.count > 0 ? { kind: 'finish-steps', count: steps.count } : PUBLISH,
         secondary: [DATES, PREVIEW],
       };
     }
@@ -163,9 +167,9 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
       tone: 'info',
       pill: 'Ready to publish',
       headline: opens,
-      detail: `Closes ${closes}. Publish the show from the status menu at the top of the page.`,
-      primary: PREVIEW,
-      secondary: [DATES],
+      detail: `Closes ${closes}. Exhibitors cannot see the show until you publish it.`,
+      primary: PUBLISH,
+      secondary: [PREVIEW, DATES],
     };
   }
 
@@ -185,9 +189,10 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
       tone: 'info',
       pill: 'Entries closed',
       headline: `Closed ${closes}`,
-      detail: 'Late or phone entries are added on the Entry Forms tab.',
-      primary: null,
-      secondary: [DATES],
+      detail: 'You can still add late or phone entries yourself.',
+      primary: LATE_ENTRY,
+      // Reopening entries for one exhibitor is Add late entry; this moves the dates for everyone.
+      secondary: [{ kind: 'edit-dates', everyone: true }],
     };
   }
   return {

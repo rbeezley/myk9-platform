@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { offerWaitlistSpot } from '../offerWaitlistSpot';
+import { offerWaitlistSpot, retryWaitlistPaymentLink } from '../offerWaitlistSpot';
 
 const mocks = vi.hoisted(() => ({
   promote: vi.fn(),
@@ -15,6 +15,7 @@ vi.mock('@/services/database/waitlists', () => ({
 }));
 vi.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
 vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }));
+vi.mock('@/services/LoggingService', () => ({ logger: { error: vi.fn() } }));
 vi.mock('@/components/entries/management/paymentLinkMessages', () => ({
   readPaymentLinkServerMessage: mocks.linkMessage,
 }));
@@ -67,5 +68,51 @@ describe('offerWaitlistSpot', () => {
     mocks.message.mockResolvedValue('no_account');
     await offerWaitlistSpot({ showId: 'show-1', waitlistEntryId: 'w1', joinedVia: 'online' });
     expect(mocks.warning).toHaveBeenCalledWith(expect.stringContaining('no app account yet'));
+  });
+
+  it('reports how the payment link ended, so the card can keep a failure on screen (S5)', async () => {
+    const ok = await offerWaitlistSpot({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      joinedVia: 'online',
+    });
+    expect(ok).toEqual({ promotedEntryId: 'promoted-1', paymentLink: 'created' });
+    const mail = await offerWaitlistSpot({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      joinedVia: 'mail_in',
+    });
+    expect(mail.paymentLink).toBe('not_needed');
+    mocks.invoke.mockResolvedValue({ data: null, error: new Error('down') });
+    const failed = await offerWaitlistSpot({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      joinedVia: 'online',
+    });
+    expect(failed).toEqual({ promotedEntryId: 'promoted-1', paymentLink: 'failed' });
+  });
+});
+
+describe('retryWaitlistPaymentLink', () => {
+  it('makes the link for the already promoted entry and sends it, without promoting again', async () => {
+    const result = await retryWaitlistPaymentLink({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      promotedEntryId: 'promoted-1',
+    });
+    expect(result).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
+    expect(mocks.message).toHaveBeenCalledWith('w1', 'https://pay.example/1');
+  });
+
+  it('returns the words for a failure and sends nothing', async () => {
+    mocks.invoke.mockResolvedValue({ data: null, error: new Error('down') });
+    const result = await retryWaitlistPaymentLink({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      promotedEntryId: 'promoted-1',
+    });
+    expect(result).toContain('payment link could not be created');
+    expect(mocks.message).not.toHaveBeenCalled();
   });
 });

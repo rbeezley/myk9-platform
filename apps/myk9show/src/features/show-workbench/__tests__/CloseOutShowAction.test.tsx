@@ -3,11 +3,15 @@ import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { NO_FLAGS } from '@/features/show-closeout/flaggedPullsTestUtils';
 import { CloseOutShowAction } from '../CloseOutShowAction';
+import { queuePendingCloseNote, readPendingCloseNote } from '../pendingCloseNotes';
 
 const updateShowMock = vi.hoisted(() => vi.fn());
 const updateTrialMock = vi.hoisted(() => vi.fn());
 const updateClassMock = vi.hoisted(() => vi.fn());
 const saveOpenLinesMock = vi.hoisted(() => vi.fn());
+const network = vi.hoisted(() => ({ online: true }));
+
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => network.online }));
 
 vi.mock('@/services/database/showCloseNotes', () => ({
   saveClosedOpenLines: saveOpenLinesMock,
@@ -51,6 +55,8 @@ const baseProps = {
 describe('CloseOutShowAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
+    network.online = true;
     updateShowMock.mockResolvedValue('show-mutation');
     updateTrialMock.mockResolvedValue('trial-mutation');
     updateClassMock.mockResolvedValue('class-mutation');
@@ -169,10 +175,60 @@ describe('CloseOutShowAction', () => {
     );
     await waitFor(() =>
       expect(toast.warning).toHaveBeenCalledWith(
-        'The list of what was still open could not be saved. It needs a connection; the show is closed.'
+        'Closed on this device. The list of what was still open needs a connection, and will be sent when you are back online.'
       )
     );
     expect(toast.success).toHaveBeenCalledWith('Show closed.');
+  });
+
+  it('keeps a retryable copy of the open items until they are saved (S7)', async () => {
+    saveOpenLinesMock.mockRejectedValueOnce(new Error('offline'));
+    const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Close the show' }));
+    await user.click(await screen.findByRole('button', { name: 'Close anyway' }));
+    await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
+    expect(readPendingCloseNote('show-1')).not.toBeNull();
+  });
+
+  it('a saved list leaves no copy behind', async () => {
+    const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Close the show' }));
+    await user.click(await screen.findByRole('button', { name: 'Close anyway' }));
+    await waitFor(() => expect(readPendingCloseNote('show-1')).toBeNull());
+  });
+
+  it('says what waits for a connection when closing offline', async () => {
+    network.online = false;
+    saveOpenLinesMock.mockRejectedValue(new Error('offline'));
+    const { user } = render(<CloseOutShowAction {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: 'Close the show' }));
+    expect(
+      await screen.findByText(/You are offline. The show will close on this device/)
+    ).toBeInTheDocument();
+  });
+
+  it('a closed show with an unsent list says so, and waits for a connection to send it', () => {
+    network.online = false;
+    queuePendingCloseNote('show-1', [{ key: 'k', count: 2 }]);
+    render(<CloseOutShowAction {...baseProps} show={{ id: 'show-1', status: 'completed' }} />);
+    expect(
+      screen.getByText('Closed on this device, outstanding items still to send')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send now' })).toBeDisabled();
+    expect(saveOpenLinesMock).not.toHaveBeenCalled();
+    expect(readPendingCloseNote('show-1')).not.toBeNull();
+  });
+
+  it('sends an unsent list on its own once online, then clears the copy', async () => {
+    queuePendingCloseNote('show-1', [{ key: 'k', count: 2 }]);
+    render(<CloseOutShowAction {...baseProps} show={{ id: 'show-1', status: 'completed' }} />);
+    await waitFor(() =>
+      expect(saveOpenLinesMock).toHaveBeenCalledWith('show-1', [{ key: 'k', count: 2 }])
+    );
+    await waitFor(() => expect(readPendingCloseNote('show-1')).toBeNull());
+    expect(
+      screen.queryByText('Closed on this device, outstanding items still to send')
+    ).not.toBeInTheDocument();
   });
 
   it('finishes closing before the note save settles', async () => {

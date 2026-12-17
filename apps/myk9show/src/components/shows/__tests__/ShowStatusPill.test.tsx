@@ -119,15 +119,27 @@ describe('ShowStatusPill', () => {
       expect(await screen.findByText('Move to Draft')).toBeInTheDocument();
     });
 
-    it('plain variant: text in a line, no pill chrome, 44px target, menu still opens (MYK9-1282)', async () => {
-      render(<ShowStatusPill showId="show-1" status="published" plain />);
-      const trigger = screen.getByRole('button', { name: /published/i });
-      const label = trigger.firstElementChild as HTMLElement;
-      expect(label.className).not.toMatch(/\b(bg-|border|rounded-md|px-3)/);
-      // The pseudo-element stretches the hit target to 44px without taking layout space.
-      expect(trigger.className).toContain('before:-inset-y-3');
-      fireEvent.click(trigger);
-      expect(await screen.findByText('Move to Draft')).toBeInTheDocument();
+    it('plain variant: the status in words and a real 44px button for the one change (MYK9-3190)', async () => {
+      render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
+      expect(screen.getByText('Published')).toBeInTheDocument();
+      const hide = screen.getByRole('button', { name: 'Hide show from exhibitors' });
+      expect(hide.className).toContain('min-h-11');
+      fireEvent.click(hide);
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
+      );
+    });
+
+    it('plain variant: a draft offers "Publish show"', () => {
+      render(<ShowStatusPill showId="show-1" status="draft" clubId="club-1" plain />);
+      expect(screen.getByText('Draft')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Publish show' })).toBeInTheDocument();
+    });
+
+    it('plain variant: a completed show has words and no button', () => {
+      render(<ShowStatusPill showId="show-1" status="completed" plain />);
+      expect(screen.getByText('Completed')).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
     it('disables the trigger button while mutation is pending', () => {

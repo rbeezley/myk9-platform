@@ -5,6 +5,8 @@ import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
 import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
 import { useCopyShowLink } from '@/features/premium/useCopyShowLink';
 import { getTrialTimezone } from '@/features/registries';
+import { buildShowDeskLateEntryPath } from '@/pages/RegistrationWizardPage.routes';
+import { useShowStatusChange } from '@/components/shows/useShowStatusChange';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 import { cn } from '@/lib/utils';
@@ -51,7 +53,13 @@ function showPublishSteps() {
  */
 export function EntryStatusCard({ show, trials, classes, now, judges }: EntryStatusCardProps) {
   const { steps, retry } = usePublishSteps(show, trials, classes, judges);
-  const { copy, copied } = useCopyShowLink(show.id);
+  const { copy, copied, url, blocked } = useCopyShowLink(show.id);
+  const change = useShowStatusChange({
+    showId: show.id,
+    status: show.status,
+    clubId: show.clubId,
+    onSeeBlockers: showPublishSteps,
+  });
   const card = buildEntryStatusCard({
     status: show.status,
     timeZone: show.entryWindowTimeZone ?? getTrialTimezone(trials[0]),
@@ -82,7 +90,27 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
       case 'edit-dates':
         return (
           <Button key={action.kind} variant={variant} className={className} asChild>
-            <Link to={getShowEntryDatesHref(show.id)}>Edit entry dates</Link>
+            <Link to={getShowEntryDatesHref(show.id)}>
+              {action.everyone ? 'Change dates for everyone' : 'Edit entry dates'}
+            </Link>
+          </Button>
+        );
+      case 'late-entry':
+        return (
+          <Button key={action.kind} variant={variant} className={className} asChild>
+            <Link to={buildShowDeskLateEntryPath(show.id)}>Add late entry</Link>
+          </Button>
+        );
+      case 'publish':
+        return (
+          <Button
+            key={action.kind}
+            variant={variant}
+            className={className}
+            disabled={change.isPending || !change.online}
+            onClick={() => void change.handleTransition('published')}
+          >
+            {change.online ? 'Publish show to exhibitors' : 'Reconnect to publish'}
           </Button>
         );
       case 'copy-link':
@@ -128,6 +156,20 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
         </div>
         <p className="mt-1 text-base font-semibold">{card.headline}</p>
         <p className="text-sm text-muted-foreground">{card.detail}</p>
+        {blocked && (
+          <div className="mt-2">
+            <label htmlFor="entry-status-link" className="text-sm font-medium">
+              Copying was blocked. Select the link below and copy it.
+            </label>
+            <input
+              id="entry-status-link"
+              readOnly
+              value={url}
+              onFocus={event => event.currentTarget.select()}
+              className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-base"
+            />
+          </div>
+        )}
       </div>
       <div className="flex flex-col items-start gap-0.5 sm:items-end">
         {card.primary && render(card.primary, true)}

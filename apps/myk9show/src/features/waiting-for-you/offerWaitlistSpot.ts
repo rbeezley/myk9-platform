@@ -53,6 +53,23 @@ async function notifyOfferedExhibitor(waitlistEntryId: string, paymentLinkUrl: s
   }
 }
 
+/** How the offer ended. A failed payment link leaves the spot held, so callers must show it. */
+export interface WaitlistOfferOutcome {
+  /** The entry the offer made; the payment link is for this one. */
+  promotedEntryId: string;
+  paymentLink: 'created' | 'not_needed' | 'failed';
+}
+
+/** The words for a payment link that could not be made. */
+async function paymentLinkWarning(err: unknown): Promise<string> {
+  // MYK9-1976: a policy too long for the payment page is refused on purpose, and retrying from
+  // the entry list would be refused the same way; say what to change.
+  const serverMessage = await readPaymentLinkServerMessage(err);
+  return serverMessage === WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE
+    ? `Spot offered, but no payment link was made. ${WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE}`
+    : 'Spot offered, but the payment link could not be created. Request payment from the entry list.';
+}
+
 /**
  * Offer a waiting dog its spot: the one path the Waitlist tab's Offer dialog and the Show Desk
  * card (MYK9-2834) share. Promotes the entry (the server starts the payment window and queues the
@@ -64,31 +81,53 @@ export async function offerWaitlistSpot(input: {
   showId: string;
   waitlistEntryId: string;
   joinedVia: string | null | undefined;
-}): Promise<void> {
+}): Promise<WaitlistOfferOutcome> {
   const { showId, waitlistEntryId, joinedVia } = input;
   const promotedEntryId = await promoteWaitlistEntry(waitlistEntryId);
 
   let paymentLinkUrl: string | null = null;
+  let paymentLink: WaitlistOfferOutcome['paymentLink'] =
+    joinedVia === 'mail_in' ? 'not_needed' : 'created';
   if (joinedVia !== 'mail_in') {
     try {
       paymentLinkUrl = await createWaitlistPaymentLink(promotedEntryId, showId);
     } catch (err) {
+      paymentLink = 'failed';
       logger.error(
         'Waitlist offer: failed to create payment link',
         'secretary',
         { waitlistEntryId, promotedEntryId },
         err as Error
       );
-      // MYK9-1976: a policy too long for the payment page is refused on purpose, and retrying from
-      // the entry list would be refused the same way; say what to change.
-      const serverMessage = await readPaymentLinkServerMessage(err);
-      toast.warning(
-        serverMessage === WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE
-          ? `Spot offered, but no payment link was made. ${WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE}`
-          : 'Spot offered, but the payment link could not be created. Request payment from the entry list.'
-      );
+      toast.warning(await paymentLinkWarning(err));
     }
   }
 
   await notifyOfferedExhibitor(waitlistEntryId, paymentLinkUrl);
+  return { promotedEntryId, paymentLink };
+}
+
+/**
+ * S5 (MYK9-3190): try the payment link again for a spot that is already offered. Nothing is
+ * promoted twice; on success the exhibitor is sent the offer message with the link. Returns the
+ * words for a failure, or null when the link was made.
+ */
+export async function retryWaitlistPaymentLink(input: {
+  showId: string;
+  waitlistEntryId: string;
+  promotedEntryId: string;
+}): Promise<string | null> {
+  try {
+    const url = await createWaitlistPaymentLink(input.promotedEntryId, input.showId);
+    await notifyOfferedExhibitor(input.waitlistEntryId, url);
+    return null;
+  } catch (err) {
+    logger.error(
+      'Waitlist offer: payment link retry failed',
+      'secretary',
+      { waitlistEntryId: input.waitlistEntryId, promotedEntryId: input.promotedEntryId },
+      err as Error
+    );
+    return paymentLinkWarning(err);
+  }
 }

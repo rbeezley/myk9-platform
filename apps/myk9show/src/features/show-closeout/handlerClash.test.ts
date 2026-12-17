@@ -108,7 +108,7 @@ describe('Finish the show: handler clash line', () => {
     expect(item).toMatchObject({
       state: 'info',
       label:
-        "2 dogs share a handler with another dog in their class. Check the run order and the marked catalog's handler names.",
+        '2 dogs have the same handler as another dog in their class. Check who is handling each one.',
       href: '/shows/show-1/entries?class=c1%2Cc2',
     });
     expect(

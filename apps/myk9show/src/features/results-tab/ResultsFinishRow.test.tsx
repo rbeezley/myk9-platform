@@ -355,7 +355,7 @@ describe('ResultsFinishRow', () => {
   // MYK9-2184: one accessible query for presence AND absence, so an absence check cannot pass
   // with a differently worded line still on screen.
   const HANDLER_LINE = {
-    name: /^\d+ dogs? shares? a handler with another dog in their class\./,
+    name: /^\d+ dogs? ha(s|ve) the same handler as another dog in their class\./,
   };
   const handlerEntry = (id: string, handlerId?: string | null, overrides = {}) =>
     fromAny<SecretaryEntry, unknown>({
@@ -384,7 +384,7 @@ describe('ResultsFinishRow', () => {
 
     const link = list.getByRole('link', HANDLER_LINE);
     expect(link).toHaveAccessibleName(
-      "2 dogs share a handler with another dog in their class. Check the run order and the marked catalog's handler names."
+      '2 dogs have the same handler as another dog in their class. Check who is handling each one.'
     );
     expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1&dogs=e1%2Ce2');
   });

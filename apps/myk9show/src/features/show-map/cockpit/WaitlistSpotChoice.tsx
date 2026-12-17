@@ -6,8 +6,8 @@ import { waitListSettingsQueryOptions } from '@/components/shows/waitListSetting
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { logger } from '@/services/LoggingService';
-import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
-import { offerWaitlistSpot } from '@/features/waiting-for-you';
+import { formatOfferDeadline, resolveOfferWindowHours } from '@/lib/format/offerDeadline';
+import { offerWaitlistSpot, retryWaitlistPaymentLink } from '@/features/waiting-for-you';
 import { WAITLIST_COPY } from '@/pages/secretary/WaitlistManagementPage/waitlistErrorCopy';
 import type { WaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
 import { offerConfirmLine } from './waitlistOfferWording';
@@ -18,6 +18,8 @@ import { useWaitlistSpotDismissalStore, waitlistSpotKey } from './waitlistSpotDi
 interface SentOffer {
   dogName: string;
   className: string;
+  /** Set when the payment link failed: the spot is held but the exhibitor has no way to pay yet. */
+  linkFailed?: { waitlistEntryId: string; promotedEntryId: string; until: string | null };
 }
 
 /**
@@ -63,7 +65,49 @@ export function WaitlistSpotChoice({
   const spot: OpenSpot | undefined = answerable[0];
   const waitlistHref = getEntryListHref(showId, 'waitlist');
 
-  const sentCard = sent ? (
+  const retryLink = async () => {
+    const failure = sent?.linkFailed;
+    if (!failure || !sent) return;
+    setBusy(true);
+    setFailed(null);
+    const problem = await retryWaitlistPaymentLink({
+      showId,
+      waitlistEntryId: failure.waitlistEntryId,
+      promotedEntryId: failure.promotedEntryId,
+    });
+    setBusy(false);
+    if (problem) {
+      setFailed(problem);
+      return;
+    }
+    setSent({ dogName: sent.dogName, className: sent.className });
+  };
+
+  const sentCard = sent?.linkFailed ? (
+    <InlineChoiceCard
+      quiet
+      testId="waitlist-spot-link-failed"
+      heading={`Spot held for ${sent.dogName}, payment link failed`}
+      detail={[
+        sent.className,
+        `${sent.dogName}'s exhibitor has no payment link yet${
+          sent.linkFailed.until ? `, and the offer ends ${sent.linkFailed.until}` : ''
+        }.`,
+        failed,
+      ]
+        .filter(Boolean)
+        .join('. ')}
+      choices={[
+        {
+          id: 'retry',
+          label: busy ? 'Trying...' : 'Try payment link again',
+          disabled: busy || !online,
+          onSelect: retryLink,
+        },
+        { id: 'open', label: 'Open waitlist', href: waitlistHref },
+      ]}
+    />
+  ) : sent ? (
     <InlineChoiceCard
       quiet
       testId="waitlist-spot-sent"
@@ -94,12 +138,22 @@ export function WaitlistSpotChoice({
     setBusy(true);
     setFailed(null);
     try {
-      await offerWaitlistSpot({
+      const outcome = await offerWaitlistSpot({
         showId,
         waitlistEntryId: nextEntryId,
         joinedVia: spot.nextJoinedVia,
       });
-      setSent({ dogName, className: where });
+      setSent({
+        dogName,
+        className: where,
+        ...(outcome.paymentLink === 'failed' && {
+          linkFailed: {
+            waitlistEntryId: nextEntryId,
+            promotedEntryId: outcome.promotedEntryId,
+            until: formatOfferDeadline(new Date(Date.now() + windowHours * 3_600_000), timeZone),
+          },
+        }),
+      });
       setConfirming(null);
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
       void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });

@@ -62,6 +62,30 @@ describe('ClassStartTimeEditor', () => {
     );
   });
 
+  it('keeps a failed edit available for retry and confirms only a local save', async () => {
+    let fail!: (reason: Error) => void;
+    updateClassMock.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    const { user } = render(<ClassStartTimeEditor {...baseProps} startTime={null} />);
+    await user.click(screen.getByRole('button', { name: /edit start time/i }));
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '09:30' } });
+    const save = screen.getByRole('button', { name: /save start time/i });
+    await user.click(save);
+    expect(screen.getByText('Saving…')).toBeVisible();
+    expect(successMock).not.toHaveBeenCalled();
+    fail(new Error('write failed'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
+    expect(save).toBeEnabled();
+    expect(successMock).not.toHaveBeenCalled();
+    await user.click(save);
+    expect(updateClassMock).toHaveBeenLastCalledWith('class-1', { startTime: '09:30:00' });
+    expect(await screen.findByText('Saved on this device')).toBeVisible();
+    expect(screen.getByRole('button', { name: /edit start time/i })).toHaveFocus();
+  });
+
   it('saves a valid time through replicatedClassesTable.updateClass and shows the new value', async () => {
     const queryClient = createTestQueryClient();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');

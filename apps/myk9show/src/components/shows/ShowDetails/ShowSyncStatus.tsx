@@ -38,10 +38,10 @@ export function useSyncNote(): {
     sync.otherChangeCount > 0
       ? `${plural(sync.otherChangeCount, 'change', 'changes')} saved on this device`
       : null;
+  const progress = sync.status === 'pending' ? 'Checking for changes…' : 'All changes saved';
   const label =
     sync.status === 'offline'
       ? `Offline · ${scores ?? changes ?? 'scores saved on this device'}`
-      : (scores ??
-        (needsAttention ? 'Some changes need attention' : (changes ?? 'All changes saved')));
+      : (scores ?? (needsAttention ? 'Some changes need attention' : (changes ?? progress)));
   return { label, needsAttention, unsentScoreCount: sync.unsentScoreCount };
 }

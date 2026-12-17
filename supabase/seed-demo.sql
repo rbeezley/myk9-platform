@@ -604,6 +604,10 @@ DELETE FROM public.shows
 WHERE id >= 'a1090000-0000-0000-0010-000000000000'::uuid
   AND id <  'a1090000-0000-0000-0011-000000000000'::uuid;
 -- After the shows: clubs are the shows' parent, so the FK blocks the reverse order.
+-- MYK9-3128: venue profiles reference clubs without a cascade.
+DELETE FROM public.club_venue_profiles
+WHERE club_id >= 'a1090000-0000-0000-0013-000000000000'::uuid
+  AND club_id <  'a1090000-0000-0000-0014-000000000000'::uuid;
 DELETE FROM public.clubs
 WHERE id >= 'a1090000-0000-0000-0013-000000000000'::uuid
   AND id <  'a1090000-0000-0000-0014-000000000000'::uuid;
@@ -932,6 +936,9 @@ DELETE FROM public.club_members       WHERE club_id IN (
 DELETE FROM public.club_officers      WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
 DELETE FROM public.club_premium_templates WHERE club_id IN (
+  'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
+-- MYK9-3128: venue profiles are plain (no cascade) children of clubs, so a walkthrough's profile must go too.
+DELETE FROM public.club_venue_profiles WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
 DELETE FROM public.premium_generations WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');

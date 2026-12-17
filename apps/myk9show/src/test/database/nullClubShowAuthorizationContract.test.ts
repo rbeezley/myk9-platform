@@ -213,6 +213,9 @@ const REVIEWED_CLUB_HELPER_POLICY_SITES: readonly string[] = [
   'club members can log premium generations -> is_trial_secretary',
   'club members can manage premium templates -> is_club_admin',
   'club members can manage premium templates -> is_trial_secretary',
+  // SAFE: club_id is `uuid not null` (20261216214300_myk9_3128_club_venue_profiles.sql).
+  'club members can manage venue profiles -> is_club_admin',
+  'club members can manage venue profiles -> is_trial_secretary',
   'club members can view premium generations -> is_club_admin',
   'club members can view premium generations -> is_trial_secretary',
   // SAFE: club_id is `uuid not null` (053_club_members_officers.sql).
@@ -315,6 +318,7 @@ const NOT_NULL_CLUB_ID_TABLES: readonly string[] = [
   'club_premium_templates',
   'club_registry_numbers',
   'club_stripe_accounts',
+  'club_venue_profiles',
   'premium_generations',
 ];
 

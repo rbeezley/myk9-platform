@@ -201,7 +201,8 @@ export default defineConfig({
         pure_funcs: ['console.log', 'console.info', 'console.debug'],
         unused: true,
         dead_code: true,
-        passes: 1,
+        // A second pass keeps the show-day feedback within the offline download budget.
+        passes: 2,
         pure_getters: true,
         unsafe: false,
         hoist_funs: true,

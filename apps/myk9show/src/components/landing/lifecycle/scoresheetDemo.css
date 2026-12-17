@@ -249,7 +249,7 @@
     padding: 0.75rem 0.5rem;
   }
   .landing-v2 .lc-demo-clock {
-    font-size: clamp(1.25rem, calc((100cqi - 64px) / 4), 3rem);
+    font-size: clamp(1.25rem, calc((100cqi - 64px) / 4.5), 3rem);
     letter-spacing: 0;
   }
 }

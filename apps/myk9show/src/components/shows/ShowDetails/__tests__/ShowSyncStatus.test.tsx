@@ -36,6 +36,15 @@ describe('useSyncNote', () => {
     setUnsent(0, 0);
   });
 
+  it('waits for sync to finish even after the queue empties', () => {
+    mocks.sync.status = 'pending';
+    expect(label()).toBe('Checking for changes…');
+    mocks.sync.status = 'error';
+    expect(label()).toBe('Some changes need attention');
+    mocks.sync.status = 'synced';
+    expect(label()).toBe('All changes saved');
+  });
+
   it('uses calm, truthful offline and pending-save wording', () => {
     mocks.sync.status = 'offline';
     mocks.sync.isOnline = false;

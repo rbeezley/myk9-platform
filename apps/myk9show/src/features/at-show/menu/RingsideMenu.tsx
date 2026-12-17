@@ -164,16 +164,6 @@ export function RingsideMenu({
           </span>
         )}
       </button>
-      {unread > 0 && (
-        // MYK9-3177: the badge alone is easy to miss; say it in words (it counts the whole inbox, so it names the inbox), 44px tall.
-        <button
-          type="button"
-          onClick={() => useNotificationStore.getState().openCenter()}
-          className="inline-flex min-h-11 min-w-0 shrink items-center rounded-md px-2 text-left text-sm font-semibold leading-tight text-primary underline hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Messages and announcements ({unreadBadge})
-        </button>
-      )}
       <SlideOverPanel
         open={open}
         onClose={() => setOpen(false)}

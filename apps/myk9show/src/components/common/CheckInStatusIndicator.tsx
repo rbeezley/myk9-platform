@@ -1,6 +1,7 @@
+import { StatusChange } from '@/components/common/StatusChange';
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { CheckInStatus, getCheckInStatusMetadata, requiresAction } from '@/types/check-in-types';
+import { CheckInStatus, getCheckInStatusMetadata } from '@/types/check-in-types';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
@@ -44,7 +45,6 @@ export const CheckInStatusIndicator: React.FC<CheckInStatusIndicatorProps> = ({
   const metadata = getCheckInStatusMetadata(status);
   const descriptor = getStatusDescriptor('entry', status);
   const sizes = sizeClasses[size];
-  const shouldAnimate = animated && requiresAction(status);
 
   const indicator = (
     <div
@@ -56,9 +56,9 @@ export const CheckInStatusIndicator: React.FC<CheckInStatusIndicatorProps> = ({
         className
       )}
     >
-      <div className={cn('relative inline-flex', shouldAnimate && 'animate-pulse')}>
+      <StatusChange value={status} animated={animated}>
         <StatusIcon family="entry" status={status} size={sizes.iconSize} decorative={showLabel} />
-      </div>
+      </StatusChange>
       {showLabel && <span className={sizes.container}>{descriptor.label}</span>}
     </div>
   );

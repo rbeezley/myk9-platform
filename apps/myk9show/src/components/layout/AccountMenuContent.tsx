@@ -1,3 +1,4 @@
+import { StatusChange } from '@/components/common/StatusChange';
 import { Link } from 'react-router-dom';
 import {
   CircleAlert,
@@ -91,8 +92,11 @@ export function AccountMenuContent({
   const showDeveloperMenu = hasRole(UserRole.SITE_ADMIN) && isDevBuild;
 
   const isOffline = !networkStatus.isOnline || globalSync.status === 'offline';
-  const needsAttention = globalSync.status === 'error' || globalSync.status === 'conflict';
-  const isSaving = globalSync.status === 'pending';
+  const needsAttention =
+    globalSync.status === 'error' ||
+    globalSync.status === 'conflict' ||
+    globalSync.refusedCount > 0;
+  const isSaving = !isOffline && !needsAttention && globalSync.status === 'pending';
   const StatusIcon = isOffline
     ? WifiOff
     : needsAttention
@@ -105,7 +109,9 @@ export function AccountMenuContent({
     : needsAttention
       ? 'Some changes need attention'
       : isSaving
-        ? 'Saving changes...'
+        ? globalSync.queueSize > 0
+          ? 'Changes saved on this device'
+          : 'Checking for changes…'
         : 'All changes saved';
 
   const handleResetData = () =>
@@ -153,11 +159,13 @@ export function AccountMenuContent({
 
       {/* Status Section */}
       <div className="px-3 py-2 border-b">
-        <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-          <StatusIcon
-            className={`h-3 w-3 ${isSaving ? 'animate-spin text-blue-500' : needsAttention ? 'text-destructive' : isOffline ? '' : 'text-green-500'}`}
-          />
-          {statusLabel}
+        <span role="status" className="text-muted-foreground flex items-center gap-1.5 text-xs">
+          <StatusChange value={statusLabel}>
+            <StatusIcon
+              className={`h-3 w-3 ${isSaving ? 'text-blue-500' : needsAttention ? 'text-destructive' : isOffline ? '' : 'text-green-500'}`}
+            />
+            {statusLabel}
+          </StatusChange>
         </span>
       </div>
 

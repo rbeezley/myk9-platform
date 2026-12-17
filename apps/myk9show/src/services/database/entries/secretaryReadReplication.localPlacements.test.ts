@@ -86,18 +86,6 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
     expect(readLocalPlacements('show-1').snapshots['class-1']?.entries.e2?.placement).toBe(1);
   });
 
-  it('marks the snapshot reopened once an offline-placed class stops being complete (MYK9-3162)', async () => {
-    setOnline(false);
-    scoredClass('pending');
-    await getReplicatedSecretaryEntriesForShow('show-1');
-    expect(readLocalPlacements('show-1').snapshots['class-1']?.reopened).toBeUndefined();
-
-    mocks.entries[1] = { ...mocks.entries[1], isScored: false, resultStatus: 'pending' };
-    await getReplicatedSecretaryEntriesForShow('show-1');
-
-    expect(readLocalPlacements('show-1').snapshots['class-1']?.reopened).toBe(true);
-  });
-
   it('does not place a class while a dog it still owes a run is unscored', async () => {
     setOnline(false);
     scoredClass('pending');

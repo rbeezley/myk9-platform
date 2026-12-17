@@ -8,6 +8,14 @@ import { ClassChecklistSection } from './ClassChecklistSection';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 
+const mocks = vi.hoisted(() => ({ entries: [] as Record<string, unknown>[] }));
+vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
+  replicatedEntriesTable: {
+    getByClassOrThrow: async () => mocks.entries,
+    subscribe: () => () => undefined,
+  },
+}));
+
 vi.mock('@/features/placements/placementOwner', () => ({
   currentAuthUserId: async () => 'auth-me',
 }));
@@ -73,34 +81,47 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     ).toHaveLength(0);
   });
 
-  it('shows the results of a class this laptop placed offline before the server marks it complete (MYK9-3162)', async () => {
-    localStorage.clear();
-    const inProgress = { ...completeClass, lifecycle: 'in-progress' as const, wrapUpStatus: null };
-    const { unmount } = renderSection(inProgress);
-    expect(screen.queryByTestId('focused-class-results')).toBeNull();
-    unmount();
+  const snapshotFor = (extra: object = {}) =>
     writeLocalPlacements('show-1', {
       ...EMPTY_STATE,
       userId: 'auth-me',
-      snapshots: { c1: { classId: 'c1', className: 'Containers Novice', entries: {} } },
+      snapshots: { c1: { classId: 'c1', className: 'Containers Novice', entries: {}, ...extra } },
     });
+  const dogs = (secondScored: boolean) => [
+    { id: 'e1', entryStatus: 'confirmed', isScored: true, resultStatus: 'qualified' },
+    {
+      id: 'e2',
+      entryStatus: 'confirmed',
+      isScored: secondScored,
+      resultStatus: secondScored ? 'qualified' : 'pending',
+    },
+  ];
+  const inProgress = { ...completeClass, lifecycle: 'in-progress' as const, wrapUpStatus: null };
+
+  it('shows the results of a class this laptop placed offline before the server marks it complete (MYK9-3162)', async () => {
+    localStorage.clear();
+    mocks.entries = dogs(true);
+    snapshotFor();
     renderSection(inProgress);
     expect(await screen.findByTestId('focused-class-results')).toBeInTheDocument();
     localStorage.clear();
   });
 
-  it('shows no results for an offline-placed class that was reopened by an undone score (MYK9-3162)', async () => {
+  it('shows nothing extra when this laptop placed nothing: the server status decides', async () => {
     localStorage.clear();
-    writeLocalPlacements('show-1', {
-      ...EMPTY_STATE,
-      userId: 'auth-me',
-      snapshots: {
-        c1: { classId: 'c1', className: 'Containers Novice', entries: {}, reopened: true },
-      },
-    });
-    renderSection({ ...completeClass, lifecycle: 'in-progress', wrapUpStatus: null });
+    mocks.entries = dogs(true);
+    renderSection(inProgress);
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    localStorage.clear();
+  });
+
+  it('hides the results once a score is undone, even while the cached status still says complete (MYK9-3162)', async () => {
+    localStorage.clear();
+    mocks.entries = dogs(false);
+    snapshotFor();
+    renderSection(completeClass);
+    await waitFor(() => expect(screen.queryByTestId('focused-class-results')).toBeNull());
     localStorage.clear();
   });
 

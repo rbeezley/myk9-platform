@@ -25,8 +25,6 @@ export interface ClassSnapshot {
   classId: string;
   className: string;
   entries: Record<string, SnapshotEntry>;
-  /** The class stopped being complete after this was recorded (MYK9-3162): no results to show. */
-  reopened?: boolean;
 }
 
 export interface PlacementNotice {

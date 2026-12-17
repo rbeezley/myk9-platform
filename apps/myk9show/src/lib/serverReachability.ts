@@ -24,6 +24,7 @@ function setReachable(next: boolean) {
   if (reachable === next) return;
   reachable = next;
   if (next) recoverWithoutListeners = false;
+  syncWakeListeners();
   listeners.forEach(listener => listener());
 }
 
@@ -78,13 +79,7 @@ function clearProbe() {
 function scheduleProbe(delayMs: number) {
   clearProbe();
   if (reachable || (listeners.size === 0 && !recoverWithoutListeners)) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    // Nobody is listening for the browser coming back, so wait for it once here (MYK9-3162).
-    if (listeners.size === 0 && typeof window !== 'undefined') {
-      window.addEventListener('online', probeSoon, { once: true });
-    }
-    return;
-  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   probeTimer = setTimeout(() => {
     probeTimer = null;
     void runProbe();
@@ -127,6 +122,7 @@ export async function probeServerForUploads(): Promise<boolean> {
 
 export function markServerUnreachable(options?: { recoverWithoutListeners?: boolean }): void {
   if (options?.recoverWithoutListeners) recoverWithoutListeners = true;
+  syncWakeListeners();
   if (!reachable) {
     if (recoverWithoutListeners && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
     return;
@@ -148,27 +144,41 @@ export function markUnreachableIfTransportFailure(result: {
 
 const WINDOW_WAKE_EVENTS = ['online', 'focus'] as const;
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (listeners.size === 1 && typeof window !== 'undefined') {
+/**
+ * The wake events that restart probing (the browser coming back, the tab returning) stay installed
+ * while anyone shows the hint, and while a failed score upload is still waiting for the server:
+ * the last hint unmounting while offline must not strand the recovery (MYK9-3162).
+ */
+let wakeInstalled = false;
+function syncWakeListeners() {
+  if (typeof window === 'undefined') return;
+  const wanted = listeners.size > 0 || (recoverWithoutListeners && !reachable);
+  if (wanted === wakeInstalled) return;
+  wakeInstalled = wanted;
+  if (wanted) {
     WINDOW_WAKE_EVENTS.forEach(event => window.addEventListener(event, probeSoon));
     document.addEventListener('visibilitychange', probeSoon);
-    if (!reachable && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
+  } else {
+    WINDOW_WAKE_EVENTS.forEach(event => window.removeEventListener(event, probeSoon));
+    document.removeEventListener('visibilitychange', probeSoon);
   }
+}
+
+export function subscribeServerReachability(listener: () => void) {
+  listeners.add(listener);
+  syncWakeListeners();
+  if (!reachable && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && typeof window !== 'undefined') {
-      WINDOW_WAKE_EVENTS.forEach(event => window.removeEventListener(event, probeSoon));
-      document.removeEventListener('visibilitychange', probeSoon);
-      if (!recoverWithoutListeners) clearProbe();
-    }
+    syncWakeListeners();
+    if (listeners.size === 0 && !recoverWithoutListeners) clearProbe();
   };
 }
 
 const getSnapshot = () => reachable;
 
 export function useServerReachable(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useSyncExternalStore(subscribeServerReachability, getSnapshot, getSnapshot);
 }
 
 export function resetServerReachabilityForTests(): void {
@@ -176,5 +186,6 @@ export function resetServerReachabilityForTests(): void {
   probeInFlight = false;
   recoverWithoutListeners = false;
   reachable = true;
+  syncWakeListeners();
   listeners.forEach(listener => listener());
 }

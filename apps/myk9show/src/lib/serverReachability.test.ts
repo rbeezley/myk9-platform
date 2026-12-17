@@ -6,6 +6,7 @@ import {
   isServerReachableNow,
   isTransportFailure,
   probeServerForUploads,
+  subscribeServerReachability,
   markServerUnreachable,
   resetServerReachabilityForTests,
   timeoutSignal,
@@ -202,5 +203,29 @@ describe('serverReachability (MYK9-864)', () => {
     window.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(10);
     expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('keeps waking for recovery after the last hint unmounts while the browser is offline (MYK9-3162)', async () => {
+    const unsubscribe = subscribeServerReachability(() => undefined);
+    setNavigatorOnline(false);
+    markServerUnreachable({ recoverWithoutListeners: true });
+    unsubscribe();
+
+    setNavigatorOnline(true);
+    fetchMock.mockResolvedValueOnce(answered());
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(isServerReachableNow()).toBe(true);
+  });
+
+  it('tells a subscriber when the uplink dies and when it returns (MYK9-3162)', async () => {
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeServerReachability(() => seen.push(isServerReachableNow()));
+    fetchMock.mockRejectedValueOnce(unreachable());
+    await probeServerForUploads();
+    fetchMock.mockResolvedValueOnce(answered());
+    await vi.advanceTimersByTimeAsync(REACHABILITY_FIRST_PROBE_MS);
+    unsubscribe();
+    expect(seen).toEqual([false, true]);
   });
 });

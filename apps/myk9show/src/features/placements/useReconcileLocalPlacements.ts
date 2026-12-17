@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { isServerReachableNow } from '@/lib/serverReachability';
+import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
@@ -138,9 +138,20 @@ export function useReconcileLocalPlacements(showId: string, enabled: boolean): v
     start();
     window.addEventListener('online', start);
     const unsubscribe = subscribeLocalPlacements(showId, start);
+    // The uplink dying (or coming back) is not a replica change, yet it decides whether the
+    // laptop places a class: readers already on screen are told, and a return reconciles (MYK9-3162).
+    let lastReachable = isServerReachableNow();
+    const unsubscribeReachability = subscribeServerReachability(() => {
+      const now = isServerReachableNow();
+      if (now === lastReachable) return;
+      lastReachable = now;
+      invalidatePlacementReaders(queryClient, showId);
+      if (now) start();
+    });
     return () => {
       window.removeEventListener('online', start);
       unsubscribe();
+      unsubscribeReachability();
     };
   }, [showId, enabled, queryClient]);
 }

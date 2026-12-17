@@ -5,7 +5,6 @@
  */
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import {
-  ownsLocalPlacements,
   readLocalPlacements,
   updateLocalPlacements,
   type ClassSnapshot,
@@ -89,10 +88,10 @@ function noticeFor(classId: string, className: string, lines: string[]): Placeme
 }
 
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
-  const start = readLocalPlacements(deps.showId);
+  const userId = await deps.currentUserId();
+  const start = readLocalPlacements(deps.showId, userId);
   const classIds = new Set(Object.keys(start.snapshots));
   if (classIds.size === 0) return 'nothing';
-  if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
   if (!deps.isOnline()) return 'waiting';
   const blocked = await deps.blockedClasses([...classIds]);
   const ready = [...classIds].filter(classId => !blocked.has(classId));
@@ -110,7 +109,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   }
 
   // 2. Done: what was compared is cleared (anything saved while this ran stays for the next pass).
-  const saved = updateLocalPlacements(deps.showId, current => {
+  const saved = updateLocalPlacements(deps.showId, userId, current => {
     const snapshots = { ...current.snapshots };
     for (const classId of ready) {
       if (JSON.stringify(snapshots[classId]) === JSON.stringify(start.snapshots[classId])) {

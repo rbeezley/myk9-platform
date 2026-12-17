@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { currentAuthUserId } from './placementOwner';
 import {
   dismissPlacementNotice,
-  ownsLocalPlacements,
   readLocalPlacements,
   subscribeLocalPlacements,
   type PlacementNotice,
@@ -18,10 +17,8 @@ function useClassNotices(showId: string, classId: string): PlacementNotice[] {
     const refresh = () => {
       void currentAuthUserId().then(userId => {
         if (cancelled) return;
-        const state = readLocalPlacements(showId);
-        setNotices(
-          ownsLocalPlacements(state, userId) ? state.notices.filter(n => n.classId === classId) : []
-        );
+        const state = readLocalPlacements(showId, userId);
+        setNotices(state.notices.filter(n => n.classId === classId));
       });
     };
     refresh();

@@ -85,7 +85,7 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
     const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
 
     expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
-    expect(readLocalPlacements('show-1').snapshots['class-1']?.entries.e2?.placement).toBe(1);
+    expect(readLocalPlacements('show-1', 'user-1').snapshots['class-1']?.entries.e2?.placement).toBe(1);
   });
 
   it('places a class with a browser link but an unreachable server (a hotspot with a dead uplink, MYK9-3162)', async () => {
@@ -123,7 +123,7 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
     const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
 
     expect(data.map(e => e.final_placement)).toEqual([null, null]);
-    expect(readLocalPlacements('show-1').snapshots).toEqual({});
+    expect(readLocalPlacements('show-1', 'user-1').snapshots).toEqual({});
   });
 
   it('after reconnecting, the laptop placements stay until the server answer was compared', async () => {

@@ -8,7 +8,7 @@ import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable'
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { currentAuthUserId } from './placementOwner';
 import {
-  isLocalPlacementStateEmpty,
+  hasAnyLocalPlacementWork,
   readLocalPlacements,
   subscribeLocalPlacements,
   type StoredTie,
@@ -88,7 +88,6 @@ interface ShowRun {
   running: boolean;
   again: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
-  noticesSeen: number;
 }
 const runs = new Map<string, ShowRun>();
 
@@ -99,7 +98,6 @@ function runFor(showId: string): ShowRun {
       running: false,
       again: false,
       timer: undefined,
-      noticesSeen: readLocalPlacements(showId).notices.length,
     };
     runs.set(showId, run);
   }
@@ -112,7 +110,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
     run.again = true;
     return;
   }
-  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  if (!hasAnyLocalPlacementWork(showId)) return;
   if (run.timer) clearTimeout(run.timer);
   run.timer = undefined;
   run.running = true;
@@ -121,17 +119,17 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
   try {
     do {
       run.again = false;
+      const userId = await currentAuthUserId();
+      const noticesBefore = readLocalPlacements(showId, userId).notices.length;
       outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
         () => 'waiting' as ReconcileOutcome
       );
       if (outcome === 'done' || outcome === 'partial') changed = true;
-      const notices = readLocalPlacements(showId).notices.length;
-      if (notices > run.noticesSeen) {
+      if (readLocalPlacements(showId, userId).notices.length > noticesBefore) {
         toast.warning('Some placements changed after reconnecting', {
           description: 'Open the class to see which dogs.',
         });
       }
-      run.noticesSeen = notices;
     } while (run.again && outcome !== 'waiting' && outcome !== 'partial');
   } finally {
     run.running = false;

@@ -6,11 +6,7 @@ import {
   type EntryAccountingFields,
 } from '@/features/_shared/entryAccounting';
 import { currentAuthUserId } from './placementOwner';
-import {
-  ownsLocalPlacements,
-  readLocalPlacements,
-  subscribeLocalPlacements,
-} from './localPlacementStore';
+import { readLocalPlacements, subscribeLocalPlacements } from './localPlacementStore';
 
 export type LaptopLifecycle = 'complete' | 'in-progress';
 
@@ -52,8 +48,7 @@ function usePlacedClassIds(showId: string): readonly string[] {
     const refresh = () => {
       void currentAuthUserId().then(userId => {
         if (cancelled) return;
-        const state = readLocalPlacements(showId);
-        const next = ownsLocalPlacements(state, userId) ? Object.keys(state.snapshots).sort() : [];
+        const next = Object.keys(readLocalPlacements(showId, userId).snapshots).sort();
         setIds(previous => (previous.join('|') === next.join('|') ? previous : next));
       });
     };

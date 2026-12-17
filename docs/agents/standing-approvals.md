@@ -65,6 +65,14 @@ Threads start independent reviews themselves, without the owner's typed words, s
 
 The Mac's auto mode reads its own allow rules, so the matching entry (the text in `.claude/settings.local.json`'s `autoMode.allow`, MYK9-3166) is added by the owner himself; an agent's edit of that file is refused as undermining oversight.
 
+## Auto-merge (MYK9-3173, owner 2026-12-17)
+
+An everyday PR may be armed to merge itself the moment the review gate and CI are green on its current head. `main` requires Quality Checks, Test, A11y smoke, E2E PR Smoke and Review gate, and the repo allows auto-merge, so GitHub does the merge; a new push moves the head, turns the gate red, and the PR waits again.
+
+- **Arm it:** `pnpm qa:auto-merge --pr <n>` (`--dry-run` to only check). It runs from any session, cloud or Mac, right after the PR is ready for review. It refuses, and the PR keeps the manual merge path with the tripwire, when standing approvals are not `ACTIVE`, the PR is a draft or carries the `no-auto-merge` label, or any file touches a migration, `supabase/`, packages, review tooling or other guardrails, money, security or ringside paths (`scripts/qa/auto-merge.ts`).
+- **Not covered:** the tripwire's live-database checks (Stripe mode, unknown clubs) cannot run in GitHub. So **before a real club exists or Stripe goes live, turn off Settings → General → "Allow auto-merge"** and flip `status:` above to `OFF`; that is a launch checklist step. `--auto` through `gh pr merge` stays forbidden on the Mac; `qa:auto-merge` uses the REST endpoint.
+- **Still the owner's typed words:** everything in the list above, plus any merge of a PR this script refused with a migration.
+
 ## Never pre-approved
 
 - Anything that moves real money or changes Stripe mode, including the live cutover (MYK9-11) and refunds.

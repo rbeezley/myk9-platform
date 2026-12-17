@@ -50,6 +50,7 @@ import {
 } from './review-tier.ts';
 import { fetchAddedFiles, verifyDependencyManifests } from './optional-review-inputs.ts';
 import { exemptBaselineFilesViaGh } from './review-tier-exemptions.ts';
+import { findCarriedHead } from './review-gate-carry.ts';
 
 export const REVIEW_GATE_CONTEXT = 'Review gate';
 
@@ -481,6 +482,12 @@ export interface EvaluateReviewGateInput {
   declaredFileCount?: number;
   /** Source paths of renamed files (GitHub `previous_filename`); only fallback eligibility reads them. */
   renamedFromFiles?: readonly string[];
+  /**
+   * Full SHA of an earlier reviewed head whose evidence still stands because
+   * everything since is a merge of the base branch that left the PR's own files
+   * untouched (review-gate-carry.ts, MYK9-3166). Owner overrides never carry.
+   */
+  carriedFrom?: string;
 }
 
 /**
@@ -583,7 +590,13 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
   // Latest by UPDATE, not creation: an older attestation edited to withdraw
   // a clean verdict must outrank a newer-created clean one (Codex, #2058).
   const forHead = parseGateComments(input.comments)
-    .filter(e => head.startsWith(e.head.toLowerCase()))
+    .filter(
+      e =>
+        head.startsWith(e.head.toLowerCase()) ||
+        (input.carriedFrom !== undefined &&
+          e.reviewer !== 'owner' &&
+          input.carriedFrom.toLowerCase().startsWith(e.head.toLowerCase()))
+    )
     .filter(e => tiersEnabled || LEGACY_REVIEWER_TOKENS.has(e.reviewer))
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const latest = forHead.at(-1);
@@ -734,9 +747,13 @@ export function evaluateReviewGate(input: EvaluateReviewGateInput): GateResult {
       };
     }
   }
+  const carriedNote =
+    input.carriedFrom && !head.startsWith(latest.head.toLowerCase())
+      ? ` (carried over a merge of the base from ${latest.head.slice(0, 9)})`
+      : '';
   return {
     state: 'success',
-    description: `${latest.reviewer} reviewed ${latest.base.slice(0, 9)}..${short}: ${latest.verdict}`,
+    description: `${latest.reviewer} reviewed ${latest.base.slice(0, 9)}..${short}: ${latest.verdict}${carriedNote}`,
     evidence: latest,
   };
 }
@@ -840,6 +857,7 @@ function gh(args: string[]): string {
 interface PrView {
   headRefOid: string;
   baseRefOid?: string;
+  baseRefName?: string;
   isDraft: boolean;
   labels?: Array<{ name: string }>;
   additions?: number;
@@ -897,7 +915,7 @@ export function runCli(
       '--json',
       // No `statusCheckRollup`: nothing reads it, and its GraphQL query now reaches
       // `checkSuite.workflowRun`, which the gate's token may not read — every run crashed.
-      'headRefOid,baseRefOid,isDraft,changedFiles,labels,additions,deletions',
+      'headRefOid,baseRefOid,baseRefName,isDraft,changedFiles,labels,additions,deletions',
     ])
   ) as PrView;
   if (view.isDraft) {
@@ -964,7 +982,27 @@ export function runCli(
       ])
     );
     const labels = view.labels?.map(label => label.name) ?? [];
+    const gateComments = comments.map(c => ({
+      body: c.body,
+      createdAt: c.created_at,
+      updatedAt: c.updated_at,
+      author: c.user?.login,
+      authorAssociation: c.author_association,
+    }));
+    const evidence = parseGateComments(gateComments);
+    const headLower = view.headRefOid.toLowerCase();
+    const carried = findCarriedHead(run, {
+      repo,
+      headSha: headLower,
+      baseRefName: view.baseRefName,
+      reviewedHeads: evidence.filter(e => e.reviewer !== 'owner').map(e => e.head),
+      hasEvidenceForHead: evidence.some(e => headLower.startsWith(e.head.toLowerCase())),
+      changedFiles,
+      renamedFromFiles,
+      fileListUnusable,
+    });
     result = evaluate({
+      carriedFrom: carried?.from,
       headSha: view.headRefOid,
       changedFiles,
       labels,
@@ -985,13 +1023,7 @@ export function runCli(
         baseSha: view.baseRefOid,
         headSha: view.headRefOid,
       }),
-      comments: comments.map(c => ({
-        body: c.body,
-        createdAt: c.created_at,
-        updatedAt: c.updated_at,
-        author: c.user?.login,
-        authorAssociation: c.author_association,
-      })),
+      comments: gateComments,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

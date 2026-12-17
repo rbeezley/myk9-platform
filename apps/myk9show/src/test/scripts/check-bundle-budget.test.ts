@@ -5,6 +5,11 @@ import path from 'path';
 import {
   BUDGETS,
   ENV_MISSING_MARKER,
+  MAX_ALLOWANCE_KB,
+  MAX_ALLOWANCE_TOTAL_KB,
+  PRECACHE_ALLOWANCE_DIR,
+  PRECACHE_BASE_KB,
+  readPrecacheAllowances,
   ON_DEMAND_CHUNKS,
   PDF_CHUNK_POLICY,
   chunkName,
@@ -461,9 +466,19 @@ describe('check-bundle-budget — precache rules', () => {
   // Then 12608 (MYK9-3130, 2026-12-17: the device's placement rule and the reconnect comparison, on top of 12584).
   // Then 12612 (MYK9-3150, 2026-12-17: three added catalogue rows on top of that).
   // It only comes down from here.
+  // MYK9-3166: the total is now PRECACHE_BASE_KB plus bundle-allowances/MYK9-<n>.json, one file per
+  // PR, so the base is pinned here and a PR that needs room adds its own file instead of editing
+  // this number (which made every parallel PR conflict).
   it('pins the precache ceilings', () => {
-    expect(BUDGETS.precacheTotalKb).toBe(12612);
+    expect(PRECACHE_BASE_KB).toBe(12612);
+    expect(BUDGETS.precacheTotalKb).toBe(
+      PRECACHE_BASE_KB + readPrecacheAllowances(PRECACHE_ALLOWANCE_DIR).totalKb
+    );
     expect(BUDGETS.precacheNonCodeFileKb).toBe(1024);
+  });
+
+  it('has no malformed allowance file in the repo', () => {
+    expect(readPrecacheAllowances(PRECACHE_ALLOWANCE_DIR).problems).toEqual([]);
   });
 
   it('passes when the precache is within both ceilings', () => {
@@ -621,6 +636,74 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
       expect(collectBundleStats(bare).precacheManifestFound).toBe(false);
     } finally {
       fs.rmSync(bare, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('check-bundle-budget — precache allowances', () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'allow-'));
+  });
+  afterAll(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const put = (name: string, body: unknown) =>
+    fs.writeFileSync(path.join(dir, name), typeof body === 'string' ? body : JSON.stringify(body));
+  const entry = (issue: string, kb: number) => ({
+    issue,
+    kb,
+    reason: 'new screen text that cannot shrink',
+  });
+
+  it('is empty and clean for a missing directory', () => {
+    expect(readPrecacheAllowances(path.join(dir, 'nope'))).toEqual({
+      entries: [],
+      problems: [],
+      totalKb: 0,
+    });
+  });
+
+  it('sums valid files and ignores non-JSON files', () => {
+    put('MYK9-1.json', entry('MYK9-1', 2));
+    put('MYK9-2.json', entry('MYK9-2', 3.5));
+    put('README.md', 'notes');
+    const r = readPrecacheAllowances(dir);
+    expect(r.problems).toEqual([]);
+    expect(r.totalKb).toBe(5.5);
+    expect(r.entries.map(e => e.issue)).toEqual(['MYK9-1', 'MYK9-2']);
+  });
+
+  it('leaves a bad file out of the total and names it', () => {
+    put('MYK9-3.json', entry('MYK9-9', 4));
+    put('MYK9-4.json', { ...entry('MYK9-4', 4), kb: MAX_ALLOWANCE_KB + 1 });
+    put('MYK9-5.json', { issue: 'MYK9-5', kb: 4, reason: 'short' });
+    put('MYK9-6.json', '{nope');
+    put('notes.json', entry('MYK9-7', 1));
+    const r = readPrecacheAllowances(dir);
+    expect(r.totalKb).toBe(5.5);
+    expect(r.problems.map(p => p.split(':')[0]).sort()).toEqual([
+      'MYK9-3.json',
+      'MYK9-4.json',
+      'MYK9-5.json',
+      'MYK9-6.json',
+      'notes.json',
+    ]);
+  });
+
+  it('flags a total over the cap so the files get folded into the base', () => {
+    const big = fs.mkdtempSync(path.join(os.tmpdir(), 'allow-big-'));
+    try {
+      const n = Math.ceil(MAX_ALLOWANCE_TOTAL_KB / MAX_ALLOWANCE_KB) + 1;
+      for (let i = 1; i <= n; i += 1) {
+        fs.writeFileSync(
+          path.join(big, `MYK9-${i}.json`),
+          JSON.stringify(entry(`MYK9-${i}`, MAX_ALLOWANCE_KB))
+        );
+      }
+      expect(readPrecacheAllowances(big).problems.join(' ')).toContain('fold them into');
+    } finally {
+      fs.rmSync(big, { recursive: true, force: true });
     }
   });
 });

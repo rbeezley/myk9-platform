@@ -96,7 +96,7 @@ function rowMoney(dogName: string) {
 /** What the Paid in Full dialog says it will record ("Balance due"). */
 function paidInFullQuote() {
   fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
-  fireEvent.click(screen.getByText('Paid in Full: Cash…'));
+  fireEvent.click(screen.getByText('Record cash payment in full'));
   return within(screen.getByRole('dialog')).getByText(/^\$\d/).textContent;
 }
 
@@ -158,12 +158,12 @@ describe('owner case 2: a payment covers only what it is for (MYK9-1961)', () =>
 
   it('reads $30.00 due in the footer', () => {
     renderForm(entries());
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('$30.00 due');
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('$30 still due');
   });
 
   it('lists $30.00 due on the checklist', () => {
     renderForm(entries());
-    expect(screen.getByText('The payment record shows a balance.')).toBeInTheDocument();
+    expect(screen.getByText('Record the payment below when it arrives.')).toBeInTheDocument();
     expect(screen.queryByText(/entries unpaid/)).toBeNull();
     expect(screen.queryByText('Entries still marked unpaid')).toBeNull();
   });

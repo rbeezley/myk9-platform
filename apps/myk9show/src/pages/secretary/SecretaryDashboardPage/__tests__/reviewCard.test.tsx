@@ -99,8 +99,48 @@ describe('wording', () => {
       entry('a2', { registrationId: 'reg-a', dogName: 'Maple' })
     );
     const model = buildReviewCardModel([group!]);
-    expect(reviewHeading(group!)).toBe("Review Owner a's entry: Dog a and Maple");
-    expect(reviewDetail(group!, model)).toBe('2 classes · not paid yet');
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Dog a (Novice A) and Maple (Novice A)"
+    );
+    // MYK9-3189 (S1): the balance in the words the Entry Forms list and the open form use.
+    expect(reviewDetail(group!, model)).toBe('2 classes · $0 paid, $45 still due');
+  });
+
+  it('states a part-paid balance, never just "payment received" (MYK9-3189)', () => {
+    const [group] = groupsOf(
+      entry('a', { enrollmentTotalAmount: 27000, enrollmentPaidAmount: 180 })
+    );
+    const model = buildReviewCardModel([group!]);
+    expect(reviewDetail(group!, model)).toBe('1 class · $180 paid, $90 still due');
+  });
+
+  it('says amount not available when the form money did not load', () => {
+    const [group] = groupsOf(entry('a', { enrollmentTotalAmount: undefined }));
+    const model = buildReviewCardModel([group!]);
+    expect(reviewDetail(group!, model)).toBe('1 class · amount not available');
+  });
+
+  it('names only the entries the buttons decide, each with its classes (MYK9-3189)', () => {
+    const [group] = groupsOf(
+      entry('w', { dogId: 'dog-willow', dogName: 'Willow', entryStatus: EntryStatus.ACCEPTED }),
+      entry('r1', { registrationId: 'reg-w', dogId: 'dog-ranger', dogName: 'Ranger' }),
+      entry('r2', {
+        registrationId: 'reg-w',
+        dogId: 'dog-ranger',
+        dogName: 'Ranger',
+        classes: [
+          { id: 'r2-c', classId: 'c2', name: 'Advanced', number: '2', fee: 45, status: 'entered' },
+        ],
+      }),
+      entry('j', { registrationId: 'reg-w', dogId: 'dog-juni', dogName: 'Juni' }),
+      entry('m', { registrationId: 'reg-w', dogId: 'dog-maple', dogName: 'Maple' })
+    );
+    expect(pendingEntryIds(group!)).toEqual(['r1', 'r2', 'j', 'm']);
+    const heading = reviewHeading(group!);
+    expect(heading).toBe(
+      "Review Owner w's entry: Ranger (Novice A, Advanced), Juni (Novice A) and Maple (Novice A)"
+    );
+    expect(heading).not.toContain('Willow');
   });
 
   it('only decides the entries still pending', () => {

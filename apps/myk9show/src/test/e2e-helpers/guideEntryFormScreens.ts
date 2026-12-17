@@ -26,16 +26,16 @@ export const ENTRY_FORM_SCREENS: readonly EntryFormScreen[] = [
   {
     screen: 'entry forms: payment menu',
     open: form => form.getByRole('button', { name: 'More payment options' }).click(),
-    shows: /^Partial Payment…$/,
+    shows: /^Record part payment$/,
   },
   {
     screen: 'entry forms: Cash dialog',
-    open: form => form.getByRole('button', { name: 'Cash…' }).click(),
+    open: form => form.getByRole('button', { name: 'Record cash payment' }).click(),
     shows: /^Record Cash Payment$/,
   },
   {
     screen: 'entry forms: Check dialog',
-    open: form => form.getByRole('button', { name: 'Check…' }).click(),
+    open: form => form.getByRole('button', { name: 'Record check payment' }).click(),
     shows: /^Record Check Payment$/,
   },
   {

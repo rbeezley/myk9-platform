@@ -97,7 +97,7 @@ describe('buildFormChecklist when the payment record is not loaded (MYK9-1968)',
       remainingDollars: 20,
     });
     expect(items.find(item => item.kind === 'payment')).toMatchObject({
-      title: '$20.00 due',
+      title: '$30 paid, $20 still due',
       canRecord: true,
     });
   });

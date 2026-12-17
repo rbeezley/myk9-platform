@@ -131,8 +131,40 @@ describe('EntryRegistrationQueue', () => {
       expect(focused.className).toContain('shadow-[inset_4px_0_0');
       expect(screen.getAllByText('Review')).toHaveLength(2);
       expect(screen.getAllByText('Needs review')).toHaveLength(2);
-      expect(screen.getAllByText('Not paid yet')).toHaveLength(2);
+      // MYK9-3189 (S1): these forms' payment records are not loaded, so no figure is quoted.
+      expect(screen.getAllByText('Amount not available')).toHaveLength(2);
       expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
+    });
+
+    it('says what is paid and what is still due on a part-paid form (MYK9-3189)', () => {
+      restoreMatchMedia = stubMatchMedia(true);
+      // $180 paid on a $270 form (total in CENTS, paid in DOLLARS), its entry still in review.
+      const partPaid: EntryManagementEntry = {
+        ...entry('entry-1', 'registration-1', 'Alice Martin'),
+        enrollmentTotalAmount: 27000,
+        enrollmentPaidAmount: 180,
+      };
+      render(
+        <EntryRegistrationQueue
+          groups={groupEntriesByShowRegistration([partPaid])}
+          focusedKey="registration-1"
+          selectedKeys={new Set()}
+          allSelected={false}
+          partiallySelected={false}
+          onFocus={vi.fn()}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          rangeStart={1}
+          rangeEnd={1}
+          total={1}
+          pageIndex={0}
+          pageCount={1}
+          onPageChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getAllByText('$180 paid, $90 still due').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Not paid yet')).not.toBeInTheDocument();
     });
 
     it('says No balance due on a form whose money covers it, though its entries are stamped pending (MYK9-2724)', () => {

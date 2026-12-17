@@ -101,7 +101,8 @@ export function useEnrollmentDialogControls(
     setPartialDialog({
       open: true,
       amountPaid: '',
-      method: 'cash',
+      // MYK9-3189 (S3): no default; the secretary says how the money arrived.
+      method: null,
       checkNumber: '',
       receivedOn: today,
     });

@@ -83,8 +83,8 @@ describe('entry form money when the payment record is not loaded (MYK9-1968)', (
   it('quotes the enrollment figures when the row loaded: $20.00 due on a $50 form with $30 paid', () => {
     renderForm([entry('entry-1', enrollmentLoaded), entry('entry-2', enrollmentLoaded)]);
 
-    expect(within(footer()).getByText('$20.00 due')).toBeInTheDocument();
-    expect(within(footer()).getByText(/Total \$50\.00 · paid \$30\.00/)).toBeInTheDocument();
+    expect(within(footer()).getByText('$20 still due')).toBeInTheDocument();
+    expect(within(footer()).getByText(/Total \$50 · \$30 paid/)).toBeInTheDocument();
   });
 
   it('says the amount is not available, never "$50.00 due", when the enrollment row did not load', () => {
@@ -98,14 +98,16 @@ describe('entry form money when the payment record is not loaded (MYK9-1968)', (
     // The checklist says so too, and offers no button that takes money for an unknown due.
     const checklist = screen.getByRole('region', { name: 'To finish this form' });
     expect(within(checklist).getByText('Amount not available')).toBeInTheDocument();
-    expect(within(checklist).queryByRole('button', { name: 'Cash…' })).not.toBeInTheDocument();
+    expect(
+      within(checklist).queryByRole('button', { name: 'Record cash payment' })
+    ).not.toBeInTheDocument();
   });
 
   it('opens the payment dialog without quoting a balance when the row did not load', async () => {
     const { user } = renderForm([entry('entry-1'), entry('entry-2')]);
 
     await user.click(screen.getByRole('button', { name: 'Change payment' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Paid in Full: Cash…' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Record cash payment in full' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Record Cash Payment' });
     expect(within(dialog).getByText('Amount not available')).toBeInTheDocument();

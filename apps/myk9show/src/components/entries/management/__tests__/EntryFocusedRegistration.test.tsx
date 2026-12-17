@@ -521,14 +521,16 @@ describe('EntryFocusedRegistration', () => {
       ])[0]!;
       const form = enrolled(registration);
       const first = render(<EntryFocusedRegistration {...viaChecklist} registration={form} />);
-      await first.user.click(screen.getByRole('button', { name: 'Cash…' }));
+      await first.user.click(screen.getByRole('button', { name: 'Record cash payment' }));
       await first.user.click(screen.getByRole('button', { name: 'Confirm' }));
       first.unmount();
 
       const viaBadge = baseProps();
       const second = render(<EntryFocusedRegistration {...viaBadge} registration={form} />);
       await second.user.click(screen.getByRole('button', { name: 'Change payment' }));
-      await second.user.click(await screen.findByRole('menuitem', { name: 'Paid in Full: Cash…' }));
+      await second.user.click(
+        await screen.findByRole('menuitem', { name: 'Record cash payment in full' })
+      );
       await second.user.click(screen.getByRole('button', { name: 'Confirm' }));
 
       const expected = [
@@ -555,7 +557,7 @@ describe('EntryFocusedRegistration', () => {
       const { user } = render(
         <EntryFocusedRegistration {...props} registration={enrolled(registration)} />
       );
-      await user.click(screen.getByRole('button', { name: 'Check…' }));
+      await user.click(screen.getByRole('button', { name: 'Record check payment' }));
       await user.type(screen.getByPlaceholderText('Check number (optional)'), '9');
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
       expect(props.paymentLedger.record).toHaveBeenCalledWith('enrollment-1', {
@@ -568,7 +570,7 @@ describe('EntryFocusedRegistration', () => {
       });
 
       await user.click(screen.getByRole('button', { name: 'More payment options' }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Partial Payment…' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Record part payment' }));
       expect(screen.getByPlaceholderText('Amount of this payment ($)')).toBeInTheDocument();
     });
 

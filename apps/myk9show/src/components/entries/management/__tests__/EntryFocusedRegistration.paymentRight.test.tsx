@@ -121,9 +121,9 @@ describe('EntryFocusedRegistration payment actions follow the record-money right
     viewer([scope(UserRole.CLUB_ADMIN, SHOW_CLUB)], {});
     renderForm();
     expect(hasActions()).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Cash…' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Check…' })).not.toBeInTheDocument();
-    expect(screen.getAllByText('$25.00 due').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Record cash payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record check payment' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('$25 still due').length).toBeGreaterThan(0);
     expect(screen.getByText('Payment')).toBeInTheDocument();
   });
 
@@ -133,22 +133,22 @@ describe('EntryFocusedRegistration payment actions follow the record-money right
     });
     renderForm();
     expect(hasActions()).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Cash…' })).not.toBeInTheDocument();
-    expect(screen.getAllByText('$25.00 due').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Record cash payment' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('$25 still due').length).toBeGreaterThan(0);
   });
 
   it("the show's club secretary sees the payment actions", () => {
     viewer([scope(UserRole.SECRETARY, SHOW_CLUB)], { isSecretary: true });
     renderForm();
     expect(hasActions()).toBe(true);
-    expect(screen.getByRole('button', { name: 'Cash…' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record cash payment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record check payment' })).toBeInTheDocument();
   });
 
   it('a site admin sees the payment actions', () => {
     viewer([], { isSiteAdmin: true });
     renderForm();
     expect(hasActions()).toBe(true);
-    expect(screen.getByRole('button', { name: 'Cash…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record cash payment' })).toBeInTheDocument();
   });
 });

@@ -6,7 +6,7 @@ import {
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
-import { AMOUNT_NOT_AVAILABLE } from './enrollmentPayment';
+import { AMOUNT_NOT_AVAILABLE, balanceLine } from './enrollmentPayment';
 import {
   projectedAttentionReasons,
   type ShowRegistrationGroup,
@@ -173,8 +173,9 @@ export function buildFormChecklist(
         ? {
             kind: 'payment',
             id: 'payment',
-            title: `${dollars(money.remainingDollars)} due`,
-            detail: 'The payment record shows a balance.',
+            // MYK9-3189 (S1): the same "$180 paid, $90 still due" as the list and dashboard.
+            title: balanceLine(money.paidDollars, money.remainingDollars),
+            detail: 'Record the payment below when it arrives.',
             canRecord: canRecordPayment && Boolean(registration.enrollmentId),
           }
         : {

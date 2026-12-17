@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 import { AMOUNT_NOT_AVAILABLE } from './enrollmentPayment';
 
 interface EntryFormFooterProps {
@@ -31,10 +32,11 @@ export function EntryFormFooter({
   return (
     <footer className="flex flex-wrap justify-between gap-2 border-t px-5 py-3.5 text-sm text-muted-foreground">
       <span>
-        Total ${totalDollars.toFixed(2)} · paid ${paidDollars.toFixed(2)}
+        {/* MYK9-3189 (S1): the same figures and words as the checklist, list and dashboard. */}
+        Total {formatFeeDollars(totalDollars)} · {formatFeeDollars(paidDollars)} paid
       </span>
       <span className={cn('font-semibold', due ? 'text-destructive' : 'text-success')}>
-        {due ? `$${remainingDollars.toFixed(2)} due` : 'Paid in full'}
+        {due ? `${formatFeeDollars(remainingDollars)} still due` : 'Paid in full'}
       </span>
     </footer>
   );

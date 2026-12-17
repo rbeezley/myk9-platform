@@ -86,7 +86,8 @@ export function ClassDeskRefundDialog({
               {formatFee(entry.totalFee)}
             </span>
             <p className="text-xs text-muted-foreground">
-              The whole class fee. To keep part of it, use Partial Refund on the entry form.
+              The whole class fee. To keep part of it, use &ldquo;Record part of the money
+              returned&rdquo; in the entry form&rsquo;s Payment menu.
             </p>
           </div>
           <div className="space-y-1.5">

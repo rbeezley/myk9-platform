@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   AMOUNT_NOT_AVAILABLE,
+  balanceLine,
   SAVED_ON_DEVICE_PAYMENT_NOTE,
   EMPTY_FULL_PAYMENT_DIALOG,
   EMPTY_PARTIAL_DIALOG,
@@ -267,7 +268,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* Payment is recorded on the entry form, so the controls exist only where
                   there is one. Online-checkout groups have no form until their card
-                  payment lands (the checkout sync gives them one), and "Refunded…" would
+                  payment lands (the checkout sync gives them one), and "Record money already returned" would
                   read like a real card refund; their status follows Stripe via the
                   per-entry Withdrawn → refund flow. A desk entry gets its form from the
                   server when it syncs (MYK9-1930); until then it says so. */}
@@ -305,10 +306,10 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                       Mark paid
                     </DropdownMenuLabel>
                     <DropdownMenuItem onClick={() => openFullPayment('cash')}>
-                      Paid in Full: Cash…
+                      Record cash payment in full
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => openFullPayment('check')}>
-                      Paid in Full: Check…
+                      Record check payment in full
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={askMarkPaidOnline}>
                       Paid in Full: Online…
@@ -320,13 +321,13 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                       Adjust
                     </DropdownMenuLabel>
                     <DropdownMenuItem onClick={openPartialPayment}>
-                      Partial Payment…
+                      Record part payment
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => openRefundDialog(false)}>
-                      Refunded…
+                      Record money already returned
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => openRefundDialog(true)}>
-                      Partial Refund…
+                      Record part of the money returned
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
@@ -349,7 +350,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
 
             {isPartiallyPaid && (
               <span className="text-xs text-muted-foreground">
-                (${paidDollars.toFixed(2)} paid · ${remainingDollars.toFixed(2)} due)
+                ({balanceLine(paidDollars, remainingDollars)})
               </span>
             )}
             {!amountUnknown &&

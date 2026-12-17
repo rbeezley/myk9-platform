@@ -35,6 +35,19 @@ describe('PlatformFeeSplitLines', () => {
     expect(screen.queryByText(/approximate/i)).not.toBeInTheDocument();
   });
 
+  // MYK9-3179 (C16): the two lines say they are the online service fee named earlier, under a
+  // label with no amount of its own, and the refund rule is body text, not fine print.
+  it('groups the two lines under an amount-free "Online service fee" label', () => {
+    render(<PlatformFeeSplitLines subtotalCents={2500} rates={LIVE} />);
+
+    const label = screen.getByText('Online service fee:');
+    expect(label.textContent).not.toMatch(/\$/);
+    const group = screen.getByRole('group', { name: 'Online service fee:' });
+    expect(group).toHaveTextContent('myK9Show fee');
+    expect(group).toHaveTextContent('Card processing');
+    expect(screen.getByText(/A refund returns entry fees/)).toHaveClass('text-sm');
+  });
+
   // Totals equality: the two lines are the fee the charge uses, for any rates.
   it.each([
     { subtotalCents: 2500, rates: LIVE },

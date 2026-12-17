@@ -51,6 +51,8 @@ export interface WaitListEntry {
   offerExpiresAt: string | null;
   /** The class's trial timezone, resolved through getTrialTimezone. Exhibitor reads only. */
   trialTimezone?: string;
+  /** The class's trial day, `YYYY-MM-DD` (MYK9-3179). Exhibitor reads only. */
+  trialDate?: string | null;
   promotedEntryId: string | null;
   createdAt: string;
 }

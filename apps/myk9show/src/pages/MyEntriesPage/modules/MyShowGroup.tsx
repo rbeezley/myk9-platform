@@ -324,8 +324,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
               {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment
             </p>
             <p className="myk9-entries-strip-body">
-              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due. Plus a service fee,
-              shown at payment.
+              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due. Plus an online
+              service fee, shown at payment.
             </p>
           </div>
           {money.paymentHref ? (

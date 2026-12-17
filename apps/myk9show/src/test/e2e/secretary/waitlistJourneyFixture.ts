@@ -212,7 +212,7 @@ export async function entryPayment(
   );
 }
 
-/** The newest payment link the exhibitor's "Complete payment" made for one promoted entry. */
+/** The newest payment link the exhibitor's "Review price and pay" made for one promoted entry. */
 export async function paymentLinkFor(
   admin: SupabaseClient,
   entryId: string

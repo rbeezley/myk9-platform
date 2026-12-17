@@ -257,11 +257,13 @@ export function AmountDueSection({
 
         {/* Supporting detail sits under the action, so the amount, the show and
             Finish payment read as one unit on a phone. */}
-        <p className="text-sm text-muted-foreground">
-          {includesPastBalance
-            ? 'This includes an outstanding balance from an earlier entry.'
-            : 'This matches Current Fees on My Shows for current entries.'}
-        </p>
+        {/* MYK9-3179 (C21): no cross-page accounting note; only the past-balance fact, which
+            changes what the amount means. */}
+        {includesPastBalance && (
+          <p className="text-sm text-muted-foreground">
+            This includes an outstanding balance from an earlier entry.
+          </p>
+        )}
 
         {/* A positive balance with no online breakdown and nothing marked pay
             at show would otherwise render a number and no way to act on it.

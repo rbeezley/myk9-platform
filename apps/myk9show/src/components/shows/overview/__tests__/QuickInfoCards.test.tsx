@@ -33,8 +33,8 @@ const baseShow: Partial<Show> = {
 describe('QuickInfoCards — payment methods', () => {
   it('promotes entries close instead of repeating show date and host club', () => {
     render(<QuickInfoCards show={baseShow as Show} />);
-    expect(screen.getByText('Entries Close')).toBeInTheDocument();
-    expect(screen.getByText('Apr 15')).toBeInTheDocument();
+    expect(screen.getByText('Entries Closed')).toBeInTheDocument();
+    expect(screen.getByText(/^Apr 15 at 11:59 PM/)).toBeInTheDocument();
     expect(screen.queryByText('Date')).not.toBeInTheDocument();
     expect(screen.queryByText('Host Club')).not.toBeInTheDocument();
   });
@@ -140,5 +140,44 @@ describe('QuickInfoCards — day-of fee (MYK9-2644)', () => {
   it.each(['$0.00', '0', ''])('prints no day-of line, never "$0.00", for %j', dayOfShowFee => {
     render(<QuickInfoCards show={{ ...baseShow, dayOfShowFee } as Show} />);
     expect(screen.queryByText(/Day of show/)).not.toBeInTheDocument();
+  });
+});
+
+// MYK9-3179 (C7): while an exhibitor can enter, the fee cell names the price that applies today.
+describe('QuickInfoCards — the price that applies today', () => {
+  const openWindow = { entryOpenDate: isoDay(-10), entryCloseDate: isoDay(20) };
+
+  it('shows the pre-entry price and names the day-of price before show day', () => {
+    render(<QuickInfoCards show={{ ...baseShow, ...openWindow, startDate: isoDay(25) } as Show} />);
+    expect(screen.getByText('$15.00')).toBeInTheDocument();
+    expect(screen.getByText('Day-of-show price: $20.00')).toBeInTheDocument();
+  });
+
+  it('shows the day-of price, and says so, from the first trial day', () => {
+    render(<QuickInfoCards show={{ ...baseShow, ...openWindow, startDate: isoDay(-1) } as Show} />);
+    expect(screen.getByText('$20.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('Day-of-show price, in effect today. The pre-entry price was $15.00.')
+    ).toBeInTheDocument();
+  });
+
+  it('keeps both prices side by side for the secretary', () => {
+    render(
+      <QuickInfoCards
+        show={
+          {
+            ...baseShow,
+            ...openWindow,
+            preEntryFee: '15',
+            dayOfShowFee: '20',
+            startDate: isoDay(-1),
+          } as Show
+        }
+        canManageShow
+        entryCount={3}
+      />
+    );
+    expect(screen.getByText('$15.00')).toBeInTheDocument();
+    expect(screen.getByText(/Day of show: \$20\.00/)).toBeInTheDocument();
   });
 });

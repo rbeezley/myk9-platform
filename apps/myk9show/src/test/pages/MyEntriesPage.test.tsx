@@ -1768,7 +1768,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect(decline.mutate).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Complete payment' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Review price and pay' })).toBeEnabled();
     });
   });
 

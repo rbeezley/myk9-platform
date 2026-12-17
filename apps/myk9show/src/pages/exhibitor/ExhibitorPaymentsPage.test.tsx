@@ -308,7 +308,7 @@ describe('ExhibitorPaymentsPage', () => {
 
     expect(screen.getByText('Amount due')).toBeInTheDocument();
     expect(screen.getAllByText('$55.00').length).toBeGreaterThan(0);
-    expect(screen.getByText(/matches Current Fees on My Shows/i)).toBeInTheDocument();
+    expect(screen.queryByText(/matches Current Fees on My Shows/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /finish payment/i })).toHaveAttribute(
       'href',
       '/cart?showId=show-1&entryIds=e1%2Ce2'
@@ -399,6 +399,8 @@ describe('ExhibitorPaymentsPage', () => {
     state.data = [];
     render(<ExhibitorPaymentsPage />);
     expect(screen.getByText(/No payments yet/i)).toBeInTheDocument();
+    // MYK9-3179 (C21): the history area keeps its title when it is empty.
+    expect(screen.getByRole('heading', { name: 'Payment history' })).toBeInTheDocument();
   });
 
   describe('in-flight and settled money', () => {

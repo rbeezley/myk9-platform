@@ -267,3 +267,37 @@ describe.each(STYLES)('premium layout, a very full show, style %s (MYK9-3125)', 
     expect(missing).toEqual([]);
   }, 90_000);
 });
+
+// MYK9-3128: the venue editor allows 4,000 characters of directions and 20 contacts per list; all of it must print.
+describe.each(STYLES)('premium layout at the venue limits, style %s (MYK9-3128)', style => {
+  it('prints the longest venue info whole, over as many pages as it needs', async () => {
+    const premium = threeDayPremium(style, 'AKC');
+    const contacts = (label: string) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        name: `${label} Number${i + 1}`,
+        address: `${200 + i} Venue Road, Springfield, KS 66000`,
+        phone: `555-03${String(i).padStart(2, '0')}`,
+      }));
+    const directions = Array.from({ length: 580 }, (_, i) => `go${i}x`).join(' ');
+    expect(directions.length).toBeGreaterThan(3500);
+    expect(directions.length).toBeLessThanOrEqual(4000);
+    premium.supplemental.venueInfo = {
+      emergencyLine: 'Example Emergency Line 555-0199',
+      hospitals: contacts('Hospital'),
+      campgrounds: contacts('Campground'),
+      directions,
+    };
+    const pages = await renderPremiumPages(premium);
+    const text = squash(pages.flatMap(page => bodyWords(page).map(w => w.str)).join(''));
+    const info = premium.supplemental.venueInfo;
+    const facts = [
+      ...info.hospitals.flatMap(h => [h.name, h.address, h.phone]),
+      ...info.campgrounds.flatMap(c => [c.name, c.address, c.phone]),
+    ];
+    expect(facts.filter(fact => !includesInOrder(text, fact))).toEqual([]);
+    // The gazette sets columns side by side, so its lines of directions are read out of order; check every word is there.
+    const printed = new Set([...text.matchAll(/go(\d+)x/g)].map(m => Number(m[1])));
+    const lost = Array.from({ length: 580 }, (_, n) => n).filter(n => !printed.has(n));
+    expect(lost).toEqual([]);
+  }, 90_000);
+});

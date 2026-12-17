@@ -260,7 +260,7 @@ export function PosterBody({ data, tokens }: Props) {
             <Text style={labelStyle}>{block.title}</Text>
           </View>
           {block.entries.map((e, i) => (
-            <Text key={i} style={bodyStyle} wrap={false}>
+            <Text key={i} style={bodyStyle}>
               {[e.name, e.detail].filter(Boolean).join(' — ')}
             </Text>
           ))}

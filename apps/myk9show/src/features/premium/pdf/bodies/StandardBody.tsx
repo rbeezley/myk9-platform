@@ -22,6 +22,21 @@ type SectionProps = {
 };
 
 /** A short section (divider, heading and body) stays whole: it moves to the next page rather than splitting. */
+function VenueEntry({
+  e,
+  s,
+}: {
+  e: { name: string; detail: string };
+  s: ReturnType<typeof buildStyles>;
+}) {
+  return (
+    <View>
+      {e.name !== '' && <Text style={s.trialTitle}>{e.name}</Text>}
+      {e.detail !== '' && <Text style={s.body}>{e.detail}</Text>}
+    </View>
+  );
+}
+
 function Section({ divider, title, s, children }: SectionProps) {
   return (
     <View wrap={false}>
@@ -311,14 +326,20 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       )}
 
       {f.venueExtras.map(block => (
-        <Section key={block.title} divider={divider} title={block.title} s={s}>
-          {block.entries.map((e, i) => (
-            <View key={i} wrap={false}>
-              {e.name !== '' && <Text style={s.trialTitle}>{e.name}</Text>}
-              {e.detail !== '' && <Text style={s.body}>{e.detail}</Text>}
-            </View>
+        // The heading stays with its first entry when that is short. A long one (directions run to 4,000 characters)
+        // must be free to continue on the next page, or an unbreakable box taller than a page is cut off.
+        <View key={block.title}>
+          <View wrap={block.entries[0].detail.length > 300} minPresenceAhead={100}>
+            {divider}
+            <Text style={s.sectionTitle}>{block.title}</Text>
+            {block.entries.slice(0, 1).map(e => (
+              <VenueEntry key={e.name + e.detail} e={e} s={s} />
+            ))}
+          </View>
+          {block.entries.slice(1).map(e => (
+            <VenueEntry key={e.name + e.detail} e={e} s={s} />
           ))}
-        </Section>
+        </View>
       ))}
 
       {f.hospitalityNotes && (

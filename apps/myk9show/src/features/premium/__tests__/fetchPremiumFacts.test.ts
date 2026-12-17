@@ -53,4 +53,21 @@ describe('applyEditorCopyToPremium', () => {
     expect(result.narratives).toEqual(copy.narratives);
     expect(result.supplemental.hospitalityNotes).toBe('Coffee');
   });
+
+  it('keeps the freshly generated venue info, which the editor cannot change (MYK9-3128)', () => {
+    const fresh = {
+      emergencyLine: '555-0199',
+      hospitals: [{ name: 'New ER', address: '1 St', phone: '555-0150' }],
+      campgrounds: [],
+      directions: 'North',
+    };
+    const facts = generatedPremium();
+    facts.supplemental = { ...facts.supplemental, venueInfo: fresh };
+    const stale = { ...facts.supplemental, venueInfo: { ...fresh, emergencyLine: 'old' } };
+    const copy = { style: 'poster', narratives: facts.narratives, supplemental: stale };
+
+    expect(applyEditorCopyToPremium(facts, copy).supplemental.venueInfo).toEqual(fresh);
+    delete facts.supplemental.venueInfo;
+    expect(applyEditorCopyToPremium(facts, copy).supplemental.venueInfo).toBeNull();
+  });
 });

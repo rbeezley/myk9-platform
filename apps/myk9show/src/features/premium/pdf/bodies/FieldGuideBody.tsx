@@ -294,7 +294,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
       )}
 
       {hasLocation && (
-        <View style={blockStyle} wrap={false}>
+        <View style={blockStyle} wrap={f.venueExtras.length > 0}>
           {renderHeader('§06', 'Location')}
           {f.venue && (
             <View style={rowStyle}>

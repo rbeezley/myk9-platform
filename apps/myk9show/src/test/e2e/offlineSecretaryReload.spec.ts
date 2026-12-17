@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { startChunkFaultServer, type ChunkFaultServer } from './helpers/chunkFaultServer';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DIST_DIR, startChunkFaultServer, type ChunkFaultServer } from './helpers/chunkFaultServer';
 
 /**
  * MYK9-3134: with no internet, a full reload on the paper scoresheet and the secretary late-entry
@@ -22,6 +24,12 @@ let server: ChunkFaultServer;
 let origin: string;
 
 test.beforeAll(async () => {
+  // The app only boots when it was built with a Supabase URL (CI builds with the loopback one). A
+  // build without it ends on the boot-failure notice online too, which would say nothing about offline.
+  const built = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
+  if (!/name="myk9-supabase-origin"\s+content="https?:\/\//.test(built)) {
+    throw new Error('dist/ was built without VITE_SUPABASE_URL; rebuild with it set.');
+  }
   server = await startChunkFaultServer();
   origin = server.origin;
 });
@@ -53,14 +61,12 @@ test('offline reload on scoresheet and late-entry pages opens the app; others st
     for (let pass = 0; pass < 2; pass += 1) {
       await page.goto(`${origin}${path}`, { waitUntil: 'load' });
       await expect.poll(hasShell).toBe(true);
-      // The app's own screen, never the loading skeleton: this hermetic build has no backend, so
-      // the boot ends on its sign-in screen or its "could not finish loading" notice.
+      // The app's own signed-out screen, not the loading skeleton and not the boot-failure notice
+      // ("myK9Show could not finish loading"): a boot failure is a failed offline reload.
+      await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
       await expect(
-        page
-          .getByRole('button', { name: /sign in/i })
-          .first()
-          .or(page.getByRole('heading', { name: 'myK9Show could not finish loading' }))
-      ).toBeVisible();
+        page.getByRole('heading', { name: 'myK9Show could not finish loading' })
+      ).toHaveCount(0);
     }
   }
 

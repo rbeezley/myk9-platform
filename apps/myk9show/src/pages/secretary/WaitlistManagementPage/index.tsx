@@ -8,7 +8,7 @@
  * again are listed above it (MYK9-1988).
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -26,10 +26,11 @@ import { formatTrialLabel } from './trialLabel';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { resolveOfferWindowHours } from '@/lib/format/offerDeadline';
 import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
+import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { AccessRestrictedState } from './EmptyStates';
-import { JudgeCapacityOverview } from '@/components/waitlist/JudgeCapacityOverview';
+import { JudgeCapacityOverview, judgeDayCardId } from '@/components/waitlist/JudgeCapacityOverview';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
@@ -83,9 +84,32 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     document.getElementById(JUDGE_LIMITS_ELEMENT_ID)?.scrollIntoView?.({ block: 'start' });
   }, [wantsJudgeLimits, hasJudgeDays]);
 
+  // MYK9-3148: "View Waitlist" fills in below every day card, so bring the chosen day's heading
+  // into view and focus it (keyboard and screen-reader users land there too).
+  // Counts View Waitlist taps, so tapping the already-selected day again scrolls again.
+  const [viewRequests, setViewRequests] = useState(0);
+  const selectedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const selectedKey = selectedJudgeDay
+    ? `${selectedJudgeDay.judgeId}|${selectedJudgeDay.showDate}`
+    : null;
+  useEffect(() => {
+    if (!selectedKey) return;
+    const heading = selectedHeadingRef.current;
+    heading?.scrollIntoView?.({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  }, [selectedKey, viewRequests]);
+
+  const returnToCard = () => {
+    if (!selectedJudgeDay) return;
+    const cardId = judgeDayCardId(selectedJudgeDay.judgeId, selectedJudgeDay.showDate);
+    document.getElementById(cardId)?.scrollIntoView?.({ block: 'center' });
+    document.getElementById(`${cardId}-view`)?.focus({ preventScroll: true });
+  };
+
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));
   const { waitlistState } = useShowWaitlistState(showId);
+  const entryZone = useEntryWindowTimezone(showId);
   // The dialog's class: a waiting dog's class card, or the open offer being withdrawn.
   const dialogClass = groups.find(g => g.cls.id === actionDialog.entry?.class_id)?.cls;
   const dialogOffer = offers.find(o => o.id === actionDialog.entry?.id);
@@ -200,7 +224,10 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
         <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20">
           <JudgeCapacityOverview
             judgeDays={judgeDays}
-            onViewWaitList={viewJudgeDay}
+            onViewWaitList={(judgeId, showDate) => {
+              viewJudgeDay(judgeId, showDate);
+              setViewRequests(n => n + 1);
+            }}
             capacityShowId={showId}
           />
         </div>
@@ -209,17 +236,39 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
       {selectedJudgeDay && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-lg font-semibold">
+            <h3
+              ref={selectedHeadingRef}
+              tabIndex={-1}
+              className="scroll-mt-20 text-lg font-semibold outline-none"
+              data-testid="waitlist-selected-heading"
+            >
               Waitlist for {selectedJudgeDay.judgeName},{' '}
               {formatWeekdayMonthDay(selectedJudgeDay.showDate)}
             </h3>
-            <Button variant="outline" onClick={showAllClasses}>
-              Show every class
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={returnToCard}>
+                Back to this day's card
+              </Button>
+              <Button variant="outline" onClick={showAllClasses}>
+                Show every class
+              </Button>
+            </div>
           </div>
           <JudgeDayStatsCards
             judgeDay={selectedJudgeDay}
             waitlistState={waitlistState}
+            timeZone={entryZone.timeZone}
+            entryWindow={
+              // Unread (settings, or the show's trials and so its zone) claims nothing.
+              waitListSettings && entryZone.isReady
+                ? {
+                    entryOpenDate: waitListSettings.drawPeriod.entryOpenDate,
+                    entryOpenTime: waitListSettings.drawPeriod.entryOpenTime,
+                    entryCloseDate: waitListSettings.config.entryCloseDate,
+                    entryCloseTime: waitListSettings.config.entryCloseTime,
+                  }
+                : undefined
+            }
             mailInRelease={
               waitListSettings
                 ? {

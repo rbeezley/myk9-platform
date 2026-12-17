@@ -14,7 +14,7 @@
 # The review is read-only: --mode plan plus a session-only allow list of
 # read-only commands (--settings is never saved, and never
 # --dangerously-skip-permissions). The prompt is the checked-in
-# scripts/qa/agy-review-prompt.md ({DIFF}, {NEWEST}) followed by the shared
+# scripts/qa/agy-review-prompt.md ({DIFF}, {COMMITS}, {NEWEST}) followed by the shared
 # verdict contract (scripts/qa/review-contract.sh), so the verdict grammar is
 # the one every other reviewer is judged by.
 #
@@ -104,7 +104,10 @@ fi
 # range adds the newest commits alone ({NEWEST}) and the round-2 rule.
 DIFF_FILE="$ROOT/.logs/agy-review-${HEAD_SHA:0:9}.diff"
 NEWEST_FILE="$ROOT/.logs/agy-review-newest-${HEAD_SHA:0:9}.diff"
+COMMITS_FILE="$ROOT/.logs/agy-review-commits-${HEAD_SHA:0:9}.txt"
 git diff "$BASE_SHA...HEAD" > "$DIFF_FILE"
+# agy gets no git (MYK9-3153), so the branch history it used `git log` for is a file.
+git log --format='%h %s%n%n%b' "$BASE_SHA..HEAD" > "$COMMITS_FILE"
 if [ ! -s "$DIFF_FILE" ]; then
   echo "agy-review: the diff ${BASE_REF}...HEAD is empty, nothing to review (exit 2). No evidence emitted." >&2
   exit 2
@@ -118,6 +121,7 @@ if [ "$FIX_RANGE" = 1 ]; then
 fi
 PROMPT="$(cat "$PROMPT_TEMPLATE")"
 PROMPT="${PROMPT//\{DIFF\}/${BT}.logs/agy-review-${HEAD_SHA:0:9}.diff${BT}}"
+PROMPT="${PROMPT//\{COMMITS\}/${BT}.logs/agy-review-commits-${HEAD_SHA:0:9}.txt${BT}}"
 PROMPT="${PROMPT//\{NEWEST\}/$NEWEST_TEXT}"
 PROMPT="$(printf '%s\n\n## Verdict format (overrides the Output section above)\n\n%s\n\nThe LAST line of your answer must be exactly: %s\nPut nothing after it. An answer without that final line is treated as cut off and discarded.\n' "$PROMPT" "$CONTRACT" "$END_MARKER")"
 
@@ -134,14 +138,18 @@ fi
 
 echo "agy-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) model ${MODEL} -> ${LOG}"
 # Denials leave no trace in agy's default log, so keep a
-# per-run CLI log: it names the command that was auto-denied. Git is limited to
-# four read-only subcommands (no blanket git, no find, no sed); `--output` writes files, so it is denied (deny beats allow).
+# per-run CLI log: it names the command that was auto-denied.
+# MYK9-3153: no git at all. agy's allow and deny rules match the start of a
+# command, so `command(git diff)` allowed `git diff HEAD~1 --output=<any path>`
+# (a live probe wrote the file), and no deny rule can catch an option placed
+# later. Only commands with no file-writing option stay; the file-writing tool
+# and MCP are denied outright (deny beats allow; headless agy denies them anyway).
 CLI_LOG="${LOG%.log}.cli.log"
 # Flags BEFORE -p (agy takes the prompt as -p's value). Read-only: plan mode and
 # an allow list with no sed (sed -i writes). stdin is closed.
 cd "$ROOT" || exit 2
 "$AGY" --mode plan --model "$MODEL" --print-timeout "${AGY_REVIEW_TIMEOUT:-20m}" \
-  --settings '{"permissions":{"allow":["command(grep)","command(ls)","command(cat)","command(head)","command(tail)","command(wc)","command(git diff)","command(git show)","command(git log)","command(git status)"],"deny":["command(git diff --output)","command(git show --output)","command(git log --output)","command(regex:git .*--output.*)"]}}' \
+  --settings '{"permissions":{"allow":["command(grep)","command(ls)","command(cat)","command(head)","command(tail)","command(wc)"],"deny":["command(git)","write_file(*)","mcp(*)"]}}' \
   --log-file "$CLI_LOG" -p "$PROMPT" < /dev/null > "$LOG" 2>&1
 CLI_EXIT=$?
 

@@ -37,7 +37,9 @@ function saveDraft(opts: {
 }
 
 describe('findResumableEntryDraft (MYK9-3176)', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   it('returns null with nothing saved', () => {
     expect(findResumableEntryDraft('u1')).toBeNull();

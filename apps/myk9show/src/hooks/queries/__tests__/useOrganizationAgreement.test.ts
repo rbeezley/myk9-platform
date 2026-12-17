@@ -27,7 +27,7 @@ import { supabase } from '@/services/database/supabaseClient';
 
 const mockFrom = supabase.from as ReturnType<typeof vi.fn>;
 
-function mockRead(result: { data: unknown; error: unknown }) {
+function mockRead(result: { data: unknown; error: unknown; status?: number }) {
   mockFrom.mockReturnValue({
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
@@ -83,7 +83,11 @@ describe('useOrganizationAgreement', () => {
       await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
       online.unmount();
 
-      mockRead({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } });
+      mockRead({
+        data: null,
+        error: { message: 'TypeError: Failed to fetch', code: '' },
+        status: 0,
+      });
       const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
         wrapper: createWrapper(),
       });
@@ -93,7 +97,11 @@ describe('useOrganizationAgreement', () => {
 
     it('keeps blocking when this registry was never read online (never skips the agreement)', async () => {
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-      mockRead({ data: null, error: { message: 'TypeError: Failed to fetch', code: '' } });
+      mockRead({
+        data: null,
+        error: { message: 'TypeError: Failed to fetch', code: '' },
+        status: 0,
+      });
       const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
         wrapper: createWrapper(),
       });
@@ -101,6 +109,8 @@ describe('useOrganizationAgreement', () => {
       expect(result.current.isSuccess).toBe(false);
       // Fails at once without touching the network.
       expect(mockFrom).not.toHaveBeenCalled();
+      // The app's retry rule never retries a 4xx, so the block shows at once.
+      expect((result.current.error as { status?: number }).status).toBe(400);
     });
 
     it('remembers that a registry has no agreement', async () => {
@@ -112,11 +122,13 @@ describe('useOrganizationAgreement', () => {
       online.unmount();
 
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      mockFrom.mockClear();
       const { result } = renderHook(() => useOrganizationAgreement('UKC'), {
         wrapper: createWrapper(),
       });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toBeNull();
+      expect(mockFrom).not.toHaveBeenCalled();
     });
 
     it('never saves what a ringside passcode (anonymous) session reads', async () => {
@@ -141,7 +153,7 @@ describe('useOrganizationAgreement', () => {
       await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
       online.unmount();
 
-      mockRead({ data: null, error: { message: 'Too many requests', code: '', status: 429 } });
+      mockRead({ data: null, error: { message: 'Too many requests', code: '' }, status: 429 });
       const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
         wrapper: createWrapper(),
       });

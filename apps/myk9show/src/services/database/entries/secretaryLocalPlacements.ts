@@ -12,6 +12,7 @@ import {
   readLocalPlacements,
   updateLocalPlacements,
 } from '@/features/placements/localPlacementStore';
+import { isServerReachableNow } from '@/lib/serverReachability';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
@@ -29,9 +30,11 @@ function warnPlacementsNotKept(): void {
   });
 }
 
-/** No browser link. */
+/** No browser link, or a link whose uplink is dead: a failed score upload marked the server unreachable. */
 function isOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
+  return (
+    (typeof navigator !== 'undefined' && navigator.onLine === false) || !isServerReachableNow()
+  );
 }
 
 /** The row carries a local write the server has not acknowledged (the reads.ts pending signal). */

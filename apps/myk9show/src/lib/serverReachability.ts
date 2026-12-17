@@ -16,11 +16,14 @@ const PROBE_TIMEOUT_MS = 10_000;
 let reachable = true;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
 let probeInFlight = false;
+/** A failed score upload marked it: keep probing until the server answers, with or without a hint on screen. */
+let recoverWithoutListeners = false;
 const listeners = new Set<() => void>();
 
 function setReachable(next: boolean) {
   if (reachable === next) return;
   reachable = next;
+  if (next) recoverWithoutListeners = false;
   listeners.forEach(listener => listener());
 }
 
@@ -74,8 +77,14 @@ function clearProbe() {
  */
 function scheduleProbe(delayMs: number) {
   clearProbe();
-  if (reachable || listeners.size === 0) return;
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  if (reachable || (listeners.size === 0 && !recoverWithoutListeners)) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    // Nobody is listening for the browser coming back, so wait for it once here (MYK9-3162).
+    if (listeners.size === 0 && typeof window !== 'undefined') {
+      window.addEventListener('online', probeSoon, { once: true });
+    }
+    return;
+  }
   probeTimer = setTimeout(() => {
     probeTimer = null;
     void runProbe();
@@ -100,8 +109,28 @@ function probeSoon() {
   scheduleProbe(0);
 }
 
-export function markServerUnreachable(): void {
-  if (!reachable) return;
+/** True until a transport failure marks the server unreachable; read by non-React code. */
+export function isServerReachableNow(): boolean {
+  return reachable;
+}
+
+/**
+ * The shared mutation manager's connectivity check: a score upload that failed while the server
+ * did not answer marks it unreachable, so the laptop works as offline (MYK9-3162). Recovery
+ * probing then runs on its own until the server answers.
+ */
+export async function probeServerForUploads(): Promise<boolean> {
+  const ok = await probeServer();
+  if (!ok) markServerUnreachable({ recoverWithoutListeners: true });
+  return ok;
+}
+
+export function markServerUnreachable(options?: { recoverWithoutListeners?: boolean }): void {
+  if (options?.recoverWithoutListeners) recoverWithoutListeners = true;
+  if (!reachable) {
+    if (recoverWithoutListeners && probeTimer === null) scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
+    return;
+  }
   setReachable(false);
   scheduleProbe(REACHABILITY_FIRST_PROBE_MS);
 }
@@ -131,7 +160,7 @@ function subscribe(listener: () => void) {
     if (listeners.size === 0 && typeof window !== 'undefined') {
       WINDOW_WAKE_EVENTS.forEach(event => window.removeEventListener(event, probeSoon));
       document.removeEventListener('visibilitychange', probeSoon);
-      clearProbe();
+      if (!recoverWithoutListeners) clearProbe();
     }
   };
 }
@@ -145,6 +174,7 @@ export function useServerReachable(): boolean {
 export function resetServerReachabilityForTests(): void {
   clearProbe();
   probeInFlight = false;
+  recoverWithoutListeners = false;
   reachable = true;
   listeners.forEach(listener => listener());
 }

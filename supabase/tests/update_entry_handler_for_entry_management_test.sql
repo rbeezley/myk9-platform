@@ -197,6 +197,30 @@ $$;
 -- (The "show whose club_id is NULL" case was removed by MYK9-1008: shows.club_id
 -- is NOT NULL, so that state cannot exist.)
 
+-- MYK9-3139: the call hands back the entry's new version, so a device that saved the change
+-- offline keeps the entry's other saved work current. A club admin (665105) calls it.
+do $$
+declare
+  returned integer;
+  stored integer;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000665105', true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', '00000000-0000-0000-0000-000000665105', 'role', 'authenticated')::text,
+    true);
+  perform set_config('role', 'authenticated', true);
+  returned := public.update_entry_handler_for_entry_management(
+    '00000000-0000-0000-0000-000000665031', 'MYK9-665 Version Check', null, false);
+  reset role;
+  select version into stored from public.entries
+   where id = '00000000-0000-0000-0000-000000665031';
+  if returned is null or returned is distinct from stored then
+    raise exception 'FAIL handler update returned % but the entry is at version %', returned, stored;
+  end if;
+  raise notice 'PASS handler update returns the new entry version';
+end;
+$$;
+
 -- A non-owner/non-handler cannot use the correction RPC. The original handler
 -- (665102) stopped being the handler when the club admin reassigned the entry
 -- above, owns nothing, and holds no role. (This case used the club secretary,

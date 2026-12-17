@@ -11,8 +11,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { CHANGE_HANDLER_OFFLINE_REASON } from '../changeClassEligibility';
 import { PEOPLE_ROUTE_ROLES } from '@/routes/peopleRouteRoles';
 import { getPaperScoringEntryHref } from '@/pages/scoring/scoringRoutes';
 import { canMarkAbsent } from './entryRowLinks';
@@ -36,8 +34,8 @@ function ItemLabel({ label, reason }: { label: string; reason: string | undefine
  * - Change class: the engine's answer for "allowed today for this entry" (the snapshot's
  *   entryRows, resolved by `ShowDeskPanel.runCommand`), never re-derived here.
  * - Change handler: opens the entry sheet in place (the sheet's one field for a scent work entry
- *   is the handler); a link to Entry Management when the stored entry is not at hand. Change class and Change handler need a connection, so
- *   offline they are disabled with the reason beside them, before she taps (MYK9-1940).
+ *   is the handler); a link to Entry Management when the stored entry is not at hand. Both work with no
+ *   connection: the change is saved on this device and sent when it returns (MYK9-3139).
  * - Enter result / Edit result: the paper scoring route opened on this dog, for a dog that can
  *   still have a result.
  * - Mark absent: a dog that can still run, and only for someone who may operate the show (the
@@ -77,7 +75,6 @@ export function ClassEntryRowMenu({
   onChangeHandler?: ((entry: SecretaryCockpitClassEntry) => void) | undefined;
 }) {
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
-  const isOnline = useIsOnline();
   const { hasRole } = useAuthContext();
   const { dogName, armband } = entry;
   const showMarkAbsent = canMarkAbsent(entry, classLifecycle) && secretaryOnlyReason === undefined;
@@ -114,19 +111,13 @@ export function ClassEntryRowMenu({
             <ItemLabel label={action.label} reason={action.note} />
           </DropdownMenuItem>
         ))}
-        {isOnline ? (
-          onChangeHandler ? (
-            <DropdownMenuItem className="min-h-11" onClick={() => onChangeHandler(entry)}>
-              Change handler
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem asChild className="min-h-11">
-              <Link to={editEntryHref}>Change handler</Link>
-            </DropdownMenuItem>
-          )
+        {onChangeHandler ? (
+          <DropdownMenuItem className="min-h-11" onClick={() => onChangeHandler(entry)}>
+            Change handler
+          </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem className="min-h-11" disabled title={CHANGE_HANDLER_OFFLINE_REASON}>
-            <ItemLabel label="Change handler" reason={CHANGE_HANDLER_OFFLINE_REASON} />
+          <DropdownMenuItem asChild className="min-h-11">
+            <Link to={editEntryHref}>Change handler</Link>
           </DropdownMenuItem>
         )}
         {canScore &&

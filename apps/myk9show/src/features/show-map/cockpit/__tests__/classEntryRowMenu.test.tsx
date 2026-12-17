@@ -393,17 +393,16 @@ describe('Mark absent re-checks the entry (MYK9-1873)', () => {
   });
 });
 
-describe('offline: Change handler says why before she taps (MYK9-1940); Change class works (MYK9-3139)', () => {
-  it('leaves Change class enabled and disables Change handler with its reason', async () => {
+describe('offline: Change class and Change handler both work (MYK9-3139)', () => {
+  it('leaves Change class and Change handler enabled', async () => {
     isOnline.value = false;
     await openMenu(table(row('waiting')));
     const changeClass = screen.getByRole('menuitem', { name: /^Change class/ });
     const changeHandler = screen.getByRole('menuitem', { name: /^Change handler/ });
     expect(changeClass).not.toHaveAttribute('aria-disabled', 'true');
-    expect(changeHandler).toHaveAttribute('aria-disabled', 'true');
+    expect(changeHandler).not.toHaveAttribute('aria-disabled', 'true');
     expect(changeClass).not.toHaveTextContent('needs a connection');
-    expect(changeHandler).toHaveTextContent('Changing a handler needs a connection.');
-    expect(changeHandler).not.toHaveAttribute('href');
+    expect(changeHandler).not.toHaveTextContent('needs a connection');
   });
 
   it('leaves Mark absent, which is stored on the device, enabled', async () => {

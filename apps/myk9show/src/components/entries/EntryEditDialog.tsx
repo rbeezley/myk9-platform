@@ -7,6 +7,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { notifications } from '@/lib/notifications';
 import { friendlySaveError } from '@/utils/friendlySaveError';
 import { GENERIC_FAILURE_MESSAGE } from '@/utils/errorMessages';
@@ -81,6 +82,7 @@ export function EntryEditDialog({
   asShowManager = false,
   allowLeaveClass = true,
 }: EntryEditDialogProps) {
+  const isOnline = useIsOnline();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -262,6 +264,7 @@ export function EntryEditDialog({
         classes: entry.classes,
         classEdits,
         fallbackHandler: entry.handler,
+        queueWhenOffline: asShowManager && !isOnline,
       });
       if (error) {
         setError(error);
@@ -273,7 +276,7 @@ export function EntryEditDialog({
       // so the page's re-read (a replica read) still held the old handler. Bring this show's
       // replica up to date first; capped and failure-tolerant, so a slow link never holds the
       // dialog open. The exhibitor tier keeps its own refresh path.
-      if (asShowManager) await refreshShowEntriesForRead(entry.showId);
+      if (asShowManager && isOnline) await refreshShowEntriesForRead(entry.showId);
 
       notifications.success(offlineAwareMessage(savedMessage(`${entry.dogName}'s entry`)));
       onUpdate();

@@ -5,8 +5,8 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 
 /**
  * Show Desk's "Change handler": the entry sheet in place, as Change class opens its dialog,
- * rather than a link to Entry Management (MYK9-1940). The write is online only, so the menu
- * greys the item out offline before this opens.
+ * rather than a link to Entry Management (MYK9-1940). With no connection the change is saved on this
+ * device and sent when it returns (MYK9-3139).
  */
 export function ChangeHandlerSheet({
   entry,

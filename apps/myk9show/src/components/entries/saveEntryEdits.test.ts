@@ -12,6 +12,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   updateEntryDetails: vi.fn(),
   updateEntryHandler: vi.fn(),
+  queueHandlerChange: vi.fn(),
+}));
+
+vi.mock('@/services/replication', () => ({
+  replicatedEntriesTable: { queueHandlerChange: mocks.queueHandlerChange },
 }));
 
 vi.mock('@/services/database/entries', () => ({
@@ -28,6 +33,7 @@ describe('saveEntryEdits', () => {
     vi.clearAllMocks();
     mocks.updateEntryDetails.mockResolvedValue({ error: null });
     mocks.updateEntryHandler.mockResolvedValue({ error: null });
+    mocks.queueHandlerChange.mockResolvedValue(undefined);
   });
 
   it('does NOT call the jump-height RPC when the height is unchanged', async () => {
@@ -165,6 +171,63 @@ describe('MYK9-665: handler_id stays load-bearing across text corrections', () =
       handler: 'Pat Owner',
       handlerId: null,
       clearHandlerId: true,
+    });
+  });
+
+  describe('with no connection (MYK9-3139)', () => {
+    beforeEach(() => {
+      mocks.queueHandlerChange.mockReset();
+      mocks.queueHandlerChange.mockResolvedValue(undefined);
+    });
+
+    it('saves the handler change on the device instead of calling the server', async () => {
+      const result = await saveEntryEdits({
+        classes,
+        classEdits: { 'entry-1': { handler: 'Sam Handler' } },
+        queueWhenOffline: true,
+      });
+
+      expect(mocks.queueHandlerChange).toHaveBeenCalledWith({
+        entryId: 'entry-1',
+        handler: 'Sam Handler',
+        handlerId: null,
+        clearHandlerId: false,
+      });
+      expect(mocks.updateEntryHandler).not.toHaveBeenCalled();
+      expect(result.error).toBeNull();
+    });
+
+    it('passes the clear-link request through', async () => {
+      await saveEntryEdits({
+        classes,
+        classEdits: { 'entry-1': { clearHandlerId: true } },
+        queueWhenOffline: true,
+      });
+      expect(mocks.queueHandlerChange).toHaveBeenCalledWith(
+        expect.objectContaining({ entryId: 'entry-1', clearHandlerId: true })
+      );
+    });
+
+    it('saves nothing and says so when a jump height change needs a connection', async () => {
+      const result = await saveEntryEdits({
+        classes,
+        classEdits: { 'entry-1': { handler: 'Sam Handler', jumpHeight: '12"' } },
+        queueWhenOffline: true,
+      });
+
+      expect(result.error).toBe('Changing a jump height needs a connection.');
+      expect(mocks.queueHandlerChange).not.toHaveBeenCalled();
+      expect(mocks.updateEntryDetails).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed local save in words', async () => {
+      mocks.queueHandlerChange.mockRejectedValue(new Error('not cached'));
+      const result = await saveEntryEdits({
+        classes,
+        classEdits: { 'entry-1': { handler: 'Sam Handler' } },
+        queueWhenOffline: true,
+      });
+      expect(result.error).toBe("We couldn't save the handler on this device. Try again.");
     });
   });
 });

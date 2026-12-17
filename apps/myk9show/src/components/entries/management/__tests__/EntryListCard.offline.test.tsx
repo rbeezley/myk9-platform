@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { NetworkConnectivityContext } from '@/hooks/useNetworkStatus';
-import { CHANGE_HANDLER_OFFLINE_REASON } from '@/features/show-map/changeClassEligibility';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryListCard } from '../EntryListCard';
@@ -59,7 +58,7 @@ const cardProps = {
 };
 
 describe('Entries row menu offline (MYK9-1940 phase 3)', () => {
-  it('Change handler is disabled with its reason when offline, and opens the sheet when online', async () => {
+  it('Change handler opens the sheet offline and online', async () => {
     const user = userEvent.setup();
     const onOpenEditEntry = vi.fn();
     const props = { ...cardProps, onOpenEditEntry };
@@ -71,10 +70,10 @@ describe('Entries row menu offline (MYK9-1940 phase 3)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Actions for Hazel' }));
     const item = await screen.findByRole('menuitem', { name: /Change handler/ });
-    expect(item).toHaveAttribute('aria-disabled', 'true');
-    expect(item).toHaveTextContent(CHANGE_HANDLER_OFFLINE_REASON);
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
     await user.click(item);
-    expect(onOpenEditEntry).not.toHaveBeenCalled();
+    expect(onOpenEditEntry).toHaveBeenCalledWith(entry);
+    onOpenEditEntry.mockClear();
     offline.unmount();
 
     render(

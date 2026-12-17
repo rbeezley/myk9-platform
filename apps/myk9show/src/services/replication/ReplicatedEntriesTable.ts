@@ -33,6 +33,7 @@ import {
   type MoveUpRpcReturns,
 } from './ReplicatedEntriesTable.support';
 import { ReplicatedEntriesWithdraw } from './ReplicatedEntriesTable.withdraw';
+import { UPDATE_ENTRY_HANDLER_RPC } from './entryHandlerRpc';
 
 export { rowToEntry };
 export type { ReplicatedEntry };
@@ -194,6 +195,58 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
       `[${this.getTableName()}] Queued move-up ${input.sourceEntryId} -> ${input.newEntryId} via ${MOVE_UP_ENTRY_RPC}`
     );
     return input.newEntryId;
+  }
+
+  /**
+   * Change an entry's handler with no connection (MYK9-3139): ONE saved write on the entry,
+   * carrying the server call, after any earlier saved work on the same row. The server checks
+   * who may edit when it arrives; a refusal parks the write, and Discard restores the old handler.
+   */
+  async queueHandlerChange(input: {
+    entryId: string;
+    handler: string;
+    handlerId?: string | null | undefined;
+    clearHandlerId?: boolean | undefined;
+  }): Promise<void> {
+    const entry = await this.get(input.entryId);
+    if (!entry) {
+      throw new Error(
+        'This entry is not saved on this device yet, so its handler cannot be changed.'
+      );
+    }
+    const earlier = await this.mutationManager?.getPendingMutationsForRow(
+      this.getTableName(),
+      input.entryId
+    );
+    const handlerId = input.handlerId ?? null;
+    const clearHandlerId = input.clearHandlerId ?? false;
+    const { handlerId: previousHandlerId, ...rest } = entry;
+    const nextHandlerId = handlerId ?? (clearHandlerId ? undefined : previousHandlerId);
+    const changed: ReplicatedEntry = {
+      ...rest,
+      handler: input.handler,
+      handlerName: input.handler,
+      handler_name: input.handler,
+      ...(nextHandlerId ? { handlerId: nextHandlerId } : {}),
+      _lastModified: new Date(),
+      _syncStatus: 'pending',
+    };
+    const saved = await this.writeAndQueue(input.entryId, changed, {
+      operation: 'UPDATE',
+      payload: { id: input.entryId, handler: input.handler, updated_at: new Date().toISOString() },
+      rpc: {
+        name: UPDATE_ENTRY_HANDLER_RPC,
+        args: {
+          p_entry_id: input.entryId,
+          p_handler: input.handler,
+          p_handler_id: handlerId,
+          p_clear_handler_id: clearHandlerId,
+        },
+      },
+      ...(earlier?.length ? { dependsOn: earlier.map(mutation => mutation.id) } : {}),
+    });
+    this.reportSetResult(input.entryId, saved.result);
+    if (!saved.mutationId) throw new Error("We couldn't save the handler on this device.");
   }
 
   /**

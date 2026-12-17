@@ -57,6 +57,13 @@ describe('isRetryableError', () => {
         ).toBe(true);
       });
 
+      it('parks a handler change on 22023 (a handler person that does not exist)', () => {
+        const handler = { rpc: { name: 'update_entry_handler_for_entry_management' } };
+        expect(isRetryableError({ message: 'handler not found', code: '22023' }, handler)).toBe(
+          false
+        );
+      });
+
       it('keeps retrying a plain UPDATE on 22023, and any error with no mutation given', () => {
         expect(isRetryableError({ message: 'bad parameter', code: '22023' }, {})).toBe(true);
         expect(isRetryableError({ message: 'bad parameter', code: '22023' })).toBe(true);

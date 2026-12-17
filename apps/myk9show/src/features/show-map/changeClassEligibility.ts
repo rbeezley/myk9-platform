@@ -42,8 +42,6 @@ const NOT_RUN_OR_ATTENTION: ReadonlySet<ShowMapStatusKind | undefined> = new Set
 
 /** Shown beside Change class on a closed show, where the class is finished (a cancelled class keeps its own reason). */
 export const CHANGE_CLASS_REOPEN_REASON = 'Reopen the show to change a class.';
-/** Shown beside Change handler when there is no connection (the handler save is online-only). */
-export const CHANGE_HANDLER_OFFLINE_REASON = 'Changing a handler needs a connection.';
 
 /** Why this entry cannot change class, in words for the secretary; null when it can. */
 export function getChangeClassBlock(facts: ChangeClassFacts): string | null {

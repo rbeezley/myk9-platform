@@ -1,5 +1,6 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
+import { UPDATE_ENTRY_HANDLER_RPC } from '@/services/replication/entryHandlerRpc';
 import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 
 export interface SyncFailedEventDetail {
@@ -151,6 +152,14 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     return moves.size > 1
       ? `We couldn't change the class of ${moves.size} dogs. Discard to put them back in their old classes, or try again.`
       : "We couldn't change this dog's class. Discard to put the dog back in its old class, or try again.";
+  }
+  if (
+    detail.mutations.length > 0 &&
+    detail.mutations.every(m => m.rpc?.name === UPDATE_ENTRY_HANDLER_RPC)
+  ) {
+    return detail.mutations.length > 1
+      ? `We couldn't change the handler on ${detail.mutations.length} entries. Discard to put the old handlers back, or try again.`
+      : "We couldn't change this entry's handler. Discard to put the old handler back, or try again.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

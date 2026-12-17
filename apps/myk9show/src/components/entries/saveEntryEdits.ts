@@ -12,6 +12,7 @@
  * branch.
  */
 import { updateEntryDetails, updateEntryHandler } from '@/services/database/entries';
+import { replicatedEntriesTable } from '@/services/replication';
 import { jumpHeightErrorMessage } from '@/services/database/entries/jumpHeightErrors';
 import { isRemovedEntryEditStatus } from './entryEditRemoval';
 
@@ -34,6 +35,11 @@ export interface SaveEntryEditsParams {
   classEdits: Record<string, EntryClassEdits>;
   /** The card-level handler, used when a class row carries none of its own. */
   fallbackHandler?: string | undefined;
+  /**
+   * MYK9-3139: no connection. A handler change is saved on this device and sent when the
+   * connection returns. A jump height change still needs one, and says so before anything is saved.
+   */
+  queueWhenOffline?: boolean | undefined;
 }
 
 /**
@@ -46,7 +52,15 @@ export interface SaveEntryEditsParams {
 export async function saveEntryEdits(
   params: SaveEntryEditsParams
 ): Promise<{ error: string | null }> {
-  const { classes, classEdits, fallbackHandler } = params;
+  const { classes, classEdits, fallbackHandler, queueWhenOffline } = params;
+
+  if (queueWhenOffline) {
+    const needsConnection = classes.some(classEntry => {
+      const height = classEdits[classEntry.id]?.jumpHeight;
+      return Boolean(height) && height !== (classEntry.jumpHeight ?? '');
+    });
+    if (needsConnection) return { error: 'Changing a jump height needs a connection.' };
+  }
 
   // A grouped dog card can contain multiple entry rows, and each row may need a
   // different handler.
@@ -73,12 +87,21 @@ export async function saveEntryEdits(
       // print a registry number unless the person behind `handler_id` bears the
       // name being printed. The manager-only clear control is the explicit path
       // for removing the identity link; legacy clear requests remain safe.
-      const { error } = await updateEntryHandler({
+      const handlerChange = {
         entryId: classEntry.id,
         handler: editedHandler ?? originalHandler,
         handlerId: null,
         clearHandlerId,
-      });
+      };
+      if (queueWhenOffline) {
+        try {
+          await replicatedEntriesTable.queueHandlerChange(handlerChange);
+        } catch {
+          return { error: "We couldn't save the handler on this device. Try again." };
+        }
+        continue;
+      }
+      const { error } = await updateEntryHandler(handlerChange);
       if (error) return { error: "We couldn't update the handler. Try again." };
     }
   }

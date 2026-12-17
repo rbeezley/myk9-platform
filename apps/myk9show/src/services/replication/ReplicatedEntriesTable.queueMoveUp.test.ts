@@ -149,3 +149,95 @@ describe('queueMoveUpEntry (MYK9-3139)', () => {
     expect(await manager.getPendingCount()).toBe(0);
   });
 });
+
+describe('queueHandlerChange (MYK9-3139)', () => {
+  let table: ReplicatedEntriesTable;
+  let manager: MutationManager;
+  let rpc: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    await databaseManager.reset();
+    rpc = vi.fn(async () => ({ data: null, error: null }));
+    const client = { rpc } as unknown as SupabaseClient;
+    manager = new MutationManager(client, {
+      retryBackoffBase: 60_000,
+      getCurrentUserId: async () => AUTH,
+      getCurrentUploadContext: async () => ({ authUserId: AUTH, supabaseClient: client }),
+    });
+    table = new ReplicatedEntriesTable();
+    table.setMutationManager(manager);
+    await table.clearCache();
+    await table.batchSet([{ ...seed, handlerId: 'person-1' }], new Map([[SOURCE, 1]]));
+  });
+
+  afterEach(async () => {
+    manager.destroy();
+    await databaseManager.reset();
+  });
+
+  const HANDLER_ARGS = {
+    p_entry_id: SOURCE,
+    p_handler: 'Sam Handler',
+    p_handler_id: null,
+    p_clear_handler_id: false,
+  };
+
+  it('shows the new handler on the device, keeps the person link, and sends nothing yet', async () => {
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+
+    const saved = await table.get(SOURCE);
+    expect(saved?.handler).toBe('Sam Handler');
+    expect(saved?.handlerId).toBe('person-1');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(await manager.getPendingCount()).toBe(1);
+  });
+
+  it('drops the person link on the device when the change clears it', async () => {
+    await table.queueHandlerChange({
+      entryId: SOURCE,
+      handler: 'Sam Handler',
+      clearHandlerId: true,
+    });
+    expect((await table.get(SOURCE))?.handlerId).toBeUndefined();
+  });
+
+  it('sends the server call with the online path’s arguments, once, when the connection returns', async () => {
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+    await manager.uploadPendingMutations();
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('update_entry_handler_for_entry_management', HANDLER_ARGS);
+    expect(await manager.getPendingCount()).toBe(0);
+  });
+
+  it('waits for what was already saved on the entry', async () => {
+    await table.updateCheckInStatus(SOURCE, 'at-gate');
+    const [checkIn] = await manager.getPendingMutationsForRow('entries', SOURCE);
+
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+
+    const pending = await manager.getPendingMutationsForRow('entries', SOURCE);
+    const change = pending.find(
+      mutation => mutation.rpc?.name === 'update_entry_handler_for_entry_management'
+    );
+    expect(change?.dependsOn).toEqual([checkIn!.id]);
+  });
+
+  it('a refusal parks the write at once, and Discard puts the old handler back', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '22023', message: 'handler not found' } });
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+    await manager.uploadPendingMutations();
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const failed = await manager.getFailedMutations();
+    for (const mutation of failed) await manager.discardFailedMutation(mutation.id);
+
+    await vi.waitFor(async () => expect((await table.get(SOURCE))?.handler).toBe('Jane Handler'));
+  });
+
+  it('refuses an entry that is not on this device', async () => {
+    await expect(
+      table.queueHandlerChange({ entryId: 'missing', handler: 'Sam Handler' })
+    ).rejects.toThrow(/not saved on this device/);
+  });
+});

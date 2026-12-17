@@ -70,14 +70,14 @@ describe('Show Desk Change handler (MYK9-1940)', () => {
     );
   });
 
-  it('is disabled offline and says why', async () => {
+  it('opens the sheet offline too, since the change is saved on this device', async () => {
     h.online = false;
     const onChangeHandler = vi.fn();
     const { user } = renderMenu(onChangeHandler);
     await user.click(screen.getByRole('button', { name: /^Actions for #101 Moss/ }));
     const item = await screen.findByRole('menuitem', { name: /Change handler/ });
-    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).not.toHaveAttribute('aria-disabled', 'true');
     await user.click(item);
-    expect(onChangeHandler).not.toHaveBeenCalled();
+    expect(onChangeHandler).toHaveBeenCalledTimes(1);
   });
 });

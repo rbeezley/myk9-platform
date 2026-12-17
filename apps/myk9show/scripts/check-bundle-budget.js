@@ -92,7 +92,9 @@ export const BUDGETS = {
   // 2026-12-16 MYK9-3130: the device's placement rule and the reconnect comparison
   // (one shared read path, no new screen) added about 24 more on top; raised to 12600.
   // MYK9-3130 on top of main's 12584 (+24 over the old 12576 baseline): raised to 12608.
-  precacheTotalKb: 12608,
+  // 2026-12-17 MYK9-3150: three more rows and their search aliases in the show catalogue (app text in
+  // the shell's launcher) added about 2 KB on top of 12608; raised to 12612.
+  precacheTotalKb: 12612,
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { ClubWaiversCard, NO_WAIVER_TICKED_TEXT } from '../ClubWaiversCard';
@@ -66,6 +66,10 @@ describe('ClubWaiversCard', () => {
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('get_club_waiver_library', { p_show_id: 'show-1' })
     );
+    // Let the answer land and render, so empty means "unavailable", not "still loading".
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
     expect(container).toBeEmptyDOMElement();
   });
 

@@ -80,6 +80,12 @@ describe('EnrollmentPartialPaymentDialog', () => {
     );
     expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled();
 
+    // A method alone is not enough either: the amount is still required.
+    rerender(
+      <EnrollmentPartialPaymentDialog {...baseProps} state={makeState({ method: 'cash' })} />
+    );
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled();
+
     // No method is chosen for the secretary: an amount alone is not enough.
     rerender(
       <EnrollmentPartialPaymentDialog {...baseProps} state={makeState({ amountPaid: '10' })} />

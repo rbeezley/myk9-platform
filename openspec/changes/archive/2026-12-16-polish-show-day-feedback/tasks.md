@@ -12,5 +12,7 @@
 
 ## 3. Release
 
-- [ ] 3.1 Open a PR, pass review and CI, and verify the squash merge.
-- [ ] 3.2 Update Linear with release evidence and any open live checks.
+- [x] 3.1 Open a PR, pass review and CI, and verify the squash merge.
+- [x] 3.2 Update Linear with release evidence and any open live checks.
+
+[PR #5358](https://github.com/rbeezley/myk9-platform/pull/5358) merged at `3a3e412f2e` after review and required checks. The production build uses a second compression pass to preserve the offline budget and file set. Live acceptance remains tracked in MYK9-3157 pending the MYK9-3128 migration.

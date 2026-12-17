@@ -7,7 +7,8 @@ import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { logger } from '@/services/LoggingService';
 import { formatOfferDeadline, resolveOfferWindowHours } from '@/lib/format/offerDeadline';
-import { offerWaitlistSpot, retryWaitlistPaymentLink } from '@/features/waiting-for-you';
+import { offerWaitlistSpot } from '@/features/waiting-for-you';
+import { WaitlistLinkFailedCard, type LinkFailure } from './WaitlistLinkFailedCard';
 import { WAITLIST_COPY } from '@/pages/secretary/WaitlistManagementPage/waitlistErrorCopy';
 import type { WaitlistWaiting } from '@/features/waiting-for-you/waitlistWaiting';
 import { offerConfirmLine } from './waitlistOfferWording';
@@ -18,8 +19,6 @@ import { useWaitlistSpotDismissalStore, waitlistSpotKey } from './waitlistSpotDi
 interface SentOffer {
   dogName: string;
   className: string;
-  /** Set when the payment link failed: the spot is held but the exhibitor has no way to pay yet. */
-  linkFailed?: { waitlistEntryId: string; promotedEntryId: string; until: string | null };
 }
 
 /**
@@ -60,54 +59,27 @@ export function WaitlistSpotChoice({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState<SentOffer | null>(null);
+  // Held spots whose payment link failed: each keeps its own card until its link is made.
+  const [linkFailures, setLinkFailures] = useState<LinkFailure[]>([]);
 
   const answerable = answerableSpots(waitlist, dismissed);
   const spot: OpenSpot | undefined = answerable[0];
   const waitlistHref = getEntryListHref(showId, 'waitlist');
 
-  const retryLink = async () => {
-    const failure = sent?.linkFailed;
-    if (!failure || !sent) return;
-    setBusy(true);
-    setFailed(null);
-    const problem = await retryWaitlistPaymentLink({
-      showId,
-      waitlistEntryId: failure.waitlistEntryId,
-      promotedEntryId: failure.promotedEntryId,
-    });
-    setBusy(false);
-    if (problem) {
-      setFailed(problem);
-      return;
-    }
-    setSent({ dogName: sent.dogName, className: sent.className });
-  };
-
-  const sentCard = sent?.linkFailed ? (
-    <InlineChoiceCard
-      quiet
-      testId="waitlist-spot-link-failed"
-      heading={`Spot held for ${sent.dogName}, payment link failed`}
-      detail={[
-        sent.className,
-        `${sent.dogName}'s exhibitor has no payment link yet${
-          sent.linkFailed.until ? `, and the offer ends ${sent.linkFailed.until}` : ''
-        }.`,
-        failed,
-      ]
-        .filter(Boolean)
-        .join('. ')}
-      choices={[
-        {
-          id: 'retry',
-          label: busy ? 'Trying...' : 'Try payment link again',
-          disabled: busy || !online,
-          onSelect: retryLink,
-        },
-        { id: 'open', label: 'Open waitlist', href: waitlistHref },
-      ]}
+  const failureCards = linkFailures.map(failure => (
+    <WaitlistLinkFailedCard
+      key={failure.waitlistEntryId}
+      showId={showId}
+      failure={failure}
+      waitlistHref={waitlistHref}
+      onResolved={done => {
+        setLinkFailures(current => current.filter(item => item !== done));
+        setSent({ dogName: done.dogName, className: done.className });
+      }}
     />
-  ) : sent ? (
+  ));
+
+  const sentLine = sent ? (
     <InlineChoiceCard
       quiet
       testId="waitlist-spot-sent"
@@ -118,6 +90,13 @@ export function WaitlistSpotChoice({
       dismissLabel="Done"
     />
   ) : null;
+
+  const sentCard = (
+    <>
+      {failureCards}
+      {sentLine}
+    </>
+  );
 
   if (!spot || spot.nextEntryId === null) return sentCard;
 
@@ -143,17 +122,20 @@ export function WaitlistSpotChoice({
         waitlistEntryId: nextEntryId,
         joinedVia: spot.nextJoinedVia,
       });
-      setSent({
-        dogName,
-        className: where,
-        ...(outcome.paymentLink === 'failed' && {
-          linkFailed: {
+      if (outcome.paymentLink === 'failed') {
+        setLinkFailures(current => [
+          ...current,
+          {
             waitlistEntryId: nextEntryId,
             promotedEntryId: outcome.promotedEntryId,
+            dogName,
+            className: where,
             until: formatOfferDeadline(new Date(Date.now() + windowHours * 3_600_000), timeZone),
           },
-        }),
-      });
+        ]);
+      } else {
+        setSent({ dogName, className: where });
+      }
       setConfirming(null);
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
       void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });

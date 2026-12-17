@@ -231,6 +231,21 @@ describe('CloseOutShowAction', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('closing online sends the list once, even after the show reads as closed, with no pending banner', async () => {
+    let resolveSave: () => void = () => undefined;
+    saveOpenLinesMock.mockReturnValue(new Promise<void>(resolve => (resolveSave = resolve)));
+    const { user, rerender } = render(<CloseOutShowAction {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: 'Close the show' }));
+    await user.click(await screen.findByRole('button', { name: 'Close the show' }));
+    await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
+    // The replica now says completed while the first request is still in flight.
+    rerender(<CloseOutShowAction {...baseProps} show={{ id: 'show-1', status: 'completed' }} />);
+    expect(screen.queryByTestId('close-note-pending')).not.toBeInTheDocument();
+    resolveSave();
+    await waitFor(() => expect(readPendingCloseNote('show-1')).toBeNull());
+    expect(saveOpenLinesMock).toHaveBeenCalledTimes(1);
+  });
+
   it('finishes closing before the note save settles', async () => {
     const { toast } = await import('sonner');
     saveOpenLinesMock.mockReturnValue(new Promise(() => undefined));

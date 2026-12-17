@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -161,19 +161,32 @@ export function CloseOutShowAction({
   const deskLink = flaggedPulls.status === 'read' && flaggedPulls.deskResolvable;
   const paymentDueLink = paymentDue?.status === 'read';
 
-  const sendPendingNote = useCallback(async () => {
+  // One sender at a time: the close, the reconnect effect and "Send now" all go through here, so a
+  // list is never sent twice at once and a late failure cannot contradict an earlier success.
+  const sendingRef = useRef(false);
+  const sendPendingNote = useCallback(async (): Promise<boolean> => {
     const lines = readPendingCloseNote(show.id);
-    if (!lines) return;
+    if (!lines) return true;
+    if (sendingRef.current) return true;
+    sendingRef.current = true;
     setSendingNote(true);
     try {
       await saveClosedOpenLines(show.id, lines);
       clearPendingCloseNote(show.id);
       setPendingNote(null);
+      return true;
     } catch {
       // It stays queued; the card keeps saying it is still to send.
+      return false;
     } finally {
+      sendingRef.current = false;
       setSendingNote(false);
     }
+  }, [show.id]);
+
+  // A different show's Close step reads that show's own unsent list.
+  useEffect(() => {
+    setPendingNote(readPendingCloseNote(show.id));
   }, [show.id]);
 
   // Back online with an unsent list: send it without anyone having to remember.
@@ -232,16 +245,13 @@ export function CloseOutShowAction({
     queuePendingCloseNote(targets.showId, openLines);
     setPendingNote(openLines);
     toast.success('Show closed.');
-    saveClosedOpenLines(targets.showId, openLines)
-      .then(() => {
-        clearPendingCloseNote(targets.showId);
-        setPendingNote(null);
-      })
-      .catch(() => {
+    void sendPendingNote().then(saved => {
+      if (!saved) {
         toast.warning(
           'Closed on this device. The list of what was still open needs a connection, and will be sent when you are back online.'
         );
-      });
+      }
+    });
   }
 
   if (!showClosed && !canCloseShowStatus(show.status)) {
@@ -269,7 +279,7 @@ export function CloseOutShowAction({
             <p className="mt-1 text-sm text-muted-foreground">
               This show is marked completed. Reports and submission history remain available here.
             </p>
-            {pendingNote && (
+            {pendingNote && !sendingNote && (
               <div
                 role="status"
                 data-testid="close-note-pending"

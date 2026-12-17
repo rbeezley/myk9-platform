@@ -156,7 +156,7 @@ export function EntryStatusCard({ show, trials, classes, now, judges }: EntrySta
         </div>
         <p className="mt-1 text-base font-semibold">{card.headline}</p>
         <p className="text-sm text-muted-foreground">{card.detail}</p>
-        {blocked && (
+        {blocked && card.primary?.kind === 'copy-link' && (
           <div className="mt-2">
             <label htmlFor="entry-status-link" className="text-sm font-medium">
               Copying was blocked. Select the link below and copy it.

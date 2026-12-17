@@ -163,6 +163,26 @@ describe('WaitlistSpotChoice', () => {
     expect(screen.queryByTestId('waitlist-spot-link-failed')).toBeNull();
   });
 
+  it('keeps a failed-link card when another class is offered afterwards, with its own error (S5)', async () => {
+    mocks.offer
+      .mockResolvedValueOnce({ promotedEntryId: 'p1', paymentLink: 'failed' })
+      .mockResolvedValueOnce({ promotedEntryId: 'p2', paymentLink: 'created' });
+    const spots = [
+      SPOT,
+      { ...SPOT, classId: 'c2', className: 'Open B', nextDogName: 'Pip', nextEntryId: 'w2' },
+    ];
+    const view = renderCard({ waitlist: waiting(spots) });
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: waiting([spots[1]!]) });
+    await screen.findByTestId('waitlist-spot-link-failed');
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Pip' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: { count: 0, runOut: [], openSpots: [] } });
+    expect(await screen.findByText('Offer sent to Pip')).toBeInTheDocument();
+    expect(screen.getByTestId('waitlist-spot-link-failed')).toHaveTextContent('Biscuit');
+  });
+
   it('a failed retry says why and keeps the retry', async () => {
     mocks.offer.mockResolvedValue({ promotedEntryId: 'p1', paymentLink: 'failed' });
     mocks.retry.mockResolvedValue('Spot offered, but the payment link could not be created.');

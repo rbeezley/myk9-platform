@@ -407,7 +407,9 @@ test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
       ] as const) {
         // Opening the Message Center marks the inbox read; make it unread again for each stop.
         await client.from('show_announcement_reads').delete().eq('announcement_id', note.id);
-        const judge = await rolePage(browser, 'JUDGE', path, viewport);
+        // An exhibitor with a dog today: the announcement store only loads for shows the
+        // account has entries in (or manages), which a judge on this fixture does not.
+        const judge = await rolePage(browser, 'DEMO_EXHIBITOR', path, viewport);
         const page = judge.page;
         const strip = page.getByTestId('ringside-unread-strip');
         await expect(strip, `${stop} at ${viewport.width}`).toBeVisible({ timeout: 60_000 });

@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getJudgesWithQualifications } from '@/services/database/judges';
 import { mapDatabaseToUser } from '@/services/mappers/userMappers';
+import { judgeListCopyKey, rememberJudgeList } from '@/features/judges/judgeListDeviceCopy';
 
 /**
  * 'always': refetch on every window focus (the Edit Show reason below). 'when-stale': refetch
@@ -21,9 +22,14 @@ export const useJudgesWithQualifications = (
   return useQuery({
     queryKey: ['judges', 'withQualifications'],
     queryFn: async () => {
+      // Captured before the await so a late answer cannot land under the next account.
+      const copyKey = judgeListCopyKey();
       const { data, error } = await getJudgesWithQualifications();
       if (error) throw error;
-      return data.map(mapDatabaseToUser);
+      const judges = data.map(mapDatabaseToUser);
+      // MYK9-3139: the class judge picker uses this copy only while the live list is unavailable.
+      rememberJudgeList(judges, copyKey);
+      return judges;
     },
     staleTime: 5 * 60 * 1000,
     // Refetch whenever the window regains focus, even inside staleTime: the Edit

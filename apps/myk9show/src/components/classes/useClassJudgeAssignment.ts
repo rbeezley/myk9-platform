@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { classKeys } from '@/hooks/queries/useClassesDatabase';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
@@ -8,6 +8,8 @@ import {
   type JudgeListRefresh,
 } from '@/hooks/queries/useJudgesWithQualifications';
 import { selectQualifiedJudges } from '@/features/judges/qualifiedJudges';
+import { judgeListCopyKey, recallJudgeList } from '@/features/judges/judgeListDeviceCopy';
+import { replicatedShowsTable } from '@/services/replication';
 import { upsertClassJudgeAssignment, type AssignedJudgeName } from '@/services/database/judges';
 import { UNASSIGNED_JUDGE_VALUE } from './ClassJudgeSelect';
 
@@ -43,23 +45,49 @@ export function useClassJudgeAssignment(
   const showQuery = useShowQuery(canManage ? showId : '');
   const show = showQuery.data;
   const judgesQuery = useJudgesWithQualifications(canManage, judgeListRefresh);
+  // Offline, React Query pauses a read instead of failing it; that is "unavailable" too, not a
+  // load still on its way. A failed background refetch keeps the cached list usable: only a read
+  // with nothing to show is unavailable.
+  const judgesUnavailable =
+    judgesQuery.data === undefined && (judgesQuery.isError || judgesQuery.fetchStatus === 'paused');
+  // MYK9-3139: with no live list, the copy the last online read left on this device. The pick is
+  // saved on the device and sent later, so the picker must work with no signal.
+  // Used for as long as there is no live list (paused, failed, or a read on its way), so the
+  // picker does not unmount when a brief reconnect starts a fetch that may hang on a bad link.
+  const noLiveJudges = judgesQuery.data === undefined;
+  const copiedJudges = useMemo(
+    () => (noLiveJudges ? recallJudgeList(judgeListCopyKey()) : undefined),
+    [noLiveJudges]
+  );
+  // The show's registry also comes from this device's copy of the show: the show query is an
+  // online read, so after a reload with no signal it has nothing, and the list could not be
+  // filtered to the registry.
+  const replicaShow = useQuery({
+    queryKey: ['show-registry-from-device', showId],
+    queryFn: () => replicatedShowsTable.getShowById(showId),
+    networkMode: 'always',
+    enabled: canManage && Boolean(showId),
+    staleTime: 60 * 1000,
+  });
+  const organization = show?.organization ?? replicaShow.data?.organization;
+  const showKnown = Boolean(show) || Boolean(replicaShow.data);
+  const judges = judgesQuery.data ?? copiedJudges;
   // Scoped to the show's organization: assigning a judge here is what puts them on the show and
   // its registry paperwork, so an AKC show must not offer UKC- or ASCA-only judges.
   const availableJudges = useMemo(
-    () => selectQualifiedJudges(judgesQuery.data, show?.organization),
-    [judgesQuery.data, show?.organization]
+    () => selectQualifiedJudges(judges, organization),
+    [judges, organization]
   );
-  // Offline, React Query pauses a read instead of failing it; that is "unavailable" too, not a
-  // load still on its way. The list needs both reads: the judges, and the show's registry.
-  // A failed background refetch keeps the cached list usable: only a read with nothing to show
-  // is unavailable.
-  const judgesUnavailable =
-    judgesQuery.data === undefined && (judgesQuery.isError || judgesQuery.fetchStatus === 'paused');
-  const showUnavailable = !show && (showQuery.isError || showQuery.fetchStatus === 'paused');
+  // Not "unavailable" until the device copy has been read too, so a reload with no signal does
+  // not flash the error line while the show row is still being read.
+  const showUnavailable =
+    !showKnown &&
+    !replicaShow.isPending &&
+    (showQuery.isError || showQuery.fetchStatus === 'paused');
   const judgeListStatus: JudgeListStatus =
-    judgesUnavailable || showUnavailable
+    (judgesUnavailable && !copiedJudges) || showUnavailable
       ? 'error'
-      : judgesQuery.data === undefined || !show
+      : judges === undefined || !showKnown
         ? 'loading'
         : 'ready';
 
@@ -67,7 +95,7 @@ export function useClassJudgeAssignment(
   // "Judge not set" or the previous judge's name while it waits for the server.
   const judgeNamesFor = (judgeId: string): AssignedJudgeName | undefined => {
     const picked = normalizeJudgeId(judgeId);
-    const person = picked ? judgesQuery.data?.find(judge => judge.id === picked) : undefined;
+    const person = picked ? judges?.find(judge => judge.id === picked) : undefined;
     const name = picked ? availableJudges.find(judge => judge.id === picked)?.name : undefined;
     return name ? { name, firstName: person?.firstName, lastName: person?.lastName } : undefined;
   };
@@ -92,7 +120,7 @@ export function useClassJudgeAssignment(
   return {
     availableJudges,
     /** The show's organization, so the panel can say which registry a judge is not qualified for. */
-    showOrganization: show?.organization,
+    showOrganization: organization,
     judgeListStatus,
     judgeNamesFor,
     assignJudge: (cls: JudgeAssignableClass, judgeId: string) =>

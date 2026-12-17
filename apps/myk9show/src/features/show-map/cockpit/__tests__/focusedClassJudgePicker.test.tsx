@@ -292,18 +292,18 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
     expect(within(settings).getByText('Jane Judge')).toBeVisible();
   });
 
-  it('treats a judge read paused offline as unavailable', () => {
+  it('treats a judge read paused offline as unavailable', async () => {
     judgesQuery.mockReturnValue({ data: undefined, fetchStatus: 'paused' });
     renderCockpit(classOf({ judgeId: 'judge-1', judgeName: 'Jane Judge' }));
 
-    expect(screen.getByText(/couldn.t load the judge list/i)).toBeVisible();
+    expect(await screen.findByText(/couldn.t load the judge list/i)).toBeVisible();
   });
 
-  it("treats the show's read paused offline as unavailable too", () => {
+  it("treats the show's read paused offline as unavailable too", async () => {
     showQuery.mockReturnValue({ data: undefined, fetchStatus: 'paused' });
     renderCockpit(classOf({ judgeId: 'judge-1', judgeName: 'Jane Judge' }));
 
-    expect(screen.getByText(/couldn.t load the judge list/i)).toBeVisible();
+    expect(await screen.findByText(/couldn.t load the judge list/i)).toBeVisible();
   });
 
   it('says the judge list could not load instead of offering an empty picker', () => {

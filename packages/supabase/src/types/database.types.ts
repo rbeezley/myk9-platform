@@ -1964,6 +1964,66 @@ export type Database = {
           },
         ]
       }
+      club_venue_profiles: {
+        Row: {
+          accommodations: NonNullable<Json>
+          campgrounds: NonNullable<Json>
+          club_id: string
+          created_at: string
+          directions: string | null
+          emergency_line: string | null
+          hospitals: NonNullable<Json>
+          id: string
+          updated_at: string
+          venue_key: string | null
+          venue_name: string
+          vet_clinic_address: string | null
+          vet_clinic_name: string | null
+          vet_clinic_phone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accommodations?: NonNullable<Json>
+          campgrounds?: NonNullable<Json>
+          club_id: string
+          created_at?: string
+          directions?: string | null
+          emergency_line?: string | null
+          hospitals?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          venue_key?: never
+          venue_name: string
+          vet_clinic_address?: string | null
+          vet_clinic_name?: string | null
+          vet_clinic_phone?: string | null
+        }
+        Update: {
+          accommodations?: NonNullable<Json>
+          campgrounds?: NonNullable<Json>
+          club_id?: string
+          created_at?: string
+          directions?: string | null
+          emergency_line?: string | null
+          hospitals?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          venue_key?: never
+          venue_name?: string
+          vet_clinic_address?: string | null
+          vet_clinic_name?: string | null
+          vet_clinic_phone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_venue_profiles_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_waiver_versions: {
         Row: {
           body: string

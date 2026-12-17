@@ -7,6 +7,10 @@
  *    with the server's once it answers;
  *  - `notices`: classes where the server's answer differed, until the secretary dismisses them.
  *
+ * Each signed-in account keeps its own snapshots and notices under the show's key, so two accounts
+ * on one laptop never see, send or lose each other's (MYK9-3162). Nothing is kept for no account:
+ * the first stored format always recorded one, and a state that names none is not read.
+ *
  * Coin flips are not kept here: recording one needs a connection.
  *
  * No React here; `subscribeLocalPlacements` lets a hook re-read after a change.
@@ -59,46 +63,68 @@ function storage(): Storage | null {
   }
 }
 
-function readStored(showId: string): LocalPlacementState {
+/** Every account's work on this show, keyed by account id. */
+type StoredAccounts = Record<string, LocalPlacementState>;
+
+function cleanState(parsed: Partial<LocalPlacementState>, userId: string): LocalPlacementState {
+  return {
+    userId,
+    snapshots: parsed.snapshots && typeof parsed.snapshots === 'object' ? parsed.snapshots : {},
+    notices: Array.isArray(parsed.notices) ? parsed.notices : [],
+  };
+}
+
+function parseAccounts(raw: string): StoredAccounts {
+  const parsed = JSON.parse(raw) as {
+    accounts?: Record<string, Partial<LocalPlacementState>>;
+  } & Partial<LocalPlacementState>;
+  const accounts: StoredAccounts = {};
+  if (parsed.accounts && typeof parsed.accounts === 'object') {
+    for (const [id, state] of Object.entries(parsed.accounts)) {
+      const clean = cleanState(state ?? {}, id);
+      if (id !== '' && !isLocalPlacementStateEmpty(clean)) accounts[id] = clean;
+    }
+    return accounts;
+  }
+  // The first format: one account's state for the whole show. One that names no account belongs
+  // to no one and is not read.
+  if (typeof parsed.userId === 'string' && parsed.userId !== '') {
+    const clean = cleanState(parsed, parsed.userId);
+    if (!isLocalPlacementStateEmpty(clean)) accounts[parsed.userId] = clean;
+  }
+  return accounts;
+}
+
+function readAccounts(showId: string): StoredAccounts {
   let raw: string | null | undefined;
   try {
     raw = storage()?.getItem(KEY_PREFIX + showId);
   } catch {
-    return EMPTY_STATE;
+    return {};
   }
-  if (!raw) return EMPTY_STATE;
+  if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as Partial<LocalPlacementState>;
-    return {
-      userId: typeof parsed.userId === 'string' ? parsed.userId : null,
-      snapshots: parsed.snapshots && typeof parsed.snapshots === 'object' ? parsed.snapshots : {},
-      notices: Array.isArray(parsed.notices) ? parsed.notices : [],
-    };
+    return parseAccounts(raw);
   } catch {
-    return EMPTY_STATE;
+    return {};
   }
 }
 
-/** What is waiting on this laptop. */
-export function readLocalPlacements(showId: string): LocalPlacementState {
-  return readStored(showId);
-}
-
-export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean {
-  return state.notices.length === 0 && Object.keys(state.snapshots).length === 0;
-}
-
-/** True when the state is on this device (or there was nothing to change); false when it could not be kept. */
-export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
+/**
+ * Saves every account's work for a show in one write. True when it is on this device (or there was
+ * nothing to change); false when it could not be kept, in which case the stored data is untouched.
+ */
+function persistAccounts(showId: string, accounts: StoredAccounts): boolean {
   const store = storage();
-  if (!store) return isLocalPlacementStateEmpty(state);
+  const empty = Object.keys(accounts).length === 0;
+  if (!store) return empty;
   try {
     const before = store.getItem(KEY_PREFIX + showId);
-    if (isLocalPlacementStateEmpty(state)) {
+    if (empty) {
       if (before === null) return true;
       store.removeItem(KEY_PREFIX + showId);
     } else {
-      const next = JSON.stringify(state);
+      const next = JSON.stringify({ accounts });
       if (next === before) return true;
       store.setItem(KEY_PREFIX + showId, next);
     }
@@ -112,11 +138,41 @@ export function writeLocalPlacements(showId: string, state: LocalPlacementState)
   return true;
 }
 
+/** What this account has waiting on this laptop; never another account's. */
+export function readLocalPlacements(showId: string, userId: string | null): LocalPlacementState {
+  if (userId === null) return EMPTY_STATE;
+  return readAccounts(showId)[userId] ?? EMPTY_STATE;
+}
+
+/** Whether any account has anything waiting on this show (a gate for passes that need no account). */
+export function hasAnyLocalPlacementWork(showId: string): boolean {
+  return Object.keys(readAccounts(showId)).length > 0;
+}
+
+export function isLocalPlacementStateEmpty(state: LocalPlacementState): boolean {
+  return state.notices.length === 0 && Object.keys(state.snapshots).length === 0;
+}
+
+/**
+ * Keeps `state` as its account's work, leaving every other account's alone. True when it is on this
+ * device (or there was nothing to change); false when it could not be kept, including a state that
+ * names no account.
+ */
+export function writeLocalPlacements(showId: string, state: LocalPlacementState): boolean {
+  if (state.userId === null) return isLocalPlacementStateEmpty(state);
+  const accounts = readAccounts(showId);
+  if (isLocalPlacementStateEmpty(state)) delete accounts[state.userId];
+  else accounts[state.userId] = state;
+  return persistAccounts(showId, accounts);
+}
+
 export function updateLocalPlacements(
   showId: string,
+  userId: string | null,
   change: (state: LocalPlacementState) => LocalPlacementState
 ): boolean {
-  return writeLocalPlacements(showId, change(readLocalPlacements(showId)));
+  if (userId === null) return false;
+  return writeLocalPlacements(showId, { ...change(readLocalPlacements(showId, userId)), userId });
 }
 
 export function subscribeLocalPlacements(showId: string, listener: () => void): () => void {
@@ -133,11 +189,10 @@ export function dismissPlacementNotice(
   noticeId: string,
   userId: string | null
 ): void {
-  updateLocalPlacements(showId, state =>
-    ownsLocalPlacements(state, userId)
-      ? { ...state, notices: state.notices.filter(n => n.id !== noticeId) }
-      : state
-  );
+  updateLocalPlacements(showId, userId, state => ({
+    ...state,
+    notices: state.notices.filter(n => n.id !== noticeId),
+  }));
 }
 
 function localPlacementShowIds(): string[] {
@@ -161,8 +216,7 @@ function localPlacementShowIds(): string[] {
  */
 export function classHasPendingPlacementWork(classId: string): boolean {
   return localPlacementShowIds().some(showId => {
-    const state = readLocalPlacements(showId);
-    return Boolean(state.snapshots[classId]);
+    return Object.values(readAccounts(showId)).some(state => Boolean(state.snapshots[classId]));
   });
 }
 
@@ -171,10 +225,4 @@ export function subscribeAnyLocalPlacements(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
   window.addEventListener(CHANGE_EVENT, listener);
   return () => window.removeEventListener(CHANGE_EVENT, listener);
-}
-
-/** Whether the signed-in account may see and send what is stored. Nothing stored is anyone's. */
-export function ownsLocalPlacements(state: LocalPlacementState, userId: string | null): boolean {
-  if (isLocalPlacementStateEmpty(state)) return true;
-  return userId !== null && state.userId === userId;
 }

@@ -4,16 +4,18 @@ import { toast } from 'sonner';
 
 import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
+import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { currentAuthUserId } from './placementOwner';
 import {
-  isLocalPlacementStateEmpty,
+  hasAnyLocalPlacementWork,
   readLocalPlacements,
   subscribeLocalPlacements,
   type StoredTie,
 } from './localPlacementStore';
 import {
   reconcileLocalPlacements,
+  serverDogLabel,
   type ReconcileDeps,
   type ReconcileOutcome,
 } from './reconcileLocalPlacements';
@@ -28,6 +30,28 @@ function placementNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * The label for a dog only the server placed, so the notice can name it. The entry already carries
+ * the dog's call name; the dog record is only a fallback, and a failed lookup never stops a pass.
+ */
+async function labelFor(entry: {
+  armband?: unknown;
+  dogId?: string | null | undefined;
+  dogCallName?: string | null | undefined;
+}): Promise<{ label?: string }> {
+  let name = entry.dogCallName || undefined;
+  if (!name && entry.dogId) {
+    try {
+      const dog = await replicatedDogsTable.get(entry.dogId);
+      name = dog?.callName || dog?.name || undefined;
+    } catch {
+      // The notice names the dog by armband alone.
+    }
+  }
+  const label = serverDogLabel(entry.armband, name);
+  return label ? { label } : {};
 }
 
 function depsFor(showId: string): ReconcileDeps {
@@ -56,11 +80,14 @@ function depsFor(showId: string): ReconcileDeps {
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
     readServerClass: async classId =>
-      (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
-        id: entry.id,
-        placement: placementNumber(entry.finalPlacement),
-        tie: storedTie(entry.placementTie),
-      })),
+      Promise.all(
+        (await replicatedEntriesTable.getEntriesByClass(classId)).map(async entry => ({
+          id: entry.id,
+          placement: placementNumber(entry.finalPlacement),
+          tie: storedTie(entry.placementTie),
+          ...(await labelFor(entry)),
+        }))
+      ),
   };
 }
 
@@ -73,7 +100,6 @@ interface ShowRun {
   running: boolean;
   again: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
-  noticesSeen: number;
 }
 const runs = new Map<string, ShowRun>();
 
@@ -84,7 +110,6 @@ function runFor(showId: string): ShowRun {
       running: false,
       again: false,
       timer: undefined,
-      noticesSeen: readLocalPlacements(showId).notices.length,
     };
     runs.set(showId, run);
   }
@@ -97,7 +122,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
     run.again = true;
     return;
   }
-  if (isLocalPlacementStateEmpty(readLocalPlacements(showId))) return;
+  if (!hasAnyLocalPlacementWork(showId)) return;
   if (run.timer) clearTimeout(run.timer);
   run.timer = undefined;
   run.running = true;
@@ -106,17 +131,17 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
   try {
     do {
       run.again = false;
+      const userId = await currentAuthUserId();
+      const noticesBefore = readLocalPlacements(showId, userId).notices.length;
       outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
         () => 'waiting' as ReconcileOutcome
       );
       if (outcome === 'done' || outcome === 'partial') changed = true;
-      const notices = readLocalPlacements(showId).notices.length;
-      if (notices > run.noticesSeen) {
+      if (readLocalPlacements(showId, userId).notices.length > noticesBefore) {
         toast.warning('Some placements changed after reconnecting', {
           description: 'Open the class to see which dogs.',
         });
       }
-      run.noticesSeen = notices;
     } while (run.again && outcome !== 'waiting' && outcome !== 'partial');
   } finally {
     run.running = false;

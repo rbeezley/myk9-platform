@@ -5,7 +5,6 @@
  */
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import {
-  ownsLocalPlacements,
   readLocalPlacements,
   updateLocalPlacements,
   type ClassSnapshot,
@@ -15,6 +14,8 @@ import {
 
 export interface ServerEntryPlacement {
   id: string;
+  /** "Armband 4, Rex": names a dog only the server placed. Absent when the dog is not known here. */
+  label?: string;
   placement: number | null;
   tie: StoredTie;
 }
@@ -34,6 +35,20 @@ export interface ReconcileDeps {
 }
 
 /** 'partial': some classes were compared and cleared, others are still held back. */
+/**
+ * How the notice names a dog only the server placed. The armband alone still names it when the dog
+ * record has not downloaded yet; no name and no armband leaves the generic wording.
+ */
+export function serverDogLabel(
+  armband: unknown,
+  name: string | null | undefined
+): string | undefined {
+  const band = armband === null || armband === undefined || armband === '' ? null : String(armband);
+  if (band && name) return `Armband ${band}, ${name}`;
+  if (band) return `Armband ${band}`;
+  return name || undefined;
+}
+
 export type ReconcileOutcome = 'nothing' | 'waiting' | 'partial' | 'done';
 
 function describe(placement: number | null, tie: StoredTie): string {
@@ -58,7 +73,9 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
   // A dog the server placed that this laptop did not show.
   for (const row of server) {
     if (snapshot.entries[row.id] || row.placement === null) continue;
-    lines.push(`A dog placed ${describe(row.placement, row.tie)} on myK9Show was not placed here`);
+    lines.push(
+      `${row.label ?? 'A dog'}: not placed here, ${describe(row.placement, row.tie)} on myK9Show`
+    );
   }
   return lines;
 }
@@ -71,10 +88,10 @@ function noticeFor(classId: string, className: string, lines: string[]): Placeme
 }
 
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
-  const start = readLocalPlacements(deps.showId);
+  const userId = await deps.currentUserId();
+  const start = readLocalPlacements(deps.showId, userId);
   const classIds = new Set(Object.keys(start.snapshots));
   if (classIds.size === 0) return 'nothing';
-  if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
   if (!deps.isOnline()) return 'waiting';
   const blocked = await deps.blockedClasses([...classIds]);
   const ready = [...classIds].filter(classId => !blocked.has(classId));
@@ -92,7 +109,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   }
 
   // 2. Done: what was compared is cleared (anything saved while this ran stays for the next pass).
-  const saved = updateLocalPlacements(deps.showId, current => {
+  const saved = updateLocalPlacements(deps.showId, userId, current => {
     const snapshots = { ...current.snapshots };
     for (const classId of ready) {
       if (JSON.stringify(snapshots[classId]) === JSON.stringify(start.snapshots[classId])) {

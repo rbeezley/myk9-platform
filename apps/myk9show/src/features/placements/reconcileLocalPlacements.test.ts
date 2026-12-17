@@ -7,6 +7,7 @@ import {
 } from './localPlacementStore';
 import {
   reconcileLocalPlacements,
+  serverDogLabel,
   type ReconcileDeps,
   type ServerEntryPlacement,
 } from './reconcileLocalPlacements';
@@ -55,7 +56,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(
       await reconcileLocalPlacements(deps({ blockedClasses: async ids => new Set(ids) }))
     ).toBe('waiting');
-    expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+    expect(readLocalPlacements(SHOW, 'user-1').snapshots['class-1']).toBeDefined();
   });
 
   it('compares the quiet classes while a busy class keeps waiting (MYK9-3162)', async () => {
@@ -69,7 +70,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       deps({ blockedClasses: async () => new Set(['class-2']) })
     );
     expect(outcome).toBe('partial');
-    const state = readLocalPlacements(SHOW);
+    const state = readLocalPlacements(SHOW, 'user-1');
     expect(Object.keys(state.snapshots)).toEqual(['class-2']);
     expect(state.notices.map(notice => notice.classId)).toEqual(['class-1']);
   });
@@ -77,13 +78,13 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
   it('clears the snapshot without a notice when the server agrees', async () => {
     withState({ snapshots: { 'class-1': snapshot(2) } });
     expect(await reconcileLocalPlacements(deps())).toBe('done');
-    expect(readLocalPlacements(SHOW)).toEqual(EMPTY_STATE);
+    expect(readLocalPlacements(SHOW, 'user-1')).toEqual(EMPTY_STATE);
   });
 
   it('keeps a notice naming the class and dogs when the server placed them differently', async () => {
     withState({ snapshots: { 'class-1': snapshot(3) } });
     await reconcileLocalPlacements(deps());
-    const state = readLocalPlacements(SHOW);
+    const state = readLocalPlacements(SHOW, 'user-1');
     expect(state.snapshots).toEqual({});
     expect(state.notices).toHaveLength(1);
     expect(state.notices[0]?.className).toBe('Container Novice');
@@ -101,7 +102,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
         })
       )
     ).rejects.toThrow();
-    expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+    expect(readLocalPlacements(SHOW, 'user-1').snapshots['class-1']).toBeDefined();
   });
 
   it('notices a dog the laptop placed that the server did not return, and a dog only the server placed', async () => {
@@ -110,22 +111,22 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       deps({
         readServerClass: async () => [
           { id: 'a', placement: 1, tie: null },
-          { id: 'c', placement: 2, tie: null },
+          { id: 'c', placement: 2, tie: null, label: 'Armband 3, Moss' },
         ],
       })
     );
-    const lines = readLocalPlacements(SHOW).notices[0]?.lines ?? [];
+    const lines = readLocalPlacements(SHOW, 'user-1').notices[0]?.lines ?? [];
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on myK9Show/);
-    expect(lines[1]).toMatch(/2nd on myK9Show was not placed here/);
+    expect(lines[1]).toBe('Armband 3, Moss: not placed here, 2nd on myK9Show');
   });
 
   it('gives each notice its own id', async () => {
     withState({ snapshots: { 'class-1': snapshot(3) } });
     await reconcileLocalPlacements(deps());
-    withState({ ...readLocalPlacements(SHOW), snapshots: { 'class-1': snapshot(3) } });
+    withState({ ...readLocalPlacements(SHOW, 'user-1'), snapshots: { 'class-1': snapshot(3) } });
     await reconcileLocalPlacements(deps());
-    const ids = readLocalPlacements(SHOW).notices.map(n => n.id);
+    const ids = readLocalPlacements(SHOW, 'user-1').notices.map(n => n.id);
     expect(new Set(ids).size).toBe(2);
   });
 
@@ -143,7 +144,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     } finally {
       spies.forEach(spy => spy.mockRestore());
     }
-    expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
+    expect(readLocalPlacements(SHOW, 'user-1').snapshots['class-1']).toBeDefined();
   });
 
   it('never compares what another account recorded', async () => {
@@ -151,6 +152,15 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     withState({ userId: 'someone-else', snapshots: { 'class-1': snapshot(3) } });
     expect(await reconcileLocalPlacements(deps({ pullShow }))).toBe('nothing');
     expect(pullShow).not.toHaveBeenCalled();
-    expect(Object.keys(readLocalPlacements(SHOW).snapshots)).toEqual(['class-1']);
+    expect(Object.keys(readLocalPlacements(SHOW, 'someone-else').snapshots)).toEqual(['class-1']);
+  });
+});
+
+describe('serverDogLabel (MYK9-3162)', () => {
+  it('names the dog by armband and name, and by armband alone while the dog has not downloaded', () => {
+    expect(serverDogLabel(3, 'Moss')).toBe('Armband 3, Moss');
+    expect(serverDogLabel('3', undefined)).toBe('Armband 3');
+    expect(serverDogLabel(null, 'Moss')).toBe('Moss');
+    expect(serverDogLabel(null, undefined)).toBeUndefined();
   });
 });

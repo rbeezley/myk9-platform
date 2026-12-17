@@ -23,10 +23,9 @@ import { cn } from '@/lib/utils';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import type { ClassMenuAction } from '@myk9/ringside';
 import { replicatedShowsTable } from '@/services/replication';
-import { useAnnouncementStore } from '@/store/announcementStore';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
-import { useMessageStore } from '@/store/messageStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { useRingsideUnreadCount } from './useRingsideUnreadCount';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { useDogViewerKind } from '../useStaffDogGate';
 import { isExhibitorOnlyForAtShow } from '../myAtShowEntryDetails.helpers';
@@ -86,10 +85,7 @@ export function RingsideMenu({
   const showHasSetupSheet = useShowHasSetupSheet(showId);
   const hasSetupSheet = !isExhibitorOnlyForAtShow(hasRole) && showHasSetupSheet;
 
-  const unread =
-    useNotificationStore(s => s.unreadCount) +
-    useAnnouncementStore(s => s.unreadCount) +
-    useMessageStore(s => s.unreadCount);
+  const unread = useRingsideUnreadCount();
   const unreadBadge = unread > 9 ? '9+' : String(unread);
 
   const items = buildRingsideMenuItems({

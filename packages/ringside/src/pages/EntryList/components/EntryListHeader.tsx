@@ -189,6 +189,8 @@ export interface EntryListHeaderProps {
   menu?: EntryListMenuSlot;
   /** A host notice pinned as the header's last row, inside its sticky block (MYK9-2012). */
   banner?: React.ReactNode;
+  /** A host row under the header that scrolls with the list; not part of the sticky block (MYK9-3182). */
+  belowHeader?: React.ReactNode;
   /** What this viewer may do to the class; handed to `menu` as a list. */
   actionsMenu: ActionsMenuConfig;
   /** For combined view - show section badge */
@@ -220,6 +222,7 @@ export const EntryListHeader: React.FC<EntryListHeaderProps> = ({
   up,
   menu,
   banner,
+  belowHeader,
   showSectionsBadge = false,
   CompactOfflineIndicator,
   SyncIndicator,
@@ -358,6 +361,7 @@ export const EntryListHeader: React.FC<EntryListHeaderProps> = ({
         {banner}
       </header>
       <TrialLine trialInfoText={trialInfoText} statusLabel={classInfo?.statusLabel} />
+      {belowHeader}
     </>
   );
 };

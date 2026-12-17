@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { TEST_USERS } from '../helpers/testUsers';
 import { disposableClass, registerDisposableProofHooks } from './disposableClass';
 import {
   evidence,
@@ -369,4 +370,78 @@ test('Check-in desk status picker tells repeated classes apart by day and trial 
   expect(await willowEntries()).toEqual(before);
   expect(secretary.nonLocalSocketUrls).toEqual([]);
   await evidence(info, 'phone-picker-repeated-classes', { viewport: PHONE, names, dialogs });
+});
+
+/**
+ * MYK9-3182: an unread announcement shows as a full-width strip under the ringside header, not a
+ * control in the header row, so it cannot overflow a narrow phone. Walked at 320 and 375 px and
+ * on a desktop width, on the class list, the entry list and the combined list.
+ */
+test('Unread announcement strip fits 320, 375 and desktop (MYK9-3182)', async ({
+  browser,
+}, info) => {
+  const client = isolatedClient();
+  const f = await disposableClass(client, 1);
+  const { data: users, error: usersError } = await client.auth.admin.listUsers({ perPage: 200 });
+  if (usersError) throw usersError;
+  const author = users.users.find(u => u.email === TEST_USERS.SECRETARY?.email);
+  if (!author) throw new Error('Secretary fixture user missing');
+  const { data: note, error } = await client
+    .from('show_announcements')
+    .insert({
+      show_id: f.showId,
+      author_id: author.id,
+      author_role: 'secretary',
+      author_name: 'Secretary',
+      title: 'Ring 2 starts at 9',
+      content: 'Walk-through for Novice at 8:45.',
+    })
+    .select('id')
+    .single();
+  if (error || !note) throw new Error('Announcement seed failed: ' + error?.message);
+  try {
+    // The combined A/B list pairs this class with a second one of the same trial.
+    const { data: other } = await client
+      .from('classes')
+      .select('id')
+      .eq('trial_id', f.trialId)
+      .neq('id', f.classId)
+      .order('id')
+      .is('deleted_at', null)
+      .limit(1)
+      .single();
+    if (!other) throw new Error('No second class in the fixture trial for the combined list');
+    const stops = [
+      ['class-list', `/at-show/${f.showId}?view=all`],
+      ['entry-list', `/at-show/${f.showId}/class/${f.classId}`],
+      ['combined-list', `/at-show/${f.showId}/class/${f.classId}/${other.id}`],
+    ] as const;
+    for (const viewport of [{ width: 320, height: 640 }, PHONE, { width: 1366, height: 800 }]) {
+      for (const [stop, path] of stops) {
+        // An exhibitor with a dog today: the announcement store only loads for shows the
+        // account has entries in (or manages), which a judge on this fixture does not.
+        const exhibitor = await rolePage(browser, 'DEMO_EXHIBITOR', path, viewport);
+        const page = exhibitor.page;
+        const strip = page.getByTestId('ringside-unread-strip');
+        await expect(strip, `${stop} at ${viewport.width}`).toBeVisible({ timeout: 60_000 });
+        await expect(strip).toContainText(/^Messages and announcements\s*\(\d+\)$/);
+        const box = await strip.boundingBox();
+        expect(box!.height, `${stop} at ${viewport.width}: strip height`).toBeGreaterThanOrEqual(
+          44
+        );
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+        const content = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(content, `${stop} at ${viewport.width}: page scrolls sideways`).toBeLessThanOrEqual(
+          viewport.width
+        );
+        await screenshot(page, info, `unread-strip-${stop}-${viewport.width}`);
+        await strip.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await exhibitor.context.close();
+      }
+    }
+  } finally {
+    await client.from('show_announcements').delete().eq('id', note.id);
+  }
 });

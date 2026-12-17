@@ -734,6 +734,8 @@ export interface EntryListPageProps {
      * stays in view without a second sticky element covering the header's controls.
      */
     banner?: ReactNode;
+    /** A host row right under the header that scrolls with the list (MYK9-3182); never pinned. */
+    belowHeader?: ReactNode;
   };
 }
 

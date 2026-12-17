@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClassListUpAndMenu } from './ClassListUpAndMenu';
+import { UnreadMessagesStrip } from './menu/UnreadMessagesStrip';
 
 interface ScreenProps {
   showId: string | undefined;
@@ -24,6 +25,7 @@ export function AtShowClassListErrorScreen({
     <main className="ringside-root flex min-h-96 flex-col px-4 pt-1">
       {/* MYK9-1770: menu and Up stay top-left, above the centered recovery content. */}
       <ClassListUpAndMenu showId={showId} clubId={clubId} />
+      <UnreadMessagesStrip className="mt-1 rounded-md border" />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
         <AlertCircle className="h-12 w-12 text-destructive" aria-hidden />
         <h1 className="text-lg font-medium text-destructive">Failed to load classes</h1>
@@ -122,6 +124,7 @@ export function AtShowClassListEmptyScreen({
     <main className="ringside-root flex min-h-96 flex-col px-4 pt-1">
       {/* MYK9-1770: menu and Up stay top-left, above the centered recovery content. */}
       <ClassListUpAndMenu showId={showId} clubId={clubId} />
+      <UnreadMessagesStrip className="mt-1 rounded-md border" />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
         <h1 className="text-lg font-medium">
           {neverReachedDevice ? 'Classes not on this device yet' : 'No classes'}

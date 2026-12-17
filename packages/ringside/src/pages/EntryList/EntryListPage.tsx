@@ -184,6 +184,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
   if (fetchError) {
     return (
       <div className="p-3">
+        {context.belowHeader}
         <layout.ErrorState
           message={`Failed to load entries: ${fetchError.message || 'Please check your connection and try again.'}`}
           onRetry={refresh}
@@ -205,6 +206,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
         up={context.up}
         onUp={() => navigate(context.up.to)}
         onGoBack={() => navigate(context.up.to)}
+        belowHeader={context.belowHeader}
       />
     );
   }
@@ -223,6 +225,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
         up={context.up}
         onUp={() => navigate(context.up.to)}
         onGoBack={() => navigate(context.up.to)}
+        belowHeader={context.belowHeader}
       />
     );
   }
@@ -254,6 +257,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
         up={context.up}
         menu={context.menu}
         banner={context.banner}
+        belowHeader={context.belowHeader}
         CompactOfflineIndicator={layout.CompactOfflineIndicator}
         SyncIndicator={layout.SyncIndicator}
         RefreshIndicator={layout.RefreshIndicator}

@@ -28,6 +28,7 @@
 import { useClassCancelledStatus, useHoldTapUntilKnown } from './cancelledClassGuard';
 import { useCombinedHeaderClassInfo } from './useCombinedHeaderClassInfo';
 import { RingsideMenu } from './menu/RingsideMenu';
+import { UnreadMessagesStrip } from './menu/UnreadMessagesStrip';
 import { useRingsideListSnapshot } from './menu/useRingsideListSnapshot';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -53,9 +54,7 @@ import { buildRingsideReplication } from './ringsideCapabilities';
 import { useRingsideEffectiveRole } from './useRingsideEffectiveRole';
 import { useAtShowShowHydration } from './useAtShowShowHydration';
 import { EntryListNotices } from './StaleReadNotice';
-import { SavedScoreLine } from './SavedScoreLine';
-import { MarkClassCompleteOffer } from './MarkClassCompleteOffer';
-import { ClassScoresNotSentLine } from './ClassScoresNotSentLine';
+import { ClassHeaderBanner } from './ClassHeaderBanner';
 import { AtShowEntriesNotOnDeviceAction } from './AtShowEntriesNotOnDeviceAction';
 import { createAtShowDataDependencies } from './atShowDataAdapter';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
@@ -464,19 +463,18 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
             // MYK9-2012: pinned inside the header's sticky block.
             // MYK9-2013: once every dog has a result, one tap marks the class complete.
             banner: (
-              <>
-                <SavedScoreLine />
-                <ClassScoresNotSentLine showId={showId} classIds={[classIdA, classIdB]} />
-                <MarkClassCompleteOffer
-                  classIds={[classIdA, classIdB]}
-                  statusCounts={classInfo?.statusCounts}
-                  canManage={canManageClasses}
-                  replication={replication}
-                  refresh={() => refresh()}
-                  version={classInfo}
-                />
-              </>
+              <ClassHeaderBanner
+                showId={showId}
+                classIds={[classIdA, classIdB]}
+                statusCounts={classInfo?.statusCounts}
+                canManage={canManageClasses}
+                replication={replication}
+                refresh={() => refresh()}
+                version={classInfo}
+              />
             ),
+            // MYK9-3182: under the header, scrolling with the list, never pinned over scoring.
+            belowHeader: <UnreadMessagesStrip />,
             up: { label: 'Classes', to: resolveClassListRoute(showId) },
             // One menu (MYK9-1697): the class actions list inside it.
             menu: classActions => (

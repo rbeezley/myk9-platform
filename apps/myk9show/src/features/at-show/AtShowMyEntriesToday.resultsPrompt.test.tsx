@@ -9,6 +9,7 @@ import { AtShowMyEntriesToday } from './AtShowMyEntriesToday';
 import type { AtShowEntryDetail } from './myAtShowEntryDetails.helpers';
 
 vi.mock('./menu/RingsideMenu', () => ({ RingsideMenu: () => null }));
+vi.mock('./menu/UnreadMessagesStrip', () => ({ UnreadMessagesStrip: () => null }));
 vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: vi.fn().mockResolvedValue({ data: [], error: null }) },

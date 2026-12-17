@@ -43,7 +43,7 @@ function stripSqlComments(sql: string): string {
 }
 
 const TABLE_DDL =
-  /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:(?<createSchema>"?[a-z_]+"?)\s*\.\s*)?"?(?<created>[a-z_][a-z0-9_]*)"?|drop\s+table\s+(?:if\s+exists\s+)?(?:(?:"?[a-z_]+"?)\s*\.\s*)?"?(?<dropped>[a-z_][a-z0-9_]*)"?|alter\s+table\s+(?:if\s+exists\s+)?(?:(?:"?[a-z_]+"?)\s*\.\s*)?"?(?<renameFrom>[a-z_][a-z0-9_]*)"?\s+rename\s+to\s+"?(?<renameTo>[a-z_][a-z0-9_]*)"?/gi;
+  /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:(?<createSchema>"?[a-z_]+"?)\s*\.\s*)?"?(?<created>[a-z_][a-z0-9_]*)"?|(?<!publication\s+[a-z_"]+\s+)drop\s+table\s+(?:if\s+exists\s+)?(?:(?:"?[a-z_]+"?)\s*\.\s*)?"?(?<dropped>[a-z_][a-z0-9_]*)"?|alter\s+table\s+(?:if\s+exists\s+)?(?:(?:"?[a-z_]+"?)\s*\.\s*)?"?(?<renameFrom>[a-z_][a-z0-9_]*)"?\s+rename\s+to\s+"?(?<renameTo>[a-z_][a-z0-9_]*)"?/gi;
 
 /**
  * The public tables the migration history leaves behind, replayed in filename
@@ -113,6 +113,12 @@ describe('every migration-created public table is declared in all three ACL regi
     expect(liveTables.has('enrollments')).toBe(true);
   });
 
+  it('ALTER PUBLICATION ... DROP TABLE does not drop the table', () => {
+    // MYK9-3042 removes shows from the realtime publication; the table lives on.
+    expect(liveTables.has('shows')).toBe(true);
+    expect(liveTables.has('show_messages')).toBe(true);
+  });
+
   it('prose is not mistaken for DDL', () => {
     // See stripSqlComments: these are words that follow "CREATE TABLE" inside
     // comments in 103_drop_duplicate_visibility_tables.sql and
@@ -153,13 +159,12 @@ describe('every migration-created public table is declared in all three ACL regi
     expect(missing, 'add it to AUTHENTICATED_TABLE_GRANTS in appliedAclChecks.ts').toEqual([]);
   });
 
-  it('does not require the reverse — three contract tables predate the migrations', () => {
-    // `classes`, `entries` and `show_message_threads` are in the registries but
-    // are never CREATEd by any migration, so this test deliberately checks only
-    // one direction. Asserting equality would fail on day one and would have to
-    // carry an exception list that rots.
+  it('has no registry table that no migration creates', () => {
+    // `classes`, `entries` and `show_message_threads` used to look uncreated only
+    // because their `ALTER PUBLICATION ... DROP TABLE` lines were read as table
+    // drops. Now that publication drops are ignored, the reverse holds exactly.
     const contractOnly = [...contractGrantRows].filter(table => !liveTables.has(table));
 
-    expect(contractOnly.sort()).toEqual(['classes', 'entries', 'show_message_threads']);
+    expect(contractOnly).toEqual([]);
   });
 });

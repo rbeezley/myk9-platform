@@ -1,0 +1,39 @@
+# Auto-merge guard (MYK9-3173): arming auto-merge is checked once, by
+# `pnpm qa:auto-merge`. This re-checks an ALREADY armed PR on every new head,
+# label or base change and disarms it when it no longer qualifies (a migration,
+# money or review-tooling file was pushed in), or when the check cannot decide.
+# Like review-gate.yml this uses pull_request_target and checks out the BASE
+# branch only: no PR-controlled code runs. Never add `ref: github.event.pull_request.head.*`.
+name: Auto-merge guard
+
+on:
+  pull_request_target:
+    types: [synchronize, labeled, edited, converted_to_draft, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  guard:
+    name: Disarm auto-merge when a PR stops qualifying
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        timeout-minutes: 2
+        with:
+          node-version: '22.23.4'
+
+      - name: Re-check eligibility of an armed PR
+        timeout-minutes: 2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qa/auto-merge.ts --pr "$PR_NUMBER" --guard

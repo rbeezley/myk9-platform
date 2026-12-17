@@ -190,6 +190,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   },
   {
     pkgDir: '.',
+    script: 'qa:auto-merge:test',
+    command: 'vitest run scripts/qa/auto-merge.test.ts',
+  },
+  {
+    pkgDir: '.',
     script: 'qa:destructive-click-scope',
     command: 'tsx scripts/qa/destructive-click-scope.ts',
   },

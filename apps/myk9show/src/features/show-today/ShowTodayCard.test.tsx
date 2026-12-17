@@ -57,11 +57,12 @@ describe('ShowTodayCard (MYK9-2988)', () => {
     expect(screen.getByText('9:15 AM')).toBeInTheDocument();
   });
 
-  it('says "Time not posted" instead of implying a time', () => {
-    setDogs([line('Willow', 'Exterior 1', null)]);
+  it('says once, for the show, that times are not posted and points to the run order', () => {
+    setDogs([line('Willow', 'Exterior 1', null), line('Bear', 'Interior 1', null)]);
     renderCard();
-    expect(screen.getByText('Time not posted')).toBeInTheDocument();
-    expect(screen.queryByText(/to be posted/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/times are not posted yet/i)).toHaveLength(1);
+    expect(screen.getByText(/Go to show day for the run order/)).toBeInTheDocument();
+    expect(screen.queryByText('Time not posted')).not.toBeInTheDocument();
   });
 
   it('says a finished dog is done for the day, with no time', () => {

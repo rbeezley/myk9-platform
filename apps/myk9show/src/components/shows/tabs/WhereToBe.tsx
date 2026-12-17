@@ -222,14 +222,12 @@ function TimelineRow({ entry, showId, places, trialTimezone }: TimelineRowProps)
       <PersonAvatar name={entry.dogName} size="sm" className="h-7 w-7" />
 
       <div className="min-w-0 flex-1 basis-24">
-        <p className="truncate text-sm font-semibold">
-          {entry.dogName}
-          {entry.classTitle && (
-            <span className="font-normal text-muted-foreground"> · {entry.classTitle}</span>
-          )}
-        </p>
+        <p className="break-words text-sm font-semibold">{entry.dogName}</p>
+        {entry.classTitle && (
+          <p className="break-words text-sm text-foreground">{entry.classTitle}</p>
+        )}
         {(entry.startTime || entry.trialName || entry.judgeName) && (
-          <p className="text-xs text-muted-foreground truncate">
+          <p className="break-words text-xs text-muted-foreground">
             {[entry.startTime, entry.trialName, entry.judgeName ? judgeLine(entry.judgeName) : '']
               .filter(Boolean)
               .join(' · ')}

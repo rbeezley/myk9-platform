@@ -32,10 +32,11 @@ import { SuggestedWordingButton } from './SuggestedWordingButton';
 import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
-  SUGGESTED_ENTRY_LIMITS,
   appendSuggestedWording,
-  entryLimitProblem,
   hasSuggestedEntryLimits,
+  hasSuggestedNotices,
+  parseDetectiveTeams,
+  suggestedEntryLimits,
 } from '@/features/premium/premiumSuggestedWording';
 
 interface Props {
@@ -84,6 +85,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
     rvHookupNotes: null,
   };
   const [form, setForm] = useState(blank);
+  const [detectiveTeams, setDetectiveTeams] = useState('');
 
   function openCreate() {
     setForm(blank);
@@ -330,7 +332,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             <SuggestedWordingButton
               label="Use suggested AKC safety and conduct wording"
               value={form.additionalNotes}
-              hidden={(form.additionalNotes ?? '').includes(SUGGESTED_AKC_NOTICES)}
+              hidden={hasSuggestedNotices(form.additionalNotes)}
               onUse={() =>
                 setForm(f => ({
                   ...f,
@@ -338,24 +340,35 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
                 }))
               }
             />
-            <SuggestedWordingButton
-              label="Add suggested judging hours and Detective limit wording"
-              value={form.additionalNotes}
-              hidden={hasSuggestedEntryLimits(form.additionalNotes)}
-              onUse={() =>
-                setForm(f => ({
-                  ...f,
-                  additionalNotes: appendSuggestedWording(
-                    f.additionalNotes,
-                    SUGGESTED_ENTRY_LIMITS
-                  ),
-                }))
-              }
-            />
-            {entryLimitProblem(form.additionalNotes) && (
-              <p className="text-xs text-destructive" role="alert">
-                {entryLimitProblem(form.additionalNotes)}
-              </p>
+            {!hasSuggestedEntryLimits(form.additionalNotes) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Label className="text-xs" htmlFor="detective-teams">
+                  Detective teams per day
+                </Label>
+                <Input
+                  id="detective-teams"
+                  className="h-7 w-20"
+                  inputMode="numeric"
+                  value={detectiveTeams}
+                  onChange={e => setDetectiveTeams(e.target.value)}
+                />
+                <SuggestedWordingButton
+                  label="Add suggested judging hours and Detective limit wording"
+                  value={null}
+                  disabled={parseDetectiveTeams(detectiveTeams) === null}
+                  onUse={() => {
+                    const teams = parseDetectiveTeams(detectiveTeams);
+                    if (teams === null) return;
+                    setForm(f => ({
+                      ...f,
+                      additionalNotes: appendSuggestedWording(
+                        f.additionalNotes,
+                        suggestedEntryLimits(teams)
+                      ),
+                    }));
+                  }}
+                />
+              </div>
             )}
           </div>
 
@@ -385,12 +398,7 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             <Button
               size="sm"
               onClick={save}
-              disabled={
-                !form.name ||
-                entryLimitProblem(form.additionalNotes) !== null ||
-                createMutation.isPending ||
-                updateMutation.isPending
-              }
+              disabled={!form.name || createMutation.isPending || updateMutation.isPending}
             >
               Save
             </Button>

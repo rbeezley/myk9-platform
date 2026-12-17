@@ -73,31 +73,35 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     );
   });
 
-  it('adds the limit lines after the existing notes, asks for the Detective number, and holds Save until it is typed (MYK9-3129)', async () => {
+  it('keeps the limits button off until a Detective number is typed, then adds the wording after the notes (MYK9-3129)', async () => {
     templatesRef.current = [{ ...template, additionalNotes: 'Crating is available.' }];
     updateMock.mockResolvedValue(undefined);
     render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    fireEvent.click(
+    const add = () =>
       screen.getByRole('button', {
         name: 'Add suggested judging hours and Detective limit wording',
-      })
+      }) as HTMLButtonElement;
+    expect(add().disabled).toBe(true);
+    const teams = screen.getByLabelText('Detective teams per day');
+    for (const bad of ['0', 'abc']) {
+      fireEvent.change(teams, { target: { value: bad } });
+      expect(add().disabled).toBe(true);
+    }
+    fireEvent.change(teams, { target: { value: '30' } });
+    expect(add().disabled).toBe(false);
+    fireEvent.click(add());
+
+    const notes = screen.getByDisplayValue(/Crating is available\./) as HTMLTextAreaElement;
+    expect(notes.value).toBe(
+      'Crating is available.\n\nJudging is limited to 8 hours per judge per day. The Detective class is limited to 30 teams per day.'
     );
     expect(
       screen.queryByRole('button', {
         name: 'Add suggested judging hours and Detective limit wording',
       })
     ).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain('number of Detective teams');
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-
-    const notes = screen.getByDisplayValue(/Crating is available\./) as HTMLTextAreaElement;
-    expect(notes.value.startsWith('Crating is available.\n\nJudging is limited to 8 hours')).toBe(
-      true
-    );
-    fireEvent.change(notes, { target: { value: notes.value.replace('[number]', '30') } });
-    expect(screen.queryByRole('alert')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -110,30 +114,11 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     );
   });
 
-  it('holds Save while the Detective number is missing, even when the placeholder was deleted (MYK9-3129)', () => {
-    templatesRef.current = [template];
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Add suggested judging hours and Detective limit wording',
-      })
-    );
-    const notes = screen.getByDisplayValue(/Judging is limited/) as HTMLTextAreaElement;
-    fireEvent.change(notes, { target: { value: notes.value.replace('[number] ', '') } });
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(notes, {
-      target: { value: notes.value.replace('class is limited to ', 'class is limited to 12 ') },
-    });
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(
-      false
-    );
-  });
-
   it('offers both suggestions in either order and never overwrites or repeats the notes (MYK9-3129)', () => {
     templatesRef.current = [{ ...template, additionalNotes: null }];
     render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Detective teams per day'), { target: { value: '1' } });
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Add suggested judging hours and Detective limit wording',
@@ -144,7 +129,7 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
     );
     const notes = screen.getByDisplayValue(/Judging is limited/) as HTMLTextAreaElement;
     expect(notes.value.startsWith('Judging is limited to 8 hours')).toBe(true);
-    expect(notes.value).toContain(SUGGESTED_AKC_NOTICES);
+    expect(notes.value).toContain('limited to 1 team per day');
     expect(notes.value.split(SUGGESTED_AKC_NOTICES)).toHaveLength(2);
     expect(
       screen.queryByRole('button', { name: 'Use suggested AKC safety and conduct wording' })

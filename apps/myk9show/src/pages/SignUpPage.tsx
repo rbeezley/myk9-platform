@@ -418,7 +418,7 @@ const SignUp: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading || !agreedToTerms || (captchaRequired && !captchaToken)}
-            className="min-h-11 w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-input disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 dark:bg-primary/90 dark:text-primary-foreground dark:hover:bg-primary/80"
+            className="min-h-11 w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:bg-muted disabled:text-muted-foreground dark:disabled:bg-muted dark:disabled:text-muted-foreground disabled:border disabled:border-input disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 dark:bg-primary/90 dark:text-primary-foreground dark:hover:bg-primary/80"
           >
             {isLoading ? (
               <>

@@ -66,18 +66,19 @@ export function WaitlistSpotChoice({
   const spot: OpenSpot | undefined = answerable[0];
   const waitlistHref = getEntryListHref(showId, 'waitlist');
 
-  const failureCards = linkFailures.map(failure => (
-    <WaitlistLinkFailedCard
-      key={failure.waitlistEntryId}
-      showId={showId}
-      failure={failure}
-      waitlistHref={waitlistHref}
-      onResolved={done => {
-        setLinkFailures(current => current.filter(item => item !== done));
-        setSent({ dogName: done.dogName, className: done.className });
-      }}
-    />
-  ));
+  const failureCards = linkFailures
+    .filter(failure => failure.showId === showId)
+    .map(failure => (
+      <WaitlistLinkFailedCard
+        key={failure.waitlistEntryId}
+        failure={failure}
+        waitlistHref={waitlistHref}
+        onResolved={done => {
+          setLinkFailures(current => current.filter(item => item !== done));
+          setSent({ dogName: done.dogName, className: done.className });
+        }}
+      />
+    ));
 
   const sentLine = sent ? (
     <InlineChoiceCard
@@ -126,6 +127,7 @@ export function WaitlistSpotChoice({
         setLinkFailures(current => [
           ...current,
           {
+            showId,
             waitlistEntryId: nextEntryId,
             promotedEntryId: outcome.promotedEntryId,
             dogName,

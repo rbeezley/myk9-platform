@@ -36,6 +36,7 @@ import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutF
 import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { saveClosedOpenLines } from '@/services/database/showCloseNotes';
+import type { ClosedOpenLine } from './showCloseNotes';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
   clearPendingCloseNote,
@@ -164,8 +165,10 @@ export function CloseOutShowAction({
   // One sender at a time: the close, the reconnect effect and "Send now" all go through here, so a
   // list is never sent twice at once and a late failure cannot contradict an earlier success.
   const sendingRef = useRef(false);
+  // The in-memory copy covers storage that is blocked or full, so a close still sends its list.
+  const memoryNoteRef = useRef<ClosedOpenLine[] | null>(null);
   const sendPendingNote = useCallback(async (): Promise<boolean> => {
-    const lines = readPendingCloseNote(show.id);
+    const lines = readPendingCloseNote(show.id) ?? memoryNoteRef.current;
     if (!lines) return true;
     if (sendingRef.current) return true;
     sendingRef.current = true;
@@ -173,6 +176,7 @@ export function CloseOutShowAction({
     try {
       await saveClosedOpenLines(show.id, lines);
       clearPendingCloseNote(show.id);
+      memoryNoteRef.current = null;
       setPendingNote(null);
       return true;
     } catch {
@@ -243,6 +247,7 @@ export function CloseOutShowAction({
     setIsConfirmOpen(false);
     const openLines = [...readiness.openLines];
     queuePendingCloseNote(targets.showId, openLines);
+    memoryNoteRef.current = openLines;
     setPendingNote(openLines);
     toast.success('Show closed.');
     void sendPendingNote().then(saved => {
@@ -279,14 +284,16 @@ export function CloseOutShowAction({
             <p className="mt-1 text-sm text-muted-foreground">
               This show is marked completed. Reports and submission history remain available here.
             </p>
-            {pendingNote && !sendingNote && (
+            {pendingNote && (
               <div
                 role="status"
                 data-testid="close-note-pending"
                 className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
               >
                 <p className="font-medium text-foreground">
-                  Closed on this device, outstanding items still to send
+                  {sendingNote
+                    ? 'Sending what was still open...'
+                    : 'Closed on this device, outstanding items still to send'}
                 </p>
                 <p className="mt-1 text-muted-foreground">
                   {online

@@ -420,7 +420,7 @@ test.describe('Show Desk and Finish: scored -> posted -> hidden -> posted -> pri
     await test.step('9. on Finish, record the judge initials for the day', async () => {
       await page.goto(finishUrl, { waitUntil: 'domcontentloaded' });
       await expect(signOff).toBeVisible({ timeout: 30_000 });
-      const record = signOff.getByRole('button', { name: /^Record initials/ });
+      const record = signOff.getByRole('button', { name: /^(Already printed\? )?Record initials/ });
       await expect(record).toBeEnabled({ timeout: 20_000 });
       await record.click();
       await expect(page.getByText('Initials recorded on 1 class').first()).toBeVisible({

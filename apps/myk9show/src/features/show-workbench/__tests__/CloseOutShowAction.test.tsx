@@ -190,6 +190,17 @@ describe('CloseOutShowAction', () => {
     expect(readPendingCloseNote('show-1')).not.toBeNull();
   });
 
+  it('still sends the list when the device refuses storage', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Close the show' }));
+    await user.click(await screen.findByRole('button', { name: 'Close anyway' }));
+    await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
+    setItem.mockRestore();
+  });
+
   it('a saved list leaves no copy behind', async () => {
     const { user } = render(<CloseOutShowAction {...baseProps} entries={[]} submissions={[]} />);
     await user.click(screen.getByRole('button', { name: 'Close the show' }));
@@ -240,7 +251,9 @@ describe('CloseOutShowAction', () => {
     await waitFor(() => expect(saveOpenLinesMock).toHaveBeenCalledTimes(1));
     // The replica now says completed while the first request is still in flight.
     rerender(<CloseOutShowAction {...baseProps} show={{ id: 'show-1', status: 'completed' }} />);
-    expect(screen.queryByTestId('close-note-pending')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Closed on this device, outstanding items still to send')
+    ).not.toBeInTheDocument();
     resolveSave();
     await waitFor(() => expect(readPendingCloseNote('show-1')).toBeNull());
     expect(saveOpenLinesMock).toHaveBeenCalledTimes(1);

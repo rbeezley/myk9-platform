@@ -5,6 +5,7 @@ import { retryWaitlistPaymentLink } from '@/features/waiting-for-you';
 
 /** A spot that was offered but whose payment link could not be made (MYK9-3190, S5). */
 export interface LinkFailure {
+  showId: string;
   waitlistEntryId: string;
   promotedEntryId: string;
   dogName: string;
@@ -18,12 +19,10 @@ export interface LinkFailure {
  * overwrite it. The exhibitor has no way to pay until this clears.
  */
 export function WaitlistLinkFailedCard({
-  showId,
   failure,
   waitlistHref,
   onResolved,
 }: {
-  showId: string;
   failure: LinkFailure;
   waitlistHref: string;
   onResolved: (failure: LinkFailure) => void;
@@ -36,7 +35,7 @@ export function WaitlistLinkFailedCard({
     setBusy(true);
     setProblem(null);
     const result = await retryWaitlistPaymentLink({
-      showId,
+      showId: failure.showId,
       waitlistEntryId: failure.waitlistEntryId,
       promotedEntryId: failure.promotedEntryId,
     });

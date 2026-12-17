@@ -5,8 +5,6 @@ import { toast } from 'sonner';
 import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { classHasUnsyncedReplicaScores } from '@/features/results-tab/useClassUnsyncedScores';
-import { isServerReachableNow } from '@/lib/serverReachability';
-import { replicatedDogsTable } from '@/services/replication';
 import { currentAuthUserId } from './placementOwner';
 import {
   isLocalPlacementStateEmpty,
@@ -36,17 +34,15 @@ function depsFor(showId: string): ReconcileDeps {
   return {
     showId,
     currentUserId: currentAuthUserId,
-    // A Wi-Fi link with a dead uplink looks online to the browser: the reachability flag knows.
-    isOnline: () =>
-      (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
-    pendingClasses: async classIds => {
-      // A refused or failed upload, or a row still marked dirty: the replica keeps those scores
-      // through a download, so they are not the server's answer. Class by class.
-      const pending: string[] = [];
+    isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+    hasPendingWrites: async classIds => {
+      if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
+      // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
+      // scores through a download, so they are not the server's answer.
       for (const classId of classIds) {
-        if (await classHasUnsyncedReplicaScores(classId)) pending.push(classId);
+        if (await classHasUnsyncedReplicaScores(classId)) return true;
       }
-      return pending;
+      return false;
     },
     pullShow: async () => {
       // A download already running may have started before the last score was acknowledged.
@@ -54,19 +50,12 @@ function depsFor(showId: string): ReconcileDeps {
       const result = await replicatedEntriesTable.sync(showId);
       if (!result?.success) throw new Error('The show could not be downloaded yet');
     },
-    readServerClass: async classId => {
-      const dogs = new Map((await replicatedDogsTable.getAllDogs()).map(dog => [dog.id, dog]));
-      return (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => {
-        const dog = entry.dogId ? dogs.get(entry.dogId) : undefined;
-        const name = dog?.callName || dog?.name || 'Unknown dog';
-        return {
-          id: entry.id,
-          placement: placementNumber(entry.finalPlacement),
-          tie: storedTie(entry.placementTie),
-          label: entry.armband ? `Armband ${entry.armband}, ${name}` : name,
-        };
-      });
-    },
+    readServerClass: async classId =>
+      (await replicatedEntriesTable.getEntriesByClass(classId)).map(entry => ({
+        id: entry.id,
+        placement: placementNumber(entry.finalPlacement),
+        tie: storedTie(entry.placementTie),
+      })),
   };
 }
 
@@ -115,7 +104,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
       outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
         () => 'waiting' as ReconcileOutcome
       );
-      if (outcome === 'done' || outcome === 'partial') changed = true;
+      if (outcome === 'done') changed = true;
       const notices = readLocalPlacements(showId).notices.length;
       if (notices > run.noticesSeen) {
         toast.warning('Some placements changed after reconnecting', {
@@ -128,7 +117,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
     run.running = false;
   }
   if (changed) invalidatePlacementReaders(queryClient, showId);
-  if (outcome === 'waiting' || outcome === 'partial') {
+  if (outcome === 'waiting') {
     run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
   }
 }

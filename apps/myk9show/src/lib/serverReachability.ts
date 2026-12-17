@@ -142,11 +142,6 @@ export function useServerReachable(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-/** The same flag without a hook, for code that runs outside a component. */
-export function isServerReachableNow(): boolean {
-  return reachable;
-}
-
 export function resetServerReachabilityForTests(): void {
   clearProbe();
   probeInFlight = false;

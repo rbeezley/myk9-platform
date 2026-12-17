@@ -27,7 +27,7 @@ function deps(patch: Partial<ReconcileDeps> = {}): ReconcileDeps {
     showId: SHOW,
     currentUserId: async () => 'user-1',
     isOnline: () => true,
-    pendingClasses: async () => [],
+    hasPendingWrites: async () => false,
     pullShow: vi.fn(async () => undefined),
     readServerClass: async (): Promise<ServerEntryPlacement[]> => [
       { id: 'a', placement: 1, tie: null },
@@ -52,7 +52,7 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
   it('waits while offline or while a score is still being sent', async () => {
     withState({ snapshots: { 'class-1': snapshot(2) } });
     expect(await reconcileLocalPlacements(deps({ isOnline: () => false }))).toBe('waiting');
-    expect(await reconcileLocalPlacements(deps({ pendingClasses: async ids => ids }))).toBe(
+    expect(await reconcileLocalPlacements(deps({ hasPendingWrites: async () => true }))).toBe(
       'waiting'
     );
     expect(readLocalPlacements(SHOW).snapshots['class-1']).toBeDefined();
@@ -94,14 +94,14 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
       deps({
         readServerClass: async () => [
           { id: 'a', placement: 1, tie: null },
-          { id: 'c', placement: 2, tie: null, label: 'Armband 3, Max' },
+          { id: 'c', placement: 2, tie: null },
         ],
       })
     );
     const lines = readLocalPlacements(SHOW).notices[0]?.lines ?? [];
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/Armband 2, Fly: 2nd here, not placed on myK9Show/);
-    expect(lines[1]).toBe('Armband 3, Max: 2nd on myK9Show, not placed here');
+    expect(lines[1]).toMatch(/2nd on myK9Show was not placed here/);
   });
 
   it('gives each notice its own id', async () => {
@@ -136,27 +136,5 @@ describe('reconcileLocalPlacements (MYK9-3130)', () => {
     expect(await reconcileLocalPlacements(deps({ pullShow }))).toBe('nothing');
     expect(pullShow).not.toHaveBeenCalled();
     expect(Object.keys(readLocalPlacements(SHOW).snapshots)).toEqual(['class-1']);
-  });
-
-  it('compares the classes that are settled and keeps waiting on the one still uploading', async () => {
-    withState({
-      snapshots: {
-        'class-1': snapshot(3),
-        'class-2': { ...snapshot(2), classId: 'class-2', className: 'Other class' },
-      },
-    });
-    const outcome = await reconcileLocalPlacements(
-      deps({ pendingClasses: async () => ['class-2'] })
-    );
-    expect(outcome).toBe('partial');
-    const state = readLocalPlacements(SHOW);
-    expect(Object.keys(state.snapshots)).toEqual(['class-2']);
-    expect(state.notices.map(n => n.classId)).toEqual(['class-1']);
-  });
-
-  it('tags each notice with the account it is for', async () => {
-    withState({ snapshots: { 'class-1': snapshot(3) } });
-    await reconcileLocalPlacements(deps());
-    expect(readLocalPlacements(SHOW).notices[0]?.userId).toBe('user-1');
   });
 });

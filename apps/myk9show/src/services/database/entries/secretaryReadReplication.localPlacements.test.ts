@@ -43,7 +43,6 @@ vi.mock('./secretaryPostgrest', () => ({
 }));
 
 import { readLocalPlacements } from '@/features/placements/localPlacementStore';
-import { markServerUnreachable, resetServerReachabilityForTests } from '@/lib/serverReachability';
 import { withLocalPlacementRows } from './secretaryLocalPlacements';
 import { getReplicatedSecretaryEntriesForShow } from './secretaryReadReplication';
 
@@ -75,7 +74,6 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
   beforeEach(() => {
     localStorage.clear();
     setOnline(true);
-    resetServerReachabilityForTests();
   });
 
   it('offline, a class holding an unsent score is placed from the scores on the device', async () => {
@@ -126,16 +124,6 @@ describe('secretary entries read with the laptop placing a class itself (MYK9-31
     const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
 
     expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
-  });
-
-  it('places a class with a browser link but an unreachable server (a hotspot with a dead uplink)', async () => {
-    scoredClass('pending');
-    markServerUnreachable();
-
-    const { data } = await getReplicatedSecretaryEntriesForShow('show-1');
-
-    expect(Object.fromEntries(data.map(e => [e.id, e.final_placement]))).toEqual({ e1: 2, e2: 1 });
-    resetServerReachabilityForTests();
   });
 
   it('prints an unplaced line, not an arbitrary winner, for a tie still waiting for a coin flip', async () => {

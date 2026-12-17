@@ -1,4 +1,3 @@
-import { isServerReachableNow } from '@/lib/serverReachability';
 import { toast } from 'sonner';
 
 import {
@@ -30,11 +29,9 @@ function warnPlacementsNotKept(): void {
   });
 }
 
-/** No browser link, or a link whose uplink is dead (the reachability flag, MYK9-864). */
+/** No browser link. */
 function isOffline(): boolean {
-  return (
-    (typeof navigator !== 'undefined' && navigator.onLine === false) || !isServerReachableNow()
-  );
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
 /** The row carries a local write the server has not acknowledged (the reads.ts pending signal). */
@@ -134,8 +131,7 @@ export async function computeLocalPlacements(
       userId !== null &&
       updateLocalPlacements(showId, current => ({
         ...current,
-        // The snapshots are the account's: with none waiting, a new account takes over the owner.
-        userId: Object.keys(current.snapshots).length === 0 ? userId : (current.userId ?? userId),
+        userId: current.userId ?? userId,
         snapshots: { ...current.snapshots, ...result.snapshots },
       }));
     if (!kept) {

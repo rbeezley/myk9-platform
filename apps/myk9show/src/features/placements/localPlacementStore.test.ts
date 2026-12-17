@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   classHasPendingPlacementWork,
-  noticeIsFor,
-  ownsLocalPlacements,
   dismissPlacementNotice,
   readLocalPlacements,
   writeLocalPlacements,
@@ -41,23 +39,5 @@ describe('localPlacementStore (MYK9-3130)', () => {
     expect(readLocalPlacements('show-1').notices).toHaveLength(1);
     dismissPlacementNotice('show-1', 'n1', 'user-1');
     expect(readLocalPlacements('show-1').notices).toEqual([]);
-  });
-
-  it('lets another account work on a show that holds only notices, and keeps each notice with its account', () => {
-    const state = {
-      ...EMPTY_STATE,
-      userId: 'user-1',
-      notices: [
-        { id: 'n1', classId: 'class-1', className: 'x', lines: ['y'], userId: 'user-1' },
-        { id: 'n2', classId: 'class-1', className: 'x', lines: ['z'], userId: 'user-2' },
-      ],
-    };
-    expect(ownsLocalPlacements(state, 'user-2')).toBe(true);
-    expect(noticeIsFor(state, state.notices[0]!, 'user-2')).toBe(false);
-    expect(noticeIsFor(state, state.notices[1]!, 'user-2')).toBe(true);
-    // Waiting snapshots still belong to one account.
-    const held = { ...state, snapshots: { 'class-1': snapshot } };
-    expect(ownsLocalPlacements(held, 'user-2')).toBe(false);
-    expect(ownsLocalPlacements(held, 'user-1')).toBe(true);
   });
 });

@@ -17,23 +17,20 @@ export interface ServerEntryPlacement {
   id: string;
   placement: number | null;
   tie: StoredTie;
-  /** "Armband 12, Rex": names a dog this laptop did not show. */
-  label?: string;
 }
 
 export interface ReconcileDeps {
   showId: string;
   currentUserId: () => Promise<string | null>;
   isOnline: () => boolean;
-  /** The classes among these that still hold a change the server has not acknowledged. */
-  pendingClasses: (classIds: string[]) => Promise<string[]>;
+  /** True while this device still holds a change the server has not acknowledged. */
+  hasPendingWrites: (classIds: string[]) => Promise<boolean>;
   /** Downloads the show's entries so the server's placements are on this device. */
   pullShow: (trialId: string | null) => Promise<void>;
   readServerClass: (classId: string) => Promise<ServerEntryPlacement[]>;
 }
 
-/** `partial`: some classes were compared, others still wait on an unsent score. */
-export type ReconcileOutcome = 'nothing' | 'waiting' | 'partial' | 'done';
+export type ReconcileOutcome = 'nothing' | 'waiting' | 'done';
 
 function describe(placement: number | null, tie: StoredTie): string {
   if (placement === null) return 'not placed';
@@ -57,37 +54,24 @@ function differences(snapshot: ClassSnapshot, server: readonly ServerEntryPlacem
   // A dog the server placed that this laptop did not show.
   for (const row of server) {
     if (snapshot.entries[row.id] || row.placement === null) continue;
-    lines.push(
-      `${row.label ?? 'A dog'}: ${describe(row.placement, row.tie)} on myK9Show, not placed here`
-    );
+    lines.push(`A dog placed ${describe(row.placement, row.tie)} on myK9Show was not placed here`);
   }
   return lines;
 }
 
 let noticeCounter = 0;
 
-function noticeFor(
-  classId: string,
-  className: string,
-  lines: string[],
-  userId: string | null
-): PlacementNotice {
+function noticeFor(classId: string, className: string, lines: string[]): PlacementNotice {
   noticeCounter += 1;
-  return { id: `${classId}:${Date.now()}:${noticeCounter}`, classId, className, lines, userId };
+  return { id: `${classId}:${Date.now()}:${noticeCounter}`, classId, className, lines };
 }
 
 export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<ReconcileOutcome> {
   const start = readLocalPlacements(deps.showId);
-  const all = Object.keys(start.snapshots);
-  if (all.length === 0) return 'nothing';
-  const userId = await deps.currentUserId();
-  if (!ownsLocalPlacements(start, userId)) return 'nothing';
-  if (!deps.isOnline()) return 'waiting';
-  // Each class stands alone: one whose score is still on its way (or was refused) waits, and the
-  // classes already settled are compared now.
-  const pending = new Set(await deps.pendingClasses(all));
-  const classIds = new Set(all.filter(id => !pending.has(id)));
-  if (classIds.size === 0) return 'waiting';
+  const classIds = new Set(Object.keys(start.snapshots));
+  if (classIds.size === 0) return 'nothing';
+  if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
+  if (!deps.isOnline() || (await deps.hasPendingWrites([...classIds]))) return 'waiting';
 
   const notices: PlacementNotice[] = [];
 
@@ -97,7 +81,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
     const snapshot = start.snapshots[classId];
     if (!snapshot) continue;
     const lines = differences(snapshot, await deps.readServerClass(classId));
-    if (lines.length > 0) notices.push(noticeFor(classId, snapshot.className, lines, userId));
+    if (lines.length > 0) notices.push(noticeFor(classId, snapshot.className, lines));
   }
 
   // 2. Done: what was compared is cleared (anything saved while this ran stays for the next pass).
@@ -115,6 +99,5 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
     };
   });
   // Cleanup that could not be kept is retried: the notices are rebuilt on the next pass.
-  if (!saved) return 'waiting';
-  return pending.size > 0 ? 'partial' : 'done';
+  return saved ? 'done' : 'waiting';
 }

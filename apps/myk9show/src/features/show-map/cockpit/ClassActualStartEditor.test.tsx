@@ -153,6 +153,30 @@ describe('ClassActualStartEditor', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('restores the retry target when an Enter save fails after focus drops', async () => {
+    let rejectWrite!: (error: Error) => void;
+    updateClass.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        rejectWrite = reject;
+      })
+    );
+    const { user } = render(<Harness hasStart />);
+    await user.type(field(), '9:42 AM{Enter}');
+    expect(field()).toBeDisabled();
+    // jsdom keeps focus when disabling an input. Model the browser's focus loss.
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    outside.focus();
+    outside.remove();
+    expect(document.body).toHaveFocus();
+    rejectWrite(new Error('device write failed'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Saved on this device')).toBeVisible();
+    expect(updateClass).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the form open with feedback when saving an edit is rejected', async () => {
     updateClass.mockRejectedValueOnce(new Error('synthetic local storage failure'));
     const { user } = render(<Harness hasStart />);

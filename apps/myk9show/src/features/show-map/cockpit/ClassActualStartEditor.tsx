@@ -55,6 +55,17 @@ function ClassActualStartEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const clearButton = useRef<HTMLButtonElement>(null);
+  const retryTarget = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (saving || !error) return;
+    // A disabled field can lose focus on Enter. Leave a deliberate move elsewhere alone.
+    if (document.activeElement === document.body)
+      retryTarget.current?.focus({ preventScroll: true });
+    retryTarget.current = null;
+  }, [saving, error]);
+
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     if (!saved) return;
@@ -75,6 +86,7 @@ function ClassActualStartEditorForm({
       setSaved(true);
       setDraft('');
     } catch {
+      retryTarget.current = actualStart ? saveButton.current : clearButton.current;
       setError('Could not save the start time. Try again.');
     } finally {
       setSaving(false);
@@ -123,7 +135,7 @@ function ClassActualStartEditorForm({
           }}
         />
         <div className="flex shrink-0 items-start gap-2" data-testid="clock-time-actions">
-          <Button type="button" size="touch" disabled={saving} onClick={save}>
+          <Button ref={saveButton} type="button" size="touch" disabled={saving} onClick={save}>
             Save
           </Button>
           <Button
@@ -146,6 +158,7 @@ function ClassActualStartEditorForm({
           variant="ghost"
           size="touch"
           disabled={saving}
+          ref={clearButton}
           onClick={() => void write(undefined)}
           aria-label={`Clear start time for ${className}`}
         >

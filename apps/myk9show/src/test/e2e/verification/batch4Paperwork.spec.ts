@@ -69,7 +69,7 @@ for (const width of [375, 1280]) {
       page.getByRole('checkbox', { name: `Select ${name} to print`, exact: true });
     await expect(async () => {
       await openRecords();
-      await sheet('Check-in sheet').check({ timeout: 3_000 });
+      await sheet('Run order (check-in sheet)').check({ timeout: 3_000 });
       await sheet('Score sheets').check({ timeout: 3_000 });
       await expect(
         page.getByRole('button', { name: 'Print selected (2)', exact: true })
@@ -140,7 +140,7 @@ for (const width of [375, 1280]) {
       .poll(async () => (await readPrints()).filter(r => !r.voided_at).map(r => r.report_id))
       .toEqual(['check-in-sheet', 'scoresheet']);
     await openRecords();
-    for (const label of ['Check-in sheet', 'Score sheets']) {
+    for (const label of ['Run order (check-in sheet)', 'Score sheets']) {
       const undo = page.getByRole('button', { name: `Mark ${label} not printed`, exact: true });
       await expect(undo).toBeVisible();
       await expect(undo.locator('..')).toContainText(/Printed \d/);
@@ -149,7 +149,7 @@ for (const width of [375, 1280]) {
     await screenshot(page, info, `overview-printed-${width}`);
     await page.reload();
     await openRecords();
-    for (const label of ['Check-in sheet', 'Score sheets'])
+    for (const label of ['Run order (check-in sheet)', 'Score sheets'])
       await expect(
         page.getByRole('button', { name: `Mark ${label} not printed`, exact: true })
       ).toBeVisible();
@@ -164,12 +164,12 @@ for (const width of [375, 1280]) {
     }
     await page.goto(`/shows/${f.showId}?focus=${f.classId}`);
     await openRecords();
-    for (const label of ['Check-in sheet', 'Score sheets'])
+    for (const label of ['Run order (check-in sheet)', 'Score sheets'])
       await page.getByRole('button', { name: `Mark ${label} not printed`, exact: true }).click();
     await expect.poll(async () => (await readPrints()).filter(r => !r.voided_at).length).toBe(0);
     await page.reload();
     await openRecords();
-    for (const label of ['Check-in sheet', 'Score sheets'])
+    for (const label of ['Run order (check-in sheet)', 'Score sheets'])
       await expect(
         page.getByRole('button', { name: `Mark ${label} not printed`, exact: true })
       ).toHaveCount(0);

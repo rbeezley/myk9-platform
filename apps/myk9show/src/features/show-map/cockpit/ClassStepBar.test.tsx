@@ -484,7 +484,7 @@ describe('class step bar (MYK9-1783)', () => {
       await user.click(card(/^Print paperwork/));
       expect(records().open).toBe(true);
       expect(records().querySelector('summary')).toHaveFocus();
-      expect(screen.queryByText(/^Print (Armband|Check-in|Score)/)).toBeNull();
+      expect(screen.queryByText(/^Print (Armband|Check-in|Run order|Score)/)).toBeNull();
       expect(screen.queryByText('Print selected sheets')).toBeNull();
       await user.click(records().querySelector('summary')!);
       expect(records().open).toBe(false);

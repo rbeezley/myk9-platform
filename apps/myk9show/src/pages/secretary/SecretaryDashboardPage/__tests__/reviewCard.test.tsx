@@ -143,6 +143,33 @@ describe('wording', () => {
     expect(heading).not.toContain('Willow');
   });
 
+  it('names a class entered on two days once per day (Codex, PR 5395)', () => {
+    const day = (id: string, trialDate: string, trialNumber: string) =>
+      entry(id, {
+        registrationId: 'reg-a',
+        dogId: 'dog-maple',
+        dogName: 'Maple',
+        classes: [
+          {
+            id: `${id}-c`,
+            classId: `c-${id}`,
+            name: 'Novice A',
+            number: '1',
+            fee: 45,
+            status: 'entered',
+            trialId: `t-${id}`,
+            trialDate,
+            trialNumber,
+          },
+        ],
+      });
+    const [group] = groupsOf(day('a', '2026-11-09', '1'), day('b', '2026-11-10', '2'));
+    expect(pendingEntryIds(group!)).toEqual(['a', 'b']);
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Maple (Novice A on Mon, Nov 9 · Trial 1; Novice A on Tue, Nov 10 · Trial 2)"
+    );
+  });
+
   it('only decides the entries still pending', () => {
     const [group] = groupsOf(
       entry('a'),

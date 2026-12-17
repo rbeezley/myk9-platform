@@ -124,7 +124,7 @@ describe('owner case 1: money still held covers a later add-on (MYK9-1961)', () 
   it('lists no payment item, never "Entries still marked unpaid"', () => {
     renderForm(entries());
     expect(screen.queryByText('Entries still marked unpaid')).toBeNull();
-    expect(screen.queryByText(/\$\d+\.\d{2} due/)).toBeNull();
+    expect(screen.queryByText(/\$\d+(\.\d{2})? (still )?due/)).toBeNull();
   });
 
   it("shows the add-on's own row as paid, not $30 owed", () => {

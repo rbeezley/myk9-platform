@@ -92,7 +92,7 @@ describe('entry form money when the payment record is not loaded (MYK9-1968)', (
 
     expect(within(footer()).getByText('Amount not available')).toBeInTheDocument();
     expect(within(footer()).getByText('Payment record not loaded')).toBeInTheDocument();
-    expect(screen.queryByText(/\$50\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$50(\.00)?\b/)).not.toBeInTheDocument();
     expect(screen.queryByText(/due$/)).not.toBeInTheDocument();
 
     // The checklist says so too, and offers no button that takes money for an unknown due.
@@ -121,7 +121,7 @@ describe('entry form money when the payment record is not loaded (MYK9-1968)', (
     ]);
 
     expect(within(footer()).getByText('Amount not available')).toBeInTheDocument();
-    expect(screen.queryByText('$20.00 due')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$20(\.00)? (still )?due/)).not.toBeInTheDocument();
     // The entry's own badge fires on this path (EntryListCard reads the same stamp).
     const badges = screen
       .getAllByText('Payment record not loaded')

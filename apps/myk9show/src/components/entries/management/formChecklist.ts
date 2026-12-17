@@ -175,7 +175,12 @@ export function buildFormChecklist(
             id: 'payment',
             // MYK9-3189 (S1): the same "$180 paid, $90 still due" as the list and dashboard.
             title: balanceLine(money.paidDollars, money.remainingDollars),
-            detail: 'Record the payment below when it arrives.',
+            // The instruction follows the same rule as the buttons (Codex, PR 5395).
+            detail: !canRecordPayment
+              ? "Ask the show's secretary to record the payment."
+              : registration.enrollmentId
+                ? 'Record the payment below when it arrives.'
+                : 'The payment can be recorded once this form has its payment record.',
             canRecord: canRecordPayment && Boolean(registration.enrollmentId),
           }
         : {

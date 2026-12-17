@@ -6,6 +6,8 @@ import {
   receivedDollars,
 } from '@/components/entries/management/enrollmentPayment';
 import { compareClassOrder } from '@/components/entries/management/entryClassOrder';
+import { formatTrialLabel } from '@/components/entries/management/entryFormTrialSummary';
+import type { EntryClass } from '@/types/entry-management-types';
 import {
   selectShowRegistrationQueue,
   type ShowRegistrationGroup,
@@ -64,27 +66,42 @@ export function canDeclineOnCard(group: ShowRegistrationGroup): boolean {
 /**
  * MYK9-3189 (S2): the heading names exactly the entries Accept and Waitlist change (the form's
  * pending entries, `pendingEntryIds`), each dog with its classes, so a form holding an already
- * accepted dog never names that dog above buttons that do not touch it.
+ * accepted dog never names that dog above buttons that do not touch it. A class a dog runs on two
+ * days is named once per day ("Novice A on Sat, Nov 9; Novice A on Sun, Nov 10"), so every entry
+ * the buttons decide is in the heading.
  * "Review Ann's entry: Maple (Novice A, Advanced) and Juni (Novice A)".
  */
 export function reviewHeading(group: ShowRegistrationGroup): string {
-  const byDog = new Map<string, { dogName: string; classes: string[] }>();
+  const byDog = new Map<string, { dogName: string; classes: EntryClass[] }>();
   for (const entry of group.entries) {
     if (entry.entryStatus !== EntryStatus.PENDING) continue;
     const dog = byDog.get(entry.dogId) ?? { dogName: entry.dogName, classes: [] };
-    for (const cls of [...entry.classes].sort(compareClassOrder)) {
-      if (!dog.classes.includes(cls.name)) dog.classes.push(cls.name);
-    }
+    dog.classes.push(...entry.classes);
     byDog.set(entry.dogId, dog);
   }
-  const dogs = [...byDog.values()].map(dog =>
-    dog.classes.length > 0 ? `${dog.dogName} (${dog.classes.join(', ')})` : dog.dogName
-  );
+  const dogs = [...byDog.values()].map(dog => {
+    const classes = dogClassLabels(dog.classes);
+    if (classes.length === 0) return dog.dogName;
+    const separator = classes.some(label => label.includes(',')) ? '; ' : ', ';
+    return `${dog.dogName} (${classes.join(separator)})`;
+  });
   const dogText =
     dogs.length <= 2
       ? dogs.join(' and ')
       : `${dogs.slice(0, -1).join(', ')} and ${dogs[dogs.length - 1]}`;
   return `Review ${group.exhibitorName}'s entry: ${dogText}`;
+}
+
+/** One label per class entry; a name the dog has more than once also names its trial day. */
+function dogClassLabels(classes: readonly EntryClass[]): string[] {
+  const sorted = [...new Map(classes.map(cls => [cls.id, cls])).values()].sort(compareClassOrder);
+  const nameCount = new Map<string, number>();
+  for (const cls of sorted) nameCount.set(cls.name, (nameCount.get(cls.name) ?? 0) + 1);
+  return sorted.map(cls => {
+    if ((nameCount.get(cls.name) ?? 0) < 2) return cls.name;
+    const trial = formatTrialLabel(cls.trialDate, cls.trialNumber);
+    return trial ? `${cls.name} on ${trial}` : cls.name;
+  });
 }
 
 /** The detail line: place in the queue, the money fact, and the class count. */

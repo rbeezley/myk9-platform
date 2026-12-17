@@ -74,7 +74,7 @@ describe('EnrollmentRefundDialog when the amount is not available', () => {
       <EnrollmentRefundDialog {...baseProps} amountUnknown state={makeState({ amount: '50.00' })} />
     );
 
-    expect(screen.queryByText(/\$50\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$50(\.00)?\b/)).not.toBeInTheDocument();
     expect(screen.getByText('Amount not available')).toBeInTheDocument();
     expect(screen.getByTestId('refund-amount-unknown-note')).toHaveTextContent(
       'Record this refund once the form’s payment record loads.'

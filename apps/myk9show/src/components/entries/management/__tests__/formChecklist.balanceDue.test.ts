@@ -61,3 +61,20 @@ describe('buildFormChecklist balance from the loaded payment record (MYK9-2155)'
     expect(items.filter(item => item.kind === 'payment')).toEqual([]);
   });
 });
+
+describe('the balance card says what to do only when the viewer can do it (Codex, PR 5395)', () => {
+  it('asks the secretary when this person may not record money', () => {
+    const { items } = buildFormChecklist(
+      form(PaymentStatus.PENDING),
+      { paidDollars: 20, remainingDollars: 30 },
+      new Set(),
+      new Set(),
+      false
+    );
+    expect(items.find(item => item.kind === 'payment')).toMatchObject({
+      title: '$20 paid, $30 still due',
+      detail: "Ask the show's secretary to record the payment.",
+      canRecord: false,
+    });
+  });
+});

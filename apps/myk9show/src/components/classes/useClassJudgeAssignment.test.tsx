@@ -123,4 +123,14 @@ describe('class judge picker with no connection (MYK9-3139)', () => {
 
     expect(result.current.judgeListStatus).toBe('loading');
   });
+
+  it('turns the loading read into an error once the device holds no copy of the show', async () => {
+    state.copy = copied;
+    state.show = { data: undefined, isError: false, fetchStatus: 'paused' };
+    state.replicaShow = null;
+    const { result } = renderHook(() => useClassJudgeAssignment('show-1', true), { wrapper });
+
+    expect(result.current.judgeListStatus).toBe('loading');
+    await waitFor(() => expect(result.current.judgeListStatus).toBe('error'));
+  });
 });

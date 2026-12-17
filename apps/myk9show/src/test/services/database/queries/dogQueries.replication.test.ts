@@ -148,6 +148,7 @@ describe('dogQueries (replication)', () => {
     }));
     mockServerRegistrationRows.mockReturnValue([]);
     mockDogRegistrationsTable.getUnsentWorkForDogs.mockResolvedValue([]);
+    mockDogRegistrationsTable.getRegistrationsForDogs.mockResolvedValue([]);
     mockDogRegistrationsTable.getRegistrationsForDog.mockResolvedValue([]);
   });
 
@@ -196,6 +197,9 @@ describe('dogQueries (replication)', () => {
     });
 
     it('includes local pending registrations when PostgREST has not synced them yet', async () => {
+      // Registrations reach the server here (a reachable registrations read beside an unreachable
+      // dogs read); with the browser offline both go to the device, which other tests pin.
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
       mockDogsTable.getAllDogs.mockResolvedValue([makeDog()]);
       mockDogRegistrationsTable.getUnsentWorkForDogs.mockResolvedValue([
         {
@@ -224,6 +228,9 @@ describe('dogQueries (replication)', () => {
     });
 
     it('dedupes stale local registration rows after the server registration syncs with a different id', async () => {
+      // Registrations reach the server here (a reachable registrations read beside an unreachable
+      // dogs read); with the browser offline both go to the device, which other tests pin.
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
       mockDogsTable.getAllDogs.mockResolvedValue([makeDog()]);
       mockServerRegistrationRows.mockReturnValue([
         {
@@ -323,6 +330,9 @@ describe('dogQueries (replication)', () => {
     });
 
     it('includes local pending registrations in dog detail reads', async () => {
+      // Registrations reach the server here (a reachable registrations read beside an unreachable
+      // dogs read); with the browser offline both go to the device, which other tests pin.
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
       mockDogsTable.getDogById.mockResolvedValue(makeDog());
       mockEntriesTable.getAll.mockResolvedValue([]);
       mockDogRegistrationsTable.getUnsentWorkForDogs.mockResolvedValue([

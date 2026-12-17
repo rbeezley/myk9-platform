@@ -184,6 +184,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
   if (fetchError) {
     return (
       <div className="p-3">
+        {context.belowHeader}
         <layout.ErrorState
           message={`Failed to load entries: ${fetchError.message || 'Please check your connection and try again.'}`}
           onRetry={refresh}

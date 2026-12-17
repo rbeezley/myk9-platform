@@ -186,8 +186,8 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
           <Alert data-testid="offline-registration-note">
             <AlertDescription>
               No internet. This dog will be saved on this laptop. Its registration number is checked
-              when the laptop reconnects; if another dog already has that number, you will be asked
-              to fix it then.
+              when the laptop reconnects. If another dog already has that number, the entry may be
+              matched to that dog automatically, so check the number before you save.
             </AlertDescription>
           </Alert>
         )}

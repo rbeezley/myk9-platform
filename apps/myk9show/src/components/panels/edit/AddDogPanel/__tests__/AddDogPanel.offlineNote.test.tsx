@@ -48,6 +48,10 @@ describe('Add Dog offline note (MYK9-3137)', () => {
     expect(await screen.findByTestId('offline-registration-note')).toHaveTextContent(
       'registration number is checked when the laptop reconnects'
     );
+    expect(screen.getByTestId('offline-registration-note')).toHaveTextContent(
+      'matched to that dog automatically'
+    );
+    expect(screen.getByTestId('offline-registration-note')).not.toHaveTextContent('asked');
   });
 
   it('has no note online', async () => {

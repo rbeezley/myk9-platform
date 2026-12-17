@@ -17852,7 +17852,7 @@ export type Database = {
           p_handler: string
           p_handler_id?: string
         }
-        Returns: undefined
+        Returns: number
       }
       update_own_entry_jump_height: {
         Args: {

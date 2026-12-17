@@ -4,6 +4,7 @@ import { EntryEditDialog } from './EntryEditDialog';
 
 const mocks = vi.hoisted(() => ({
   order: [] as string[],
+  online: { value: true },
   canModifyEntry: vi.fn(),
   saveEntryEdits: vi.fn(),
   refreshShowEntriesForRead: vi.fn(),
@@ -17,6 +18,10 @@ vi.mock('@/services/database/entries', () => ({
   updateEntryDetails: vi.fn(),
   updateEntryHandler: vi.fn(),
   withdrawEntry: vi.fn(),
+}));
+vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
+  useIsOnline: () => mocks.online.value,
 }));
 vi.mock('./saveEntryEdits', () => ({ saveEntryEdits: mocks.saveEntryEdits }));
 vi.mock('@/services/database/entries/refreshShowEntriesForRead', () => ({
@@ -64,6 +69,7 @@ describe('EntryEditDialog refreshes the show replica before the page re-reads (M
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.order.length = 0;
+    mocks.online.value = true;
     mocks.canModifyEntry.mockResolvedValue({ canModify: true });
     mocks.saveEntryEdits.mockResolvedValue({ error: null });
     mocks.refreshShowEntriesForRead.mockImplementation(async () => {
@@ -94,5 +100,38 @@ describe('EntryEditDialog refreshes the show replica before the page re-reads (M
 
     await waitFor(() => expect(onUpdate).toHaveBeenCalled());
     expect(mocks.refreshShowEntriesForRead).not.toHaveBeenCalled();
+  });
+
+  it('with no connection a manager saves on the device and skips the show sync (MYK9-3139)', async () => {
+    mocks.online.value = false;
+    const onUpdate = vi.fn();
+    await changeHandlerAndSave(true, onUpdate);
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(mocks.saveEntryEdits).toHaveBeenCalledWith(
+      expect.objectContaining({ queueWhenOffline: true })
+    );
+    expect(mocks.refreshShowEntriesForRead).not.toHaveBeenCalled();
+  });
+
+  it('with no connection the exhibitor tier is not queued (MYK9-3139)', async () => {
+    mocks.online.value = false;
+    const onUpdate = vi.fn();
+    await changeHandlerAndSave(false, onUpdate);
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(mocks.saveEntryEdits).toHaveBeenCalledWith(
+      expect.objectContaining({ queueWhenOffline: false })
+    );
+  });
+
+  it('online a manager is not queued (MYK9-3139)', async () => {
+    const onUpdate = vi.fn();
+    await changeHandlerAndSave(true, onUpdate);
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(mocks.saveEntryEdits).toHaveBeenCalledWith(
+      expect.objectContaining({ queueWhenOffline: false })
+    );
   });
 });

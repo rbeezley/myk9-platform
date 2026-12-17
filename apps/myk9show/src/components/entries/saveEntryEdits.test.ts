@@ -175,6 +175,11 @@ describe('MYK9-665: handler_id stays load-bearing across text corrections', () =
   });
 
   describe('with no connection (MYK9-3139)', () => {
+    beforeEach(() => {
+      mocks.queueHandlerChange.mockReset();
+      mocks.queueHandlerChange.mockResolvedValue(undefined);
+    });
+
     it('saves the handler change on the device instead of calling the server', async () => {
       const result = await saveEntryEdits({
         classes,

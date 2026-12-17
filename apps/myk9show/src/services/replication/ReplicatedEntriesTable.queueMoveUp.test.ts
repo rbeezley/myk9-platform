@@ -167,7 +167,17 @@ describe('queueHandlerChange (MYK9-3139)', () => {
     table = new ReplicatedEntriesTable();
     table.setMutationManager(manager);
     await table.clearCache();
-    await table.batchSet([{ ...seed, handlerId: 'person-1' }], new Map([[SOURCE, 1]]));
+    await table.batchSet(
+      [
+        {
+          ...seed,
+          handlerId: 'person-1',
+          handlerName: 'Jane Handler',
+          handler_name: 'Jane Handler',
+        },
+      ],
+      new Map([[SOURCE, 1]])
+    );
   });
 
   afterEach(async () => {
@@ -187,6 +197,8 @@ describe('queueHandlerChange (MYK9-3139)', () => {
 
     const saved = await table.get(SOURCE);
     expect(saved?.handler).toBe('Sam Handler');
+    expect(saved?.handlerName).toBe('Sam Handler');
+    expect(saved?.handler_name).toBe('Sam Handler');
     expect(saved?.handlerId).toBe('person-1');
     expect(rpc).not.toHaveBeenCalled();
     expect(await manager.getPendingCount()).toBe(1);
@@ -232,7 +244,20 @@ describe('queueHandlerChange (MYK9-3139)', () => {
     const failed = await manager.getFailedMutations();
     for (const mutation of failed) await manager.discardFailedMutation(mutation.id);
 
-    await vi.waitFor(async () => expect((await table.get(SOURCE))?.handler).toBe('Jane Handler'));
+    await vi.waitFor(async () => {
+      const restored = await table.get(SOURCE);
+      expect(restored?.handler).toBe('Jane Handler');
+      expect(restored?.handlerName).toBe('Jane Handler');
+    });
+  });
+
+  it('takes the entry\u2019s new version from the server, so later saved work is not rejected as out of date', async () => {
+    rpc.mockResolvedValue({ data: 2, error: null });
+    await table.queueHandlerChange({ entryId: SOURCE, handler: 'Sam Handler' });
+    await table.updateCheckInStatus(SOURCE, 'at-gate');
+    await manager.uploadPendingMutations();
+
+    expect((await table.getReplicatedRow(SOURCE))?.serverVersion).toBe(2);
   });
 
   it('refuses an entry that is not on this device', async () => {

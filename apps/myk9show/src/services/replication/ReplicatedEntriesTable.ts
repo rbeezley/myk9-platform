@@ -225,6 +225,8 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
     const changed: ReplicatedEntry = {
       ...rest,
       handler: input.handler,
+      handlerName: input.handler,
+      handler_name: input.handler,
       ...(nextHandlerId ? { handlerId: nextHandlerId } : {}),
       _lastModified: new Date(),
       _syncStatus: 'pending',

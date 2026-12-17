@@ -25,6 +25,8 @@ export interface ProceedGatingContext {
   unassignedHandlerCount: number;
   /** MYK9-2021: same-class handler questions with no answer yet (Classes step, exhibitor). */
   unansweredHandlerClashCount: number;
+  /** MYK9-3176: the first unanswered question, naming both dogs and the class. */
+  handlerClashQuestion?: string | null | undefined;
   /** MYK9-2985: the entry cart failed to open, so every class is unavailable until Try again works. */
   cartOpenFailed: boolean;
   /** MYK9-3092: a class copy or its undo is mid-write; Next waits so Payment reads the settled cart. */
@@ -70,10 +72,39 @@ export interface ProceedGatingContext {
   waiversBlockedReason?: string | null | undefined;
 }
 
+/** Names the dogs and class, then says where the answer goes (MYK9-3176). */
+export function handlerClashReason(count: number, question?: string | null): string {
+  const more = count > 1 ? ` (${count} questions to answer)` : '';
+  if (!question) {
+    return `Choose who handles the second dog, or Decide at the show, to continue.${more}`;
+  }
+  return `${question} Answer it below.${more}`;
+}
+
 function handlerReason(count: number): string {
   return count === 1
     ? 'Assign a handler to the remaining entry to continue.'
     : `Assign a handler to each entry to continue (${count} remaining).`;
+}
+
+/** True when the handler question is the reason Next is blocked (higher-priority reasons win). */
+export function handlerClashIsBlocking(
+  ctx: Pick<
+    ProceedGatingContext,
+    | 'stepId'
+    | 'hasSelectedClasses'
+    | 'cartOpenFailed'
+    | 'classCopyBusy'
+    | 'unansweredHandlerClashCount'
+  >
+): boolean {
+  return (
+    ctx.stepId === 'class-selection' &&
+    !ctx.cartOpenFailed &&
+    !ctx.classCopyBusy &&
+    ctx.hasSelectedClasses &&
+    ctx.unansweredHandlerClashCount > 0
+  );
 }
 
 export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
@@ -91,7 +122,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.classCopyBusy) return CLASS_COPY_BUSY_REASON;
       if (!ctx.hasSelectedClasses) return 'Select at least one class to continue.';
       if (ctx.unansweredHandlerClashCount > 0) {
-        return 'Choose who handles the second dog, or Decide at the show, to continue.';
+        return handlerClashReason(ctx.unansweredHandlerClashCount, ctx.handlerClashQuestion);
       }
       if (ctx.unassignedHandlerCount > 0) {
         return handlerReason(ctx.unassignedHandlerCount);

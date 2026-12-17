@@ -216,7 +216,9 @@ export function CartSummary({
           {waitlistCount > 0 && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Waitlist requests ({waitlistCount})</span>
-              <span className="text-muted-foreground">Availability checked at submission</span>
+              <span className="text-muted-foreground">
+                No payment now. We check space when you submit.
+              </span>
             </div>
           )}
           {/* MYK9-229: the fee, split into card processing and myK9Show's

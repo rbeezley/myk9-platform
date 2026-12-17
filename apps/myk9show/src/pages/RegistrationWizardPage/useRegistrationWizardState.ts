@@ -10,7 +10,7 @@
  * `ReturnType<typeof useRegistrationWizardState>`.
  */
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import { useShowRegistrationStore } from '@/store/showRegistrationStore';
@@ -69,7 +69,7 @@ import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
-import { proceedBlockedReason } from './proceedGating';
+import { handlerClashIsBlocking, proceedBlockedReason } from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
 import { useShowHandlersByDog } from './useShowHandlersByDog';
@@ -341,7 +341,12 @@ export function useRegistrationWizardState() {
   // MYK9-2021: the dog pairs the exhibitor chose "Decide at the show" for, and
   // how many same-class handler questions the Classes step still has open.
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
-  const [handlerClashPending, setHandlerClashPending] = useState(0);
+  const [handlerClashPending, setHandlerClashCount] = useState(0);
+  const [handlerClashQuestion, setHandlerClashQuestion] = useState<string | null>(null);
+  const setHandlerClashPending = useCallback((count: number, firstQuestion?: string | null) => {
+    setHandlerClashCount(count);
+    setHandlerClashQuestion(firstQuestion ?? null);
+  }, []);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
   const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
@@ -717,13 +722,15 @@ export function useRegistrationWizardState() {
     showId,
     enabled: currentWorkflowMode === 'exhibitor',
   });
+  const hasSelectedClasses = selectedDogSelections.some(s => s.selectedClasses.length > 0);
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
-    hasSelectedClasses: selectedDogSelections.some(s => s.selectedClasses.length > 0),
+    hasSelectedClasses,
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
+    handlerClashQuestion,
     cartOpenFailed,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
@@ -740,6 +747,13 @@ export function useRegistrationWizardState() {
     blockedClassCount: registrationCapacity.blockedClassIds.size,
     capacityUnavailable,
     waiversBlockedReason: clubWaivers.blockedReason,
+  });
+  const handlerClashBlocking = handlerClashIsBlocking({
+    stepId: currentStepId,
+    hasSelectedClasses,
+    cartOpenFailed,
+    classCopyBusy,
+    unansweredHandlerClashCount: handlerClashPending,
   });
   const canProceed = () => proceedBlocked === null;
   const isLastStep = currentStep === steps.length - 1;
@@ -816,6 +830,7 @@ export function useRegistrationWizardState() {
     setHandlerAssignments,
     handlerClashDeferred,
     setHandlerClashDeferred,
+    handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
     setClassCopyBusy,

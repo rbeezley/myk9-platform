@@ -35,6 +35,7 @@ import {
   useRemoveEntryLine,
 } from '@/components/shows/RegistrationWorkflow/EntriesPanel/useEntriesPanelData';
 import { CreatedInSessionProvider } from '@/components/shows/RegistrationWorkflow/CreatedInSessionContext';
+import { HandlerQuestionJump } from './RegistrationWizardPage/HandlerQuestionJump';
 import { WizardLeaveGuard } from './RegistrationWizardPage/WizardLeaveGuard';
 import { WizardCrumbs } from './RegistrationWizardPage/WizardCrumbs';
 import { EntriesClosedNotice } from './RegistrationWizardPage/EntriesClosedNotice';
@@ -124,6 +125,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handleHandlerAssignmentChange,
     handlerClashDeferred,
     setHandlerClashDeferred,
+    handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
     setClassCopyBusy,
@@ -194,6 +196,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
       >
         {showBlockedReason ? proceedBlocked : ''}
       </p>
+      <HandlerQuestionJump blocking={showBlockedReason && handlerClashBlocking} />
       <WizardNavigation
         currentStep={currentStep}
         totalSteps={steps.length}

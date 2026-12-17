@@ -77,6 +77,22 @@ describe('ClassActualStartEditor', () => {
     expect(screen.queryByLabelText('Start time for Vehicle Elite B')).not.toBeInTheDocument();
   });
 
+  it('confirms device storage only after the Show Desk write succeeds', async () => {
+    let finish!: (id: string) => void;
+    updateClass.mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    const { user } = render(<Harness hasStart />);
+    await user.type(field(), '9:42 AM');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Saving…')).toBeVisible();
+    expect(screen.queryByText('Saved on this device')).toBeNull();
+    finish('mutation-1');
+    expect(await screen.findByText('Saved on this device')).toBeVisible();
+  });
+
   it('saves an edited start as the trial-local instant', async () => {
     const { user } = render(<Harness hasStart />);
 

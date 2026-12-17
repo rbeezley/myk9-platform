@@ -238,7 +238,10 @@ describe('WhereToBe', () => {
       // 03:00 UTC May 11 is still May 10 evening in Chicago.
       at('2026-05-11T03:00:00Z');
       render(<WhereToBe entries={[makeEntry()]} showId={SHOW_ID} />);
-      expect(screen.getByRole('link')).toHaveAttribute('href', '/at-show/show-1');
+      expect(screen.getByRole('link', { name: /Container Novice A/ })).toHaveAttribute(
+        'href',
+        '/at-show/show-1'
+      );
     });
 
     it('links each day by its own date', () => {
@@ -252,7 +255,7 @@ describe('WhereToBe', () => {
           showId={SHOW_ID}
         />
       );
-      const [today, tomorrow] = screen.getAllByRole('link');
+      const [today, tomorrow] = screen.getAllByRole('link', { name: /Container Novice A/ });
       expect(today).toHaveAttribute('href', '/at-show/show-1');
       expect(tomorrow).toHaveAttribute('href', '/exhibitor/entries');
     });
@@ -267,7 +270,8 @@ describe('WhereToBe', () => {
       );
       expect(screen.queryByText(/^Q( |$)/)).not.toBeInTheDocument();
       expect(screen.queryByText(/^NQ/)).not.toBeInTheDocument();
-      expect(screen.getByRole('link').getAttribute('href')).not.toContain('/classes/');
+      for (const link of screen.getAllByRole('link'))
+        expect(link.getAttribute('href')).not.toContain('/classes/');
     });
   });
 
@@ -515,6 +519,25 @@ describe('WhereToBe', () => {
       { id: 'e-fri', trialDate: '2026-10-16', dayLabel: 'Friday, Oct 16' },
     ];
 
+    it('leads with the local trial day and links to this show’s check-in', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-16T02:00:00Z'));
+      mockTrials.data = [{ id: 't1', timezone: 'America/Chicago' }];
+      render(
+        <WhereToBe entries={days.map(d => makeEntry({ ...d, entryId: d.id }))} showId={SHOW_ID} />
+      );
+      expect(
+        screen
+          .getByText(/Today · Thursday, Oct 15/)
+          .compareDocumentPosition(screen.getByText('Wednesday, Oct 14')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Check-in on My Shows' })).toHaveAttribute(
+        'href',
+        '/exhibitor/entries?show=show-1'
+      );
+    });
+
     it('says "Next up" only on today and makes no claim on future days', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-10-14T15:00:00Z'));
@@ -539,7 +562,7 @@ describe('WhereToBe', () => {
       expect(screen.queryByText('Check in on the day')).not.toBeInTheDocument();
       // Today keeps its check-in state; future rows make no check-in claim.
       expect(screen.getAllByText('Not checked in')).toHaveLength(1);
-      const links = screen.getAllByRole('link');
+      const links = screen.getAllByRole('link', { name: /Container Novice A/ });
       expect(links[0].getAttribute('aria-label')).toMatch(/next up/i);
       expect(links[1].getAttribute('aria-label')).not.toMatch(/next up|not checked in/i);
       expect(links[1].getAttribute('aria-label')).not.toMatch(/—\s*$/);

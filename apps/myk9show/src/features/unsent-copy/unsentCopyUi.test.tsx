@@ -1,20 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaveUnsentCopyButton } from './SaveUnsentCopyButton';
 import { UnsentCopyPanel } from './UnsentCopyPanel';
 
-const { sync, save, load } = vi.hoisted(() => ({
+const { sync, save } = vi.hoisted(() => ({
   sync: { canUse: true, total: 0, online: true, refusedCount: 0 },
   save: vi.fn(async () => {}),
-  load: vi.fn(async (_file: File) => {}),
 }));
 vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWork: () => sync }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => sync.online }));
 vi.mock('./useUnsentCopy', () => ({
   useUnsentCopy: () => ({
     save,
-    load,
     busy: false,
     message: null,
     canUse: sync.canUse,
@@ -61,7 +59,7 @@ describe('SaveUnsentCopyButton', () => {
 });
 
 describe('a passcode session', () => {
-  it('is offered neither Save nor Load', () => {
+  it('is offered no Save', () => {
     sync.canUse = false;
     sync.total = 2;
     sync.online = false;
@@ -76,12 +74,10 @@ describe('a passcode session', () => {
 });
 
 describe('UnsentCopyPanel', () => {
-  it('hides Save when nothing is waiting, and still lets a saved copy be loaded', async () => {
+  it('shows no Save when nothing is waiting', () => {
     render(<UnsentCopyPanel />);
     expect(screen.queryByRole('button', { name: 'Save a copy' })).toBeNull();
-    const file = new File(['{}'], 'copy.json', { type: 'application/json' });
-    await userEvent.upload(screen.getByLabelText('Saved copy file'), file);
-    await waitFor(() => expect(load).toHaveBeenCalledWith(file));
+    expect(screen.getByText(/nothing to save/)).toBeTruthy();
   });
 
   it('offers Save when changes are waiting', async () => {

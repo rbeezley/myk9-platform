@@ -12,7 +12,7 @@ export function SaveUnsentCopyButton() {
   const unsent = useUnsentWork();
   const isOnline = useOnlineStatus();
   const { save, busy, message, canUse, accountId } = useUnsentCopy();
-  const own = useOwnUnsentCount(accountId, unsent.total);
+  const own = useOwnUnsentCount(accountId, unsent);
   if (!canUse || own === 0 || !(!isOnline || unsent.refusedCount > 0)) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">

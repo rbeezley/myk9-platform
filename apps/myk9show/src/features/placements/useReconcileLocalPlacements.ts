@@ -37,14 +37,16 @@ function depsFor(showId: string): ReconcileDeps {
     currentUserId: currentAuthUserId,
     isOnline: () =>
       (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
-    hasPendingWrites: async classIds => {
-      if (await replicatedEntriesTable.hasPendingWritesForShow(showId)) return true;
+    blockedClasses: async classIds => {
+      const pending = await replicatedEntriesTable.pendingClassesForShow(showId);
+      const blocked = new Set<string>();
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those
       // scores through a download, so they are not the server's answer.
       for (const classId of classIds) {
-        if (await classHasUnsyncedReplicaScores(classId)) return true;
+        if (pending.all || pending.classIds.has(classId)) blocked.add(classId);
+        else if (await classHasUnsyncedReplicaScores(classId)) blocked.add(classId);
       }
-      return false;
+      return blocked;
     },
     pullShow: async () => {
       // A download already running may have started before the last score was acknowledged.
@@ -106,7 +108,7 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
       outcome = await reconcileLocalPlacements(depsFor(showId)).catch(
         () => 'waiting' as ReconcileOutcome
       );
-      if (outcome === 'done') changed = true;
+      if (outcome === 'done' || outcome === 'partial') changed = true;
       const notices = readLocalPlacements(showId).notices.length;
       if (notices > run.noticesSeen) {
         toast.warning('Some placements changed after reconnecting', {
@@ -114,12 +116,12 @@ export async function requestReconcile(showId: string, queryClient: QueryClient)
         });
       }
       run.noticesSeen = notices;
-    } while (run.again && outcome !== 'waiting');
+    } while (run.again && outcome !== 'waiting' && outcome !== 'partial');
   } finally {
     run.running = false;
   }
   if (changed) invalidatePlacementReaders(queryClient, showId);
-  if (outcome === 'waiting') {
+  if (outcome === 'waiting' || outcome === 'partial') {
     run.timer = setTimeout(() => void requestReconcile(showId, queryClient), RETRY_MS);
   }
 }

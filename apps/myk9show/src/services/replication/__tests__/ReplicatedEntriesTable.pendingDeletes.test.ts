@@ -100,6 +100,36 @@ describe('ReplicatedEntriesTable pending deletes (MYK9-762)', () => {
     expect(await table.hasPendingWritesForShow('show-2')).toBe(false);
   });
 
+  it('names the classes holding a queued change, and every class when one cannot be placed (MYK9-3162)', async () => {
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'UPDATE',
+        rowId: 'e1',
+        data: { show_id: 'show-1', class_id: 'class-1' },
+      }),
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'UPDATE',
+        rowId: 'other-show',
+        data: { show_id: 'show-2', class_id: 'class-9' },
+      })
+    );
+    const named = await table.pendingClassesForShow('show-1');
+    expect(named.all).toBe(false);
+    expect([...named.classIds]).toEqual(['class-1']);
+
+    pending.push(
+      fromAny<PendingMutation, unknown>({
+        tableName: 'entries',
+        operation: 'INSERT',
+        rowId: 'cold-entry',
+        data: { id: 'cold-entry', show_id: 'show-1' },
+      })
+    );
+    expect((await table.pendingClassesForShow('show-1')).all).toBe(true);
+  });
+
   /**
    * A DELETE an earlier client queued. No app path queues an entry DELETE any
    * more (CRUD standard Phase 2: soft_delete_entry), but a device can still hold

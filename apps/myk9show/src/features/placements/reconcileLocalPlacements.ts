@@ -23,14 +23,18 @@ export interface ReconcileDeps {
   showId: string;
   currentUserId: () => Promise<string | null>;
   isOnline: () => boolean;
-  /** True while this device still holds a change the server has not acknowledged. */
-  hasPendingWrites: (classIds: string[]) => Promise<boolean>;
+  /**
+   * The classes (of those asked about) that still hold a change the server has not acknowledged.
+   * One busy class must not hold back the others (MYK9-3162).
+   */
+  blockedClasses: (classIds: string[]) => Promise<ReadonlySet<string>>;
   /** Downloads the show's entries so the server's placements are on this device. */
   pullShow: (trialId: string | null) => Promise<void>;
   readServerClass: (classId: string) => Promise<ServerEntryPlacement[]>;
 }
 
-export type ReconcileOutcome = 'nothing' | 'waiting' | 'done';
+/** 'partial': some classes were compared and cleared, others are still held back. */
+export type ReconcileOutcome = 'nothing' | 'waiting' | 'partial' | 'done';
 
 function describe(placement: number | null, tie: StoredTie): string {
   if (placement === null) return 'not placed';
@@ -71,13 +75,16 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   const classIds = new Set(Object.keys(start.snapshots));
   if (classIds.size === 0) return 'nothing';
   if (!ownsLocalPlacements(start, await deps.currentUserId())) return 'nothing';
-  if (!deps.isOnline() || (await deps.hasPendingWrites([...classIds]))) return 'waiting';
+  if (!deps.isOnline()) return 'waiting';
+  const blocked = await deps.blockedClasses([...classIds]);
+  const ready = [...classIds].filter(classId => !blocked.has(classId));
+  if (ready.length === 0) return 'waiting';
 
   const notices: PlacementNotice[] = [];
 
-  // 1. The server's placements, then the comparison.
+  // 1. The server's placements, then the comparison, for the classes with nothing left to send.
   await deps.pullShow(null);
-  for (const classId of classIds) {
+  for (const classId of ready) {
     const snapshot = start.snapshots[classId];
     if (!snapshot) continue;
     const lines = differences(snapshot, await deps.readServerClass(classId));
@@ -87,7 +94,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
   // 2. Done: what was compared is cleared (anything saved while this ran stays for the next pass).
   const saved = updateLocalPlacements(deps.showId, current => {
     const snapshots = { ...current.snapshots };
-    for (const classId of classIds) {
+    for (const classId of ready) {
       if (JSON.stringify(snapshots[classId]) === JSON.stringify(start.snapshots[classId])) {
         delete snapshots[classId];
       }
@@ -99,5 +106,7 @@ export async function reconcileLocalPlacements(deps: ReconcileDeps): Promise<Rec
     };
   });
   // Cleanup that could not be kept is retried: the notices are rebuilt on the next pass.
-  return saved ? 'done' : 'waiting';
+  // A class still held back is retried too.
+  if (!saved) return 'waiting';
+  return ready.length === classIds.size ? 'done' : 'partial';
 }

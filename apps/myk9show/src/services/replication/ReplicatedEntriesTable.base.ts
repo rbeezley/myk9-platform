@@ -75,6 +75,27 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
     return false;
   }
 
+  /**
+   * Which classes of a show hold a queued change (MYK9-3162). A change with no class it can be
+   * tied to (a cold insert, a row not cached) counts against every class, never against none.
+   */
+  async pendingClassesForShow(showId: string): Promise<{ all: boolean; classIds: Set<string> }> {
+    const found = { all: false, classIds: new Set<string>() };
+    if (!this.entryMutationManager) return { all: true, classIds: found.classIds };
+    const mutations = await this.entryMutationManager.getPendingMutationsForTable('entries');
+    for (const mutation of mutations) {
+      const row = await this.get(mutation.rowId);
+      const mutationShowId = mutation.data.show_id ?? mutation.data.showId ?? row?.showId;
+      if (mutationShowId != null && mutationShowId !== showId) continue;
+      const classes = [mutation.data.class_id, mutation.data.classId, row?.classId].filter(
+        (value): value is string => typeof value === 'string' && value !== ''
+      );
+      if (classes.length === 0) found.all = true;
+      for (const classId of classes) found.classIds.add(classId);
+    }
+    return found;
+  }
+
   /** Get the mutation ID from the last create/update operation */
   get lastMutationId(): string | null {
     return this._lastMutationId;

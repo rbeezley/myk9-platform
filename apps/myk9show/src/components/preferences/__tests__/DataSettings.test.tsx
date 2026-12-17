@@ -7,6 +7,8 @@ const { mockCount, mockGetState } = vi.hoisted(() => ({
   mockGetState: vi.fn(),
 }));
 
+vi.mock('@/features/unsent-copy/UnsentCopyPanel', () => ({ UnsentCopyPanel: () => null }));
+
 vi.mock('@myk9/replication', async importOriginal => {
   const actual = await importOriginal<typeof import('@myk9/replication')>();
   return {

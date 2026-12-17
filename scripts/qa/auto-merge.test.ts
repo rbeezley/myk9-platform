@@ -7,6 +7,7 @@ import {
   HOLD_LABEL,
   type PrFacts,
   readPrFacts,
+  sweepArmed,
 } from './auto-merge.ts';
 
 const base: PrFacts = {
@@ -136,5 +137,29 @@ describe('armMutation', () => {
     expect(armMutation('PR_1')).toBe(
       'mutation { enablePullRequestAutoMerge(input: {pullRequestId: "PR_1", mergeMethod: SQUASH}) { clientMutationId } }'
     );
+  });
+});
+
+describe('sweepArmed', () => {
+  it('keeps disarming after one failure and reports it', () => {
+    const done: string[] = [];
+    const code = sweepArmed(
+      [
+        { node_id: 'A', number: 1, auto_merge: {} },
+        { node_id: 'B', number: 2, auto_merge: null },
+        { node_id: 'C', number: 3, auto_merge: {} },
+        { node_id: 'D', number: 4, auto_merge: {} },
+      ],
+      id => {
+        if (id === 'C') throw new Error('boom');
+        done.push(id);
+      }
+    );
+    expect(done).toEqual(['A', 'D']);
+    expect(code).toBe(2);
+  });
+
+  it('succeeds when every armed PR is disarmed', () => {
+    expect(sweepArmed([{ node_id: 'A', number: 1, auto_merge: {} }], () => undefined)).toBe(0);
   });
 });

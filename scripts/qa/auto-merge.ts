@@ -161,6 +161,7 @@ function disarm(nodeId: string): void {
 
 /** Re-check an armed PR after any push, label or base change; disarm it when it no longer qualifies. */
 function guardUnchecked(pr: number): number {
+  execFileSync('git', ['fetch', '--quiet', 'origin', 'main'], { timeout: 60_000 });
   const markdown = execFileSync('git', ['show', 'origin/main:docs/agents/standing-approvals.md'], {
     encoding: 'utf8',
     timeout: 30_000,
@@ -208,24 +209,46 @@ function guard(pr: number): number {
   }
 }
 
-/** When standing approvals are not ACTIVE on main, disarm every armed open PR. */
+/** Every open PR, all pages. */
+function openPulls(run: Gh = gh): { node_id: string; number: number; auto_merge: unknown }[] {
+  const all: { node_id: string; number: number; auto_merge: unknown }[] = [];
+  for (let page = 1; ; page++) {
+    const batch = JSON.parse(
+      run(['api', `repos/${REPO}/pulls?state=open&per_page=100&page=${page}`])
+    ) as { node_id: string; number: number; auto_merge: unknown }[];
+    all.push(...batch);
+    if (batch.length < 100) return all;
+  }
+}
+
+/**
+ * When standing approvals are not ACTIVE on main, disarm every armed open PR. One failed
+ * disarm never stops the rest; the run still fails so the owner sees it.
+ */
+export function sweepArmed(
+  open: readonly { node_id: string; number: number; auto_merge: unknown }[],
+  disarmOne: (nodeId: string) => void
+): number {
+  let failed = 0;
+  for (const pr of open.filter(p => p.auto_merge)) {
+    try {
+      disarmOne(pr.node_id);
+      console.log(`auto-merge sweep: disarmed PR ${pr.number}: standing approvals are not ACTIVE`);
+    } catch (error) {
+      failed++;
+      console.error(`auto-merge sweep: could not disarm PR ${pr.number}: ${error}`);
+    }
+  }
+  return failed === 0 ? 0 : 2;
+}
+
 function sweep(): number {
   const markdown = execFileSync('git', ['show', 'origin/main:docs/agents/standing-approvals.md'], {
     encoding: 'utf8',
     timeout: 30_000,
   });
-  const approvals = parseApprovals(markdown);
-  if (approvals?.active) return 0;
-  const open = JSON.parse(gh(['api', `repos/${REPO}/pulls?state=open&per_page=100`])) as {
-    node_id: string;
-    number: number;
-    auto_merge: unknown;
-  }[];
-  for (const pr of open.filter(p => p.auto_merge)) {
-    disarm(pr.node_id);
-    console.log(`auto-merge sweep: disarmed PR ${pr.number}: standing approvals are not ACTIVE`);
-  }
-  return 0;
+  if (parseApprovals(markdown)?.active) return 0;
+  return sweepArmed(openPulls(), disarm);
 }
 
 function main(argv: string[]): number {
@@ -245,8 +268,8 @@ function main(argv: string[]): number {
     return 2;
   }
   try {
-    execFileSync('git', ['fetch', '--quiet', 'origin', 'main'], { timeout: 60_000 });
     if (argv.includes('--guard')) return guard(pr);
+    execFileSync('git', ['fetch', '--quiet', 'origin', 'main'], { timeout: 60_000 });
     const markdown = execFileSync(
       'git',
       ['show', 'origin/main:docs/agents/standing-approvals.md'],

@@ -12,8 +12,8 @@ interface ClassCopyControlsProps {
   dogName: string;
   /** Null hides "Same as previous trial" (first trial, or nothing held in the previous one). */
   previousTrialName: string | null;
-  /** False hides "Apply to all trials" (nothing selected here, or no other trial to copy to). */
-  canApplyToAll: boolean;
+  /** Null hides "Apply to all trials"; otherwise the exact scope, e.g. "Copy 1 class to 3 trials". */
+  applyToAllLabel: string | null;
   busy: boolean;
   /** True only on the trial whose action is running, so one progress line is announced. */
   showWorking: boolean;
@@ -53,7 +53,7 @@ function summarize(result: ClassCopyResult, dogName: string, trialName: (id: str
 export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
   dogName,
   previousTrialName,
-  canApplyToAll,
+  applyToAllLabel,
   busy,
   showWorking,
   blockedReason,
@@ -64,7 +64,7 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
   onUndo,
   onDismiss,
 }) => {
-  if (previousTrialName === null && !canApplyToAll && !result) return null;
+  if (previousTrialName === null && applyToAllLabel === null && !result) return null;
   const disabled = busy || Boolean(blockedReason);
   const skippedByTrial = new Map<string, ClassCopyResult['skipped']>();
   for (const skip of result?.skipped ?? []) {
@@ -74,7 +74,7 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
 
   return (
     <div className="mt-3 space-y-3" data-testid="class-copy-controls">
-      {(previousTrialName !== null || canApplyToAll) && (
+      {(previousTrialName !== null || applyToAllLabel !== null) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {previousTrialName !== null && (
             <Button
@@ -89,17 +89,17 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
               Same as previous trial
             </Button>
           )}
-          {canApplyToAll && (
+          {applyToAllLabel !== null && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               className="min-h-11 w-full sm:min-h-8 sm:w-auto"
               disabled={disabled}
-              aria-label={`Apply to all trials: copy ${dogName}'s classes from this trial to the others`}
+              aria-label={`Apply to all trials: ${applyToAllLabel} for ${dogName}`}
               onClick={onApplyToAll}
             >
-              Apply to all trials
+              {applyToAllLabel}
             </Button>
           )}
         </div>

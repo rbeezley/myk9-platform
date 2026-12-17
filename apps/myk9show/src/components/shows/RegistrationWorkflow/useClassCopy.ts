@@ -111,6 +111,7 @@ export function useClassCopy(params: UseClassCopyParams) {
           sourceTrialId,
           targetTrialIds: targetIds,
           groupsByTrial: groups,
+          sourceScope: mode === 'all' ? 'current' : 'held',
         });
 
         const added: CopyAddition[] = [];

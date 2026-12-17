@@ -14,17 +14,19 @@ interface Props {
 }
 
 /**
- * MYK9-3129: the judge grid every premium style prints under a trial's judges. Rows split across pages (each
- * row is its own unbreakable box, the table is not), so a grid never runs off the page.
+ * MYK9-3129: the judge grid every premium style prints under a trial's judges.
  */
-export function JudgeGridTable({ grid, textStyle, borderColor, variant = 'table' }: Props) {
+export function JudgeGridTable({ grid, textStyle, borderColor, variant: asked = 'table' }: Props) {
+  // A table keeps its column headings on one page, so it is one unbreakable box; a longer one (more levels than
+  // any registry has) prints as lines, each of which names its own elements.
+  const variant = asked === 'table' && grid.rows.length > 12 ? 'lines' : asked;
   const cell = { ...textStyle, marginBottom: 0, paddingVertical: 2, paddingHorizontal: 3 };
   const bold = { ...cell, fontWeight: 700 as const };
   const rule = { borderBottomWidth: 0.5, borderBottomColor: borderColor };
   const showElement = (element: string, judges: string) => (judges ? `${element}: ${judges}` : '');
 
   return (
-    <View style={{ marginTop: 4, marginBottom: 6 }}>
+    <View style={{ marginTop: 4, marginBottom: 6 }} wrap={variant !== 'table'}>
       {variant === 'table' && (
         <View style={{ flexDirection: 'row', ...rule }} wrap={false} minPresenceAhead={60}>
           <Text style={{ ...bold, flex: 1.1 }}>Level</Text>

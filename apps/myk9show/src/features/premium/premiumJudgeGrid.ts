@@ -1,4 +1,6 @@
 import type { GeneratedPremium } from '@/types/premium-types';
+import type { RegistryId } from '@/features/registries';
+import { compareLevelsByProgression } from './pdf/bodies/classOrder';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 
 /**
@@ -15,7 +17,11 @@ export interface PremiumJudgeGrid {
 
 type Trial = GeneratedPremium['trials'][number];
 
-/** A judge with no classes listed judges every class of the trial. */
+/**
+ * A judge with no classes listed judges every class of the trial, but only where some other judge of the trial
+ * names classes: when nobody does, the assignments are unknown (an offline draft lists the whole roster on every
+ * day, and an older premium carries no assignments), and buildJudgeGrid prints no grid.
+ */
 function judgesOf(trial: Trial, label: string): string[] {
   const names = trial.judges
     .filter(j => !j.classes || j.classes.length === 0 || j.classes.includes(label))
@@ -26,16 +32,21 @@ function judgesOf(trial: Trial, label: string): string[] {
 
 /**
  * The grid for one trial, or null when it would say nothing: a trial with fewer than two judges, or with no class
- * a judge is assigned to. `classes` arrives already in the registry's progression order.
+ * a judge is assigned to, or whose judges' assignments are unknown.
  */
 export function buildJudgeGrid(
   trial: Trial,
-  sortedClasses: ReadonlyArray<Trial['classes'][number]>
+  sortedClasses: ReadonlyArray<Trial['classes'][number]>,
+  registry: RegistryId
 ): PremiumJudgeGrid | null {
   if (trial.judges.length < 2) return null;
+  if (!trial.judges.some(j => (j.classes ?? []).length > 0)) return null;
   const gridded = sortedClasses.filter(c => c.element.trim() !== '' && c.level.trim() !== '');
   const elements = [...new Set(gridded.map(c => c.element.trim()))];
-  const levels = [...new Set(gridded.map(c => c.level.trim()))];
+  // The classes arrive element first, so the levels are put in the registry's own progression order here.
+  const levels = [...new Set(gridded.map(c => c.level.trim()))].sort((a, b) =>
+    compareLevelsByProgression(a, b, registry)
+  );
   const rows = levels.map(level => ({
     level,
     cells: elements.map(element => {

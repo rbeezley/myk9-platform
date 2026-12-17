@@ -24,7 +24,7 @@ function grid(
     judges,
     classes,
   };
-  return buildJudgeGrid(trial, [...classes].sort(makeClassComparator('AKC')));
+  return buildJudgeGrid(trial, [...classes].sort(makeClassComparator('AKC')), 'AKC');
 }
 
 describe('buildJudgeGrid (MYK9-3129)', () => {
@@ -84,5 +84,27 @@ describe('buildJudgeGrid (MYK9-3129)', () => {
       const printed = trial.judgeGrid?.rows.flatMap(r => r.cells).join(' ') ?? '';
       for (const j of trial.judges) expect(printed).toContain(j.name);
     }
+  });
+
+  it('prints no grid when no judge names a class, because the assignments are unknown', () => {
+    expect(
+      grid([{ name: 'Ann' }, { name: 'Bob', classes: [] }], [cls('Container', 'Novice')])
+    ).toBeNull();
+  });
+
+  it('orders the levels by the registry, not by the element-first class order', () => {
+    const g = grid(
+      [
+        { name: 'Ann', classes: ['Container Novice', 'Interior Excellent', 'Interior Advanced'] },
+        { name: 'Bob', classes: ['Container Excellent'] },
+      ],
+      [
+        cls('Container', 'Novice'),
+        cls('Container', 'Excellent'),
+        cls('Interior', 'Advanced'),
+        cls('Interior', 'Excellent'),
+      ]
+    );
+    expect(g?.rows.map(r => r.level)).toEqual(['Novice', 'Advanced', 'Excellent']);
   });
 });

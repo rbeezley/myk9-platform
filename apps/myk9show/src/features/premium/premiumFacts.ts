@@ -461,7 +461,7 @@ export function buildPremiumFacts(
         startTime: trial.startTime,
         eventNumber: trial.eventNumber,
         judges: buildTrialJudgeFacts(trial.judges, classLabels, registry),
-        judgeGrid: buildJudgeGrid({ ...trial, judges: trial.judges ?? [] }, sorted),
+        judgeGrid: buildJudgeGrid({ ...trial, judges: trial.judges ?? [] }, sorted, registry),
         classLabels,
         waitlist: premiumTrialWaitlistText(trial, show, comparator),
         classFees: premiumTrialClassFeeText(trial, show, comparator),

@@ -84,10 +84,16 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
   useEffect(() => {
     const strip = stripRef.current;
     if (!strip || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => updateMore());
+    const observer = new ResizeObserver(() => {
+      updateMore();
+      // Only a width change gets here (not scrolling): keep the chosen month on screen.
+      if (value !== ALL_MONTHS_KEY) {
+        selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }
+    });
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [updateMore]);
+  }, [updateMore, value]);
 
   // Roving arrow keys, as a radio group expects: the strip is one tab stop
   // and Left/Right move the selection.

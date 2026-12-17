@@ -89,12 +89,6 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     return () => observer.disconnect();
   }, [updateMore]);
 
-  // The arrow takes width from the strip when it appears; keep a selected month in view then.
-  useEffect(() => {
-    if (value !== ALL_MONTHS_KEY)
-      selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [moreToRight, value]);
-
   // Roving arrow keys, as a radio group expects: the strip is one tab stop
   // and Left/Right move the selection.
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -182,30 +176,34 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
       className={cn('flex gap-2', className)}
     >
       {allTile && renderTile(allTile, tiles.indexOf(allTile))}
-      <div
-        ref={stripRef}
-        data-testid="month-scrubber"
-        onScroll={updateMore}
-        className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
-      >
-        {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
-      </div>
-      {moreToRight && (
-        <button
-          type="button"
-          data-testid="month-scrubber-more"
-          aria-label="Show later months"
-          onClick={() =>
-            stripRef.current?.scrollBy?.({
-              left: (stripRef.current?.clientWidth ?? 200) * 0.7,
-              behavior: 'smooth',
-            })
-          }
-          className="flex min-h-11 min-w-11 flex-none items-center justify-center rounded-xl border border-primary bg-card text-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+      <div className="relative flex min-w-0 flex-1">
+        <div
+          ref={stripRef}
+          data-testid="month-scrubber"
+          onScroll={updateMore}
+          className="relative flex min-w-0 flex-1 scroll-pr-12 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
         >
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
-        </button>
-      )}
+          {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
+        </div>
+        {/* Overlaid, never in flow: appearing or hiding it moves nothing, so no tile is pushed
+            out of view and nothing needs repositioning (MYK9-3180, C19). */}
+        {moreToRight && (
+          <button
+            type="button"
+            data-testid="month-scrubber-more"
+            aria-label="Show later months"
+            onClick={() =>
+              stripRef.current?.scrollBy?.({
+                left: (stripRef.current?.clientWidth ?? 200) * 0.7,
+                behavior: 'smooth',
+              })
+            }
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl border border-primary bg-card text-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {},
 }));
-vi.mock('../../supabaseClient', () => ({
+vi.mock('../../supabaseClient', async () => ({
   supabase: {
     from: () => ({
       select: () => ({
@@ -30,7 +30,7 @@ vi.mock('../../supabaseClient', () => ({
     }),
   },
   logQuery: vi.fn(),
-  createDatabaseError: (error: unknown) => error,
+  ...(await vi.importActual<typeof import('../../databaseError')>('../../databaseError')),
 }));
 
 import { getNextArmbandForShow } from '../secretary';

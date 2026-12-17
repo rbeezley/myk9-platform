@@ -45,7 +45,9 @@ describe('judge list device copy (MYK9-3139)', () => {
   it('never writes contact details to device storage', () => {
     rememberJudgeList([judge], judgeListCopyKey());
 
-    const stored = Object.values(window.localStorage).join(' ');
+    const stored = window.localStorage.getItem(judgeListCopyKey());
+    expect(stored).not.toBeNull();
+    expect(stored).toContain('Pat');
     expect(stored).not.toContain('pat@example.com');
     expect(stored).not.toContain('555-0100');
   });

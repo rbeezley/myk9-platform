@@ -14,9 +14,9 @@ import {
  */
 export function ContinueEntryPrompt() {
   const { user } = useAuthContext();
-  const [discarded, setDiscarded] = useState(false);
-  const found = useMemo(() => findResumableEntryDraft(user?.id ?? ''), [user?.id]);
-  const draft = discarded ? null : found;
+  const [version, setVersion] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` re-reads storage after a discard
+  const draft = useMemo(() => findResumableEntryDraft(user?.id ?? ''), [user?.id, version]);
   const showName = useShowStore(state =>
     draft ? (state.shows.find(show => show.id === draft.showId)?.name ?? null) : null
   );
@@ -46,7 +46,7 @@ export function ContinueEntryPrompt() {
         className="mt-1 min-h-11 w-full text-muted-foreground"
         onClick={() => {
           discardEntryDraft(draft);
-          setDiscarded(true);
+          setVersion(v => v + 1);
         }}
       >
         Discard this entry

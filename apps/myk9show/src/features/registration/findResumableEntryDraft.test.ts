@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { findResumableEntryDraft } from './findResumableEntryDraft';
+import { discardEntryDraft, findResumableEntryDraft } from './findResumableEntryDraft';
 import { draftKey, draftMetadataKey } from '@/hooks/draftStorageKeys';
 
 const PREFIX = 'registration-draft';
@@ -69,5 +69,18 @@ describe('findResumableEntryDraft (MYK9-3176)', () => {
     localStorage.setItem(draftMetadataKey(PREFIX, 's-bad', 'u1'), '{"oops":true}');
     saveDraft({ showId: 's-1', userId: 'u1', id: 'a', timestamp: 100, dogs: ['d1'] });
     expect(findResumableEntryDraft('u1')?.showId).toBe('s-1');
+  });
+
+  it('discard removes every draft the show kept, not just the newest (MYK9-3176)', () => {
+    saveDraft({ showId: 's-1', userId: 'u1', id: 'a', timestamp: 100, dogs: ['d1'] });
+    saveDraft({ showId: 's-1', userId: 'u1', id: 'b', timestamp: 200, dogs: ['d1'] });
+    saveDraft({ showId: 's-2', userId: 'u1', id: 'c', timestamp: 50, dogs: ['d1'] });
+    const newest = findResumableEntryDraft('u1');
+    expect(newest?.id).toBe('b');
+    discardEntryDraft(newest!);
+    expect(localStorage.getItem(draftKey(PREFIX, 's-1', 'u1', 'a'))).toBeNull();
+    expect(localStorage.getItem(draftMetadataKey(PREFIX, 's-1', 'u1'))).toBeNull();
+    // The other show's saved entry is untouched and is what the cart offers next.
+    expect(findResumableEntryDraft('u1')?.showId).toBe('s-2');
   });
 });

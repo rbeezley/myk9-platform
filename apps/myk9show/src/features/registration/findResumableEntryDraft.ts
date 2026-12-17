@@ -1,5 +1,6 @@
 import type { DraftMetadata } from '@/hooks/draftMetadata';
 import { DRAFT_STORAGE_KEY_PREFIX, draftKey, draftMetadataKey } from '@/hooks/draftStorageKeys';
+import { clearWizardSession } from '@/hooks/wizardDraftSession';
 import { readSavedDraftMetadata } from '@/hooks/readSavedDraftMetadata';
 
 /**
@@ -20,7 +21,7 @@ export function findResumableEntryDraft(userId: string): DraftMetadata | null {
       const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
       if (!Array.isArray(parsed)) continue;
       for (const item of parsed as DraftMetadata[]) {
-        if (item.userId !== userId || !item.showId) continue;
+        if (!item || item.userId !== userId || !item.showId) continue;
         const checked = readSavedDraftMetadata(
           item,
           draftKey(DRAFT_STORAGE_KEY_PREFIX, item.showId, userId, item.id),
@@ -37,20 +38,25 @@ export function findResumableEntryDraft(userId: string): DraftMetadata | null {
   return newest;
 }
 
-/** Removes one saved entry draft from this device (the exhibitor chose to discard it). */
+/**
+ * Discards the show's whole saved entry for this exhibitor: every draft the wizard kept
+ * (it keeps several per show) and the open-session marker, so reopening the wizard cannot
+ * bring an older draft back. Mirrors "Start over" on the wizard's own resume prompt.
+ */
 export function discardEntryDraft(draft: DraftMetadata): void {
   try {
-    localStorage.removeItem(
-      draftKey(DRAFT_STORAGE_KEY_PREFIX, draft.showId, draft.userId, draft.id)
-    );
     const metaKey = draftMetadataKey(DRAFT_STORAGE_KEY_PREFIX, draft.showId, draft.userId);
-    const list: unknown = JSON.parse(localStorage.getItem(metaKey) ?? '[]');
-    if (!Array.isArray(list)) return;
-    localStorage.setItem(
-      metaKey,
-      JSON.stringify((list as DraftMetadata[]).filter(item => item.id !== draft.id))
-    );
+    const parsed: unknown = JSON.parse(localStorage.getItem(metaKey) ?? '[]');
+    const list = Array.isArray(parsed) ? (parsed as DraftMetadata[]) : [];
+    for (const item of [draft, ...list]) {
+      if (!item?.id) continue;
+      localStorage.removeItem(
+        draftKey(DRAFT_STORAGE_KEY_PREFIX, draft.showId, draft.userId, item.id)
+      );
+    }
+    localStorage.removeItem(metaKey);
   } catch {
     // Storage unavailable: nothing was saved to discard.
   }
+  clearWizardSession(draft.showId, draft.userId);
 }

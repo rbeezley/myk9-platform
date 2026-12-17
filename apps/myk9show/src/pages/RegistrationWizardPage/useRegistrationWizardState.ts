@@ -69,11 +69,7 @@ import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
-import {
-  handlerClashIsBlocking,
-  proceedBlockedReason,
-  type ProceedGatingContext,
-} from './proceedGating';
+import { handlerClashIsBlocking, proceedBlockedReason } from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
 import { useShowHandlersByDog } from './useShowHandlersByDog';
@@ -726,11 +722,12 @@ export function useRegistrationWizardState() {
     showId,
     enabled: currentWorkflowMode === 'exhibitor',
   });
-  const proceedContext: ProceedGatingContext = {
+  const hasSelectedClasses = selectedDogSelections.some(s => s.selectedClasses.length > 0);
+  const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
-    hasSelectedClasses: selectedDogSelections.some(s => s.selectedClasses.length > 0),
+    hasSelectedClasses,
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
     handlerClashQuestion,
@@ -750,9 +747,14 @@ export function useRegistrationWizardState() {
     blockedClassCount: registrationCapacity.blockedClassIds.size,
     capacityUnavailable,
     waiversBlockedReason: clubWaivers.blockedReason,
-  };
-  const proceedBlocked = proceedBlockedReason(proceedContext);
-  const handlerClashBlocking = handlerClashIsBlocking(proceedContext);
+  });
+  const handlerClashBlocking = handlerClashIsBlocking({
+    stepId: currentStepId,
+    hasSelectedClasses,
+    cartOpenFailed,
+    classCopyBusy,
+    unansweredHandlerClashCount: handlerClashPending,
+  });
   const canProceed = () => proceedBlocked === null;
   const isLastStep = currentStep === steps.length - 1;
 

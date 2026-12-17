@@ -88,7 +88,16 @@ function handlerReason(count: number): string {
 }
 
 /** True when the handler question is the reason Next is blocked (higher-priority reasons win). */
-export function handlerClashIsBlocking(ctx: ProceedGatingContext): boolean {
+export function handlerClashIsBlocking(
+  ctx: Pick<
+    ProceedGatingContext,
+    | 'stepId'
+    | 'hasSelectedClasses'
+    | 'cartOpenFailed'
+    | 'classCopyBusy'
+    | 'unansweredHandlerClashCount'
+  >
+): boolean {
   return (
     ctx.stepId === 'class-selection' &&
     !ctx.cartOpenFailed &&

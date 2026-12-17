@@ -1,38 +1,52 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useJudgesWithQualifications } from './useJudgesWithQualifications';
 
-import { createAppQueryClient } from '@/lib/queryClient';
-import { useJudgesWithQualifications, type JudgeListRefresh } from './useJudgesWithQualifications';
-
-vi.mock('@/services/database/judges', () => ({
-  getJudgesWithQualifications: vi.fn(async () => ({ data: [], error: null })),
+const mocks = vi.hoisted(() => ({
+  getJudgesWithQualifications: vi.fn(),
+  rememberJudgeList: vi.fn(),
 }));
 
-function observerOptions(refresh?: JudgeListRefresh) {
-  // The app's own client, so its defaults (refetchOnReconnect: 'always') are the real ones.
-  const queryClient = createAppQueryClient();
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-  renderHook(() => useJudgesWithQualifications(true, refresh), { wrapper });
-  const query = queryClient.getQueryCache().find({ queryKey: ['judges', 'withQualifications'] });
-  return query?.observers[0]?.options;
-}
+vi.mock('@/services/database/judges', () => ({
+  getJudgesWithQualifications: mocks.getJudgesWithQualifications,
+}));
+vi.mock('@/features/judges/judgeListDeviceCopy', () => ({
+  judgeListCopyKey: () => 'key-a',
+  rememberJudgeList: mocks.rememberJudgeList,
+}));
 
-describe('useJudgesWithQualifications refresh mode (MYK9-1323)', () => {
-  it("keeps Edit Show's refetch on every focus by default", async () => {
-    const options = observerOptions();
-    await waitFor(() => expect(options).toBeDefined());
-    expect(options?.refetchOnWindowFocus).toBe('always');
-    expect(options?.refetchOnReconnect).toBe('always');
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    {children}
+  </QueryClientProvider>
+);
+
+describe('judge list read (MYK9-3139)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("'when-stale' refetches on focus and on reconnect only once stale", async () => {
-    const options = observerOptions('when-stale');
-    await waitFor(() => expect(options).toBeDefined());
-    expect(options?.refetchOnWindowFocus).toBe(true);
-    expect(options?.refetchOnReconnect).toBe(true);
+  it('leaves a device copy after a successful read, under the account that asked', async () => {
+    mocks.getJudgesWithQualifications.mockResolvedValue({
+      data: [{ id: 'judge-1', first_name: 'Pat', last_name: 'Judge', judge_qualifications: [] }],
+      error: null,
+    });
+    const { result } = renderHook(() => useJudgesWithQualifications(), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mocks.rememberJudgeList).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: 'judge-1' })],
+      'key-a'
+    );
+  });
+
+  it('leaves no copy when the read fails', async () => {
+    mocks.getJudgesWithQualifications.mockResolvedValue({ data: [], error: new Error('offline') });
+    const { result } = renderHook(() => useJudgesWithQualifications(), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(mocks.rememberJudgeList).not.toHaveBeenCalled();
   });
 });

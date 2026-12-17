@@ -118,21 +118,4 @@ describe('MonthScrubber', () => {
     offsetLeft.mockRestore();
     offsetWidth.mockRestore();
   });
-  it('offers a visible later-months arrow while the strip hides more to the right', () => {
-    const scrollBy = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 900 });
-    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 300 });
-    Object.defineProperty(HTMLElement.prototype, 'scrollBy', {
-      configurable: true,
-      value: scrollBy,
-    });
-    render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show later months' }));
-
-    expect(scrollBy).toHaveBeenCalledWith({ left: 210, behavior: 'smooth' });
-    for (const key of ['scrollWidth', 'clientWidth', 'scrollBy']) {
-      Reflect.deleteProperty(HTMLElement.prototype, key);
-    }
-  });
 });

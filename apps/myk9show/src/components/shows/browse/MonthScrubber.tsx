@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import type { Show } from '@/types/show-types';
 import {
@@ -53,14 +52,6 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
   const groupRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLButtonElement>(null);
   const currentKey = useMemo(() => currentMonthKey(), []);
-  // A visible "later months" arrow on phones while the strip hides more to the right: the soft
-  // edge fade alone is easy to miss (MYK9-3180, C19).
-  const [moreToRight, setMoreToRight] = useState(false);
-  const updateMore = useCallback(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    setMoreToRight(strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 4);
-  }, []);
 
   // Land with the selected tile in view. With All upcoming selected, the strip opens on the
   // current month instead of on the oldest past month (MYK9-2989). All upcoming sits outside
@@ -70,30 +61,11 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
     const current = currentRef.current;
     if (value === ALL_MONTHS_KEY && strip && current) {
       strip.scrollLeft = Math.max(0, current.offsetLeft);
-    } else {
-      // Guarded: jsdom has no scrollIntoView.
-      selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      return;
     }
+    // Guarded: jsdom has no scrollIntoView.
+    selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [value]);
-
-  useEffect(() => {
-    updateMore();
-  }, [value, tiles, updateMore]);
-
-  // Rotating a phone changes the strip's width without a scroll or a selection change.
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (!strip || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      updateMore();
-      // Only a width change gets here (not scrolling): keep the chosen month on screen.
-      if (value !== ALL_MONTHS_KEY) {
-        selectedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-      }
-    });
-    observer.observe(strip);
-    return () => observer.disconnect();
-  }, [updateMore, value]);
 
   // Roving arrow keys, as a radio group expects: the strip is one tab stop
   // and Left/Right move the selection.
@@ -182,33 +154,12 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
       className={cn('flex gap-2', className)}
     >
       {allTile && renderTile(allTile, tiles.indexOf(allTile))}
-      <div className="relative flex min-w-0 flex-1">
-        <div
-          ref={stripRef}
-          data-testid="month-scrubber"
-          onScroll={updateMore}
-          className="relative flex min-w-0 flex-1 scroll-pr-12 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
-        >
-          {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
-        </div>
-        {/* Overlaid, never in flow: appearing or hiding it moves nothing, so no tile is pushed
-            out of view and nothing needs repositioning (MYK9-3180, C19). */}
-        {moreToRight && (
-          <button
-            type="button"
-            data-testid="month-scrubber-more"
-            aria-label="Show later months"
-            onClick={() =>
-              stripRef.current?.scrollBy?.({
-                left: (stripRef.current?.clientWidth ?? 200) * 0.7,
-                behavior: 'smooth',
-              })
-            }
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl border border-primary bg-card text-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
+      <div
+        ref={stripRef}
+        data-testid="month-scrubber"
+        className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
+      >
+        {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
       </div>
     </div>
   );

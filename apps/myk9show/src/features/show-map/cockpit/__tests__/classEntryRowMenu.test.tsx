@@ -401,6 +401,7 @@ describe('offline: Change class and Change handler both work (MYK9-3139)', () =>
     const changeHandler = screen.getByRole('menuitem', { name: /^Change handler/ });
     expect(changeClass).not.toHaveAttribute('aria-disabled', 'true');
     expect(changeHandler).not.toHaveAttribute('aria-disabled', 'true');
+    expect(changeClass).not.toHaveTextContent('needs a connection');
     expect(changeHandler).not.toHaveTextContent('needs a connection');
   });
 

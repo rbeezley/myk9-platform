@@ -73,6 +73,22 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     ).toHaveLength(0);
   });
 
+  it('shows the results of a class this laptop placed offline before the server marks it complete (MYK9-3162)', async () => {
+    localStorage.clear();
+    const inProgress = { ...completeClass, lifecycle: 'in-progress' as const, wrapUpStatus: null };
+    const { unmount } = renderSection(inProgress);
+    expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    unmount();
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'auth-me',
+      snapshots: { c1: { classId: 'c1', className: 'Containers Novice', entries: {} } },
+    });
+    renderSection(inProgress);
+    expect(await screen.findByTestId('focused-class-results')).toBeInTheDocument();
+    localStorage.clear();
+  });
+
   it('shows the reconnect notice even when the server reopened the class (MYK9-3130)', async () => {
     localStorage.clear();
     writeLocalPlacements('show-1', {

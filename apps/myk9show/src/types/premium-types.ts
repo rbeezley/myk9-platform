@@ -95,6 +95,13 @@ export interface PremiumSupplemental {
   limitedMobilityNotes?: string | null;
   /** MYK9-2291 (ASCA §1.5.22); absent on a premium generated before it. Prints on ASCA only. */
   rvHookupNotes?: string | null;
+  /** MYK9-3128: the venue profile's hospitals, campgrounds, emergency line and directions; absent on an older premium. */
+  venueInfo?: {
+    emergencyLine: string | null;
+    hospitals: VenueContact[];
+    campgrounds: VenueContact[];
+    directions: string | null;
+  } | null;
 }
 
 /**

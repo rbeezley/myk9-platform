@@ -254,6 +254,19 @@ export function PosterBody({ data, tokens }: Props) {
         </>
       )}
 
+      {f.venueExtras.map(block => (
+        <View key={block.title} style={sectionGap}>
+          <View wrap={false} minPresenceAhead={50}>
+            <Text style={labelStyle}>{block.title}</Text>
+          </View>
+          {block.entries.map((e, i) => (
+            <Text key={i} style={bodyStyle} wrap={false}>
+              {[e.name, e.detail].filter(Boolean).join(' — ')}
+            </Text>
+          ))}
+        </View>
+      ))}
+
       {f.hospitalityNotes && (
         <>
           <View wrap={false} minPresenceAhead={50}>

@@ -310,6 +310,17 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
         </>
       )}
 
+      {f.venueExtras.map(block => (
+        <Section key={block.title} divider={divider} title={block.title} s={s}>
+          {block.entries.map((e, i) => (
+            <View key={i} wrap={false}>
+              {e.name !== '' && <Text style={s.trialTitle}>{e.name}</Text>}
+              {e.detail !== '' && <Text style={s.body}>{e.detail}</Text>}
+            </View>
+          ))}
+        </Section>
+      ))}
+
       {f.hospitalityNotes && (
         <>
           <View wrap={false} minPresenceAhead={60}>

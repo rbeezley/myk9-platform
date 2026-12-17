@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { matchVenueProfileKey, resolveVenueSupplemental, venueKey } from './venueProfile';
+import {
+  matchVenueProfileKey,
+  resolveVenueInfo,
+  resolveVenueSupplemental,
+  venueKey,
+} from './venueProfile';
 
 const template = {
   vet_clinic_name: 'Club Vet',
@@ -93,5 +98,27 @@ describe('matchVenueProfileKey (MYK9-3128)', () => {
   });
   it('is null when neither name has a profile', () => {
     expect(matchVenueProfileKey(keys, { venueName: 'Elsewhere', location: null })).toBeNull();
+  });
+});
+
+describe('resolveVenueInfo (MYK9-3128)', () => {
+  it('is null with no profile or when the profile has none of the extra facts', () => {
+    expect(resolveVenueInfo(null)).toBeNull();
+    expect(resolveVenueInfo({ hospitals: [], campgrounds: [], emergency_line: '  ' })).toBeNull();
+  });
+  it('carries hospitals, campgrounds, the emergency line and directions from the profile', () => {
+    expect(
+      resolveVenueInfo({
+        emergency_line: ' 555-0199 ',
+        hospitals: [{ name: 'ER', address: '1 St', phone: '555-0150' }],
+        campgrounds: [{ name: 'Camp' }],
+        directions: 'North 2 miles',
+      })
+    ).toEqual({
+      emergencyLine: '555-0199',
+      hospitals: [{ name: 'ER', address: '1 St', phone: '555-0150' }],
+      campgrounds: [{ name: 'Camp', address: '', phone: '' }],
+      directions: 'North 2 miles',
+    });
   });
 });

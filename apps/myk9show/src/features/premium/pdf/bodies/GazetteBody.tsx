@@ -211,6 +211,20 @@ export function GazetteBody({ data, tokens }: Props) {
           </View>
         )}
 
+        {f.venueExtras.map(block => (
+          <View key={block.title} style={sectionStyle}>
+            <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>
+              <Text style={headerTextStyle}>{block.title}</Text>
+            </View>
+            {block.entries.map((e, i) => (
+              <View key={i} style={{ marginBottom: 4 }}>
+                {e.name !== '' && <Text style={{ ...denseStyle, fontWeight: 700 }}>{e.name}</Text>}
+                {e.detail !== '' && <Text style={denseStyle}>{e.detail}</Text>}
+              </View>
+            ))}
+          </View>
+        ))}
+
         {hasAwards && (
           <View style={sectionStyle}>
             <View style={headerWrapStyle} wrap={false} minPresenceAhead={40}>

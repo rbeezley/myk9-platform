@@ -69,7 +69,9 @@ export function FieldGuideBody({ data, tokens }: Props) {
     f.scoutingStatement
   );
   const hasSchedule = Boolean(f.showHours.trim());
-  const hasLocation = Boolean(f.venue || f.accommodations.length > 0 || f.vetClinic);
+  const hasLocation = Boolean(
+    f.venue || f.accommodations.length > 0 || f.vetClinic || f.venueExtras.length > 0
+  );
   const hasNotices = Boolean(f.additionalNotes || f.hospitalityNotes || f.awardsDescription);
 
   const renderHeader = (num: string, title: string) => (
@@ -318,6 +320,14 @@ export function FieldGuideBody({ data, tokens }: Props) {
               </Text>
             </View>
           ))}
+          {f.venueExtras.flatMap(block =>
+            block.entries.map((e, i) => (
+              <View key={`${block.title}-${i}`} style={rowStyle}>
+                <Text style={labelStyle}>{block.title}</Text>
+                <Text style={valueStyle}>{[e.name, e.detail].filter(Boolean).join(' · ')}</Text>
+              </View>
+            ))
+          )}
         </View>
       )}
 

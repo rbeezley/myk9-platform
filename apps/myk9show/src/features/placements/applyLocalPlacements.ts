@@ -65,6 +65,8 @@ export interface OverlayResult {
    * must keep what the laptop showed.
    */
   snapshots: Record<string, ClassSnapshot>;
+  /** Classes holding a waiting snapshot that are no longer complete (a score undone or a mark lifted). */
+  reopened: string[];
 }
 
 /**
@@ -102,6 +104,7 @@ export function applyLocalPlacements(
 
   const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
+  const reopened: string[] = [];
   for (const [classId, members] of byClass) {
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
     const waiting = Boolean(context.state.snapshots[classId]);
@@ -116,6 +119,7 @@ export function applyLocalPlacements(
 
     const inputs = new Map(members.map(m => [m.id, toInput(m)]));
     const complete = isClassComplete(members);
+    if (!complete && waiting) reopened.push(classId);
     const ranked = complete
       ? rankClass([...inputs.values()], {
           isNationals: context.isNationals,
@@ -147,5 +151,5 @@ export function applyLocalPlacements(
     // incomplete has nothing to compare, and an earlier snapshot is left as it is.
     if (context.offline && holdsUnsent && ranked) snapshots[classId] = snapshot;
   }
-  return { placements, snapshots };
+  return { placements, snapshots, reopened };
 }

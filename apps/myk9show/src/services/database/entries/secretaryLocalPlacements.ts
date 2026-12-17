@@ -124,6 +124,22 @@ export async function computeLocalPlacements(
     isNationals: show?.isNationals === true,
     state,
   });
+  // A class that stopped being complete keeps its snapshot for the reconnect comparison, but it
+  // has no results to show until it is complete again (MYK9-3162). Marked once.
+  const toMark = result.reopened.filter(id => {
+    const snapshot = state.snapshots[id];
+    return snapshot !== undefined && snapshot.reopened !== true;
+  });
+  if (toMark.length > 0) {
+    updateLocalPlacements(showId, current => {
+      const snapshots = { ...current.snapshots };
+      for (const id of toMark) {
+        const snapshot = snapshots[id];
+        if (snapshot && snapshot.reopened !== true) snapshots[id] = { ...snapshot, reopened: true };
+      }
+      return { ...current, snapshots };
+    });
+  }
   // The laptop may show (and print) placements only if it can keep what it showed, to compare
   // with the server later. Otherwise they are withheld, and the secretary is told why.
   if (Object.keys(result.snapshots).length > 0) {

@@ -21,7 +21,11 @@ export function useClassHasLocalPlacements(showId: string, classId: string): boo
       void currentAuthUserId().then(userId => {
         if (cancelled) return;
         const state = readLocalPlacements(showId);
-        setHas(ownsLocalPlacements(state, userId) && classId in state.snapshots);
+        setHas(
+          ownsLocalPlacements(state, userId) &&
+            state.snapshots[classId] !== undefined &&
+            state.snapshots[classId]?.reopened !== true
+        );
       });
     };
     refresh();

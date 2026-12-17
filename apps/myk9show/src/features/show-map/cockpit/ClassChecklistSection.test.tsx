@@ -89,6 +89,21 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     localStorage.clear();
   });
 
+  it('shows no results for an offline-placed class that was reopened by an undone score (MYK9-3162)', async () => {
+    localStorage.clear();
+    writeLocalPlacements('show-1', {
+      ...EMPTY_STATE,
+      userId: 'auth-me',
+      snapshots: {
+        c1: { classId: 'c1', className: 'Containers Novice', entries: {}, reopened: true },
+      },
+    });
+    renderSection({ ...completeClass, lifecycle: 'in-progress', wrapUpStatus: null });
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    localStorage.clear();
+  });
+
   it('shows the reconnect notice even when the server reopened the class (MYK9-3130)', async () => {
     localStorage.clear();
     writeLocalPlacements('show-1', {

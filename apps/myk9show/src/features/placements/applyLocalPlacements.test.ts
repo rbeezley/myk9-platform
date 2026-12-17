@@ -144,4 +144,24 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(placed(result, 'a')).toEqual([null, null]);
     expect(result.snapshots).toEqual({});
   });
+
+  it('reports a class that stopped being complete while its snapshot waits (MYK9-3162)', () => {
+    const waiting: LocalPlacementState = {
+      ...EMPTY_STATE,
+      snapshots: { 'class-1': { classId: 'class-1', className: 'Container Novice', entries: {} } },
+    };
+    const reopened = applyLocalPlacements(
+      [
+        entry('a'),
+        entry('b', { isScored: false, resultStatus: 'pending', entryStatus: 'confirmed' }),
+      ],
+      offline(['a'], waiting)
+    );
+    expect(reopened.reopened).toEqual(['class-1']);
+    const complete = applyLocalPlacements(
+      [entry('a'), entry('b', { time: 20 })],
+      offline(['a'], waiting)
+    );
+    expect(complete.reopened).toEqual([]);
+  });
 });

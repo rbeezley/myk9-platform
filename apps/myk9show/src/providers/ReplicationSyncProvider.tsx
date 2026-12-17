@@ -776,6 +776,21 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     return () => window.removeEventListener('replication:queue-overflow', handleQueueOverflow);
   }, []);
 
+  // Well before the hard cap: say plainly that the backlog is large, once, and keep saving.
+  useEffect(() => {
+    const handleQueueWarning = (event: Event) => {
+      const count = (event as CustomEvent<{ count?: number }>).detail?.count;
+      toast.warning(
+        count
+          ? `This device is holding ${count} changes that have not been sent. Everything is saved here. Connect to the internet when you can so they can be sent.`
+          : 'This device is holding a lot of changes that have not been sent. Everything is saved here. Connect to the internet when you can so they can be sent.',
+        { id: 'replication-queue-warning', duration: 10000 }
+      );
+    };
+    window.addEventListener('replication:queue-warning', handleQueueWarning);
+    return () => window.removeEventListener('replication:queue-warning', handleQueueWarning);
+  }, []);
+
   // Listen for circuit breaker recovery — show toast and re-sync
   useEffect(() => {
     const handleRecovery = (event: Event) => {
@@ -799,6 +814,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // "backlog is full" overflow toast so it doesn't linger over a now-healthy
       // queue. (The overflow handler shows it with this fixed id.)
       toast.dismiss('replication-queue-overflow');
+      toast.dismiss('replication-queue-warning');
       invalidateEnrichmentForUpload(detail);
       for (const table of tables) {
         queryClient.invalidateQueries({ queryKey: [table] });

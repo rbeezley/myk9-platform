@@ -227,6 +227,12 @@ export class MutationManager {
     }
     if (capacity === 'warning') {
       this.logger.warn(`[MutationManager] Queue warning: ${pendingCount} pending mutations`);
+      // Plain-words notice well before the refusal, so a save is never the first sign (MYK9-3135).
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('replication:queue-warning', { detail: { count: pendingCount } })
+        );
+      }
     }
   }
 

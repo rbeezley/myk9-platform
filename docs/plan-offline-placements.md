@@ -53,4 +53,3 @@ Nine Codex rounds kept finding edges in the queued-flip code (account isolation,
 ## Review round 14 (Codex, whole-diff re-review after merging main)
 
 Six findings, all fixed: a link with a dead uplink counts as offline (the server-reachability flag, beside `navigator.onLine`), including for the reconnect step; a tie still waiting for a coin flip prints unplaced, never as a decided winner; each class reconciles on its own (a class still uploading no longer holds the others, outcome `partial`); notices carry their account, and a show holding only notices is open to any account (waiting snapshots still belong to one); a class that is still incomplete records no snapshot; a dog only the server placed is named in the notice.
-

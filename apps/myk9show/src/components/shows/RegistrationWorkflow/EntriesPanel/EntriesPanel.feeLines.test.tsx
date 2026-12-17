@@ -4,7 +4,7 @@
  * and the lines plus the entry fees equal the total the charge uses.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, within } from '@/test/utils/testUtils';
 import { EntriesPanel } from './EntriesPanel';
 import {
   groupCartByDogAndDay,
@@ -60,7 +60,7 @@ function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-function renderCardPayment() {
+function buildFeeCalculation() {
   const feeClasses = Array.from({ length: CLASS_COUNT }, (_, index) => ({
     id: `class-${index}`,
     className: `Class ${index}`,
@@ -81,14 +81,22 @@ function renderCardPayment() {
     undefined,
     new Set<string>()
   );
-  return render(
+  return feeCalculation;
+}
+
+function panelFor(variant: 'default' | 'payment') {
+  return (
     <EntriesPanel
       groups={groupCartByDogAndDay(items, dogs, classes, trials, ['dog-1'])}
-      variant="payment"
+      variant={variant}
       paymentMethod="credit_card"
-      feeCalculation={feeCalculation}
+      feeCalculation={buildFeeCalculation()}
     />
   );
+}
+
+function renderCardPayment() {
+  return render(panelFor('payment'));
 }
 
 /** The amount printed on the same row as `label`. */
@@ -115,9 +123,10 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
   });
 
   it('shows the same two lines in the phone bar details', async () => {
-    const { user } = renderCardPayment();
+    renderCardPayment();
     const bar = within(screen.getByTestId('entries-panel-bar'));
-    await user.click(bar.getByTestId('entries-panel-details'));
+    // MYK9-3176: on the payment step the itemized review is open on arrival, and named for what it is.
+    expect(bar.getByTestId('entries-panel-details')).toHaveTextContent('Review and pay');
     const details = within(screen.getByTestId('entries-panel-details-list'));
 
     expect(amountOn(details, 'myK9Show fee')).toBe(money(split.platformShareCents));
@@ -126,5 +135,38 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
     expect(bar.getByTestId('entries-panel-total')).toHaveTextContent(
       money(entryFeeCents + feeCents)
     );
+  });
+
+  it('keeps a toggle on the step kind it was made on (MYK9-3176)', () => {
+    const { rerender } = render(panelFor('default'));
+    const bar = () => within(screen.getByTestId('entries-panel-bar'));
+    const toggle = () => bar().getByTestId('entries-panel-details');
+    const listShown = () => screen.queryByTestId('entries-panel-details-list') !== null;
+
+    expect(listShown()).toBe(false);
+    fireEvent.click(toggle());
+    expect(listShown()).toBe(true);
+    fireEvent.click(toggle());
+    expect(listShown()).toBe(false);
+
+    // A toggle made on an earlier step does not collapse the review on arrival.
+    rerender(panelFor('payment'));
+    expect(listShown()).toBe(true);
+
+    // Collapse on payment, go Back, return: open again on arrival.
+    fireEvent.click(toggle());
+    expect(listShown()).toBe(false);
+    rerender(panelFor('default'));
+    expect(listShown()).toBe(false);
+    rerender(panelFor('payment'));
+    expect(listShown()).toBe(true);
+
+    // Opened on an earlier step, then on to Payment and Back: the drawer does not stay stuck open.
+    rerender(panelFor('default'));
+    fireEvent.click(toggle());
+    expect(listShown()).toBe(true);
+    rerender(panelFor('payment'));
+    rerender(panelFor('default'));
+    expect(listShown()).toBe(false);
   });
 });

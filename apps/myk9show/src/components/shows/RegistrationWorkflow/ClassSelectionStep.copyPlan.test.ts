@@ -323,7 +323,7 @@ describe('Apply to all trials scope (MYK9-3149)', () => {
   it('names the picks in the label and counts them', () => {
     const scope = applyAllScope(held().get('t1')!);
     expect(scope.kind).toBe('picks');
-    expect(applyAllLabel(scope, 3)).toBe('Copy 1 class to 3 trials');
+    expect(applyAllLabel(scope, 3)).toBe('Add this class to 3 trials');
   });
 
   it('falls back to entered classes when nothing new is picked, and says so', () => {
@@ -333,6 +333,6 @@ describe('Apply to all trials scope (MYK9-3149)', () => {
     ];
     const scope = applyAllScope(groups);
     expect(scope.kind).toBe('entered');
-    expect(applyAllLabel(scope, 1)).toBe('Copy 2 entered classes to 1 trial');
+    expect(applyAllLabel(scope, 1)).toBe('Add your 2 entered classes to 1 trial');
   });
 });

@@ -12,7 +12,7 @@ interface ClassCopyControlsProps {
   dogName: string;
   /** Null hides "Same as previous trial" (first trial, or nothing held in the previous one). */
   previousTrialName: string | null;
-  /** Null hides "Apply to all trials"; otherwise the exact scope, e.g. "Copy 1 class to 3 trials". */
+  /** Null hides "Apply to all trials"; otherwise the exact scope, e.g. "Add this class to 3 trials". */
   applyToAllLabel: string | null;
   busy: boolean;
   /** True only on the trial whose action is running, so one progress line is announced. */

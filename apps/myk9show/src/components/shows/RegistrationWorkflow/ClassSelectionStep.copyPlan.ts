@@ -91,11 +91,16 @@ export function applyAllScope(groups: readonly ElementGroup[]): ApplyAllScope {
   return { kind: 'entered', classes: sourceClasses(groups) };
 }
 
-/** "Copy 1 class to 3 trials" / "Copy 2 entered classes to 3 trials". */
+/** "Add this class to 3 trials" / "Add these 2 classes to 3 trials" / "Add your 2 entered classes to 3 trials". */
 export function applyAllLabel(scope: ApplyAllScope, trialCount: number): string {
   const n = scope.classes.length;
-  const noun = `${scope.kind === 'entered' ? 'entered ' : ''}${n === 1 ? 'class' : 'classes'}`;
-  return `Copy ${n} ${noun} to ${trialCount} ${trialCount === 1 ? 'trial' : 'trials'}`;
+  const what =
+    scope.kind === 'entered'
+      ? `your ${n === 1 ? 'entered class' : `${n} entered classes`}`
+      : n === 1
+        ? 'this class'
+        : `these ${n} classes`;
+  return `Add ${what} to ${trialCount} ${trialCount === 1 ? 'trial' : 'trials'}`;
 }
 
 /** The label a class carries when no twin forced a name onto it: level and division only. */

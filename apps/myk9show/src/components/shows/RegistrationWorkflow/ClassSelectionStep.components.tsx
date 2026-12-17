@@ -468,7 +468,7 @@ const LevelChip: React.FC<LevelChipProps> = ({
             (!isClassClosed || isSelected) &&
             onToggle(classId)
           }
-          className="h-3.5 w-3.5"
+          className="h-5 w-5"
         />
         {/* The wrapping <label> is the checkbox's single naming source. Do NOT add
             an aria-label here too — it stacks with the label text and doubles the

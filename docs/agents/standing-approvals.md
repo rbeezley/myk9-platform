@@ -70,7 +70,7 @@ The Mac's auto mode reads its own allow rules, so the matching entry (the text i
 An everyday PR may be armed to merge itself the moment the review gate and CI are green on its current head. `main` requires Quality Checks, Test, A11y smoke, E2E PR Smoke and Review gate, and the repo allows auto-merge, so GitHub does the merge; a new push moves the head, turns the gate red, and the PR waits again.
 
 - **Arm it:** `pnpm qa:auto-merge --pr <n>` (`--dry-run` to only check). It runs from any session, cloud or Mac, right after the PR is ready for review. It refuses, and the PR keeps the manual merge path with the tripwire, when standing approvals are not `ACTIVE`, the PR is a draft or carries the `no-auto-merge` label, the base is not `main`, or any file is outside the everyday allowlist (`docs/user-guides/`, app `styles/` and `assets/`, `public/`; widened folder by folder by the owner, never by keyword) or is on a money, migration, security, authorization, ringside or review-tooling path (`scripts/qa/auto-merge.ts`). `.github/workflows/auto-merge-guard.yml` re-checks an armed PR on every push, label or base change and disarms it when it stops qualifying or the check cannot decide. Flipping `status:` to `OFF` does not disarm PRs already armed; turning off repo auto-merge (below) does.
-- **Not covered:** the tripwire's live-database checks (Stripe mode, unknown clubs) cannot run in GitHub. So **before a real club exists or Stripe goes live, turn off Settings → General → "Allow auto-merge"** (this also stops every armed PR) and flip `status:` above to `OFF`; that is a launch checklist step. `--auto` through `gh pr merge` stays forbidden on the Mac; `qa:auto-merge` uses the REST endpoint.
+- **Not covered:** the tripwire's live-database checks (Stripe mode, unknown clubs) cannot run in GitHub. So **before a real club exists or Stripe goes live, turn off Settings → General → "Allow auto-merge"** (this also stops every armed PR) and flip `status:` above to `OFF`; that is a launch checklist step. `--auto` through `gh pr merge` stays forbidden on the Mac; `qa:auto-merge` arms through GitHub's `enablePullRequestAutoMerge` mutation (falling back to the REST route cloud sessions offer).
 - **Still the owner's typed words:** everything in the list above, plus any merge of a PR this script refused with a migration.
 
 ## Never pre-approved
@@ -92,6 +92,7 @@ File or update the Linear issue with `needs:decision` (a choice) or `needs:opera
 
 When the first real club arrives:
 
-1. In a PR, set `status: OFF`.
-2. In the same PR, remove the standing-approval entries from `autoMode.allow` in `.claude/settings.json`.
-3. Update the "Pre-launch no users" memory note.
+1. **First**, turn off Settings → General → "Allow auto-merge" on the repo. This is the only step that stops PRs already armed; it comes before anything else.
+2. In a PR, set `status: OFF`.
+3. In the same PR, remove the standing-approval entries from `autoMode.allow` in `.claude/settings.json`.
+4. Update the "Pre-launch no users" memory note.

@@ -85,7 +85,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     );
     expect(screen.queryByTestId('handler-clashes')).toBeNull();
     expect(screen.queryByText(/Handlers assigned/)).toBeNull();
-    expect(onPending).toHaveBeenLastCalledWith(0);
+    expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 
   it('names the dogs and the class, and keeps Continue blocked until answered', () => {
@@ -100,7 +100,10 @@ describe('HandlerClashSection (MYK9-2021)', () => {
     expect(
       screen.getByText('Willow and Scout are both in Container Novice A. Who handles Scout?')
     ).toBeInTheDocument();
-    expect(onPending).toHaveBeenLastCalledWith(1);
+    expect(onPending).toHaveBeenLastCalledWith(
+      1,
+      'Willow and Scout are both in Container Novice A. Who handles Scout?'
+    );
   });
 
   it('treats Novice A and Novice B as one class', () => {
@@ -131,7 +134,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
         'willow|cNovA': expect.objectContaining({ isOwner: true }),
       })
     );
-    expect(onPending).toHaveBeenLastCalledWith(0);
+    expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 
   it('lets her decide at the show, leaving the owner as handler', async () => {
@@ -152,7 +155,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       })
     );
     expect(button).toBeChecked();
-    expect(onPending).toHaveBeenLastCalledWith(0);
+    expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 
   it('catches a dog entered now when her other dog is already entered in that class', () => {
@@ -179,7 +182,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
         onAssign={vi.fn()}
       />
     );
-    expect(onPending).toHaveBeenLastCalledWith(0);
+    expect(onPending).toHaveBeenLastCalledWith(0, null);
   });
 
   it('keeps asking when the filed entry is the owner and the owner types their own name', async () => {
@@ -194,7 +197,7 @@ describe('HandlerClashSection (MYK9-2021)', () => {
       />
     );
     await userEvent.type(screen.getByRole('textbox'), 'pat owner');
-    expect(onPending).toHaveBeenLastCalledWith(1);
+    expect(onPending).toHaveBeenLastCalledWith(1, expect.stringContaining('Who handles Scout?'));
   });
 
   it('drops a "decide at the show" choice when a handler is typed for the dog elsewhere', async () => {

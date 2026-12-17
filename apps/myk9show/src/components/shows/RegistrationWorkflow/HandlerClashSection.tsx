@@ -16,6 +16,9 @@ import {
   type HandlerClash,
 } from './handlerClashes';
 
+/** The section's DOM id; the wizard footer's "Go to the question" button scrolls here. */
+export const HANDLER_CLASHES_ID = 'handler-clashes';
+
 export interface HandlerClashSectionProps {
   selectedDogs: string[];
   classSelections: ClassSelectionData[];
@@ -25,8 +28,8 @@ export interface HandlerClashSectionProps {
   /** Dog pairs the exhibitor chose "Decide at the show" for. */
   deferredPairKeys: string[];
   onDeferredChange: (pairKeys: string[]) => void;
-  /** How many questions still have no answer; the wizard blocks Continue on it. */
-  onPendingChange: (count: number) => void;
+  /** How many questions still have no answer, and the first one's text; the wizard blocks Continue on it. */
+  onPendingChange: (count: number, firstQuestion?: string | null) => void;
 }
 
 /**
@@ -65,12 +68,14 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
     [selectedDogs, classSelections, dogs, existingEntries, classInfo]
   );
 
-  const pending = clashes.filter(
+  const unanswered = clashes.filter(
     clash => !isClashAnswered(clash, handlerAssignments, deferredPairKeys)
-  ).length;
+  );
+  const pending = unanswered.length;
+  const firstQuestion = unanswered[0] ? clashQuestion(unanswered[0]) : null;
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(pending, firstQuestion);
+  }, [pending, firstQuestion, onPendingChange]);
 
   // A deferral is stale once a handler is typed for the dog asked about (for example in
   // the per-dog field), so clearing that name later cannot leave it silently bypassing.
@@ -107,7 +112,11 @@ export const HandlerClashSection: React.FC<HandlerClashSectionProps> = ({
   if (clashes.length === 0) return null;
 
   return (
-    <div className="mt-4 space-y-3" data-testid="handler-clashes">
+    <div
+      id={HANDLER_CLASHES_ID}
+      className="mt-4 scroll-mt-24 space-y-3"
+      data-testid="handler-clashes"
+    >
       {clashes.map(clash => {
         const deferred = deferredPairKeys.includes(clash.pairKey);
         const inputId = `handler-clash-${clash.pairKey}`;

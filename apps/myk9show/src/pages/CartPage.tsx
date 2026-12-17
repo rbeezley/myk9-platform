@@ -27,6 +27,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { CartItemCard } from '@/components/cart/CartItemCard';
 import { CartSummary } from '@/components/cart/CartSummary';
+import { ContinueEntryPrompt } from '@/components/cart/ContinueEntryPrompt';
 import { startCartCheckout } from '@/features/payments/startCartCheckout';
 import { CART_ERROR } from './cartErrorCopy';
 import { useCartPageError } from './useCartPageError';
@@ -415,7 +416,8 @@ export default function CartPage() {
             <p className="text-muted-foreground mb-6 max-w-md">
               Browse upcoming shows and pick a show to start your entry.
             </p>
-            <Button onClick={() => navigate('/shows')} size="lg">
+            <ContinueEntryPrompt />
+            <Button onClick={() => navigate('/shows')} size="lg" variant="outline">
               <Eye className="h-4 w-4 mr-2" />
               Browse Shows
             </Button>

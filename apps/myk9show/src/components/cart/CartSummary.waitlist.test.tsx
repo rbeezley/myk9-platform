@@ -131,7 +131,7 @@ describe('CartSummary — waitlist lines', () => {
     // $50.00 would mean the waitlist fee was billed as an ordinary entry.
     expect(screen.queryByText('$50.00')).not.toBeInTheDocument();
     expect(screen.getByText('Waitlist requests (1)')).toBeInTheDocument();
-    expect(screen.getByText('Availability checked at submission')).toBeInTheDocument();
+    expect(screen.getByText('No payment now. We check space when you submit.')).toBeInTheDocument();
   });
 
   it('names the waitlist requests on the pay button so the split is not a surprise', () => {

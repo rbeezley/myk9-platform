@@ -10,7 +10,7 @@
  * `ReturnType<typeof useRegistrationWizardState>`.
  */
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import { useShowRegistrationStore } from '@/store/showRegistrationStore';
@@ -341,7 +341,12 @@ export function useRegistrationWizardState() {
   // MYK9-2021: the dog pairs the exhibitor chose "Decide at the show" for, and
   // how many same-class handler questions the Classes step still has open.
   const [handlerClashDeferred, setHandlerClashDeferred] = useState<string[]>([]);
-  const [handlerClashPending, setHandlerClashPending] = useState(0);
+  const [handlerClashPending, setHandlerClashCount] = useState(0);
+  const [handlerClashQuestion, setHandlerClashQuestion] = useState<string | null>(null);
+  const setHandlerClashPending = useCallback((count: number, firstQuestion?: string | null) => {
+    setHandlerClashCount(count);
+    setHandlerClashQuestion(firstQuestion ?? null);
+  }, []);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
   const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
@@ -724,6 +729,7 @@ export function useRegistrationWizardState() {
     hasSelectedClasses: selectedDogSelections.some(s => s.selectedClasses.length > 0),
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
+    handlerClashQuestion,
     cartOpenFailed,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
@@ -816,6 +822,7 @@ export function useRegistrationWizardState() {
     setHandlerAssignments,
     handlerClashDeferred,
     setHandlerClashDeferred,
+    handlerClashPending,
     setHandlerClashPending,
     setCartOpenFailed,
     setClassCopyBusy,

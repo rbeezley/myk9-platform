@@ -6,7 +6,8 @@ import type { RegistrationFix } from './ownerAddressPrerequisite';
 export interface HandlerClashControl {
   deferredPairKeys: string[];
   onDeferredChange: (pairKeys: string[]) => void;
-  onPendingChange: (count: number) => void;
+  /** The count of unanswered questions, plus the first one's text so the footer can ask it (MYK9-3176). */
+  onPendingChange: (count: number, firstQuestion?: string | null) => void;
 }
 
 export interface ClassSelectionStepProps {

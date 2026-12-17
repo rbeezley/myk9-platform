@@ -63,6 +63,20 @@ describe('proceedBlockedReason', () => {
       ).toBe('Choose who handles the second dog, or Decide at the show, to continue.');
     });
 
+    it('names both dogs and the class when the question is known (MYK9-3176)', () => {
+      expect(
+        proceedBlockedReason(
+          ctx({
+            stepId: 'class-selection',
+            unansweredHandlerClashCount: 2,
+            handlerClashQuestion: 'Pip and Moo are both in Interior Novice. Who handles Moo?',
+          })
+        )
+      ).toBe(
+        'Pip and Moo are both in Interior Novice. Who handles Moo? Type a name below, or choose Decide at the show. (2 questions to answer)'
+      );
+    });
+
     it('proceeds once every same-class handler question is answered', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', unansweredHandlerClashCount: 0 }))

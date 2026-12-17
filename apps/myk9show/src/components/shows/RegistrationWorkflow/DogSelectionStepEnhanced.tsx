@@ -516,7 +516,10 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
                 className="mb-3 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
               >
                 No internet. Searching only the dogs saved on this laptop. A dog that is not saved
-                here will not appear; add it as a new dog and it will be checked when you reconnect.
+                here will not appear.
+                {offlineFirst &&
+                  canCreateNew &&
+                  ' Add it as a new dog and it will be checked when you reconnect.'}
               </p>
             )}
 

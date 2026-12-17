@@ -119,13 +119,35 @@ describe('dog step with no internet', () => {
     );
     await screen.findByText('Scout');
 
+    // Only the connectivity context says offline: the query manager stays online, so the
+    // search query would run for real if the component did not hold it back.
+    onlineManager.setOnline(true);
     await userEvent.type(screen.getByPlaceholderText(/Search all dogs/i), 'pop');
 
     expect(await screen.findByTestId('dog-search-device-only')).toHaveTextContent(
       'Searching only the dogs saved on this laptop'
     );
+    expect(screen.getByTestId('dog-search-device-only')).toHaveTextContent(
+      'Add it as a new dog and it will be checked when you reconnect.'
+    );
+    // Past the 300 ms debounce, where the server search would have fired.
+    await new Promise(resolve => setTimeout(resolve, 450));
     await waitFor(() => expect(screen.getByText('Poppy')).toBeInTheDocument());
+    expect(screen.queryByText('Scout')).toBeNull();
     expect(screen.queryByText('Dog search is unavailable right now.')).toBeNull();
     expect(fake.serverCalls).toBe(0);
+  });
+
+  it('does not offer to add a dog for later when this entry cannot save one offline', async () => {
+    render(
+      <NetworkConnectivityContext.Provider value={{ isOnline: false }}>
+        <DogSelectionStepEnhanced selectedDogs={[]} onSelectionChange={vi.fn()} />
+      </NetworkConnectivityContext.Provider>,
+      { initialRoute: '/secretary/register/show-1' }
+    );
+    await screen.findByText('Scout');
+    await userEvent.type(screen.getByPlaceholderText(/Search all dogs/i), 'pop');
+
+    expect(await screen.findByTestId('dog-search-device-only')).not.toHaveTextContent('reconnect');
   });
 });

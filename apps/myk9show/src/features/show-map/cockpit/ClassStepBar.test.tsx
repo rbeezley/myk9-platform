@@ -484,7 +484,7 @@ describe('class step bar (MYK9-1783)', () => {
       await user.click(card(/^Print paperwork/));
       expect(records().open).toBe(true);
       expect(records().querySelector('summary')).toHaveFocus();
-      expect(screen.queryByText(/^Print (Armband|Check-in|Score)/)).toBeNull();
+      expect(screen.queryByText(/^Print (Armband|Check-in|Run order|Score)/)).toBeNull();
       expect(screen.queryByText('Print selected sheets')).toBeNull();
       await user.click(records().querySelector('summary')!);
       expect(records().open).toBe(false);
@@ -498,7 +498,7 @@ describe('class step bar (MYK9-1783)', () => {
         .map(box => box.getAttribute('aria-label'));
       expect(ticks.slice(0, 3)).toEqual([
         'Select Armband labels to print',
-        'Select Check-in sheet to print',
+        'Select Run order (check-in sheet) to print',
         'Select Score sheets to print',
       ]);
       // The result sheets print on their own from Results above: no tick box (MYK9-2693).

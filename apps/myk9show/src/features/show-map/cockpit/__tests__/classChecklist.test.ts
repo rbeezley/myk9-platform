@@ -32,7 +32,7 @@ function states(input: ClassChecklistInput) {
 describe('buildClassChecklist', () => {
   it('lists the seven items in show order, with the owner-facing labels', () => {
     expect(buildClassChecklist(NOT_STARTED).map(item => [item.id, item.label])).toEqual([
-      ['check-in-sheet', 'Check-in sheet'],
+      ['check-in-sheet', 'Run order (check-in sheet)'],
       ['scoresheet', 'Score sheets'],
       ['class-started', 'Class started'],
       ['scoring-complete', 'Scoring complete'],

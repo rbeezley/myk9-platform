@@ -72,4 +72,41 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
       })
     );
   });
+
+  it('adds the limit lines after the existing notes, asks for the Detective number, and holds Save until it is typed (MYK9-3129)', async () => {
+    templatesRef.current = [{ ...template, additionalNotes: 'Crating is available.' }];
+    updateMock.mockResolvedValue(undefined);
+    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Add suggested judging hours and Detective limit wording',
+      })
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: 'Add suggested judging hours and Detective limit wording',
+      })
+    ).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Detective team limit');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+
+    const notes = screen.getByDisplayValue(/Crating is available\./) as HTMLTextAreaElement;
+    expect(notes.value.startsWith('Crating is available.\n\nJudging is limited to 8 hours')).toBe(
+      true
+    );
+    fireEvent.change(notes, { target: { value: notes.value.replace('[number]', '30') } });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith({
+        id: 'tpl-1',
+        updates: expect.objectContaining({
+          additionalNotes: expect.stringContaining('limited to 30 teams per day.'),
+        }),
+      })
+    );
+  });
 });

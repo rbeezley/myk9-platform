@@ -32,6 +32,10 @@ import { SuggestedWordingButton } from './SuggestedWordingButton';
 import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
+  SUGGESTED_LIMITS_BLANK,
+  hasSuggestedEntryLimits,
+  hasUnfilledLimitBlank,
+  withSuggestedEntryLimits,
 } from '@/features/premium/premiumSuggestedWording';
 
 interface Props {
@@ -328,6 +332,22 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               value={form.additionalNotes}
               onUse={() => setForm(f => ({ ...f, additionalNotes: SUGGESTED_AKC_NOTICES }))}
             />
+            <SuggestedWordingButton
+              label="Add suggested judging hours and Detective limit wording"
+              value={form.additionalNotes}
+              hidden={hasSuggestedEntryLimits(form.additionalNotes)}
+              onUse={() =>
+                setForm(f => ({
+                  ...f,
+                  additionalNotes: withSuggestedEntryLimits(f.additionalNotes),
+                }))
+              }
+            />
+            {hasUnfilledLimitBlank(form.additionalNotes) && (
+              <p className="text-xs text-destructive" role="alert">
+                Replace {SUGGESTED_LIMITS_BLANK} with your Detective team limit before you save.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -356,7 +376,12 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
             <Button
               size="sm"
               onClick={save}
-              disabled={!form.name || createMutation.isPending || updateMutation.isPending}
+              disabled={
+                !form.name ||
+                hasUnfilledLimitBlank(form.additionalNotes) ||
+                createMutation.isPending ||
+                updateMutation.isPending
+              }
             >
               Save
             </Button>

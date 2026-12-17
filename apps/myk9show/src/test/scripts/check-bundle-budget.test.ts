@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -641,11 +641,12 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
 });
 
 describe('check-bundle-budget — precache allowances', () => {
+  // A fresh directory per test: no test depends on what another wrote (isolated and shuffled runs).
   let dir: string;
-  beforeAll(() => {
+  beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'allow-'));
   });
-  afterAll(() => {
+  afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const put = (name: string, body: unknown) =>
@@ -675,6 +676,8 @@ describe('check-bundle-budget — precache allowances', () => {
   });
 
   it('leaves a bad file out of the total and names it', () => {
+    put('MYK9-1.json', entry('MYK9-1', 2));
+    put('MYK9-2.json', entry('MYK9-2', 3.5));
     put('MYK9-3.json', entry('MYK9-9', 4));
     put('MYK9-4.json', { ...entry('MYK9-4', 4), kb: MAX_ALLOWANCE_KB + 1 });
     put('MYK9-5.json', { issue: 'MYK9-5', kb: 4, reason: 'short' });
@@ -692,18 +695,10 @@ describe('check-bundle-budget — precache allowances', () => {
   });
 
   it('flags a total over the cap so the files get folded into the base', () => {
-    const big = fs.mkdtempSync(path.join(os.tmpdir(), 'allow-big-'));
-    try {
-      const n = Math.ceil(MAX_ALLOWANCE_TOTAL_KB / MAX_ALLOWANCE_KB) + 1;
-      for (let i = 1; i <= n; i += 1) {
-        fs.writeFileSync(
-          path.join(big, `MYK9-${i}.json`),
-          JSON.stringify(entry(`MYK9-${i}`, MAX_ALLOWANCE_KB))
-        );
-      }
-      expect(readPrecacheAllowances(big).problems.join(' ')).toContain('fold them into');
-    } finally {
-      fs.rmSync(big, { recursive: true, force: true });
+    const n = Math.ceil(MAX_ALLOWANCE_TOTAL_KB / MAX_ALLOWANCE_KB) + 1;
+    for (let i = 1; i <= n; i += 1) {
+      put(`MYK9-${i}.json`, entry(`MYK9-${i}`, MAX_ALLOWANCE_KB));
     }
+    expect(readPrecacheAllowances(dir).problems.join(' ')).toContain('fold them into');
   });
 });

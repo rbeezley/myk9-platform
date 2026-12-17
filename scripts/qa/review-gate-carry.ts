@@ -7,8 +7,8 @@
  * touched none of the PR's own files (typically only the shared bundle-size
  * line or another PR's code). This module answers one question: is the current
  * head the reviewed head plus nothing but merges of the base branch that leave
- * the PR's own files untouched? If so, the review of the earlier head still
- * describes this head, and the gate may count it.
+ * the PR's own files untouched on BOTH sides? If so, the review of the earlier
+ * head still describes this head, and the gate may count it.
  *
  * THE RULE (all of it must hold, any doubt means no carry):
  *  1. The head has NO evidence of its own. Evidence for the exact head always
@@ -17,32 +17,37 @@
  *     with exactly two parents, and its second parent is an ancestor of (or
  *     equal to) the base branch tip. A commit of the PR's own, or a merge of
  *     any other branch, ends the walk with no carry.
- *  3. The walk reaches a commit that has non-owner evidence within MAX_STEPS.
+ *  3. The walk reaches a commit that has carryable evidence within MAX_STEPS.
  *     The NEAREST such commit decides, so a later withdrawal on it still wins.
- *  4. The tree diff from that reviewed commit to the head touches none of the
- *     PR's changed files (nor a renamed-from path). The merge brought nothing
- *     into the PR's own files beyond what the reviewed head already had, which
- *     also rules out a conflict resolution or an edit hidden inside the merge.
- *  5. The PR's changed-file list is usable (complete), and the diff list is
- *     not at GitHub's 3000-file cap.
+ *  4. PROTECTED files = what the PR changed at the reviewed commit, what it
+ *     changes now, and rename sources. Two things must miss them: (a) what
+ *     each merge brought in from the base (`first...second` per merge), so a
+ *     conflict resolved by keeping the PR's side, which leaves the PR's tree
+ *     unchanged while discarding newer base work, is refused; and (b) the tree
+ *     diff from the reviewed commit to the head, so an edit hidden in a merge,
+ *     or a reviewed file replaced by the base's version, is refused.
+ *  5. Every file list must be complete. GitHub's compare endpoint returns at
+ *     most COMPARE_FILE_CAP (300) files whatever the paging, so a list that
+ *     reaches the cap may be cut short and is refused, as is an unusable PR
+ *     file list.
  *
- * Owner overrides are never carried: an override is the owner's call on one
- * exact head. Any error from GitHub means no carry (fail closed).
+ * Owner overrides are never carried (withdrawals of them are: see
+ * review-gate.ts). Any error from GitHub means no carry (fail closed).
  */
 
 export type CarryGhRunner = (args: string[]) => string;
 
 /** Merge commits to look back through before giving up. */
 export const MAX_CARRY_STEPS = 15;
-/** GitHub's compare endpoint stops listing files at this count. */
-export const COMPARE_FILE_CAP = 3000;
+/** GitHub's compare endpoint lists at most 300 files, paging or not; reaching it means possibly cut short. */
+export const COMPARE_FILE_CAP = 300;
 
 export interface CarryInput {
   repo: string;
   headSha: string;
   /** Branch name the PR targets (`gh pr view --json baseRefName`). */
   baseRefName: string | undefined;
-  /** Short or full SHAs of every non-owner evidence line, any head. */
+  /** Short or full SHAs of every carryable evidence line (not a positive owner override), any head. */
   reviewedHeads: readonly string[];
   /** True when evidence already exists for the exact head: never carry then. */
   hasEvidenceForHead: boolean;
@@ -78,26 +83,30 @@ function matchesReviewed(sha: string, reviewedHeads: readonly string[]): boolean
   return reviewedHeads.some(h => h.length >= 7 && sha.startsWith(h.toLowerCase()));
 }
 
-/** The files (and rename sources) that differ between `from` and `head`. */
-function filesChangedSince(
+/** The file names and rename sources in `from...to`; undefined when the list may be cut short. */
+function filesInCompare(
   run: CarryGhRunner,
   repo: string,
   from: string,
-  head: string
+  to: string
 ): string[] | undefined {
-  const base = `repos/${repo}/compare/${from}...${head}`;
-  if (run(['api', base, '--jq', '.status']).trim() !== 'ahead') return undefined;
-  const files = run([
+  const records = run([
     'api',
     '--paginate',
     '--jq',
-    '.files[] | .filename, (.previous_filename // empty)',
-    `${base}?per_page=100`,
+    '.files[] | [.filename, (.previous_filename // "")] | @tsv',
+    `repos/${repo}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}?per_page=100`,
   ])
     .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean);
-  return files.length >= COMPARE_FILE_CAP ? undefined : files;
+    .filter(line => line.trim() !== '');
+  if (records.length >= COMPARE_FILE_CAP) return undefined;
+  return records.flatMap(line => line.split('\t').filter(Boolean));
+}
+
+function isAheadOf(run: CarryGhRunner, repo: string, from: string, to: string): boolean {
+  return (
+    run(['api', `repos/${repo}/compare/${from}...${to}`, '--jq', '.status']).trim() === 'ahead'
+  );
 }
 
 /** The reviewed ancestor to carry evidence from, or undefined for no carry. */
@@ -106,18 +115,28 @@ export function findCarriedHead(run: CarryGhRunner, input: CarryInput): CarryRes
   if (!input.baseRefName || input.reviewedHeads.length === 0) return undefined;
   if (!/^[0-9a-f]{40}$/.test(input.headSha)) return undefined;
   try {
+    const incoming: string[] = [];
     let cur = input.headSha.toLowerCase();
     for (let step = 0; step < MAX_CARRY_STEPS; step += 1) {
       const [first, second, ...rest] = parents(run, input.repo, cur);
       if (!first || !second || rest.length > 0) return undefined;
       if (!isAncestorOfBase(run, input.repo, second, input.baseRefName)) return undefined;
+      const brought = filesInCompare(run, input.repo, first, second);
+      if (!brought) return undefined;
+      incoming.push(...brought);
       cur = first;
-      if (matchesReviewed(cur, input.reviewedHeads)) {
-        const changed = filesChangedSince(run, input.repo, cur, input.headSha);
-        if (!changed) return undefined;
-        const own = new Set([...input.changedFiles, ...input.renamedFromFiles]);
-        return changed.some(file => own.has(file)) ? undefined : { from: cur };
-      }
+      if (!matchesReviewed(cur, input.reviewedHeads)) continue;
+      if (!isAheadOf(run, input.repo, cur, input.headSha)) return undefined;
+      const sinceReview = filesInCompare(run, input.repo, cur, input.headSha);
+      const reviewedPr = filesInCompare(run, input.repo, input.baseRefName, cur);
+      if (!sinceReview || !reviewedPr) return undefined;
+      const protectedFiles = new Set([
+        ...input.changedFiles,
+        ...input.renamedFromFiles,
+        ...reviewedPr,
+      ]);
+      const touched = [...incoming, ...sinceReview].some(file => protectedFiles.has(file));
+      return touched ? undefined : { from: cur };
     }
   } catch {
     return undefined;

@@ -585,9 +585,18 @@ function evidenceAppliesToHead(e: GateEvidence, head: string, carriedFrom?: stri
   if (head.startsWith(e.head.toLowerCase())) return true;
   return (
     carriedFrom !== undefined &&
-    e.reviewer !== 'owner' &&
+    carriesToNewerHead(e) &&
     carriedFrom.toLowerCase().startsWith(e.head.toLowerCase())
   );
+}
+
+/**
+ * Everything but a standing owner override may ride a merge of the base. An
+ * owner record that is NOT an accepted override (a withdrawal) does carry, so
+ * it keeps blocking instead of letting an earlier clean review come back.
+ */
+export function carriesToNewerHead(e: GateEvidence): boolean {
+  return e.reviewer !== 'owner' || !overrideAccepted(e);
 }
 
 function carriedNoteFor(latest: GateEvidence, head: string, carriedFrom?: string): string {
@@ -1002,7 +1011,7 @@ export function runCli(
       repo,
       headSha: headLower,
       baseRefName: view.baseRefName,
-      reviewedHeads: evidence.filter(e => e.reviewer !== 'owner').map(e => e.head),
+      reviewedHeads: evidence.filter(carriesToNewerHead).map(e => e.head),
       hasEvidenceForHead: evidence.some(e => headLower.startsWith(e.head.toLowerCase())),
       changedFiles,
       renamedFromFiles,

@@ -14,17 +14,26 @@ interface Graph {
   parents: Record<string, string[]>;
   /** Commits that are ancestors of (or equal to) the base branch. */
   inBase: Set<string>;
-  /** Files that differ between the reviewed commit and the head. */
-  diff: string[];
+  /** Files by compare range `<from>...<to>`; a missing range is empty. */
+  files: Record<string, string[]>;
+  /** Status of the reviewed commit against the head. */
   diffStatus?: string;
   calls: string[][];
 }
+
+const RANGE_SINCE_REVIEW = `${REVIEWED}...${MERGE}`;
+const RANGE_INCOMING = `${REVIEWED}...${MAIN_OLD}`;
+const RANGE_REVIEWED_PR = `main...${REVIEWED}`;
 
 function fakeGraph(overrides: Partial<Graph> = {}): { run: (a: string[]) => string; g: Graph } {
   const g: Graph = {
     parents: { [MERGE]: [REVIEWED, MAIN_OLD] },
     inBase: new Set([MAIN_OLD, MAIN_TIP]),
-    diff: ['apps/myk9show/scripts/check-bundle-budget.js', 'src/other/main-change.ts'],
+    files: {
+      [RANGE_SINCE_REVIEW]: ['apps/myk9show/scripts/check-bundle-budget.js', 'src/other/main.ts'],
+      [RANGE_INCOMING]: ['apps/myk9show/scripts/check-bundle-budget.js', 'src/other/main.ts'],
+      [RANGE_REVIEWED_PR]: ['apps/myk9show/src/features/x/Thing.tsx'],
+    },
     calls: [],
     ...overrides,
   };
@@ -33,11 +42,15 @@ function fakeGraph(overrides: Partial<Graph> = {}): { run: (a: string[]) => stri
     const path = args.find(a => a.startsWith('repos/')) ?? '';
     const commit = /\/commits\/([0-9a-f]{40})$/.exec(path);
     if (commit) return (g.parents[commit[1] ?? ''] ?? []).join('\n');
-    const compare = /\/compare\/([0-9a-f]{40})\.\.\.([^?]+)/.exec(path);
+    const compare = /\/compare\/([^.?]+)\.\.\.([^?]+)/.exec(path);
     if (compare) {
-      const [, from, to] = compare;
-      if (to === 'main') return g.inBase.has(from ?? '') ? 'ahead' : 'diverged';
-      return args.includes('--paginate') ? g.diff.join('\n') : (g.diffStatus ?? 'ahead');
+      const from = decodeURIComponent(compare[1] ?? '');
+      const to = decodeURIComponent(compare[2] ?? '');
+      if (args.includes('--paginate')) {
+        return (g.files[`${from}...${to}`] ?? []).map(f => `${f}\t`).join('\n');
+      }
+      if (to === 'main') return g.inBase.has(from) ? 'ahead' : 'diverged';
+      return g.diffStatus ?? 'ahead';
     }
     throw new Error(`unexpected gh call: ${args.join(' ')}`);
   };
@@ -66,6 +79,12 @@ describe('findCarriedHead', () => {
     const mid = sha('5');
     const { run } = fakeGraph({
       parents: { [MERGE]: [mid, MAIN_TIP], [mid]: [REVIEWED, MAIN_OLD] },
+      files: {
+        [`${mid}...${MAIN_TIP}`]: ['src/other/a.ts'],
+        [`${REVIEWED}...${MAIN_OLD}`]: ['src/other/b.ts'],
+        [`${REVIEWED}...${MERGE}`]: ['src/other/a.ts', 'src/other/b.ts'],
+        [RANGE_REVIEWED_PR]: ['apps/myk9show/src/features/x/Thing.tsx'],
+      },
     });
     expect(findCarriedHead(run, input())).toEqual({ from: REVIEWED });
   });
@@ -92,12 +111,18 @@ describe('findCarriedHead', () => {
   });
 
   it('refuses when the merge changed a file the PR itself changes', () => {
-    const { run } = fakeGraph({ diff: ['apps/myk9show/src/features/x/Thing.tsx'] });
+    const { run } = fakeGraph({
+      files: {
+        [RANGE_SINCE_REVIEW]: ['apps/myk9show/src/features/x/Thing.tsx'],
+        [RANGE_REVIEWED_PR]: ['apps/myk9show/src/features/x/Thing.tsx'],
+      },
+    });
     expect(findCarriedHead(run, input())).toBeUndefined();
   });
 
   it('refuses when the merge changed the source of a file the PR renamed', () => {
-    const { run } = fakeGraph({ diff: ['src/old-name.ts'] });
+    const { run, g } = fakeGraph();
+    g.files[RANGE_SINCE_REVIEW] = ['src/old-name.ts'];
     expect(findCarriedHead(run, input({ renamedFromFiles: ['src/old-name.ts'] }))).toBeUndefined();
   });
 
@@ -106,11 +131,38 @@ describe('findCarriedHead', () => {
     expect(findCarriedHead(run, input())).toBeUndefined();
   });
 
-  it('refuses when the diff list may be truncated at the cap', () => {
-    const { run } = fakeGraph({
-      diff: Array.from({ length: COMPARE_FILE_CAP }, (_, i) => `main/f${i}.ts`),
-    });
+  it('refuses a conflict resolved by keeping the PR side over newer base work', () => {
+    // The tree since review is unchanged (nothing in the diff), but the base brought in a change
+    // to a file the PR owns, and the merge discarded it.
+    const { run, g } = fakeGraph();
+    g.files[RANGE_SINCE_REVIEW] = [];
+    g.files[RANGE_INCOMING] = ['apps/myk9show/src/features/x/Thing.tsx'];
     expect(findCarriedHead(run, input())).toBeUndefined();
+  });
+
+  it('refuses when accepting the base removed a reviewed file from the PR', () => {
+    // The file no longer differs from main, so it is absent from the PR's current list,
+    // but it was in the reviewed PR and the base side changed it.
+    const { run, g } = fakeGraph();
+    g.files[RANGE_REVIEWED_PR] = ['src/features/dropped.ts'];
+    g.files[RANGE_INCOMING] = ['src/features/dropped.ts'];
+    g.files[RANGE_SINCE_REVIEW] = ['src/features/dropped.ts'];
+    expect(findCarriedHead(run, input())).toBeUndefined();
+  });
+
+  it.each([
+    ['the diff since review', RANGE_SINCE_REVIEW],
+    ['what the base brought in', RANGE_INCOMING],
+    ['the reviewed PR file list', RANGE_REVIEWED_PR],
+  ])('refuses when %s reaches the 300-file compare cap', (_label, range) => {
+    const full = Array.from({ length: COMPARE_FILE_CAP }, (_, i) => `main/f${i}.ts`);
+    const almost = full.slice(1);
+    const at = fakeGraph();
+    at.g.files[range] = full;
+    expect(findCarriedHead(at.run, input())).toBeUndefined();
+    const under = fakeGraph();
+    under.g.files[range] = almost;
+    expect(findCarriedHead(under.run, input())).toEqual({ from: REVIEWED });
   });
 
   it('refuses when the PR file list is unusable or the base is unknown', () => {
@@ -179,6 +231,20 @@ describe('evaluateReviewGate with carriedFrom', () => {
       comments: [
         gateComment(clean(REVIEWED), '2026-12-17T01:00:00Z'),
         gateComment(clean(REVIEWED, 'codex', '2 findings, 1 open'), '2026-12-17T02:00:00Z'),
+      ],
+    });
+    expect(result.state).toBe('failure');
+  });
+
+  it('carries an owner withdrawal so an earlier clean review cannot come back', () => {
+    const withdrawal = `Review gate: owner reviewed abc1234..${REVIEWED.slice(0, 9)} — 1 finding, open`;
+    const result = evaluateReviewGate({
+      headSha: MERGE,
+      carriedFrom: REVIEWED,
+      changedFiles: FILES,
+      comments: [
+        gateComment(clean(REVIEWED), '2026-12-17T01:00:00Z'),
+        gateComment(withdrawal, '2026-12-17T02:00:00Z'),
       ],
     });
     expect(result.state).toBe('failure');

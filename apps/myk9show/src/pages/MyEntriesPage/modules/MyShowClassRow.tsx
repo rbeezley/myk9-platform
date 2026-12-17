@@ -329,6 +329,9 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
 
     return (
       <>
+        {resultLine?.isPreliminary && !cls.judgeSignedOffAt && (
+          <span className="font-semibold text-foreground">Waiting for judge approval</span>
+        )}
         {resultLine && (
           <span className="font-medium tabular-nums" data-testid="own-result-line">
             {resultLine.text}
@@ -336,7 +339,9 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
         )}
         {resultLine?.isPreliminary && <span className="text-muted-foreground">preliminary</span>}
         {cls.totalFaults != null && cls.totalFaults > 0 && (
-          <span className="font-medium text-warning">{cls.totalFaults}F</span>
+          <span className="font-medium text-warning">
+            {cls.totalFaults} {cls.totalFaults === 1 ? 'fault' : 'faults'}
+          </span>
         )}
         {resultModel && onResultRevealClick && (
           <Button

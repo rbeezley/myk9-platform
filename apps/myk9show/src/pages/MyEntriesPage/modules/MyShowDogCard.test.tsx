@@ -266,6 +266,7 @@ describe('MyShowDogCard — a result says only what has been released (MYK9-263)
     );
 
     expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
+    expect(screen.queryByText('Waiting for judge approval')).not.toBeInTheDocument();
     expect(screen.getByTestId('own-result-line')).toHaveTextContent(
       'Qualified, 0:42.50, 2nd of 14'
     );

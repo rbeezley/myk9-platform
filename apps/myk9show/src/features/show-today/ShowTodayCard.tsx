@@ -37,18 +37,10 @@ function DogLine({ line }: { line: ShowTodayDogLine }) {
           {line.allDone ? 'All classes done today' : (line.nextClassName ?? 'Class pending')}
         </p>
       </div>
-      {!line.allDone && (
-        <p
-          className={`shrink-0 text-right ${line.nextClassTime ? 'font-bold text-foreground' : 'text-sm text-foreground'}`}
-        >
-          {line.nextClassTime ? (
-            <>
-              <span className="sr-only">Class starts </span>
-              {formatClassTime(line.nextClassTime)}
-            </>
-          ) : (
-            'Time not posted'
-          )}
+      {!line.allDone && line.nextClassTime && (
+        <p className="shrink-0 text-right font-bold text-foreground">
+          <span className="sr-only">Class starts </span>
+          {formatClassTime(line.nextClassTime)}
         </p>
       )}
     </li>
@@ -64,6 +56,8 @@ function ShowBlock({
 }) {
   const visible = item.dogs.slice(0, SHOW_TODAY_VISIBLE_DOGS);
   const hidden = item.dogs.length - visible.length;
+  // MYK9-3177: say it once for the show, not on every dog.
+  const timeMissing = visible.some(line => !line.allDone && !line.nextClassTime);
   return (
     <section
       aria-label={`Show today: ${item.showName}`}
@@ -80,6 +74,11 @@ function ShowBlock({
           <DogLine key={line.key} line={line} />
         ))}
       </ul>
+      {timeMissing && (
+        <p className="mb-3 text-sm text-foreground">
+          Some class times are not posted yet. Go to show day for the run order.
+        </p>
+      )}
       {hidden > 0 && (
         <button
           type="button"

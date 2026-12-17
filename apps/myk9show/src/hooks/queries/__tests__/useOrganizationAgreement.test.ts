@@ -15,9 +15,11 @@ function createWrapper() {
 }
 
 // Mock supabase
+const session = vi.hoisted(() => ({ user: { id: 'u1', is_anonymous: false } as object | null }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     from: vi.fn(),
+    auth: { getSession: vi.fn(async () => ({ data: { session: { user: session.user } } })) },
   },
 }));
 
@@ -39,6 +41,7 @@ describe('useOrganizationAgreement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    session.user = { id: 'u1', is_anonymous: false };
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   });
 
@@ -96,6 +99,8 @@ describe('useOrganizationAgreement', () => {
       });
       await waitFor(() => expect(result.current.isError).toBe(true));
       expect(result.current.isSuccess).toBe(false);
+      // Fails at once without touching the network.
+      expect(mockFrom).not.toHaveBeenCalled();
     });
 
     it('remembers that a registry has no agreement', async () => {
@@ -112,6 +117,43 @@ describe('useOrganizationAgreement', () => {
       });
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
       expect(result.current.data).toBeNull();
+    });
+
+    it('never saves what a ringside passcode (anonymous) session reads', async () => {
+      session.user = { id: 'anon', is_anonymous: true };
+      mockRead({ data: null, error: null });
+      const online = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+      expect(window.localStorage.length).toBe(0);
+    });
+
+    it('does not use the copy when a gateway answers with a status', async () => {
+      mockRead({
+        data: { organization: 'AKC', agreement_text: 'Saved agreement text' },
+        error: null,
+      });
+      const online = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(online.result.current.isSuccess).toBe(true));
+      online.unmount();
+
+      mockRead({ data: null, error: { message: 'Too many requests', code: '', status: 429 } });
+      const { result } = renderHook(() => useOrganizationAgreement('AKC'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+    });
+
+    it('does not read at all when disabled', () => {
+      const { result } = renderHook(() => useOrganizationAgreement('AKC', false), {
+        wrapper: createWrapper(),
+      });
+      expect(result.current.isFetching).toBe(false);
+      expect(mockFrom).not.toHaveBeenCalled();
     });
 
     it('does not use the copy when the server answers with an error', async () => {

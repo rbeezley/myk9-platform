@@ -15,8 +15,37 @@ type OrganizationAgreement = Pick<
 /** The read never reached the server: no PostgREST code, as a dropped connection or a timeout. */
 function isTransportFailure(error: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-  const code = (error as { code?: unknown } | null)?.code;
+  const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+  // A gateway or proxy answer (401, 403, 429, 5xx) carries a status: something answered.
+  if (typeof status === 'number' && status > 0) return false;
   return typeof code !== 'string' || code === '';
+}
+
+/**
+ * No signal and no saved copy. `status: 400` makes the app's retry rule give up at
+ * once (it never retries a 4xx), so the wizard shows its offline block
+ * immediately instead of stalling through doomed network attempts.
+ */
+class NoSavedAgreementOffline extends Error {
+  readonly status = 400;
+  constructor() {
+    super('The entry agreement is not saved on this device and there is no internet.');
+  }
+}
+
+/**
+ * Only a real signed-in account's read is trustworthy enough to keep: the table's
+ * policy answers a ringside passcode (anonymous) session with zero rows and no
+ * error, which would otherwise be saved as "this registry has no agreement".
+ */
+async function isRealAccountSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const user = data.session?.user;
+    return Boolean(user && user.is_anonymous !== true);
+  } catch {
+    return false;
+  }
 }
 
 export const useOrganizationAgreement = (organization: string, enabled = true) => {
@@ -32,6 +61,7 @@ export const useOrganizationAgreement = (organization: string, enabled = true) =
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         const saved = readSavedEntryAgreement(organization);
         if (saved !== undefined) return saved;
+        throw new NoSavedAgreementOffline();
       }
       const { data, error } = await supabase
         .from('organization_agreements')
@@ -47,7 +77,7 @@ export const useOrganizationAgreement = (organization: string, enabled = true) =
         if (saved !== undefined) return saved;
         throw error;
       }
-      saveEntryAgreement(organization, data ?? null);
+      if (await isRealAccountSession()) saveEntryAgreement(organization, data ?? null);
       return data ?? null;
     },
     // 'always': the default 'online' mode PAUSES this query with no signal (no

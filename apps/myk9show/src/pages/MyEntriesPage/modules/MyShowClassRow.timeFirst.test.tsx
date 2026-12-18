@@ -92,9 +92,9 @@ describe('MyShowClassRow time-first layout', () => {
     expect(within(tools).getByRole('button', { name: /Requirements for/ })).toHaveTextContent(
       'Requirements'
     );
-    expect(within(tools).getByRole('button', { name: /Pull or withdraw:/ })).toHaveTextContent(
-      'Pull or withdraw…'
-    );
+    expect(
+      within(tools).getByRole('button', { name: /^Change or leave this class:/ })
+    ).toHaveTextContent('Change or leave this class');
     expect(within(tools).queryByTestId('class-row-running-order')).toBeNull();
   });
 });

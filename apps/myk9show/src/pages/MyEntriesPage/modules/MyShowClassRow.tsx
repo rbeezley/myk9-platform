@@ -93,6 +93,8 @@ export interface MyShowClassRowProps {
   seenResultReleaseKeys: Set<string>;
   onCheckInClass: (cls: MyShowClass) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
+  editableOrderIds?: ReadonlySet<string> | undefined;
+  onEditEntry?: ((order: MyEntry) => void) | undefined;
   /**
    * MYK9-631 AC3: open the Withdraw-or-Pull chooser for THIS class. A row verb
    * rather than a menu item, because leaving a class is per class — and the
@@ -131,6 +133,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   seenResultReleaseKeys,
   onCheckInClass,
   onOpenCheckIn,
+  editableOrderIds,
+  onEditEntry,
   onLeaveClass,
   dogClassIds = NO_CLASS_IDS,
   onClassChanged,
@@ -262,6 +266,11 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           canLeave={canLeave}
           canChange={canChange}
           onOpenCheckIn={onOpenCheckIn}
+          onChangeHandler={
+            order && onEditEntry && editableOrderIds?.has(order.id)
+              ? () => onEditEntry(order)
+              : undefined
+          }
           onOpenRequirements={() => setRequirementsOpen(true)}
           onLeaveClass={onLeaveClass}
           onClassChanged={onClassChanged}

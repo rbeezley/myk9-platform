@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { EntryStatus } from '@/types/show-registration-types';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
@@ -50,24 +51,30 @@ function renderAt(now: Date, allowClassChangesAfterClose: boolean | undefined) {
   );
 }
 
-const CHANGE = { name: /^Change class: Juni out of Interior Advanced/ };
+const DOOR = { name: /^Change or leave this class: Juni, Interior Advanced/ };
+const MOVE = { name: /^Move to a different class/ };
+
+async function moveOffered(): Promise<boolean> {
+  await userEvent.setup().click(screen.getByRole('button', DOOR));
+  return screen.queryByRole('button', MOVE) !== null;
+}
 
 describe('Change class and the show switch "after entries close"', () => {
-  it('is still offered on the close day when the switch is off', () => {
+  it('is still offered on the close day when the switch is off', async () => {
     renderAt(CLOSE_DAY_NOON, false);
-    expect(screen.getByRole('button', CHANGE)).toBeInTheDocument();
+    expect(await moveOffered()).toBe(true);
   });
 
-  it('is hidden the day after entries close when the switch is off', () => {
+  it('is hidden the day after entries close when the switch is off', async () => {
     renderAt(DAY_AFTER, false);
-    expect(screen.queryByRole('button', CHANGE)).not.toBeInTheDocument();
+    expect(await moveOffered()).toBe(false);
   });
 
   it.each([
     ['on', true],
     ['unknown', undefined],
-  ])('stays offered after close when the switch is %s', (_label, value) => {
+  ])('stays offered after close when the switch is %s', async (_label, value) => {
     renderAt(DAY_AFTER, value);
-    expect(screen.getByRole('button', CHANGE)).toBeInTheDocument();
+    expect(await moveOffered()).toBe(true);
   });
 });

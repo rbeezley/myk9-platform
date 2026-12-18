@@ -12,6 +12,7 @@
  * and the real `LeaveClassDialog`, wired the way the page wires them, with one
  * dog in two shows. Only the network edges are mocked.
  */
+import { chooseDoorOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -155,7 +156,11 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
     render(<Harness />);
 
     const fall = screen.getByRole('region', { name: 'Fall Classic' });
-    await user.click(within(fall).getByRole('button', { name: /^Pull or withdraw/ }));
+    await chooseDoorOption(
+      user,
+      within(fall).getByRole('button', { name: /^Change or leave this class/ }),
+      /^Pull or withdraw/
+    );
     const dialog = within(await screen.findByRole('alertdialog'));
     await user.click(dialog.getByRole('button', { name: /^pull$/i }));
     await user.click(dialog.getByRole('button', { name: /pull entry/i }));
@@ -163,7 +168,7 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     // The refresh has landed: the row reads pulled and its control is gone.
     await waitFor(() =>
-      expect(within(fall).queryByRole('button', { name: /^Pull or withdraw/ })).toBeNull()
+      expect(within(fall).queryByRole('button', { name: /^Change or leave this class/ })).toBeNull()
     );
 
     const active = document.activeElement as HTMLElement;
@@ -180,8 +185,8 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
     render(<Harness />);
 
     const fall = screen.getByRole('region', { name: 'Fall Classic' });
-    const control = within(fall).getByRole('button', { name: /^Pull or withdraw/ });
-    await user.click(control);
+    const control = within(fall).getByRole('button', { name: /^Change or leave this class/ });
+    await chooseDoorOption(user, control, /^Pull or withdraw/);
     const dialog = within(await screen.findByRole('alertdialog'));
     await user.click(dialog.getByRole('button', { name: /keep my entry/i }));
 
@@ -194,7 +199,11 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
     render(<Harness initialRows={[FALL]} status="accepted" />);
 
     const fall = screen.getByRole('region', { name: 'Fall Classic' });
-    await user.click(within(fall).getByRole('button', { name: /^Pull or withdraw/ }));
+    await chooseDoorOption(
+      user,
+      within(fall).getByRole('button', { name: /^Change or leave this class/ }),
+      /^Pull or withdraw/
+    );
     const dialog = within(await screen.findByRole('alertdialog'));
     await user.click(dialog.getByRole('button', { name: /^pull$/i }));
     await user.click(dialog.getByRole('button', { name: /pull entry/i }));

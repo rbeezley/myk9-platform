@@ -57,6 +57,10 @@ export interface MyShowDogCardProps {
   seenResultReleaseKeys: Set<string>;
   onCheckInDay: (dog: MyShowDog, classes: MyShowClass[]) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
+  /** Orders the exhibitor may still edit; the door offers "Change who handles" for these. */
+  editableOrderIds?: ReadonlySet<string> | undefined;
+  /** Opens the entry editor (handler) for one order. */
+  onEditEntry?: ((order: MyEntry) => void) | undefined;
   /** MYK9-631 AC3: withdrawing or pulling one class, from the row that owns it. */
   onLeaveClass: (dog: MyShowDog, cls: MyShowClass, classWhen: string) => void;
   /** Re-read the entries after a class change request is sent or taken back. */
@@ -80,6 +84,8 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   seenResultReleaseKeys,
   onCheckInDay,
   onOpenCheckIn,
+  editableOrderIds,
+  onEditEntry,
   onLeaveClass,
   onClassChanged,
   onResultRevealClick,
@@ -156,6 +162,8 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
             seenResultReleaseKeys={seenResultReleaseKeys}
             onCheckInClass={one => onCheckInDay(dog, [one])}
             onOpenCheckIn={onOpenCheckIn}
+            editableOrderIds={editableOrderIds}
+            onEditEntry={onEditEntry}
             onLeaveClass={(one, classWhen) => onLeaveClass(dog, one, classWhen)}
             dogClassIds={dogClassIds}
             onClassChanged={onClassChanged}

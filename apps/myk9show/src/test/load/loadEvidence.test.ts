@@ -162,6 +162,10 @@ describe('load evidence', () => {
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(
       `Sessions configured/prepared/started/completed/failed/peak-active: ${TOTAL} / ${TOTAL} / ${TOTAL} / ${TOTAL - 3} / 3 / ${TOTAL}`
     );
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain(
+      'Workload version (never compare runs across versions as an app change): g9-readers-2'
+    );
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain('Not modelled by virtual readers:');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Runner 0: HEALTHY');
     // Totals are absent from this fixture: the section says so rather than printing zeros.
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('## Database cost');

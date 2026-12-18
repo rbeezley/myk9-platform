@@ -1,3 +1,8 @@
+import {
+  LOAD_WORKLOAD_KNOWN_GAPS,
+  LOAD_WORKLOAD_PHASE,
+  LOAD_WORKLOAD_VERSION,
+} from './loadWorkloadVersion';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { LoadEvaluation, LoadObservation } from './loadEvaluation';
@@ -178,6 +183,8 @@ ${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression
+- Workload version (never compare runs across versions as an app change): ${LOAD_WORKLOAD_VERSION}; ${LOAD_WORKLOAD_PHASE}
+- Not modelled by virtual readers: ${LOAD_WORKLOAD_KNOWN_GAPS.join('; ')}
 - Virtual-reader cadence mix (never compare runs across different mixes): ${describeCadenceMix(evidence.observation.virtualUserCadenceMix)}
 - Virtual-reader polls skipped (previous pass still running): ${evidence.observation.virtualUserSkippedPasses ?? 0}
 - Error rate / throughput / availability: ${evidence.observation.errorRate} / ${evidence.observation.throughputRps} rps / ${evidence.observation.availabilityPercent}%

@@ -359,6 +359,19 @@ If GitHub itself prevented cleanup from running, manually restore the approved
 target with the canonical reseed (`seed-demo.sql` alone) and verify `13|0|0`
 before leaving the load window.
 
+## Reader parity with real phones (MYK9-3208)
+
+API virtual readers stand in for phones, so they must not do more or less than a phone does. Pinned
+by `loadReaderParity.test.ts`: a reader runs the app's four table downloads at a time (not all nine
+at once), an exhibitor reader asks for the armbands of its attended show only (MYK9-3018), and every
+shard drives one browser reader of each kind (My run schedule and the run order) while writers stay
+all-browser within the eight-context budget. Not modelled, and printed in every report: realtime
+channels, per-person identity (one identity per role and show), and painting. The initial download
+happens before the start barrier, so it is outside the measured window; the cold-start burst is the
+entry-rush test. Every report prints `LOAD_WORKLOAD_VERSION` (`loadWorkloadVersion.ts`); raise it when a
+change alters reader requests or the browser sample, and never read a result across versions as an
+app change. Browser traces against modelled requests need a hosted run, which waits for the operator.
+
 ## Known coverage caveats
 
 The harness runs with `serviceWorkers: 'block'` (`load-request-phases.spec.ts`,

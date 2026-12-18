@@ -1,3 +1,4 @@
+import { LOAD_WORKLOAD_VERSION } from './loadWorkloadVersion';
 import type { LoadRunEvidence } from './loadEvidence';
 import { describeCadenceMix } from './loadVirtualUserCadenceMix';
 import { formatApiErrorCounts } from './loadErrorCodes';
@@ -42,6 +43,7 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     '| --- | --- |',
     `| Resource sampling coverage | ${percent(platform?.resourceCoveragePercent ?? coveragePercent(platform?.resourceSampling))} |`,
     `| Connection sampling coverage | ${percent(platform?.connectionCoveragePercent ?? coveragePercent(platform?.connectionSampling))} |`,
+    `| Workload version | ${LOAD_WORKLOAD_VERSION} |`,
     `| API reader cadence mix | ${describeCadenceMix(observation.virtualUserCadenceMix)} |`,
     `| Requests / failed | ${observation.requestCount} / ${observation.failedRequestCount} |`,
     `| Error rate | ${observation.errorRate} |`,

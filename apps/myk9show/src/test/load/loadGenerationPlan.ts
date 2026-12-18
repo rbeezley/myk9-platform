@@ -45,6 +45,13 @@ export interface LoadGenerationPlanOptions {
    * on every shard rather than concentrating it on one.
    */
   readonly browserReaderSample: number;
+  /**
+   * Treat `browserReaderSample` as a count PER READER KIND rather than in total, so each route a
+   * reader drives (My run schedule, the run order) keeps browser coverage on every shard
+   * (MYK9-3208). A sampled reader that would push a runner past `maxBrowserSessions` stays virtual
+   * instead: the context budget is a hard ceiling, coverage is not. Default false.
+   */
+  readonly browserReaderSamplePerKind?: boolean;
   /** When set, a plan needing more browser sessions than this throws. */
   readonly maxBrowserSessions?: number;
 }
@@ -55,8 +62,12 @@ export interface LoadGenerationPlanOptions {
  */
 export function generationOptionsFor(shard: unknown): LoadGenerationPlanOptions {
   return shard
-    ? { browserReaderSample: 1, maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER }
-    : { browserReaderSample: 1 };
+    ? {
+        browserReaderSample: 1,
+        browserReaderSamplePerKind: true,
+        maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER,
+      }
+    : { browserReaderSample: 1, browserReaderSamplePerKind: true };
 }
 
 export function isReaderWorkload(kind: LoadWorkloadKind): boolean {
@@ -75,27 +86,36 @@ export function planGeneration(
 
   const browser: LoadSessionAssignment[] = [];
   const virtualUser: LoadSessionAssignment[] = [];
-  let sampledReaders = 0;
+  const max = options.maxBrowserSessions;
+  const readers: LoadSessionAssignment[] = [];
 
   for (const assignment of assignments) {
-    if (WRITER_WORKLOAD_KINDS.includes(assignment.kind)) {
+    if (isReaderWorkload(assignment.kind) && !WRITER_WORKLOAD_KINDS.includes(assignment.kind)) {
+      readers.push(assignment);
+    } else {
+      // Writers stay real, and operations sessions are a distinct surface at low count.
       browser.push(assignment);
-      continue;
     }
-    if (!isReaderWorkload(assignment.kind)) {
-      // Operations sessions are a distinct surface at low count; keep them real.
-      browser.push(assignment);
-      continue;
-    }
-    if (sampledReaders < options.browserReaderSample) {
-      sampledReaders += 1;
-      browser.push(assignment);
-      continue;
-    }
-    virtualUser.push(assignment);
   }
 
-  const max = options.maxBrowserSessions;
+  // Readers sampled per kind are admitted only while the runner stays inside its budget; the
+  // total-sample mode keeps its old behaviour and lets the budget check below throw.
+  const perKind = options.browserReaderSamplePerKind === true;
+  const sampledByKind = new Map<LoadWorkloadKind, number>();
+  let sampledReaders = 0;
+  for (const assignment of readers) {
+    const taken = perKind ? (sampledByKind.get(assignment.kind) ?? 0) : sampledReaders;
+    const roomLeft = !perKind || max === undefined || browser.length < max;
+    if (taken < options.browserReaderSample && roomLeft) {
+      sampledByKind.set(assignment.kind, (sampledByKind.get(assignment.kind) ?? 0) + 1);
+      sampledReaders += 1;
+      browser.push(assignment);
+    } else {
+      virtualUser.push(assignment);
+    }
+  }
+  browser.sort((a, b) => a.sequence - b.sequence);
+
   if (max !== undefined && browser.length > max) {
     throw new Error(
       `Generator headroom: this runner would drive ${browser.length} browser contexts, over the ${max}-context budget that keeps free runners unsaturated. Add runners; do not weaken the workload (MYK9-126).`

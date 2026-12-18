@@ -235,6 +235,83 @@ describe('RingsideSessionHeartbeat', () => {
     await waitFor(() => expect(upsertCalls()).toHaveLength(1));
   });
 
+  describe('background request budget (MYK9-3222)', () => {
+    const generationCalls = () =>
+      rpcMock.mock.calls.filter(([fn]) => fn === 'ringside_claim_generation_current');
+
+    it('skips the generation check for a confirmed ordinary account with no push endpoint', async () => {
+      getExistingSubscriptionMock.mockResolvedValue(null);
+      authContextMock.user = { id: 'user-1', is_anonymous: false, app_metadata: {} };
+      renderHeartbeat();
+
+      await waitFor(() => expect(getExistingSubscriptionMock).toHaveBeenCalled());
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(rpcMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an unknown identity', null],
+      [
+        'a passcode session',
+        {
+          id: 'a',
+          is_anonymous: true,
+          app_metadata: { kind: 'ringside_passcode', show_id: 'show-1', ringside_role: 'judge' },
+        },
+      ],
+      [
+        'an account whose claim says passcode',
+        { id: 'u', is_anonymous: false, app_metadata: { kind: 'ringside_passcode' } },
+      ],
+      ['an account with no is_anonymous flag', { id: 'u' }],
+    ])('keeps the revocation check for %s', async (_label, user) => {
+      getExistingSubscriptionMock.mockResolvedValue(null);
+      authContextMock.user = user;
+      renderHeartbeat();
+
+      await waitFor(() => expect(generationCalls()).toHaveLength(1));
+    });
+
+    it('does not start a second check while the first is still pending, and recovers when it hangs', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        getExistingSubscriptionMock.mockResolvedValue(null);
+        rpcMock.mockImplementation(() => new Promise(() => {}));
+        renderHeartbeat();
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(generationCalls()).toHaveLength(1);
+        // Past the hung threshold a new check may start, so revocation detection resumes.
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(generationCalls().length).toBeGreaterThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('backs off after a failed check instead of retrying every 30 seconds', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        getExistingSubscriptionMock.mockResolvedValue(null);
+        rpcMock.mockImplementation(() =>
+          Promise.resolve({ data: null, error: { code: '504', message: 'gateway timeout' } })
+        );
+        renderHeartbeat();
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(generationCalls().length).toBeGreaterThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('persistent failure reporting', () => {
     const refuse = (error: unknown) =>
       rpcMock.mockImplementation(() => Promise.resolve({ data: null, error }));
@@ -253,10 +330,11 @@ describe('RingsideSessionHeartbeat', () => {
       refuse({ code: 'PGRST500', message: 'boom', details: 'more' });
       renderHeartbeat();
 
+      // Failures back off (60 s, then 120 s, each up to 20% longer), so the third lands later.
       await tick(0);
-      await tick(30_000);
+      await tick(75_000);
       expect(loggerWarnMock).not.toHaveBeenCalled();
-      await tick(30_000);
+      await tick(150_000);
       expect(loggerWarnMock).toHaveBeenCalledTimes(1);
       expect(loggerWarnMock).toHaveBeenCalledWith(
         'Ringside presence heartbeat keeps failing',

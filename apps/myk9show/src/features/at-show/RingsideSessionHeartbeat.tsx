@@ -4,6 +4,7 @@ import { getExistingSubscription } from '@myk9/notifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/utils/logger';
+import { createHeartbeatGate } from '@/utils/heartbeatGate';
 import { deriveRingsideRoleFromClaim } from '@/store/ringsideGrantStore';
 import { readDogFavoriteArmbands } from './ringsideDogFavorites';
 import { getAccountUserId } from './dogFavoritesSync';
@@ -14,6 +15,10 @@ import {
 } from './ringsidePasscodeRevocation';
 
 const HEARTBEAT_MS = 30_000;
+/** A heartbeat pending this long is hung; the next tick may start a new one (MYK9-3222). */
+const STALE_AFTER_MS = 60_000;
+/** Longest wait between heartbeats while the database keeps failing. */
+const MAX_BACKOFF_MS = 120_000;
 /** Consecutive failed presence writes before the refusal is reported (once). */
 const FAILURES_BEFORE_REPORT = 3;
 
@@ -40,6 +45,21 @@ function describeError(error: unknown): Record<string, unknown> {
   };
 }
 
+/**
+ * True only for a signed-in, non-anonymous account whose session carries no ringside passcode
+ * claim. The server helper `ringside_claim_generation_current` returns NULL for exactly that
+ * identity, so the call can never revoke anything for it (MYK9-3222). Anything unknown (no
+ * user yet, anonymous, or a passcode claim) is NOT confirmed and keeps checking. Client state
+ * only decides whether to skip an advisory call; the server still enforces every revocation.
+ */
+export function isConfirmedNonPasscodeAccount(
+  user: { is_anonymous?: boolean; app_metadata?: unknown } | null | undefined
+): boolean {
+  if (!user || user.is_anonymous !== false) return false;
+  const kind = (user.app_metadata as { kind?: unknown } | undefined)?.kind;
+  return kind !== 'ringside_passcode';
+}
+
 export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) {
   const { showId } = useParams<{ showId: string }>();
   const location = useLocation();
@@ -53,6 +73,7 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
   // dog keeps push suppression. The revocation check below still runs.
   const claimRole = deriveRingsideRoleFromClaim(user, showId);
   const sendsPresence = claimRole === null || claimRole === 'exhibitor';
+  const skipGenerationCheck = isConfirmedNonPasscodeAccount(user);
   const failures = useRef({ count: 0, reported: false });
   const userId = getAccountUserId(user);
   const route = `${location.pathname}${location.search}`;
@@ -62,6 +83,12 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
     const heartbeatShowId = showId;
     let cancelled = false;
     let endpoint: string | null = null;
+    // One request in flight and backoff while the database struggles (MYK9-3222).
+    const gate = createHeartbeatGate({
+      staleAfterMs: STALE_AFTER_MS,
+      baseMs: HEARTBEAT_MS,
+      maxMs: MAX_BACKOFF_MS,
+    });
 
     function recordFailure(error: unknown) {
       if (isExpectedPresenceFailure(error)) return;
@@ -80,7 +107,7 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
     async function heartbeat() {
       const subscription = sendsPresence ? await getExistingSubscription() : null;
       endpoint = subscription?.endpoint ?? null;
-      if (cancelled) return;
+      if (cancelled) return true;
 
       // J1.3 — a device that denied notifications has no push endpoint, so it
       // never reaches upsert_ringside_session and would miss the revocation
@@ -88,9 +115,14 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       // returns FALSE only for a STALE ringside_passcode claim (NULL when there
       // is no claim, TRUE when current), so we revoke on FALSE alone.
       if (!endpoint) {
-        const { data: generationCurrent } = await supabase.rpc('ringside_claim_generation_current');
+        // A confirmed ordinary account has no passcode claim, so the helper can only return
+        // NULL. Skip the round trip (MYK9-3222); a device with a push endpoint still presences.
+        if (skipGenerationCheck) return true;
+        const { data: generationCurrent, error: generationError } = await supabase.rpc(
+          'ringside_claim_generation_current'
+        );
         if (!cancelled && generationCurrent === false) revokeRingsidePasscodeAccess();
-        return;
+        return !generationError || isExpectedPresenceFailure(generationError);
       }
 
       // SA-011: the passcode is NEVER sent here. A passcode caller is a signed-in
@@ -112,17 +144,27 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       if (error) {
         handleRingsidePasscodeRevoked(error);
         recordFailure(error);
-      } else {
-        failures.current = { count: 0, reported: false };
+        return isExpectedPresenceFailure(error);
       }
+      failures.current = { count: 0, reported: false };
+      return true;
     }
 
-    const runIfVisible = () => {
-      if (document.visibilityState === 'visible') void heartbeat().catch(recordFailure);
+    /** `ignoreBackoff`: a tab coming back to the foreground checks at once, unless one is pending. */
+    const runIfVisible = (ignoreBackoff = false) => {
+      if (document.visibilityState !== 'visible') return;
+      const token = gate.begin({ ignoreBackoff });
+      if (token === null) return;
+      heartbeat()
+        .then(ok => gate.end(token, ok))
+        .catch((error: unknown) => {
+          recordFailure(error);
+          gate.end(token, isExpectedPresenceFailure(error));
+        });
     };
 
     runIfVisible();
-    const interval = window.setInterval(runIfVisible, HEARTBEAT_MS);
+    const interval = window.setInterval(() => runIfVisible(), HEARTBEAT_MS);
 
     const clearPresence = () => {
       if (!endpoint) return;
@@ -134,7 +176,7 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') clearPresence();
-      else runIfVisible();
+      else runIfVisible(true);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -145,7 +187,7 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearPresence();
     };
-  }, [route, showId, userId, sendsPresence]);
+  }, [route, showId, userId, sendsPresence, skipGenerationCheck]);
 
   return <>{children}</>;
 }

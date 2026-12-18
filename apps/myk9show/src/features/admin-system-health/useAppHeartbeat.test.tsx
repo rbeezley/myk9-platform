@@ -91,4 +91,35 @@ describe('useAppHeartbeat', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(rpc).toHaveBeenCalledTimes(2);
   });
+
+  it('does not stack a second beat while the first is still pending', () => {
+    rpc.mockReturnValue(new Promise(() => {}));
+    mount();
+    vi.advanceTimersByTime(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 30_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends again once a pending beat has hung past the stale threshold', () => {
+    rpc.mockReturnValue(new Promise(() => {}));
+    mount();
+    vi.advanceTimersByTime(1);
+    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off after a failed beat, then recovers after a success', async () => {
+    rpc.mockResolvedValue({ error: { message: '504' } });
+    mount();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    // The normal 2-minute tick is now inside the backoff window.
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    rpc.mockResolvedValue({ error: null });
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS * 2);
+    expect(rpc.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
 });

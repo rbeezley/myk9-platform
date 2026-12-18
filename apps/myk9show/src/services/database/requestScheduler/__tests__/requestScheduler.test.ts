@@ -197,3 +197,20 @@ describe('hardening', () => {
     expect(stats.snapshot().inFlightAll).toBe(0);
   });
 });
+
+describe('slot release ordering', () => {
+  it('frees the slot before run() settles, so the next sequential run starts at once', async () => {
+    const stats = createRequestStats();
+    const s = createRequestScheduler({ limits: { screen: 1, background: 1 }, stats });
+    await s.run('screen', async () => 1);
+    expect(stats.snapshot().classes.screen.inFlight).toBe(0);
+    let queued = true;
+    const next = s.run('screen', async () => {
+      queued = false;
+      return 2;
+    });
+    expect(stats.snapshot().classes.screen.queuedNow).toBe(0);
+    await next;
+    expect(queued).toBe(false);
+  });
+});

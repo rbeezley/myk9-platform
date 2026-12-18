@@ -78,12 +78,24 @@ export function createRequestScheduler(options: {
         let onAbort: (() => void) | undefined;
         const launch = (): void => {
           if (onAbort) signal?.removeEventListener('abort', onAbort);
-          stats.started(cls, now() - queuedAt, wasQueued);
-          new Promise<R>(started => started(task())).then(resolve, reject).finally(() => {
+          stats.started(cls, Math.max(0, now() - queuedAt), wasQueued);
+          // The slot is released BEFORE the caller's promise settles, so a caller that runs
+          // again straight after `await run()` never sees its own finished request as in flight.
+          const release = (): void => {
             stats.finished(cls);
             active[lane]--;
             pump(lane);
-          });
+          };
+          new Promise<R>(started => started(task())).then(
+            value => {
+              release();
+              resolve(value);
+            },
+            error => {
+              release();
+              reject(error);
+            }
+          );
         };
         if (active[lane] < limit[lane]) {
           active[lane]++;

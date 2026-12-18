@@ -46,7 +46,8 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
 export const createSessionBoundSupabaseClient = (accessToken: string) =>
   createClient<Database>(supabaseUrl, supabaseAnonKey, {
     accessToken: async () => accessToken,
-    db: { schema: 'public' },
+    // Retries run once, inside createReadDeadlineFetch's budget, as on the main client.
+    db: { schema: 'public', retry: false },
     global: {
       headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
       fetch: withRequestScheduler(createReadDeadlineFetch()),
@@ -63,7 +64,7 @@ export const createSessionBoundSupabaseClient = (accessToken: string) =>
  */
 export const publicSupabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   accessToken: async () => null,
-  db: { schema: 'public' },
+  db: { schema: 'public', retry: false },
   global: {
     headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
     fetch: withRequestScheduler(createReadDeadlineFetch()),

@@ -25,7 +25,6 @@ import { AppointSecretaryDialog } from './AppointSecretaryDialog';
 import { ClubRemovalDialogs } from './ClubRemovalDialogs';
 import { ClubCommitteeSection } from '@/components/committee/ClubCommitteeSection';
 import { useClubMembersManager } from './useClubMembersManager';
-import { useStepUpPromptPending } from '@/features/step-up/ensureRecentReauth';
 
 const MEMBER_NOUN = ['person', 'people'] as const;
 
@@ -77,7 +76,6 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     showAccessUnavailable,
     retryRoster,
   } = useClubMembersManager(clubId);
-  const stepUpPromptPending = useStepUpPromptPending();
 
   // MYK9-2364: one merged list. A source that failed to load is passed as null so its badges read
   // as unknown, never as absent.
@@ -293,7 +291,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
         onAppoint={handleAppointSecretary}
         people={people}
         appointedIds={showManagerIds}
-        isSaving={toggleShowAccessMutation.isPending && !stepUpPromptPending}
+        isSaving={toggleShowAccessMutation.isPending}
       />
 
       <AssignOfficerDialog

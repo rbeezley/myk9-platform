@@ -220,6 +220,17 @@ export async function startLoadPlatformSampler(
         } else {
           resourceSuccesses += 1;
         }
+        if (pressure.flags.includes('stale-cpu')) {
+          // No usable interval: n/a, not 0%, and the baseline stays put so the next
+          // fresh read spans the whole stretch and is flagged as a gap.
+          resourceSeries.push({
+            atMs: sampledAt,
+            intervalSeconds,
+            cpuPercent: Number.NaN,
+            ioPercent: Number.NaN,
+          });
+          return;
+        }
         resourceSeries.push({ atMs: sampledAt, intervalSeconds, ...utilization });
         peakCpuPercent = maxFinite(peakCpuPercent, utilization.cpuPercent);
         peakIoPercent = maxFinite(peakIoPercent, utilization.ioPercent);

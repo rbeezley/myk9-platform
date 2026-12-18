@@ -101,7 +101,9 @@ export function renderStartDistribution(
   const spread = browser ? browser.lastOffsetSeconds - browser.firstOffsetSeconds : undefined;
   const shape =
     spread === undefined
-      ? 'no browser sessions'
+      ? distribution.unattributed
+        ? 'unknown (this artifact predates per-kind start records)'
+        : 'no browser sessions'
       : spread <= SIMULTANEOUS_START_WINDOW_SECONDS
         ? `simultaneous (browsers started within ${round1(spread)} s)`
         : `ramped (browsers started over ${round1(spread)} s, not simultaneously)`;

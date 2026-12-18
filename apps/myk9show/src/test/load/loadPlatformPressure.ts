@@ -79,7 +79,8 @@ export interface PlatformPressureSummary {
   readonly swapInPeakPagesPerSec: number | null;
   readonly swapOutPeakPagesPerSec: number | null;
   readonly majorFaultsPeakPerSec: number | null;
-  readonly oomKills: number;
+  /** Null when no sample could read the counter: unknown is not zero. */
+  readonly oomKills: number | null;
   readonly diskReadPeakMbPerSec: number | null;
   readonly diskWritePeakMbPerSec: number | null;
   readonly staleSamples: number;
@@ -190,11 +191,12 @@ export function pressureInterval(
   if (cpu.reset) flags.add('counter-reset');
   // No CPU time advanced at all: the counters did not move, so the interval says
   // nothing about load. Reporting it as 0% would credit a stale read as healthy.
-  const stale = cpu.total <= 0;
+  // A reset is a different problem (the instance restarted), not a stale read.
+  const stale = !cpu.reset && cpu.total <= 0;
   if (stale) flags.add('stale-cpu');
   if (intervalSeconds > nominalIntervalSeconds * GAP_FACTOR) flags.add('gap');
   const share = (...modes: string[]) =>
-    stale
+    stale || cpu.reset
       ? null
       : round1(
           (modes.reduce((sum, mode) => sum + (cpu.byMode.get(mode) ?? 0), 0) / cpu.total) * 100
@@ -202,7 +204,8 @@ export function pressureInterval(
 
   const before = previous.pressure;
   const after = current.pressure;
-  const usable = Number.isFinite(intervalSeconds) && intervalSeconds > 0;
+  // A stale interval carries no rates: a 0 would dilute means and hide the load.
+  const usable = !stale && Number.isFinite(intervalSeconds) && intervalSeconds > 0;
   const seconds = usable ? intervalSeconds : Number.NaN;
   let missing = !before || !after;
   const delta = (field: keyof Omit<PressureCounters, 'diskByDevice'>): Delta => {
@@ -219,12 +222,16 @@ export function pressureInterval(
   let diskRead: number | null = null;
   let diskWrite: number | null = null;
   let busiestIoSeconds = -1;
+  let diskReset = false;
   for (const [device, now] of after?.diskByDevice ?? []) {
     const then = before?.diskByDevice.get(device);
     const io = counterDelta(then?.ioSeconds, now.ioSeconds);
     const read = counterDelta(then?.readBytes, now.readBytes);
     const written = counterDelta(then?.writtenBytes, now.writtenBytes);
-    if (io.reset || read.reset || written.reset) flags.add('counter-reset');
+    if (io.reset || read.reset || written.reset) {
+      flags.add('counter-reset');
+      diskReset = true;
+    }
     if (io.value === null || read.value === null || written.value === null) continue;
     if (io.value > busiestIoSeconds) {
       busiestIoSeconds = io.value;
@@ -232,7 +239,7 @@ export function pressureInterval(
       diskWrite = usable ? written.value / MIB / seconds : null;
     }
   }
-  if (busiestIoSeconds < 0) missing = true;
+  if (busiestIoSeconds < 0 && !diskReset) missing = true;
 
   const swapUsedBytes =
     after?.swapTotalBytes !== undefined && after.swapFreeBytes !== undefined
@@ -304,7 +311,9 @@ export function summarizePressureSeries(
     swapInPeakPagesPerSec: peak(series.map(s => s.swapInPagesPerSec)),
     swapOutPeakPagesPerSec: peak(series.map(s => s.swapOutPagesPerSec)),
     majorFaultsPeakPerSec: peak(series.map(s => s.majorFaultsPerSec)),
-    oomKills: series.reduce((sum, sample) => sum + (sample.oomKills ?? 0), 0),
+    oomKills: series.some(sample => sample.oomKills !== null)
+      ? series.reduce((sum, sample) => sum + (sample.oomKills ?? 0), 0)
+      : null,
     diskReadPeakMbPerSec: peak(series.map(s => s.diskReadMbPerSec)),
     diskWritePeakMbPerSec: peak(series.map(s => s.diskWriteMbPerSec)),
     staleSamples: count('stale-cpu'),
@@ -333,12 +342,16 @@ export function renderPressureEvidence(
     const flags = sample.flags.length > 0 ? sample.flags.join(', ') : '';
     return `| ${offset >= 0 ? '+' : ''}${offset} s | ${Math.round(sample.intervalSeconds)} s | ${cell(sample.cpuExecutionPercent, '%')} | ${cell(sample.cpuIowaitPercent, '%')} | ${cell(sample.cpuStealPercent, '%')} | ${cell(sample.memAvailableMb)} | ${cell(sample.swapUsedMb)} | ${cell(sample.swapInPagesPerSec)} / ${cell(sample.swapOutPagesPerSec)} | ${cell(sample.majorFaultsPerSec)} | ${cell(sample.diskReadMbPerSec)} / ${cell(sample.diskWriteMbPerSec)} | ${cell(sample.oomKills)} | ${flags} |`;
   });
-  const lost = summary.staleSamples + summary.gapSamples + summary.missingMetricSamples;
+  const lost =
+    summary.staleSamples +
+    summary.gapSamples +
+    summary.missingMetricSamples +
+    summary.counterResetSamples;
   return [
     `- CPU executing (user+system) peak / disk-wait (iowait) peak / hypervisor steal peak: ${cell(summary.cpuExecutionPeakPercent, '%')} / ${cell(summary.cpuIowaitPeakPercent, '%')} / ${cell(summary.cpuStealPeakPercent, '%')}`,
     `- Memory available minimum / committed peak: ${cell(summary.memAvailableMinMb, ' MB')} / ${cell(summary.memCommittedPeakMb, ' MB')}`,
     `- Swap used peak / swap-in peak / swap-out peak: ${cell(summary.swapUsedPeakMb, ' MB')} / ${cell(summary.swapInPeakPagesPerSec, ' pages/s')} / ${cell(summary.swapOutPeakPagesPerSec, ' pages/s')}`,
-    `- Major page faults peak: ${cell(summary.majorFaultsPeakPerSec, '/s')}; out-of-memory kills: ${summary.oomKills}`,
+    `- Major page faults peak: ${cell(summary.majorFaultsPeakPerSec, '/s')}; out-of-memory kills: ${cell(summary.oomKills)}`,
     `- Disk read / write peak (busiest device): ${cell(summary.diskReadPeakMbPerSec, ' MB/s')} / ${cell(summary.diskWritePeakMbPerSec, ' MB/s')}`,
     `- Telemetry quality: ${summary.samples} samples; ${summary.staleSamples} stale CPU (not credited as healthy), ${summary.gapSamples} after a lost sample, ${summary.missingMetricSamples} missing metrics, ${summary.counterResetSamples} counter resets${lost > 0 ? ' — read the peaks above as lower bounds' : ''}`,
     '',

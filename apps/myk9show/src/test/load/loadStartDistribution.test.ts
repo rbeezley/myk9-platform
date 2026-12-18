@@ -60,6 +60,12 @@ describe('start distribution', () => {
     expect(summary?.unattributed?.count).toBe(1);
   });
 
+  it('does not claim there were no browsers when the artifact has no session kinds', () => {
+    const text = renderStartDistribution([interval(1, 0, undefined)], undefined);
+    expect(text).toContain('predates per-kind start records');
+    expect(text).not.toContain('no browser sessions');
+  });
+
   it('says so when nothing started', () => {
     expect(renderStartDistribution([], undefined)).toContain('missing');
   });

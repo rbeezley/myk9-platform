@@ -164,6 +164,64 @@ describe('pressureInterval', () => {
   });
 });
 
+describe('pressureInterval edge cases (review of PR 5424)', () => {
+  it('gives a stale interval no rates, so it cannot dilute a mean', () => {
+    const same = counters(response({ ...BASE, ioSeconds: 5, readMb: 10 }));
+    const sample = pressureInterval(same, same, 1, 60);
+    expect(sample.swapInPagesPerSec).toBeNull();
+    expect(sample.majorFaultsPerSec).toBeNull();
+    expect(sample.diskReadMbPerSec).toBeNull();
+  });
+
+  it('treats a CPU counter reset as a reset, not as a stale read or a fabricated share', () => {
+    const sample = pressureInterval(
+      counters(response({ ...BASE, iowait: 500, steal: 50 })),
+      // user and idle restarted near zero; iowait and steal advanced slightly.
+      counters(response({ user: 1, system: 1, iowait: 501, idle: 1, steal: 51 })),
+      1,
+      60
+    );
+    expect(sample.flags).toContain('counter-reset');
+    expect(sample.flags).not.toContain('stale-cpu');
+    expect(sample.cpuIowaitPercent).toBeNull();
+    expect(sample.cpuStealPercent).toBeNull();
+  });
+
+  it('reports a reset disk device as a reset, not as missing metrics', () => {
+    const sample = pressureInterval(
+      counters(response({ ...BASE, ioSeconds: 500, readMb: 900, writtenMb: 900 })),
+      counters(response({ ...BASE, user: 130, ioSeconds: 2, readMb: 1, writtenMb: 1 })),
+      1,
+      60
+    );
+    expect(sample.flags).toContain('counter-reset');
+    expect(sample.flags).not.toContain('missing-metrics');
+  });
+
+  it('reports OOM kills as n/a, not 0, when the counter was never exposed', () => {
+    const series = [
+      pressureInterval(
+        counters(response(BASE, ['node_vmstat_oom_kill'])),
+        counters(response({ ...BASE, user: 130 }, ['node_vmstat_oom_kill'])),
+        1,
+        60
+      ),
+    ];
+    expect(summarizePressureSeries(series)?.oomKills).toBeNull();
+    expect(renderPressureEvidence(series, 0)).toContain('out-of-memory kills: n/a');
+  });
+
+  it('warns that peaks are lower bounds when a counter reset happened', () => {
+    const reset = pressureInterval(
+      counters(response({ ...BASE, pswpout: 5000 })),
+      counters(response({ ...BASE, user: 130, pswpout: 10 })),
+      1,
+      60
+    );
+    expect(renderPressureEvidence([reset], 0)).toContain('lower bounds');
+  });
+});
+
 describe('pressure summary and report', () => {
   const calm = pressureInterval(
     counters(response(BASE)),

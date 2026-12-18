@@ -197,5 +197,32 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
       failures: [{ kind: 'stale-counters', count: 1 }],
     });
     expect(result.pressureSummary?.staleSamples).toBe(1);
+    // n/a in the series, so it cannot dilute the IO mean or the peaks.
+    expect(Number.isNaN(result.resourceSeries?.at(-1)?.cpuPercent)).toBe(true);
+    expect(Number.isNaN(result.resourceSeries?.at(-1)?.ioPercent)).toBe(true);
+  });
+
+  it('measures the read after a stale one over the whole stretch, flagged as a gap', async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    const live = advancingCounters(100);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementationOnce(async () => counters(100)) // baseline
+        .mockImplementationOnce(async () => counters(100)) // stale: nothing moved
+        .mockImplementation(live)
+    );
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(60_000); // stale read
+    await vi.advanceTimersByTimeAsync(60_000); // recovery read
+    const result = await sampler.stop();
+
+    const recovered = result.pressureSeries?.find(sample => !sample.flags.includes('stale-cpu'));
+    expect(recovered?.intervalSeconds).toBe(120);
+    expect(recovered?.flags).toContain('gap');
   });
 });

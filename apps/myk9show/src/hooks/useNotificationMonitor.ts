@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useNotificationDelivery } from '@/hooks/useNotificationDelivery';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
-import { fetchNotificationSnapshot } from '@/hooks/notificationSnapshotSources';
+import { fetchClassSnapshot, fetchNotificationSnapshot } from '@/hooks/notificationSnapshotSources';
+import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnapshotMerge';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
-import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
+import {
+  subscribeToShowChanges,
+  type ShowChangeSignal,
+} from '@/features/show-live-sync/showChangeSignal';
 import {
   buildYourTurnPayload,
   buildClassStartingPayload,
@@ -168,6 +172,8 @@ export function useNotificationMonitor(): void {
     preferences.enabled && userWithRoles && hasWatched ? showIds : EMPTY_SHOW_IDS
   );
 
+  const queryClient = useQueryClient();
+  const queryClientRef = useRef(queryClient);
   const snapshotQuery = useQuery({
     queryKey: ['notification-monitor', 'entries', showIds],
     queryFn: async (): Promise<NotificationSnapshot> => {
@@ -208,6 +214,10 @@ export function useNotificationMonitor(): void {
   // post-away baseline the moment the app is visible again.
   const refreshNowRef = useRef<(() => void) | null>(null);
   const userIdRef = useRef<string | null>(userWithRoles?.id ?? null);
+  // MYK9-3205: the last snapshot processed, the base a narrow read is folded into.
+  const latestSnapshotRef = useRef<NotificationSnapshot | null>(null);
+  // Whose snapshot that is: never the base of another user's narrow read.
+  const latestSnapshotUserRef = useRef<string | null>(null);
 
   const deliverRef = useRef(deliver);
   const preferencesRef = useRef(preferences);
@@ -216,6 +226,7 @@ export function useNotificationMonitor(): void {
   const currentUserId = userWithRoles?.id ?? null;
   useLayoutEffect(() => {
     userIdRef.current = currentUserId;
+    queryClientRef.current = queryClient;
     deliverRef.current = deliver;
     preferencesRef.current = preferences;
     userDogIdsRef.current = userDogIds;
@@ -285,6 +296,8 @@ export function useNotificationMonitor(): void {
 
   const processSnapshot = useCallback(
     (snapshot: NotificationSnapshot) => {
+      latestSnapshotRef.current = snapshot;
+      latestSnapshotUserRef.current = userIdRef.current;
       const classLookup = new Map<string, ClassRow>();
       const entriesByClass = new Map<string, ShowEntry[]>();
       const nextDogNames = new Map<string, string>();
@@ -455,6 +468,54 @@ export function useNotificationMonitor(): void {
     let inFlight = false;
     let pending = false;
     let disposed = false;
+    // What the signals since the last read asked for. A full read (resume, rejoin, first
+    // baseline, a failed narrow read) rereads every show; otherwise a signal that names classes
+    // rereads only those, and one that does not (a class moved or deleted, or an unscoped
+    // change) rereads only its own show (MYK9-3205).
+    let fullPending = false;
+    const showsPending = new Set<string>();
+    const classesPending = new Map<string, Set<string>>();
+
+    const readNarrow = async (
+      base: NotificationSnapshot,
+      shows: Set<string>,
+      classes: Map<string, Set<string>>
+    ): Promise<NotificationSnapshot> => {
+      type Read = Awaited<ReturnType<typeof fetchNotificationSnapshot>>;
+      const showReads = new Map<string, Read>();
+      const classReads: Array<{ showId: string; ids: Set<string>; fresh: Read }> = [];
+      const readShow = async (showId: string) => {
+        showReads.set(showId, await fetchNotificationSnapshot([showId]));
+      };
+      await Promise.all([
+        ...[...shows].map(readShow),
+        ...[...classes]
+          .filter(([showId]) => !shows.has(showId))
+          .map(async ([showId, ids]) => {
+            classReads.push({ showId, ids, fresh: await fetchClassSnapshot([...ids]) });
+          }),
+      ]);
+      // Fold every read into the newest snapshot, not the one this read began from: a full
+      // read may have landed meanwhile and other shows must not go back in time. A class read
+      // that cannot be trusted (a class vanished or moved, or is new to the monitor) is never
+      // patched in: its whole show is read instead and the fold is done again.
+      const fold = () => {
+        let next: NotificationSnapshot = latestSnapshotRef.current ?? base;
+        for (const [showId, fresh] of showReads) next = mergeShowSnapshot(next, fresh, showId);
+        const failed = new Set<string>();
+        for (const { showId, ids, fresh } of classReads) {
+          if (showReads.has(showId)) continue;
+          const merged = mergeClassSnapshot(next, fresh, ids, showId);
+          if (merged) next = merged;
+          else failed.add(showId);
+        }
+        return { next, failed };
+      };
+      const first = fold();
+      if (first.failed.size === 0) return first.next;
+      await Promise.all([...first.failed].map(readShow));
+      return fold().next;
+    };
 
     const refresh = async (): Promise<void> => {
       if (inFlight) {
@@ -462,12 +523,39 @@ export function useNotificationMonitor(): void {
         return;
       }
       inFlight = true;
+      const base = latestSnapshotRef.current;
+      // A narrow read only refreshes what a signal named, so it can never be the baseline after
+      // an away period, and never builds on another user's snapshot.
+      const full =
+        fullPending ||
+        !base ||
+        awaySinceLastBaselineRef.current ||
+        latestSnapshotUserRef.current !== userIdRef.current;
+      const shows = new Set(showsPending);
+      const classes = new Map(classesPending);
+      fullPending = false;
+      showsPending.clear();
+      classesPending.clear();
       try {
-        const result = await refetchSnapshot();
-        if (!disposed && result.data) processSnapshot(result.data);
+        if (full) {
+          const result = await refetchSnapshot();
+          // A failed refetch resolves with the cache's older data: it must not rewind the
+          // observed state, and the next read is a full one.
+          if (result.isError) fullPending = true;
+          if (!disposed && result.data && !result.isError) processSnapshot(result.data);
+        } else if (shows.size > 0 || classes.size > 0) {
+          const next = await readNarrow(base, shows, classes);
+          if (!disposed) {
+            // Keep the query cache as new as the monitor, so a cached older snapshot can never
+            // be handed back (a returning show key, a failed refetch).
+            queryClientRef.current.setQueryData(['notification-monitor', 'entries', showIds], next);
+            processSnapshot(next);
+          }
+        }
       } catch {
         // The next signal, the 30-second poll while channels are down, or the
-        // rejoin refresh repairs a transient failure.
+        // rejoin refresh repairs a transient failure; the next read is a full one.
+        fullPending = true;
       } finally {
         inFlight = false;
         if (!disposed && pending) {
@@ -481,14 +569,43 @@ export function useNotificationMonitor(): void {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         timer = null;
+        // A hidden tab alerts on nothing; the resume refresh is a full baseline.
+        if (document.visibilityState === 'hidden' && awaySinceLastBaselineRef.current) {
+          fullPending = true;
+          return;
+        }
         void refresh();
       }, REFRESH_DEBOUNCE_MS);
     };
 
-    const unsubscribes = showIds.map(showId => subscribeToShowChanges(showId, nudge));
-    refreshNowRef.current = () => void refresh();
+    const onSignal = (showId: string, signal: ShowChangeSignal) => {
+      // Paperwork changes nothing the monitor alerts on.
+      if (signal.table === 'paperwork_prints') return;
+      if (signal.id) {
+        // A class moved or was deleted: its show's classes and entries are reread.
+        showsPending.add(showId);
+      } else if (!signal.classIds?.length) {
+        // Legacy or unscoped: nothing says what changed, so read everything.
+        fullPending = true;
+      } else {
+        const ids = classesPending.get(showId) ?? new Set<string>();
+        for (const classId of signal.classIds) ids.add(classId);
+        classesPending.set(showId, ids);
+      }
+      nudge();
+    };
+
+    const unsubscribes = showIds.map(showId =>
+      subscribeToShowChanges(showId, signal => onSignal(showId, signal))
+    );
+    refreshNowRef.current = () => {
+      fullPending = true;
+      void refresh();
+    };
     return () => {
       disposed = true;
+      // The base of a narrow read belongs to these shows and this user; the next read is full.
+      latestSnapshotRef.current = null;
       refreshNowRef.current = null;
       if (timer) clearTimeout(timer);
       for (const unsubscribe of unsubscribes) unsubscribe();
@@ -501,8 +618,10 @@ export function useNotificationMonitor(): void {
   // re-enable so the next snapshot is the silent baseline even when unchanged.
   const wasQueryEnabledRef = useRef(queryEnabled);
   useEffect(() => {
-    if (!queryEnabled) observedRef.current = null;
-    else if (!wasQueryEnabledRef.current) refreshNowRef.current?.();
+    if (!queryEnabled) {
+      observedRef.current = null;
+      latestSnapshotRef.current = null;
+    } else if (!wasQueryEnabledRef.current) refreshNowRef.current?.();
     wasQueryEnabledRef.current = queryEnabled;
   }, [queryEnabled]);
 

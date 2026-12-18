@@ -34,7 +34,7 @@ class TestTable extends ReplicatedTable<LocalRow> {
 const BUFFER = 60_000;
 const W = 10_000_000; // the watermark the replica holds (server ms)
 
-function adapterFor(rows: RemoteRow[], mustRead?: () => boolean) {
+function adapterFor(rows: RemoteRow[], mustRead?: () => boolean, coversMore?: () => boolean) {
   const adapter: SyncReplicatedTableAdapter<RemoteRow, LocalRow> = {
     fetchRemoteRows: vi.fn(async () => rows),
     getRemoteRowCount: vi.fn(async () => 1),
@@ -42,6 +42,7 @@ function adapterFor(rows: RemoteRow[], mustRead?: () => boolean) {
     getRemoteUpdatedAt: r => parseUpdatedAtMs(r.updated_at),
     toLocalRow: r => ({ id: r.id, name: r.name }),
     ...(mustRead ? { mustReadDespiteChangeProbe: mustRead } : {}),
+    ...(coversMore ? { changeProbeCoversMoreThanRead: coversMore } : {}),
   };
   return adapter;
 }
@@ -152,6 +153,81 @@ describe('syncReplicatedTable change probe (MYK9-3017)', () => {
     const failed = await sync(adapter, probe());
     expect(failed.success).toBe(false);
     await sync(adapter, probe());
+    expect(adapter.fetchRemoteRows).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('syncReplicatedTable probe wider than the read (MYK9-3198)', () => {
+  let table: TestTable;
+  const watermark = async () => (await table.getSyncMetadata())?.lastIncrementalSyncAt;
+
+  beforeEach(async () => {
+    resetChangeProbeReads();
+    resetRemoteCountCadenceForTests();
+    const { databaseManager } = await import('./core/DatabaseManager');
+    await databaseManager.reset();
+    table = new TestTable(`probe_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+    await table.set('1', { id: '1', name: 'Kept' });
+    await table.updateSyncMetadata({ lastIncrementalSyncAt: W, lastFullSyncAt: Date.now() });
+  });
+
+  const sync = (
+    adapter: SyncReplicatedTableAdapter<RemoteRow, LocalRow>,
+    p: ChangeProbeAnswer,
+    over: Partial<SyncOptions> = {}
+  ) =>
+    syncReplicatedTable(
+      table,
+      adapter,
+      {},
+      { incrementalBufferMs: BUFFER, changeProbe: p, ...over }
+    );
+
+  it('moves the watermark to the probe clock when the narrower read comes back empty', async () => {
+    const adapter = adapterFor([], undefined, () => true);
+    await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W + 10 * BUFFER);
+  });
+
+  it('leaves the watermark alone when the probe covers exactly what the read does', async () => {
+    const adapter = adapterFor([], undefined, () => false);
+    await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W);
+    const plain = adapterFor([]);
+    await sync(plain, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W);
+  });
+
+  it('leaves the watermark alone when the read returned rows, or the probe said nothing moved', async () => {
+    const withRow = adapterFor(
+      [{ id: '2', name: 'New', updated_at: W + 5 }],
+      undefined,
+      () => true
+    );
+    await sync(withRow, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W + 5);
+    const quiet = adapterFor([], undefined, () => true);
+    await sync(quiet, probe({ changed: false, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W + 5);
+  });
+
+  it('never moves it on a full sync or for a probe about another watermark', async () => {
+    const adapter = adapterFor([], undefined, () => true);
+    await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }), {
+      forceFullSync: true,
+    });
+    expect(await watermark()).not.toBe(W + 10 * BUFFER);
+    const before = await watermark();
+    await sync(adapter, probe({ changed: true, watermark: W - 1, serverNow: W + 20 * BUFFER }));
+    expect(await watermark()).toBe(before);
+  });
+
+  it('settles afterwards: the next quiet probe skips the read', async () => {
+    const adapter = adapterFor([], undefined, () => true);
+    await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    const w = (await watermark()) as number;
+    await sync(adapter, probe({ watermark: w, changed: false, serverNow: w + BUFFER }));
+    await sync(adapter, probe({ watermark: w, changed: false, serverNow: w + 2 * BUFFER }));
     expect(adapter.fetchRemoteRows).toHaveBeenCalledTimes(2);
   });
 });

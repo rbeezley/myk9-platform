@@ -43,6 +43,13 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
    */
   mustReadDespiteChangeProbe?(): boolean | Promise<boolean>;
   /**
+   * MYK9-3198: true when the probe answers about more rows than this pass's read covers (a device
+   * that keeps only the shows it attends, while the probe checks every show it may read). Lets an
+   * empty read move the watermark to the probe's clock instead of leaving it behind a row the read
+   * can never return.
+   */
+  changeProbeCoversMoreThanRead?(): boolean | Promise<boolean>;
+  /**
    * Return the server-side row count visible to this sync scope. This count is
    * persisted separately from the local cache count so quota eviction cannot
    * make a partial replica appear complete.

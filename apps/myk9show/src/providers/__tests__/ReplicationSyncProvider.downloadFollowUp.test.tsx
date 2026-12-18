@@ -181,10 +181,14 @@ const downloadToastCalls = () =>
     .mock.calls.filter(([message]) => String(message).startsWith("We couldn't refresh"));
 const failure = { success: false, error: 'permission denied' };
 
-// MYK9-2748: a first-time download failure waits for ONE follow-up pass (about 10 s), not the
-// 60 s to 5 min poll, before it may toast.
+// MYK9-2748: a first-time download failure waits for ONE follow-up pass (10 to 20 s since
+// MYK9-3198 added jitter), not the 60 s to 5 min poll, before it may toast. Random is pinned to 0
+// (the 10 s floor) unless a test says otherwise; the follow-up retries only the failed tables.
 describe('ReplicationSyncProvider: first download failure follow-up', () => {
-  async function startWithArmbandsFailing(runFullPass = true) {
+  let randomSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+  async function startWithArmbandsFailing(runFullPass = true, random = 0) {
+    randomSpy = vi.spyOn(Math, 'random').mockReturnValue(random);
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(2_000_000);
     setVisibility('visible');
@@ -211,6 +215,7 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
   }
 
   afterEach(() => {
+    randomSpy?.mockRestore();
     setVisibility('visible');
     vi.useRealTimers();
   });
@@ -264,5 +269,20 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
       await vi.advanceTimersByTimeAsync(10_500);
     });
     expect(syncSpies.armbands.mock.calls.length).toBe(before + 1);
+  });
+
+  it('retries only the table that failed, and waits longer when the jitter is high', async () => {
+    await startWithArmbandsFailing(true, 0.999);
+    const armbandsBefore = syncSpies.armbands.mock.calls.length;
+    const entriesBefore = syncSpies.entries.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(syncSpies.armbands.mock.calls.length).toBe(armbandsBefore);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(syncSpies.armbands.mock.calls.length).toBe(armbandsBefore + 1);
+    expect(syncSpies.entries.mock.calls.length).toBe(entriesBefore);
   });
 });

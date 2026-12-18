@@ -12,8 +12,15 @@ export interface SyncFailedEventDetail {
 }
 
 export const DOWNLOAD_SYNC_FAILURE_TOAST_ID = 'replication-download-failed';
-/** MYK9-2748: how long a first-time download failure waits for its one follow-up pass. */
+/** MYK9-2748: the least a first-time download failure waits for its one follow-up pass. */
 export const DOWNLOAD_FOLLOW_UP_MS = 10_000;
+/** MYK9-3198: random extra wait on top, so phones that failed together do not retry together. */
+export const DOWNLOAD_FOLLOW_UP_JITTER_MS = 10_000;
+
+/** One follow-up's delay: `DOWNLOAD_FOLLOW_UP_MS` plus up to `DOWNLOAD_FOLLOW_UP_JITTER_MS`. */
+export function downloadFollowUpDelayMs(random: () => number = Math.random): number {
+  return DOWNLOAD_FOLLOW_UP_MS + Math.floor(random() * DOWNLOAD_FOLLOW_UP_JITTER_MS);
+}
 
 const NON_SCORING_RINGSIDE_FIELDS = new Set([
   'run_order',

@@ -308,6 +308,9 @@ export class ReplicatedArmbandsTable extends ReplicatedTable<ReplicatedArmband> 
       // proof (MYK9-880): when an account's LAST visible armband is hard-deleted,
       // its copy stays until a later full sync returns at least one row.
       cleanupStaleRowsOnFullSync: true,
+      // MYK9-3198: the change probe checks every armband this account may read; a filtered read
+      // covers only the attended shows, so an empty read must be able to move the watermark.
+      changeProbeCoversMoreThanRead: () => attended !== null,
       // Only a filtered pass narrows the device's own scope; an unfiltered one reads the whole table.
       ...(attended
         ? {

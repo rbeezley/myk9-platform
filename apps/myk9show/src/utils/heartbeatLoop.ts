@@ -45,30 +45,40 @@ export function startHeartbeatLoop({
   let inFlight = false;
   let startedAt = 0;
   let failures = 0;
-  let dueAt = 0;
+  /** Earliest time a failed run may be retried; 0 when healthy. */
+  let retryAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
 
   function schedule(delayMs: number) {
     clearTimeout(timer);
-    dueAt = Date.now() + delayMs;
     timer = setTimeout(start, delayMs);
-  }
-
-  /** Next wait, measured from the start of the run that just ended. */
-  function nextDelay(): number {
-    const target =
-      failures > 0 ? Math.min(maxMs, baseMs * 2 ** failures) * (0.8 + random() * 0.2) : baseMs;
-    return Math.max(0, target - (Date.now() - startedAt));
   }
 
   function finish(token: number, outcome: boolean | null) {
     if (stopped || token !== seq) return;
+    // Invalidate the token: a late answer from an abandoned run must not count again.
+    seq += 1;
     clearTimeout(watchdog);
     inFlight = false;
-    if (outcome === true) failures = 0;
-    else if (outcome === false) failures += 1;
-    schedule(nextDelay());
+    const now = Date.now();
+    const sinceStart = now - startedAt;
+    if (outcome === true) {
+      failures = 0;
+      retryAt = 0;
+    } else if (outcome === false) {
+      failures += 1;
+      retryAt = startedAt + Math.min(maxMs, baseMs * 2 ** failures) * (0.8 + random() * 0.2);
+    }
+    // A skipped run (null) attempted nothing: it keeps any retry deadline as it was, and checks
+    // again after the normal wait, so a deadline that passed while hidden is still honoured.
+    const wait =
+      failures === 0
+        ? baseMs - sinceStart
+        : outcome === null
+          ? Math.max(retryAt - now, baseMs - sinceStart)
+          : retryAt - now;
+    schedule(Math.max(0, wait));
   }
 
   function start() {
@@ -93,7 +103,7 @@ export function startHeartbeatLoop({
     kick({ ignoreBackoff = false } = {}) {
       if (stopped) return;
       if (inFlight && Date.now() - startedAt < staleAfterMs) return;
-      if (!ignoreBackoff && failures > 0 && dueAt > Date.now()) return;
+      if (!ignoreBackoff && failures > 0 && retryAt > Date.now()) return;
       start();
     },
     stop() {

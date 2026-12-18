@@ -59,15 +59,16 @@ describe('startHeartbeatLoop', () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
-  it('leaves the backoff alone when nothing was attempted', async () => {
+  it('keeps the retry deadline when nothing was attempted, and never extends it', async () => {
     const run = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(null);
     startHeartbeatLoop({ ...OPTIONS, run, random: () => 1 });
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(60_001);
     expect(run).toHaveBeenCalledTimes(2);
-    // Still backed off (second failure level) after a skipped run.
+    // The deadline (60 s) already passed, so the next check is one normal wait later, not a
+    // whole new backoff window.
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenCalledTimes(3);
   });
 
   it('abandons a hung run after staleAfterMs and treats it as a failure', async () => {
@@ -125,5 +126,60 @@ describe('startHeartbeatLoop', () => {
     loop.kick({ ignoreBackoff: true });
     await vi.advanceTimersByTimeAsync(300_000);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a late answer from an abandoned run only once, and not after the retry started', async () => {
+    let resolveFirst: (value: boolean) => void = () => {};
+    const run = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<boolean>(resolve => (resolveFirst = resolve)))
+      .mockResolvedValue(false);
+    startHeartbeatLoop({ ...OPTIONS, run, random: () => 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Abandoned at 60 s (failure 1), retry due at 60 s: it starts, fails (failure 2, wait 120 s).
+    await vi.advanceTimersByTimeAsync(2);
+    expect(run).toHaveBeenCalledTimes(2);
+    // The abandoned run answers late with a success: ignored, so the backoff stays.
+    resolveFirst(true);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not count a late failure of an abandoned run a second time', async () => {
+    let rejectFirst: () => void = () => {};
+    const run = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Promise<boolean>((_, reject) => (rejectFirst = () => reject(new Error('late'))))
+      )
+      .mockResolvedValue(true);
+    startHeartbeatLoop({ ...OPTIONS, run, random: () => 1 });
+    await vi.advanceTimersByTimeAsync(59_999);
+    // Abandoned at 60 s (failure 1, retry due now), then the late failure arrives before the retry.
+    await vi.advanceTimersByTimeAsync(0);
+    rejectFirst();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a retry deadline that passed while the tab was hidden', async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(true);
+    const loop = startHeartbeatLoop({ ...OPTIONS, run, random: () => 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    // Failure at 0 s: retry at 60 s, where the hidden tab skips (null).
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(run).toHaveBeenCalledTimes(2);
+    // Back in the foreground well after the deadline: runs at once, no new backoff window.
+    await vi.advanceTimersByTimeAsync(5_000);
+    loop.kick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(3);
   });
 });

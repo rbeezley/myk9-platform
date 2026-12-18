@@ -449,6 +449,7 @@ describe('RingsideSessionHeartbeat', () => {
     }
 
     beforeEach(() => {
+      rpcMock.mockImplementation(() => Promise.resolve({ data: null, error: null }));
       vi.useFakeTimers({ shouldAdvanceTime: true });
     });
     afterEach(() => {

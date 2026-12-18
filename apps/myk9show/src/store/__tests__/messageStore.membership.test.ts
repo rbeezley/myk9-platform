@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMessageStore } from '../messageStore';
-import type { DbMessage, DbThread } from '../messageStore.types';
+import type { DbThread } from '../messageStore.types';
 import type { LiveSignalStatus } from '@/features/show-live-sync/liveSignalChannel';
 
 const live = vi.hoisted(() => ({

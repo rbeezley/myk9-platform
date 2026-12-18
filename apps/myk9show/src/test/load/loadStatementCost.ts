@@ -24,6 +24,8 @@ export interface StatementTotals {
 
 export const TOP_STATEMENTS_IN_EVIDENCE = 15;
 export const STATEMENT_TEXT_CHARS = 160;
+/** A per-minute rate over a shorter window is rounding noise, so it is left out. */
+const MIN_RATE_WINDOW_MINUTES = 0.5;
 
 /** All statements, not only the top 20 kept in `statementDeltas`. */
 export function statementTotals(
@@ -45,15 +47,32 @@ export function statementTotals(
   return totals;
 }
 
-/** queryid is a signed bigint; anything else is refused rather than put into SQL. */
+export const WITHHELD_STATEMENT_TEXT = '(utility or non-DML statement; text withheld)';
+
+/**
+ * The evidence is uploaded to public workflow artifacts, so raw statement text must never be
+ * published. pg_stat_statements replaces constants with $n only for plannable DML; utility
+ * statements (SET, ALTER ROLE, DO, COPY) and comments keep their literals. This keeps the text
+ * of SELECT/INSERT/UPDATE/DELETE/WITH after stripping comments, in this database only, and
+ * withholds everything else (MYK9-2932 refuses to expose raw text for the same reason).
+ *
+ * queryid is a signed bigint; anything else is refused rather than put into SQL.
+ */
 export function statementTextSql(queryIds: readonly string[]): string {
+  if (queryIds.length === 0) throw new Error('No statement ids to look up.');
   for (const id of queryIds) {
     if (!/^-?\d{1,20}$/.test(id)) throw new Error('Statement id was not a bigint.');
   }
+  const stripped = `regexp_replace(regexp_replace(query, '/\\*.*?\\*/', ' ', 'g'), '--[^\n]*', ' ', 'g')`;
   return `
-SELECT queryid::text, left(regexp_replace(query, '\\s+', ' ', 'g'), ${STATEMENT_TEXT_CHARS})
+SELECT queryid::text,
+  CASE WHEN ${stripped} ~* '^\\s*(select|insert|update|delete|with)\\s'
+    THEN left(regexp_replace(${stripped}, '\\s+', ' ', 'g'), ${STATEMENT_TEXT_CHARS})
+    ELSE '${WITHHELD_STATEMENT_TEXT}'
+  END
 FROM pg_stat_statements
-WHERE queryid IN (${queryIds.join(', ')});
+WHERE queryid IN (${queryIds.join(', ')})
+  AND dbid = (SELECT oid FROM pg_database WHERE datname = current_database());
 `;
 }
 
@@ -115,7 +134,7 @@ export function renderDatabaseCost(input: DatabaseCostInput): string {
     `- Total database time: ${round(totals.totalExecTimeMs / 1_000, 2)} s over ${totals.calls} calls (${totals.statements} distinct statements)`,
     `- Sessions: ${sessions}`,
     `- Database time per session: ${Number.isFinite(perSession) ? `${round(perSession)} ms` : 'not available (no sessions)'}${
-      Number.isFinite(perSession) && Number.isFinite(minutes) && minutes > 0
+      Number.isFinite(perSession) && Number.isFinite(minutes) && minutes >= MIN_RATE_WINDOW_MINUTES
         ? ` (${round(perSession / minutes)} ms per session per minute over ${round(minutes)} min)`
         : ''
     }`,

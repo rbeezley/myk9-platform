@@ -6,6 +6,7 @@ import {
   renderDatabaseCost,
   statementTextSql,
   statementTotals,
+  WITHHELD_STATEMENT_TEXT,
 } from './loadStatementCost';
 
 const delta = (queryId: string, calls: number, totalExecTimeMs: number): StatementDelta => ({
@@ -39,6 +40,15 @@ describe('statement text', () => {
   it('only accepts bigint ids into SQL', () => {
     expect(statementTextSql(['-123', '456'])).toContain('IN (-123, 456)');
     expect(() => statementTextSql(['1) OR (1=1'])).toThrow('bigint');
+  });
+
+  it('never asks for raw text: DML only, comments stripped, this database only (public artifacts)', () => {
+    const sql = statementTextSql(['1']);
+    expect(sql).toContain('(select|insert|update|delete|with)');
+    expect(sql).toContain(WITHHELD_STATEMENT_TEXT);
+    expect(sql).toContain("'/\\*.*?\\*/'");
+    expect(sql).toContain('current_database()');
+    expect(() => statementTextSql([])).toThrow('No statement ids');
   });
 
   it('keeps a pipe inside the text and the first text per id', () => {
@@ -76,6 +86,12 @@ describe('renderDatabaseCost', () => {
     expect(text).toContain('| 1 | 30 | 50 | 1500 | 75% | 375 | SELECT * FROM dogs \\| x |');
     expect(text).toContain('(harness) SELECT queryid FROM pg_stat_statements');
     expect(text).toContain('id 3');
+  });
+
+  it('leaves out a per-minute rate over a window too short to mean anything', () => {
+    const text = renderDatabaseCost({ platform, sessions: 4, windowMs: 2_000 });
+    expect(text).toContain('Database time per session: 500 ms');
+    expect(text).not.toContain('per session per minute');
   });
 
   it('says so when there are no totals or no sessions', () => {

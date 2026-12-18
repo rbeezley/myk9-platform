@@ -63,12 +63,20 @@ async function measuredPhase(
   let requests = 0;
   let failedRequests = 0;
   let rows = 0;
-  const passes = await run(result => {
-    requests += result.requests;
-    failedRequests += result.failed;
-    rows += result.rows;
-  });
-  const windowMs = Date.now() - startedAt;
+  let passes: number;
+  let windowMs: number;
+  try {
+    passes = await run(result => {
+      requests += result.requests;
+      failedRequests += result.failed;
+      rows += result.rows;
+    });
+    windowMs = Date.now() - startedAt;
+  } catch (error) {
+    // The sampler's timers would otherwise hold the process open until the job times out.
+    await sampler.stop().catch(() => undefined);
+    throw error;
+  }
   const platform = await sampler.stop();
   return { label, passes, requests, failedRequests, rows, windowMs, platform };
 }

@@ -25,6 +25,9 @@ interface ResultsJudgeDayRowProps {
   onUndo: (classId: string, registryId: string) => void;
 }
 
+/** S21 (MYK9-3190): the print is not remembered across a reload, so the way past it says so. */
+const ALREADY_PRINTED = 'Already printed? ';
+
 /** One judge on one day: one button that follows the day, and the classes behind it. */
 export function ResultsJudgeDayRow({
   showId,
@@ -66,9 +69,10 @@ export function ResultsJudgeDayRow({
       variant={quiet ? 'ghost' : 'default'}
       className="min-h-11"
       disabled={pending || recordIds.length === 0}
-      aria-label={wording.recordActionLabel(record.judgeName, record.dayLabel)}
+      aria-label={`${quiet ? ALREADY_PRINTED : ''}${wording.recordActionLabel(record.judgeName, record.dayLabel)}`}
       onClick={() => onRecordInitials(recordIds, record.registryId)}
     >
+      {quiet ? ALREADY_PRINTED : ''}
       {wording.recordActionLabel(undefined, '')}
     </Button>
   );

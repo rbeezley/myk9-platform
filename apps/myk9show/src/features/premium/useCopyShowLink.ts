@@ -24,10 +24,13 @@ function copyViaTextarea(text: string) {
  */
 export function useCopyShowLink(showId: string) {
   const [copied, setCopied] = useState(false);
+  // S10 (MYK9-3190): when the device refuses to copy, the link itself is shown to select by hand.
+  const [blocked, setBlocked] = useState(false);
   const copy = useCallback(async () => {
     const url = showPublicUrl(showId);
     const done = () => {
       setCopied(true);
+      setBlocked(false);
       notifications.success('Link copied', { description: 'Share it with exhibitors.' });
       setTimeout(() => setCopied(false), 2000);
     };
@@ -40,9 +43,10 @@ export function useCopyShowLink(showId: string) {
         copyViaTextarea(url);
         done();
       } catch {
-        notifications.error('Could not copy. Please copy the URL manually.');
+        setBlocked(true);
+        notifications.error('Could not copy. The link is shown so you can copy it by hand.');
       }
     }
   }, [showId]);
-  return { copied, copy, url: showPublicUrl(showId) };
+  return { copied, blocked, copy, url: showPublicUrl(showId) };
 }

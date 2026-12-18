@@ -42,7 +42,15 @@ describe('buildEntryStatusCard', () => {
 
   it('draft with nothing blocking: ready to publish, no publish button of its own', () => {
     const card = build({ status: 'draft' });
-    expect(card).toMatchObject({ pill: 'Ready to publish', primary: { kind: 'preview' } });
+    expect(card).toMatchObject({ pill: 'Ready to publish', primary: { kind: 'publish' } });
+  });
+
+  it('draft, opening passed, nothing outstanding: the main action is to publish', () => {
+    const card = build({ status: 'draft', now: new Date('2027-01-05T15:00:00Z') });
+    expect(card).toMatchObject({
+      headline: 'Entries did not open as scheduled',
+      primary: { kind: 'publish' },
+    });
   });
 
   it('draft, opening passed, steps outstanding: the missed-opening alert', () => {
@@ -88,6 +96,7 @@ describe('buildEntryStatusCard', () => {
 
   it('published and closed', () => {
     const card = build({ now: new Date('2027-02-05T18:00:00Z') });
-    expect(card).toMatchObject({ pill: 'Entries closed', primary: null });
+    expect(card).toMatchObject({ pill: 'Entries closed', primary: { kind: 'late-entry' } });
+    expect(card?.secondary).toEqual([{ kind: 'edit-dates', everyone: true }]);
   });
 });

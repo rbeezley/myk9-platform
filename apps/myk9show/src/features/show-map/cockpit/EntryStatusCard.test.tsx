@@ -6,10 +6,21 @@ import type { PublishStepsState } from './entryStatusCardModel';
 const state: { steps: PublishStepsState } = { steps: { state: 'ready', count: 0 } };
 const retry = vi.fn();
 const copy = vi.fn();
+const handleTransition = vi.fn();
+const copyState = { blocked: false };
+const change = { online: true, isPending: false };
 
 vi.mock('./usePublishSteps', () => ({ usePublishSteps: () => ({ steps: state.steps, retry }) }));
 vi.mock('@/features/premium/useCopyShowLink', () => ({
-  useCopyShowLink: () => ({ copy, copied: false, url: 'https://x.test/shows/s1' }),
+  useCopyShowLink: () => ({
+    copy,
+    copied: false,
+    blocked: copyState.blocked,
+    url: 'https://x.test/shows/s1',
+  }),
+}));
+vi.mock('@/components/shows/useShowStatusChange', () => ({
+  useShowStatusChange: () => ({ ...change, handleTransition }),
 }));
 
 import { EntryStatusCard } from './EntryStatusCard';
@@ -85,5 +96,52 @@ describe('EntryStatusCard', () => {
       <EntryStatusCard show={{ ...show, status: 'cancelled' }} trials={[]} classes={[]} now={now} />
     );
     expect(screen.queryByTestId('entry-status-card')).not.toBeInTheDocument();
+  });
+
+  it('ready draft: the main action is Publish show to exhibitors (S9)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(<EntryStatusCard show={show} trials={[]} classes={[]} now={now} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish show to exhibitors' }));
+    expect(handleTransition).toHaveBeenCalledWith('published');
+  });
+
+  it('missed opening with nothing outstanding offers Publish too (S9)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={show}
+        trials={[]}
+        classes={[]}
+        now={new Date('2027-01-05T15:00:00Z')}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Publish show to exhibitors' })).toBeInTheDocument();
+  });
+
+  it('shows a selectable public link when the clipboard is blocked (S10)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    copyState.blocked = true;
+    render(
+      <EntryStatusCard show={{ ...show, status: 'published' }} trials={[]} classes={[]} now={now} />
+    );
+    expect(screen.getByLabelText(/Copying was blocked/)).toHaveValue('https://x.test/shows/s1');
+    copyState.blocked = false;
+  });
+
+  it('closed entries link to Add late entry and name the date change as for everyone (S15)', () => {
+    state.steps = { state: 'ready', count: 0 };
+    render(
+      <EntryStatusCard
+        show={{ ...show, status: 'published' }}
+        trials={[]}
+        classes={[]}
+        now={new Date('2027-02-05T18:00:00Z')}
+      />
+    );
+    expect(screen.getByRole('link', { name: 'Add late entry' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('entryMode=late')
+    );
+    expect(screen.getByRole('link', { name: 'Change dates for everyone' })).toBeInTheDocument();
   });
 });

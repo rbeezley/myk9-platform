@@ -18,7 +18,8 @@ import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import { getCockpitReportHref } from '../cockpitRoutes';
 import { afterShowReportsFor, clubKeepsNote } from './afterShowReports';
 import type { AfterShowDocuments } from './buildAfterShowPackets';
-import { packetFileName, plural, savePacketPdf, usePacketFrame } from './usePacketFrame';
+import { printLine } from './afterShowPrintLine';
+import { packetFileName, savePacketPdf, usePacketFrame } from './usePacketFrame';
 
 type Part = 'reports' | 'forms';
 
@@ -221,11 +222,7 @@ export function AfterShowPanelBody({ showId, trialId }: { showId: string; trialI
       )}
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t bg-card px-4 py-3">
         <span className="text-sm text-muted-foreground">
-          {plural(
-            (built?.reportNames.length ?? 0) + (built?.formNames.length ?? 0),
-            'report',
-            'reports'
-          )}
+          {printLine(part, built?.reportNames.length ?? 0, built?.formNames.length ?? 0)}
         </span>
         <Button
           type="button"

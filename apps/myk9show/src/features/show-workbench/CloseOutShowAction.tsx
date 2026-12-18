@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -35,7 +35,12 @@ import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
-import { saveClosedOpenLines } from '@/services/database/showCloseNotes';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import {
+  flushPendingCloseNote,
+  queuePendingCloseNote,
+  usePendingCloseNote,
+} from './pendingCloseNotes';
 import { ReopenShowAction } from './ReopenShowAction';
 import { canCloseShowStatus } from './reopenShow';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
@@ -99,6 +104,48 @@ function ConcernItem({
   );
 }
 
+/**
+ * S7 (MYK9-3190): says a closed show still has its open-items list to send, sends it when the
+ * connection is back, and lets the secretary send it now. Keyed by show, so it never carries one
+ * show's list to another.
+ */
+function PendingCloseNote({ showId }: { showId: string }) {
+  const online = useIsOnline();
+  const { lines, sending } = usePendingCloseNote(showId);
+  const waiting = lines !== null;
+  useEffect(() => {
+    if (waiting && online) void flushPendingCloseNote(showId);
+  }, [waiting, online, showId]);
+  if (!waiting) return null;
+  return (
+    <div
+      role="status"
+      data-testid="close-note-pending"
+      className="mt-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm"
+    >
+      <p className="font-medium text-foreground">
+        {sending
+          ? 'Sending what was still open...'
+          : 'Closed on this device, outstanding items still to send'}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        {online
+          ? 'The list of what was still open has not reached myK9Show yet.'
+          : 'The list of what was still open needs a connection. It is kept on this device and sent when you are back online.'}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-2 min-h-11"
+        disabled={!online || sending}
+        onClick={() => void flushPendingCloseNote(showId)}
+      >
+        {sending ? 'Sending...' : 'Send now'}
+      </Button>
+    </div>
+  );
+}
+
 export function CloseOutShowAction({
   show,
   trials,
@@ -115,7 +162,7 @@ export function CloseOutShowAction({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const online = useIsOnline();
   const readiness = useMemo(
     () =>
       buildCloseoutReadiness({
@@ -197,11 +244,15 @@ export function CloseOutShowAction({
     // It runs after the close UI has finished, so a stalled request never holds the dialog.
     setIsClosing(false);
     setIsConfirmOpen(false);
+    const openLines = [...readiness.openLines];
+    queuePendingCloseNote(targets.showId, openLines);
     toast.success('Show closed.');
-    saveClosedOpenLines(targets.showId, [...readiness.openLines]).catch(() => {
-      toast.warning(
-        'The list of what was still open could not be saved. It needs a connection; the show is closed.'
-      );
+    void flushPendingCloseNote(targets.showId).then(saved => {
+      if (!saved) {
+        toast.warning(
+          'Closed on this device. The list of what was still open needs a connection, and will be sent when you are back online.'
+        );
+      }
     });
   }
 
@@ -230,6 +281,7 @@ export function CloseOutShowAction({
             <p className="mt-1 text-sm text-muted-foreground">
               This show is marked completed. Reports and submission history remain available here.
             </p>
+            <PendingCloseNote key={show.id} showId={show.id} />
             <ReopenShowAction showId={show.id} />
           </div>
         </div>
@@ -265,6 +317,14 @@ export function CloseOutShowAction({
                 classes. Reports and submission records will stay available.
               </AlertDialogDescription>
             </AlertDialogHeader>
+
+            {!online && (
+              <p role="status" className="rounded-md border p-3 text-sm text-muted-foreground">
+                You are offline. The show will close on this device and finish closing when you
+                reconnect. The list of what was still open needs a connection; it is kept here and
+                sent when you are back online.
+              </p>
+            )}
 
             {readiness.hasConcerns && (
               <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">

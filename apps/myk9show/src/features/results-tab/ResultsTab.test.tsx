@@ -343,7 +343,9 @@ describe('ResultsTab judge sign-off: classes not marked complete', () => {
       within(section).getByRole('link', { name: 'Mark complete first: Containers Novice' })
     ).toHaveAttribute('href', '/shows/show-1?focus=class-ready');
     // The classes that can be recorded still can: only the one needing completion is held back.
-    expect(within(section).getByRole('button', { name: /^Record initials/ })).toBeEnabled();
+    expect(
+      within(section).getByRole('button', { name: /^(Already printed\? )?Record initials/ })
+    ).toBeEnabled();
   });
 
   it('with only the unfinished-status class left to record, says why there is nothing to press', () => {
@@ -354,7 +356,9 @@ describe('ResultsTab judge sign-off: classes not marked complete', () => {
     renderAt();
 
     const section = judgeDays();
-    expect(within(section).getByRole('button', { name: /^Record initials/ })).toBeDisabled();
+    expect(
+      within(section).getByRole('button', { name: /^(Already printed\? )?Record initials/ })
+    ).toBeDisabled();
     expect(within(section).getByText('Mark each class complete first.')).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: /Mark complete first/ })).toBeInTheDocument();
   });
@@ -437,7 +441,11 @@ describe('ResultsTab judge sign-off', () => {
     expect(
       within(section).getByRole('button', { name: /^Print results for initials: Pat Judge/ })
     ).toBeInTheDocument();
-    await user.click(within(section).getByRole('button', { name: /^Record initials: Pat Judge/ }));
+    await user.click(
+      within(section).getByRole('button', {
+        name: /^(Already printed\? )?Record initials: Pat Judge/,
+      })
+    );
     expect(recordSignOff).toHaveBeenCalledWith({
       classIds: ['class-ready', 'class-released', 'class-ring'],
       registryId: 'AKC',
@@ -459,7 +467,7 @@ describe('ResultsTab judge sign-off', () => {
     expect(within(section).getAllByText('Judge not set').length).toBeGreaterThan(0);
     expect(
       within(section).getAllByRole('button', {
-        name: /^Record initials: Containers \w+, Trial 1, \w{3}, Oct 10$/,
+        name: /^(Already printed\? )?Record initials: Containers \w+, Trial 1, \w{3}, Oct 10$/,
       }).length
     ).toBeGreaterThan(0);
     expect(within(section).queryByRole('button', { name: /^Print results/ })).toBeNull();
@@ -478,7 +486,9 @@ describe('ResultsTab judge sign-off', () => {
     renderAt();
 
     expect(
-      within(judgeDays()).getByRole('button', { name: /^Record initials: Pat Judge/ })
+      within(judgeDays()).getByRole('button', {
+        name: /^(Already printed\? )?Record initials: Pat Judge/,
+      })
     ).toBeEnabled();
   });
 });

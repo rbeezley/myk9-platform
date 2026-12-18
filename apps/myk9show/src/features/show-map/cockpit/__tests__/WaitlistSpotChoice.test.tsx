@@ -10,11 +10,15 @@ import { useWaitlistSpotDismissalStore } from '../waitlistSpotDismissalStore';
 
 const mocks = vi.hoisted(() => ({
   offer: vi.fn(),
+  retry: vi.fn(),
   online: true,
   hours: 48 as number | null,
 }));
 
-vi.mock('@/features/waiting-for-you', () => ({ offerWaitlistSpot: mocks.offer }));
+vi.mock('@/features/waiting-for-you', () => ({
+  offerWaitlistSpot: mocks.offer,
+  retryWaitlistPaymentLink: mocks.retry,
+}));
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => mocks.online }));
 vi.mock('@/components/shows/waitListSettingsQuery', () => ({
   waitListSettingsQueryOptions: (showId: string) => ({
@@ -72,7 +76,8 @@ function renderCard(props: Partial<Parameters<typeof WaitlistSpotChoice>[0]> = {
 
 beforeEach(() => {
   mocks.offer.mockReset();
-  mocks.offer.mockResolvedValue(undefined);
+  mocks.offer.mockResolvedValue({ promotedEntryId: 'p1', paymentLink: 'created' });
+  mocks.retry.mockReset();
   mocks.online = true;
   mocks.hours = 48;
   useWaitlistSpotDismissalStore.setState({ dismissed: new Set() });
@@ -134,6 +139,61 @@ describe('WaitlistSpotChoice', () => {
     expect(await screen.findByText('Offer sent to Biscuit')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('waitlist-spot-sent')).toBeNull();
+  });
+
+  it('keeps "payment link failed" with the deadline and a retry, never "The exhibitor was emailed" (S5)', async () => {
+    mocks.offer.mockResolvedValue({ promotedEntryId: 'p1', paymentLink: 'failed' });
+    mocks.retry.mockResolvedValue(null);
+    const view = renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: { count: 0, runOut: [], openSpots: [] } });
+    const card = await screen.findByTestId('waitlist-spot-link-failed');
+    expect(card).toHaveTextContent('Spot held for Biscuit, payment link failed');
+    expect(card).toHaveTextContent(/offer ends .*(AM|PM)/);
+    expect(card).not.toHaveTextContent('The exhibitor was emailed');
+    await userEvent.click(screen.getByRole('button', { name: 'Try payment link again' }));
+    expect(mocks.retry).toHaveBeenCalledWith({
+      showId: 'show-1',
+      waitlistEntryId: 'w1',
+      promotedEntryId: 'p1',
+    });
+    // The link made, the card becomes the ordinary sent line.
+    expect(await screen.findByText('Offer sent to Biscuit')).toBeInTheDocument();
+    expect(screen.queryByTestId('waitlist-spot-link-failed')).toBeNull();
+  });
+
+  it('keeps a failed-link card when another class is offered afterwards, with its own error (S5)', async () => {
+    mocks.offer
+      .mockResolvedValueOnce({ promotedEntryId: 'p1', paymentLink: 'failed' })
+      .mockResolvedValueOnce({ promotedEntryId: 'p2', paymentLink: 'created' });
+    const spots = [
+      SPOT,
+      { ...SPOT, classId: 'c2', className: 'Open B', nextDogName: 'Pip', nextEntryId: 'w2' },
+    ];
+    const view = renderCard({ waitlist: waiting(spots) });
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: waiting([spots[1]!]) });
+    await screen.findByTestId('waitlist-spot-link-failed');
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Pip' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: { count: 0, runOut: [], openSpots: [] } });
+    expect(await screen.findByText('Offer sent to Pip')).toBeInTheDocument();
+    expect(screen.getByTestId('waitlist-spot-link-failed')).toHaveTextContent('Biscuit');
+  });
+
+  it('a failed retry says why and keeps the retry', async () => {
+    mocks.offer.mockResolvedValue({ promotedEntryId: 'p1', paymentLink: 'failed' });
+    mocks.retry.mockResolvedValue('Spot offered, but the payment link could not be created.');
+    const view = renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: { count: 0, runOut: [], openSpots: [] } });
+    await screen.findByTestId('waitlist-spot-link-failed');
+    await userEvent.click(screen.getByRole('button', { name: 'Try payment link again' }));
+    expect(await screen.findByText(/payment link could not be created/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try payment link again' })).toBeEnabled();
   });
 
   it('tells her when the offer fails and keeps the question', async () => {

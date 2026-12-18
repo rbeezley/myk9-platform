@@ -320,7 +320,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     key: 'handler-clash',
     kind: 'handler-clash',
     label: clashes
-      ? `${plural(clashes.count, 'dog shares', 'dogs share')} a handler with another dog in their class. Check the run order and the marked catalog's handler names.`
+      ? `${plural(clashes.count, 'dog has', 'dogs have')} the same handler as another dog in their class. Check who is handling each one.`
       : 'Handlers to check',
     count: clashes?.count ?? null,
     classIds: clashes?.classIds ?? [],

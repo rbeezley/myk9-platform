@@ -618,7 +618,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           lastSyncAt: new Date(),
           // A targeted pass already downloaded what it was asked for and told its caller;
           // only a full pass re-arms the hydration that follows every full pass (MYK9-3217).
-          ...(targets ? {} : { lastFullSyncAt: new Date() }),
+          ...(targets || onlyTables ? {} : { lastFullSyncAt: new Date() }),
         }));
         syncInFlightRef.current = false;
 

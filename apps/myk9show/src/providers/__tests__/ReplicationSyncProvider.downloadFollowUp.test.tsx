@@ -235,6 +235,20 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
     expect(downloadToastCalls()).toHaveLength(0);
   });
 
+  it('the follow-up retry of only the failed tables does not stamp lastFullSyncAt (MYK9-3217)', async () => {
+    await startWithArmbandsFailing();
+    const fullAt = latestContext?.status.lastFullSyncAt?.getTime();
+    expect(fullAt).toBeDefined();
+    const armbandCalls = syncSpies.armbands.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(syncSpies.armbands.mock.calls.length).toBeGreaterThan(armbandCalls);
+    expect(latestContext?.status.lastSyncAt?.getTime()).toBeGreaterThan(fullAt ?? 0);
+    expect(latestContext?.status.lastFullSyncAt?.getTime()).toBe(fullAt);
+  });
+
   it('toasts, with the unchanged wording, when the follow-up fails too', async () => {
     await startWithArmbandsFailing();
     syncSpies.armbands.mockResolvedValue(failure);

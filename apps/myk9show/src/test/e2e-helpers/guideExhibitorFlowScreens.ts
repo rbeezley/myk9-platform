@@ -89,10 +89,13 @@ export async function walkWizardScreens(
  * and Pull or withdraw. Each opens a dialog that is read and closed; nothing is changed.
  */
 const POPUP = '[role="dialog"], [role="alertdialog"]';
+// MYK9-3180: Change class and Pull or withdraw are choices inside the one "Change or leave this
+// class" door, so each opens the door first.
+const DOOR = /^Change or leave this class: /;
 const ENTRY_ACTIONS = [
-  ['Change class', /^Change class: /],
-  ['Requirements', /^Requirements for /],
-  ['Pull or withdraw', /^Pull or withdraw: /],
+  ['Change class', DOOR, /^Move to a different class/],
+  ['Requirements', /^Requirements for /, null],
+  ['Pull or withdraw', DOOR, /^Pull or withdraw /],
 ] as const;
 
 export const ENTRY_ACTION_SCREEN_NAMES: readonly string[] = ENTRY_ACTIONS.map(
@@ -105,10 +108,32 @@ export async function walkEntryActionScreens(
   capture: Capture
 ): Promise<string[]> {
   const missed: string[] = [];
-  for (const [name, button] of ENTRY_ACTIONS) {
+  for (const [name, button, choice] of ENTRY_ACTIONS) {
     await page.goto('/exhibitor/entries');
     await waitForScreenText(page);
-    await page.getByRole('button', { name: button }).first().click();
+    if (choice) {
+      // Leave-only rows (checked in, request pending) have no Move choice: open each door until
+      // one offers it.
+      const doors = page.getByRole('button', { name: button });
+      const count = await doors.count();
+      let opened = false;
+      for (let i = 0; i < count && !opened; i += 1) {
+        await doors.nth(i).click();
+        const option = page.getByRole('button', { name: choice });
+        if ((await option.count()) > 0) {
+          await option.click();
+          opened = true;
+        } else {
+          await page.keyboard.press('Escape');
+        }
+      }
+      if (!opened) {
+        missed.push(`exhibitor entries: ${name} (no row offers it)`);
+        continue;
+      }
+    } else {
+      await page.getByRole('button', { name: button }).first().click();
+    }
     await page.locator(POPUP).first().waitFor();
     const lines = await capture(`exhibitor entries: ${name}`, POPUP);
     if (lines.length < 2) missed.push(`exhibitor entries: ${name} (the dialog is empty)`);

@@ -44,6 +44,11 @@ export interface ClassChangeRowControlsProps {
   /** The row may offer "Change class…" (`canChangeClass`). */
   canChange: boolean;
   onChanged?: (() => void | Promise<void>) | undefined;
+  /** The row's one "Change or leave this class" button owns the sheet: no link here (MYK9-3180). */
+  sheetOpen?: boolean | undefined;
+  onSheetOpenChange?: ((open: boolean) => void) | undefined;
+  /** Tells the door whether a request is already waiting, so it never offers a dead Move choice. */
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
 }
 
 export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
@@ -54,8 +59,14 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
   allowSameDayMoveUps,
   canChange,
   onChanged,
+  sheetOpen: controlledOpen,
+  onSheetOpenChange,
+  onWaitingChange,
 }) => {
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [localOpen, setLocalOpen] = React.useState(false);
+  const sheetOpen = controlledOpen ?? localOpen;
+  const setSheetOpen = onSheetOpenChange ?? setLocalOpen;
+  const hasDoor = onSheetOpenChange !== undefined;
   // 'sent' and 'taken-back' override the replicated row until it catches up. The
   // override is tied to the row as it was when set: once the status, the declined
   // note or the class changes (a decline, an accept, a sync), it no longer applies.
@@ -84,6 +95,9 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
 
   const replicatedWaiting = cls.entryStatus === EntryStatus.MOVE_UP_REQUESTED;
   const waiting = local === 'sent' || (replicatedWaiting && local !== 'taken-back');
+  React.useEffect(() => {
+    onWaitingChange?.(waiting);
+  }, [waiting, onWaitingChange]);
   const request = useClassChangeRequest(cls.id, waiting);
   const declined = waiting ? null : declinedClassChangeReason(cls.entryStatus, cls.specialRequests);
 
@@ -145,14 +159,16 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
       )}
       {canChange && !waiting && (
         <>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            aria-label={`Change class: ${dogName} out of ${cls.name}`}
-            className={LINK_CLASS}
-          >
-            Change class…
-          </button>
+          {!hasDoor && (
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              aria-label={`Change class: ${dogName} out of ${cls.name}`}
+              className={LINK_CLASS}
+            >
+              Change class…
+            </button>
+          )}
           <ChangeClassSheet
             open={sheetOpen}
             onOpenChange={setSheetOpen}

@@ -93,6 +93,8 @@ export interface MyShowClassRowProps {
   seenResultReleaseKeys: Set<string>;
   onCheckInClass: (cls: MyShowClass) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
+  editableOrderIds?: ReadonlySet<string> | undefined;
+  onEditEntry?: ((order: MyEntry) => void) | undefined;
   /**
    * MYK9-631 AC3: open the Withdraw-or-Pull chooser for THIS class. A row verb
    * rather than a menu item, because leaving a class is per class — and the
@@ -118,6 +120,16 @@ function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | u
   return order && dog ? toDogEntryView(order, dog) : order;
 }
 
+/**
+ * The editor opens on THIS dog's slice of the order and, when the row maps to one of its classes,
+ * only that class, so a second dog or a same-named class is never edited by mistake (MYK9-3180).
+ */
+function classScopedView(dogOrder: MyEntry, classRowId: string): MyEntry {
+  const own = dogOrder.classes.filter(c => c.id === classRowId);
+  // The entry id follows the class row too: presence and history key on it.
+  return own[0] ? { ...dogOrder, id: own[0].id, classes: own } : dogOrder;
+}
+
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   cls,
   judgeName,
@@ -131,6 +143,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   seenResultReleaseKeys,
   onCheckInClass,
   onOpenCheckIn,
+  editableOrderIds,
+  onEditEntry,
   onLeaveClass,
   dogClassIds = NO_CLASS_IDS,
   onClassChanged,
@@ -262,6 +276,11 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           canLeave={canLeave}
           canChange={canChange}
           onOpenCheckIn={onOpenCheckIn}
+          onChangeHandler={
+            order && dogOrder && onEditEntry && editableOrderIds?.has(order.id)
+              ? () => onEditEntry(classScopedView(dogOrder, cls.id))
+              : undefined
+          }
           onOpenRequirements={() => setRequirementsOpen(true)}
           onLeaveClass={onLeaveClass}
           onClassChanged={onClassChanged}

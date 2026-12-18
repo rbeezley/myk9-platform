@@ -1,49 +1,23 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 
 /**
- * MYK9-1913: on My Entries the "Pull or withdraw…" row control must read as
- * the status text's grey, underlined at rest, while "change" / "Check in" keep
- * the brand link colour. The component used to put `text-primary` and
- * `text-muted-foreground` on the same element, so the stylesheet's order
- * decided and the brand colour won; a class-name assertion passes either way,
- * so this reads the computed style in a real browser.
+ * MYK9-3180 (was MYK9-1913): on My Shows the one "Change or leave this class" door is a brand
+ * link like "Check in", never a muted look-alike of the status text, and at least 44px tall. The
+ * old "Pull or withdraw…" muted link is now a choice inside the door's sheet. jsdom has no
+ * stylesheet, so this reads the computed style in a real browser.
  *
  * Exhibitor-authed and read-only: it opens My Shows and never taps a control.
- * The reference grey is a throwaway `text-muted-foreground` probe, so no colour literal
- * can drift from the theme token.
  */
 const VIEWPORTS = [
   { name: 'phone 390px', width: 390, height: 844 },
   { name: 'desktop 1440px', width: 1440, height: 900 },
 ] as const;
 
-const PULL_LINK = 'button[aria-label^="Pull or withdraw"]';
-
-async function brandLinkColor(page: Page, rowState: ReturnType<Page['locator']>) {
-  const rowLink = rowState.locator('button[aria-label^="Change"], button[aria-label^="Check in"]');
-  if ((await rowLink.count()) > 0) {
-    return rowLink.first().evaluate(el => getComputedStyle(el).color);
-  }
-  // A row with only the leave verb (no change/check-in): compare with the
-  // brand token through a throwaway probe instead.
-  const { color, bodyColor } = await page.evaluate(() => {
-    const probe = document.createElement('span');
-    probe.className = 'text-primary';
-    document.body.appendChild(probe);
-    const probed = getComputedStyle(probe).color;
-    probe.remove();
-    return { color: probed, bodyColor: getComputedStyle(document.body).color };
-  });
-  // A probe that only inherited the body colour proves nothing about the brand token.
-  expect(color, 'text-primary probe must resolve to the brand colour, not inherit').not.toBe(
-    bodyColor
-  );
-  return color;
-}
+const DOOR_BUTTON = 'button[aria-label^="Change or leave this class"]';
 
 for (const viewport of VIEWPORTS) {
-  test(`${viewport.name}: Pull or withdraw is muted and underlined, change keeps the brand colour`, async ({
+  test(`${viewport.name}: the change-or-leave door is a brand link, 44px tall`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -54,34 +28,24 @@ for (const viewport of VIEWPORTS) {
       timeout: 15_000,
     });
 
-    const link = page.locator(PULL_LINK).first();
+    const link = page.locator(DOOR_BUTTON).first();
     await expect(
       link,
-      'seeded exhibitor needs a class row with a leave control, or this spec proves nothing'
+      'seeded exhibitor needs a class row with the door, or this spec proves nothing'
     ).toBeVisible({ timeout: 15_000 });
 
-    const rowState = link.locator(
-      'xpath=ancestor::span[contains(@class,"myk9-entries-class-state")]'
-    );
-
-    const linkStyle = await link.evaluate(el => {
-      const s = getComputedStyle(el);
-      return { color: s.color, decoration: s.textDecorationLine };
-    });
-    // The probe sits in the row's own context so it resolves the colour the row sees.
-    const mutedColor = await rowState.evaluate(el => {
+    const linkColor = await link.evaluate(el => getComputedStyle(el).color);
+    const { brand, body } = await page.evaluate(() => {
       const probe = document.createElement('span');
-      probe.className = 'text-muted-foreground';
-      (el.parentElement ?? document.body).appendChild(probe);
-      const color = getComputedStyle(probe).color;
+      probe.className = 'text-primary';
+      document.body.appendChild(probe);
+      const brandColor = getComputedStyle(probe).color;
       probe.remove();
-      return color;
+      return { brand: brandColor, body: getComputedStyle(document.body).color };
     });
-    const brandColor = await brandLinkColor(page, rowState);
-
-    expect(linkStyle.color).toBe(mutedColor);
-    expect(linkStyle.color).not.toBe(brandColor);
-    expect(linkStyle.decoration).toContain('underline');
+    // A probe that only inherited the body colour proves nothing about the brand token.
+    expect(brand, 'text-primary probe must resolve to the brand colour').not.toBe(body);
+    expect(linkColor).toBe(brand);
 
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

@@ -1,12 +1,13 @@
 /**
- * The secondary line of a My Shows class row (MYK9-2988): change check-in, change class,
- * requirements and the one destructive verb, each labelled in words and at least 44px tall.
+ * The secondary line of a My Shows class row (MYK9-2988): change check-in, requirements and the
+ * one "Change or leave this class" door (MYK9-3180), each labelled in words and at least 44px tall.
  *
  * @module MyEntriesPage/modules/MyShowClassRowTools
  */
 
 import React from 'react';
 import { ClassChangeRowControls } from './ClassChangeRowControls';
+import { ClassDoorSheet } from './ClassDoorSheet';
 import type { ClassRowKind } from './myShowDogState';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
@@ -27,14 +28,6 @@ const LINK_BASE_CLASS =
 /** Brand link colour: "change" and "Check in". */
 export const LINK_CLASS = `${LINK_BASE_CLASS} text-primary hover:underline`;
 
-/**
- * The leave verb: the status text's grey, underlined at rest so it still reads
- * as a link. Its own variant rather than `LINK_CLASS` plus an override, because
- * two colour utilities on one element are decided by stylesheet order, and
- * `text-primary` won.
- */
-const MUTED_LINK_CLASS = `${LINK_BASE_CLASS} text-muted-foreground underline`;
-
 export interface MyShowClassRowToolsProps {
   cls: MyShowClass;
   kind: ClassRowKind;
@@ -50,6 +43,8 @@ export interface MyShowClassRowToolsProps {
   canChange: boolean;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   onOpenRequirements: () => void;
+  /** Opens the entry editor for this class's order; absent when the order is no longer editable. */
+  onChangeHandler?: (() => void) | undefined;
   onLeaveClass: (cls: MyShowClass, classWhen: string) => void;
   onClassChanged?: (() => void | Promise<void>) | undefined;
 }
@@ -67,69 +62,85 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
   canChange,
   onOpenCheckIn,
   onOpenRequirements,
+  onChangeHandler,
   onLeaveClass,
   onClassChanged,
-}) => (
-  <span className="myk9-entries-class-tools">
-    {CHANGEABLE.has(kind) && dogOrder && (
-      <>
-        <button
-          type="button"
-          onClick={() => onOpenCheckIn(dogOrder, cls)}
-          aria-label={`Change check-in for ${dogName}, ${cls.name}`}
-          className={LINK_CLASS}
-        >
-          Change check-in
-        </button>
-      </>
-    )}
-    {/* The one destructive verb on this page, anchored to the row that
+}) => {
+  const [doorOpen, setDoorOpen] = React.useState(false);
+  const [changeOpen, setChangeOpen] = React.useState(false);
+  const [waiting, setWaiting] = React.useState(false);
+  const hasDoor = canChange || canLeave;
+  return (
+    <span className="myk9-entries-class-tools">
+      {CHANGEABLE.has(kind) && dogOrder && (
+        <>
+          <button
+            type="button"
+            onClick={() => onOpenCheckIn(dogOrder, cls)}
+            aria-label={`Change check-in for ${dogName}, ${cls.name}`}
+            className={LINK_CLASS}
+          >
+            Change check-in
+          </button>
+        </>
+      )}
+      {/* The one destructive verb on this page, anchored to the row that
             owns it. Muted rather than `text-destructive`: it sits beside a
             check-in control the exhibitor uses far more often, and the
             chooser it opens is where the consequences are stated. */}
-    <ClassChangeRowControls
-      cls={cls}
-      dogName={dogName}
-      showId={showId}
-      dogClassIds={dogClassIds}
-      allowSameDayMoveUps={order?.allowSameDayMoveUps}
-      canChange={canChange}
-      onChanged={onClassChanged}
-    />
-    {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
-    {cls.classId && !cls.unresolved && (
-      <>
-        <button
-          type="button"
-          onClick={() => onOpenRequirements()}
-          aria-label={`Requirements for ${cls.name}`}
-          aria-haspopup="dialog"
-          className={LINK_CLASS}
-        >
-          Requirements
-        </button>
-      </>
-    )}
-    {canLeave && (
-      <>
-        <button
-          type="button"
-          onClick={() => onLeaveClass(cls, classWhen)}
-          // WCAG 2.5.3 Label in Name: the accessible name has to START with
-          // the visible words, or a voice-control user saying "click Leave
-          // class" does not reach the one destructive control on the page.
-          // The two sibling controls this file renders already satisfy it
-          // ("Check in …", "Change …"); this one did not.
-          aria-label={
-            classWhen
-              ? `Pull or withdraw: ${dogName} from ${cls.name}, ${classWhen}`
-              : `Pull or withdraw: ${dogName} from ${cls.name}`
-          }
-          className={`${MUTED_LINK_CLASS} ml-auto`}
-        >
-          Pull or withdraw…
-        </button>
-      </>
-    )}
-  </span>
-);
+      <ClassChangeRowControls
+        cls={cls}
+        dogName={dogName}
+        showId={showId}
+        dogClassIds={dogClassIds}
+        allowSameDayMoveUps={order?.allowSameDayMoveUps}
+        canChange={canChange}
+        onChanged={onClassChanged}
+        sheetOpen={changeOpen}
+        onSheetOpenChange={setChangeOpen}
+        onWaitingChange={setWaiting}
+      />
+      {hasDoor && (
+        <>
+          <button
+            type="button"
+            onClick={() => setDoorOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={
+              classWhen
+                ? `Change or leave this class: ${dogName}, ${cls.name}, ${classWhen}`
+                : `Change or leave this class: ${dogName}, ${cls.name}`
+            }
+            className={LINK_CLASS}
+          >
+            Change or leave this class
+          </button>
+          <ClassDoorSheet
+            open={doorOpen}
+            onOpenChange={setDoorOpen}
+            dogName={dogName}
+            className={cls.name}
+            classWhen={classWhen}
+            onMoveClass={canChange && !waiting ? () => setChangeOpen(true) : undefined}
+            onChangeHandler={onChangeHandler}
+            onTakeOut={canLeave ? () => onLeaveClass(cls, classWhen) : undefined}
+          />
+        </>
+      )}
+      {/* MYK9-2137: the same read-only Requirements view Ringside's class card opens. */}
+      {cls.classId && !cls.unresolved && (
+        <>
+          <button
+            type="button"
+            onClick={() => onOpenRequirements()}
+            aria-label={`Requirements for ${cls.name}`}
+            aria-haspopup="dialog"
+            className={LINK_CLASS}
+          >
+            Requirements
+          </button>
+        </>
+      )}
+    </span>
+  );
+};

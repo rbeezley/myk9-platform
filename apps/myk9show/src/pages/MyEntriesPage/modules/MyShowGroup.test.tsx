@@ -4,6 +4,7 @@
  * Money is only allowed to speak when it needs something: exactly one strip
  * per show, no chips, and a paid confirmation that retires on Dismiss.
  */
+import { chooseDoorOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -620,9 +621,11 @@ describe('what she paid, handed to the Pull or withdraw dialog (MYK9-2001)', () 
       ],
       { onLeaveClass }
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: /^Pull or withdraw: Scout from/ }));
+    await chooseDoorOption(
+      userEvent.setup(),
+      screen.getByRole('button', { name: /^Change or leave this class: Scout/ }),
+      /^Pull or withdraw Scout/
+    );
     return onLeaveClass.mock.calls[0]?.[0];
   }
 

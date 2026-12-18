@@ -159,6 +159,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     state: deriveMyEntryCardState(order, now, selfCheckinByClassId ?? {}),
   }));
   const editableOrders = orderStates.filter(({ state }) => state.canEdit).map(({ order }) => order);
+  const editableOrderIds = new Set(editableOrders.map(order => order.id));
   // INTENT: an exhibitor whose editing window has closed must not face a
   // silent card. Once no order is still editable, a show that holds an order
   // past its close date offers the show team instead of nothing — the same
@@ -454,6 +455,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 seenResultReleaseKeys={seenResultReleaseKeys}
                 onCheckInDay={onCheckInDay}
                 onOpenCheckIn={onOpenCheckIn}
+                editableOrderIds={editableOrderIds}
+                onEditEntry={order => onOpenEdit([order])}
                 // The show id lives on the GROUP, not the class row, so the
                 // target is assembled here — one place, rather than a showId
                 // prop threaded through every card and row.

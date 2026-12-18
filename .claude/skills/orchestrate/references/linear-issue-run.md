@@ -27,8 +27,10 @@ what an issue queue needs: selection, holds, Linear state and the run summary.
      candidates that name the same page, sheet or flow form one batch (one branch, one PR, one
      deploy; never with money or migration work; see **Size it** in `../SKILL.md`), and a batch
      ranks by its highest-priority issue and counts as one proposal. Propose the top 3 with one line each and
-     wait for one yes. This is the only question the run asks. If no Ready/fallback candidate is eligible (all
-     held, or human-only), say so and ask for ids. Never fall back to Backlog yourself.
+     wait for one yes. This is the only question the run asks. If Ready is empty, or everything in it is
+     claimed by another run, apply **Backlog promotion** (below). If no candidate is eligible for any
+     other reason (all held, or human-only), or promotion finds nothing, say so and ask for ids.
+     Outside that rule, never fall back to Backlog yourself.
    - **Continuous mode** applies when the owner says "overnight", "unattended", "keep going" or
      "until the queue is empty". Your one question then also states the limits, and the owner's
      yes covers all of them: the approved list first, then refills, an issue cap (default 8),
@@ -460,11 +462,43 @@ asking:
 
 1. **Re-query fresh.** Read **Ready for an agent** again (or its documented Todo/filter fallback), rather than reusing the run-start
    list, because the board changes overnight. Rank by the same rules, and drop every issue
-   already attempted this run, whatever its outcome. Never read Backlog. If nothing eligible is
-   left, the run ends.
+   already attempted this run, whatever its outcome. Read Backlog only when the trigger in
+   **Backlog promotion** (below) holds. If nothing eligible is left after that, the run ends.
 2. **Pick the top-ranked eligible issue** and run the per-issue loop, starting with the stop
    check and then Triage, whose holds still apply. Mark it `refill` in the ledger, so the
    summary separates the issues the owner approved from the ones the run chose.
+
+## Backlog promotion (Mac run, cloud lane)
+
+The owner's standing rule (2026-11-25, reconfirmed 2026-12-18; MYK9-3220): when Ready for an agent
+is empty, or everything in it is claimed by another run, the Mac orchestrator promotes Backlog
+bugs to Todo itself to fill free cloud slots. That is the whole trigger: a Ready queue whose issues
+are held or human-only does not open Backlog. This is the only way a run reads Backlog, and nothing
+is promoted for the local lane.
+
+**When.** At run start with no named ids, the candidates go into the usual top-3 proposal, and the
+owner's one yes covers them. At refill in continuous mode the run promotes without asking. Either
+way, promote only into a free cloud slot: a promoted issue counts toward the cloud in-flight limit
+and the issue cap, and the stop time applies.
+
+**Which issues.** All of these must hold:
+
+- it carries the `Bug` label;
+- it has no `Parked`, `needs:*` or `changes-needed` label, and every blocker is resolved the
+  way the Ready fallback in `docs/agents/issue-tracker.md` requires;
+- its description and comments give no reason it waits in Backlog (an issue held there on purpose
+  stays there, whatever its priority);
+- nobody has claimed it and it is not In Progress anywhere: no live claim comment, and
+  `list_sessions` shows no session on it;
+- it is cloud-eligible under **Lanes** (no migration, nothing that needs the Mac).
+
+**How.** Run Triage first, while the issue is still in Backlog. Triage reproduces the premise and
+names the expected paths; they must be disjoint from every issue in flight, and
+`pnpm qa:inflight <expected paths>` must exit 0. Every hold applies as it does to any other
+issue, money included (`../SKILL.md` holds money work in an unattended run). An issue that passes
+moves to Todo (`save_issue`) and on to **Start**; one that does not follows the **Dispositions and holds**
+table and is not promoted. The claim comment adds `promoted under standing rule 2026-11-25`, and the ledger row
+is marked `promoted`, so the summary separates these issues from the approved and refill ones.
 
 ## Run end
 
@@ -491,7 +525,8 @@ and one line listing every judgement call made without asking. Every `Deferred r
 issue this run filed carries a `show-day` / `polish` / `theoretical` verdict per
 `docs/agents/issue-tracker.md` § Deferred review findings; the `show-day` ones are the next
 wave's first batch. In continuous mode, add one line naming the stop condition that ended the
-run, and mark each `refill` issue in the table (e.g. `MYK9-321 (refill)`).
+run, and mark each `refill` and `promoted` issue in the table (e.g. `MYK9-321 (refill)`,
+`MYK9-322 (promoted)`).
 
 ## Common mistakes
 

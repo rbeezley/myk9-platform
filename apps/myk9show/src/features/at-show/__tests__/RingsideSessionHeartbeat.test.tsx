@@ -324,17 +324,19 @@ describe('RingsideSessionHeartbeat', () => {
     });
     afterEach(() => {
       vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     it('warns once, with the error detail, after three consecutive failures', async () => {
+      // Longest jitter makes the waits exact: failures at 0 s, 60 s and 180 s.
+      vi.spyOn(Math, 'random').mockReturnValue(1);
       refuse({ code: 'PGRST500', message: 'boom', details: 'more' });
       renderHeartbeat();
 
-      // Failures back off (60 s, then 120 s, each up to 20% longer), so the third lands later.
       await tick(0);
-      await tick(75_000);
+      await tick(90_000);
       expect(loggerWarnMock).not.toHaveBeenCalled();
-      await tick(150_000);
+      await tick(120_000);
       expect(loggerWarnMock).toHaveBeenCalledTimes(1);
       expect(loggerWarnMock).toHaveBeenCalledWith(
         'Ringside presence heartbeat keeps failing',

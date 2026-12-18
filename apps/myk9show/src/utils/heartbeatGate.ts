@@ -7,8 +7,11 @@
  *    as hung, so a stuck request can never block future ticks (revocation detection must keep
  *    running).
  * 2. Backoff after failure. Each consecutive failure doubles the wait before the next tick, up
- *    to `maxMs`, with jitter so a room of devices does not retry in the same second. A success
- *    resets it.
+ *    to `maxMs`. Jitter only shortens the wait (80-100%), so `maxMs` is a true ceiling while a
+ *    room of devices still does not retry in the same second. The wait is measured from when the
+ *    failed request started, and a tick within `TICK_SLACK_MS` of it counts as due, so a periodic
+ *    timer whose period divides `maxMs` never slips a whole extra tick past the ceiling. A
+ *    success resets it.
  */
 export interface HeartbeatGateOptions {
   /** A request pending this long counts as hung and no longer blocks the next one. */
@@ -24,8 +27,10 @@ export interface HeartbeatGate {
   /** Returns a token when a request may start now, or null to skip this tick. */
   begin(options?: { ignoreBackoff?: boolean }, now?: number): number | null;
   /** Reports the outcome. A superseded (hung then replaced) request is ignored. */
-  end(token: number, ok: boolean, now?: number): void;
+  end(token: number, ok: boolean): void;
 }
+
+const TICK_SLACK_MS = 1_000;
 
 export function createHeartbeatGate({
   staleAfterMs,
@@ -37,16 +42,18 @@ export function createHeartbeatGate({
   let startedAt: number | null = null;
   let failures = 0;
   let blockedUntil = 0;
+  let lastStartedAt = 0;
 
   return {
     begin({ ignoreBackoff = false } = {}, now = Date.now()) {
       if (startedAt !== null && now - startedAt < staleAfterMs) return null;
-      if (!ignoreBackoff && now < blockedUntil) return null;
+      if (!ignoreBackoff && now + TICK_SLACK_MS < blockedUntil) return null;
       startedAt = now;
+      lastStartedAt = now;
       seq += 1;
       return seq;
     },
-    end(token, ok, now = Date.now()) {
+    end(token, ok) {
       if (token !== seq) return;
       startedAt = null;
       if (ok) {
@@ -56,7 +63,7 @@ export function createHeartbeatGate({
       }
       failures += 1;
       const wait = Math.min(maxMs, baseMs * 2 ** failures);
-      blockedUntil = now + wait * (0.8 + random() * 0.4);
+      blockedUntil = lastStartedAt + wait * (0.8 + random() * 0.2);
     },
   };
 }

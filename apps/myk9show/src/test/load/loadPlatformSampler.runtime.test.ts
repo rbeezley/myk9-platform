@@ -164,6 +164,8 @@ describe('runtime platform evidence', () => {
       if (args.at(-1)?.includes('pg_stat_statements')) {
         return Promise.resolve({ stdout: '1|2|2|20' });
       }
+      if (args.at(-1)?.includes('pg_stat_database'))
+        return Promise.resolve({ stdout: '0|0|0|0|0' });
       connectionCalls += 1;
       return connectionCalls === 1 ? slow : Promise.resolve({ stdout: '10' });
     });
@@ -243,6 +245,7 @@ describe('runtime platform evidence', () => {
       let connections = 0;
       let snapshots = 0;
       psql.mockImplementation(async (_command, args: string[]) => {
+        if (args.at(-1)?.includes('pg_stat_database')) return { stdout: '0|0|0|0|0' };
         const statement = args.at(-1)?.includes('pg_stat_statements');
         if (statement) snapshots += 1;
         else connections += 1;
@@ -273,6 +276,8 @@ describe('runtime platform evidence', () => {
       if (args.at(-1)?.includes('pg_stat_statements')) {
         return Promise.resolve({ stdout: '1|2|2|20' });
       }
+      if (args.at(-1)?.includes('pg_stat_database'))
+        return Promise.resolve({ stdout: '0|0|0|0|0' });
       connections += 1;
       return connections === 1
         ? new Promise((_, reject) => setTimeout(() => reject(new Error('secret-body')), 15_000))
@@ -497,6 +502,7 @@ describe('runtime platform evidence', () => {
     let connectionCalls = 0;
     psql.mockImplementation(async (_command, args: string[]) => {
       if (args.at(-1)?.includes('pg_stat_statements')) return { stdout: '1|2|2|20' };
+      if (args.at(-1)?.includes('pg_stat_database')) return { stdout: '0|0|0|0|0' };
       connectionCalls += 1;
       if (connectionCalls === 3) throw new Error('pool busy');
       return { stdout: '10' };

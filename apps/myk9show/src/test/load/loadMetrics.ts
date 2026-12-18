@@ -6,6 +6,11 @@ import type { LoadWorkloadKind } from './loadScenario';
 import type { LoadSessionLifecycleObservation } from './loadSessionLifecycle';
 import type { PersistenceFailure } from './loadPersistence';
 import {
+  cancelReason,
+  RequestTrafficTally,
+  type RequestTrafficObservation,
+} from './loadRequestTraffic';
+import {
   ABORTED_ERROR_CODE,
   ApiErrorTally,
   extractApiErrorCode,
@@ -34,6 +39,7 @@ interface CdpRequestWillBeSent {
   timestamp: number;
   request: {
     url: string;
+    method?: string;
     postData?: string;
   };
 }
@@ -51,6 +57,8 @@ interface CdpLoadingEvent {
   requestId: string;
   /** `Network.loadingFailed` only: true when the page cancelled the request itself. */
   canceled?: boolean;
+  errorText?: string;
+  blockedReason?: string;
 }
 
 const MAX_WORKFLOW_FAILURE_GROUPS = 100;
@@ -80,16 +88,19 @@ export class LoadMetrics {
   private readonly workflowFailureDetails = new Map<string, WorkflowFailureDetail>();
   private readonly responseTasks = new Set<Promise<void>>();
   private readonly apiErrors = new ApiErrorTally();
+  private readonly traffic = new RequestTrafficTally();
 
   async attach(page: Page): Promise<void> {
     const session = await page.context().newCDPSession(page);
     await session.send('Network.enable');
     const requests = new Map<string, CdpRequestMetadata>();
+    const device = this.traffic.device();
     // Failed responses whose body is read for the error code (and, for scoring,
     // the serialization marker). Keyed by request so loadingFinished can find it.
     const failedResponses = new Map<string, { status: number; scoring: boolean }>();
 
     session.on('Network.requestWillBeSent', (event: CdpRequestWillBeSent) => {
+      device.start(event.requestId, event.request.url, event.request.method ?? 'GET', Date.now());
       requests.set(event.requestId, {
         url: event.request.url,
         ...(event.request.postData !== undefined && { postData: event.request.postData }),
@@ -97,6 +108,7 @@ export class LoadMetrics {
       });
     });
     session.on('Network.responseReceived', (event: CdpResponseReceived) => {
+      device.finish(event.requestId, Date.now());
       const request = requests.get(event.requestId) ?? {
         url: event.response.url,
         startedAtSeconds: event.timestamp,
@@ -127,6 +139,7 @@ export class LoadMetrics {
       });
     });
     session.on('Network.loadingFailed', (event: CdpLoadingEvent) => {
+      device.cancel(event.requestId, cancelReason(event), Date.now());
       // A failed-status response can still end in loadingFailed (body never
       // delivered). It was already counted at responseReceived; keep its known
       // status with no code rather than losing it from the tally.
@@ -243,6 +256,7 @@ export class LoadMetrics {
     persistenceFailures?: readonly PersistenceFailure[];
     platform?: PlatformObservation;
   }): LoadObservation {
+    const requestTraffic = this.traffic.observation();
     const retryCounts = new Map<string, RequestAttempt[]>();
     for (const attempt of this.scoringAttempts) {
       if (!attempt.entryId) continue;
@@ -277,6 +291,7 @@ export class LoadMetrics {
       browserRequestCount: this.requestCount - this.virtualUserRequestCount,
       failedRequestCount: this.failedRequestCount,
       apiErrorCounts: this.apiErrors.entries(),
+      requestTraffic,
       workflowFailures: this.workflowFailures,
       workflowFailureDetails: [...this.workflowFailureDetails.values()],
       scoringWriteP95Ms: percentile(this.scoringDurations, 95),

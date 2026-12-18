@@ -364,6 +364,15 @@ describe('manual distributed load workflow', () => {
     expect(pkg.scripts['test:load:unit']).toBe('vitest run src/test/load');
   });
 
+  it('offers the simultaneous start as an opt-in that defaults to the ramped comparison workload and survives the step series (MYK9-3229)', () => {
+    expect(workflow).toMatch(
+      /start_mode:[\s\S]*?default: 'ramped'\n\s+type: choice\n\s+options:\n\s+- 'ramped'\n\s+- 'simultaneous'/
+    );
+    expect(workflow).toContain('LOAD_TEST_START_MODE: ${{ inputs.start_mode }}');
+    expect(workflow).toContain('START_MODE: ${{ inputs.start_mode }}');
+    expect(workflow).toContain('-f start_mode="$START_MODE"');
+  });
+
   it('labels the evidence with the compute size chosen at dispatch, not a hardcoded tier', () => {
     expect(workflow).toContain('LOAD_TEST_COMPUTE_TIER: ${{ inputs.compute_tier }}');
     expect(workflow).not.toContain('LOAD_TEST_COMPUTE_TIER: Micro');

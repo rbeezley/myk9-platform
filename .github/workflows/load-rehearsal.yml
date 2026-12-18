@@ -39,6 +39,14 @@ on:
           - '50'
           - '80'
           - '100'
+      start_mode:
+        description: 'How browsers start. ramped is the comparison workload (browsers spread over the scenario ramp, warm devices). simultaneous starts every browser at the barrier and is a separate scenario: never compare it with a ramped run. Named in the evidence'
+        required: true
+        default: 'ramped'
+        type: choice
+        options:
+          - 'ramped'
+          - 'simultaneous'
       sessions:
         description: 'Total sessions across the 16 shards; the 358 role mix scales proportionally'
         required: true
@@ -526,6 +534,7 @@ jobs:
           LOAD_TEST_SHARD_COUNT: '16'
           LOAD_TEST_SESSIONS: ${{ inputs.sessions }}
           LOAD_TEST_SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
+          LOAD_TEST_START_MODE: ${{ inputs.start_mode }}
           LOAD_TEST_SHARD_INDEX: ${{ matrix.shard }}
           LOAD_TEST_SHARD_FAILURE_FILE: shard-${{ matrix.shard }}-failure.json
           LOAD_TEST_RUN_ID: ${{ needs.prepare.outputs.run-id }}
@@ -797,6 +806,7 @@ jobs:
           START_DELAY: ${{ inputs.start_delay_minutes }}
           COMPUTE_TIER: ${{ inputs.compute_tier }}
           SUBSCRIBED_PERCENT: ${{ inputs.subscribed_percent }}
+          START_MODE: ${{ inputs.start_mode }}
           THIS_STEP: ${{ inputs.sessions }}
           SERIES_SHA: ${{ inputs.ladder_sha || github.sha }}
         run: |
@@ -812,6 +822,7 @@ jobs:
             -f start_delay_minutes="$START_DELAY" \
             -f compute_tier="$COMPUTE_TIER" \
             -f subscribed_percent="$SUBSCRIBED_PERCENT" \
+            -f start_mode="$START_MODE" \
             -f sessions="$next" \
             -f ladder_next="$rest" \
             -f ladder_sha="$SERIES_SHA"

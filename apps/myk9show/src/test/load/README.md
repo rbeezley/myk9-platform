@@ -376,6 +376,35 @@ over the scenario's ramp, virtual readers at the barrier). Set
 browser starts at the barrier; an unknown value is refused. The workflow does
 not expose it yet, so runs through it are always ramped.
 
+### Request traffic, database waits and comparing runs (MYK9-3229)
+
+The evidence adds "Browser request traffic" (`loadRequestTraffic.ts`) and
+"Database activity" (`loadPlatformDatabase.ts`). Everything in them is measured:
+
+- **Per browser device**: API requests, requests in its first minute, and the
+  peak in flight at once. **Across browsers**: peak in flight in any one second
+  (shard peaks in the same second add). **Per endpoint**: path only (`rest/dogs`,
+  `rpc/get_shows_judges`), never ids or query strings. CORS preflights are counted
+  apart and excluded from every figure. **Cancellations** are tallied by the
+  browser's reason (cancelled by the page, aborted, blocked, network error).
+- **From Postgres**: statements running at once and, of those, blocked on a
+  lock, I/O or buffer (the existing two-second probe, same single query), and
+  growth of rollbacks, deadlocks, temp files and conflicts from `pg_stat_database`.
+- **Not covered**: API readers (virtual users) are in the run's request totals
+  but not in per-device or in-flight figures. SQL cannot see requests queued for a
+  pooled connection, HTTP 504s, or statements cancelled by `statement_timeout`; the
+  report says so on every run. Read them from Supabase logs for the run window
+  (`Logs > API Gateway` filtered to status 504, and `Logs > Postgres` for
+  `canceling statement due to statement timeout` and `remaining connection slots`).
+
+**Comparing runs.** The comparison workload is 50 sessions (40 browsers and 10
+API readers), the same role mix, browsers ramped over the scenario's 120 s ramp,
+warm devices, the same thresholds. The workflow's `start_mode` input is `ramped`
+by default and carries through a step series; `simultaneous` starts every browser
+at the barrier and is a separate scenario. "How sessions started" in the evidence
+states which one ran from measured start times, so a run is never read as a
+stronger start than it was.
+
 After a forced workflow cancellation, verify that the cleanup job completed.
 If GitHub itself prevented cleanup from running, manually restore the approved
 target with the canonical reseed (`seed-demo.sql` alone) and verify `13|0|0`

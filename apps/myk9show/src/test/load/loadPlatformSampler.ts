@@ -5,6 +5,15 @@ import type {
   ResourceSamplingFailure,
   StatementDelta,
 } from './loadEvaluation';
+import {
+  CONNECTION_ACTIVITY_SQL,
+  DATABASE_COUNTERS_SQL,
+  databaseCounterDeltas,
+  parseConnectionActivity,
+  parseDatabaseCounters,
+  type ConnectionActivity,
+  type DatabaseCounters,
+} from './loadPlatformDatabase';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import {
   parsePressureCounters,
@@ -46,11 +55,6 @@ SELECT queryid::text, sum(calls), sum(rows), sum(total_exec_time)
 FROM pg_stat_statements
 WHERE queryid IS NOT NULL
 GROUP BY queryid;
-`;
-const CONNECTION_COUNT_SQL = `
-SELECT count(*)
-FROM pg_stat_activity
-WHERE datname = current_database();
 `;
 function scheduledWriteSnapshotSql(windowStart: string): string {
   const escapedWindowStart = windowStart.replaceAll("'", "''");
@@ -136,7 +140,10 @@ export async function startLoadPlatformSampler(
           .catch(() => ({ snapshot: new Map(), succeeded: false }))
       : Promise.resolve(undefined),
   ]);
+  const initialDatabaseCounters = await readDatabaseCounters(command);
   let peakConnections = 0;
+  let peakActiveStatements: number | undefined;
+  let peakWaitingStatements: number | undefined;
   let connectionAttempts = 0;
   let connectionSuccesses = 0;
   const resourceFailures: ResourceSamplingFailure[] = [];
@@ -165,10 +172,14 @@ export async function startLoadPlatformSampler(
       // A skipped scheduled observation is missing peak evidence, not a success.
       return;
     }
-    const task = readConnectionCount(command)
-      .then(count => {
+    const task = readConnectionActivity(command)
+      .then(activity => {
         connectionSuccesses += 1;
-        peakConnections = Math.max(peakConnections, count);
+        peakConnections = Math.max(peakConnections, activity.connections);
+        if (activity.active !== undefined) {
+          peakActiveStatements = Math.max(peakActiveStatements ?? 0, activity.active);
+          peakWaitingStatements = Math.max(peakWaitingStatements ?? 0, activity.waiting ?? 0);
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -322,7 +333,7 @@ export async function startLoadPlatformSampler(
         await Promise.all(pendingSamples);
 
         let finalSnapshotAtMs = Date.now();
-        const [finalSnapshot, finalScheduledWrites] = await Promise.all([
+        const [finalSnapshot, finalScheduledWrites, finalDatabaseCounters] = await Promise.all([
           readStatementSnapshot(command)
             .then(snapshot => {
               finalSnapshotAtMs = Date.now();
@@ -334,6 +345,7 @@ export async function startLoadPlatformSampler(
                 .then(snapshot => ({ snapshot, succeeded: true }))
                 .catch(() => ({ snapshot: new Map(), succeeded: false }))
             : Promise.resolve(undefined),
+          readDatabaseCounters(command),
         ]);
         // For resources, a partial sample is retained as a lower-bound
         // measurement. loadEvaluation fails only when no valid resource sample
@@ -386,6 +398,11 @@ export async function startLoadPlatformSampler(
           },
           resourceSampling,
           connectionSampling,
+          databaseActivity: {
+            ...(peakActiveStatements !== undefined ? { peakActive: peakActiveStatements } : {}),
+            ...(peakWaitingStatements !== undefined ? { peakWaiting: peakWaitingStatements } : {}),
+            deltas: databaseCounterDeltas(initialDatabaseCounters, finalDatabaseCounters),
+          },
           resourceSeries,
           pressureSeries,
           pressureSummary: summarizePressureSeries(pressureSeries),
@@ -790,11 +807,17 @@ async function readStatementSnapshot(
   return snapshot;
 }
 
-async function readConnectionCount(command: DatabaseCommand): Promise<number> {
-  const output = (await runPsql(command, CONNECTION_COUNT_SQL)).trim();
-  const value = Number(output);
-  if (!/^\d+$/.test(output) || !Number.isSafeInteger(value)) {
-    throw new Error('Platform connection telemetry was invalid.');
+async function readConnectionActivity(command: DatabaseCommand): Promise<ConnectionActivity> {
+  return parseConnectionActivity(await runPsql(command, CONNECTION_ACTIVITY_SQL));
+}
+
+/** Best effort: a failed read leaves the counters out of the report and never costs the run. */
+async function readDatabaseCounters(
+  command: DatabaseCommand
+): Promise<DatabaseCounters | undefined> {
+  try {
+    return parseDatabaseCounters(await runPsql(command, DATABASE_COUNTERS_SQL));
+  } catch {
+    return undefined;
   }
-  return value;
 }

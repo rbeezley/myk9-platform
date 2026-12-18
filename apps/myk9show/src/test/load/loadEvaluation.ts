@@ -16,6 +16,8 @@ import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
 import type { PlatformPressureSample, PlatformPressureSummary } from './loadPlatformPressure';
+import type { DatabaseActivityObservation } from './loadPlatformDatabase';
+import type { RequestTrafficObservation } from './loadRequestTraffic';
 import type { PlatformResourceSample, PlatformResourceSummary } from './loadPlatformResources';
 
 export interface ResourceSamplingFailure {
@@ -101,6 +103,8 @@ export interface PlatformObservation {
   resourceSeries?: readonly PlatformResourceSample[];
   resourceSummary?: PlatformResourceSummary;
   /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
+  /** Postgres-side activity and counter growth (MYK9-3229). */
+  databaseActivity?: DatabaseActivityObservation;
   pressureSeries?: readonly PlatformPressureSample[];
   pressureSummary?: PlatformPressureSummary;
 }
@@ -139,6 +143,8 @@ export interface LoadObservation {
   failedRequestCount: number;
   /** Failed requests by HTTP status and PostgREST/Postgres error code. */
   apiErrorCounts?: readonly ApiErrorCount[];
+  /** Browser request traffic per device and endpoint (MYK9-3229). Absent on older artifacts. */
+  requestTraffic?: RequestTrafficObservation;
   workflowFailures: number;
   workflowFailureDetails: readonly WorkflowFailureDetail[];
   scoringWriteP95Ms: number;

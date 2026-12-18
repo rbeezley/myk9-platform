@@ -159,7 +159,10 @@ export function createMessageSubscriptions(
     for (let start = 0; start < showIds.length; start += SHOW_BATCH) {
       const batch = showIds.slice(start, start + SHOW_BATCH);
       const read = await get().fetchShows(batch, isCurrent, accept);
-      if (isCurrent() && read) for (const id of batch) hydrated.add(id);
+      // A show dropped while its read was in flight was discarded, so it stays unread.
+      if (isCurrent() && read) {
+        for (const id of batch) if (accept(id)) hydrated.add(id);
+      }
       ok = read && ok;
     }
     return ok;
@@ -183,8 +186,8 @@ export function createMessageSubscriptions(
       showIds.filter(id => inflight.has(id)).map(id => inflight.get(id) as Promise<boolean>)
     );
     if (missing.length > 0) {
-      const read = readShows(missing, isCurrent).finally(() => {
-        for (const id of missing) inflight.delete(id);
+      const read: Promise<boolean> = readShows(missing, isCurrent).finally(() => {
+        for (const id of missing) if (inflight.get(id) === read) inflight.delete(id);
       });
       for (const id of missing) inflight.set(id, read);
       waiting.add(read);
@@ -224,14 +227,22 @@ export function createMessageSubscriptions(
     if (showIds.length === 0 && changed.size === 0) return;
     const failuresAtStart = failureCount;
     void (async () => {
-      const hydrated = showIds.length === 0 ? true : await hydrateShows(showIds, isCurrent);
+      const showsRead = showIds.length === 0 ? true : await hydrateShows(showIds, isCurrent);
       const read =
         changed.size === 0 ? true : await refreshMessages([...changed.keys()], isCurrent);
       if (!isCurrent()) return;
-      if (!hydrated || !read) {
+      if (!showsRead || !read) {
+        // What failed is read again by the retry, not skipped as already hydrated.
+        for (const id of showIds) hydrated.delete(id);
+        for (const { showId } of changed.values()) hydrated.delete(showId);
         failureCount += 1;
         set({ error: LOAD_ERROR });
-      } else if (recover && get().error === LOAD_ERROR && failureCount === failuresAtStart) {
+      } else if (
+        recover &&
+        recoverAllAtFlush &&
+        get().error === LOAD_ERROR &&
+        failureCount === failuresAtStart
+      ) {
         set({ error: downTopics.size > 0 ? LIVE_UPDATES_ERROR : null });
       }
     })();
@@ -332,13 +343,18 @@ export function createMessageSubscriptions(
   };
 
   /** Runs a hydration as the latest membership change; only the newest one settles busy state. */
-  const track = (key: string, isCurrent: () => boolean, run: () => Promise<void>) => {
+  const track = (
+    key: string,
+    isCurrent: () => boolean,
+    run: (isLatest: () => boolean) => Promise<void>
+  ) => {
     const entry = { key, task: Promise.resolve() };
+    const isLatest = () => isCurrent() && pending === entry;
     entry.task = (async () => {
       try {
-        await run();
+        await run(isLatest);
       } catch (err) {
-        if (!isCurrent()) return;
+        if (!isLatest()) return;
         logger.error('Failed to subscribe to messages:', 'messages', { data: err });
         set({
           error: err instanceof Error ? err.message : 'Failed to load messages',
@@ -385,15 +401,18 @@ export function createMessageSubscriptions(
         messagesByThread: Object.fromEntries(
           Object.entries(state.messagesByThread).filter(([threadId]) => kept.has(threadId))
         ),
-        error: state.error === LOAD_ERROR ? null : state.error,
+        // A retry starts clean; reads that failed are no longer marked hydrated, so it re-reads them.
+        error: null,
         isLoading: ids.some(id => !hydrated.has(id)),
         _subscribing: true,
       };
     });
     get().recalculateUnread();
-    return track(key, isCurrent, async () => {
+    // Staff topics follow `staffShowIds`, which may have grown while the first read was in flight.
+    syncStaffTopics();
+    return track(key, isCurrent, async isLatest => {
       const ok = await hydrateMissing(ids, isCurrent);
-      settleRead(ok, isCurrent);
+      settleRead(ok, isLatest);
     });
   };
 
@@ -426,7 +445,7 @@ export function createMessageSubscriptions(
     set({ isLoading: true, error: null, currentShowIds: ids, _subscribing: true });
     live = { owner, userId: get().currentUserId };
 
-    return track(key, isCurrent, async () => {
+    return track(key, isCurrent, async isLatest => {
       // Join before reading: a message sent while the threads load is then signalled, and the
       // merge-by-id reads below cannot lose it. Signals during the read are only coalesced.
       const userId = get().currentUserId;
@@ -434,7 +453,7 @@ export function createMessageSubscriptions(
       if (userId) channels.push(listen(messageUserTopic(userId), isCurrent));
       set({ channels });
       syncStaffTopics();
-      settleRead(await hydrateMissing(ids, isCurrent), isCurrent);
+      settleRead(await hydrateMissing(ids, isCurrent), isLatest);
     });
   };
 

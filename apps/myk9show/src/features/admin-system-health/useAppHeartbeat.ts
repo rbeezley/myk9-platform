@@ -14,7 +14,7 @@ import { useLocation } from 'react-router-dom';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { logger } from '@/services/LoggingService';
-import { createHeartbeatGate } from '@/utils/heartbeatGate';
+import { startHeartbeatLoop } from '@/utils/heartbeatLoop';
 import { showIdFromPath } from './presenceShow';
 
 export const HEARTBEAT_INTERVAL_MS = 2 * 60_000;
@@ -24,24 +24,20 @@ export const HEARTBEAT_STALE_AFTER_MS = 60_000;
 /** Longest wait between beats while the database keeps failing (MYK9-3222). */
 export const HEARTBEAT_MAX_BACKOFF_MS = 8 * 60_000;
 
-/** Returns whether a beat was actually attempted (a hidden or offline tab sends nothing). */
-function sendHeartbeat(
-  showId: string | null,
-  gate: ReturnType<typeof createHeartbeatGate>
-): boolean {
-  if (document.visibilityState !== 'visible' || navigator.onLine === false) return false;
-  const token = gate.begin();
-  if (token === null) return false;
-  void Promise.resolve(supabase.rpc('record_app_heartbeat', showId ? { p_show_id: showId } : {}))
-    .then(({ error }) => {
-      if (error) logger.debug('App heartbeat failed', 'analytics', { error: error.message });
-      gate.end(token, !error);
-    })
-    .catch(() => {
-      // Non-critical telemetry: a dropped beat is just a gap.
-      gate.end(token, false);
-    });
-  return true;
+/** True for a healthy answer, false for a failure, null when nothing was attempted. */
+async function sendHeartbeat(showId: string | null): Promise<boolean | null> {
+  if (document.visibilityState !== 'visible' || navigator.onLine === false) return null;
+  try {
+    const { error } = await supabase.rpc(
+      'record_app_heartbeat',
+      showId ? { p_show_id: showId } : {}
+    );
+    if (error) logger.debug('App heartbeat failed', 'analytics', { error: error.message });
+    return !error;
+  } catch {
+    // Non-critical telemetry: a dropped beat is just a gap.
+    return false;
+  }
 }
 
 export function useAppHeartbeat(random: () => number = Math.random): void {
@@ -56,32 +52,33 @@ export function useAppHeartbeat(random: () => number = Math.random): void {
   useEffect(() => {
     if (!userId) return;
     let lastSentAt = 0;
-    const gate = createHeartbeatGate({
-      staleAfterMs: HEARTBEAT_STALE_AFTER_MS,
+    const loop = startHeartbeatLoop({
+      run: async () => {
+        const outcome = await sendHeartbeat(showIdRef.current);
+        // Only a beat that was really attempted resets the clock, so a hidden tick cannot delay the
+        // beat that fires when the tab comes back.
+        if (outcome !== null) lastSentAt = Date.now();
+        return outcome;
+      },
       baseMs: HEARTBEAT_INTERVAL_MS,
       maxMs: HEARTBEAT_MAX_BACKOFF_MS,
+      staleAfterMs: HEARTBEAT_STALE_AFTER_MS,
+      initialDelayMs: Math.floor(random() * HEARTBEAT_MAX_START_DELAY_MS),
       random,
     });
-    const beat = () => {
-      // Only a beat that was really attempted resets the clock, so a hidden tick cannot delay the
-      // beat that fires when the tab comes back.
-      if (sendHeartbeat(showIdRef.current, gate)) lastSentAt = Date.now();
-    };
-    const first = setTimeout(beat, Math.floor(random() * HEARTBEAT_MAX_START_DELAY_MS));
-    const timer = setInterval(beat, HEARTBEAT_INTERVAL_MS);
-    // A tab brought back after sleeping beats again at once, unless it just did.
+    // A tab brought back after sleeping beats again at once, unless it just did. Telemetry never
+    // bypasses backoff.
     const onVisible = () => {
       if (
         document.visibilityState === 'visible' &&
         Date.now() - lastSentAt >= HEARTBEAT_INTERVAL_MS
       ) {
-        beat();
+        loop.kick();
       }
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      clearTimeout(first);
-      clearInterval(timer);
+      loop.stop();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [userId, random]);

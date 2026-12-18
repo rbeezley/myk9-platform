@@ -4,7 +4,7 @@ import { getExistingSubscription } from '@myk9/notifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/utils/logger';
-import { createHeartbeatGate } from '@/utils/heartbeatGate';
+import { startHeartbeatLoop, type HeartbeatLoop } from '@/utils/heartbeatLoop';
 import { deriveRingsideRoleFromClaim } from '@/store/ringsideGrantStore';
 import { readDogFavoriteArmbands } from './ringsideDogFavorites';
 import { getAccountUserId } from './dogFavoritesSync';
@@ -34,6 +34,17 @@ function isExpectedPresenceFailure(error: unknown): boolean {
   return !e.code && /failed to fetch|network|load failed|aborted/i.test(String(e.message ?? ''));
 }
 
+/**
+ * A real answer from the server that is a refusal, not a failure: it must not trigger backoff.
+ * Offline, aborted and network errors are NOT answers, so they back off even though they are
+ * "expected" (no warning) (MYK9-3222).
+ */
+function isServerAnswer(error: unknown): boolean {
+  if (isPasscodeRegeneratedError(error)) return true;
+  const e = (error ?? {}) as { code?: unknown; message?: unknown };
+  return e.code === '42501' && e.message === NOT_ENTERED_MESSAGE;
+}
+
 /** PostgREST errors are plain objects, so lift the useful fields into the log metadata. */
 function describeError(error: unknown): Record<string, unknown> {
   if (!error || typeof error !== 'object') return {};
@@ -52,7 +63,7 @@ function describeError(error: unknown): Record<string, unknown> {
  * user yet, anonymous, or a passcode claim) is NOT confirmed and keeps checking. Client state
  * only decides whether to skip an advisory call; the server still enforces every revocation.
  */
-export function isConfirmedNonPasscodeAccount(
+function isConfirmedNonPasscodeAccount(
   user: { is_anonymous?: boolean; app_metadata?: unknown } | null | undefined
 ): boolean {
   if (!user || user.is_anonymous !== false) return false;
@@ -77,18 +88,17 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
   const failures = useRef({ count: 0, reported: false });
   const userId = getAccountUserId(user);
   const route = `${location.pathname}${location.search}`;
+  const inAtShow = route.startsWith('/at-show');
+  // The latest route rides in a ref so navigating inside a show reuses the same loop (and its
+  // in-flight guard and backoff) instead of restarting it (MYK9-3222).
+  const routeRef = useRef(route);
+  const loopRef = useRef<HeartbeatLoop | null>(null);
 
   useEffect(() => {
-    if (!showId || !route.startsWith('/at-show')) return;
+    if (!showId || !inAtShow) return;
     const heartbeatShowId = showId;
     let cancelled = false;
     let endpoint: string | null = null;
-    // One request in flight and backoff while the database struggles (MYK9-3222).
-    const gate = createHeartbeatGate({
-      staleAfterMs: STALE_AFTER_MS,
-      baseMs: HEARTBEAT_MS,
-      maxMs: MAX_BACKOFF_MS,
-    });
 
     function recordFailure(error: unknown) {
       if (isExpectedPresenceFailure(error)) return;
@@ -104,10 +114,16 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       );
     }
 
-    async function heartbeat() {
+    /**
+     * One heartbeat. Resolves true for a real server answer (including the expected refusals),
+     * false for a transport or server failure (offline, aborted, 5xx), which drives the backoff,
+     * and null when nothing was attempted.
+     */
+    async function heartbeat(): Promise<boolean | null> {
+      if (document.visibilityState !== 'visible') return null;
       const subscription = sendsPresence ? await getExistingSubscription() : null;
       endpoint = subscription?.endpoint ?? null;
-      if (cancelled) return true;
+      if (cancelled) return null;
 
       // J1.3 — a device that denied notifications has no push endpoint, so it
       // never reaches upsert_ringside_session and would miss the revocation
@@ -117,12 +133,12 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       if (!endpoint) {
         // A confirmed ordinary account has no passcode claim, so the helper can only return
         // NULL. Skip the round trip (MYK9-3222); a device with a push endpoint still presences.
-        if (skipGenerationCheck) return true;
+        if (skipGenerationCheck) return null;
         const { data: generationCurrent, error: generationError } = await supabase.rpc(
           'ringside_claim_generation_current'
         );
         if (!cancelled && generationCurrent === false) revokeRingsidePasscodeAccess();
-        return !generationError || isExpectedPresenceFailure(generationError);
+        return !generationError || isServerAnswer(generationError);
       }
 
       // SA-011: the passcode is NEVER sent here. A passcode caller is a signed-in
@@ -134,7 +150,7 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
         p_passcode_or_null: '',
         p_subscription_endpoint: endpoint,
         p_favorited_armbands: readDogFavoriteArmbands(heartbeatShowId, userId).map(String),
-        p_route: route,
+        p_route: routeRef.current,
       });
 
       // J1.3 — if the secretary regenerated passcodes, this stale claim is now
@@ -144,27 +160,23 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
       if (error) {
         handleRingsidePasscodeRevoked(error);
         recordFailure(error);
-        return isExpectedPresenceFailure(error);
+        return isServerAnswer(error);
       }
       failures.current = { count: 0, reported: false };
       return true;
     }
 
-    /** `ignoreBackoff`: a tab coming back to the foreground checks at once, unless one is pending. */
-    const runIfVisible = (ignoreBackoff = false) => {
-      if (document.visibilityState !== 'visible') return;
-      const token = gate.begin({ ignoreBackoff });
-      if (token === null) return;
-      heartbeat()
-        .then(ok => gate.end(token, ok))
-        .catch((error: unknown) => {
+    const loop = startHeartbeatLoop({
+      run: () =>
+        heartbeat().catch((error: unknown) => {
           recordFailure(error);
-          gate.end(token, isExpectedPresenceFailure(error));
-        });
-    };
-
-    runIfVisible();
-    const interval = window.setInterval(() => runIfVisible(), HEARTBEAT_MS);
+          return false;
+        }),
+      baseMs: HEARTBEAT_MS,
+      maxMs: MAX_BACKOFF_MS,
+      staleAfterMs: STALE_AFTER_MS,
+    });
+    loopRef.current = loop;
 
     const clearPresence = () => {
       if (!endpoint) return;
@@ -176,18 +188,27 @@ export function RingsideSessionHeartbeat({ children }: { children: ReactNode }) 
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') clearPresence();
-      else runIfVisible(true);
+      // Back in the foreground: check at once (revocation matters), unless one is pending.
+      else loop.kick({ ignoreBackoff: true });
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      loop.stop();
+      loopRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearPresence();
     };
-  }, [route, showId, userId, sendsPresence, skipGenerationCheck]);
+  }, [showId, inAtShow, userId, sendsPresence, skipGenerationCheck]);
+
+  // A route change inside the show reports the new route now, but through the same loop, so it
+  // never stacks on a pending request and honours backoff while the database struggles.
+  useEffect(() => {
+    routeRef.current = route;
+    loopRef.current?.kick();
+  }, [route]);
 
   return <>{children}</>;
 }

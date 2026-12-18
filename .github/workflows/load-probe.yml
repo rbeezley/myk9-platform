@@ -1,6 +1,6 @@
 name: Manual Load Probe
 
-# MYK9-3200. One to five API readers against the live project for a few minutes, with a database
+# MYK9-3200. A ladder of API readers (1, 10, 25, 50, 100) against the live project, with a database
 # cost report (total statement time, and that time per session). It reads only: nothing is
 # reseeded or restored, and no browsers run. Use it to measure an efficiency fix quickly, when
 # nothing else is using the project. Approval is the `load-rehearsal` environment's required
@@ -14,17 +14,17 @@ on:
         description: 'Type sojmvhhwsjxmfistvzbe to approve reading the production project'
         required: true
         type: string
-      sessions:
-        description: 'Readers to run'
+      sizes:
+        description: 'Reader ladder, run in order. API readers only (not browsers); read the evidence as table-sync cost per reader'
         required: true
         default: '1'
         type: choice
         options:
           - '1'
-          - '2'
-          - '3'
-          - '4'
-          - '5'
+          - '1,10'
+          - '1,10,25'
+          - '1,10,25,50'
+          - '1,10,25,50,100'
       role:
         description: 'Which account the readers sign in as; mixed alternates exhibitor and secretary'
         required: true
@@ -72,7 +72,7 @@ jobs:
   probe:
     name: Probe database cost
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment: load-rehearsal
 
     steps:
@@ -121,7 +121,7 @@ jobs:
         working-directory: apps/myk9show
         run: pnpm exec tsx scripts/run-load-probe.ts
         env:
-          LOAD_PROBE_SESSIONS: ${{ inputs.sessions }}
+          LOAD_PROBE_SIZES: ${{ inputs.sizes }}
           LOAD_PROBE_ROLE: ${{ inputs.role }}
           LOAD_PROBE_STEADY_PASSES: ${{ inputs.steady_passes }}
           LOAD_PROBE_COMPUTE_TIER: ${{ inputs.compute_tier }}

@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
-import { inferSupabaseProjectRef } from '../src/test/load/loadTarget';
 import { assertFixtureSignInAllowed } from '../src/test/productionFixtureGuard';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from '../src/test/load/loadClassColumns';
 import {
+  assertProbeTarget,
   parseProbeConfig,
   probeInvalidReasons,
   probeRoles,
@@ -55,6 +55,7 @@ let apiErrorResponses = 0;
 
 async function measuredPhase(
   label: string,
+  sessions: number,
   run: (
     record: (result: { requests: number; failed: number; rows: number }) => void
   ) => Promise<number>
@@ -85,6 +86,7 @@ async function measuredPhase(
   const platform = await sampler.stop();
   return {
     label,
+    sessions,
     passes,
     requests,
     failedRequests,
@@ -96,38 +98,45 @@ async function measuredPhase(
 }
 
 const config = parseProbeConfig(process.env);
-const roles = probeRoles(config);
 const url = required('VITE_SUPABASE_URL');
 const anonKey = required('VITE_SUPABASE_ANON_KEY');
-// The workflow's confirmation names the approved project, but the sign-in credentials go to
-// whatever URL the secret holds: refuse unless that URL, the sampled database and the approval
-// are one project.
-const approvedRef = required('LOAD_TEST_SUPABASE_PROJECT_REF');
-if (inferSupabaseProjectRef(url) !== approvedRef) {
-  throw new Error('VITE_SUPABASE_URL does not point at the approved project; refusing to sign in.');
-}
+// The workflow's confirmation names the approved project, but credentials go to whatever URL the
+// secret holds and costs are read from whatever database URL is set: refuse unless both are the
+// approved project, over HTTPS.
+assertProbeTarget({
+  supabaseUrl: url,
+  dbUrl: required('SUPABASE_DB_URL'),
+  approvedRef: required('LOAD_TEST_SUPABASE_PROJECT_REF'),
+});
 assertFixtureSignInAllowed(url, 'load probe sign-in');
 
 const tokens = new Map<VirtualUserRole, string>();
-for (const role of new Set(roles)) tokens.set(role, await accessToken(url, anonKey, role));
+for (const role of new Set(
+  probeRoles({ sessions: Math.max(...config.sizes), role: config.role })
+)) {
+  tokens.set(role, await accessToken(url, anonKey, role));
+}
 
-const users = roles.map(
-  role =>
-    new LoadVirtualUser(
-      {
-        supabaseUrl: url,
-        anonKey,
-        accessToken: tokens.get(role) ?? '',
-        role,
-        onApiError: () => {
-          apiErrorResponses += 1;
+function createUsers(sessions: number): LoadVirtualUser[] {
+  return probeRoles({ sessions, role: config.role }).map(
+    role =>
+      new LoadVirtualUser(
+        {
+          supabaseUrl: url,
+          anonKey,
+          accessToken: tokens.get(role) ?? '',
+          role,
+          onApiError: () => {
+            apiErrorResponses += 1;
+          },
         },
-      },
-      LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
-    )
-);
+        LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
+      )
+  );
+}
 
 async function passAll(
+  users: readonly LoadVirtualUser[],
   record: (result: { requests: number; failed: number; rows: number }) => void
 ): Promise<number> {
   const results = await Promise.all(users.map(user => user.syncOnce()));
@@ -142,27 +151,43 @@ async function passAll(
 }
 
 const phases: ProbePhaseResult[] = [];
-// The first pass is a cold device's full hydration; the rest are what a connected device repeats.
-phases.push(await measuredPhase('First pass (cold hydration)', passAll));
-phases.push(
-  await measuredPhase('Steady passes (delta polling)', async record => {
-    let passes = 0;
-    for (let index = 0; index < config.steadyPasses; index += 1) {
-      if (index > 0) await delay(config.passGapMs);
-      passes += await passAll(record);
-    }
-    return passes;
-  })
-);
-for (const user of users) user.stop();
-await Promise.all(users.map(user => user.drain()));
+// Same sampler, no readers: what the project does by itself over a comparable window.
+if (config.idleControlMs > 0) {
+  phases.push(
+    await measuredPhase('Idle control', 0, async () => {
+      await delay(config.idleControlMs);
+      return 0;
+    })
+  );
+}
+for (const size of config.sizes) {
+  const users = createUsers(size);
+  try {
+    // The first pass is a cold device's full hydration; the rest are what a connected device repeats.
+    phases.push(
+      await measuredPhase('First pass (cold hydration)', size, record => passAll(users, record))
+    );
+    phases.push(
+      await measuredPhase('Steady passes (delta polling)', size, async record => {
+        let passes = 0;
+        for (let index = 0; index < config.steadyPasses; index += 1) {
+          if (index > 0) await delay(config.passGapMs);
+          passes += await passAll(users, record);
+        }
+        return passes;
+      })
+    );
+  } finally {
+    for (const user of users) user.stop();
+    await Promise.all(users.map(user => user.drain()));
+  }
+}
 
 const generatedAt = new Date().toISOString();
 const markdown = renderProbeEvidence({
   generatedAt,
   computeTier: process.env.LOAD_PROBE_COMPUTE_TIER ?? 'unlabelled',
   config,
-  roles,
   phases,
 });
 const directory = resolve(process.env.LOAD_PROBE_OUTPUT_DIR ?? 'test-results/load-probe');
@@ -170,7 +195,7 @@ mkdirSync(directory, { recursive: true });
 writeFileSync(resolve(directory, 'probe.md'), markdown, 'utf8');
 writeFileSync(
   resolve(directory, 'probe.json'),
-  `${JSON.stringify({ generatedAt, config, roles, phases }, null, 2)}\n`,
+  `${JSON.stringify({ generatedAt, config, phases }, null, 2)}\n`,
   'utf8'
 );
 process.stdout.write(`${markdown}\n`);

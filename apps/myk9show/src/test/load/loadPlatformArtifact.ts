@@ -128,6 +128,20 @@ function assertPlatformPayload(platform: PlatformObservation | undefined): void 
   ) {
     throw incomplete;
   }
+  if (
+    platform.pressureSeries !== undefined &&
+    (!Array.isArray(platform.pressureSeries) ||
+      !platform.pressureSeries.every(
+        sample =>
+          typeof sample === 'object' &&
+          sample !== null &&
+          Number.isFinite(sample.atMs) &&
+          Number.isFinite(sample.intervalSeconds) &&
+          Array.isArray(sample.flags)
+      ))
+  ) {
+    throw incomplete;
+  }
   // Optional for compatibility with artifacts written before it existed, but
   // validated whenever present: a missing `succeeded` renders as `NaN%` coverage
   // in the evidence rather than being caught as an unusable artifact.

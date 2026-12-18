@@ -354,6 +354,28 @@ the load window, and the step summary shows CPU and IO beside connections,
 throughput and the latency targets. The series is diagnostic: the gate still
 reads the peaks and the coverage rule above.
 
+### Memory, swap, disk wait and start shape (MYK9-3223)
+
+The raw `cpuPercent` gate field counts every non-idle CPU mode, so disk-wait
+time reads as processor use. It is unchanged, so runs stay comparable. Beside it
+the evidence now has a "Memory, swap, disk wait and disk" section
+(`loadPlatformPressure.ts`), read from the same Metrics API response with no
+extra request: CPU executing (user and system) apart from disk wait and
+hypervisor steal, memory available and committed, swap used and swap-in/out
+rates, major page faults, out-of-memory kills, and read/write throughput of the
+busiest disk. Counters that went backwards are flagged as resets, intervals
+that span a lost sample as gaps, absent metrics as missing, and an interval
+whose CPU counters did not move is stale: it is recorded as a lost sample
+(`stale-counters`), never credited as a healthy one.
+
+"How sessions started" reports the measured start offsets separately for real
+browsers and virtual readers, and states that every session was prepared and
+warm before the first start. The default start is unchanged (browsers ramped
+over the scenario's ramp, virtual readers at the barrier). Set
+`LOAD_TEST_START_MODE=simultaneous` for the separate scenario in which every
+browser starts at the barrier; an unknown value is refused. The workflow does
+not expose it yet, so runs through it are always ramped.
+
 After a forced workflow cancellation, verify that the cleanup job completed.
 If GitHub itself prevented cleanup from running, manually restore the approved
 target with the canonical reseed (`seed-demo.sql` alone) and verify `13|0|0`

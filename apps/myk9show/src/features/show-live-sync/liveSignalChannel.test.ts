@@ -183,13 +183,19 @@ describe('liveSignalChannel', () => {
     stop();
   });
 
-  it('lets the next subscriber retry after an auth failure', async () => {
+  it('backs off after an auth failure and joins once the wait is over', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
-    const first = subscribeToLiveSignal('t:retry', 'e', vi.fn());
+    const status = vi.fn();
+    const first = subscribeToLiveSignal('t:retry', 'e', vi.fn(), status);
     await flush();
-    const second = subscribeToLiveSignal('t:retry', 'e', vi.fn());
-    await flush();
+    const late = vi.fn();
+    const second = subscribeToLiveSignal('t:retry', 'e', vi.fn(), late);
+    expect(late).toHaveBeenCalledWith('CHANNEL_ERROR');
+    expect(mocks.create).toHaveBeenCalledTimes(0);
 
+    await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+    await flush();
     expect(mocks.create).toHaveBeenCalledTimes(1);
     first();
     second();

@@ -45,13 +45,11 @@ export function liveSignalRetryDelayMs(failures: number, denied: boolean, random
 
 /**
  * The one record of a topic's backoff, kept per topic and not per entry so it outlives remounts: a
- * refused topic whose consumer remounts must not start again at zero. `retrying` stays true from
- * the first failure until a join succeeds, so a failed re-join keeps backing off.
+ * refused topic whose consumer remounts must not start again at zero. Cleared by a successful join.
  */
 interface Backoff {
   failures: number;
   until: number;
-  retrying: boolean;
 }
 const backoff = new Map<string, Backoff>();
 
@@ -64,7 +62,7 @@ export function retryLiveSignalsNow(): void {
     if (!entry.retry || entry.closed) continue;
     clearTimeout(entry.retry);
     entry.retry = undefined;
-    backoff.set(topic, { failures: 0, until: 0, retrying: true });
+    backoff.set(topic, { failures: 0, until: 0 });
     joinTopic(topic, entry.event, entry);
   }
 }
@@ -208,7 +206,7 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     for (const [other, record] of backoff) {
       if (record.until < now && !topics.has(other)) backoff.delete(other);
     }
-    backoff.set(topic, { failures, until: now + delay, retrying: true });
+    backoff.set(topic, { failures, until: now + delay });
     scheduleRejoin(topic, created, delay);
   };
   // A private Broadcast channel must not join before setAuth supplies the session JWT.
@@ -239,17 +237,11 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
         });
     })
     .catch(() => {
-      if (topics.get(topic) !== created) return;
-      if (backoff.get(topic)?.retrying) {
-        // A failed re-join: keep backing off rather than leave live listeners on a dead entry.
-        for (const current of created.statusListeners) current('CHANNEL_ERROR');
-        fail(false);
-        return;
-      }
+      // Auth failing (offline) is a failed join like any other: record it, tell listeners, back off.
+      if (topics.get(topic) !== created || created.closed) return;
       created.status = 'CHANNEL_ERROR';
-      // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
-      topics.delete(topic);
       for (const current of created.statusListeners) current('CHANNEL_ERROR');
+      fail(false);
     });
 }
 

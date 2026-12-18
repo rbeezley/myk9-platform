@@ -20,7 +20,11 @@ vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
 // provider-mode tests pass `true` explicitly.
 vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ showLiveSyncEnabled: () => false }));
 const armbandSync = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock('@/services/replication', () => ({ replicatedArmbandsTable: { sync: armbandSync } }));
+const getTrialsByShow = vi.hoisted(() => vi.fn());
+vi.mock('@/services/replication', () => ({
+  replicatedArmbandsTable: { sync: armbandSync },
+  replicatedTrialsTable: { getTrialsByShow },
+}));
 
 import { useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
 
@@ -35,6 +39,7 @@ describe('useAtShowRealtimeRefresh', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     changeHandler = undefined;
+    getTrialsByShow.mockResolvedValue([{ id: 'trial-1' }]);
     unsubscribe = vi.fn(() => {
       changeHandler = undefined;
     });
@@ -228,9 +233,11 @@ describe('useAtShowRealtimeRefresh', () => {
   });
 
   describe('when the provider downloads (MYK9-3204)', () => {
-    const passDone = (tables: Array<{ name: string; scope?: string }>) =>
+    const passDone = (tables: Array<{ name: string; scope?: string }>, full = false) =>
       window.dispatchEvent(
-        new CustomEvent('replication:scoped-sync-complete', { detail: { tables } })
+        new CustomEvent('replication:scoped-sync-complete', {
+          detail: { tables, ...(full ? { full } : {}) },
+        })
       );
 
     it('downloads nothing for a signal: it re-reads local state when the scoped pass finishes', async () => {
@@ -269,33 +276,100 @@ describe('useAtShowRealtimeRefresh', () => {
       expect(refresh).not.toHaveBeenCalled();
     });
 
-    it('re-reads for each pass that finishes after the signal, not only the first', async () => {
-      const refresh = vi.fn(() => Promise.resolve());
-      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
-      act(() => emitChange());
-      for (let i = 0; i < 2; i++) {
-        await act(async () => {
-          passDone([{ name: 'classes', scope: 'trial-1' }]);
-          vi.advanceTimersByTime(300);
-          await Promise.resolve();
-          await Promise.resolve();
-        });
-      }
-      expect(refresh).toHaveBeenCalledTimes(2);
-    });
+    const flush = async (ms = 300) => {
+      await act(async () => {
+        for (let i = 0; i < 6; i++) await Promise.resolve();
+        vi.advanceTimersByTime(ms);
+        for (let i = 0; i < 6; i++) await Promise.resolve();
+      });
+    };
 
-    it('downloads directly when no pass finishes in time, so a missed pass never leaves it stale', async () => {
+    it('a classes pass does not answer a pending entries signal', async () => {
       const refresh = vi.fn(() => Promise.resolve());
       const synchronize = vi.fn(() => Promise.resolve());
       renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
       act(() => emitChange());
-      await act(async () => {
-        vi.advanceTimersByTime(15_000);
-        await Promise.resolve();
-        await Promise.resolve();
-      });
+      passDone([{ name: 'classes', scope: 'trial-1' }]);
+      await flush();
+      expect(refresh).not.toHaveBeenCalled();
+      await flush(15_000);
       expect(synchronize).toHaveBeenCalledOnce();
+    });
+
+    it('a classes pass of another show does not answer a pending classes signal', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => changeHandler?.({ table: 'classes', classIds: [CLASS] }));
+      passDone([{ name: 'classes', scope: 'trial-other' }]);
+      await flush();
+      expect(refresh).not.toHaveBeenCalled();
+      passDone([{ name: 'classes', scope: 'trial-1' }]);
+      await flush();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it('a full pass answers every pending table', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => {
+        emitChange();
+        changeHandler?.({ table: 'classes', classIds: [CLASS] });
+      });
+      passDone([{ name: 'shows' }], true);
+      await flush();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it('downloads directly when no pass finishes, and again for a later missed signal', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => emitChange());
+      await flush(15_000);
+      expect(synchronize).toHaveBeenCalledTimes(1);
+      act(() => emitChange());
+      await flush(15_000);
+      expect(synchronize).toHaveBeenCalledTimes(2);
       expect(refresh).toHaveBeenCalledWith(false);
+    });
+
+    it('keeps the direct path for a reconcile signal, which must remove the local class', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => changeHandler?.({ table: 'classes', id: CLASS }));
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush(1_500);
+      expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', id: CLASS }]);
+    });
+
+    it('a foreground return drops the pending wait so no second download follows', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => emitChange());
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flush(15_000);
+      expect(refresh).toHaveBeenCalledWith(true);
+      expect(synchronize).not.toHaveBeenCalled();
+    });
+
+    it('syncs armbands again for a pass that finishes while an earlier re-read runs', async () => {
+      let release: () => void = () => {};
+      armbandSync.mockImplementationOnce(() => new Promise<void>(resolve => (release = resolve)));
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => emitChange());
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush();
+      act(() => emitChange());
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush();
+      release();
+      await flush();
+      expect(armbandSync).toHaveBeenCalledTimes(2);
+      expect(refresh).toHaveBeenCalledTimes(2);
     });
 
     it('still force-refreshes when the app returns to the foreground', async () => {

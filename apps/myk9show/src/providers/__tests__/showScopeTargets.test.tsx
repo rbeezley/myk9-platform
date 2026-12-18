@@ -232,7 +232,10 @@ describe('targetsForUploadedEntryInserts', () => {
 
   it('syncs every trial when the classes are unnamed', async () => {
     const { targets } = await targetsForTables('show-1', new Set(['classes']), null);
-    expect(targets).toHaveLength(2);
+    expect(targets).toEqual([
+      { name: 'classes', scopeId: 'trial-1' },
+      { name: 'classes', scopeId: 'trial-2' },
+    ]);
   });
 
   it('falls back to every trial when the named class is in none of the show trials', async () => {
@@ -245,6 +248,9 @@ describe('targetsForUploadedEntryInserts', () => {
       new Set(['classes']),
       new Set(['class-9'])
     );
-    expect(targets).toHaveLength(2);
+    expect(targets).toEqual([
+      { name: 'classes', scopeId: 'trial-1' },
+      { name: 'classes', scopeId: 'trial-2' },
+    ]);
   });
 });

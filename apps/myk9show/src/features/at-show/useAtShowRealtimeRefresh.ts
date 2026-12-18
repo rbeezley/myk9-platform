@@ -8,12 +8,11 @@ import {
   SCOPED_SYNC_COMPLETE_EVENT,
   type ScopedSyncCompleteDetail,
 } from '@/providers/scopedSyncComplete';
-import { replicatedArmbandsTable } from '@/services/replication';
+import { features } from '@/config/features';
+import { replicatedArmbandsTable, replicatedTrialsTable } from '@/services/replication';
 import { syncAtShowChangeSignals } from './atShowDataAdapter';
 
 const DEBOUNCE_MS = 1500;
-/** How long after a signal a finished scoped pass still counts as answering it. */
-const PROVIDER_SETTLE_WINDOW_MS = 20_000;
 /** No scoped pass finished this long after a signal: download directly, as before. */
 const PROVIDER_FALLBACK_MS = 15_000;
 const PROVIDER_SETTLE_DEBOUNCE_MS = 300;
@@ -101,26 +100,36 @@ export function useAtShowRealtimeRefresh(
     };
 
     // Provider mode (MYK9-3204): the provider's scoped pass downloads; this re-reads local state.
-    let lastSignalAt = 0;
-    let completedSinceSignal = true;
+    // Only a scoped entries or classes change is answered that way. A reconcile envelope (a class
+    // deleted or moved: the local row must be removed) and every other table keep the direct path.
+    const pendingTables = new Set<'entries' | 'classes'>();
+    let providerSignals: ShowChangeSignal[] = [];
     let needArmbands = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     let settling = false;
+    let settleAgain = false;
+    let disposed = false;
 
     const settle = async () => {
-      if (settling) return;
+      if (settling) {
+        settleAgain = true;
+        return;
+      }
       settling = true;
       try {
-        if (needArmbands) {
-          needArmbands = false;
-          try {
-            await replicatedArmbandsTable.sync();
-          } catch {
-            /* the local read below still runs */
+        do {
+          settleAgain = false;
+          if (needArmbands) {
+            needArmbands = false;
+            try {
+              await replicatedArmbandsTable.sync();
+            } catch {
+              /* the local read below still runs */
+            }
           }
-        }
-        await refreshRef.current(false);
+          await refreshRef.current(false);
+        } while (settleAgain && !disposed);
       } catch {
         /* non-fatal — next event or pull-to-refresh recovers */
       } finally {
@@ -128,31 +137,77 @@ export function useAtShowRealtimeRefresh(
       }
     };
 
-    const onProviderPass = (event: Event) => {
-      const tables = (event as CustomEvent<ScopedSyncCompleteDetail>).detail?.tables ?? [];
-      const ours = tables.some(
-        table => table.name === 'classes' || (table.name === 'entries' && table.scope === showId)
-      );
-      if (!ours || Date.now() - lastSignalAt > PROVIDER_SETTLE_WINDOW_MS) return;
-      completedSinceSignal = true;
-      pendingSignals = [];
+    const clearProviderWait = () => {
+      pendingTables.clear();
+      providerSignals = [];
       if (fallbackTimer) clearTimeout(fallbackTimer);
       fallbackTimer = null;
+    };
+
+    const tripFallback = () => {
+      fallbackTimer = null;
+      if (pendingTables.size === 0) return;
+      pendingSignals.push(...providerSignals);
+      pendingTables.clear();
+      providerSignals = [];
+      void runRefresh();
+    };
+
+    const showOwnsTrial = async (trialId: string | undefined): Promise<boolean> => {
+      if (!trialId) return false;
+      try {
+        const trials = await replicatedTrialsTable.getTrialsByShow(showId);
+        return trials.some(trial => trial.id === trialId);
+      } catch {
+        return true;
+      }
+    };
+
+    const onProviderPass = async (event: Event) => {
+      if (pendingTables.size === 0) return;
+      const detail = (event as CustomEvent<ScopedSyncCompleteDetail>).detail;
+      const tables = detail?.tables ?? [];
+      let answered = false;
+      if (detail?.full) {
+        answered = true;
+        pendingTables.clear();
+      } else {
+        for (const table of tables) {
+          if (table.name === 'entries' && table.scope === showId && pendingTables.delete('entries'))
+            answered = true;
+          else if (
+            table.name === 'classes' &&
+            pendingTables.has('classes') &&
+            (await showOwnsTrial(table.scope))
+          ) {
+            pendingTables.delete('classes');
+            answered = true;
+          }
+        }
+      }
+      if (disposed || !answered) return;
+      if (pendingTables.size === 0) {
+        providerSignals = [];
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => void settle(), PROVIDER_SETTLE_DEBOUNCE_MS);
     };
-    if (providerSyncs) window.addEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
+    const onProviderPassEvent = (event: Event) => void onProviderPass(event);
+    if (providerSyncs) window.addEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPassEvent);
+
+    const answeredByProvider = (signal: ShowChangeSignal) =>
+      providerSyncs &&
+      features.replicationScopedNudges &&
+      !signal.id &&
+      (signal.table === 'entries' || signal.table === 'classes');
 
     const nudgeViaProvider = (signal: ShowChangeSignal) => {
-      pendingSignals.push(signal);
-      lastSignalAt = Date.now();
+      providerSignals.push(signal);
+      pendingTables.add(signal.table as 'entries' | 'classes');
       if (signal.table === 'entries') needArmbands = true;
-      if (!completedSinceSignal || fallbackTimer) return;
-      completedSinceSignal = false;
-      fallbackTimer = setTimeout(() => {
-        fallbackTimer = null;
-        if (!completedSinceSignal) void runRefresh();
-      }, PROVIDER_FALLBACK_MS);
+      fallbackTimer ??= setTimeout(tripFallback, PROVIDER_FALLBACK_MS);
     };
 
     const nudge = (signal: ShowChangeSignal) => {
@@ -164,7 +219,7 @@ export function useAtShowRealtimeRefresh(
       ) {
         return;
       }
-      if (providerSyncs) {
+      if (answeredByProvider(signal)) {
         nudgeViaProvider(signal);
         return;
       }
@@ -178,13 +233,16 @@ export function useAtShowRealtimeRefresh(
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       pendingFullRefresh = true;
+      // The forced refresh downloads everything, so a pending provider wait is answered.
+      clearProviderWait();
       void runRefresh();
     };
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
+      disposed = true;
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
+      window.removeEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPassEvent);
       if (debounceTimer) clearTimeout(debounceTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       if (settleTimer) clearTimeout(settleTimer);

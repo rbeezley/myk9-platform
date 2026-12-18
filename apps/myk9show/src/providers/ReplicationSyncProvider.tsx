@@ -602,8 +602,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-1064: the canonical show-entries query for each show a scoped
         // entries pass downloaded, whatever component or hook asked for it.
         refetchShowEntriesAfterScopedSync(queryClient, succeededTables);
-        if (targets && succeededTables.length)
-          announceScopedSyncComplete({ tables: succeededTables });
+        if (succeededTables.length)
+          announceScopedSyncComplete({
+            tables: succeededTables,
+            full: !targets && succeededTables.length === selectedTables.length,
+          });
 
         logger.info(
           targets ? 'Scoped ringside sync complete' : 'Full sync complete',

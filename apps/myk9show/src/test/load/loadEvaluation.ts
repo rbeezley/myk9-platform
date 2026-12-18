@@ -29,8 +29,8 @@ export interface StatementDelta {
   rows: number;
   totalExecTimeMs: number;
   meanExecTimeMs: number;
-  /** Normalised statement text (first characters), read after the run; absent when unavailable. */
-  query?: string;
+  /** Command plus the public tables or functions it mentions; never statement text. Absent when unavailable. */
+  label?: string;
 }
 
 export interface ScheduledWriteDelta {
@@ -62,7 +62,10 @@ export interface PlatformObservation {
     statements: number;
     calls: number;
     totalExecTimeMs: number;
+    incomparableStatements: number;
   };
+  /** Milliseconds between the baseline and closing statement snapshots; the span the totals cover. */
+  statementWindowMs?: number;
   /** Bounded before/after counts for scheduled and health-snapshot writers. */
   scheduledWriteDeltas?: readonly ScheduledWriteDelta[];
   scheduledWriteCapture?: {

@@ -72,6 +72,8 @@ export interface ProbePhaseResult {
   passes: number;
   requests: number;
   failedRequests: number;
+  /** Every non-2xx response the readers saw, including ones a retry recovered. */
+  apiErrorResponses: number;
   rows: number;
   windowMs: number;
   platform: PlatformObservation;
@@ -82,7 +84,17 @@ export function probeInvalidReasons(phases: readonly ProbePhaseResult[]): string
   const reasons: string[] = [];
   const failed = probeFailedRequests(phases);
   if (failed > 0) reasons.push(`${failed} failed request(s)`);
+  const errorResponses = phases.reduce((sum, phase) => sum + phase.apiErrorResponses, 0);
+  if (errorResponses > 0) {
+    reasons.push(`${errorResponses} non-2xx response(s), including ones a retry recovered`);
+  }
   for (const phase of phases) {
+    const incomparable = phase.platform.statementTotals?.incomparableStatements ?? 0;
+    if (incomparable > 0) {
+      reasons.push(
+        `pg_stat_statements was reset or evicted ${incomparable} statement(s) during "${phase.label}"`
+      );
+    }
     if (!phase.platform.statementTotals) {
       reasons.push(`no statement totals for "${phase.label}" (the pg_stat_statements read failed)`);
     }
@@ -118,7 +130,7 @@ export function renderProbeEvidence(input: {
 ${renderDatabaseCost({
   platform: phase.platform,
   sessions: input.config.sessions,
-  windowMs: phase.windowMs,
+  windowMs: phase.platform.statementWindowMs,
   heading: '### Database cost',
 })}`;
   });

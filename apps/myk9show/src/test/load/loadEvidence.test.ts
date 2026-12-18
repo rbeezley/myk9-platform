@@ -186,7 +186,12 @@ describe('load evidence', () => {
       ...observation,
       platform: {
         ...observation.platform!,
-        statementTotals: { statements: 1, calls: 880, totalExecTimeMs: 8_800 },
+        statementTotals: {
+          statements: 1,
+          calls: 880,
+          totalExecTimeMs: 8_800,
+          incomparableStatements: 0,
+        },
       },
     };
     const build = (startedWorkflows: number) =>

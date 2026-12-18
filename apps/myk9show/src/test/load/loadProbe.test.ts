@@ -55,7 +55,13 @@ describe('probeRoles', () => {
 
 describe('renderProbeEvidence', () => {
   const platform = {
-    statementTotals: { statements: 1, calls: 10, totalExecTimeMs: 1_000 },
+    statementTotals: {
+      statements: 1,
+      calls: 10,
+      totalExecTimeMs: 1_000,
+      incomparableStatements: 0,
+    },
+    statementWindowMs: 30_000,
     statementDeltas: [
       { queryId: '1', calls: 10, rows: 0, totalExecTimeMs: 1_000, meanExecTimeMs: 100 },
     ],
@@ -65,6 +71,7 @@ describe('renderProbeEvidence', () => {
     passes: 2,
     requests: 20,
     failedRequests,
+    apiErrorResponses: 0,
     rows: 500,
     windowMs: 30_000,
     platform,
@@ -101,5 +108,20 @@ describe('renderProbeEvidence', () => {
       'INVALID: no statement totals'
     );
     expect(probeInvalidReasons([phase(0)])).toEqual([]);
+  });
+
+  it('is invalid when a retry recovered a failed response, or the counters were reset', () => {
+    const recovered: ProbePhaseResult = { ...phase(0), apiErrorResponses: 3 };
+    expect(probeInvalidReasons([recovered])).toEqual([
+      '3 non-2xx response(s), including ones a retry recovered',
+    ]);
+    const reset: ProbePhaseResult = {
+      ...phase(0),
+      platform: {
+        ...phase(0).platform,
+        statementTotals: { statements: 1, calls: 1, totalExecTimeMs: 1, incomparableStatements: 2 },
+      },
+    };
+    expect(probeInvalidReasons([reset])[0]).toContain('reset or evicted 2 statement(s)');
   });
 });

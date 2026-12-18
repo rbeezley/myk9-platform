@@ -108,7 +108,8 @@ function renderEvidenceDatabaseCost(evidence: LoadRunEvidence): string {
     platform: evidence.observation.platform,
     // Sessions that actually ran, falling back to the configured count for an older record.
     sessions: started > 0 ? started : evidence.scenario.configuredSessions,
-    windowMs: evidence.scenario.durationMs,
+    // The span the totals actually cover (baseline lead and drain included), not the workload's.
+    windowMs: evidence.observation.platform?.statementWindowMs,
   });
 }
 

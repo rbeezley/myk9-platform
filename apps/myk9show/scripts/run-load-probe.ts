@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { inferSupabaseProjectRef } from '../src/test/load/loadTarget';
 import { assertFixtureSignInAllowed } from '../src/test/productionFixtureGuard';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from '../src/test/load/loadClassColumns';
 import {
@@ -49,6 +50,9 @@ async function accessToken(url: string, anonKey: string, role: VirtualUserRole):
   return data.session.access_token;
 }
 
+/** Every non-2xx response any reader saw, retried or not (a recovered one still marks a degraded run). */
+let apiErrorResponses = 0;
+
 async function measuredPhase(
   label: string,
   run: (
@@ -60,6 +64,7 @@ async function measuredPhase(
     G9_NORMAL_SCENARIO.targets.databaseConnectionCap
   );
   const startedAt = Date.now();
+  const errorsBefore = apiErrorResponses;
   let requests = 0;
   let failedRequests = 0;
   let rows = 0;
@@ -78,13 +83,29 @@ async function measuredPhase(
     throw error;
   }
   const platform = await sampler.stop();
-  return { label, passes, requests, failedRequests, rows, windowMs, platform };
+  return {
+    label,
+    passes,
+    requests,
+    failedRequests,
+    apiErrorResponses: apiErrorResponses - errorsBefore,
+    rows,
+    windowMs,
+    platform,
+  };
 }
 
 const config = parseProbeConfig(process.env);
 const roles = probeRoles(config);
 const url = required('VITE_SUPABASE_URL');
 const anonKey = required('VITE_SUPABASE_ANON_KEY');
+// The workflow's confirmation names the approved project, but the sign-in credentials go to
+// whatever URL the secret holds: refuse unless that URL, the sampled database and the approval
+// are one project.
+const approvedRef = required('LOAD_TEST_SUPABASE_PROJECT_REF');
+if (inferSupabaseProjectRef(url) !== approvedRef) {
+  throw new Error('VITE_SUPABASE_URL does not point at the approved project; refusing to sign in.');
+}
 assertFixtureSignInAllowed(url, 'load probe sign-in');
 
 const tokens = new Map<VirtualUserRole, string>();
@@ -93,7 +114,15 @@ for (const role of new Set(roles)) tokens.set(role, await accessToken(url, anonK
 const users = roles.map(
   role =>
     new LoadVirtualUser(
-      { supabaseUrl: url, anonKey, accessToken: tokens.get(role) ?? '', role },
+      {
+        supabaseUrl: url,
+        anonKey,
+        accessToken: tokens.get(role) ?? '',
+        role,
+        onApiError: () => {
+          apiErrorResponses += 1;
+        },
+      },
       LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
     )
 );

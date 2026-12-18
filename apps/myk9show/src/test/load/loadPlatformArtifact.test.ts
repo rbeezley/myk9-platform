@@ -115,7 +115,14 @@ describe('unusable telemetry degrades instead of throwing', () => {
     ['connectionSampling not an object', { connectionSampling: 5 }],
     [
       'statementTotals with a non-numeric field',
-      { statementTotals: { statements: 1, calls: 'x', totalExecTimeMs: 2 } },
+      {
+        statementTotals: {
+          statements: 1,
+          calls: 'x',
+          totalExecTimeMs: 2,
+          incomparableStatements: 0,
+        },
+      },
     ],
     ['no platform payload at all', undefined],
   ])('returns undefined when the payload has %s', (_name, platformOverride) => {

@@ -92,7 +92,8 @@ function assertPlatformPayload(platform: PlatformObservation | undefined): void 
       totals === null ||
       !Number.isFinite(totals.statements) ||
       !Number.isFinite(totals.calls) ||
-      !Number.isFinite(totals.totalExecTimeMs))
+      !Number.isFinite(totals.totalExecTimeMs) ||
+      !Number.isFinite(totals.incomparableStatements))
   ) {
     throw incomplete;
   }

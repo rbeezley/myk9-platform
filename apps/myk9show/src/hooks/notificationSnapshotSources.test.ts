@@ -65,7 +65,9 @@ describe('fetchEntryRowsByClass', () => {
 });
 
 describe('class-scoped reads (MYK9-3205)', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('reads class rows by id, not by show', async () => {
     chain.inFn.mockResolvedValue({ data: [{ id: 'c1' }], error: null });

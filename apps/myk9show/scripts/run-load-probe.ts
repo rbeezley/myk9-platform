@@ -1,0 +1,143 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createClient } from '@supabase/supabase-js';
+import { assertFixtureSignInAllowed } from '../src/test/productionFixtureGuard';
+import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from '../src/test/load/loadClassColumns';
+import {
+  parseProbeConfig,
+  probeFailedRequests,
+  probeRoles,
+  renderProbeEvidence,
+  type ProbePhaseResult,
+} from '../src/test/load/loadProbe';
+import { startLoadPlatformSampler } from '../src/test/load/loadPlatformSampler';
+import { LoadVirtualUser, type VirtualUserRole } from '../src/test/load/loadVirtualUser';
+import { G9_NORMAL_SCENARIO } from '../src/test/load/loadScenario';
+
+/**
+ * Idle probe (MYK9-3200): a few API readers, a database-cost report. Reads only; nothing is
+ * seeded or restored. Sign-in uses the demo exhibitor and secretary accounts.
+ */
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing ${name}.`);
+  return value;
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+async function accessToken(url: string, anonKey: string, role: VirtualUserRole): Promise<string> {
+  const [emailName, passwordName] =
+    role === 'exhibitor'
+      ? ['E2E_DEMO_EXHIBITOR_EMAIL', 'E2E_DEMO_EXHIBITOR_PASSWORD']
+      : ['E2E_SECRETARY_EMAIL', 'E2E_SECRETARY_PASSWORD'];
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await client.auth.signInWithPassword({
+    email: required(emailName),
+    password: required(passwordName),
+  });
+  if (error || !data.session) {
+    throw new Error(
+      `Could not sign in the ${role} probe account: ${error?.message ?? 'no session'}`
+    );
+  }
+  return data.session.access_token;
+}
+
+async function measuredPhase(
+  label: string,
+  run: (
+    record: (result: { requests: number; failed: number; rows: number }) => void
+  ) => Promise<number>
+): Promise<ProbePhaseResult> {
+  const sampler = await startLoadPlatformSampler(
+    process.env,
+    G9_NORMAL_SCENARIO.targets.databaseConnectionCap
+  );
+  const startedAt = Date.now();
+  let requests = 0;
+  let failedRequests = 0;
+  let rows = 0;
+  const passes = await run(result => {
+    requests += result.requests;
+    failedRequests += result.failed;
+    rows += result.rows;
+  });
+  const windowMs = Date.now() - startedAt;
+  const platform = await sampler.stop();
+  return { label, passes, requests, failedRequests, rows, windowMs, platform };
+}
+
+const config = parseProbeConfig(process.env);
+const roles = probeRoles(config);
+const url = required('VITE_SUPABASE_URL');
+const anonKey = required('VITE_SUPABASE_ANON_KEY');
+assertFixtureSignInAllowed(url, 'load probe sign-in');
+
+const tokens = new Map<VirtualUserRole, string>();
+for (const role of new Set(roles)) tokens.set(role, await accessToken(url, anonKey, role));
+
+const users = roles.map(
+  role =>
+    new LoadVirtualUser(
+      { supabaseUrl: url, anonKey, accessToken: tokens.get(role) ?? '', role },
+      LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT
+    )
+);
+
+async function passAll(
+  record: (result: { requests: number; failed: number; rows: number }) => void
+): Promise<number> {
+  const results = await Promise.all(users.map(user => user.syncOnce()));
+  for (const result of results) {
+    record({
+      requests: result.samples.length,
+      failed: result.samples.filter(sample => !sample.ok).length,
+      rows: result.rows,
+    });
+  }
+  return results.length;
+}
+
+const phases: ProbePhaseResult[] = [];
+// The first pass is a cold device's full hydration; the rest are what a connected device repeats.
+phases.push(await measuredPhase('First pass (cold hydration)', passAll));
+phases.push(
+  await measuredPhase('Steady passes (delta polling)', async record => {
+    let passes = 0;
+    for (let index = 0; index < config.steadyPasses; index += 1) {
+      if (index > 0) await delay(config.passGapMs);
+      passes += await passAll(record);
+    }
+    return passes;
+  })
+);
+for (const user of users) user.stop();
+await Promise.all(users.map(user => user.drain()));
+
+const generatedAt = new Date().toISOString();
+const markdown = renderProbeEvidence({
+  generatedAt,
+  computeTier: process.env.LOAD_PROBE_COMPUTE_TIER ?? 'unlabelled',
+  config,
+  roles,
+  phases,
+});
+const directory = resolve(process.env.LOAD_PROBE_OUTPUT_DIR ?? 'test-results/load-probe');
+mkdirSync(directory, { recursive: true });
+writeFileSync(resolve(directory, 'probe.md'), markdown, 'utf8');
+writeFileSync(
+  resolve(directory, 'probe.json'),
+  `${JSON.stringify({ generatedAt, config, roles, phases }, null, 2)}\n`,
+  'utf8'
+);
+console.log(markdown);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY, markdown, { flag: 'a' });
+}
+if (probeFailedRequests(phases) > 0) process.exitCode = 1;

@@ -13,6 +13,7 @@ import { assessGeneratorShard } from './loadGeneratorSampler';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { verdictLabel } from './loadVerdict';
 import { renderResourceEvidence } from './loadPlatformResources';
+import { renderDatabaseCost } from './loadStatementCost';
 
 /** The earliest workflow start, so CPU/IO samples read as offsets into the load. */
 function loadStartMs(
@@ -191,6 +192,16 @@ ${generator || '- Missing'}
 ## Supabase CPU and IO
 
 ${renderResourceEvidence(platform?.resourceSeries, loadStartMs(lifecycle.activityIntervals))}
+
+${renderDatabaseCost({
+  platform,
+  // Sessions that actually ran, falling back to the configured count for an older record.
+  sessions:
+    lifecycle.startedWorkflows > 0
+      ? lifecycle.startedWorkflows
+      : evidence.scenario.configuredSessions,
+  windowMs: evidence.scenario.durationMs,
+})}
 
 ## Workflow failure details
 

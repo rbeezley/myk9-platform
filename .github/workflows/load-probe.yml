@@ -1,0 +1,146 @@
+name: Manual Load Probe
+
+# MYK9-3200. One to five API readers against the live project for a few minutes, with a database
+# cost report (total statement time, and that time per session). It reads only: nothing is
+# reseeded or restored, and no browsers run. Use it to measure an efficiency fix quickly, when
+# nothing else is using the project. Approval is the `load-rehearsal` environment's required
+# reviewer, the same gate as the show-day rehearsal; nothing here bypasses it. Never runs on a
+# schedule or on a push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type sojmvhhwsjxmfistvzbe to approve reading the production project'
+        required: true
+        type: string
+      sessions:
+        description: 'Readers to run'
+        required: true
+        default: '1'
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '3'
+          - '4'
+          - '5'
+      role:
+        description: 'Which account the readers sign in as; mixed alternates exhibitor and secretary'
+        required: true
+        default: 'mixed'
+        type: choice
+        options:
+          - 'mixed'
+          - 'exhibitor'
+          - 'secretary'
+      steady_passes:
+        description: 'Delta passes after the first (hydration) pass, 20 s apart'
+        required: true
+        default: '3'
+        type: choice
+        options:
+          - '3'
+          - '5'
+          - '10'
+      compute_tier:
+        description: 'Supabase compute size the project is on now; labels the evidence, changes nothing'
+        required: true
+        default: 'Micro'
+        type: choice
+        options:
+          - 'Micro'
+          - 'Small'
+          - 'Medium'
+          - 'Large'
+
+permissions:
+  contents: read
+
+# The same group as the rehearsals: all of them own the production project.
+concurrency:
+  group: manual-g9-load-rehearsal
+  cancel-in-progress: false
+
+env:
+  LOAD_TEST_PROJECT_REF: sojmvhhwsjxmfistvzbe
+  MYK9_ALLOW_PROD_E2E: '1'
+  LOAD_TEST_DB_HOST: aws-1-us-east-2.pooler.supabase.com
+  LOAD_TEST_ADMIN_DB_PORT: '6543'
+
+jobs:
+  probe:
+    name: Probe database cost
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: load-rehearsal
+
+    steps:
+      - name: Confirm the approved target
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRMATION" == "$LOAD_TEST_PROJECT_REF" ]] || {
+            echo "Target confirmation did not match the approved project." >&2
+            exit 1
+          }
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm -r --filter='./packages/*' build
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 && \
+              sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends postgresql-client; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "PostgreSQL client installation failed after ${attempt} attempts." >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          command -v psql
+
+      - name: Run the probe
+        working-directory: apps/myk9show
+        run: pnpm exec tsx scripts/run-load-probe.ts
+        env:
+          LOAD_PROBE_SESSIONS: ${{ inputs.sessions }}
+          LOAD_PROBE_ROLE: ${{ inputs.role }}
+          LOAD_PROBE_STEADY_PASSES: ${{ inputs.steady_passes }}
+          LOAD_PROBE_COMPUTE_TIER: ${{ inputs.compute_tier }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          E2E_SECRETARY_EMAIL: ${{ secrets.E2E_SECRETARY_EMAIL }}
+          E2E_SECRETARY_PASSWORD: ${{ secrets.E2E_SECRETARY_PASSWORD }}
+          E2E_DEMO_EXHIBITOR_EMAIL: ${{ secrets.E2E_DEMO_EXHIBITOR_EMAIL }}
+          E2E_DEMO_EXHIBITOR_PASSWORD: ${{ secrets.E2E_DEMO_EXHIBITOR_PASSWORD }}
+          LOAD_TEST_SUPABASE_PROJECT_REF: sojmvhhwsjxmfistvzbe
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_URL: postgresql://postgres.sojmvhhwsjxmfistvzbe@aws-1-us-east-2.pooler.supabase.com:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
+
+      - name: Upload probe evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-probe
+          path: apps/myk9show/test-results/load-probe
+          if-no-files-found: warn
+          retention-days: 30

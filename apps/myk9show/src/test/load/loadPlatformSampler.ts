@@ -8,6 +8,13 @@ import type {
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
 import { platformCoverage } from './loadVerdict';
+import {
+  attachStatementText,
+  parseStatementTexts,
+  statementTextSql,
+  statementTotals,
+  TOP_STATEMENTS_IN_EVIDENCE,
+} from './loadStatementCost';
 import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
 import {
   parseScheduledWriteSnapshot,
@@ -314,7 +321,10 @@ export async function startLoadPlatformSampler(
             connectionSuccesses,
           }),
           connectionCap,
-          statementDeltas: finalSnapshot ? statementDeltas(baseline, finalSnapshot) : [],
+          statementDeltas: finalSnapshot
+            ? await withStatementText(command, statementDeltas(baseline, finalSnapshot))
+            : [],
+          ...(finalSnapshot ? { statementTotals: statementTotals(baseline, finalSnapshot) } : {}),
           scheduledWriteDeltas:
             initialScheduledWrites?.succeeded && finalScheduledWrites?.succeeded
               ? scheduledWriteDeltas(initialScheduledWrites.snapshot, finalScheduledWrites.snapshot)
@@ -344,6 +354,30 @@ async function readScheduledWriteSnapshot(
   return parseScheduledWriteSnapshot(
     await runPsql(command, scheduledWriteSnapshotSql(windowStart))
   );
+}
+
+/**
+ * Statement text for the rows the evidence prints, read once after the run. Best
+ * effort: a failed read leaves the ids, which still identify the statements, and
+ * never costs the run its telemetry.
+ */
+async function withStatementText(
+  command: DatabaseCommand,
+  deltas: StatementDelta[]
+): Promise<StatementDelta[]> {
+  const top = [...deltas]
+    .sort((left, right) => right.totalExecTimeMs - left.totalExecTimeMs)
+    .slice(0, TOP_STATEMENTS_IN_EVIDENCE)
+    .map(delta => delta.queryId);
+  if (top.length === 0) return deltas;
+  try {
+    return attachStatementText(
+      deltas,
+      parseStatementTexts(await runPsql(command, statementTextSql(top)))
+    );
+  } catch {
+    return deltas;
+  }
 }
 
 export function statementDeltas(

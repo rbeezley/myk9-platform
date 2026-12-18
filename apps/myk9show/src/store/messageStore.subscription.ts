@@ -364,6 +364,8 @@ export function createMessageSubscriptions(
         if (isCurrent() && pending === entry) {
           pending = undefined;
           set({ _subscribing: false });
+          // `setStaffShowIds` skips syncing while a read runs; catch up with what arrived meanwhile.
+          syncStaffTopics();
         }
       }
     })();
@@ -430,7 +432,9 @@ export function createMessageSubscriptions(
       ids.length > 0 &&
       live &&
       live.userId === get().currentUserId &&
-      get().error !== LIVE_UPDATES_ERROR
+      get().error !== LIVE_UPDATES_ERROR &&
+      // A channel that failed while a read error masked it is rebuilt too, or it stays dead.
+      downTopics.size === 0
     ) {
       return changeMembership(ids, key);
     }

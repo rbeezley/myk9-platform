@@ -190,4 +190,33 @@ describe('message membership changes (MYK9-3221 review)', () => {
     // Only one of two shows was re-read, so another show's failed read is still pending retry.
     expect(useMessageStore.getState().error).toBe('Failed to load message threads');
   });
+
+  it('rebuilds a dead channel on retry even when a read error hides the channel error', async () => {
+    await useMessageStore.getState().subscribe(['a']);
+    const user = live.subs.find(s => s.topic === 'user:me:messages');
+    user?.onStatus?.('CHANNEL_ERROR');
+    // The read failure replaced the channel error, so the retry path sees only a load error.
+    useMessageStore.setState({ error: 'Failed to load message threads' });
+    live.subs.length = 0;
+
+    await useMessageStore.getState().subscribe(['a']);
+
+    expect(live.subs.map(s => s.topic)).toContain('user:me:messages');
+    expect(useMessageStore.getState().error).toBeNull();
+  });
+
+  it('joins staff topics set while a same-membership read was running', async () => {
+    let release!: () => void;
+    db.gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const first = useMessageStore.getState().subscribe(['a']);
+    // Staff shows arrive mid-read; the repeat subscribe for the same shows returns the pending read.
+    useMessageStore.getState().setStaffShowIds(['a']);
+    const second = useMessageStore.getState().subscribe(['a']);
+    release();
+    await Promise.all([first, second]);
+
+    expect(live.subs.map(s => s.topic)).toContain('show:a:message-staff');
+  });
 });

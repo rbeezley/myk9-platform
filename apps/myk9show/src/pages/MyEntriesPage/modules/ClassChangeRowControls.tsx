@@ -47,6 +47,8 @@ export interface ClassChangeRowControlsProps {
   /** The row's one "Change or leave this class" button owns the sheet: no link here (MYK9-3180). */
   sheetOpen?: boolean | undefined;
   onSheetOpenChange?: ((open: boolean) => void) | undefined;
+  /** Tells the door whether a request is already waiting, so it never offers a dead Move choice. */
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
 }
 
 export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
@@ -59,6 +61,7 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
   onChanged,
   sheetOpen: controlledOpen,
   onSheetOpenChange,
+  onWaitingChange,
 }) => {
   const [localOpen, setLocalOpen] = React.useState(false);
   const sheetOpen = controlledOpen ?? localOpen;
@@ -92,6 +95,9 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
 
   const replicatedWaiting = cls.entryStatus === EntryStatus.MOVE_UP_REQUESTED;
   const waiting = local === 'sent' || (replicatedWaiting && local !== 'taken-back');
+  React.useEffect(() => {
+    onWaitingChange?.(waiting);
+  }, [waiting, onWaitingChange]);
   const request = useClassChangeRequest(cls.id, waiting);
   const declined = waiting ? null : declinedClassChangeReason(cls.entryStatus, cls.specialRequests);
 

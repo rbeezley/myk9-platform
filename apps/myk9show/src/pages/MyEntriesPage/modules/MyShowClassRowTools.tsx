@@ -68,6 +68,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
 }) => {
   const [doorOpen, setDoorOpen] = React.useState(false);
   const [changeOpen, setChangeOpen] = React.useState(false);
+  const [waiting, setWaiting] = React.useState(false);
   const hasDoor = canChange || canLeave;
   return (
     <span className="myk9-entries-class-tools">
@@ -97,6 +98,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
         onChanged={onClassChanged}
         sheetOpen={changeOpen}
         onSheetOpenChange={setChangeOpen}
+        onWaitingChange={setWaiting}
       />
       {hasDoor && (
         <>
@@ -119,7 +121,7 @@ export const MyShowClassRowTools: React.FC<MyShowClassRowToolsProps> = ({
             dogName={dogName}
             className={cls.name}
             classWhen={classWhen}
-            onMoveClass={canChange ? () => setChangeOpen(true) : undefined}
+            onMoveClass={canChange && !waiting ? () => setChangeOpen(true) : undefined}
             onChangeHandler={onChangeHandler}
             onTakeOut={canLeave ? () => onLeaveClass(cls, classWhen) : undefined}
           />

@@ -88,6 +88,22 @@ beforeEach(() => {
 });
 
 describe('ClassChangeRowControls', () => {
+  it('tells the door a request is waiting, including one just sent (MYK9-3180)', async () => {
+    const onWaitingChange = vi.fn();
+    render(
+      <ClassChangeRowControls
+        cls={row({ entryStatus: EntryStatus.MOVE_UP_REQUESTED })}
+        dogName="Scout"
+        showId="show-1"
+        dogClassIds={new Set()}
+        canChange
+        onWaitingChange={onWaitingChange}
+      />
+    );
+
+    await waitFor(() => expect(onWaitingChange).toHaveBeenLastCalledWith(true));
+  });
+
   it('shows the waiting line with the stored class and reason', async () => {
     renderControls(row({ entryStatus: EntryStatus.MOVE_UP_REQUESTED }));
     expect(

@@ -269,11 +269,13 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const dogName = entry.callName;
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
 
-    const changeButton = classRow(exhibitor, dogName, FROM_CLASS_NAME).getByRole('button', {
-      name: `Change class: ${dogName} out of ${FROM_CLASS_NAME}`,
+    // MYK9-3180: one "Change or leave this class" door; Move to a different class is its first choice.
+    const door = classRow(exhibitor, dogName, FROM_CLASS_NAME).getByRole('button', {
+      name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
     });
-    await expect(changeButton).toBeVisible({ timeout: 60_000 });
-    await changeButton.click();
+    await expect(door).toBeVisible({ timeout: 60_000 });
+    await door.click();
+    await exhibitor.getByRole('button', { name: /^Move to a different class/ }).click();
     const sheet = exhibitor.getByRole('dialog');
     await sheet.getByRole('radio', { name: new RegExp(`^${TO_CLASS_NAME}`) }).click();
     await sheet.getByRole('radio', { name: REASON_LABEL }).click();
@@ -370,8 +372,19 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
     const row = () => classRow(exhibitor, dogName, FROM_CLASS_NAME);
-    const changeButton = () =>
-      row().getByRole('button', { name: `Change class: ${dogName} out of ${FROM_CLASS_NAME}` });
+    // The door stays while the dog can still leave; only its Move choice follows the switch.
+    const moveChoices = async () => {
+      await row()
+        .getByRole('button', {
+          name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
+        })
+        .click();
+      const count = await exhibitor
+        .getByRole('button', { name: /^Move to a different class/ })
+        .count();
+      await exhibitor.keyboard.press('Escape');
+      return count;
+    };
     await expectAfterReload(exhibitor, async () => {
       await expect(row()).toContainText(`Class change declined: ${DECLINE_REASON}`, {
         timeout: 5_000,
@@ -391,7 +404,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    await expect(changeButton()).toBeVisible();
+    expect(await moveChoices()).toBe(1);
 
     // ...and changing ONLY the switch removes it from the same, resolved row.
     await must(
@@ -405,6 +418,6 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    await expect(changeButton()).toHaveCount(0);
+    expect(await moveChoices()).toBe(0);
   });
 });

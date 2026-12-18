@@ -185,7 +185,13 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
       /^Change who handles Juni/
     );
 
-    expect(props.onOpenEdit).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'e-juni' })]);
+    // Only this dog and this class reach the editor.
+    expect(props.onOpenEdit).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        id: 'e-juni',
+        classes: [expect.objectContaining({ id: 'c-juni-1' })],
+      }),
+    ]);
   });
 
   it('opens the chooser for THAT class id, with no order picker in between', async () => {
@@ -232,6 +238,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     const accessible = control.getAttribute('aria-label') ?? '';
 
     expect(visible).toBe('Change or leave this class');
+    expect(control).toHaveClass('min-h-[44px]');
     expect(accessible.toLowerCase().startsWith(visible.toLowerCase())).toBe(true);
     // Still carries the disambiguators the act needs.
     expect(accessible).toContain('Juni');

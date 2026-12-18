@@ -120,6 +120,15 @@ function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | u
   return order && dog ? toDogEntryView(order, dog) : order;
 }
 
+/**
+ * The editor opens on THIS dog's slice of the order and, when the row maps to one of its classes,
+ * only that class, so a second dog or a same-named class is never edited by mistake (MYK9-3180).
+ */
+function classScopedView(dogOrder: MyEntry, classRowId: string): MyEntry {
+  const own = dogOrder.classes.filter(c => c.id === classRowId);
+  return own.length > 0 ? { ...dogOrder, classes: own } : dogOrder;
+}
+
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   cls,
   judgeName,
@@ -267,8 +276,8 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           canChange={canChange}
           onOpenCheckIn={onOpenCheckIn}
           onChangeHandler={
-            order && onEditEntry && editableOrderIds?.has(order.id)
-              ? () => onEditEntry(order)
+            order && dogOrder && onEditEntry && editableOrderIds?.has(order.id)
+              ? () => onEditEntry(classScopedView(dogOrder, cls.id))
               : undefined
           }
           onOpenRequirements={() => setRequirementsOpen(true)}

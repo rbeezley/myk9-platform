@@ -6,7 +6,12 @@ import {
   saveEnteredShowsOffline,
 } from './saveEnteredShowsOffline';
 
+const { armbandsSync } = vi.hoisted(() => ({ armbandsSync: vi.fn() }));
+
 vi.mock('@/features/at-show/atShowDataAdapter', () => ({ syncAtShowData: vi.fn() }));
+vi.mock('@/services/replication', () => ({
+  replicatedArmbandsTable: { sync: armbandsSync },
+}));
 vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn() } }));
 
 const row = (showId: unknown, endDate?: string | null) => ({
@@ -40,6 +45,7 @@ describe('pickShowsToSaveOffline', () => {
 describe('saveEnteredShowsOffline', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    armbandsSync.mockResolvedValue({ success: true });
   });
 
   it('syncs each picked show through the at-show sync', async () => {
@@ -49,8 +55,31 @@ describe('saveEnteredShowsOffline', () => {
       new Date('2026-12-08')
     );
     await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(2));
-    expect(syncAtShowData).toHaveBeenCalledWith('a');
-    expect(syncAtShowData).toHaveBeenCalledWith('b');
+    expect(syncAtShowData).toHaveBeenCalledWith('a', { skipArmbands: true });
+    expect(syncAtShowData).toHaveBeenCalledWith('b', { skipArmbands: true });
+  });
+
+  it('refreshes the account armbands once for six shows, after the last one', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    saveEnteredShowsOffline(
+      Array.from({ length: 6 }, (_, i) => row(`s${i}`, `2026-12-${10 + i}`)),
+      new Date('2026-12-08')
+    );
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    expect(syncAtShowData).toHaveBeenCalledTimes(6);
+    expect(
+      Math.max(...(syncAtShowData as ReturnType<typeof vi.fn>).mock.invocationCallOrder)
+    ).toBeLessThan(armbandsSync.mock.invocationCallOrder[0] as number);
+  });
+
+  it('still refreshes the armbands when a show fails, and never when no show qualifies', async () => {
+    (syncAtShowData as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('offline'));
+    saveEnteredShowsOffline([row('a', '2026-12-10')], new Date('2026-12-08'));
+    await vi.waitFor(() => expect(armbandsSync).toHaveBeenCalledTimes(1));
+    armbandsSync.mockClear();
+    saveEnteredShowsOffline([row('old', '2026-11-01')], new Date('2026-12-08'));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(armbandsSync).not.toHaveBeenCalled();
   });
 
   it('never throws when a sync rejects', async () => {
@@ -65,7 +94,9 @@ describe("saveEnteredShowsOffline on a show's last day", () => {
     (syncAtShowData as ReturnType<typeof vi.fn>).mockResolvedValue({});
     // 8pm Central on Dec 8 is 02:00 UTC on Dec 9.
     saveEnteredShowsOffline([row('last-day', '2026-12-08')], new Date('2026-12-09T02:00:00Z'));
-    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledWith('last-day'));
+    await vi.waitFor(() =>
+      expect(syncAtShowData).toHaveBeenCalledWith('last-day', { skipArmbands: true })
+    );
   });
 });
 
@@ -80,8 +111,10 @@ describe('saveEnteredShowsOffline ordering', () => {
       new Date('2026-12-08')
     );
     await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledTimes(1));
-    expect(syncAtShowData).toHaveBeenCalledWith('a');
+    expect(syncAtShowData).toHaveBeenCalledWith('a', { skipArmbands: true });
     finishFirst({});
-    await vi.waitFor(() => expect(syncAtShowData).toHaveBeenCalledWith('b'));
+    await vi.waitFor(() =>
+      expect(syncAtShowData).toHaveBeenCalledWith('b', { skipArmbands: true })
+    );
   });
 });

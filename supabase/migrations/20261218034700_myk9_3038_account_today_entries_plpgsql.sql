@@ -132,4 +132,12 @@ begin
 end;
 $func$;
 
+-- Grants restated (they are unchanged; CREATE OR REPLACE keeps them). The grant-decision
+-- contract wants every re-created public function to carry its own anon/authenticated decision.
+revoke execute on function public.get_account_today_entries_at(timestamptz) from public, anon, authenticated;
+grant execute on function public.get_account_today_entries_at(timestamptz) to service_role;
+
+revoke execute on function public.get_account_today_entries() from public, anon;
+grant execute on function public.get_account_today_entries() to authenticated;
+
 commit;

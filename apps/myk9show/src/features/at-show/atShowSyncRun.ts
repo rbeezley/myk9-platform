@@ -28,7 +28,8 @@ const noop = () => {};
 export function startAtShowSyncRun(
   showId: string,
   forceFullSync: boolean,
-  after?: Promise<unknown>
+  after?: Promise<unknown>,
+  skipArmbands = false
 ): AtShowSyncRun {
   // MYK9-3018: working a show makes it one the device attends, so its armbands load below.
   rememberOpenedShow(showId);
@@ -61,8 +62,11 @@ export function startAtShowSyncRun(
         abortableWait(track(replicatedClassesTable.sync(trial.id, syncOptions)), signal)
       ),
       abortableWait(track(replicatedEntriesTable.sync(showId, syncOptions)), signal),
-      // Armbands sync every show at once; see ReplicatedArmbandsTable.
-      abortableWait(track(replicatedArmbandsTable.sync('', syncOptions)), signal),
+      // Armbands sync every show at once; see ReplicatedArmbandsTable. A batch of shows (My Entries
+      // saving several for offline, MYK9-3206) skips them here and refreshes them once afterwards.
+      ...(skipArmbands
+        ? []
+        : [abortableWait(track(replicatedArmbandsTable.sync('', syncOptions)), signal)]),
     ]);
     if (signal.aborted) throw signal.reason;
     return settledScopesOutcome(trialsResult, results);

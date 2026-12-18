@@ -90,15 +90,25 @@ export function subscribeAtShowSyncSettled(showId: string, listener: () => void)
  */
 export const AT_SHOW_SYNC_DEADLINE_MS = 60_000;
 
-export function syncAtShowData(showId: string, options?: { forceFullSync?: boolean }) {
+export function syncAtShowData(
+  showId: string,
+  options?: { forceFullSync?: boolean; skipArmbands?: boolean }
+) {
   const running = atShowSyncsInFlight.get(showId);
   const forceFullSync = options?.forceFullSync === true;
-  // Anything shares a forced run; only an ordinary call shares an ordinary one.
-  if (running && (running.forced || !forceFullSync)) return running.operation;
+  const skipArmbands = options?.skipArmbands === true;
+  // Anything shares a forced run; only an ordinary call shares an ordinary one. A run that left
+  // the armbands out is never joined by a caller that needs them (MYK9-3206).
+  if (running && (running.forced || !forceFullSync) && (!running.skipsArmbands || skipArmbands))
+    return running.operation;
   const existing = running?.operation;
-  const run = startAtShowSyncRun(showId, forceFullSync, existing);
+  const run = startAtShowSyncRun(showId, forceFullSync, existing, skipArmbands);
   const { operation } = run;
-  atShowSyncsInFlight.set(showId, { operation, forced: forceFullSync });
+  atShowSyncsInFlight.set(showId, {
+    operation,
+    forced: forceFullSync,
+    skipsArmbands: skipArmbands,
+  });
   // MYK9-1629: going offline aborts this run, like the replication pass. The
   // run leaves the map at once, so Try again starts fresh instead of joining it.
   const onOffline = () => run.abort();

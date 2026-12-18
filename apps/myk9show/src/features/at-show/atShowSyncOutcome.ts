@@ -21,6 +21,8 @@ export interface AtShowSyncOutcome {
 export interface AtShowSyncInFlight {
   operation: Promise<AtShowSyncOutcome>;
   forced: boolean;
+  /** The run leaves the account-wide armbands to its caller (MYK9-3206). */
+  skipsArmbands?: boolean;
 }
 
 /** A replication sync result; `undefined` and `{}` count as not failed. */

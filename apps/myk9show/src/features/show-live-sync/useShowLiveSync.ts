@@ -29,7 +29,7 @@ import {
   type ShowChangeSignal,
   type ShowChangeTable,
 } from './showChangeSignal';
-import { scheduleShowNudge } from './showNudgeGate';
+import { scheduleShowNudge, type ShowNudgeScope } from './showNudgeGate';
 
 const NUDGE_DEBOUNCE_MS = 400;
 
@@ -37,8 +37,12 @@ const NUDGE_DEBOUNCE_MS = 400;
  * The fire for the nudge gate (broadcasts). The scoped pass goes out for what could be named; the bare full pass goes out when
  * nothing could be named or a classes change had no trial to scope to.
  */
-function fireScopedPass(showId: string, tables: ReadonlySet<ShowChangeTable>): void {
-  void targetsForTables(showId, tables)
+function fireScopedPass(
+  showId: string,
+  tables: ReadonlySet<ShowChangeTable>,
+  scope: ShowNudgeScope
+): void {
+  void targetsForTables(showId, tables, scope.classIds)
     .catch(() => ({ targets: [] as UploadSyncTarget[], fullPass: true }))
     .then(({ targets, fullPass }) => {
       if (targets.length)
@@ -83,8 +87,13 @@ export function useShowLiveSync(showId: string | undefined): void {
     // replica and dispatches a window event), so one of two mounts for a show
     // unmounting never drops the other's pending nudge. The deferred reconnect
     // path below is deliberately separate.
-    const scopedChange = (table: ShowChangeTable) => {
-      scheduleShowNudge(showId, new Set([table]), tables => fireScopedPass(showId, tables));
+    const scopedChange = (table: ShowChangeTable, classIds?: readonly string[]) => {
+      scheduleShowNudge(
+        showId,
+        new Set([table]),
+        (tables, scope) => fireScopedPass(showId, tables, scope),
+        classIds
+      );
     };
 
     // A change nudge is explicit: run now. A reconnect nudge is `deferred`:
@@ -120,7 +129,7 @@ export function useShowLiveSync(showId: string | undefined): void {
           .then(needsFullPass => {
             if (unmounted) return;
             if (needsFullPass) nudgeSync();
-            else scopedChange(signal.table);
+            else scopedChange(signal.table, signal.classIds);
           });
       },
       status => {

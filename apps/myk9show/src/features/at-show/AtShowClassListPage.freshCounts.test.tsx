@@ -164,6 +164,14 @@ describe('AtShowClassListPage entry count freshness (MYK9-1743)', () => {
 
     vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue(entriesFor(4) as never);
     act(() => showChange.listener?.({ table: 'entries', classIds: [CLASS.id] } as never));
+    // MYK9-3204: the show's live sync downloads; the page re-reads when that scoped pass finishes.
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('replication:scoped-sync-complete', {
+          detail: { tables: [{ name: 'entries', scope: 'show-1' }] },
+        })
+      );
+    });
 
     expect(await screen.findByText('0 / 4', undefined, { timeout: 4000 })).toBeInTheDocument();
   });

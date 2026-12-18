@@ -8,7 +8,7 @@
  * entries + classes pass per registered show. There is no timer in this module.
  */
 import type { UploadCompleteEventDetail } from '@myk9/replication';
-import { replicatedTrialsTable } from '@/services/replication';
+import { replicatedClassesTable, replicatedTrialsTable } from '@/services/replication';
 import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 import type { UploadSyncTarget } from './ringsideUploadSyncTargets';
 
@@ -51,7 +51,8 @@ export function resetMountedShows(): void {
  */
 export async function targetsForTables(
   showId: string,
-  tables: ReadonlySet<TargetName>
+  tables: ReadonlySet<TargetName>,
+  classIds?: ReadonlySet<string> | null
 ): Promise<{ targets: UploadSyncTarget[]; fullPass: boolean }> {
   const targets: UploadSyncTarget[] = [];
   let fullPass = false;
@@ -60,13 +61,34 @@ export async function targetsForTables(
   if (tables.has('classes')) {
     try {
       const trials = await replicatedTrialsTable.getTrialsByShow(showId);
-      for (const trial of trials) targets.push({ name: 'classes', scopeId: trial.id });
+      // MYK9-3204: a change that named its classes syncs only their trials. A class this device
+      // cannot place in a trial falls back to every trial, never to fewer than it needs.
+      const named = classIds?.size ? await trialIdsOfClasses(classIds) : null;
+      for (const trial of trials) {
+        if (named && !named.has(trial.id)) continue;
+        targets.push({ name: 'classes', scopeId: trial.id });
+      }
+      if (named && !targets.some(target => target.name === 'classes')) {
+        for (const trial of trials) targets.push({ name: 'classes', scopeId: trial.id });
+      }
       fullPass = !trials.length;
     } catch {
       fullPass = true;
     }
   }
   return { targets, fullPass: fullPass || !targets.length };
+}
+
+/** The trial of each class, or null when any class is not in the replica (then all trials sync). */
+async function trialIdsOfClasses(classIds: ReadonlySet<string>): Promise<Set<string> | null> {
+  const trialIds = new Set<string>();
+  for (const classId of classIds) {
+    const cls = await replicatedClassesTable.getClassById(classId);
+    const trialId = cls?.trialId ?? cls?.trial_id;
+    if (!trialId) return null;
+    trialIds.add(trialId);
+  }
+  return trialIds;
 }
 
 const POLLED_TABLES: ReadonlySet<TargetName> = new Set<TargetName>(['entries', 'classes']);

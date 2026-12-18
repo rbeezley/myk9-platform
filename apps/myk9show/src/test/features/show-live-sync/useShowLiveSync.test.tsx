@@ -331,6 +331,20 @@ describe('useShowLiveSync scoped change nudges (MYK9-1304)', () => {
     ]);
   });
 
+  it('a classes signal narrows the pass to the trials of the classes it named (MYK9-3204)', async () => {
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue({
+      id: 'c1',
+      trialId: 'trial-2',
+    } as never);
+    renderHook(() => useShowLiveSync('show-1'));
+    await act(async () => {
+      emitChange('classes', { classIds: ['c1'] });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(eventDetails()).toEqual([{ targets: [{ name: 'classes', scopeId: 'trial-2' }] }]);
+  });
+
   it('flag off: a change is the bare event after the 400 ms debounce', () => {
     setScoped(false);
     renderHook(() => useShowLiveSync('show-1'));

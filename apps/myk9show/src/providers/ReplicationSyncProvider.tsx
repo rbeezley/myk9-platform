@@ -93,6 +93,7 @@ import { registerShortReplicaReporter } from '@/services/observability/shortRepl
 import { probeTableChanges } from '@/services/replication/changeProbe';
 import { getRingsideUploadSyncTargets, type UploadSyncTarget } from './ringsideUploadSyncTargets';
 import { targetsForUploadedEntryInserts } from './showScopeTargets';
+import { announceScopedSyncComplete } from './scopedSyncComplete';
 
 // One reporter for every table sync, whoever calls it (MYK9-2254).
 registerShortReplicaReporter();
@@ -622,6 +623,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-1064: the canonical show-entries query for each show a scoped
         // entries pass downloaded, whatever component or hook asked for it.
         refetchShowEntriesAfterScopedSync(queryClient, succeededTables);
+        if (targets && succeededTables.length)
+          announceScopedSyncComplete({ tables: succeededTables });
 
         logger.info(
           targets ? 'Scoped ringside sync complete' : 'Full sync complete',

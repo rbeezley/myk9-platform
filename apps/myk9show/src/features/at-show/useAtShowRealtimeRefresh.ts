@@ -3,9 +3,19 @@ import {
   subscribeToShowChanges,
   type ShowChangeSignal,
 } from '@/features/show-live-sync/showChangeSignal';
+import { showLiveSyncEnabled } from '@/features/show-live-sync/useShowLiveSync';
+import {
+  SCOPED_SYNC_COMPLETE_EVENT,
+  type ScopedSyncCompleteDetail,
+} from '@/providers/scopedSyncComplete';
+import { features } from '@/config/features';
+import { replicatedArmbandsTable, replicatedClassesTable } from '@/services/replication';
 import { syncAtShowChangeSignals } from './atShowDataAdapter';
 
 const DEBOUNCE_MS = 1500;
+/** No scoped pass finished this long after a signal: download directly, as before. */
+const PROVIDER_FALLBACK_MS = 15_000;
+const PROVIDER_SETTLE_DEBOUNCE_MS = 300;
 
 /**
  * Realtime refresh for the at-show entry lists (user decision 2026-06-11:
@@ -15,6 +25,13 @@ const DEBOUNCE_MS = 1500;
  * (forceSync → replication pull → re-render) behind a debounce so a scoring
  * burst coalesces into one sync. Also refreshes immediately when the app
  * returns to the foreground — the common ringside tab-switch case.
+ *
+ * MYK9-3204: every at-show route also mounts the show's live sync (ShowPresenceProvider →
+ * useShowLiveSync), which already downloads the changed tables through the provider's spaced
+ * scoped pass. With it on, this hook downloads nothing for a signal: it waits for that pass to
+ * finish, then re-reads the local replica (plus one armband sync after an entries change,
+ * which the scoped pass does not cover). If no pass finishes in time it downloads directly, so a
+ * missed pass never leaves the list stale. Foreground and forced refreshes are unchanged.
  *
  * Offline-safe: the channel is silently idle without a connection;
  * pull-to-refresh remains the manual fallback.
@@ -26,7 +43,8 @@ export function useAtShowRealtimeRefresh(
   synchronize: (
     showId: string,
     signals: readonly ShowChangeSignal[]
-  ) => Promise<void> = syncAtShowChangeSignals
+  ) => Promise<void> = syncAtShowChangeSignals,
+  providerSyncs: boolean = showLiveSyncEnabled()
 ): void {
   // Latest-ref pattern: the channel subscribes once per show, not per render.
   const refreshRef = useRef(refresh);
@@ -81,6 +99,148 @@ export function useAtShowRealtimeRefresh(
       }
     };
 
+    // Provider mode (MYK9-3204): the provider's scoped pass downloads; this re-reads local state.
+    // A wait is keyed by what a pass must download to answer it: `entries` (one pass per show) or
+    // `classes:<trialId>`. Each wait owns its signals and its own fallback timer. A reconcile
+    // envelope (a class deleted or moved: the local row must be removed), a class this device
+    // cannot place in a trial, and every other table keep the direct path.
+    const waits = new Map<
+      string,
+      { signals: ShowChangeSignal[]; timer: ReturnType<typeof setTimeout> }
+    >();
+    let needArmbands = false;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let settling = false;
+    let settleAgain = false;
+    let disposed = false;
+    let generation = 0;
+
+    const settle = async () => {
+      if (settling) {
+        settleAgain = true;
+        return;
+      }
+      settling = true;
+      try {
+        do {
+          settleAgain = false;
+          if (needArmbands) {
+            needArmbands = false;
+            try {
+              await replicatedArmbandsTable.sync();
+            } catch {
+              /* the local read below still runs */
+            }
+          }
+          await refreshRef.current(false);
+        } while (settleAgain && !disposed);
+      } catch {
+        /* non-fatal — next event or pull-to-refresh recovers */
+      } finally {
+        settling = false;
+      }
+    };
+
+    const dropWait = (key: string) => {
+      const wait = waits.get(key);
+      if (wait) clearTimeout(wait.timer);
+      waits.delete(key);
+    };
+
+    const clearProviderWaits = () => {
+      generation += 1;
+      for (const key of [...waits.keys()]) dropWait(key);
+      needArmbands = false;
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = null;
+    };
+
+    const tripFallback = (key: string) => {
+      const wait = waits.get(key);
+      if (!wait) return;
+      pendingSignals.push(...wait.signals);
+      dropWait(key);
+      void runRefresh();
+    };
+
+    const addWait = (key: string, signal: ShowChangeSignal) => {
+      const wait = waits.get(key);
+      if (wait) {
+        wait.signals.push(signal);
+        return;
+      }
+      waits.set(key, {
+        signals: [signal],
+        timer: setTimeout(() => tripFallback(key), PROVIDER_FALLBACK_MS),
+      });
+    };
+
+    const onProviderPass = (event: Event) => {
+      if (waits.size === 0) return;
+      const tables = (event as CustomEvent<ScopedSyncCompleteDetail>).detail?.tables ?? [];
+      let answered = false;
+      for (const table of tables) {
+        const key =
+          table.name === 'entries' && table.scope === showId
+            ? 'entries'
+            : table.name === 'classes' && table.scope
+              ? `classes:${table.scope}`
+              : null;
+        if (key && waits.has(key)) {
+          dropWait(key);
+          if (key === 'entries') needArmbands = true;
+          answered = true;
+        }
+      }
+      if (!answered) return;
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => void settle(), PROVIDER_SETTLE_DEBOUNCE_MS);
+    };
+    if (providerSyncs) window.addEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
+
+    const legacyNudge = (signal: ShowChangeSignal) => {
+      pendingSignals.push(signal);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => void runRefresh(), DEBOUNCE_MS);
+    };
+
+    const trialsOfClasses = async (classIds: readonly string[]): Promise<string[] | null> => {
+      const trialIds = new Set<string>();
+      for (const classId of classIds) {
+        const cls = await replicatedClassesTable.getClassById(classId);
+        const trialId = cls?.trialId ?? cls?.trial_id;
+        if (!trialId) return null;
+        trialIds.add(trialId);
+      }
+      return [...trialIds];
+    };
+
+    const nudgeViaProvider = async (signal: ShowChangeSignal) => {
+      const mine = generation;
+      if (signal.table === 'entries') {
+        addWait('entries', signal);
+        return;
+      }
+      let trialIds: string[] | null = null;
+      try {
+        trialIds = signal.classIds?.length ? await trialsOfClasses(signal.classIds) : null;
+      } catch {
+        trialIds = null;
+      }
+      if (disposed || mine !== generation) return;
+      if (!trialIds?.length) {
+        legacyNudge(signal);
+        return;
+      }
+      for (const trialId of trialIds) addWait(`classes:${trialId}`, signal);
+    };
+
+    const answeredByProvider = (signal: ShowChangeSignal) =>
+      providerSyncs &&
+      features.replicationScopedNudges &&
+      !signal.id &&
+      (signal.table === 'entries' || signal.table === 'classes');
+
     const nudge = (signal: ShowChangeSignal) => {
       if (
         signal.classIds &&
@@ -90,9 +250,11 @@ export function useAtShowRealtimeRefresh(
       ) {
         return;
       }
-      pendingSignals.push(signal);
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => void runRefresh(), DEBOUNCE_MS);
+      if (answeredByProvider(signal)) {
+        void nudgeViaProvider(signal);
+        return;
+      }
+      legacyNudge(signal);
     };
 
     const unsubscribe = subscribeToShowChanges(showId, nudge);
@@ -100,14 +262,19 @@ export function useAtShowRealtimeRefresh(
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       pendingFullRefresh = true;
+      // The forced refresh downloads everything, so a pending provider wait is answered.
+      clearProviderWaits();
       void runRefresh();
     };
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
+      disposed = true;
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
+      clearProviderWaits();
       if (debounceTimer) clearTimeout(debounceTimer);
       unsubscribe();
     };
-  }, [classScopeKey, showId]);
+  }, [classScopeKey, showId, providerSyncs]);
 }

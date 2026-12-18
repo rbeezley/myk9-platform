@@ -188,7 +188,7 @@ describe('MYK9-631 AC3 — leaving a class is a ROW verb', () => {
     // Only this dog and this class reach the editor.
     expect(props.onOpenEdit).toHaveBeenLastCalledWith([
       expect.objectContaining({
-        id: 'e-juni',
+        id: 'c-juni-1',
         classes: [expect.objectContaining({ id: 'c-juni-1' })],
       }),
     ]);

@@ -111,8 +111,29 @@ export async function walkEntryActionScreens(
   for (const [name, button, choice] of ENTRY_ACTIONS) {
     await page.goto('/exhibitor/entries');
     await waitForScreenText(page);
-    await page.getByRole('button', { name: button }).first().click();
-    if (choice) await page.getByRole('button', { name: choice }).click();
+    if (choice) {
+      // Leave-only rows (checked in, request pending) have no Move choice: open each door until
+      // one offers it.
+      const doors = page.getByRole('button', { name: button });
+      const count = await doors.count();
+      let opened = false;
+      for (let i = 0; i < count && !opened; i += 1) {
+        await doors.nth(i).click();
+        const option = page.getByRole('button', { name: choice });
+        if ((await option.count()) > 0) {
+          await option.click();
+          opened = true;
+        } else {
+          await page.keyboard.press('Escape');
+        }
+      }
+      if (!opened) {
+        missed.push(`exhibitor entries: ${name} (no row offers it)`);
+        continue;
+      }
+    } else {
+      await page.getByRole('button', { name: button }).first().click();
+    }
     await page.locator(POPUP).first().waitFor();
     const lines = await capture(`exhibitor entries: ${name}`, POPUP);
     if (lines.length < 2) missed.push(`exhibitor entries: ${name} (the dialog is empty)`);

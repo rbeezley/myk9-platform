@@ -126,7 +126,8 @@ function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | u
  */
 function classScopedView(dogOrder: MyEntry, classRowId: string): MyEntry {
   const own = dogOrder.classes.filter(c => c.id === classRowId);
-  return own.length > 0 ? { ...dogOrder, classes: own } : dogOrder;
+  // The entry id follows the class row too: presence and history key on it.
+  return own[0] ? { ...dogOrder, id: own[0].id, classes: own } : dogOrder;
 }
 
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({

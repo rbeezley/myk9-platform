@@ -80,7 +80,7 @@ export const ClassDoorSheet: React.FC<ClassDoorSheetProps> = ({
               {onMoveClass && (
                 <DoorOption
                   title="Move to a different class"
-                  body={`Ask the secretary to move ${dogName} to another class, such as Advanced. ${dogName} is not withdrawn. The next screen shows any fee difference before you send.`}
+                  body={`Ask the secretary to move ${dogName} to another class, such as Advanced. ${dogName} is not withdrawn. The next screen shows the fee difference when it is available.`}
                   onChoose={choose(onMoveClass)}
                 />
               )}

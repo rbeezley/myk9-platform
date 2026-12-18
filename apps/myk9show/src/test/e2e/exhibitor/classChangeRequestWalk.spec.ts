@@ -373,18 +373,15 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
     const row = () => classRow(exhibitor, dogName, FROM_CLASS_NAME);
     // The door stays while the dog can still leave; only its Move choice follows the switch.
-    const moveChoices = async () => {
+    const openDoor = async () => {
       await row()
         .getByRole('button', {
           name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
         })
         .click();
-      const count = await exhibitor
-        .getByRole('button', { name: /^Move to a different class/ })
-        .count();
-      await exhibitor.keyboard.press('Escape');
-      return count;
+      await expect(exhibitor.getByRole('dialog')).toBeVisible();
     };
+    const moveChoice = () => exhibitor.getByRole('button', { name: /^Move to a different class/ });
     await expectAfterReload(exhibitor, async () => {
       await expect(row()).toContainText(`Class change declined: ${DECLINE_REASON}`, {
         timeout: 5_000,
@@ -404,7 +401,9 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    expect(await moveChoices()).toBe(1);
+    await openDoor();
+    await expect(moveChoice()).toBeVisible();
+    await exhibitor.keyboard.press('Escape');
 
     // ...and changing ONLY the switch removes it from the same, resolved row.
     await must(
@@ -418,6 +417,8 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    expect(await moveChoices()).toBe(0);
+    await openDoor();
+    await expect(moveChoice()).toHaveCount(0);
+    await exhibitor.keyboard.press('Escape');
   });
 });

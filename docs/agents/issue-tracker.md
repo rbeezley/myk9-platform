@@ -262,8 +262,9 @@ by priority, launch fit and closeness to done; then read full issues with relati
 order, until you have enough eligible candidates. Resolve every blocker: a merged PR alone
 does not satisfy an open prerequisite, including one In Review. Read a Canceled/Duplicate
 blocker's resolution and canonical issue. Unknown relation state excludes the candidate.
-Never broaden to Backlog. Before claiming a candidate, re-read its latest comments, reproduce
-the premise and run the ownership checks.
+Never broaden to Backlog; the one exception is the Mac orchestrator's cloud-lane Backlog promotion
+(`.claude/skills/orchestrate/references/linear-issue-run.md` § Backlog promotion). Before claiming
+a candidate, re-read its latest comments, reproduce the premise and run the ownership checks.
 
 [Launch verification sessions](https://linear.app/myk9-platform/document/launch-verification-sessions-3ab8911b3c10)
 groups the Verification needed issues into shared sessions by build, target, role and device.

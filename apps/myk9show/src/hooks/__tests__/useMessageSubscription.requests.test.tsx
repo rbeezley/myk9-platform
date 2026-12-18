@@ -52,25 +52,31 @@ const { readThreads, readPeople, readMessages } = vi.hoisted(() => ({
   })),
 }));
 
+// A paged read: `.order().order().range()` resolves through the table's recorded read.
+const paged = (read: () => unknown) => {
+  const query = { order: () => query, range: () => read() };
+  return query;
+};
+
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     from: vi.fn((table: string) => ({
       select: () => ({
-        eq: () => ({ order: table === 'show_messages' ? readMessages : readThreads }),
-        in: (_column: string, values: string[]) =>
-          table === 'people'
-            ? readPeople()
-            : {
-                order: readMessages,
-                // The live refresh awaits the by-id read directly.
-                then: (done: (value: unknown) => unknown, fail: (reason: unknown) => unknown) =>
-                  readMessages()
-                    .then(result => ({
-                      ...result,
-                      data: result.data.filter(row => values.includes(row.id)),
-                    }))
-                    .then(done, fail),
-              },
+        in: (column: string, values: string[]) => {
+          if (table === 'people') return readPeople();
+          if (table === 'show_message_threads') return paged(readThreads);
+          if (column === 'thread_id') return paged(readMessages);
+          // The live refresh awaits the by-id read directly.
+          return {
+            then: (done: (value: unknown) => unknown, fail: (reason: unknown) => unknown) =>
+              readMessages()
+                .then(result => ({
+                  ...result,
+                  data: result.data.filter(row => values.includes(row.id)),
+                }))
+                .then(done, fail),
+          };
+        },
       }),
     })),
   },
@@ -194,16 +200,18 @@ describe('message subscription request ownership', () => {
     }
   );
 
-  it('still replaces the channel and fetches threads for a different show', async () => {
+  it('keeps the channel and reads only the new show when membership changes', async () => {
     const { rerender } = renderHook(() => useMessageSubscription());
     await waitForSubscription();
     activeShows = [{ showId: 'show-2' }];
     rerender();
     await waitForSubscription();
 
+    // One batched thread read per new show, and the live channel is never rebuilt.
     expect(supabase.from).toHaveBeenCalledTimes(2);
+    expect(readThreads).toHaveBeenCalledTimes(2);
     expect(live.subs.map(sub => sub.topic)).toEqual([USER_TOPIC]);
-    expect(live.stop).toHaveBeenCalledTimes(1);
+    expect(live.stop).not.toHaveBeenCalled();
     expect(useMessageStore.getState().currentShowIds).toEqual(['show-2']);
     expect(useMessageStore.getState().channels).toHaveLength(1);
   });

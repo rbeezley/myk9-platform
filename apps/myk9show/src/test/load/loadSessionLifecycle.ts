@@ -1,8 +1,15 @@
 import type { LoadSessionAssignment } from './loadAssignments';
 
+export type LoadSessionOrigin = 'browser' | 'virtual';
+
 export interface LoadSessionActivityInterval {
   sequence: number;
   ringside: boolean;
+  /**
+   * Who drove the session. A browser paints the page; a virtual reader is an API
+   * client. Optional so artifacts from before MYK9-3223 still validate.
+   */
+  origin?: LoadSessionOrigin;
   startedAtMs: number;
   finishedAtMs: number;
 }
@@ -30,6 +37,7 @@ export class LoadSessionLifecycle {
   private readonly completed = new Set<number>();
   private readonly failed = new Set<number>();
   private readonly startedAtMs = new Map<number, number>();
+  private readonly origins = new Map<number, LoadSessionOrigin>();
   private readonly activityIntervals: LoadSessionActivityInterval[] = [];
   private readonly now: () => number;
   private activeWorkflows = 0;
@@ -53,7 +61,7 @@ export class LoadSessionLifecycle {
     }
   }
 
-  markStarted(assignment: LoadSessionAssignment): void {
+  markStarted(assignment: LoadSessionAssignment, origin: LoadSessionOrigin = 'browser'): void {
     this.assertConfigured(assignment);
     if (!this.prepared.has(assignment.sequence)) {
       throw new Error(`Session ${assignment.sequence} started before preparation.`);
@@ -63,6 +71,7 @@ export class LoadSessionLifecycle {
     }
     this.started.add(assignment.sequence);
     this.startedAtMs.set(assignment.sequence, this.now());
+    this.origins.set(assignment.sequence, origin);
     this.activeWorkflows += 1;
     if (isRingside(assignment)) {
       this.activeRingsideWorkflows += 1;
@@ -117,6 +126,7 @@ export class LoadSessionLifecycle {
     this.activityIntervals.push({
       sequence: assignment.sequence,
       ringside: isRingside(assignment),
+      origin: this.origins.get(assignment.sequence),
       startedAtMs,
       finishedAtMs: Math.max(startedAtMs, this.now()),
     });

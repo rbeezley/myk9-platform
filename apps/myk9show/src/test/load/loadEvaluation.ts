@@ -15,10 +15,11 @@ import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
+import type { PlatformPressureSample, PlatformPressureSummary } from './loadPlatformPressure';
 import type { PlatformResourceSample, PlatformResourceSummary } from './loadPlatformResources';
 
 export interface ResourceSamplingFailure {
-  kind: 'http' | 'timeout' | 'transport' | 'invalid-counters';
+  kind: 'http' | 'timeout' | 'transport' | 'invalid-counters' | 'stale-counters';
   status?: number;
   count: number;
 }
@@ -99,6 +100,9 @@ export interface PlatformObservation {
   /** Supabase CPU/IO per sample interval, diagnostic only (MYK9-126). */
   resourceSeries?: readonly PlatformResourceSample[];
   resourceSummary?: PlatformResourceSummary;
+  /** Memory, swap, CPU-versus-disk-wait and disk per sample interval (MYK9-3223). */
+  pressureSeries?: readonly PlatformPressureSample[];
+  pressureSummary?: PlatformPressureSummary;
 }
 
 export interface WorkflowFailureDetail {

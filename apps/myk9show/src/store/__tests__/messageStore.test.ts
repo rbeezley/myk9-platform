@@ -40,6 +40,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
         is: vi.fn(() => query),
         neq: vi.fn(() => query),
         order: vi.fn(() => query),
+        range: vi.fn(() => query),
         in: vi.fn((column: string, values: unknown[]) => {
           inFilters[column] = values;
           return query;
@@ -54,7 +55,11 @@ vi.mock('@/services/database/supabaseClient', () => ({
         ) => {
           const data =
             table === 'show_message_threads'
-              ? dbState.threads.filter(thread => thread.show_id === filters.show_id)
+              ? dbState.threads.filter(thread =>
+                  inFilters.show_id
+                    ? inFilters.show_id.includes(thread.show_id)
+                    : thread.show_id === filters.show_id
+                )
               : table === 'show_messages'
                 ? dbState.messages.filter(message => {
                     if (filters.thread_id) return message.thread_id === filters.thread_id;

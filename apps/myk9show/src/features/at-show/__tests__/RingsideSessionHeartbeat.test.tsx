@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { RingsideSessionHeartbeat } from '../RingsideSessionHeartbeat';
 
@@ -235,6 +235,83 @@ describe('RingsideSessionHeartbeat', () => {
     await waitFor(() => expect(upsertCalls()).toHaveLength(1));
   });
 
+  describe('background request budget (MYK9-3222)', () => {
+    const generationCalls = () =>
+      rpcMock.mock.calls.filter(([fn]) => fn === 'ringside_claim_generation_current');
+
+    it('skips the generation check for a confirmed ordinary account with no push endpoint', async () => {
+      getExistingSubscriptionMock.mockResolvedValue(null);
+      authContextMock.user = { id: 'user-1', is_anonymous: false, app_metadata: {} };
+      renderHeartbeat();
+
+      await waitFor(() => expect(getExistingSubscriptionMock).toHaveBeenCalled());
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(rpcMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an unknown identity', null],
+      [
+        'a passcode session',
+        {
+          id: 'a',
+          is_anonymous: true,
+          app_metadata: { kind: 'ringside_passcode', show_id: 'show-1', ringside_role: 'judge' },
+        },
+      ],
+      [
+        'an account whose claim says passcode',
+        { id: 'u', is_anonymous: false, app_metadata: { kind: 'ringside_passcode' } },
+      ],
+      ['an account with no is_anonymous flag', { id: 'u' }],
+    ])('keeps the revocation check for %s', async (_label, user) => {
+      getExistingSubscriptionMock.mockResolvedValue(null);
+      authContextMock.user = user;
+      renderHeartbeat();
+
+      await waitFor(() => expect(generationCalls()).toHaveLength(1));
+    });
+
+    it('does not start a second check while the first is still pending, and recovers when it hangs', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        getExistingSubscriptionMock.mockResolvedValue(null);
+        rpcMock.mockImplementation(() => new Promise(() => {}));
+        renderHeartbeat();
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(generationCalls()).toHaveLength(1);
+        // Past the hung threshold a new check may start, so revocation detection resumes.
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(generationCalls().length).toBeGreaterThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('backs off after a failed check instead of retrying every 30 seconds', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        getExistingSubscriptionMock.mockResolvedValue(null);
+        rpcMock.mockImplementation(() =>
+          Promise.resolve({ data: null, error: { code: '504', message: 'gateway timeout' } })
+        );
+        renderHeartbeat();
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(generationCalls()).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(generationCalls().length).toBeGreaterThanOrEqual(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe('persistent failure reporting', () => {
     const refuse = (error: unknown) =>
       rpcMock.mockImplementation(() => Promise.resolve({ data: null, error }));
@@ -247,16 +324,19 @@ describe('RingsideSessionHeartbeat', () => {
     });
     afterEach(() => {
       vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     it('warns once, with the error detail, after three consecutive failures', async () => {
+      // Longest jitter makes the waits exact: failures at 0 s, 60 s and 180 s.
+      vi.spyOn(Math, 'random').mockReturnValue(1);
       refuse({ code: 'PGRST500', message: 'boom', details: 'more' });
       renderHeartbeat();
 
       await tick(0);
-      await tick(30_000);
+      await tick(90_000);
       expect(loggerWarnMock).not.toHaveBeenCalled();
-      await tick(30_000);
+      await tick(120_000);
       expect(loggerWarnMock).toHaveBeenCalledTimes(1);
       expect(loggerWarnMock).toHaveBeenCalledWith(
         'Ringside presence heartbeat keeps failing',
@@ -275,14 +355,26 @@ describe('RingsideSessionHeartbeat', () => {
     });
 
     it('resets the count on a success', async () => {
-      refuse({ code: 'PGRST500', message: 'boom' });
+      // Longest jitter: attempts at 0 s, 60 s (failures), 180 s (success), 210 s, 270 s (failures).
+      vi.spyOn(Math, 'random').mockReturnValue(1);
+      const outcomes = [true, true, false, true, true];
+      let attempt = 0;
+      rpcMock.mockImplementation(() => {
+        const failed = outcomes[attempt] ?? true;
+        attempt += 1;
+        return Promise.resolve({
+          data: null,
+          error: failed ? { code: 'PGRST500', message: 'boom' } : null,
+        });
+      });
       renderHeartbeat();
       await tick(0);
-      await tick(30_000);
-      rpcMock.mockImplementation(() => Promise.resolve({ data: null, error: null }));
-      await tick(30_000);
-      refuse({ code: 'PGRST500', message: 'boom' });
       await tick(60_000);
+      await tick(120_000);
+      await tick(30_000);
+      await tick(60_000);
+      // Two failures, a success, two failures: four failures in total but never three in a row.
+      expect(upsertCalls()).toHaveLength(5);
       expect(loggerWarnMock).not.toHaveBeenCalled();
     });
 
@@ -295,18 +387,30 @@ describe('RingsideSessionHeartbeat', () => {
         'an expected not-entered refusal',
         { code: '42501', message: 'account is not entered in exactly one active ringside show' },
       ],
-      ['a network failure', { message: 'Failed to fetch' }],
-    ])('does not count %s', async (_label, error) => {
+    ])('does not count %s, and keeps the normal 30 s cadence', async (_label, error) => {
       refuse(error);
       renderHeartbeat();
       await tick(0);
       await tick(150_000);
+      // A refusal is a real server answer: no backoff, attempts at 0, 30, ... 150 s.
+      expect(upsertCalls()).toHaveLength(6);
       expect(loggerWarnMock).not.toHaveBeenCalledWith(
         'Ringside presence heartbeat keeps failing',
         expect.anything(),
         expect.anything(),
         undefined
       );
+    });
+
+    it('does not warn for a network failure, but backs off instead of retrying every 30 s', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(1);
+      refuse({ message: 'Failed to fetch' });
+      renderHeartbeat();
+      await tick(0);
+      await tick(330_000);
+      // Attempts at 0, 60, 180 and 300 s.
+      expect(upsertCalls()).toHaveLength(4);
+      expect(loggerWarnMock).not.toHaveBeenCalled();
     });
 
     it('does not count failures while the device is offline', async () => {
@@ -317,6 +421,76 @@ describe('RingsideSessionHeartbeat', () => {
       await tick(150_000);
       online.mockRestore();
       expect(loggerWarnMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('navigation inside a show (MYK9-3222)', () => {
+    const renderWithNavigation = () =>
+      render(
+        <Routes>
+          <Route
+            path="/at-show/:showId/*"
+            element={
+              <RingsideSessionHeartbeat>
+                <NavButtons />
+              </RingsideSessionHeartbeat>
+            }
+          />
+        </Routes>,
+        { initialRoute: '/at-show/show-1/a' }
+      );
+    function NavButtons() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('/at-show/show-1/b')}>
+          go
+        </button>
+      );
+    }
+
+    beforeEach(() => {
+      rpcMock.mockImplementation(() => Promise.resolve({ data: null, error: null }));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('reports the new route right away while healthy, through the same loop', async () => {
+      renderWithNavigation();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(upsertCalls()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(10);
+      screen.getByText('go').click();
+      await waitFor(() => expect(upsertCalls()).toHaveLength(2));
+      expect(upsertCalls()[1]?.[1]).toMatchObject({ p_route: '/at-show/show-1/b' });
+      // No second endpoint or revoke-check restart: just one more heartbeat.
+      expect(
+        rpcMock.mock.calls.filter(([fn]) => fn === 'clear_ringside_session_presence')
+      ).toHaveLength(0);
+    });
+
+    it('does not stack a request on a pending one when the route changes', async () => {
+      rpcMock.mockImplementation(() => new Promise(() => {}));
+      renderWithNavigation();
+      await vi.advanceTimersByTimeAsync(0);
+      screen.getByText('go').click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(upsertCalls()).toHaveLength(1);
+    });
+
+    it('keeps the backoff across a route change while the database fails', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(1);
+      rpcMock.mockImplementation(() =>
+        Promise.resolve({ data: null, error: { code: '504', message: 'gateway timeout' } })
+      );
+      renderWithNavigation();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(upsertCalls()).toHaveLength(1);
+      screen.getByText('go').click();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(upsertCalls()).toHaveLength(1);
     });
   });
 });

@@ -6,6 +6,13 @@ import type {
   StatementDelta,
 } from './loadEvaluation';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
+import {
+  parsePressureCounters,
+  pressureInterval,
+  summarizePressureSeries,
+  type PlatformPressureSample,
+  type PressureCounters,
+} from './loadPlatformPressure';
 import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
 import { platformCoverage } from './loadVerdict';
 import {
@@ -70,6 +77,8 @@ interface StatementSnapshot {
 export interface ResourceCounters {
   cpuSecondsByMode: ReadonlyMap<string, number>;
   diskIoSecondsByDevice: ReadonlyMap<string, number>;
+  /** Memory, swap and disk counters from the same response (MYK9-3223). */
+  pressure?: PressureCounters;
 }
 
 interface DatabaseCommand {
@@ -132,6 +141,7 @@ export async function startLoadPlatformSampler(
   let connectionSuccesses = 0;
   const resourceFailures: ResourceSamplingFailure[] = [];
   const resourceSeries: PlatformResourceSample[] = [];
+  const pressureSeries: PlatformPressureSample[] = [];
   // The baseline read counts as the first resource sample only when load starts
   // with the sampler. Ahead of a barrier it is pre-load evidence, not coverage.
   const baselineAtBarrier = options.loadStartAtMs !== undefined;
@@ -197,9 +207,30 @@ export async function startLoadPlatformSampler(
           previousResourceSampleAt = sampledAt;
           return;
         }
-        resourceSuccesses += 1;
         const intervalSeconds = (sampledAt - previousResourceSampleAt) / 1_000;
         const utilization = resourceUtilization(previousResources, counters, intervalSeconds);
+        const pressure = pressureInterval(previousResources, counters, sampledAt, intervalSeconds);
+        pressureSeries.push(pressure);
+        if (pressure.flags.includes('stale-cpu')) {
+          // Unchanged counters carry no load information: recorded as a lost sample,
+          // never as a healthy one.
+          const existing = resourceFailures.find(failure => failure.kind === 'stale-counters');
+          if (existing) existing.count += 1;
+          else resourceFailures.push({ kind: 'stale-counters', count: 1 });
+        } else {
+          resourceSuccesses += 1;
+        }
+        if (pressure.flags.includes('stale-cpu')) {
+          // No usable interval: n/a, not 0%, and the baseline stays put so the next
+          // fresh read spans the whole stretch and is flagged as a gap.
+          resourceSeries.push({
+            atMs: sampledAt,
+            intervalSeconds,
+            cpuPercent: Number.NaN,
+            ioPercent: Number.NaN,
+          });
+          return;
+        }
         resourceSeries.push({ atMs: sampledAt, intervalSeconds, ...utilization });
         peakCpuPercent = maxFinite(peakCpuPercent, utilization.cpuPercent);
         peakIoPercent = maxFinite(peakIoPercent, utilization.ioPercent);
@@ -356,6 +387,8 @@ export async function startLoadPlatformSampler(
           resourceSampling,
           connectionSampling,
           resourceSeries,
+          pressureSeries,
+          pressureSummary: summarizePressureSeries(pressureSeries),
           resourceSummary: summarizeResourceSeries(resourceSeries),
           // First-class so the summary and the no-verdict rule read one number.
           ...platformCoverage({ resourceSampling, connectionSampling }),
@@ -475,8 +508,12 @@ export function resourceUtilization(
   }
 
   return {
+    // Counters that did not advance say nothing about load. They used to read as
+    // 0%, crediting a stale sample as a healthy one (MYK9-3223).
     cpuPercent:
-      totalCpuDelta > 0 ? Math.min(100, ((totalCpuDelta - idleCpuDelta) / totalCpuDelta) * 100) : 0,
+      totalCpuDelta > 0
+        ? Math.min(100, ((totalCpuDelta - idleCpuDelta) / totalCpuDelta) * 100)
+        : Number.NaN,
     ioPercent,
   };
 }
@@ -550,7 +587,7 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
     try {
       const counters = parsePrometheusResourceCounters(text);
       logMetricsAttempt('ok', startedAt);
-      return counters;
+      return { ...counters, pressure: parsePressureCounters(text) };
     } catch {
       logMetricsAttempt('invalid-counters', startedAt);
       throw new ResourceSampleError('invalid-counters');

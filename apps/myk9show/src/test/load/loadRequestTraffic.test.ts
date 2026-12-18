@@ -115,3 +115,22 @@ describe('first-minute window', () => {
     expect(tally.observation().devices[0].firstMinuteApiRequests).toBe(1);
   });
 });
+
+describe('in-flight across second boundaries', () => {
+  it('carries a request that spans seconds into every second it was outstanding', () => {
+    const a = new RequestTrafficTally();
+    const b = new RequestTrafficTally();
+    const da = a.device();
+    const db = b.device();
+    da.start('a', `${REST}/dogs`, 'GET', T0 + 500);
+    db.start('b', `${REST}/dogs`, 'GET', T0 + 900);
+    da.finish('a', T0 + 3_200);
+    db.finish('b', T0 + 3_300);
+    const merged = mergeRequestTraffic([a.observation(T0 + 4_000), b.observation(T0 + 4_000)]);
+    const second = Math.floor(T0 / 1000);
+    // Both were outstanding for seconds 1 and 2 even though no event fell inside them.
+    expect(merged?.inFlightBySecond[String(second + 1)]).toBe(2);
+    expect(merged?.inFlightBySecond[String(second + 2)]).toBe(2);
+    expect(merged?.inFlightBySecond[String(second + 4)] ?? 0).toBe(0);
+  });
+});

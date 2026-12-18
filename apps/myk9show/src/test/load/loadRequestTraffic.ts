@@ -18,6 +18,8 @@
 /** The first minute of a device's life, the window of the "under 60 requests" budget. */
 export const FIRST_MINUTE_MS = 60_000;
 const MAX_ENDPOINT_KEYS = 200;
+/** Longest quiet stretch carried forward, so a bad clock cannot loop for hours. */
+const MAX_CARRY_SECONDS = 7_200;
 const OVERFLOW_ENDPOINT = '(other endpoints)';
 
 export interface DeviceTraffic {
@@ -81,6 +83,7 @@ export class RequestTrafficTally {
   private readonly inFlightBySecond = new Map<number, number>();
   private preflightRequests = 0;
   private shardInFlight = 0;
+  private lastSecond: number | undefined;
 
   /** One tracker per browser page: a page is a device. */
   device(): DeviceTracker {
@@ -89,18 +92,14 @@ export class RequestTrafficTally {
     const inFlight = new Set<string>();
     let windowStartMs: number | undefined;
     let firstApiAtMs: number | undefined;
-    const bump = (nowMs: number) => {
-      stats.maxInFlight = Math.max(stats.maxInFlight, inFlight.size);
-      const second = Math.floor(nowMs / 1_000);
-      this.inFlightBySecond.set(
-        second,
-        Math.max(this.inFlightBySecond.get(second) ?? 0, this.shardInFlight)
-      );
-    };
     const leave = (requestId: string, nowMs: number) => {
-      if (!inFlight.delete(requestId)) return false;
+      if (!inFlight.has(requestId)) return false;
+      const second = Math.floor(nowMs / 1_000);
+      // The level before this event still counts for the second it ends in.
+      this.advance(second);
+      this.recordLevel(second);
+      inFlight.delete(requestId);
       this.shardInFlight -= 1;
-      bump(nowMs);
       return true;
     };
     return {
@@ -124,9 +123,12 @@ export class RequestTrafficTally {
         const known = this.endpoints.has(key) || this.endpoints.size < MAX_ENDPOINT_KEYS;
         const name = known ? key : OVERFLOW_ENDPOINT;
         this.endpoints.set(name, (this.endpoints.get(name) ?? 0) + 1);
+        const second = Math.floor(nowMs / 1_000);
+        this.advance(second);
         inFlight.add(requestId);
         this.shardInFlight += 1;
-        bump(nowMs);
+        stats.maxInFlight = Math.max(stats.maxInFlight, inFlight.size);
+        this.recordLevel(second);
       },
       finish: (requestId, nowMs) => {
         leave(requestId, nowMs);
@@ -138,7 +140,31 @@ export class RequestTrafficTally {
     };
   }
 
-  observation(): RequestTrafficObservation {
+  /**
+   * Peak for a second counts requests carried in from earlier seconds, not only
+   * those that started or ended inside it: the level before any event in a second
+   * is the level the previous second ended on.
+   */
+  private advance(second: number): void {
+    const last = this.lastSecond;
+    if (last !== undefined && second > last) {
+      const carried = this.shardInFlight;
+      for (let gap = last + 1; gap < Math.min(second, last + MAX_CARRY_SECONDS); gap += 1) {
+        this.inFlightBySecond.set(gap, Math.max(this.inFlightBySecond.get(gap) ?? 0, carried));
+      }
+    }
+    if (last === undefined || second > last) this.lastSecond = second;
+  }
+
+  private recordLevel(second: number): void {
+    this.inFlightBySecond.set(
+      second,
+      Math.max(this.inFlightBySecond.get(second) ?? 0, this.shardInFlight)
+    );
+  }
+
+  observation(nowMs: number = Date.now()): RequestTrafficObservation {
+    if (this.lastSecond !== undefined) this.advance(Math.floor(nowMs / 1_000));
     return {
       devices: this.devices.map(device => ({ ...device })),
       endpoints: Object.fromEntries(this.endpoints),

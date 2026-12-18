@@ -102,6 +102,16 @@ export function buildLoadEvidence(input: {
   };
 }
 
+function renderEvidenceDatabaseCost(evidence: LoadRunEvidence): string {
+  const started = evidence.observation.sessionLifecycle.startedWorkflows;
+  return renderDatabaseCost({
+    platform: evidence.observation.platform,
+    // Sessions that actually ran, falling back to the configured count for an older record.
+    sessions: started > 0 ? started : evidence.scenario.configuredSessions,
+    windowMs: evidence.scenario.durationMs,
+  });
+}
+
 export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
   const result = verdictLabel(evidence.evaluation.verdict);
   const noVerdict =
@@ -193,15 +203,7 @@ ${generator || '- Missing'}
 
 ${renderResourceEvidence(platform?.resourceSeries, loadStartMs(lifecycle.activityIntervals))}
 
-${renderDatabaseCost({
-  platform,
-  // Sessions that actually ran, falling back to the configured count for an older record.
-  sessions:
-    lifecycle.startedWorkflows > 0
-      ? lifecycle.startedWorkflows
-      : evidence.scenario.configuredSessions,
-  windowMs: evidence.scenario.durationMs,
-})}
+${renderEvidenceDatabaseCost(evidence)}
 
 ## Workflow failure details
 

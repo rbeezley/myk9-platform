@@ -136,7 +136,7 @@ writeFileSync(
   `${JSON.stringify({ generatedAt, config, roles, phases }, null, 2)}\n`,
   'utf8'
 );
-console.log(markdown);
+process.stdout.write(`${markdown}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) {
   writeFileSync(process.env.GITHUB_STEP_SUMMARY, markdown, { flag: 'a' });
 }

@@ -35,6 +35,13 @@ function deferred<T = void>() {
   return { promise, resolve };
 }
 
+const statusAt = (lastSyncAt: number, lastFullSyncAt: number | null) =>
+  ({
+    isSyncing: false,
+    lastSyncAt: new Date(lastSyncAt),
+    lastFullSyncAt: lastFullSyncAt === null ? null : new Date(lastFullSyncAt),
+  }) as unknown as ReplicationSyncContextValue['status'];
+
 const settledRefresh = () => vi.fn<(forceSync: boolean) => Promise<void>>().mockResolvedValue();
 
 describe('useAtShowShowHydration', () => {
@@ -56,6 +63,33 @@ describe('useAtShowShowHydration', () => {
       await sync.promise;
     });
     expect(result.current).toBe('arrived');
+  });
+
+  it('re-hydrates after a full pass but not after a targeted pass (MYK9-3217)', async () => {
+    mocks.syncAtShowData.mockResolvedValue({ success: true });
+    mocks.hasShowEntriesSynced.mockResolvedValue(true);
+    const refresh = settledRefresh();
+    const { rerender } = renderHook(({ status }) => useAtShowShowHydration('A', status, refresh), {
+      initialProps: { status: statusAt(1_000, null) },
+    });
+    await act(async () => {});
+    // The first hydration's own forced refresh.
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // A targeted pass stamps lastSyncAt only.
+    rerender({ status: statusAt(2_000, null) });
+    await act(async () => {});
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // A full pass stamps both, and the page re-hydrates once.
+    rerender({ status: statusAt(3_000, 3_000) });
+    await act(async () => {});
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    // A targeted pass after it changes nothing.
+    rerender({ status: statusAt(4_000, 3_000) });
+    await act(async () => {});
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it('is not-arrived when the sync reported success but a scope is still short (MYK9-1538)', async () => {

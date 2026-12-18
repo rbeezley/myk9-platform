@@ -4,6 +4,8 @@ import type { UploadSyncTarget } from '@/providers/ringsideUploadSyncTargets';
 interface SyncStatus {
   isSyncing: boolean;
   lastSyncAt: Date | null;
+  /** The last finished pass that was not targeted at named tables (MYK9-3217). */
+  lastFullSyncAt?: Date | null;
   error: string | null;
   tablesStatus: Record<string, 'idle' | 'syncing' | 'success' | 'error'>;
 }

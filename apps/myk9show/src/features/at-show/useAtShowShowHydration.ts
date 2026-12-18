@@ -25,7 +25,7 @@ const readEntriesMarker = isAtShowFullyOnDevice;
 
 /**
  * Hydrates the at-show page's own show (trials, their classes, its entries) the
- * moment the page mounts, then again after every completed app-wide sync pass.
+ * moment the page mounts, then again after every completed full app-wide sync pass.
  *
  * MYK9-1333: the first hydration used to wait for the app-wide pass, which syncs
  * every replicated table but never downloads entries (they are show-scoped). On
@@ -128,12 +128,16 @@ export function useAtShowShowHydration(
   }, [showId]);
 
   useEffect(() => {
-    if (!showId || syncStatus.isSyncing || !syncStatus.lastSyncAt) return;
-    const passKey = `${showId}:${syncStatus.lastSyncAt.getTime()}`;
+    // MYK9-3217: only a full pass re-hydrates. A targeted pass (a ringside change nudge)
+    // already downloaded its tables, and the lists re-read them from the replica; stamping
+    // it here downloaded the same rows a second time.
+    const finishedAt = syncStatus.lastFullSyncAt;
+    if (!showId || syncStatus.isSyncing || !finishedAt) return;
+    const passKey = `${showId}:${finishedAt.getTime()}`;
     if (passKeyRef.current === passKey) return;
     passKeyRef.current = passKey;
     void refresh(true);
-  }, [refresh, showId, syncStatus.isSyncing, syncStatus.lastSyncAt]);
+  }, [refresh, showId, syncStatus.isSyncing, syncStatus.lastFullSyncAt]);
 
   if (showId === undefined || hydrated?.showId !== showId) return 'pending';
   return hydrated.state;

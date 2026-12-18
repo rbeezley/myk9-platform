@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useEffect } from 'react';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AuthChangeEvent, Session, Subscription } from '@supabase/supabase-js';
@@ -145,6 +146,16 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
 });
 
 import { ReplicationSyncProvider } from '../ReplicationSyncProvider';
+import { useReplicationSync } from '@/hooks/useReplicationSync';
+
+const seen: { status: ReturnType<typeof useReplicationSync>['status'] | null } = { status: null };
+function StatusProbe() {
+  const { status } = useReplicationSync();
+  useEffect(() => {
+    seen.status = status;
+  }, [status]);
+  return <div />;
+}
 function renderProvider() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -158,7 +169,7 @@ function renderProvider() {
         }}
       >
         <ReplicationSyncProvider autoSync syncOnReconnect={false}>
-          <div />
+          <StatusProbe />
         </ReplicationSyncProvider>
       </NetworkStatusTestProvider>
     </QueryClientProvider>
@@ -238,6 +249,24 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     } finally {
       window.removeEventListener('replication:scoped-sync-complete', listener);
     }
+  });
+
+  it('a scoped pass leaves lastFullSyncAt alone and a full pass stamps it (MYK9-3217)', async () => {
+    const fullBefore = seen.status?.lastFullSyncAt?.getTime() ?? null;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      nudge([{ name: 'entries', scopeId: 'show-1' }]);
+    });
+    await settle();
+    expect(seen.status?.lastSyncAt?.getTime()).toBeGreaterThan(fullBefore ?? 0);
+    expect(seen.status?.lastFullSyncAt?.getTime() ?? null).toBe(fullBefore);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      window.dispatchEvent(new Event('replication:sync-requested'));
+    });
+    await settle();
+    expect(seen.status?.lastFullSyncAt?.getTime()).toBeGreaterThan(fullBefore ?? 0);
   });
 
   it('a paperwork_prints nudge syncs that table scoped by show id', async () => {

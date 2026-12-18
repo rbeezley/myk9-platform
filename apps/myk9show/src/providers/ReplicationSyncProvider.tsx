@@ -102,6 +102,8 @@ registerShortReplicaReporter();
 interface SyncStatus {
   isSyncing: boolean;
   lastSyncAt: Date | null;
+  /** The last finished pass that was not targeted at named tables (MYK9-3217). */
+  lastFullSyncAt?: Date | null;
   error: string | null;
   tablesStatus: Record<string, TableSyncStatus>;
 }
@@ -317,6 +319,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const [status, setStatus] = useState<SyncStatus>({
     isSyncing: false,
     lastSyncAt: null,
+    lastFullSyncAt: null,
     error: null,
     tablesStatus: createTablesStatus(REPLICATED_TABLE_NAMES, 'idle'),
   });
@@ -636,6 +639,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           ...prev,
           isSyncing: false,
           lastSyncAt: new Date(),
+          // A targeted pass already downloaded what it was asked for and told its caller;
+          // only a full pass re-arms the hydration that follows every full pass (MYK9-3217).
+          ...(targets || onlyTables ? {} : { lastFullSyncAt: new Date() }),
         }));
         syncInFlightRef.current = false;
 

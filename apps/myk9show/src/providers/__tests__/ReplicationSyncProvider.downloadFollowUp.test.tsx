@@ -328,10 +328,34 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
     expect(downloadToastCalls()).toHaveLength(1);
     expect(String(downloadToastCalls()[0]?.[0])).toContain('dog');
     vi.mocked(toast.dismiss).mockClear();
+    vi.mocked(notifications.error).mockClear();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(11_000);
     });
-    // The armbands retry succeeded; dogs was not retried and still fails, so its toast stays.
+    // The armbands retry succeeded; dogs was not retried and still fails, so its toast is left
+    // alone: not dismissed, and not popped up a second time after it timed out.
     expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(downloadToastCalls()).toHaveLength(0);
+  });
+
+  it('counts both tables when the retried one fails again beside an untouched failure', async () => {
+    await startWithArmbandsFailing(false);
+    syncSpies.armbands.mockReset();
+    syncSpies.armbands.mockResolvedValue({ success: true, rowsAffected: 0 });
+    syncSpies.dogs.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    syncSpies.armbands.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    vi.mocked(notifications.error).mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    const message = String(downloadToastCalls().at(-1)?.[0]);
+    expect(message).toContain('dog');
+    expect(message).toContain('1 more area also needs');
   });
 });

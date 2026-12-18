@@ -277,6 +277,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
         failedDownloadTablesRef.current = new Set();
+        toastedFailuresRef.current.clear();
         if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
         downloadFollowUpTimerRef.current = null;
       }
@@ -588,14 +589,18 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             }, downloadFollowUpDelayMs());
           }
         }
-        // A retry of only some tables must not hide or replace the toast for tables it did not run.
-        if (!targets) {
+        // A retry of only some tables judges only those: when none of them failed again it leaves
+        // the toast exactly as it is (neither dismissed nor shown again for tables it did not run).
+        const quietRetry = !targets && onlyTables !== undefined && toastable.length === 0;
+        if (!targets && !quietRetry) {
           if (onlyTables) for (const name of selectedNames) toastedFailuresRef.current.delete(name);
           else toastedFailuresRef.current.clear();
           for (const failure of toastable) toastedFailuresRef.current.set(failure.name, failure);
           toastable = [...toastedFailuresRef.current.values()];
         }
-        if (toastable.length > 0) {
+        if (quietRetry) {
+          // nothing to change
+        } else if (toastable.length > 0) {
           notifications.error(formatDownloadFailureToast(toastable), {
             id: DOWNLOAD_SYNC_FAILURE_TOAST_ID,
           });

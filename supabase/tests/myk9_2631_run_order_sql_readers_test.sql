@@ -234,9 +234,12 @@ begin
   perform count(*) from public.entry_queue_places_for_classes(
     array['00000000-0000-0000-0000-000002631004']::uuid[]);
   got := coalesce(pg_stat_get_xact_function_calls(fn), 0) - before;
-  if got <> want_places then
-    raise exception 'FAIL lookups: place in line looked up % entries, expected % of %',
-      got, want_places, total;
+  -- MYK9-3199: place in line runs the registration check inline (inside the same CASE, so still
+  -- only for a dog in line), not through the SQL function, so the function is not called at all.
+  -- What it returns is pinned by the parity blocks above.
+  if got <> 0 then
+    raise exception 'FAIL lookups: place in line called the registration function % times, expected 0 (inline)',
+      got;
   end if;
 
   before := coalesce(pg_stat_get_xact_function_calls(fn), 0);
@@ -247,8 +250,8 @@ begin
     raise exception 'FAIL lookups: TV board looked up % entries, expected % of %',
       got, want_tv, total;
   end if;
-  raise notice 'PASS lookups: registration checked for % (place) and % (TV) of % dogs, the ones in line',
-    want_places, want_tv, total;
+  raise notice 'PASS lookups: registration checked inline for place in line and for % (TV) of % dogs, the ones in line',
+    want_tv, total;
 end;
 $$;
 

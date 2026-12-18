@@ -19,6 +19,33 @@ interface TopicEntry {
   teardown?: ReturnType<typeof setTimeout> | undefined;
   /** Set once the grace period ended with no listener; a pending join must not go ahead. */
   closed?: boolean;
+  /** Pending own re-join after a failed join; cleared on success and on release. */
+  retry?: ReturnType<typeof setTimeout> | undefined;
+  /** Consecutive failed joins, for the backoff. */
+  failures?: number;
+}
+
+/**
+ * A failed join is retried by us, not by the realtime client, whose rejoin timer retries a
+ * refused topic about every 13 s for as long as the page is open (MYK9-3230). Each failure
+ * removes the channel and waits longer before the next try, with jitter so devices do not retry
+ * in step. A refusal for permissions backs off much further: it only changes when roles change.
+ */
+export const LIVE_SIGNAL_RETRY_BASE_MS = 5_000;
+export const LIVE_SIGNAL_RETRY_MAX_MS = 60_000;
+export const LIVE_SIGNAL_DENIED_BASE_MS = 60_000;
+export const LIVE_SIGNAL_DENIED_MAX_MS = 15 * 60_000;
+
+export function liveSignalRetryDelayMs(failures: number, denied: boolean, random = Math.random()) {
+  const base = denied ? LIVE_SIGNAL_DENIED_BASE_MS : LIVE_SIGNAL_RETRY_BASE_MS;
+  const max = denied ? LIVE_SIGNAL_DENIED_MAX_MS : LIVE_SIGNAL_RETRY_MAX_MS;
+  const delay = Math.min(max, base * 2 ** Math.max(0, failures - 1));
+  return Math.round(delay * (0.8 + 0.4 * random));
+}
+
+function isDenied(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /unauthorized|permission/i.test(message);
 }
 
 /**
@@ -97,35 +124,7 @@ export function subscribeToLiveSignal(
     entry = created;
     topics.set(topic, created);
 
-    // A private Broadcast channel must not join before setAuth supplies the session JWT.
-    void supabase.realtime
-      .setAuth()
-      .then(async () => {
-        if (topics.get(topic) !== created || created.closed) return;
-        // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
-        // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
-        const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
-        if (stale) await supabase.removeChannel(stale);
-        if (topics.get(topic) !== created || created.closed) return;
-        const channel = supabase.channel(topic, { config: { private: true } });
-        created.channel = channel;
-        channel
-          .on('broadcast', { event }, message => {
-            for (const current of created.listeners) current(message.payload);
-          })
-          .subscribe(status => {
-            const next = status as LiveSignalStatus;
-            created.status = next;
-            for (const current of created.statusListeners) current(next);
-          });
-      })
-      .catch(() => {
-        if (topics.get(topic) !== created) return;
-        created.status = 'CHANNEL_ERROR';
-        // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
-        topics.delete(topic);
-        for (const current of created.statusListeners) current('CHANNEL_ERROR');
-      });
+    joinTopic(topic, event, created);
   }
 
   const subscribed = entry;
@@ -159,10 +158,66 @@ export function subscribeToLiveSignal(
   };
 }
 
+/** Joins the topic's private channel once the session JWT is set; a failure schedules a re-join. */
+function joinTopic(topic: string, event: string, created: TopicEntry): void {
+  const fail = (denied: boolean) => {
+    if (topics.get(topic) !== created || created.closed || created.retry) return;
+    created.failures = (created.failures ?? 0) + 1;
+    const channel = created.channel;
+    created.channel = null;
+    if (channel) void supabase.removeChannel(channel);
+    // Nobody is listening (grace period): the entry is dropped when it ends, never rejoined.
+    if (created.listeners.size === 0) return;
+    created.retry = setTimeout(
+      () => {
+        created.retry = undefined;
+        if (topics.get(topic) !== created || created.closed) return;
+        if (created.listeners.size === 0) return;
+        joinTopic(topic, event, created);
+      },
+      liveSignalRetryDelayMs(created.failures, denied)
+    );
+  };
+  // A private Broadcast channel must not join before setAuth supplies the session JWT.
+  void supabase.realtime
+    .setAuth()
+    .then(async () => {
+      if (topics.get(topic) !== created || created.closed) return;
+      // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
+      // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
+      const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
+      if (stale) await supabase.removeChannel(stale);
+      if (topics.get(topic) !== created || created.closed) return;
+      const channel = supabase.channel(topic, { config: { private: true } });
+      created.channel = channel;
+      channel
+        .on('broadcast', { event }, message => {
+          for (const current of created.listeners) current(message.payload);
+        })
+        .subscribe((status, error) => {
+          if (created.channel !== channel) return;
+          const next = status as LiveSignalStatus;
+          created.status = next;
+          if (next === 'SUBSCRIBED') created.failures = 0;
+          for (const current of created.statusListeners) current(next);
+          if (next === 'CHANNEL_ERROR' || next === 'TIMED_OUT') fail(isDenied(error));
+        });
+    })
+    .catch(() => {
+      if (topics.get(topic) !== created) return;
+      created.status = 'CHANNEL_ERROR';
+      // Forget the dead entry so the next subscriber starts a fresh join instead of inheriting it.
+      topics.delete(topic);
+      for (const current of created.statusListeners) current('CHANNEL_ERROR');
+    });
+}
+
 function release(topic: string, entry: TopicEntry): void {
   if (entry.closed) return;
   if (entry.teardown) clearTimeout(entry.teardown);
   entry.teardown = undefined;
+  if (entry.retry) clearTimeout(entry.retry);
+  entry.retry = undefined;
   entry.closed = true;
   if (topics.get(topic) === entry) topics.delete(topic);
   if (entry.channel) void supabase.removeChannel(entry.channel);

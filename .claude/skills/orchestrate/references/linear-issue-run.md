@@ -27,9 +27,10 @@ what an issue queue needs: selection, holds, Linear state and the run summary.
      candidates that name the same page, sheet or flow form one batch (one branch, one PR, one
      deploy; never with money or migration work; see **Size it** in `../SKILL.md`), and a batch
      ranks by its highest-priority issue and counts as one proposal. Propose the top 3 with one line each and
-     wait for one yes. This is the only question the run asks. If no Ready/fallback candidate is eligible (all
-     held, or human-only), apply **Backlog promotion** (below); if that finds nothing either, say so
-     and ask for ids. Outside that rule, never fall back to Backlog yourself.
+     wait for one yes. This is the only question the run asks. If Ready is empty, or everything in it is
+     claimed by another run, apply **Backlog promotion** (below). If no candidate is eligible for any
+     other reason (all held, or human-only), or promotion finds nothing, say so and ask for ids.
+     Outside that rule, never fall back to Backlog yourself.
    - **Continuous mode** applies when the owner says "overnight", "unattended", "keep going" or
      "until the queue is empty". Your one question then also states the limits, and the owner's
      yes covers all of them: the approved list first, then refills, an issue cap (default 8),
@@ -461,8 +462,8 @@ asking:
 
 1. **Re-query fresh.** Read **Ready for an agent** again (or its documented Todo/filter fallback), rather than reusing the run-start
    list, because the board changes overnight. Rank by the same rules, and drop every issue
-   already attempted this run, whatever its outcome. Read Backlog only under **Backlog promotion**
-   (below). If nothing eligible is left after that, the run ends.
+   already attempted this run, whatever its outcome. Read Backlog only when the trigger in
+   **Backlog promotion** (below) holds. If nothing eligible is left after that, the run ends.
 2. **Pick the top-ranked eligible issue** and run the per-issue loop, starting with the stop
    check and then Triage, whose holds still apply. Mark it `refill` in the ledger, so the
    summary separates the issues the owner approved from the ones the run chose.
@@ -471,8 +472,9 @@ asking:
 
 The owner's standing rule (2026-11-25, reconfirmed 2026-12-18; MYK9-3220): when Ready for an agent
 is empty, or everything in it is claimed by another run, the Mac orchestrator promotes Backlog
-bugs to Todo itself to fill free cloud slots. This is the only way a run reads Backlog. Nothing is
-promoted for the local lane.
+bugs to Todo itself to fill free cloud slots. That is the whole trigger: a Ready queue whose issues
+are held or human-only does not open Backlog. This is the only way a run reads Backlog, and nothing
+is promoted for the local lane.
 
 **When.** At run start with no named ids, the candidates go into the usual top-3 proposal, and the
 owner's one yes covers them. At refill in continuous mode the run promotes without asking. Either

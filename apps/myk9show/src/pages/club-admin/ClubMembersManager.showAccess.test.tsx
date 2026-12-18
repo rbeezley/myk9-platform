@@ -20,7 +20,10 @@ const {
   notificationError: vi.fn(),
 }));
 
-vi.mock('@/features/step-up/ensureRecentReauth', () => ({ ensureRecentReauth }));
+vi.mock('@/features/step-up/ensureRecentReauth', () => ({
+  ensureRecentReauth,
+  useStepUpPromptPending: () => false,
+}));
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
@@ -103,6 +106,61 @@ describe('ClubMembersManager show access', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Actions for Ada Lovelace' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+
+    await waitFor(() => {
+      expect(notificationError).toHaveBeenCalledWith(
+        'Nothing was changed. Confirm your password to change a show secretary.'
+      );
+    });
+    expect(setClubShowManagerAccess).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Appoint button idle while the password prompt is open (MYK9-3195)', async () => {
+    let answer: (value: { confirmed: boolean; accessToken?: string }) => void = () => {};
+    ensureRecentReauth.mockImplementation(
+      () => new Promise(resolve => (answer = resolve as typeof answer))
+    );
+    setClubShowManagerAccess.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+    await user.type(await screen.findByPlaceholderText('Search by name or email...'), 'Johnson');
+    await user.click(await screen.findByRole('button', { name: /Johnson/ }));
+    await user.click(screen.getByRole('button', { name: 'Appoint' }));
+
+    await waitFor(() => expect(ensureRecentReauth).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Appointing...' })).not.toBeInTheDocument();
+    expect(setClubShowManagerAccess).not.toHaveBeenCalled();
+
+    answer({ confirmed: true, accessToken: 'token' });
+    await waitFor(() =>
+      expect(setClubShowManagerAccess).toHaveBeenCalledWith({
+        clubId: 'club-1',
+        personId: 'person-outsider',
+        grant: true,
+      })
+    );
+  });
+
+  it('makes no revoke and says so when the password prompt is cancelled (MYK9-3195)', async () => {
+    ensureRecentReauth.mockResolvedValue({ confirmed: false });
+    getClubShowManagers.mockResolvedValue([
+      {
+        personId: 'person-1',
+        personName: 'Ada Lovelace',
+        personEmail: 'ada@example.com',
+        isClubMember: true,
+        membershipStatus: 'active',
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Actions for Ada Lovelace' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke show secretary' }));
+    await user.click(await screen.findByRole('button', { name: 'Revoke show secretary' }));
 
     await waitFor(() => {
       expect(notificationError).toHaveBeenCalledWith(
@@ -357,6 +415,7 @@ describe('ClubMembersManager show-access confirmations name the person', () => {
   // which is anonymous AND the one thing they are not. (Codex, PR #1895.)
   beforeEach(() => {
     vi.clearAllMocks();
+    ensureRecentReauth.mockResolvedValue({ confirmed: true, accessToken: 'token' });
     countUpcomingClubShows.mockResolvedValue(0);
     setClubShowManagerAccess.mockResolvedValue(undefined);
   });

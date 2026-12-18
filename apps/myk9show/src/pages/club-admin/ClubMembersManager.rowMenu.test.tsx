@@ -32,6 +32,7 @@ vi.mock('react-router-dom', async importOriginal => ({
 
 vi.mock('@/features/step-up/ensureRecentReauth', () => ({
   ensureRecentReauth: m.ensureRecentReauth,
+  useStepUpPromptPending: () => false,
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({

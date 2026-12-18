@@ -11,6 +11,7 @@ import {
 import { supabase } from '@/services/database/supabaseClient';
 import { logger } from '@/services/LoggingService';
 import { useToastStore } from '@/store/toastStore';
+import { SHOW_BATCH } from './messageStore.fetch';
 import type { DbMessage, MessageState } from './messageStore.types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows not yet in generated types
@@ -41,6 +42,14 @@ export function createMessageSubscriptions(
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let dirty = new Map<string, { threadId: string; showId: string }>();
   let recoverPending = false;
+  /** A recovery re-reads every show (the person's own topic) or just the shows whose topic rejoined. */
+  let recoverAll = false;
+  const recoverShows = new Set<string>();
+  /** Shows read since the channels were last built; a membership change reads only the rest. */
+  const hydrated = new Set<string>();
+  const inflight = new Map<string, Promise<boolean>>();
+  /** Set while the channels are live for one user, so a membership change keeps them. */
+  let live: { owner: number; userId: string | null } | undefined;
   /** Counts failed live reads, so an overlapping recovery never clears a newer failure. */
   let failureCount = 0;
   const downTopics = new Set<string>();
@@ -57,6 +66,8 @@ export function createMessageSubscriptions(
     flushTimer = undefined;
     dirty = new Map();
     recoverPending = false;
+    recoverAll = false;
+    recoverShows.clear();
     downTopics.clear();
     joinedTopics.clear();
     initialReadDone = false;
@@ -141,10 +152,44 @@ export function createMessageSubscriptions(
     }
   };
 
+  /** Reads the shows in batches (one request per step, not per show); `true` if every batch landed. */
+  const readShows = async (showIds: readonly string[], isCurrent: () => boolean) => {
+    const accept = (id: string) => get().currentShowIds.includes(id);
+    let ok = true;
+    for (let start = 0; start < showIds.length; start += SHOW_BATCH) {
+      const batch = showIds.slice(start, start + SHOW_BATCH);
+      const read = await get().fetchShows(batch, isCurrent, accept);
+      if (isCurrent() && read) for (const id of batch) hydrated.add(id);
+      ok = read && ok;
+    }
+    return ok;
+  };
+
+  /** Forced re-read (recovery, unseen thread): ignores what was already hydrated. */
   const hydrateShows = async (showIds: readonly string[], isCurrent: () => boolean) => {
     const before = knownMessageIds();
-    const results = await Promise.all(showIds.map(id => get().fetchThreads(id, isCurrent)));
+    const ok = await readShows(showIds, isCurrent);
     if (isCurrent()) notifyNew(before);
+    return ok;
+  };
+
+  /**
+   * Reads only the shows not yet hydrated. A show another call is already reading is awaited,
+   * not read twice, so overlapping membership changes never repeat a read.
+   */
+  const hydrateMissing = async (showIds: readonly string[], isCurrent: () => boolean) => {
+    const missing = showIds.filter(id => !hydrated.has(id) && !inflight.has(id));
+    const waiting = new Set(
+      showIds.filter(id => inflight.has(id)).map(id => inflight.get(id) as Promise<boolean>)
+    );
+    if (missing.length > 0) {
+      const read = readShows(missing, isCurrent).finally(() => {
+        for (const id of missing) inflight.delete(id);
+      });
+      for (const id of missing) inflight.set(id, read);
+      waiting.add(read);
+    }
+    const results = await Promise.all(waiting);
     return results.every(Boolean);
   };
 
@@ -160,14 +205,22 @@ export function createMessageSubscriptions(
     const changed = dirty;
     dirty = new Map();
     const recover = recoverPending;
+    const recoverAllAtFlush = recoverAll;
+    const recoverShowsAtFlush = new Set(recoverShows);
     recoverPending = false;
+    recoverAll = false;
+    recoverShows.clear();
     if (!isCurrent()) return;
     const knownThreads = new Set(get().threads.map(t => t.id));
     const unknownShows = new Set<string>();
     for (const { threadId, showId } of changed.values()) {
       if (!knownThreads.has(threadId)) unknownShows.add(showId);
     }
-    const showIds = recover ? get().currentShowIds : [...unknownShows];
+    const current = get().currentShowIds;
+    const recoverIds = recoverAllAtFlush
+      ? current
+      : current.filter(id => recoverShowsAtFlush.has(id));
+    const showIds = recover ? [...new Set([...recoverIds, ...unknownShows])] : [...unknownShows];
     if (showIds.length === 0 && changed.size === 0) return;
     const failuresAtStart = failureCount;
     void (async () => {
@@ -201,7 +254,7 @@ export function createMessageSubscriptions(
    * and only ever clears the error it set; a terminal failure stays recorded so the hook's
    * existing online/replica retry runs.
    */
-  const listen = (topic: string, isCurrent: () => boolean) => {
+  const listen = (topic: string, isCurrent: () => boolean, scopeShowId?: string) => {
     const markDown = () => {
       downTopics.add(topic);
     };
@@ -222,6 +275,8 @@ export function createMessageSubscriptions(
           // between the snapshot and the join, so it recovers like a rejoin.
           if (!wasDown && !(firstJoin && initialReadDone)) return;
           recoverPending = true;
+          if (scopeShowId) recoverShows.add(scopeShowId);
+          else recoverAll = true;
           schedule(isCurrent);
           if (downTopics.size === 0 && get().error === LIVE_UPDATES_ERROR) set({ error: null });
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -252,13 +307,16 @@ export function createMessageSubscriptions(
     const isCurrent = () => owner === generation;
     for (const showId of wanted) {
       if (staffStops.has(showId)) continue;
-      staffStops.set(showId, listen(messageStaffTopic(showId), isCurrent));
+      staffStops.set(showId, listen(messageStaffTopic(showId), isCurrent, showId));
     }
   };
 
   const unsubscribe = () => {
     generation += 1;
     pending = undefined;
+    live = undefined;
+    hydrated.clear();
+    inflight.clear();
     clearRefreshTimers();
     stopStaffTopics();
     for (const stop of get().channels) stop();
@@ -273,12 +331,89 @@ export function createMessageSubscriptions(
     if (get().currentShowIds.length > 0 && !get()._subscribing) syncStaffTopics();
   };
 
+  /** Runs a hydration as the latest membership change; only the newest one settles busy state. */
+  const track = (key: string, isCurrent: () => boolean, run: () => Promise<void>) => {
+    const entry = { key, task: Promise.resolve() };
+    entry.task = (async () => {
+      try {
+        await run();
+      } catch (err) {
+        if (!isCurrent()) return;
+        logger.error('Failed to subscribe to messages:', 'messages', { data: err });
+        set({
+          error: err instanceof Error ? err.message : 'Failed to load messages',
+          isLoading: false,
+        });
+      } finally {
+        if (isCurrent() && pending === entry) {
+          pending = undefined;
+          set({ _subscribing: false });
+        }
+      }
+    })();
+    pending = entry;
+    return entry.task;
+  };
+
+  const settleRead = (ok: boolean, isCurrent: () => boolean) => {
+    if (!isCurrent()) return;
+    initialReadDone = true;
+    set({
+      isLoading: false,
+      // The error was cleared when this read began, so any error now was recorded by a live
+      // channel or a live read meanwhile; a clean read must not erase it.
+      error: ok ? get().error : LOAD_ERROR,
+    });
+  };
+
+  /**
+   * A membership change on live channels: the channels, topics and everything already read stay,
+   * shows that left are dropped, and only shows not yet read are fetched (batched).
+   */
+  const changeMembership = (ids: string[], key: string): Promise<void> => {
+    const isCurrent = () => live !== undefined && live.owner === generation;
+    const previous = get().currentShowIds;
+    const dropped = previous.filter(id => !ids.includes(id));
+    for (const id of dropped) hydrated.delete(id);
+    const droppedSet = new Set(dropped);
+    set(state => {
+      const threads = state.threads.filter(t => !droppedSet.has(t.show_id));
+      const kept = new Set(threads.map(t => t.id));
+      return {
+        currentShowIds: ids,
+        threads,
+        messagesByThread: Object.fromEntries(
+          Object.entries(state.messagesByThread).filter(([threadId]) => kept.has(threadId))
+        ),
+        error: state.error === LOAD_ERROR ? null : state.error,
+        isLoading: ids.some(id => !hydrated.has(id)),
+        _subscribing: true,
+      };
+    });
+    get().recalculateUnread();
+    return track(key, isCurrent, async () => {
+      const ok = await hydrateMissing(ids, isCurrent);
+      settleRead(ok, isCurrent);
+    });
+  };
+
   const subscribe = (showIds: string[]): Promise<void> => {
     const ids = [...new Set(showIds)].sort();
     const key = JSON.stringify(ids);
     if (pending?.key === key) return pending.task;
     if (!pending && !get().error && key === JSON.stringify([...get().currentShowIds].sort())) {
       return Promise.resolve();
+    }
+
+    // A dropped channel is rebuilt (and every show re-read, since it may have missed messages);
+    // a failed read retries only what is still unread.
+    if (
+      ids.length > 0 &&
+      live &&
+      live.userId === get().currentUserId &&
+      get().error !== LIVE_UPDATES_ERROR
+    ) {
+      return changeMembership(ids, key);
     }
 
     unsubscribe();
@@ -289,47 +424,18 @@ export function createMessageSubscriptions(
       return Promise.resolve();
     }
     set({ isLoading: true, error: null, currentShowIds: ids, _subscribing: true });
+    live = { owner, userId: get().currentUserId };
 
-    // Changed membership must not wait behind an obsolete network request. Its
-    // results and callbacks lose ownership immediately, even if transport stalls.
-    const task = (async () => {
-      try {
-        // Join before reading: a message sent while the threads load is then signalled, and the
-        // merge-by-id reads below cannot lose it. Signals during the read are only coalesced.
-        const userId = get().currentUserId;
-        const channels: Array<() => void> = [];
-        if (userId) channels.push(listen(messageUserTopic(userId), isCurrent));
-        set({ channels });
-        syncStaffTopics();
-
-        const hydrated = await Promise.all(
-          ids.map(showId => get().fetchThreads(showId, isCurrent))
-        );
-        if (!isCurrent()) return;
-
-        initialReadDone = true;
-        set({
-          isLoading: false,
-          // subscribe() cleared the error first, so any error now was recorded by a live channel
-          // or a live read during this load; a clean read must not erase it.
-          error: hydrated.every(Boolean) ? get().error : LOAD_ERROR,
-        });
-      } catch (err) {
-        if (!isCurrent()) return;
-        logger.error('Failed to subscribe to messages:', 'messages', { data: err });
-        set({
-          error: err instanceof Error ? err.message : 'Failed to load messages',
-          isLoading: false,
-        });
-      } finally {
-        if (isCurrent()) {
-          pending = undefined;
-          set({ _subscribing: false });
-        }
-      }
-    })();
-    pending = { key, task };
-    return task;
+    return track(key, isCurrent, async () => {
+      // Join before reading: a message sent while the threads load is then signalled, and the
+      // merge-by-id reads below cannot lose it. Signals during the read are only coalesced.
+      const userId = get().currentUserId;
+      const channels: Array<() => void> = [];
+      if (userId) channels.push(listen(messageUserTopic(userId), isCurrent));
+      set({ channels });
+      syncStaffTopics();
+      settleRead(await hydrateMissing(ids, isCurrent), isCurrent);
+    });
   };
 
   return { subscribe, unsubscribe, setStaffShowIds };

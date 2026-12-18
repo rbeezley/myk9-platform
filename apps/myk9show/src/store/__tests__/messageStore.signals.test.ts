@@ -27,6 +27,15 @@ vi.mock('@/features/show-live-sync/liveSignalChannel', async importOriginal => (
   ),
 }));
 
+// A paged read: `.order().order().range()` resolves to the rows (all fit one page here).
+const pages = <T>(data: T[]) => {
+  const query = {
+    order: () => query,
+    range: async () => ({ data, error: null }),
+  };
+  return query;
+};
+
 const db = vi.hoisted(() => ({
   threads: [] as DbThread[],
   messages: [] as DbMessage[],
@@ -39,14 +48,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     from: (table: string) => ({
       select: () => ({
-        eq: (column: string) => {
-          if (table === 'show_messages' && column === 'thread_id') {
-            db.threadReads += 1;
-            return { order: async () => ({ data: db.messages, error: null }) };
-          }
-          db.showReads += 1;
-          return { order: async () => ({ data: db.threads, error: null }) };
-        },
         in: (column: string, values: string[]) => {
           if (table === 'people') return Promise.resolve({ data: [], error: null });
           if (table === 'show_messages' && column === 'id') {
@@ -59,7 +60,11 @@ vi.mock('@/services/database/supabaseClient', () => ({
               error: null,
             });
           }
-          return { order: async () => ({ data: db.messages, error: null }) };
+          if (column === 'show_id') {
+            db.showReads += 1;
+            return pages(db.threads.filter(t => values.includes(t.show_id)));
+          }
+          return pages(db.messages.filter(m => values.includes(m.thread_id)));
         },
       }),
     }),
@@ -330,7 +335,7 @@ describe('message live signals', () => {
     await settle();
 
     expect(live.subs.length).toBe(3);
-    expect(db.showReads).toBe(2);
+    expect(db.showReads).toBe(1); // one batched read for both shows
   });
 
   it('loads each unseen show once and reads known threads by id in one request', async () => {
@@ -366,14 +371,14 @@ describe('message live signals', () => {
     sub.onStatus?.('CHANNEL_ERROR');
     db.threads = [];
     useMessageStore.setState({ currentShowIds: ['show-1'] });
-    const original = useMessageStore.getState().fetchThreads;
-    useMessageStore.setState({ fetchThreads: vi.fn(async () => false) });
+    const original = useMessageStore.getState().fetchShows;
+    useMessageStore.setState({ fetchShows: vi.fn(async () => false) });
 
     sub.onStatus?.('SUBSCRIBED');
     await settle();
 
     expect(useMessageStore.getState().error).toBe('Failed to load message threads');
-    useMessageStore.setState({ fetchThreads: original });
+    useMessageStore.setState({ fetchShows: original });
   });
 
   it('clears a live-read load error after a full recovery, but not while a channel is down', async () => {
@@ -456,14 +461,14 @@ describe('message live signals', () => {
     const sub = await joined();
     await settle();
     useMessageStore.setState({ error: 'Failed to load message threads' });
-    const original = useMessageStore.getState().fetchThreads;
+    const original = useMessageStore.getState().fetchShows;
     let release!: () => void;
     const held = new Promise<void>(resolve => {
       release = resolve;
     });
     // The recovery's show read is held open, so the two flushes genuinely overlap.
     useMessageStore.setState({
-      fetchThreads: vi.fn(async () => {
+      fetchShows: vi.fn(async () => {
         await held;
         return true;
       }),
@@ -481,7 +486,7 @@ describe('message live signals', () => {
     await vi.advanceTimersByTimeAsync(400);
 
     expect(useMessageStore.getState().error).toBe('Failed to load message threads');
-    useMessageStore.setState({ fetchThreads: original });
+    useMessageStore.setState({ fetchShows: original });
   });
 
   it('keeps a live-read error recorded during the initial load', async () => {

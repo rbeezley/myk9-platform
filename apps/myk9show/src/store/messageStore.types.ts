@@ -45,6 +45,12 @@ export interface MessageState {
   setStaffShowIds: (showIds: string[]) => void;
   unsubscribe: () => void;
   fetchThreads: (showId: string, isCurrent?: () => boolean) => Promise<boolean>;
+  /** Reads several shows in batched requests; `accept` filters shows no longer wanted. */
+  fetchShows: (
+    showIds: readonly string[],
+    isCurrent?: () => boolean,
+    accept?: (showId: string) => boolean
+  ) => Promise<boolean>;
   fetchMessages: (threadId: string) => Promise<void>;
   addMessage: (message: Message) => void;
   markThreadRead: (threadId: string) => void;

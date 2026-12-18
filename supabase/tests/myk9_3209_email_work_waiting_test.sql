@@ -32,6 +32,9 @@ insert into public.entries (id, dog_id, class_id, show_id, trial_id, handler_id,
   ('00000000-0000-0000-0000-000003209041', '00000000-0000-0000-0000-000003209031', '00000000-0000-0000-0000-000003209004', '00000000-0000-0000-0000-000003209002', '00000000-0000-0000-0000-000003209003', null, 'confirmed', '1', 1, 'no-status');
 alter table public.entries enable trigger trg_entries_require_dog_registration;
 
+-- update_entries_updated_at would overwrite the backdated updated_at the quiet-window cases set.
+alter table public.entries disable trigger update_entries_updated_at;
+
 -- Park every other waiting row out of the way inside this transaction so the functions see only
 -- the fixture.
 update public.entries set confirmation_email_sent_at = now()
@@ -125,8 +128,7 @@ begin
   select id into v_job from public.show_lifecycle_email_jobs
    where show_id = '00000000-0000-0000-0000-000003209002' and status = 'ready' and auto_send limit 1;
   if v_job is null then
-    raise notice 'SKIP C: no automatic job was queued by the fixture edit';
-    return;
+    raise exception 'FAIL C.setup the fixture show edit queued no automatic show_changed job';
   end if;
   update public.show_lifecycle_email_jobs set due_at = now() - interval '1 minute', claimed_until = null, retry_at = null where id = v_job;
   if not private.lifecycle_drain_work_waiting() then
@@ -150,5 +152,7 @@ begin
   end if;
   raise notice 'PASS C show-change drain question';
 end $$;
+
+alter table public.entries enable trigger update_entries_updated_at;
 
 rollback;

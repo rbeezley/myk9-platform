@@ -3,6 +3,12 @@ import { clearLoadTrialPacketSnapshots } from '../src/test/load/loadPacketCleanu
 import { PACKET_REQUEST_TIMEOUT_MS } from '../src/test/load/loadPacketCleanupRetry';
 
 const CANONICAL_SHOW_ID = 'dededede-0000-0000-0000-000000000010';
+// MYK9-3192: seed-demo.sql also refuses while any load show (a1090000-...-0010, half-open
+// range) still has packet rows, so the clear covers that range as well.
+const LOAD_SHOW_RANGE = {
+  from: 'a1090000-0000-0000-0010-000000000000',
+  to: 'a1090000-0000-0000-0011-000000000000',
+};
 const projectRef = process.env.LOAD_TEST_PROJECT_REF;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -28,10 +34,13 @@ const client = createClient(`https://${projectRef}.supabase.co`, serviceRoleKey,
   },
 });
 
-clearLoadTrialPacketSnapshots(client, CANONICAL_SHOW_ID)
+clearLoadTrialPacketSnapshots(client, {
+  showIds: [CANONICAL_SHOW_ID],
+  ranges: [LOAD_SHOW_RANGE],
+})
   .then(({ objectsRemoved, rowsRemoved }) => {
     console.log(
-      `Removed ${objectsRemoved} canonical trial packet objects and ${rowsRemoved} audit rows.`
+      `Removed ${objectsRemoved} canonical and load-show trial packet objects and ${rowsRemoved} audit rows.`
     );
   })
   .catch(error => {

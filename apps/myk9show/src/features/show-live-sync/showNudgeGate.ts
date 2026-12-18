@@ -18,11 +18,22 @@ import type { ShowChangeTable } from './showChangeSignal';
 export const SHOW_NUDGE_MIN_GAP_MS = 5_000;
 export const SHOW_NUDGE_MAX_JITTER_MS = 3_000;
 
+/**
+ * The classes a coalesced classes change named (MYK9-3204), so a fire syncs only their trials.
+ * `null` means a classes change could not be named (legacy or unscoped), and every trial is synced.
+ */
+export type ShowNudgeScope = { classIds: ReadonlySet<string> | null };
+
+export type ShowNudgeFire = (tables: ReadonlySet<ShowChangeTable>, scope: ShowNudgeScope) => void;
+
 interface ShowGateState {
   lastFireAt: number | null;
   timer: ReturnType<typeof setTimeout> | null;
   pending: Set<ShowChangeTable>;
-  fire: ((tables: ReadonlySet<ShowChangeTable>) => void) | null;
+  pendingClassIds: Set<string>;
+  /** A classes change since the last fire that named no class. */
+  pendingUnscopedClasses: boolean;
+  fire: ShowNudgeFire | null;
 }
 
 const shows = new Map<string, ShowGateState>();
@@ -54,15 +65,27 @@ export function resetShowNudgeGate(): void {
 export function scheduleShowNudge(
   showId: string,
   tables: ReadonlySet<ShowChangeTable>,
-  fire: (tables: ReadonlySet<ShowChangeTable>) => void
+  fire: ShowNudgeFire,
+  classIds?: readonly string[]
 ): void {
   let state = shows.get(showId);
   if (!state) {
-    state = { lastFireAt: null, timer: null, pending: new Set(), fire: null };
+    state = {
+      lastFireAt: null,
+      timer: null,
+      pending: new Set(),
+      pendingClassIds: new Set(),
+      pendingUnscopedClasses: false,
+      fire: null,
+    };
     shows.set(showId, state);
   }
   const gate = state;
   for (const table of tables) gate.pending.add(table);
+  if (tables.has('classes')) {
+    if (classIds?.length) for (const classId of classIds) gate.pendingClassIds.add(classId);
+    else gate.pendingUnscopedClasses = true;
+  }
   gate.fire = fire;
 
   if (!gate.timer) {
@@ -73,10 +96,15 @@ export function scheduleShowNudge(
       gate.timer = null;
       const due = gate.pending;
       const run = gate.fire;
+      const scope: ShowNudgeScope = {
+        classIds: gate.pendingUnscopedClasses ? null : gate.pendingClassIds,
+      };
       gate.pending = new Set();
+      gate.pendingClassIds = new Set();
+      gate.pendingUnscopedClasses = false;
       gate.fire = null;
       gate.lastFireAt = performance.now();
-      run?.(due);
+      run?.(due, scope);
     }, gapLeft + jitter());
   }
 }

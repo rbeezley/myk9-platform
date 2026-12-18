@@ -3,9 +3,20 @@ import {
   subscribeToShowChanges,
   type ShowChangeSignal,
 } from '@/features/show-live-sync/showChangeSignal';
+import { showLiveSyncEnabled } from '@/features/show-live-sync/useShowLiveSync';
+import {
+  SCOPED_SYNC_COMPLETE_EVENT,
+  type ScopedSyncCompleteDetail,
+} from '@/providers/scopedSyncComplete';
+import { replicatedArmbandsTable } from '@/services/replication';
 import { syncAtShowChangeSignals } from './atShowDataAdapter';
 
 const DEBOUNCE_MS = 1500;
+/** How long after a signal a finished scoped pass still counts as answering it. */
+const PROVIDER_SETTLE_WINDOW_MS = 20_000;
+/** No scoped pass finished this long after a signal: download directly, as before. */
+const PROVIDER_FALLBACK_MS = 15_000;
+const PROVIDER_SETTLE_DEBOUNCE_MS = 300;
 
 /**
  * Realtime refresh for the at-show entry lists (user decision 2026-06-11:
@@ -15,6 +26,13 @@ const DEBOUNCE_MS = 1500;
  * (forceSync → replication pull → re-render) behind a debounce so a scoring
  * burst coalesces into one sync. Also refreshes immediately when the app
  * returns to the foreground — the common ringside tab-switch case.
+ *
+ * MYK9-3204: every at-show route also mounts the show's live sync (ShowPresenceProvider →
+ * useShowLiveSync), which already downloads the changed tables through the provider's spaced
+ * scoped pass. With it on, this hook downloads nothing for a signal: it waits for that pass to
+ * finish, then re-reads the local replica (plus one armband sync after an entries change,
+ * which the scoped pass does not cover). If no pass finishes in time it downloads directly, so a
+ * missed pass never leaves the list stale. Foreground and forced refreshes are unchanged.
  *
  * Offline-safe: the channel is silently idle without a connection;
  * pull-to-refresh remains the manual fallback.
@@ -26,7 +44,8 @@ export function useAtShowRealtimeRefresh(
   synchronize: (
     showId: string,
     signals: readonly ShowChangeSignal[]
-  ) => Promise<void> = syncAtShowChangeSignals
+  ) => Promise<void> = syncAtShowChangeSignals,
+  providerSyncs: boolean = showLiveSyncEnabled()
 ): void {
   // Latest-ref pattern: the channel subscribes once per show, not per render.
   const refreshRef = useRef(refresh);
@@ -81,6 +100,61 @@ export function useAtShowRealtimeRefresh(
       }
     };
 
+    // Provider mode (MYK9-3204): the provider's scoped pass downloads; this re-reads local state.
+    let lastSignalAt = 0;
+    let completedSinceSignal = true;
+    let needArmbands = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let settling = false;
+
+    const settle = async () => {
+      if (settling) return;
+      settling = true;
+      try {
+        if (needArmbands) {
+          needArmbands = false;
+          try {
+            await replicatedArmbandsTable.sync();
+          } catch {
+            /* the local read below still runs */
+          }
+        }
+        await refreshRef.current(false);
+      } catch {
+        /* non-fatal — next event or pull-to-refresh recovers */
+      } finally {
+        settling = false;
+      }
+    };
+
+    const onProviderPass = (event: Event) => {
+      const tables = (event as CustomEvent<ScopedSyncCompleteDetail>).detail?.tables ?? [];
+      const ours = tables.some(
+        table => table.name === 'classes' || (table.name === 'entries' && table.scope === showId)
+      );
+      if (!ours || Date.now() - lastSignalAt > PROVIDER_SETTLE_WINDOW_MS) return;
+      completedSinceSignal = true;
+      pendingSignals = [];
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => void settle(), PROVIDER_SETTLE_DEBOUNCE_MS);
+    };
+    if (providerSyncs) window.addEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
+
+    const nudgeViaProvider = (signal: ShowChangeSignal) => {
+      pendingSignals.push(signal);
+      lastSignalAt = Date.now();
+      if (signal.table === 'entries') needArmbands = true;
+      if (!completedSinceSignal || fallbackTimer) return;
+      completedSinceSignal = false;
+      fallbackTimer = setTimeout(() => {
+        fallbackTimer = null;
+        if (!completedSinceSignal) void runRefresh();
+      }, PROVIDER_FALLBACK_MS);
+    };
+
     const nudge = (signal: ShowChangeSignal) => {
       if (
         signal.classIds &&
@@ -88,6 +162,10 @@ export function useAtShowRealtimeRefresh(
         watchedClassIds.size > 0 &&
         !signal.classIds.some(classId => watchedClassIds.has(classId))
       ) {
+        return;
+      }
+      if (providerSyncs) {
+        nudgeViaProvider(signal);
         return;
       }
       pendingSignals.push(signal);
@@ -106,8 +184,11 @@ export function useAtShowRealtimeRefresh(
 
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(SCOPED_SYNC_COMPLETE_EVENT, onProviderPass);
       if (debounceTimer) clearTimeout(debounceTimer);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (settleTimer) clearTimeout(settleTimer);
       unsubscribe();
     };
-  }, [classScopeKey, showId]);
+  }, [classScopeKey, showId, providerSyncs]);
 }

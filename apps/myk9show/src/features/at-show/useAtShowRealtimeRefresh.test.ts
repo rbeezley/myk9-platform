@@ -16,6 +16,11 @@ import {
 vi.mock('@/features/show-live-sync/showChangeSignal', () => ({
   subscribeToShowChanges: vi.fn(),
 }));
+// The default (no provider-driven download) is the pre-MYK9-3204 behaviour these tests pin; the
+// provider-mode tests pass `true` explicitly.
+vi.mock('@/features/show-live-sync/useShowLiveSync', () => ({ showLiveSyncEnabled: () => false }));
+const armbandSync = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('@/services/replication', () => ({ replicatedArmbandsTable: { sync: armbandSync } }));
 
 import { useAtShowRealtimeRefresh } from './useAtShowRealtimeRefresh';
 
@@ -220,5 +225,87 @@ describe('useAtShowRealtimeRefresh', () => {
     const refresh = vi.fn(() => Promise.resolve());
     renderHook(() => useAtShowRealtimeRefresh(undefined, [CLASS], refresh, vi.fn()));
     expect(subscribeToShowChanges).not.toHaveBeenCalled();
+  });
+
+  describe('when the provider downloads (MYK9-3204)', () => {
+    const passDone = (tables: Array<{ name: string; scope?: string }>) =>
+      window.dispatchEvent(
+        new CustomEvent('replication:scoped-sync-complete', { detail: { tables } })
+      );
+
+    it('downloads nothing for a signal: it re-reads local state when the scoped pass finishes', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+
+      act(() => emitChange());
+      await act(async () => {
+        vi.advanceTimersByTime(5_000);
+        await Promise.resolve();
+      });
+      expect(refresh).not.toHaveBeenCalled();
+
+      await act(async () => {
+        passDone([{ name: 'entries', scope: SHOW }]);
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(synchronize).not.toHaveBeenCalled();
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledWith(false);
+      expect(armbandSync).toHaveBeenCalledOnce();
+    });
+
+    it('ignores a pass that finished for another show', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => emitChange());
+      await act(async () => {
+        passDone([{ name: 'entries', scope: 'show-2' }]);
+        vi.advanceTimersByTime(300);
+        await Promise.resolve();
+      });
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('re-reads for each pass that finishes after the signal, not only the first', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => emitChange());
+      for (let i = 0; i < 2; i++) {
+        await act(async () => {
+          passDone([{ name: 'classes', scope: 'trial-1' }]);
+          vi.advanceTimersByTime(300);
+          await Promise.resolve();
+          await Promise.resolve();
+        });
+      }
+      expect(refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('downloads directly when no pass finishes in time, so a missed pass never leaves it stale', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      const synchronize = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, synchronize, true));
+      act(() => emitChange());
+      await act(async () => {
+        vi.advanceTimersByTime(15_000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(synchronize).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledWith(false);
+    });
+
+    it('still force-refreshes when the app returns to the foreground', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await Promise.resolve();
+      });
+      expect(refresh).toHaveBeenCalledWith(true);
+    });
   });
 });

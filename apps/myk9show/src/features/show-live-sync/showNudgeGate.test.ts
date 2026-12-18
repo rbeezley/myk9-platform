@@ -39,7 +39,7 @@ describe('showNudgeGate', () => {
     advance(1_499);
     expect(fire).not.toHaveBeenCalled();
     advance(1);
-    expect(fire).toHaveBeenCalledWith(tablesOf('entries'));
+    expect(fire).toHaveBeenCalledWith(tablesOf('entries'), { classIds: new Set() });
   });
 
   it('coalesces nudges inside the gap into one trailing fire with the table union', () => {
@@ -55,7 +55,9 @@ describe('showNudgeGate', () => {
     expect(fire).toHaveBeenCalledTimes(1);
     advance(1);
     expect(fire).toHaveBeenCalledTimes(2);
-    expect(fire).toHaveBeenLastCalledWith(tablesOf('entries', 'classes', 'paperwork_prints'));
+    expect(fire).toHaveBeenLastCalledWith(tablesOf('entries', 'classes', 'paperwork_prints'), {
+      classIds: null,
+    });
   });
 
   it('keeps an independent gap per show', () => {
@@ -128,5 +130,31 @@ describe('showNudgeGate', () => {
     expect(fire).toHaveBeenCalledTimes(1);
     advance(60_000);
     expect(fire).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries the union of the classes a coalesced classes change named (MYK9-3204)', () => {
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c1']);
+    scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c2']);
+    vi.advanceTimersByTime(10_000);
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), { classIds: new Set(['c1', 'c2']) });
+  });
+
+  it('widens to every class when any coalesced classes change named none', () => {
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c1']);
+    scheduleShowNudge('show-1', tablesOf('classes'), fire);
+    vi.advanceTimersByTime(10_000);
+    expect(fire).toHaveBeenCalledWith(tablesOf('classes'), { classIds: null });
+  });
+
+  it('does not carry the classes of one fire into the next', () => {
+    const fire = vi.fn();
+    scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c1']);
+    vi.advanceTimersByTime(10_000);
+    scheduleShowNudge('show-1', tablesOf('classes'), fire, ['c2']);
+    vi.advanceTimersByTime(10_000);
+    expect(fire).toHaveBeenLastCalledWith(tablesOf('classes'), { classIds: new Set(['c2']) });
   });
 });

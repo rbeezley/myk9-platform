@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { MutableRefObject } from 'react';
 import { SYNC_INTERVAL_MS } from '@myk9/replication';
-import { replicatedTrialsTable } from '@/services/replication';
+import { replicatedClassesTable, replicatedTrialsTable } from '@/services/replication';
 import { resetSyncCadence } from '../syncCadence';
 import type { UploadSyncTarget } from '../ringsideUploadSyncTargets';
 import {
@@ -17,6 +17,7 @@ import { useSyncPassScheduler } from '../useSyncPassScheduler';
 
 vi.mock('@/services/replication', () => ({
   replicatedTrialsTable: { getTrialsByShow: vi.fn() },
+  replicatedClassesTable: { getClassById: vi.fn() },
 }));
 
 type Trigger = (targets?: UploadSyncTarget[]) => Promise<void>;
@@ -205,5 +206,45 @@ describe('targetsForUploadedEntryInserts', () => {
     );
 
     expect(targets).toEqual([]);
+  });
+
+  it('syncs only the trials of the classes a change named (MYK9-3204)', async () => {
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue({
+      id: 'class-1',
+      trialId: 'trial-2',
+    } as never);
+    await expect(
+      targetsForTables('show-1', new Set(['classes']), new Set(['class-1']))
+    ).resolves.toEqual({
+      targets: [{ name: 'classes', scopeId: 'trial-2' }],
+      fullPass: false,
+    });
+  });
+
+  it('syncs every trial when a named class is not in the replica', async () => {
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue(null);
+    const { targets } = await targetsForTables('show-1', new Set(['classes']), new Set(['gone']));
+    expect(targets).toEqual([
+      { name: 'classes', scopeId: 'trial-1' },
+      { name: 'classes', scopeId: 'trial-2' },
+    ]);
+  });
+
+  it('syncs every trial when the classes are unnamed', async () => {
+    const { targets } = await targetsForTables('show-1', new Set(['classes']), null);
+    expect(targets).toHaveLength(2);
+  });
+
+  it('falls back to every trial when the named class is in none of the show trials', async () => {
+    vi.mocked(replicatedClassesTable.getClassById).mockResolvedValue({
+      id: 'class-9',
+      trialId: 'trial-elsewhere',
+    } as never);
+    const { targets } = await targetsForTables(
+      'show-1',
+      new Set(['classes']),
+      new Set(['class-9'])
+    );
+    expect(targets).toHaveLength(2);
   });
 });

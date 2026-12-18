@@ -469,28 +469,34 @@ asking:
 
 ## Backlog promotion (Mac run, cloud lane)
 
-The owner's standing rule (2026-11-25, reconfirmed 2026-12-18): when Ready for an agent is empty,
-or everything in it is claimed by another run, the Mac orchestrator promotes Backlog bugs to Todo
-itself, without asking, so the cloud lane stays at its in-flight limit. This is the only way a
-run reads Backlog, and it fills cloud slots only: nothing is promoted for the local lane.
+The owner's standing rule (2026-11-25, reconfirmed 2026-12-18; MYK9-3220): when Ready for an agent
+is empty, or everything in it is claimed by another run, the Mac orchestrator promotes Backlog
+bugs to Todo itself to fill free cloud slots. This is the only way a run reads Backlog. Nothing is
+promoted for the local lane.
 
-Promote an issue only when all of these hold:
+**When.** At run start with no named ids, the candidates go into the usual top-3 proposal, and the
+owner's one yes covers them. At refill in continuous mode the run promotes without asking. Either
+way, promote only into a free cloud slot: a promoted issue counts toward the cloud in-flight limit
+and the issue cap, and the stop time applies.
+
+**Which issues.** All of these must hold:
 
 - it carries the `Bug` label;
-- it has no `Parked` or `needs:*` label, and every blocker is resolved the way the Ready
-  fallback in `docs/agents/issue-tracker.md` requires;
-- nobody has claimed it and it is not In Progress anywhere: no live claim comment,
-  `pnpm qa:inflight <expected paths>` exits 0, and `list_sessions` shows no session on it;
-- its expected files are disjoint from every issue in flight;
+- it has no `Parked`, `needs:*` or `changes-needed` label, and every blocker is resolved the
+  way the Ready fallback in `docs/agents/issue-tracker.md` requires;
+- its description and comments give no reason it waits in Backlog (an issue held there on purpose
+  stays there, whatever its priority);
+- nobody has claimed it and it is not In Progress anywhere: no live claim comment, and
+  `list_sessions` shows no session on it;
 - it is cloud-eligible under **Lanes** (no migration, nothing that needs the Mac).
 
-Read its comments before promoting. A `changes-needed` issue already has code on `main`
-(`docs/agents/issue-tracker.md`), and triage's "Already fixed?" check decides what is left.
-
-Then `save_issue` → **Todo** and run the per-issue loop, starting with the stop check. Triage and
-every hold still apply. The claim comment adds `promoted under standing rule 2026-11-25`, and the
-ledger row is marked `promoted`, so the summary separates these issues from the approved and
-refill ones.
+**How.** Run Triage first, while the issue is still in Backlog. Triage reproduces the premise and
+names the expected paths; they must be disjoint from every issue in flight, and
+`pnpm qa:inflight <expected paths>` must exit 0. Every hold applies as it does to any other
+issue, money included (`../SKILL.md` holds money work in an unattended run). An issue that passes
+moves to Todo (`save_issue`) and on to **Start**; one that does not follows the **Dispositions and holds**
+table and is not promoted. The claim comment adds `promoted under standing rule 2026-11-25`, and the ledger row
+is marked `promoted`, so the summary separates these issues from the approved and refill ones.
 
 ## Run end
 

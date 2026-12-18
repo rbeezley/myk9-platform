@@ -195,6 +195,31 @@ export function pressureInterval(
   const stale = !cpu.reset && cpu.total <= 0;
   if (stale) flags.add('stale-cpu');
   if (intervalSeconds > nominalIntervalSeconds * GAP_FACTOR) flags.add('gap');
+  // One rule for a stale interval: it observed nothing, so every field is unknown.
+  // Gauges would repeat a frozen scrape, and a delta would be counted again by the
+  // next fresh read, which spans this stretch because the baseline does not advance.
+  if (stale) {
+    return {
+      atMs,
+      intervalSeconds,
+      cpuExecutionPercent: null,
+      cpuUserPercent: null,
+      cpuSystemPercent: null,
+      cpuIowaitPercent: null,
+      cpuStealPercent: null,
+      memAvailableMb: null,
+      memUsedMb: null,
+      memCommittedMb: null,
+      swapUsedMb: null,
+      swapInPagesPerSec: null,
+      swapOutPagesPerSec: null,
+      majorFaultsPerSec: null,
+      oomKills: null,
+      diskReadMbPerSec: null,
+      diskWriteMbPerSec: null,
+      flags: [...flags],
+    };
+  }
   const share = (...modes: string[]) =>
     stale || cpu.reset
       ? null
@@ -311,7 +336,7 @@ export function summarizePressureSeries(
     swapInPeakPagesPerSec: peak(series.map(s => s.swapInPagesPerSec)),
     swapOutPeakPagesPerSec: peak(series.map(s => s.swapOutPagesPerSec)),
     majorFaultsPeakPerSec: peak(series.map(s => s.majorFaultsPerSec)),
-    oomKills: series.some(sample => sample.oomKills !== null)
+    oomKills: series.some(sample => Number.isFinite(sample.oomKills))
       ? series.reduce((sum, sample) => sum + (sample.oomKills ?? 0), 0)
       : null,
     diskReadPeakMbPerSec: peak(series.map(s => s.diskReadMbPerSec)),

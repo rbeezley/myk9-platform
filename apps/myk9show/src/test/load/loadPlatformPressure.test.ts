@@ -173,6 +173,32 @@ describe('pressureInterval edge cases (review of PR 5424)', () => {
     expect(sample.diskReadMbPerSec).toBeNull();
   });
 
+  it('leaves every field unknown on a stale interval, gauges and OOM kills included', () => {
+    const same = counters(response({ ...BASE, memAvailableMb: 500, swapUsedMb: 400, oom: 2 }));
+    const sample = pressureInterval(same, same, 1, 60);
+    expect(sample).toMatchObject({
+      memAvailableMb: null,
+      memUsedMb: null,
+      memCommittedMb: null,
+      swapUsedMb: null,
+      oomKills: null,
+    });
+    const summary = summarizePressureSeries([sample]);
+    expect(summary?.oomKills).toBeNull();
+    expect(summary?.memAvailableMinMb).toBeNull();
+  });
+
+  it('reports OOM kills as n/a when a sample has no oomKills value at all', () => {
+    const calm = pressureInterval(
+      counters(response(BASE)),
+      counters(response({ ...BASE, user: 130 })),
+      1,
+      60
+    );
+    const old = { ...calm, oomKills: undefined } as unknown as typeof calm;
+    expect(summarizePressureSeries([old])?.oomKills).toBeNull();
+  });
+
   it('treats a CPU counter reset as a reset, not as a stale read or a fabricated share', () => {
     const sample = pressureInterval(
       counters(response({ ...BASE, iowait: 500, steal: 50 })),

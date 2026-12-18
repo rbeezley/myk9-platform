@@ -181,6 +181,8 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
   });
 
   it('records unchanged counters as a lost sample, never a healthy one (MYK9-3223)', async () => {
+    // Time must pass, or the interval is 0 s and the series is n/a for that reason alone.
+    vi.useFakeTimers();
     psql.mockImplementation(async (_command, args: string[]) => ({
       stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
     }));
@@ -189,8 +191,10 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
       vi.fn(async () => counters(100))
     );
     const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(30_000);
     const result = await sampler.stop();
 
+    expect(result.resourceSeries?.at(-1)?.intervalSeconds).toBe(30);
     expect(result.resourceSampling).toMatchObject({
       attempts: 2,
       succeeded: 1,

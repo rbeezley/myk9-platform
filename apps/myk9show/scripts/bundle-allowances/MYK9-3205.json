@@ -1,1 +1,5 @@
-{"issue":"MYK9-3205","kb":2,"reason":"Scoped notification reads need a merge module and a class-by-id read; the logic cannot live in less code without reverting to rereading every class."}
+{
+  "issue": "MYK9-3205",
+  "kb": 2,
+  "reason": "Scoped notification reads need a merge module and a class-by-id read; the logic cannot live in less code without reverting to rereading every class."
+}

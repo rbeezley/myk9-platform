@@ -1,9 +1,44 @@
 import { logger } from '@myk9/core';
-import { abortableWait, type ChangeProbeAnswer } from '@myk9/replication';
+import {
+  abortableWait,
+  configureChangeProbeReadStore,
+  resetChangeProbeReads,
+  type ChangeProbeAnswer,
+} from '@myk9/replication';
+import { onAccountBoundary } from '@/lib/accountBoundary';
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
 
 export const REPLICATION_CHANGES_SINCE_RPC = 'replication_changes_since';
+
+/**
+ * MYK9-3198: completed reads survive a page load, so a returning phone's first pass skips the
+ * quiet tables instead of reading each once. Server clock values only, keyed by account inside
+ * the engine; a sign-out or account switch forgets them.
+ */
+export const CHANGE_PROBE_READS_STORAGE_KEY = 'myk9:changeProbeReads:v1';
+
+configureChangeProbeReadStore({
+  read: () => {
+    try {
+      const raw = globalThis.localStorage?.getItem(CHANGE_PROBE_READS_STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  write: entries => {
+    try {
+      globalThis.localStorage?.setItem(CHANGE_PROBE_READS_STORAGE_KEY, JSON.stringify(entries));
+    } catch {
+      // Storage full or blocked: the next page load reads once, as before.
+    }
+  },
+});
+onAccountBoundary(() => resetChangeProbeReads());
 
 /**
  * MYK9-3017: the tables an untargeted pass may skip, and which metadata slot holds each one's

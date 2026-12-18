@@ -152,7 +152,12 @@ export {
   countServerBackedRows,
 } from './syncReplicatedTable';
 export { ABORTED_SYNC_MESSAGE, abortableWait } from './abortable';
-export { resetChangeProbeReads } from './changeProbeSkip';
+export {
+  resetChangeProbeReads,
+  configureChangeProbeReadStore,
+  planDeltaReadFrom,
+} from './changeProbeSkip';
+export type { ChangeProbeReadStore } from './changeProbeSkip';
 export type { ChangeProbeAnswer } from './changeProbeSkip';
 export { SyncCacheWriter } from './syncCacheWriter';
 export type { SyncDeleteAuthority } from './core/syncDeleteAuthority';

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformObservation } from './loadEvaluation';
 import {
-  assertProbeTarget,
+  probeTarget,
+  PROBE_DB_HOST,
   parseProbeConfig,
   probeFailedRequests,
   probeInvalidReasons,
@@ -54,40 +55,25 @@ describe('parseProbeConfig', () => {
   });
 });
 
-describe('assertProbeTarget', () => {
-  const approvedRef = 'abcdefghijklmnopqrst';
-  const good = {
-    supabaseUrl: `https://${approvedRef}.supabase.co`,
-    dbUrl: `postgresql://postgres.${approvedRef}@aws-1-us-east-2.pooler.supabase.com:6543/postgres`,
-    approvedRef,
-  };
+describe('probeTarget', () => {
+  const ref = 'abcdefghijklmnopqrst';
 
-  it('accepts the approved project over https, by pooler user or direct host', () => {
-    expect(() => assertProbeTarget(good)).not.toThrow();
-    expect(() =>
-      assertProbeTarget({
-        ...good,
-        dbUrl: `postgresql://postgres@db.${approvedRef}.supabase.co:5432/postgres`,
-      })
-    ).not.toThrow();
+  it('builds both URLs from the approved ref, on https and the fixed pooler host', () => {
+    expect(probeTarget(ref)).toEqual({
+      supabaseUrl: `https://${ref}.supabase.co`,
+      dbUrl: `postgresql://postgres.${ref}@${PROBE_DB_HOST}:6543/postgres`,
+    });
   });
 
-  it('refuses plain http, another project API, and another project database', () => {
-    expect(() =>
-      assertProbeTarget({ ...good, supabaseUrl: `http://${approvedRef}.supabase.co` })
-    ).toThrow('https');
-    expect(() =>
-      assertProbeTarget({ ...good, supabaseUrl: 'https://zzzzzzzzzzzzzzzzzzzz.supabase.co' })
-    ).toThrow('approved project');
-    expect(() =>
-      assertProbeTarget({
-        ...good,
-        dbUrl: 'postgresql://postgres.zzzzzzzzzzzzzzzzzzzz@pooler.supabase.com:6543/postgres',
-      })
-    ).toThrow('SUPABASE_DB_URL');
-    expect(() =>
-      assertProbeTarget({ ...good, dbUrl: 'postgresql://postgres:x@localhost:54322/postgres' })
-    ).toThrow('SUPABASE_DB_URL');
+  it.each([
+    undefined,
+    '',
+    'short',
+    'ABCDEFGHIJKLMNOPQRST',
+    'abcdefghijklmnopqrst.evil.example',
+    'abcdefghijklmnopqrs/',
+  ])('refuses a ref that is not a 20-character project ref: %s', bad => {
+    expect(() => probeTarget(bad)).toThrow('20-character project ref');
   });
 });
 
@@ -123,7 +109,7 @@ describe('renderProbeEvidence', () => {
     failedRequests,
     apiErrorResponses: 0,
     rows: 500,
-    windowMs: 30_000,
+    windowMs: 20_000,
     platform,
   });
   const input = {

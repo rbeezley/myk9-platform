@@ -103,33 +103,28 @@ function idleControl(env: NodeJS.ProcessEnv): number {
   return value;
 }
 
+/** Where the probe reads and signs in. The production pooler host is the workflow's own constant. */
+export const PROBE_DB_HOST = 'aws-1-us-east-2.pooler.supabase.com';
+export const PROBE_DB_PORT = 6543;
+
 /**
- * Credentials go only to the approved project, over HTTPS, and the sampled database must be the
- * same project: a stale URL on either side would send fixture passwords, or report costs, for
- * the wrong place. The pooler user is `postgres.<ref>`; a direct host is `db.<ref>.supabase.co`.
+ * Both URLs are BUILT from the approved project ref, never taken from operator-supplied
+ * secrets, so there is nothing to validate: fixture credentials go to https://<ref>.supabase.co
+ * and the sampler reads the pooler user postgres.<ref> on the fixed host. A stale or malformed
+ * URL secret cannot redirect either, and no operator URL is ever parsed or echoed. The
+ * database password still comes from the environment, as the workflow passes it.
  */
-export function assertProbeTarget(input: {
+export function probeTarget(approvedRef: string | undefined): {
   supabaseUrl: string;
   dbUrl: string;
-  approvedRef: string;
-}): void {
-  const api = new URL(input.supabaseUrl);
-  if (api.protocol !== 'https:') {
-    throw new Error('VITE_SUPABASE_URL must be https; refusing to send credentials.');
+} {
+  if (!approvedRef || !/^[a-z0-9]{20}$/.test(approvedRef)) {
+    throw new Error('LOAD_TEST_SUPABASE_PROJECT_REF must be a 20-character project ref.');
   }
-  if (api.hostname !== `${input.approvedRef}.supabase.co`) {
-    throw new Error(
-      'VITE_SUPABASE_URL does not point at the approved project; refusing to sign in.'
-    );
-  }
-  const db = new URL(input.dbUrl);
-  const user = decodeURIComponent(db.username);
-  if (
-    user !== `postgres.${input.approvedRef}` &&
-    db.hostname !== `db.${input.approvedRef}.supabase.co`
-  ) {
-    throw new Error('SUPABASE_DB_URL does not point at the approved project; refusing to sample.');
-  }
+  return {
+    supabaseUrl: `https://${approvedRef}.supabase.co`,
+    dbUrl: `postgresql://postgres.${approvedRef}@${PROBE_DB_HOST}:${PROBE_DB_PORT}/postgres`,
+  };
 }
 
 /** Mixed alternates, exhibitor first, so one session is an exhibitor (the common reader). */
@@ -198,9 +193,9 @@ function summaryTable(phases: readonly ProbePhaseResult[]): string {
       phase.passes > 0 && Number.isFinite(perSessionMs(phase))
         ? perSessionMs(phase) / (phase.passes / phase.sessions)
         : Number.NaN;
-    return `| ${phase.sessions} | ${phase.label} | ${total === undefined ? 'n/a' : ms(total)} | ${ms(perSessionMs(phase))} | ${ms(perPass)} | ${phase.requests} | ${Math.round(phase.windowMs / 100) / 10} |`;
+    return `| ${phase.sessions} | ${phase.label} | ${total === undefined ? 'n/a' : ms(total)} | ${ms(perSessionMs(phase))} | ${ms(perPass)} | ${phase.requests} | ${Math.round((phase.platform.statementWindowMs ?? Number.NaN) / 100) / 10} |`;
   });
-  return `| Readers | Phase | DB time ms | DB ms per reader | DB ms per reader per pass | Requests | Window s |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+  return `| Readers | Phase | DB time ms | DB ms per reader | DB ms per reader per pass | Requests | Snapshot window s |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
 export function renderProbeEvidence(input: {

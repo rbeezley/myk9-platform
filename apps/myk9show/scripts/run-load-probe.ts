@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { assertFixtureSignInAllowed } from '../src/test/productionFixtureGuard';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from '../src/test/load/loadClassColumns';
 import {
-  assertProbeTarget,
+  probeTarget,
   parseProbeConfig,
   probeInvalidReasons,
   probeRoles,
@@ -61,7 +61,7 @@ async function measuredPhase(
   ) => Promise<number>
 ): Promise<ProbePhaseResult> {
   const sampler = await startLoadPlatformSampler(
-    process.env,
+    probeEnv,
     G9_NORMAL_SCENARIO.targets.databaseConnectionCap
   );
   const startedAt = Date.now();
@@ -98,16 +98,11 @@ async function measuredPhase(
 }
 
 const config = parseProbeConfig(process.env);
-const url = required('VITE_SUPABASE_URL');
+const target = probeTarget(process.env.LOAD_TEST_SUPABASE_PROJECT_REF);
+const url = target.supabaseUrl;
 const anonKey = required('VITE_SUPABASE_ANON_KEY');
-// The workflow's confirmation names the approved project, but credentials go to whatever URL the
-// secret holds and costs are read from whatever database URL is set: refuse unless both are the
-// approved project, over HTTPS.
-assertProbeTarget({
-  supabaseUrl: url,
-  dbUrl: required('SUPABASE_DB_URL'),
-  approvedRef: required('LOAD_TEST_SUPABASE_PROJECT_REF'),
-});
+// The sampler reads the database named by the approved ref, not by a URL secret.
+const probeEnv: NodeJS.ProcessEnv = { ...process.env, SUPABASE_DB_URL: target.dbUrl };
 assertFixtureSignInAllowed(url, 'load probe sign-in');
 
 const tokens = new Map<VirtualUserRole, string>();

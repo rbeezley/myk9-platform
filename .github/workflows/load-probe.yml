@@ -125,7 +125,6 @@ jobs:
           LOAD_PROBE_ROLE: ${{ inputs.role }}
           LOAD_PROBE_STEADY_PASSES: ${{ inputs.steady_passes }}
           LOAD_PROBE_COMPUTE_TIER: ${{ inputs.compute_tier }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           E2E_SECRETARY_EMAIL: ${{ secrets.E2E_SECRETARY_EMAIL }}
           E2E_SECRETARY_PASSWORD: ${{ secrets.E2E_SECRETARY_PASSWORD }}
@@ -134,7 +133,6 @@ jobs:
           LOAD_TEST_SUPABASE_PROJECT_REF: sojmvhhwsjxmfistvzbe
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          SUPABASE_DB_URL: postgresql://postgres.sojmvhhwsjxmfistvzbe@aws-1-us-east-2.pooler.supabase.com:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
 
       - name: Upload probe evidence
         if: always()

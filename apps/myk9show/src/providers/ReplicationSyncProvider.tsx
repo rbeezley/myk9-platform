@@ -256,6 +256,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const syncInFlightRef = useRef(false);
   const passControllerRef = useRef<AbortController | null>(null);
   const failedDownloadTablesRef = useRef<Set<string>>(new Set());
+  // The failures the download toast currently names, so a retry of some tables keeps the rest.
+  const toastedFailuresRef = useRef<Map<string, { name: string; error: string }>>(new Map());
   const downloadFollowUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failedSyncToastIdsRef = useRef<string[]>([]);
 
@@ -441,7 +443,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       const selectedNames = [...new Set(selectedTables.map(table => table.name))];
       logger.info(targets ? 'Starting scoped ringside sync' : 'Starting full sync', 'replication');
       syncInFlightRef.current = true;
-      scopedSyncInFlight.current = targets !== undefined;
+      scopedSyncInFlight.current = targets !== undefined || onlyTables !== undefined;
       // MYK9-1624: one controller per pass. Going offline or unmounting aborts it,
       // which releases the upload and every table read, so a dead connection can
       // never hold isSyncing or syncInFlightRef.
@@ -585,6 +587,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
               void triggerSyncRef.current?.(undefined, retryTables);
             }, downloadFollowUpDelayMs());
           }
+        }
+        // A retry of only some tables must not hide or replace the toast for tables it did not run.
+        if (!targets) {
+          if (onlyTables) for (const name of selectedNames) toastedFailuresRef.current.delete(name);
+          else toastedFailuresRef.current.clear();
+          for (const failure of toastable) toastedFailuresRef.current.set(failure.name, failure);
+          toastable = [...toastedFailuresRef.current.values()];
         }
         if (toastable.length > 0) {
           notifications.error(formatDownloadFailureToast(toastable), {

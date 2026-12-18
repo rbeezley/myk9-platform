@@ -392,16 +392,17 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
     const planned = planWatermark(Boolean(adapter.getRemoteUpdatedAt), watermark);
     // MYK9-3198: a probe that answered about MORE rows than this read covers (an attended-shows
     // armband read) says "changed" for rows this read never sees. An empty read of the narrower set
-    // means nothing it covers moved, so the watermark may move to the probe's server clock;
+    // (or one that only re-returns rows at or before the watermark, as the buffered read does) means
+    // nothing it covers moved, so the watermark may move to the probe's server clock;
     // otherwise another show's newer row keeps every later probe at "changed" for good. The next
     // read still starts a buffer before it, so late commits are covered as for any other watermark.
     const probeAnswer = options.changeProbe;
     const moveToProbeClock =
       !readPlan.skip &&
       !forceFullSync &&
-      !planned.advanceWatermark &&
-      remoteRows.length === 0 &&
       probeAnswer?.changed === true &&
+      (remoteRows.length === 0 || watermark.saw) &&
+      watermark.max <= (metadata?.lastIncrementalSyncAt ?? 0) &&
       probeAnswer.watermark === metadata?.lastIncrementalSyncAt &&
       probeAnswer.serverNow > probeAnswer.watermark &&
       (await adapter.changeProbeCoversMoreThanRead?.()) === true;

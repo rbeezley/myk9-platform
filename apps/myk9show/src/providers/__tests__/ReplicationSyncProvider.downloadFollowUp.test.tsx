@@ -48,6 +48,8 @@ vi.mock('@/lib/notifications', () => ({
   },
 }));
 
+vi.mock('sonner', () => ({ toast: { dismiss: vi.fn() } }));
+
 vi.mock('@/hooks/useStoreSubscriptions', () => ({
   useStoreSubscriptions: () => undefined,
 }));
@@ -174,6 +176,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 }
 
 import { notifications } from '@/lib/notifications';
+import { toast } from 'sonner';
 
 const downloadToastCalls = () =>
   vi
@@ -284,5 +287,51 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
     });
     expect(syncSpies.armbands.mock.calls.length).toBe(armbandsBefore + 1);
     expect(syncSpies.entries.mock.calls.length).toBe(entriesBefore);
+  });
+
+  it('keeps a full sync that arrives during a partial retry, and runs it afterwards', async () => {
+    await startWithArmbandsFailing();
+    let release: (value: unknown) => void = () => undefined;
+    syncSpies.armbands.mockReturnValueOnce(
+      new Promise(resolve => {
+        release = resolve;
+      })
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    const showsBefore = syncSpies.shows.mock.calls.length;
+    await act(async () => {
+      void latestContext?.triggerSync();
+    });
+    expect(syncSpies.shows.mock.calls.length).toBe(showsBefore);
+    await act(async () => {
+      release({ success: true, rowsAffected: 0 });
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(syncSpies.shows.mock.calls.length).toBe(showsBefore + 1);
+  });
+
+  it('leaves the toast for a table the retry did not run', async () => {
+    await startWithArmbandsFailing(false);
+    syncSpies.armbands.mockReset();
+    syncSpies.armbands.mockResolvedValue({ success: true, rowsAffected: 0 });
+    syncSpies.dogs.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    // dogs failed for the first time: no toast yet, a follow-up is armed.
+    syncSpies.armbands.mockResolvedValueOnce(failure);
+    await act(async () => {
+      await latestContext?.triggerSync();
+    });
+    expect(downloadToastCalls()).toHaveLength(1);
+    expect(String(downloadToastCalls()[0]?.[0])).toContain('dog');
+    vi.mocked(toast.dismiss).mockClear();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    // The armbands retry succeeded; dogs was not retried and still fails, so its toast stays.
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 });

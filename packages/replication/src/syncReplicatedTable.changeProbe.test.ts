@@ -189,6 +189,12 @@ describe('syncReplicatedTable probe wider than the read (MYK9-3198)', () => {
     expect(await watermark()).toBe(W + 10 * BUFFER);
   });
 
+  it('moves it even when the buffered read re-returns the row that set the watermark', async () => {
+    const adapter = adapterFor([{ id: '1', name: 'Kept', updated_at: W }], undefined, () => true);
+    await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }));
+    expect(await watermark()).toBe(W + 10 * BUFFER);
+  });
+
   it('leaves the watermark alone when the probe covers exactly what the read does', async () => {
     const adapter = adapterFor([], undefined, () => false);
     await sync(adapter, probe({ changed: true, serverNow: W + 10 * BUFFER }));

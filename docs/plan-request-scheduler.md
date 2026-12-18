@@ -35,7 +35,7 @@ Tagging: `.setHeader('x-myk9-priority', 'background')` at the few chokepoints (r
 ## Scheduling
 
 - Lanes: P2/P3 share a **screen lane** (cap S, default 6); P4/P5 share a **background lane** (cap B). Lanes are separate, so background can never consume a screen slot and a screen burst cannot starve background below its reservation.
-- Inside the background lane, order is P3 > P4 > P5, FIFO within a class, with **aging**: a waiter older than 5 s is promoted one class, 15 s to the front. This bounds starvation; a P5 heartbeat waiting 15 s is itself a signal and is dropped, not run late (heartbeats are idempotent and have a next tick).
+- Inside a lane, order is P2 > P3 in the screen lane and P4 > P5 in the background lane, FIFO within a class, with **aging**: a waiter older than 5 s is promoted one class, 15 s to the front. This bounds starvation; a P5 heartbeat waiting 15 s is itself a signal and is dropped, not run late (heartbeats are idempotent and have a next tick).
 - Browser connection cap is not relied on (HTTP/2 lifts it); the scheduler is the cap.
 
 ## Limits 2, 3, 4

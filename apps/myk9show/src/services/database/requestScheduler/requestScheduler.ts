@@ -1,0 +1,116 @@
+/**
+ * MYK9-3224: a two-lane, priority-ordered limiter for reads (docs/plan-request-scheduler.md).
+ *
+ * The screen lane (screen, live) and the background lane (background, telemetry) have their own
+ * caps, so background can never take a screen slot. Inside a lane the higher class goes first,
+ * first-in-first-out within a class, and a waiter is promoted one class per `agingMs` it has
+ * waited, so nothing is starved. A limit of Infinity is observe-only: everything starts at once.
+ *
+ * A task never holds a slot while waiting on another scheduled task; `run` does no nesting.
+ */
+import { READ_CLASSES, laneOf, type Lane, type ReadClass } from './requestClass';
+import type { RequestStats } from './requestStats';
+
+export interface SchedulerLimits {
+  screen: number;
+  background: number;
+}
+
+export interface RequestScheduler {
+  run<R>(cls: ReadClass, task: () => Promise<R>, signal?: AbortSignal | null): Promise<R>;
+  setLimits(limits: Partial<SchedulerLimits>): void;
+  limits(): SchedulerLimits;
+}
+
+interface Waiter {
+  cls: ReadClass;
+  seq: number;
+  queuedAt: number;
+  start: () => void;
+}
+
+export const DEFAULT_AGING_MS = 5_000;
+
+export function createRequestScheduler(options: {
+  limits: SchedulerLimits;
+  stats: RequestStats;
+  agingMs?: number;
+  now?: () => number;
+}): RequestScheduler {
+  const { stats, agingMs = DEFAULT_AGING_MS, now = () => Date.now() } = options;
+  const limit: SchedulerLimits = { ...options.limits };
+  const active: Record<Lane, number> = { screen: 0, background: 0 };
+  const waiting: Record<Lane, Waiter[]> = { screen: [], background: [] };
+  let seq = 0;
+
+  const rank = (cls: ReadClass) => READ_CLASSES.indexOf(cls);
+  const laneTop = (lane: Lane) => (lane === 'screen' ? 0 : 2);
+  const effectiveRank = (w: Waiter, at: number) =>
+    Math.max(laneTop(laneOf(w.cls)), rank(w.cls) - Math.floor((at - w.queuedAt) / agingMs));
+
+  function pump(lane: Lane): void {
+    while (active[lane] < limit[lane] && waiting[lane].length > 0) {
+      const at = now();
+      let best = 0;
+      for (let i = 1; i < waiting[lane].length; i++) {
+        const a = waiting[lane][i];
+        const b = waiting[lane][best];
+        const ra = effectiveRank(a, at);
+        const rb = effectiveRank(b, at);
+        if (ra < rb || (ra === rb && a.seq < b.seq)) best = i;
+      }
+      const [next] = waiting[lane].splice(best, 1);
+      active[lane]++;
+      next.start();
+    }
+  }
+
+  return {
+    run<R>(cls: ReadClass, task: () => Promise<R>, signal?: AbortSignal | null): Promise<R> {
+      const lane = laneOf(cls);
+      return new Promise<R>((resolve, reject) => {
+        if (signal?.aborted) return reject(signal.reason);
+        const queuedAt = now();
+        let wasQueued = false;
+        let onAbort: (() => void) | undefined;
+        const launch = (): void => {
+          if (onAbort) signal?.removeEventListener('abort', onAbort);
+          stats.started(cls, now() - queuedAt, wasQueued);
+          Promise.resolve()
+            .then(task)
+            .then(resolve, reject)
+            .finally(() => {
+              stats.finished(cls);
+              active[lane]--;
+              pump(lane);
+            });
+        };
+        if (active[lane] < limit[lane]) {
+          active[lane]++;
+          launch();
+          return;
+        }
+        wasQueued = true;
+        const waiter: Waiter = { cls, seq: seq++, queuedAt, start: launch };
+        waiting[lane].push(waiter);
+        stats.queued(cls);
+        if (signal) {
+          onAbort = () => {
+            const i = waiting[lane].indexOf(waiter);
+            if (i < 0) return;
+            waiting[lane].splice(i, 1);
+            stats.dequeued(cls);
+            reject(signal.reason);
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+      });
+    },
+    setLimits(next) {
+      Object.assign(limit, next);
+      pump('screen');
+      pump('background');
+    },
+    limits: () => ({ ...limit }),
+  };
+}

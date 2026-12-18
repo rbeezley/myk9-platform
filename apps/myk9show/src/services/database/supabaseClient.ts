@@ -6,6 +6,7 @@ import { createDatabaseError, type DatabaseError } from './databaseError';
 import { createStepUpFetch } from '@/features/step-up/stepUpFetch';
 import { requestStepUp } from '@/features/step-up/stepUpStore';
 import { createReadDeadlineFetch } from './readDeadlineFetch';
+import { withRequestScheduler } from './requestScheduler';
 
 // Environment variables with fallbacks
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
@@ -37,7 +38,7 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     headers: {
       'X-Client-Info': 'myK9Show@1.0.0',
     },
-    fetch: createStepUpFetch(requestStepUp, createReadDeadlineFetch()),
+    fetch: createStepUpFetch(requestStepUp, withRequestScheduler(createReadDeadlineFetch())),
   },
 });
 
@@ -46,7 +47,10 @@ export const createSessionBoundSupabaseClient = (accessToken: string) =>
   createClient<Database>(supabaseUrl, supabaseAnonKey, {
     accessToken: async () => accessToken,
     db: { schema: 'public' },
-    global: { headers: { 'X-Client-Info': 'myK9Show@1.0.0' } },
+    global: {
+      headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
+      fetch: withRequestScheduler((input, init) => globalThis.fetch(input, init)),
+    },
   });
 
 /**
@@ -60,7 +64,10 @@ export const createSessionBoundSupabaseClient = (accessToken: string) =>
 export const publicSupabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   accessToken: async () => null,
   db: { schema: 'public' },
-  global: { headers: { 'X-Client-Info': 'myK9Show@1.0.0' } },
+  global: {
+    headers: { 'X-Client-Info': 'myK9Show@1.0.0' },
+    fetch: withRequestScheduler((input, init) => globalThis.fetch(input, init)),
+  },
 });
 
 // Database query logging utility (development only)

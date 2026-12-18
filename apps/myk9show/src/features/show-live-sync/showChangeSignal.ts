@@ -24,7 +24,18 @@ interface RegistryEntry {
   listeners: Set<ShowChangeListener>;
   statusListeners: Set<ShowChangeStatusListener>;
   status?: ShowChangeStatus;
+  /** Pending leave after the last listener went away; a new listener cancels it. */
+  teardown?: ReturnType<typeof setTimeout> | undefined;
+  /** Set once the grace period ended with no listener; a pending join must not go ahead. */
+  closed?: boolean;
 }
+
+/**
+ * How long a show keeps its channel after the last listener leaves. An effect that re-runs
+ * unsubscribes and resubscribes in one commit; without a grace period that leaves and rejoins,
+ * and every private join costs the database one `realtime.authorize` call.
+ */
+export const SHOW_CHANGE_LEAVE_GRACE_MS = 5_000;
 
 export function showChangesTopic(showId: string): string {
   return `show:${showId}:changes`;
@@ -110,7 +121,7 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
         .setAuth()
         .then(() => {
           // Every consumer may have unmounted while auth was resolving.
-          if (entries.get(showId) !== createdEntry || listeners.size === 0) return;
+          if (entries.get(showId) !== createdEntry || createdEntry.closed) return;
 
           const channel = client.channel(showChangesTopic(showId), { config: { private: true } });
           createdEntry.channel = channel;
@@ -136,6 +147,10 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
     }
 
     const subscribedEntry = entry;
+    if (subscribedEntry.teardown) {
+      clearTimeout(subscribedEntry.teardown);
+      subscribedEntry.teardown = undefined;
+    }
     subscribedEntry.listeners.add(listener);
     if (statusListener) {
       subscribedEntry.statusListeners.add(statusListener);
@@ -151,8 +166,13 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
       if (statusListener) subscribedEntry.statusListeners.delete(statusListener);
       if (subscribedEntry.listeners.size > 0) return;
 
-      if (entries.get(showId) === subscribedEntry) entries.delete(showId);
-      if (subscribedEntry.channel) void client.removeChannel(subscribedEntry.channel);
+      subscribedEntry.teardown = setTimeout(() => {
+        subscribedEntry.teardown = undefined;
+        if (subscribedEntry.listeners.size > 0) return;
+        subscribedEntry.closed = true;
+        if (entries.get(showId) === subscribedEntry) entries.delete(showId);
+        if (subscribedEntry.channel) void client.removeChannel(subscribedEntry.channel);
+      }, SHOW_CHANGE_LEAVE_GRACE_MS);
     };
   };
 

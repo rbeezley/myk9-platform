@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
+  SHOW_CHANGE_LEAVE_GRACE_MS,
   createShowChangeSignalRegistry,
   showChangesTopic,
   type ShowChangeSignal,
@@ -61,6 +62,13 @@ function createClient() {
 const finishRealtimeAuth = () => Promise.resolve();
 
 describe('showChangeSignal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('authenticates Realtime before joining the private show topic', async () => {
     const fake = createClient();
     const registry = createShowChangeSignalRegistry(fake.client);
@@ -144,8 +152,27 @@ describe('showChangeSignal', () => {
     expect(fake.removeChannel).not.toHaveBeenCalled();
 
     unsubscribeSecond();
+    expect(fake.removeChannel).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
     expect(fake.removeChannel).toHaveBeenCalledOnce();
     expect(fake.removeChannel).toHaveBeenCalledWith(fake.channels[0]);
+  });
+
+  it('keeps the channel when a consumer returns within the grace period', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    unsubscribe();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS - 1);
+    const again = registry.subscribe('show-1', vi.fn());
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS * 2);
+
+    expect(fake.channel).toHaveBeenCalledTimes(1);
+    expect(fake.removeChannel).not.toHaveBeenCalled();
+    again();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
   });
 
   it('does not let old asynchronous cleanup disconnect a rapid re-subscription', async () => {

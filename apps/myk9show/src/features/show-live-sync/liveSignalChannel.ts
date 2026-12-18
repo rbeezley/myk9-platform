@@ -15,7 +15,19 @@ interface TopicEntry {
   listeners: Set<LiveSignalListener>;
   statusListeners: Set<LiveSignalStatusListener>;
   status?: LiveSignalStatus;
+  /** Pending leave after the last listener went away; a new listener cancels it. */
+  teardown?: ReturnType<typeof setTimeout> | undefined;
+  /** Set once the grace period ended with no listener; a pending join must not go ahead. */
+  closed?: boolean;
 }
+
+/**
+ * How long a topic keeps its channel after the last listener leaves. A React effect that
+ * re-runs (changed callback identity, StrictMode, route swap) unsubscribes and resubscribes in
+ * the same commit; without a grace period that leaves and rejoins the channel, and every private
+ * join costs the database one `realtime.authorize` call.
+ */
+export const LIVE_SIGNAL_LEAVE_GRACE_MS = 5_000;
 
 const topics = new Map<string, TopicEntry>();
 
@@ -79,12 +91,12 @@ export function subscribeToLiveSignal(
     void supabase.realtime
       .setAuth()
       .then(async () => {
-        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        if (topics.get(topic) !== created || created.closed) return;
         // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
         // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
         const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
         if (stale) await supabase.removeChannel(stale);
-        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        if (topics.get(topic) !== created || created.closed) return;
         const channel = supabase.channel(topic, { config: { private: true } });
         created.channel = channel;
         channel
@@ -107,6 +119,10 @@ export function subscribeToLiveSignal(
   }
 
   const subscribed = entry;
+  if (subscribed.teardown) {
+    clearTimeout(subscribed.teardown);
+    subscribed.teardown = undefined;
+  }
   subscribed.listeners.add(listener);
   if (statusListener) {
     subscribed.statusListeners.add(statusListener);
@@ -120,8 +136,13 @@ export function subscribeToLiveSignal(
     subscribed.listeners.delete(listener);
     if (statusListener) subscribed.statusListeners.delete(statusListener);
     if (subscribed.listeners.size > 0) return;
-    if (topics.get(topic) === subscribed) topics.delete(topic);
-    if (subscribed.channel) void supabase.removeChannel(subscribed.channel);
+    subscribed.teardown = setTimeout(() => {
+      subscribed.teardown = undefined;
+      if (subscribed.listeners.size > 0) return;
+      subscribed.closed = true;
+      if (topics.get(topic) === subscribed) topics.delete(topic);
+      if (subscribed.channel) void supabase.removeChannel(subscribed.channel);
+    }, LIVE_SIGNAL_LEAVE_GRACE_MS);
   };
 }
 

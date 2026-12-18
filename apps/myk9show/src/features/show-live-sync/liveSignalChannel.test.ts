@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const channel = { on: vi.fn(), subscribe: vi.fn() };
@@ -22,21 +22,30 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 import {
+  LIVE_SIGNAL_LEAVE_GRACE_MS,
   announcementChangesTopic,
   parseIdSignal,
   subscribeToLiveSignal,
 } from './liveSignalChannel';
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const flush = () =>
+  Promise.resolve()
+    .then(() => Promise.resolve())
+    .then(() => Promise.resolve());
 
 describe('liveSignalChannel', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.clearAllMocks();
     mocks.channel.on.mockReturnValue(mocks.channel);
     mocks.setAuth.mockResolvedValue(undefined);
     mocks.create.mockReturnValue(mocks.channel);
     mocks.getChannels.mockReturnValue([]);
     mocks.remove.mockResolvedValue('ok');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('joins one private channel per topic after auth, shared by every listener', async () => {
@@ -56,7 +65,24 @@ describe('liveSignalChannel', () => {
     stopA();
     expect(mocks.remove).not.toHaveBeenCalled();
     stopB();
+    expect(mocks.remove).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
     expect(mocks.remove).toHaveBeenCalledWith(mocks.channel);
+  });
+
+  it('keeps the channel when a listener returns within the grace period', async () => {
+    const stop = subscribeToLiveSignal('t:regrace', 'e', vi.fn());
+    await flush();
+    stop();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS - 1);
+    const stopAgain = subscribeToLiveSignal('t:regrace', 'e', vi.fn());
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS * 2);
+
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    stopAgain();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
+    expect(mocks.remove).toHaveBeenCalledOnce();
   });
 
   it('passes each payload to every listener', async () => {
@@ -75,8 +101,9 @@ describe('liveSignalChannel', () => {
     stopSecond();
   });
 
-  it('never joins when every listener left while auth was resolving', async () => {
+  it('never joins when every listener left and the grace period ended while auth was resolving', async () => {
     subscribeToLiveSignal('t:early', 'e', vi.fn())();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
     await flush();
 
     expect(mocks.create).not.toHaveBeenCalled();

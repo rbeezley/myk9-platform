@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3230",
+  "kb": 1,
+  "reason": "Backoff for failed Realtime joins (one timer per refused topic, jittered, capped); the saving is runtime requests, the bytes are the cost."
+}

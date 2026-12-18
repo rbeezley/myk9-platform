@@ -133,7 +133,8 @@ export const BUDGETS = {
   // MYK9-3055: the one show catalogue (about 26 rows and their search aliases) lives in the shell's
   // launcher, so it ships in this chunk; it measured 1254.5 KB against main's 1213.3 KB. Raised to
   // about 1.2% above that.
-  routerChunkKb: 1270,
+  // MYK9-3230: the live-channel backoff (about 1 KB) lives in the shell; raised 2 KB for it.
+  routerChunkKb: 1272,
   // Everything the service worker fetches on first visit; MYK9-2585 measured 12322.1 (was 12675.3)
   // with the site-admin pages cached on first use. MYK9-3064: main measured 12543.5, 0.5 KB under,
   // so any new screen tripped it. The club waiver screens and their library load on first use

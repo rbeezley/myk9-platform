@@ -3,6 +3,12 @@ import { clearLoadTrialPacketSnapshots } from '../src/test/load/loadPacketCleanu
 import { PACKET_REQUEST_TIMEOUT_MS } from '../src/test/load/loadPacketCleanupRetry';
 
 const CANONICAL_SHOW_ID = 'dededede-0000-0000-0000-000000000010';
+// MYK9-3192: seed-demo.sql also refuses while any load show (a1090000-...-0010, half-open
+// range) still has packet rows, so the clear covers that range as well.
+const LOAD_SHOW_RANGE = {
+  from: 'a1090000-0000-0000-0010-000000000000',
+  to: 'a1090000-0000-0000-0011-000000000000',
+};
 const projectRef = process.env.LOAD_TEST_PROJECT_REF;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -28,15 +34,21 @@ const client = createClient(`https://${projectRef}.supabase.co`, serviceRoleKey,
   },
 });
 
-clearLoadTrialPacketSnapshots(client, CANONICAL_SHOW_ID)
-  .then(({ objectsRemoved, rowsRemoved }) => {
+async function clearAll(): Promise<void> {
+  for (const [label, scope] of [
+    ['canonical', CANONICAL_SHOW_ID],
+    ['load show', LOAD_SHOW_RANGE],
+  ] as const) {
+    const { objectsRemoved, rowsRemoved } = await clearLoadTrialPacketSnapshots(client, scope);
     console.log(
-      `Removed ${objectsRemoved} canonical trial packet objects and ${rowsRemoved} audit rows.`
+      `Removed ${objectsRemoved} ${label} trial packet objects and ${rowsRemoved} audit rows.`
     );
-  })
-  .catch(error => {
-    console.error(
-      error instanceof Error ? error.message : `Trial packet cleanup failed: ${String(error)}`
-    );
-    process.exitCode = 1;
-  });
+  }
+}
+
+clearAll().catch(error => {
+  console.error(
+    error instanceof Error ? error.message : `Trial packet cleanup failed: ${String(error)}`
+  );
+  process.exitCode = 1;
+});

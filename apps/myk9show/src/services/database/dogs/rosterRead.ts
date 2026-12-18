@@ -73,12 +73,19 @@ export async function readRosterServerFirst<T>({
 }: RosterReadOptions<T>): Promise<RosterResult<T>> {
   const startTime = Date.now();
   let serverError: DatabaseError;
-  try {
-    const { data } = await server();
-    logQuery(table, operation, Date.now() - startTime);
-    return { data, error: null };
-  } catch (error) {
-    serverError = createDatabaseError(error, table, operation);
+  // The browser already says there is no network: go straight to the device copy. Asking the
+  // server first costs the read layer's whole retry wait (seconds) before the same fallback, and
+  // the secretary's dog list stays on its loading skeleton the whole time (MYK9-3137).
+  if (serverUnreachable(null)) {
+    serverError = createDatabaseError(new Error('Failed to fetch'), table, operation);
+  } else {
+    try {
+      const { data } = await server();
+      logQuery(table, operation, Date.now() - startTime);
+      return { data, error: null };
+    } catch (error) {
+      serverError = createDatabaseError(error, table, operation);
+    }
   }
 
   if (!serverUnreachable(serverError)) {

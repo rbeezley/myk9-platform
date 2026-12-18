@@ -69,7 +69,7 @@ import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
-import { handlerClashIsBlocking, proceedBlockedReason } from './proceedGating';
+import { deriveAgreementGate, handlerClashIsBlocking, proceedBlockedReason } from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
 import { useShowHandlersByDog } from './useShowHandlersByDog';
@@ -585,19 +585,18 @@ export function useRegistrationWizardState() {
     isSuccess: agreementQueryResolved,
     isPlaceholderData: agreementIsPlaceholder,
   } = useOrganizationAgreement(currentShow?.organization ?? '');
-  const agreementGateApplies = !!currentShow?.organization;
-  const agreementAnswered =
-    agreementGateApplies && agreementQueryResolved && !agreementIsPlaceholder;
-  const agreementRequired = agreementAnswered && !!entryAgreement;
-  // Order matters: an answer wins, then work in progress, then unknown.
-  // Switching organizations serves the PREVIOUS show's row as placeholder while
-  // the new request runs (isLoading false, isPlaceholderData true, isFetching
-  // true), so keying "unknown" off !answered alone showed a retry error during
-  // an ordinary fetch.
-  const agreementLoadingNow =
-    agreementGateApplies && !agreementAnswered && (agreementLoading || agreementFetching);
-  // Paused offline, or failed. Not "still arriving".
-  const agreementUnavailable = agreementGateApplies && !agreementAnswered && !agreementLoadingNow;
+  const {
+    required: agreementRequired,
+    loadingNow: agreementLoadingNow,
+    unavailable: agreementUnavailable,
+  } = deriveAgreementGate({
+    organization: currentShow?.organization,
+    hasAgreement: !!entryAgreement,
+    isLoading: agreementLoading,
+    isFetching: agreementFetching,
+    isSuccess: agreementQueryResolved,
+    isPlaceholderData: agreementIsPlaceholder,
+  });
 
   // The FULL result, not just the total: the entries panel itemises exactly
   // what this totalled, so the panel, the Next gate and the payment step's

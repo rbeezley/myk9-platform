@@ -231,6 +231,17 @@ describe('dog roster reads, server first (MYK9-1139)', () => {
       expect(ids((await getAllDogs(PERSON)).data)).toEqual(['dog-b']);
     });
 
+    it('does not ask the server at all when the browser reports offline (no retry wait)', async () => {
+      onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      server.dogs = { data: [serverRow('dog-server', 'Never read')], error: null };
+
+      const { data, error } = await getAllDogs(PERSON, true);
+
+      expect(error).toBeNull();
+      expect(ids(data)).toEqual(['dog-a', 'dog-b']);
+      expect(server.pages).toEqual([]);
+    });
+
     it('a cold replica surfaces an error, never an empty roster', async () => {
       mockDogsTable.getAllDogsWithStatus.mockResolvedValue({ rows: [], cold: true });
 

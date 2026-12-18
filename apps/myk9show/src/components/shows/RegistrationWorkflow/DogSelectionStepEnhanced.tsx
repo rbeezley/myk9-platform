@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { getDogBreedLabel, getDogDisplayName, Dog, User } from '@/types/dog-types';
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { getPrimaryRole } from '@/context/authContextHelpers';
@@ -158,8 +159,13 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
   // The debounced normalized term is the network query identity. Local rows
   // still clear immediately from `normalizedSearchQuery` below, while React
   // Query avoids issuing a request for every keystroke.
+  // Offline there is no server to ask: the picker searches the dogs saved on this device and says
+  // so, rather than firing a request that can only fail (MYK9-3137).
+  const online = useIsOnline();
   const serverSearchEnabled =
-    workflowConfig.features.advancedSearch && debouncedSearchQuery.length >= 2;
+    online && workflowConfig.features.advancedSearch && debouncedSearchQuery.length >= 2;
+  const deviceOnlySearch =
+    !online && workflowConfig.features.advancedSearch && normalizedSearchQuery.length >= 2;
   const serverSearchQuery = useQuery({
     queryKey: ['registration-dogs', 'search-all', debouncedSearchQuery],
     queryFn: ({ signal }) => searchAllDogs(debouncedSearchQuery, SEARCH_ALL_DOGS_LIMIT, signal),
@@ -503,6 +509,20 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
               server search is broken, and in that case the list looks healthy
               but is silently incomplete. A secretary who reads "no dogs found"
               during an outage will create a duplicate dog record. */}
+            {deviceOnlySearch && (
+              <p
+                role="status"
+                data-testid="dog-search-device-only"
+                className="mb-3 rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground"
+              >
+                No internet. Searching only the dogs saved on this laptop. A dog that is not saved
+                here will not appear.
+                {offlineFirst &&
+                  canCreateNew &&
+                  ' Add it as a new dog and it will be checked when you reconnect.'}
+              </p>
+            )}
+
             {serverSearchFailed && (
               <div
                 role="alert"

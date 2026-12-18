@@ -141,6 +141,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: load-probe
-          path: apps/myk9show/test-results/load-probe
+          path: |
+            apps/myk9show/test-results/load-probe/probe.md
+            apps/myk9show/test-results/load-probe/probe.json
           if-no-files-found: warn
           retention-days: 30

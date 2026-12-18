@@ -302,6 +302,45 @@ describe('liveSignalChannel', () => {
       stop();
     });
 
+    it('keeps backing off when auth fails right after an online reset', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const stop = subscribeToLiveSignal('t:onlineauth', 'e', vi.fn());
+      await flush();
+      failJoin(0);
+      mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+      window.dispatchEvent(new Event('online'));
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      stop();
+    });
+
+    it('does not leave a dead entry when a listener returns after an idle retry fired', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const first = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      first();
+      const second = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      const third = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      second();
+      third();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS);
+      const back = subscribeToLiveSignal('t:idle', 'e', vi.fn());
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_MAX_MS);
+      await flush();
+      expect(mocks.create.mock.calls.length).toBeGreaterThanOrEqual(2);
+      back();
+    });
+
+    it('never exceeds the cap after jitter', () => {
+      expect(liveSignalRetryDelayMs(50, false, 1)).toBe(LIVE_SIGNAL_RETRY_MAX_MS);
+      expect(liveSignalRetryDelayMs(50, true, 1)).toBe(LIVE_SIGNAL_DENIED_MAX_MS);
+    });
+
     it('caps the wait and never retries a refused topic faster than a normal failure', () => {
       expect(liveSignalRetryDelayMs(50, false, 0.5)).toBe(LIVE_SIGNAL_RETRY_MAX_MS);
       expect(liveSignalRetryDelayMs(50, true, 0.5)).toBe(LIVE_SIGNAL_DENIED_MAX_MS);

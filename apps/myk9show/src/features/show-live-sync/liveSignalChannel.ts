@@ -25,6 +25,8 @@ interface TopicEntry {
   event: string;
   /** Consecutive failed joins, for the backoff. */
   failures?: number;
+  /** True once a join has failed and until one succeeds; a failed re-join keeps backing off. */
+  retrying?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ export function liveSignalRetryDelayMs(failures: number, denied: boolean, random
   const base = denied ? LIVE_SIGNAL_DENIED_BASE_MS : LIVE_SIGNAL_RETRY_BASE_MS;
   const max = denied ? LIVE_SIGNAL_DENIED_MAX_MS : LIVE_SIGNAL_RETRY_MAX_MS;
   const delay = Math.min(max, base * 2 ** Math.max(0, failures - 1));
-  return Math.round(delay * (0.8 + 0.4 * random));
+  return Math.min(max, Math.round(delay * (0.8 + 0.4 * random)));
 }
 
 /**
@@ -158,7 +160,10 @@ export function subscribeToLiveSignal(
       created.retry = setTimeout(() => {
         created.retry = undefined;
         if (topics.get(topic) !== created || created.closed) return;
-        if (created.listeners.size === 0) return;
+        if (created.listeners.size === 0) {
+          release(topic, created);
+          return;
+        }
         joinTopic(topic, event, created);
       }, wait);
     } else {
@@ -202,6 +207,7 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
   const fail = (denied: boolean) => {
     if (topics.get(topic) !== created || created.closed || created.retry) return;
     created.failures = (created.failures ?? 0) + 1;
+    created.retrying = true;
     const channel = created.channel;
     created.channel = null;
     if (channel) void supabase.removeChannel(channel);
@@ -212,7 +218,10 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     created.retry = setTimeout(() => {
       created.retry = undefined;
       if (topics.get(topic) !== created || created.closed) return;
-      if (created.listeners.size === 0) return;
+      if (created.listeners.size === 0) {
+        release(topic, created);
+        return;
+      }
       joinTopic(topic, event, created);
     }, delay);
   };
@@ -238,6 +247,7 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
           created.status = next;
           if (next === 'SUBSCRIBED') {
             created.failures = 0;
+            created.retrying = false;
             backoffMemory.delete(topic);
           }
           for (const current of created.statusListeners) current(next);
@@ -246,7 +256,7 @@ function joinTopic(topic: string, event: string, created: TopicEntry): void {
     })
     .catch(() => {
       if (topics.get(topic) !== created) return;
-      if (created.failures) {
+      if (created.retrying) {
         // A failed re-join: keep backing off rather than leave live listeners on a dead entry.
         for (const current of created.statusListeners) current('CHANNEL_ERROR');
         fail(false);

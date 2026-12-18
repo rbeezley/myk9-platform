@@ -94,18 +94,16 @@ export function useMessageSubscription() {
   // every auth field so permission/scope changes still refresh the subscription.
   const authKey = userWithRoles ? JSON.stringify(userWithRoles) : null;
 
+  // The channels and everything already read live as long as the signed-in identity does. A
+  // membership change below only reads the shows that are new, so it must not tear them down.
   useEffect(() => {
-    if (!authKey) {
-      unsubscribe();
-      return;
-    }
+    if (!authKey) return;
+    return () => unsubscribe();
+  }, [authKey, unsubscribe]);
 
-    subscribe(showIds);
-
-    return () => {
-      unsubscribe();
-    };
-  }, [authKey, showIds, subscribe, unsubscribe]);
+  useEffect(() => {
+    if (authKey) void subscribe(showIds);
+  }, [authKey, showIds, subscribe]);
 
   // Healthy subscriptions are stable. Failed initial reads may recover when
   // replication/auth refreshes or connectivity returns, without a polling loop.

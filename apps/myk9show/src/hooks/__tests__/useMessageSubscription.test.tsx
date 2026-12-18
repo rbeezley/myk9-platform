@@ -111,17 +111,17 @@ describe('useMessageSubscription', () => {
     expect(unsubscribeMock).not.toHaveBeenCalled();
   });
 
-  it('releases the old membership and subscribes when a show is added or removed', () => {
+  it('keeps the live subscription and passes the new membership when a show is added or removed', () => {
     const { rerender } = renderHook(() => useMessageSubscription());
     activeShows = [{ showId: 'today-show' }, { showId: 'new-show' }];
     rerender();
     expect(subscribeMock).toHaveBeenLastCalledWith(['new-show', 'today-show']);
-    expect(unsubscribeMock).toHaveBeenCalledTimes(1);
 
     activeShows = [];
     rerender();
     expect(subscribeMock).toHaveBeenLastCalledWith([]);
-    expect(unsubscribeMock).toHaveBeenCalledTimes(2);
+    // The store reads only the new shows and keeps its channels; the hook never tears down.
+    expect(unsubscribeMock).not.toHaveBeenCalled();
   });
 
   it.each([

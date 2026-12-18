@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3221",
+  "kb": 2,
+  "reason": "The batched, paged message read is a new module that replaces the per-show reads; the paging and batching logic cannot shrink further."
+}

@@ -11,6 +11,7 @@ import {
   initialState,
 } from './messageStore.types';
 import { createMessageSubscriptions } from './messageStore.subscription';
+import { applyShowMessages, readShowMessages } from './messageStore.fetch';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase.from.bind(supabase) as (table: string) => any;
@@ -23,103 +24,20 @@ export const useMessageStore = create<MessageState>()((set, get) => ({
     set({ currentUserId: userId });
   },
 
-  fetchThreads: async (showId: string, isCurrent = () => true) => {
+  fetchThreads: (showId: string, isCurrent = () => true) => get().fetchShows([showId], isCurrent),
+
+  fetchShows: async (showIds, isCurrent = () => true, accept = () => true) => {
     try {
-      // Fetch threads (no join — participant_id FK points to auth.users, not people)
-      const { data: threadData, error } = (await db('show_message_threads')
-        .select('id, show_id, participant_id, last_message_at, created_at')
-        .eq('show_id', showId)
-        .order('last_message_at', { ascending: false })) as {
-        data: DbThread[] | null;
-        error: Error | null;
+      const reads = await readShowMessages(showIds, isCurrent);
+      if (!reads) return false;
+      // A show dropped from the membership while this read was in flight is not re-added.
+      const wanted = new Set(showIds.filter(accept));
+      const kept = {
+        ...reads,
+        threads: reads.threads.filter(t => wanted.has(t.show_id)),
+        messages: reads.messages.filter(m => wanted.has(m.show_id)),
       };
-
-      if (error) throw error;
-      if (!isCurrent()) return false;
-
-      const rows = threadData ?? [];
-
-      // Batch-fetch people by auth_user_id (the FK used by participant_id)
-      const participantIds = [...new Set(rows.map(r => r.participant_id))];
-      const peopleMap = new Map<string, string>();
-      if (participantIds.length > 0) {
-        const { data: peopleData } = (await db('people')
-          .select('auth_user_id, first_name, last_name')
-          .in('auth_user_id', participantIds)) as {
-          data: DbPerson[] | null;
-          error: Error | null;
-        };
-        if (!isCurrent()) return false;
-        for (const p of peopleData ?? []) {
-          peopleMap.set(p.auth_user_id, `${p.first_name} ${p.last_name}`.trim());
-        }
-      }
-
-      const threadIds = rows.map(row => row.id);
-      let messagesByThread = new Map<string, Message[]>();
-      if (threadIds.length > 0) {
-        const { data: messageData, error: messageError } = (await db('show_messages')
-          .select('id, show_id, thread_id, sender_id, body, group_label, read_at, created_at')
-          .in('thread_id', threadIds)
-          .order('created_at', { ascending: true })) as {
-          data: DbMessage[] | null;
-          error: Error | null;
-        };
-
-        if (messageError) throw messageError;
-        if (!isCurrent()) return false;
-
-        messagesByThread = (messageData ?? []).reduce((map, row) => {
-          const existing = map.get(row.thread_id) ?? [];
-          existing.push(row as Message);
-          map.set(row.thread_id, existing);
-          return map;
-        }, new Map<string, Message[]>());
-      }
-
-      const currentUserId = get().currentUserId;
-      let unreadCount = 0;
-      const threads: MessageThread[] = rows.map(row => {
-        const name = peopleMap.get(row.participant_id);
-        const messages = messagesByThread.get(row.id) ?? [];
-        const threadUnread = messages.filter(
-          message => message.read_at === null && message.sender_id !== currentUserId
-        ).length;
-        unreadCount += threadUnread;
-        const lastMessage = messages[messages.length - 1];
-        const thread: MessageThread = {
-          id: row.id,
-          show_id: row.show_id,
-          participant_id: row.participant_id,
-          last_message_at: row.last_message_at,
-          created_at: row.created_at,
-          unread_count: threadUnread,
-        };
-        if (name !== undefined) thread.participant_name = name;
-        if (lastMessage?.body) thread.last_message_preview = lastMessage.body.substring(0, 100);
-        return thread;
-      });
-
-      set(state => {
-        const others = state.threads.filter(t => t.show_id !== showId);
-        const nextMessagesByThread = { ...state.messagesByThread };
-        for (const [threadId, messages] of messagesByThread) {
-          // Union by id: a live message that landed while this read was in flight is kept.
-          const merged = new Map(messages.map(m => [m.id, m]));
-          for (const live of state.messagesByThread[threadId] ?? []) {
-            if (!merged.has(live.id)) merged.set(live.id, live);
-          }
-          nextMessagesByThread[threadId] = [...merged.values()].sort((a, b) =>
-            a.created_at.localeCompare(b.created_at)
-          );
-        }
-        const otherUnread = others.reduce((count, thread) => count + (thread.unread_count ?? 0), 0);
-        return {
-          threads: [...others, ...threads],
-          messagesByThread: nextMessagesByThread,
-          unreadCount: otherUnread + unreadCount,
-        };
-      });
+      set(state => applyShowMessages(state, wanted, kept));
       get().recalculateUnread();
       return true;
     } catch (err) {

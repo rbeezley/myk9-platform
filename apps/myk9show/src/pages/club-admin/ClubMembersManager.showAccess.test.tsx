@@ -10,13 +10,17 @@ const {
   countUpcomingClubShows,
   notificationSuccess,
   notificationError,
+  ensureRecentReauth,
 } = vi.hoisted(() => ({
+  ensureRecentReauth: vi.fn(),
   getClubShowManagers: vi.fn(),
   countUpcomingClubShows: vi.fn(),
   setClubShowManagerAccess: vi.fn(),
   notificationSuccess: vi.fn(),
   notificationError: vi.fn(),
 }));
+
+vi.mock('@/features/step-up/ensureRecentReauth', () => ({ ensureRecentReauth }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
@@ -87,8 +91,43 @@ vi.mock('@/lib/notifications', () => ({
 describe('ClubMembersManager show access', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    ensureRecentReauth.mockResolvedValue({ confirmed: true, accessToken: 'token' });
     getClubShowManagers.mockResolvedValue([]);
     countUpcomingClubShows.mockResolvedValue(0);
+  });
+
+  it('makes no grant and says so when the password prompt is cancelled (MYK9-3195)', async () => {
+    ensureRecentReauth.mockResolvedValue({ confirmed: false });
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Actions for Ada Lovelace' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+
+    await waitFor(() => {
+      expect(notificationError).toHaveBeenCalledWith(
+        'Nothing was changed. Confirm your password to change a show secretary.'
+      );
+    });
+    expect(setClubShowManagerAccess).not.toHaveBeenCalled();
+  });
+
+  it('asks for the password before the grant call starts (MYK9-3195)', async () => {
+    const order: string[] = [];
+    ensureRecentReauth.mockImplementation(async () => {
+      order.push('password');
+      return { confirmed: true, accessToken: 'token' };
+    });
+    setClubShowManagerAccess.mockImplementation(async () => {
+      order.push('grant');
+    });
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Actions for Ada Lovelace' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+
+    await waitFor(() => expect(order).toEqual(['password', 'grant']));
   });
 
   it('uses the club-scoped access service and confirms the grant', async () => {
@@ -220,6 +259,7 @@ const hired = {
 describe('ClubMembersManager show secretaries in the one list', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    ensureRecentReauth.mockResolvedValue({ confirmed: true, accessToken: 'token' });
     countUpcomingClubShows.mockResolvedValue(0);
     setClubShowManagerAccess.mockResolvedValue(undefined);
   });

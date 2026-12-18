@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   countUpcomingClubShows: vi.fn(),
   refreshPermissions: vi.fn(),
   navigate: vi.fn(),
+  ensureRecentReauth: vi.fn(),
   notifySuccess: vi.fn(),
   notifyError: vi.fn(),
   databaseUserId: { value: 'person-1' },
@@ -27,6 +28,10 @@ const m = vi.hoisted(() => ({
 vi.mock('react-router-dom', async importOriginal => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => m.navigate,
+}));
+
+vi.mock('@/features/step-up/ensureRecentReauth', () => ({
+  ensureRecentReauth: m.ensureRecentReauth,
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -115,6 +120,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) 
 describe('ClubMembersManager row menu: admin, show secretary and officer titles', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    m.ensureRecentReauth.mockResolvedValue({ confirmed: true, accessToken: 'token' });
     m.databaseUserId.value = 'person-1';
     m.getClubAdmins.mockResolvedValue([
       { personId: 'person-1', personName: 'Ada Lovelace', personEmail: 'ada@example.com' },

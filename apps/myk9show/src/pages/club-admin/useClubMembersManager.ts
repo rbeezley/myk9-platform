@@ -3,7 +3,7 @@
  * ClubMembersManager.tsx for the 500-line cap; the manager renders, this decides.
  */
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useUserStore } from '@/store/userStore';
@@ -27,6 +27,7 @@ import {
 } from '@/services/database/club-memberships';
 import { countUpcomingClubShows } from '@/services/database/clubs';
 import { logger } from '@/services/LoggingService';
+import { ensureRecentReauth } from '@/features/step-up/ensureRecentReauth';
 import { notifications } from '@/lib/notifications';
 import { queryKeys } from '@/lib/queryClient';
 import { useClubShowAccessRequests } from './useClubShowAccessRequests';
@@ -286,6 +287,33 @@ export function useClubMembersManager(clubId: string) {
     setIsRemovalOpen(false);
   };
 
+  // MYK9-3195: the password check comes first, while the button is still idle. Left to the
+  // server's refusal, the prompt opens from inside the request and the button sits on
+  // "Appointing..." until it is answered (same fix as refunds, MYK9-2682).
+  const passwordCheckRef = useRef(false);
+  const changeShowAccess = async (
+    variables: Parameters<typeof toggleShowAccessMutation.mutate>[0],
+    options?: Parameters<typeof toggleShowAccessMutation.mutate>[1]
+  ) => {
+    if (passwordCheckRef.current) return;
+    passwordCheckRef.current = true;
+    let confirmed = false;
+    try {
+      confirmed = (await ensureRecentReauth()).confirmed;
+    } catch (error) {
+      logger.error('Show secretary password check failed', 'club-admin', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      passwordCheckRef.current = false;
+    }
+    if (!confirmed) {
+      notifications.error('Nothing was changed. Confirm your password to change a show secretary.');
+      return;
+    }
+    toggleShowAccessMutation.mutate(variables, options);
+  };
+
   const handleToggleShowAccess = (personId: string, grant: boolean, personName?: string) => {
     if (!grant) {
       const resolvedName =
@@ -297,12 +325,12 @@ export function useClubMembersManager(clubId: string) {
       setIsShowAccessRevokeOpen(true);
       return;
     }
-    toggleShowAccessMutation.mutate({ personId, grant, personName });
+    void changeShowAccess({ personId, grant, personName });
   };
 
   const confirmShowAccessRevoke = () => {
     if (!pendingShowAccessRevoke) return;
-    toggleShowAccessMutation.mutate({
+    void changeShowAccess({
       personId: pendingShowAccessRevoke.personId,
       grant: false,
       personName: pendingShowAccessRevoke.personName,
@@ -313,7 +341,7 @@ export function useClubMembersManager(clubId: string) {
   const handleAppointSecretary = (personId: string) => {
     const person = people.find(candidate => candidate.id === personId);
     const personName = person ? `${person.firstName} ${person.lastName}`.trim() : undefined;
-    toggleShowAccessMutation.mutate(
+    void changeShowAccess(
       { personId, grant: true, personName },
       { onSuccess: () => setShowAppointSecretary(false) }
     );

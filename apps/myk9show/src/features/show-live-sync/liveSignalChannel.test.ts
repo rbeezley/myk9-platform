@@ -336,6 +336,24 @@ describe('liveSignalChannel', () => {
       back();
     });
 
+    it('keeps backing off when a remounted refused topic fails to authenticate on its re-join', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      const first = subscribeToLiveSignal('t:remountauth', 'e', vi.fn());
+      await flush();
+      failJoin(0, 'Unauthorized');
+      first();
+      const again = subscribeToLiveSignal('t:remountauth', 'e', vi.fn());
+      mocks.setAuth.mockRejectedValueOnce(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_BASE_MS);
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_RETRY_BASE_MS * 2);
+      await flush();
+      await vi.advanceTimersByTimeAsync(LIVE_SIGNAL_DENIED_MAX_MS);
+      await flush();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      again();
+    });
+
     it('never exceeds the cap after jitter', () => {
       expect(liveSignalRetryDelayMs(50, false, 1)).toBe(LIVE_SIGNAL_RETRY_MAX_MS);
       expect(liveSignalRetryDelayMs(50, true, 1)).toBe(LIVE_SIGNAL_DENIED_MAX_MS);

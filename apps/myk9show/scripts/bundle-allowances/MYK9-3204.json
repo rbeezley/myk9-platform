@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3204",
-  "kb": 1,
+  "kb": 2,
   "reason": "The at-show page now waits for the provider's scoped pass per table instead of downloading again; the wait and fallback logic is the cost of removing the duplicate sync."
 }

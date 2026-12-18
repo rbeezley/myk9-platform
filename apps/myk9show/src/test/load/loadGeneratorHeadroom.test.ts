@@ -63,9 +63,12 @@ describe('generator headroom across the free runners', () => {
     const shard = { index: 0, count: DISTRIBUTED_G9_SHARD_COUNT };
     expect(generationOptionsFor(shard)).toEqual({
       browserReaderSample: 1,
+      browserReaderSamplePerKind: true,
       maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER,
     });
     expect(generationOptionsFor(undefined).maxBrowserSessions).toBeUndefined();
+    // A smoke run keeps one reader virtual so the fleet is exercised.
+    expect(generationOptionsFor(undefined).browserReaderSamplePerKind).toBeUndefined();
     // The options a shard really gets refuse an over-budget runner.
     const crowded = selectShardAssignments(buildSessionAssignments(G9_NORMAL_SCENARIO), {
       index: 0,

@@ -5,7 +5,7 @@ import { G9_NORMAL_SCENARIO } from './loadScenario';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
 import { LoadVirtualUser, type VirtualUserRequestSample } from './loadVirtualUser';
-import { READER_TABLE_PASSES } from './loadVirtualUserTables';
+import { READER_TABLE_CONCURRENCY, READER_TABLE_PASSES } from './loadVirtualUserTables';
 
 function recordingFetch() {
   const urls: string[] = [];
@@ -416,10 +416,10 @@ describe('virtual-user lifecycle accounting (MYK9-126)', () => {
       user.start(() => {});
       vi.advanceTimersByTime(60_000);
       for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
-      // Every table starts at once, with the completed-shows lookup: each begins with a request
-      // that never answers.
+      // The first tables start (the app's four at a time) with the completed-shows lookup: each
+      // begins with a request that never answers.
       const issuedAtBoundary = issued;
-      expect(issuedAtBoundary).toBe(READER_TABLE_PASSES.length + 1);
+      expect(issuedAtBoundary).toBe(READER_TABLE_CONCURRENCY + 1);
 
       user.stop();
       await user.drain();

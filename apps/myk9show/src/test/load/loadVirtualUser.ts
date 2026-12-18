@@ -69,6 +69,12 @@ export interface LoadVirtualUserOptions {
    * app's poll is unscoped, so what each role receives is decided by RLS alone.
    */
   readonly role: VirtualUserRole;
+  /**
+   * Shows an exhibitor reader attends, as an exhibitor-only phone remembers them (opened online or
+   * named in its own entries). Armband reads then ask for these shows only, as the app's do
+   * (MYK9-3018). Leave unset for staff; an empty list asks for no shows, as the app's does.
+   */
+  readonly attendedShowIds?: readonly string[];
   readonly fetchImpl?: typeof fetch;
   /**
    * Count every pass, as the app does with `replicationCountCadence` off. Default
@@ -252,6 +258,13 @@ export class LoadVirtualUser {
       },
       pageEndsRead: this.pageEndsRead,
       enrichmentCache: this.enrichmentCache,
+      attendedShowIds:
+        // The app's kill switch (`features.replicationAttendedShowsOnly`) turns the filter off.
+        features.replicationAttendedShowsOnly &&
+        this.options.role === 'exhibitor' &&
+        this.options.attendedShowIds
+          ? this.options.attendedShowIds
+          : null,
       deltaPlan: (table, bufferMs) =>
         this.changeProbe.plan(table, this.watermarks.get(table)?.since ?? 0, bufferMs),
       probeChanges: () =>

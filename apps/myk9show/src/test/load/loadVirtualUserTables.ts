@@ -1,4 +1,5 @@
 import { features } from '@/config/features';
+import { createConcurrencyLimiter } from '../../providers/createConcurrencyLimiter';
 import type { ReaderContext } from './loadVirtualUserContext';
 import { enrichClassRows, type EnrichableClassRow } from './loadVirtualUserEnrichment';
 
@@ -272,8 +273,15 @@ async function syncJudgeAssignments(ctx: ReaderContext): Promise<void> {
  * multi-page full read lifts the watermark from its first page only. The
  * count-mismatch and 24 h full-sync branches are not modelled.
  */
+/** `attendedIdList`'s empty-list stand-in: matches no row, so "no shows" is still a filter. */
+const NO_SHOW_ID = '00000000-0000-0000-0000-000000000000';
+
 async function syncArmbands(ctx: ReaderContext): Promise<void> {
-  const assigned: Narrow = query => query.eq('is_available', false);
+  // MYK9-3018: an exhibitor-only device asks for the shows it attends; staff ask for every show.
+  const ids = ctx.attendedShowIds;
+  const attended: Narrow = query =>
+    ids ? query.in('show_id', ids.length > 0 ? [...ids] : [NO_SHOW_ID]) : query;
+  const assigned: Narrow = query => attended(query).eq('is_available', false);
   // Cold = no watermark yet. armbands.updated_at is NOT NULL, so a read that
   // returned rows always moves it; only an empty read leaves the reader cold.
   // The app keeps the assigned-only read while the watermark is zero, even when
@@ -282,7 +290,7 @@ async function syncArmbands(ctx: ReaderContext): Promise<void> {
   // app (holding no rows again) would also read in full.
   const cold = ctx.sinceIso('armbands', 0) === new Date(0).toISOString();
   await countedDelta(ctx, 'armbands', assigned, async () => {
-    if (!cold) return readKeysetDelta(ctx, 'armbands', '*');
+    if (!cold) return readKeysetDelta(ctx, 'armbands', '*', INCREMENTAL_BUFFER_MS, attended);
     const rows: TimestampedRow[] = [];
     let firstPage: TimestampedRow[] = [];
     let cursor: { updatedAt: string; id: string } | undefined;
@@ -366,10 +374,22 @@ async function lookupCompletedShows(ctx: ReaderContext): Promise<void> {
 }
 
 /**
+ * `MAX_PARALLEL_TABLE_DOWNLOADS` in `providers/ReplicationSyncProvider.tsx` (MYK9-3015), restated
+ * because that module reaches the app's Supabase client; `loadVirtualUser.fidelity.test.ts` pins it.
+ */
+export const READER_TABLE_CONCURRENCY = 4;
+
+/**
  * One full pass: the change probe first (MYK9-3017, the provider sends it before any table
- * starts), then every table at once, as `Promise.all` over the replicated tables does.
+ * starts), then the tables. A device runs at most `READER_TABLE_CONCURRENCY` table downloads at
+ * once, started in table order, so a reader never fires all nine together (MYK9-3208). The
+ * completed-shows lookup is the pass's own request, issued ahead of the tables.
  */
 export async function runReaderPass(ctx: ReaderContext): Promise<void> {
   await ctx.probeChanges();
-  await Promise.all([lookupCompletedShows(ctx), ...READER_TABLE_PASSES.map(({ run }) => run(ctx))]);
+  const limiter = createConcurrencyLimiter(READER_TABLE_CONCURRENCY);
+  await Promise.all([
+    lookupCompletedShows(ctx),
+    ...READER_TABLE_PASSES.map(({ run }) => limiter.run(() => run(ctx))),
+  ]);
 }

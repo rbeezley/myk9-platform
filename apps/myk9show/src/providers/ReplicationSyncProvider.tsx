@@ -80,6 +80,7 @@ import { useDiscardRevertCacheSync } from './useDiscardRevertCacheSync';
 import { useRegistrationsReplicaCacheSync } from './useRegistrationsReplicaCacheSync';
 import {
   classifyTableSyncResults,
+  nextReplicaWarmth,
   tallyDownloadFailures,
   createTablesStatus,
   shouldRequestPostUploadSync,
@@ -256,6 +257,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const syncInFlightRef = useRef(false);
   // MYK9-3207: the last FULL pass finished with every table downloaded (a scoped pass never changes it).
   const replicaWarmRef = useRef(false);
+  // MYK9-3207: bumps whenever the signed-in user changes, so warmth never outlives or crosses an account.
+  const lastAuthUserIdRef = useRef<string | null>(null);
+  const authGenerationRef = useRef(0);
   const passControllerRef = useRef<AbortController | null>(null);
   const failedDownloadTablesRef = useRef<Set<string>>(new Set());
   // The failures the download toast currently names, so a retry of some tables keeps the rest.
@@ -275,7 +279,16 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
     } = supabase.auth.onAuthStateChange((event, session) => {
       // A null session that is not SIGNED_OUT is a refresh that failed offline, not a sign-out:
       // queued changes keep their owner and send on reconnect (MYK9-1992).
-      setIsAuthenticated(!!resolveSessionUser(event, session));
+      const resolvedUser = resolveSessionUser(event, session);
+      setIsAuthenticated(!!resolvedUser);
+      const resolvedUserId = resolvedUser?.id ?? null;
+      if (resolvedUserId !== lastAuthUserIdRef.current) {
+        // A direct account switch fires SIGNED_IN with no SIGNED_OUT; a pass already running for
+        // the old user must not warm the new one.
+        lastAuthUserIdRef.current = resolvedUserId;
+        authGenerationRef.current += 1;
+        replicaWarmRef.current = false;
+      }
       // One user's download-failure history never carries to the next (MYK9-2748).
       if (event === 'SIGNED_OUT') {
         replicaWarmRef.current = false;
@@ -397,6 +410,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
    */
   const triggerSync = useCallback(
     async (targets?: UploadSyncTarget[], onlyTables?: readonly string[]) => {
+      const passAuthGeneration = authGenerationRef.current;
       if (!isAuthenticated) {
         logger.debug('Skipping sync - not authenticated', 'replication');
         return;
@@ -551,8 +565,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         for (const { name, error } of downloadFailures) {
           logger.warn('Table sync failed', 'replication', { name, error });
         }
-        if (!targets && !onlyTables)
-          replicaWarmRef.current = downloadFailures.length === 0 && abortedTables.length === 0;
+        replicaWarmRef.current = nextReplicaWarmth({
+          current: replicaWarmRef.current,
+          isFullPass: !targets && !onlyTables,
+          results: syncResults,
+          sameUser: authGenerationRef.current === passAuthGeneration,
+        });
 
         setStatus(prev => ({
           ...prev,

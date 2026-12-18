@@ -13,10 +13,23 @@ import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncConte
 
 const mocks = vi.hoisted(() => {
   const failing = new Set<string>();
+  const shortOnly = new Set<string>();
+  const authListeners: Array<(event: string, session: unknown) => void> = [];
   const makeTable = (name: string) => ({
     name,
     setMutationManager: vi.fn(),
     sync: vi.fn(async () => {
+      if (shortOnly.has(name)) {
+        return {
+          tableName: name,
+          success: false,
+          operation: 'incremental-sync',
+          rowsAffected: 0,
+          duration: 0,
+          error: 'short',
+          shortReplica: { expected: 5, actual: 3 },
+        };
+      }
       if (failing.has(name)) {
         return {
           tableName: name,
@@ -42,6 +55,8 @@ const mocks = vi.hoisted(() => {
   return {
     makeTable,
     failing,
+    shortOnly,
+    authListeners,
     upload: vi.fn(),
     entries: makeTable('entries'),
     armbands: makeTable('armbands'),
@@ -53,6 +68,7 @@ vi.mock('@/services/database/supabaseClient', async () => ({
     auth: {
       ...(await import('@/test/mocks/providerAuthSession')).providerAuthSessionStub,
       onAuthStateChange: (cb: (event: string, session: unknown) => void) => {
+        mocks.authListeners.push(cb);
         cb('INITIAL_SESSION', { user: { id: 'u1' } });
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
@@ -127,6 +143,8 @@ describe('ReplicationSyncProvider warmth (MYK9-3207)', () => {
   beforeEach(() => {
     latest = null;
     mocks.failing.clear();
+    mocks.shortOnly.clear();
+    mocks.authListeners.length = 0;
     window.localStorage.setItem(ENTRY_VERSION_KEY, '20260620-authenticated-entry-results-view-v2');
     mocks.upload.mockReset().mockResolvedValue([]);
     mocks.entries.getAllLocalIds.mockReset().mockResolvedValue(new Set(['e1']));
@@ -190,5 +208,90 @@ describe('ReplicationSyncProvider warmth (MYK9-3207)', () => {
       await latest!.triggerSync([{ name: 'entries', scopeId: 'show-1' }]);
     });
     expect(latest!.isReplicaWarm?.()).toBe(true);
+  });
+
+  it('is not warmed by a table that came back short', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    mocks.shortOnly.add('trials');
+    await act(async () => {
+      await latest!.triggerSync();
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+  });
+
+  it('forgets warmth on sign-out', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    await act(async () => {
+      await latest!.triggerSync();
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(true);
+    act(() => mocks.authListeners.forEach(cb => cb('SIGNED_OUT', null)));
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+  });
+
+  it('forgets warmth when a different user signs in without a sign-out', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    await act(async () => {
+      await latest!.triggerSync();
+    });
+    act(() => mocks.authListeners.forEach(cb => cb('SIGNED_IN', { user: { id: 'u2' } })));
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+  });
+
+  it('keeps warmth through a token refresh for the same user', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    await act(async () => {
+      await latest!.triggerSync();
+    });
+    act(() => mocks.authListeners.forEach(cb => cb('TOKEN_REFRESHED', { user: { id: 'u1' } })));
+    expect(latest!.isReplicaWarm?.()).toBe(true);
+  });
+
+  it('a pass still running when the user changes does not warm the new user', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => (release = resolve));
+    mocks.upload.mockImplementationOnce(async () => {
+      await gate;
+      return [];
+    });
+    let pass!: Promise<unknown>;
+    act(() => {
+      pass = latest!.triggerSync();
+    });
+    act(() => mocks.authListeners.forEach(cb => cb('SIGNED_IN', { user: { id: 'u2' } })));
+    release();
+    await act(async () => {
+      await pass;
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+  });
+
+  it('a pass still running at sign-out does not warm afterwards', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => (release = resolve));
+    mocks.upload.mockImplementationOnce(async () => {
+      await gate;
+      return [];
+    });
+    let pass!: Promise<unknown>;
+    act(() => {
+      pass = latest!.triggerSync();
+    });
+    act(() => mocks.authListeners.forEach(cb => cb('SIGNED_OUT', null)));
+    release();
+    await act(async () => {
+      await pass;
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+  });
+
+  it('a scoped follow-up for one table never warms a cold replica', async () => {
+    await waitFor(() => expect(latest).not.toBeNull());
+    await act(async () => {
+      await latest!.syncTable('armbands');
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(false);
   });
 });

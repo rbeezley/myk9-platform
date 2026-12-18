@@ -105,3 +105,18 @@ export function shouldRequestPostUploadSync(
 
   return uploadedTables.some(table => replicatedTableNames.has(table));
 }
+
+/**
+ * MYK9-3207: whether the device holds a complete copy for the signed-in user. Only a FULL pass
+ * decides it: every table must be ok (a short replica is not ok) and the same user must still be
+ * signed in when it ends. A scoped pass leaves it as it was.
+ */
+export function nextReplicaWarmth(input: {
+  current: boolean;
+  isFullPass: boolean;
+  results: readonly { ok: boolean }[];
+  sameUser: boolean;
+}): boolean {
+  if (!input.isFullPass) return input.current;
+  return input.sameUser && input.results.every(result => result.ok);
+}

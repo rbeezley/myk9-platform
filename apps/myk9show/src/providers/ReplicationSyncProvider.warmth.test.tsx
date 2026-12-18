@@ -287,10 +287,18 @@ describe('ReplicationSyncProvider warmth (MYK9-3207)', () => {
     expect(latest!.isReplicaWarm?.()).toBe(false);
   });
 
-  it('a scoped follow-up for one table never warms a cold replica', async () => {
+  it('a one-table retry pass never warms a replica another table left short', async () => {
     await waitFor(() => expect(latest).not.toBeNull());
+    mocks.shortOnly.add('dogs');
+    mocks.failing.add('trials');
     await act(async () => {
-      await latest!.syncTable('armbands');
+      await latest!.triggerSync();
+    });
+    expect(latest!.isReplicaWarm?.()).toBe(false);
+
+    mocks.failing.clear();
+    await act(async () => {
+      await latest!.triggerSync(undefined, ['trials']);
     });
     expect(latest!.isReplicaWarm?.()).toBe(false);
   });

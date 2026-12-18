@@ -164,7 +164,12 @@ export class RequestTrafficTally {
   }
 
   observation(nowMs: number = Date.now()): RequestTrafficObservation {
-    if (this.lastSecond !== undefined) this.advance(Math.floor(nowMs / 1_000));
+    if (this.lastSecond !== undefined) {
+      const second = Math.floor(nowMs / 1_000);
+      this.advance(second);
+      // Requests still outstanding at the end count in the final second too.
+      this.recordLevel(this.lastSecond === undefined ? second : Math.max(second, this.lastSecond));
+    }
     return {
       devices: this.devices.map(device => ({ ...device })),
       endpoints: Object.fromEntries(this.endpoints),

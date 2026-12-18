@@ -133,4 +133,12 @@ describe('in-flight across second boundaries', () => {
     expect(merged?.inFlightBySecond[String(second + 2)]).toBe(2);
     expect(merged?.inFlightBySecond[String(second + 4)] ?? 0).toBe(0);
   });
+
+  it('counts a request still outstanding when the observation is taken', () => {
+    const tally = new RequestTrafficTally();
+    tally.device().start('open', `${REST}/dogs`, 'GET', T0 + 500);
+    const observation = tally.observation(T0 + 5_500);
+    const final = String(Math.floor((T0 + 5_500) / 1000));
+    expect(observation.inFlightBySecond[final]).toBe(1);
+  });
 });

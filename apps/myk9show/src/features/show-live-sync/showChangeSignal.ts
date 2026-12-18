@@ -24,6 +24,22 @@ interface RegistryEntry {
   listeners: Set<ShowChangeListener>;
   statusListeners: Set<ShowChangeStatusListener>;
   status?: ShowChangeStatus;
+  /** Pending leave after the last listener went away; a new listener cancels it. */
+  teardown?: ReturnType<typeof setTimeout> | undefined;
+  /** Set once the grace period ended with no listener; a pending join must not go ahead. */
+  closed?: boolean;
+}
+
+/**
+ * How long a show keeps its channel after the last listener leaves. An effect that re-runs
+ * unsubscribes and resubscribes in one commit; without a grace period that leaves and rejoins,
+ * and every private join costs the database one `realtime.authorize` call.
+ */
+export const SHOW_CHANGE_LEAVE_GRACE_MS = 5_000;
+
+/** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
+function hasFailed(status: ShowChangeStatus | undefined): boolean {
+  return status !== undefined && status !== 'SUBSCRIBED';
 }
 
 export function showChangesTopic(showId: string): string {
@@ -88,12 +104,26 @@ function parseShowChangeSignal(value: unknown): ShowChangeSignal | null {
 export function createShowChangeSignalRegistry(client: ShowChangeClient) {
   const entries = new Map<string, RegistryEntry>();
 
+  const release = (showId: string, entry: RegistryEntry): void => {
+    if (entry.closed) return;
+    if (entry.teardown) clearTimeout(entry.teardown);
+    entry.teardown = undefined;
+    entry.closed = true;
+    if (entries.get(showId) === entry) entries.delete(showId);
+    if (entry.channel) void client.removeChannel(entry.channel);
+  };
+
   const subscribe = (
     showId: string,
     listener: ShowChangeListener,
     statusListener?: ShowChangeStatusListener
   ): (() => void) => {
     let entry = entries.get(showId);
+    // An entry held only by the grace period that has since failed must not be reused.
+    if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
+      release(showId, entry);
+      entry = undefined;
+    }
 
     if (!entry) {
       const listeners = new Set<ShowChangeListener>();
@@ -110,7 +140,7 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
         .setAuth()
         .then(() => {
           // Every consumer may have unmounted while auth was resolving.
-          if (entries.get(showId) !== createdEntry || listeners.size === 0) return;
+          if (entries.get(showId) !== createdEntry || createdEntry.closed) return;
 
           const channel = client.channel(showChangesTopic(showId), { config: { private: true } });
           createdEntry.channel = channel;
@@ -136,6 +166,10 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
     }
 
     const subscribedEntry = entry;
+    if (subscribedEntry.teardown) {
+      clearTimeout(subscribedEntry.teardown);
+      subscribedEntry.teardown = undefined;
+    }
     subscribedEntry.listeners.add(listener);
     if (statusListener) {
       subscribedEntry.statusListeners.add(statusListener);
@@ -151,8 +185,16 @@ export function createShowChangeSignalRegistry(client: ShowChangeClient) {
       if (statusListener) subscribedEntry.statusListeners.delete(statusListener);
       if (subscribedEntry.listeners.size > 0) return;
 
-      if (entries.get(showId) === subscribedEntry) entries.delete(showId);
-      if (subscribedEntry.channel) void client.removeChannel(subscribedEntry.channel);
+      if (hasFailed(subscribedEntry.status)) {
+        release(showId, subscribedEntry);
+        return;
+      }
+      if (subscribedEntry.teardown) clearTimeout(subscribedEntry.teardown);
+      subscribedEntry.teardown = setTimeout(() => {
+        subscribedEntry.teardown = undefined;
+        if (subscribedEntry.listeners.size > 0) return;
+        release(showId, subscribedEntry);
+      }, SHOW_CHANGE_LEAVE_GRACE_MS);
     };
   };
 

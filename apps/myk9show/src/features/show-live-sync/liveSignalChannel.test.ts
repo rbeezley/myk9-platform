@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const channel = { on: vi.fn(), subscribe: vi.fn() };
@@ -22,21 +22,31 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 import {
+  LIVE_SIGNAL_LEAVE_GRACE_MS,
   announcementChangesTopic,
   parseIdSignal,
   subscribeToLiveSignal,
 } from './liveSignalChannel';
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+const flush = () =>
+  Promise.resolve()
+    .then(() => Promise.resolve())
+    .then(() => Promise.resolve());
 
 describe('liveSignalChannel', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.clearAllMocks();
     mocks.channel.on.mockReturnValue(mocks.channel);
     mocks.setAuth.mockResolvedValue(undefined);
     mocks.create.mockReturnValue(mocks.channel);
     mocks.getChannels.mockReturnValue([]);
     mocks.remove.mockResolvedValue('ok');
+  });
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 
   it('joins one private channel per topic after auth, shared by every listener', async () => {
@@ -56,7 +66,66 @@ describe('liveSignalChannel', () => {
     stopA();
     expect(mocks.remove).not.toHaveBeenCalled();
     stopB();
+    expect(mocks.remove).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
     expect(mocks.remove).toHaveBeenCalledWith(mocks.channel);
+  });
+
+  it('keeps the channel when a listener returns within the grace period', async () => {
+    const stop = subscribeToLiveSignal('t:regrace', 'e', vi.fn());
+    await flush();
+    stop();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS - 1);
+    const stopAgain = subscribeToLiveSignal('t:regrace', 'e', vi.fn());
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS * 2);
+
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    stopAgain();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
+    expect(mocks.remove).toHaveBeenCalledOnce();
+  });
+
+  it('does not reuse a channel that failed before its listener returned', async () => {
+    const stop = subscribeToLiveSignal('t:failed', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    status('CHANNEL_ERROR');
+    stop();
+    expect(mocks.remove).toHaveBeenCalledOnce();
+
+    const stopAgain = subscribeToLiveSignal('t:failed', 'e', vi.fn());
+    await flush();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    stopAgain();
+  });
+
+  it('drops a channel that fails while held in the grace period', async () => {
+    const stop = subscribeToLiveSignal('t:failgrace', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    stop();
+    status('TIMED_OUT');
+
+    const stopAgain = subscribeToLiveSignal('t:failgrace', 'e', vi.fn());
+    await flush();
+    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    stopAgain();
+  });
+
+  it('removes the channel once even when removal reports CLOSED', async () => {
+    const stop = subscribeToLiveSignal('t:closed', 'e', vi.fn());
+    await flush();
+    const status = mocks.channel.subscribe.mock.calls[0]?.[0] as (s: string) => void;
+    mocks.remove.mockImplementation(async () => {
+      status('CLOSED');
+      return 'ok';
+    });
+    stop();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
+
+    expect(mocks.remove).toHaveBeenCalledOnce();
   });
 
   it('passes each payload to every listener', async () => {
@@ -75,8 +144,9 @@ describe('liveSignalChannel', () => {
     stopSecond();
   });
 
-  it('never joins when every listener left while auth was resolving', async () => {
+  it('never joins when every listener left and the grace period ended while auth was resolving', async () => {
     subscribeToLiveSignal('t:early', 'e', vi.fn())();
+    vi.advanceTimersByTime(LIVE_SIGNAL_LEAVE_GRACE_MS);
     await flush();
 
     expect(mocks.create).not.toHaveBeenCalled();

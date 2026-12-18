@@ -15,6 +15,23 @@ interface TopicEntry {
   listeners: Set<LiveSignalListener>;
   statusListeners: Set<LiveSignalStatusListener>;
   status?: LiveSignalStatus;
+  /** Pending leave after the last listener went away; a new listener cancels it. */
+  teardown?: ReturnType<typeof setTimeout> | undefined;
+  /** Set once the grace period ended with no listener; a pending join must not go ahead. */
+  closed?: boolean;
+}
+
+/**
+ * How long a topic keeps its channel after the last listener leaves. A React effect that
+ * re-runs (changed callback identity, StrictMode, route swap) unsubscribes and resubscribes in
+ * the same commit; without a grace period that leaves and rejoins the channel, and every private
+ * join costs the database one `realtime.authorize` call.
+ */
+export const LIVE_SIGNAL_LEAVE_GRACE_MS = 5_000;
+
+/** A failed or closed channel is never worth keeping: the next subscriber must join afresh. */
+function hasFailed(status: LiveSignalStatus | undefined): boolean {
+  return status !== undefined && status !== 'SUBSCRIBED';
 }
 
 const topics = new Map<string, TopicEntry>();
@@ -70,6 +87,11 @@ export function subscribeToLiveSignal(
   statusListener?: LiveSignalStatusListener
 ): () => void {
   let entry = topics.get(topic);
+  // An entry held only by the grace period that has since failed must not be reused.
+  if (entry && entry.listeners.size === 0 && hasFailed(entry.status)) {
+    release(topic, entry);
+    entry = undefined;
+  }
   if (!entry) {
     const created: TopicEntry = { channel: null, listeners: new Set(), statusListeners: new Set() };
     entry = created;
@@ -79,12 +101,12 @@ export function subscribeToLiveSignal(
     void supabase.realtime
       .setAuth()
       .then(async () => {
-        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        if (topics.get(topic) !== created || created.closed) return;
         // realtime-js `channel(topic)` returns a still-registered channel with that topic, and
         // adding a callback to a joined channel throws. A quick leave-and-return can meet one.
         const stale = supabase.getChannels().find(c => c.topic === `realtime:${topic}`);
         if (stale) await supabase.removeChannel(stale);
-        if (topics.get(topic) !== created || created.listeners.size === 0) return;
+        if (topics.get(topic) !== created || created.closed) return;
         const channel = supabase.channel(topic, { config: { private: true } });
         created.channel = channel;
         channel
@@ -107,6 +129,10 @@ export function subscribeToLiveSignal(
   }
 
   const subscribed = entry;
+  if (subscribed.teardown) {
+    clearTimeout(subscribed.teardown);
+    subscribed.teardown = undefined;
+  }
   subscribed.listeners.add(listener);
   if (statusListener) {
     subscribed.statusListeners.add(statusListener);
@@ -120,9 +146,26 @@ export function subscribeToLiveSignal(
     subscribed.listeners.delete(listener);
     if (statusListener) subscribed.statusListeners.delete(statusListener);
     if (subscribed.listeners.size > 0) return;
-    if (topics.get(topic) === subscribed) topics.delete(topic);
-    if (subscribed.channel) void supabase.removeChannel(subscribed.channel);
+    if (hasFailed(subscribed.status)) {
+      release(topic, subscribed);
+      return;
+    }
+    if (subscribed.teardown) clearTimeout(subscribed.teardown);
+    subscribed.teardown = setTimeout(() => {
+      subscribed.teardown = undefined;
+      if (subscribed.listeners.size > 0) return;
+      release(topic, subscribed);
+    }, LIVE_SIGNAL_LEAVE_GRACE_MS);
   };
+}
+
+function release(topic: string, entry: TopicEntry): void {
+  if (entry.closed) return;
+  if (entry.teardown) clearTimeout(entry.teardown);
+  entry.teardown = undefined;
+  entry.closed = true;
+  if (topics.get(topic) === entry) topics.delete(topic);
+  if (entry.channel) void supabase.removeChannel(entry.channel);
 }
 
 /** Parses `{ id: string }` payloads; null for anything else. */

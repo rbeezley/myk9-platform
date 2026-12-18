@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
+  SHOW_CHANGE_LEAVE_GRACE_MS,
   createShowChangeSignalRegistry,
   showChangesTopic,
   type ShowChangeSignal,
@@ -61,6 +62,14 @@ function createClient() {
 const finishRealtimeAuth = () => Promise.resolve();
 
 describe('showChangeSignal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
   it('authenticates Realtime before joining the private show topic', async () => {
     const fake = createClient();
     const registry = createShowChangeSignalRegistry(fake.client);
@@ -144,8 +153,27 @@ describe('showChangeSignal', () => {
     expect(fake.removeChannel).not.toHaveBeenCalled();
 
     unsubscribeSecond();
+    expect(fake.removeChannel).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
     expect(fake.removeChannel).toHaveBeenCalledOnce();
     expect(fake.removeChannel).toHaveBeenCalledWith(fake.channels[0]);
+  });
+
+  it('keeps the channel when a consumer returns within the grace period', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    unsubscribe();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS - 1);
+    const again = registry.subscribe('show-1', vi.fn());
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS * 2);
+
+    expect(fake.channel).toHaveBeenCalledTimes(1);
+    expect(fake.removeChannel).not.toHaveBeenCalled();
+    again();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
   });
 
   it('does not let old asynchronous cleanup disconnect a rapid re-subscription', async () => {
@@ -162,6 +190,81 @@ describe('showChangeSignal', () => {
     expect(fake.channel).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith({ table: 'classes' });
     expect(fake.removeChannel).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse a channel that failed before its consumer returned', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    fake.channels[0].setStatus('CHANNEL_ERROR');
+    unsubscribe();
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.setAuth).toHaveBeenCalledTimes(2);
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it('drops a channel that fails while held in the grace period', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    unsubscribe();
+    fake.channels[0].setStatus('TIMED_OUT');
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+    expect(fake.channel).toHaveBeenCalledTimes(2);
+    again();
+  });
+
+  it('removes the channel once even when removal reports CLOSED', async () => {
+    const fake = createClient();
+    const registry = createShowChangeSignalRegistry(fake.client);
+    const unsubscribe = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    fake.removeChannel.mockImplementation(async () => {
+      fake.channels[0].setStatus('CLOSED');
+      return 'ok' as const;
+    });
+    unsubscribe();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+
+    expect(fake.removeChannel).toHaveBeenCalledOnce();
+  });
+
+  it('does not reuse an entry whose auth failed while held in the grace period', async () => {
+    const fake = createClient();
+    fake.setAuth.mockRejectedValueOnce(new Error('no session'));
+    const registry = createShowChangeSignalRegistry(fake.client);
+    registry.subscribe('show-1', vi.fn())();
+    await finishRealtimeAuth();
+    await finishRealtimeAuth();
+
+    const again = registry.subscribe('show-1', vi.fn());
+    await finishRealtimeAuth();
+    expect(fake.setAuth).toHaveBeenCalledTimes(2);
+    expect(fake.channel).toHaveBeenCalledTimes(1);
+    again();
+  });
+
+  it('never joins when the grace period ends while auth is still resolving', async () => {
+    const fake = createClient();
+    let resolveAuth: () => void = () => {};
+    fake.setAuth.mockReturnValueOnce(new Promise<void>(resolve => (resolveAuth = resolve)));
+    const registry = createShowChangeSignalRegistry(fake.client);
+    registry.subscribe('show-1', vi.fn())();
+    vi.advanceTimersByTime(SHOW_CHANGE_LEAVE_GRACE_MS);
+    resolveAuth();
+    await finishRealtimeAuth();
+    await finishRealtimeAuth();
+
+    expect(fake.channel).not.toHaveBeenCalled();
   });
 
   it('reports connection state to every registered status listener', async () => {

@@ -36,59 +36,111 @@ describe('useAppHeartbeat', () => {
     vi.useRealTimers();
   });
 
-  it('sends the first beat after a random delay, then one every 2 minutes', () => {
+  const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it('sends the first beat after a random delay, then one every 2 minutes', async () => {
     mount('/', () => 0.5);
     expect(rpc).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(HEARTBEAT_MAX_START_DELAY_MS / 2);
+    await tick(HEARTBEAT_MAX_START_DELAY_MS / 2);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('record_app_heartbeat', {});
-    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    await tick(HEARTBEAT_INTERVAL_MS);
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
-  it('names the show when the address is inside one', () => {
+  it('names the show when the address is inside one', async () => {
     mount(`/at-show/${SHOW}/dogs`);
-    vi.advanceTimersByTime(1);
+    await tick(1);
     expect(rpc).toHaveBeenCalledWith('record_app_heartbeat', { p_show_id: SHOW });
   });
 
-  it('sends nothing for a signed-out visitor', () => {
+  it('sends nothing for a signed-out visitor', async () => {
     auth.user = null;
     mount();
-    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 3);
+    await tick(HEARTBEAT_INTERVAL_MS * 3);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('skips beats while the tab is hidden and stops after unmount', () => {
+  it('skips beats while the tab is hidden and stops after unmount', async () => {
     const { unmount } = mount();
     setVisibility('hidden');
-    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
+    await tick(HEARTBEAT_INTERVAL_MS * 2);
     expect(rpc).not.toHaveBeenCalled();
     setVisibility('visible');
     unmount();
-    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
+    await tick(HEARTBEAT_INTERVAL_MS * 2);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('a skipped hidden tick does not delay the beat when the tab comes back', () => {
+  it('a skipped hidden tick does not delay the beat when the tab comes back', async () => {
     mount();
-    vi.advanceTimersByTime(1);
+    await tick(1);
     expect(rpc).toHaveBeenCalledTimes(1);
     setVisibility('hidden');
-    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    await tick(HEARTBEAT_INTERVAL_MS);
     expect(rpc).toHaveBeenCalledTimes(1);
     setVisibility('visible');
     document.dispatchEvent(new Event('visibilitychange'));
+    await tick(1);
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
-  it('beats at once when a tab that slept comes back, and survives a failed call', () => {
+  it('survives a failed call and does not re-beat on a visibility change right after it', async () => {
     rpc.mockRejectedValue(new Error('offline'));
     mount();
-    vi.advanceTimersByTime(1);
+    await tick(1);
     expect(rpc).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(Date.now() + HEARTBEAT_INTERVAL_MS + 1);
     document.dispatchEvent(new Event('visibilitychange'));
+    await tick(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('beats at once when a tab that slept comes back', async () => {
+    mount();
+    await tick(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    setVisibility('hidden');
+    await tick(HEARTBEAT_INTERVAL_MS * 2);
+    setVisibility('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(1);
     expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not stack a second beat while the first is still pending', async () => {
+    rpc.mockReturnValue(new Promise(() => {}));
+    mount();
+    await tick(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + 30_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a beat pending past the stale threshold as failed and backs off before the next', async () => {
+    rpc.mockReturnValue(new Promise(() => {}));
+    mount();
+    await tick(1);
+    // Abandoned at 60 s, then the failure wait (2 min base x2, at least 80%) applies.
+    await tick(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await tick(HEARTBEAT_INTERVAL_MS * 3);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off after a failed beat, then recovers after a success', async () => {
+    rpc.mockResolvedValue({ error: { message: '504' } });
+    mount();
+    await tick(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    // The normal 2-minute tick is now inside the backoff window (at least 192 s).
+    await tick(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    rpc.mockResolvedValue({ error: null });
+    await tick(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    await tick(HEARTBEAT_INTERVAL_MS);
+    expect(rpc).toHaveBeenCalledTimes(3);
   });
 });

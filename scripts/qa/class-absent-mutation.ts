@@ -25,8 +25,8 @@ const mutations: [signature: string, from: string, to: string][] = [
   ['public.tv_class_entry_counts(uuid,uuid[])', ...DROP_ABSENT_FROM_LIST],
   [
     'private.run_order_line_state(text,text,text,boolean,boolean,boolean)',
-    "WHEN lifecycle = 'absent' OR result = 'absent' THEN NULL",
-    "WHEN result = 'absent' THEN NULL",
+    "when v_lifecycle = 'absent' or v_result = 'absent' then null",
+    "when v_result = 'absent' then null",
   ],
 ];
 const sqlLiteral = (text: string) => `'${text.replaceAll("'", "''")}'`;

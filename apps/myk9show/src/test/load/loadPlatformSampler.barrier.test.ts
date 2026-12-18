@@ -24,14 +24,17 @@ function counters(value: number) {
   );
 }
 
+/** Counters that advance on every read, as a live instance's do. */
+function advancingCounters(start: number) {
+  let value = start;
+  return async () => counters((value += 10));
+}
+
 function mockSamples() {
   psql.mockImplementation(async (_command, args: string[]) => ({
     stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
   }));
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => counters(100))
-  );
+  vi.stubGlobal('fetch', vi.fn(advancingCounters(100)));
 }
 
 describe('platform baseline before the load barrier (MYK9-2900)', () => {
@@ -101,7 +104,7 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
         .mockResolvedValueOnce(counters(100))
         .mockRejectedValueOnce(transient())
         .mockRejectedValueOnce(transient())
-        .mockImplementation(async () => counters(130))
+        .mockImplementation(advancingCounters(130))
     );
     const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
     const sampler = await startLoadPlatformSampler(testEnv, 60, { loadStartAtMs });
@@ -132,7 +135,7 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
         .mockResolvedValueOnce(counters(100))
         .mockResolvedValueOnce(new Response('x', { status: 503 }))
         .mockResolvedValueOnce(new Response('x', { status: 503 }))
-        .mockImplementation(async () => counters(130))
+        .mockImplementation(advancingCounters(130))
     );
     const loadStartAtMs = Date.now() + PLATFORM_BASELINE_LEAD_MS;
     const sampler = await startLoadPlatformSampler(testEnv, 60, { loadStartAtMs });
@@ -175,5 +178,55 @@ describe('platform baseline before the load barrier (MYK9-2900)', () => {
     const sampler = await startLoadPlatformSampler(testEnv, 60);
     const result = await sampler.stop();
     expect(result.resourceSampling).toMatchObject({ attempts: 2, succeeded: 2 });
+  });
+
+  it('records unchanged counters as a lost sample, never a healthy one (MYK9-3223)', async () => {
+    // Time must pass, or the interval is 0 s and the series is n/a for that reason alone.
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => counters(100))
+    );
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await sampler.stop();
+
+    expect(result.resourceSeries?.at(-1)?.intervalSeconds).toBe(30);
+    expect(result.resourceSampling).toMatchObject({
+      attempts: 2,
+      succeeded: 1,
+      failures: [{ kind: 'stale-counters', count: 1 }],
+    });
+    expect(result.pressureSummary?.staleSamples).toBe(1);
+    // n/a in the series, so it cannot dilute the IO mean or the peaks.
+    expect(Number.isNaN(result.resourceSeries?.at(-1)?.cpuPercent)).toBe(true);
+    expect(Number.isNaN(result.resourceSeries?.at(-1)?.ioPercent)).toBe(true);
+  });
+
+  it('measures the read after a stale one over the whole stretch, flagged as a gap', async () => {
+    vi.useFakeTimers();
+    psql.mockImplementation(async (_command, args: string[]) => ({
+      stdout: args.at(-1)?.includes('pg_stat_statements') ? '1|2|2|20' : '10',
+    }));
+    const live = advancingCounters(100);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementationOnce(async () => counters(100)) // baseline
+        .mockImplementationOnce(async () => counters(100)) // stale: nothing moved
+        .mockImplementation(live)
+    );
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(60_000); // stale read
+    await vi.advanceTimersByTimeAsync(60_000); // recovery read
+    const result = await sampler.stop();
+
+    const recovered = result.pressureSeries?.find(sample => !sample.flags.includes('stale-cpu'));
+    expect(recovered?.intervalSeconds).toBe(120);
+    expect(recovered?.flags).toContain('gap');
   });
 });

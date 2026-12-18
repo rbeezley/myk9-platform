@@ -36,6 +36,7 @@ import { startLoadPlatformSampler, type LoadPlatformSampler } from './loadPlatfo
 import { countPersistedScores } from './loadPersistence';
 import type { LoadScenario } from './loadScenario';
 import { LoadSessionLifecycle } from './loadSessionLifecycle';
+import { startsSimultaneously } from './loadStartDistribution';
 import { runSetupWithBoundedRetry, startupSlotDelayMs } from './loadStartupStagger';
 import { scheduledStartDelayMs, selectShardAssignments, type LoadShard } from './loadShard';
 import { VirtualUserFleet } from './loadVirtualUserFleet';
@@ -132,7 +133,7 @@ export async function runBrowserLoad(
   let queueTelemetryFailures = 0;
   const lifecycle = new LoadSessionLifecycle(assignments);
   const durationMs = options.smoke ? 30_000 : scenario.durationMs;
-  const rampUpMs = options.smoke ? 0 : scenario.rampUpMs;
+  const rampUpMs = options.smoke || startsSimultaneously(process.env) ? 0 : scenario.rampUpMs;
 
   try {
     generatorSampler = await startLoadGeneratorSampler({
@@ -247,7 +248,9 @@ export async function runBrowserLoad(
     // (MYK9-126). They are prepared once hydrated, and start with the barrier.
     if (virtualUsers) {
       lifecycle.markPrepared(virtualUsers.assignments);
-      for (const assignment of virtualUsers.assignments) lifecycle.markStarted(assignment);
+      for (const assignment of virtualUsers.assignments) {
+        lifecycle.markStarted(assignment, 'virtual');
+      }
     }
     virtualUsers?.start();
     generatorSampler.markLoadStarted();

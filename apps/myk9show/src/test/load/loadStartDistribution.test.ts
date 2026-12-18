@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   loadStartMode,
   renderStartDistribution,
+  simultaneousStartReason,
   startsSimultaneously,
   summarizeStartDistribution,
 } from './loadStartDistribution';
@@ -83,5 +84,19 @@ describe('start mode', () => {
 
   it('refuses an unknown mode rather than silently ramping', () => {
     expect(() => loadStartMode({ LOAD_TEST_START_MODE: 'burst' })).toThrow('LOAD_TEST_START_MODE');
+  });
+});
+
+describe('simultaneous start against the ramped contract', () => {
+  const together = Array.from({ length: 40 }, (_, index) => interval(index, index * 50, 'browser'));
+
+  it('names a mismatch when browsers started together under a ramped scenario', () => {
+    expect(simultaneousStartReason(120_000, together)).toMatch(/simultaneous-start scenario/);
+  });
+
+  it('is silent for a real ramp, a zero-ramp scenario, or no records', () => {
+    expect(simultaneousStartReason(120_000, dec18)).toBeUndefined();
+    expect(simultaneousStartReason(0, together)).toBeUndefined();
+    expect(simultaneousStartReason(120_000, undefined)).toBeUndefined();
   });
 });

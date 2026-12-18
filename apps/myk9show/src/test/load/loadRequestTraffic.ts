@@ -60,6 +60,8 @@ export function endpointKey(url: string): string | undefined {
 }
 
 export interface DeviceTracker {
+  /** The device's workflow began: its first minute is counted from here, not from page setup. */
+  beginWorkflow(nowMs: number): void;
   start(requestId: string, url: string, method: string, nowMs: number): void;
   /** A response arrived (any status). */
   finish(requestId: string, nowMs: number): void;
@@ -85,6 +87,7 @@ export class RequestTrafficTally {
     const stats = { requests: 0, apiRequests: 0, firstMinuteApiRequests: 0, maxInFlight: 0 };
     this.devices.push(stats);
     const inFlight = new Set<string>();
+    let windowStartMs: number | undefined;
     let firstApiAtMs: number | undefined;
     const bump = (nowMs: number) => {
       stats.maxInFlight = Math.max(stats.maxInFlight, inFlight.size);
@@ -101,6 +104,9 @@ export class RequestTrafficTally {
       return true;
     };
     return {
+      beginWorkflow: nowMs => {
+        windowStartMs = nowMs;
+      },
       start: (requestId, url, method, nowMs) => {
         if (method.toUpperCase() === 'OPTIONS') {
           this.preflightRequests += 1;
@@ -110,8 +116,11 @@ export class RequestTrafficTally {
         const key = endpointKey(url);
         if (!key) return;
         stats.apiRequests += 1;
+        // Window opens at the recorded workflow start; a device never marked falls back to its first API request.
         firstApiAtMs ??= nowMs;
-        if (nowMs - firstApiAtMs < FIRST_MINUTE_MS) stats.firstMinuteApiRequests += 1;
+        const opensAt = windowStartMs ?? firstApiAtMs;
+        if (nowMs >= opensAt && nowMs - opensAt < FIRST_MINUTE_MS)
+          stats.firstMinuteApiRequests += 1;
         const known = this.endpoints.has(key) || this.endpoints.size < MAX_ENDPOINT_KEYS;
         const name = known ? key : OVERFLOW_ENDPOINT;
         this.endpoints.set(name, (this.endpoints.get(name) ?? 0) + 1);
@@ -162,7 +171,11 @@ function sumRecords(records: readonly Readonly<Record<string, number>>[]): Recor
   return total;
 }
 
-/** Shards run on different machines at the same wall-clock seconds, so same-second peaks add. */
+/**
+ * Shards run on different machines at the same wall-clock seconds, so same-second
+ * peaks add. Each peak may fall at a different moment inside its second, so the sum
+ * is an upper bound on true concurrency, not a measurement of it.
+ */
 export function mergeRequestTraffic(
   parts: readonly (RequestTrafficObservation | undefined)[]
 ): RequestTrafficObservation | undefined {
@@ -203,7 +216,7 @@ export function renderRequestTraffic(traffic: RequestTrafficObservation | undefi
     `- API requests per device, median / p95 / max: ${spread(devices.map(d => d.apiRequests))}`,
     `- API requests in each device's first minute, median / p95 / max (budget target: under 60): ${spread(devices.map(d => d.firstMinuteApiRequests))}`,
     `- Peak in-flight API requests per device, median / p95 / max: ${spread(devices.map(d => d.maxInFlight))}`,
-    `- Peak in-flight API requests across all browsers in one second: ${fleetPeak} (measured; API readers are not included)`,
+    `- Peak in-flight API requests across all browsers in one second: at most ${fleetPeak} (upper bound: per-shard peaks within the same second are summed; API readers are not included)`,
     `- Browser cancellations by reason: ${cancels.length === 0 ? 'none' : cancels.map(([reason, count]) => `${reason} ${count}`).join('; ')}`,
     '- Not measured here (read from Supabase logs after the run): server 504s, statement cancellations, connection-acquisition failures, requests waiting for a pooled connection',
     '',
@@ -229,6 +242,6 @@ export function requestTrafficSummaryRows(
   const fleetPeak = Math.max(0, ...Object.values(traffic.inFlightBySecond));
   return [
     `| API requests in a device's first minute, median / p95 / max | ${spread(firstMinute)} |`,
-    `| In-flight API requests, per device p95 / all browsers peak | ${inFlight.length > 0 ? nearestRank(inFlight, 0.95) : 'n/a'} / ${fleetPeak} |`,
+    `| In-flight API requests, per device p95 / all browsers peak (upper bound) | ${inFlight.length > 0 ? nearestRank(inFlight, 0.95) : 'n/a'} / ${fleetPeak} |`,
   ];
 }

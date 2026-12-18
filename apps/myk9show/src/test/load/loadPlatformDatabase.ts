@@ -10,14 +10,16 @@
 
 /**
  * Connections, those running a statement, and those running one that is blocked on
- * a lock, I/O, a buffer or an inter-process wait. Same single query and cost as
+ * a lock, I/O, a buffer or an inter-process wait. The probe's own backend is
+ * excluded from both, so an idle database reports zero running statements. Same single query and cost as
  * the old bare connection count, which the first column still is.
  */
 export const CONNECTION_ACTIVITY_SQL = `
 SELECT count(*),
-       count(*) FILTER (WHERE state = 'active'),
+       count(*) FILTER (WHERE state = 'active' AND pid <> pg_backend_pid()),
        count(*) FILTER (
-         WHERE state = 'active' AND wait_event_type IN ('Lock', 'LWLock', 'IO', 'BufferPin', 'IPC')
+         WHERE state = 'active' AND pid <> pg_backend_pid()
+           AND wait_event_type IN ('Lock', 'LWLock', 'IO', 'BufferPin', 'IPC')
        )
 FROM pg_stat_activity
 WHERE datname = current_database();

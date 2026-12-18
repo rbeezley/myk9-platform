@@ -103,3 +103,15 @@ describe('merging and rendering', () => {
     expect(text).toContain('API readers are not included');
   });
 });
+
+describe('first-minute window', () => {
+  it('opens at the workflow start, not at page setup or the first request', () => {
+    const tally = new RequestTrafficTally();
+    const d = tally.device();
+    d.beginWorkflow(T0 + 10_000);
+    d.start('early', `${REST}/dogs`, 'GET', T0 + 5_000);
+    d.start('in', `${REST}/dogs`, 'GET', T0 + 30_000);
+    d.start('out', `${REST}/dogs`, 'GET', T0 + 71_000);
+    expect(tally.observation().devices[0].firstMinuteApiRequests).toBe(1);
+  });
+});

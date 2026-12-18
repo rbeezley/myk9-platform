@@ -15,6 +15,7 @@ import type { VirtualUserCadenceMix } from './loadVirtualUserCadenceMix';
 import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
 import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
+import { simultaneousStartReason } from './loadStartDistribution';
 import type { PlatformPressureSample, PlatformPressureSummary } from './loadPlatformPressure';
 import type { DatabaseActivityObservation } from './loadPlatformDatabase';
 import type { RequestTrafficObservation } from './loadRequestTraffic';
@@ -276,7 +277,14 @@ export function evaluateLoadResult(
   // reduced run (the `sessions` input) keeps gate G9 and all its diagnostics,
   // and reads NOT COMPARABLE rather than FAIL, so a real threshold miss on the
   // same run still reads FAIL and the ladder keeps its signal.
-  const notComparableReasons = scenario.gate === 'G9' ? g9ContractMismatches(scenario) : [];
+  const startReason =
+    scenario.gate === 'G9'
+      ? simultaneousStartReason(scenario.rampUpMs, lifecycle?.activityIntervals)
+      : undefined;
+  const notComparableReasons =
+    scenario.gate === 'G9'
+      ? [...g9ContractMismatches(scenario), ...(startReason ? [startReason] : [])]
+      : [];
 
   let coverageReasons: string[] = [];
   if (scenario.gate === 'G9') {

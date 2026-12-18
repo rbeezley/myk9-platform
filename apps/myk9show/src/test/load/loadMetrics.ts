@@ -8,6 +8,7 @@ import type { PersistenceFailure } from './loadPersistence';
 import {
   cancelReason,
   RequestTrafficTally,
+  type DeviceTracker,
   type RequestTrafficObservation,
 } from './loadRequestTraffic';
 import {
@@ -89,12 +90,19 @@ export class LoadMetrics {
   private readonly responseTasks = new Set<Promise<void>>();
   private readonly apiErrors = new ApiErrorTally();
   private readonly traffic = new RequestTrafficTally();
+  private readonly deviceByPage = new WeakMap<Page, DeviceTracker>();
+
+  /** The page's workflow began: its first-minute request budget is counted from now. */
+  markWorkflowStarted(page: Page): void {
+    this.deviceByPage.get(page)?.beginWorkflow(Date.now());
+  }
 
   async attach(page: Page): Promise<void> {
     const session = await page.context().newCDPSession(page);
     await session.send('Network.enable');
     const requests = new Map<string, CdpRequestMetadata>();
     const device = this.traffic.device();
+    this.deviceByPage.set(page, device);
     // Failed responses whose body is read for the error code (and, for scoring,
     // the serialization marker). Keyed by request so loadingFinished can find it.
     const failedResponses = new Map<string, { status: number; scoring: boolean }>();

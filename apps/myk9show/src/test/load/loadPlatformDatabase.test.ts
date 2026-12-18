@@ -4,6 +4,7 @@ import {
   parseConnectionActivity,
   parseDatabaseCounters,
   renderDatabaseActivity,
+  CONNECTION_ACTIVITY_SQL,
 } from './loadPlatformDatabase';
 
 describe('connection activity', () => {
@@ -13,6 +14,11 @@ describe('connection activity', () => {
 
   it('still accepts a bare connection count', () => {
     expect(parseConnectionActivity('10')).toEqual({ connections: 10 });
+  });
+
+  it('leaves its own probe out of running and blocked statements', () => {
+    expect(CONNECTION_ACTIVITY_SQL.match(/pid <> pg_backend_pid\(\)/g)).toHaveLength(2);
+    expect(CONNECTION_ACTIVITY_SQL).toMatch(/SELECT count\(\*\),/);
   });
 
   it('refuses garbage', () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   configureChangeProbeReadStore,
+  getChangeProbeEpoch,
   planDeltaReadFrom,
   resetChangeProbeReads,
   type ChangeProbeAnswer,
@@ -71,13 +72,14 @@ describe('change probe read record across page loads (MYK9-3198)', () => {
 
   it('still reads for another watermark, another account, or when the probe says changed', async () => {
     const store = memoryStore();
-    store.saved = { 'dogs|scope|user-a': { watermark: W, serverReadAt: W + BUFFER } };
+    // Settled far past W + 1 + BUFFER too, so only the watermark comparison can force the read.
+    store.saved = { 'dogs|scope|user-a': { watermark: W, serverReadAt: W + 3 * BUFFER } };
     configureChangeProbeReadStore(store);
     // A newer watermark than the saved read settled: the saved read says nothing about it.
     expect(
       (
         await planDeltaReadFrom(
-          input({ watermark: W + 1, probe: probe({ watermark: W + 1, serverNow: W + 2 * BUFFER }) })
+          input({ watermark: W + 1, probe: probe({ watermark: W + 1, serverNow: W + 3 * BUFFER }) })
         )
       ).skip
     ).toBe(false);
@@ -88,14 +90,26 @@ describe('change probe read record across page loads (MYK9-3198)', () => {
     expect((await planDeltaReadFrom(input({ forceFullSync: true }))).skip).toBe(false);
   });
 
-  it('drops a read that was in flight when the account boundary reset the record', async () => {
+  it('drops a read whose probe was answered before an account boundary, whenever the table reads', async () => {
     const store = memoryStore();
     configureChangeProbeReadStore(store);
-    const plan = await planDeltaReadFrom(input());
+    const answered = probe({ epoch: getChangeProbeEpoch() });
     resetChangeProbeReads();
+    // The table only reaches its read now, after the reset (it queued behind other downloads).
+    const plan = await planDeltaReadFrom(input({ probe: answered }));
     plan.recordCompleted();
     expect(store.saved).toEqual({});
     expect((await planDeltaReadFrom(input())).skip).toBe(false);
+  });
+
+  it('records a read whose probe was answered after the latest boundary', async () => {
+    const store = memoryStore();
+    configureChangeProbeReadStore(store);
+    resetChangeProbeReads();
+    (
+      await planDeltaReadFrom(input({ probe: probe({ epoch: getChangeProbeEpoch() }) }))
+    ).recordCompleted();
+    expect(Object.keys(store.saved ?? {})).toEqual(['dogs|scope|user-a']);
   });
 
   it('reads on garbage in the store and never throws', async () => {
@@ -134,7 +148,10 @@ describe('change probe read record across page loads (MYK9-3198)', () => {
   it('rewrites the store when the watermark moves', async () => {
     const store = memoryStore();
     configureChangeProbeReadStore(store);
-    (await planDeltaReadFrom(input())).recordCompleted();
+    // Settled at W + 2 * BUFFER, beyond W + 5 + BUFFER, so only the watermark change forces a write.
+    (
+      await planDeltaReadFrom(input({ probe: probe({ serverNow: W + 2 * BUFFER }) }))
+    ).recordCompleted();
     (
       await planDeltaReadFrom(
         input({ watermark: W + 5, probe: probe({ watermark: W + 5, serverNow: W + 5 + BUFFER }) })

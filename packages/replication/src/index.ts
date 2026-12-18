@@ -155,6 +155,7 @@ export { ABORTED_SYNC_MESSAGE, abortableWait } from './abortable';
 export {
   resetChangeProbeReads,
   configureChangeProbeReadStore,
+  getChangeProbeEpoch,
   planDeltaReadFrom,
 } from './changeProbeSkip';
 export type { ChangeProbeReadStore } from './changeProbeSkip';

@@ -32,6 +32,12 @@ export interface ChangeProbeAnswer {
   serverNow: number;
   /** The signed-in account the probe ran as: a read recorded for one account never skips another's. */
   account: string;
+  /**
+   * `getChangeProbeEpoch()` taken BEFORE the probe bound `account`. A table can reach its read long
+   * after the probe (it queues behind other downloads), so the guard against recording a departed
+   * account's read must count resets since the probe, not since the table's own read began.
+   */
+  epoch?: number;
 }
 
 export interface DeltaReadPlan {
@@ -92,6 +98,11 @@ let hydrated = false;
 // Bumped by every reset: a read that began under the previous account must not record into the next.
 let resetEpoch = 0;
 
+/** Count of resets so far; a probe stamps it into its answers (`ChangeProbeAnswer.epoch`). */
+export function getChangeProbeEpoch(): number {
+  return resetEpoch;
+}
+
 /** Keep completed reads across page loads (`null` turns it off). */
 export function configureChangeProbeReadStore(store: ChangeProbeReadStore | null): void {
   readStore = store;
@@ -146,7 +157,7 @@ export async function planDeltaReadFrom(input: PlanInput): Promise<DeltaReadPlan
     return READ;
   }
   hydrate();
-  const startedEpoch = resetEpoch;
+  const startedEpoch = probe.epoch ?? resetEpoch;
   const key = `${readKey}|${probe.account}`;
   const last = lastCompletedRead.get(key);
   const settled =

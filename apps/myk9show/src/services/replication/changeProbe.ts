@@ -2,6 +2,7 @@ import { logger } from '@myk9/core';
 import {
   abortableWait,
   configureChangeProbeReadStore,
+  getChangeProbeEpoch,
   resetChangeProbeReads,
   type ChangeProbeAnswer,
 } from '@myk9/replication';
@@ -83,6 +84,8 @@ export async function probeTableChanges(
 ): Promise<Map<string, ChangeProbeAnswer>> {
   const answers = new Map<string, ChangeProbeAnswer>();
   if (!features.replicationChangeProbe) return answers;
+  // Before anything binds the account: a sign-out after this point drops every answer below.
+  const epoch = getChangeProbeEpoch();
   try {
     const watermarks = await abortableWait(readWatermarks(tables, syncScopeId), signal);
     if (watermarks.size === 0) return answers;
@@ -104,7 +107,7 @@ export async function probeTableChanges(
       const changed = parsed.changed[name];
       // A table the server left out, or answered with a non-boolean, reads.
       if (typeof changed !== 'boolean') continue;
-      answers.set(name, { watermark, changed, serverNow: parsed.serverNow, account });
+      answers.set(name, { watermark, changed, serverNow: parsed.serverNow, account, epoch });
     }
     return answers;
   } catch (error) {

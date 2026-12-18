@@ -207,6 +207,7 @@ describe('ReplicationSyncProvider change probe (MYK9-3017)', () => {
             changed: name === 'dogs',
             serverNow: Date.parse(SERVER_NOW),
             account: 'u1',
+            epoch: expect.any(Number),
           },
         }),
       ]);

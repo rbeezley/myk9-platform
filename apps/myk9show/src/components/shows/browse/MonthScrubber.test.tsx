@@ -118,4 +118,11 @@ describe('MonthScrubber', () => {
     offsetLeft.mockRestore();
     offsetWidth.mockRestore();
   });
+
+  it('tells phone visitors the strip scrolls for later months (MYK9-3180)', () => {
+    render(<MonthScrubber shows={[]} value="all" onChange={vi.fn()} />);
+
+    expect(screen.getByText('Swipe for later months')).toHaveClass('sm:hidden');
+    expect(screen.getByRole('radiogroup')).not.toHaveTextContent('Swipe for later months');
+  });
 });

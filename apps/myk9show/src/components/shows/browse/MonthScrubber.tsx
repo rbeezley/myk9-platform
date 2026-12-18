@@ -147,20 +147,24 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
   const monthTiles = tiles.filter(tile => tile.key !== ALL_MONTHS_KEY);
 
   return (
-    <div
-      ref={groupRef}
-      role="radiogroup"
-      aria-label="Filter shows by month"
-      className={cn('flex gap-2', className)}
-    >
-      {allTile && renderTile(allTile, tiles.indexOf(allTile))}
+    <div className={className}>
       <div
-        ref={stripRef}
-        data-testid="month-scrubber"
-        className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
+        ref={groupRef}
+        role="radiogroup"
+        aria-label="Filter shows by month"
+        className="flex gap-2"
       >
-        {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
+        {allTile && renderTile(allTile, tiles.indexOf(allTile))}
+        <div
+          ref={stripRef}
+          data-testid="month-scrubber"
+          className="relative flex min-w-0 flex-1 gap-2 overflow-x-auto hide-scrollbar scroll-shadow-x py-1 -my-1"
+        >
+          {monthTiles.map(tile => renderTile(tile, tiles.indexOf(tile)))}
+        </div>
       </div>
+      {/* Phone only: the strip scrolls sideways and later months sit off-screen (MYK9-3180). */}
+      <p className="mt-1.5 text-xs text-muted-foreground sm:hidden">Swipe for later months</p>
     </div>
   );
 }

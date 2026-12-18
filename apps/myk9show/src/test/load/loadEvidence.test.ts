@@ -163,6 +163,9 @@ describe('load evidence', () => {
       `Sessions configured/prepared/started/completed/failed/peak-active: ${TOTAL} / ${TOTAL} / ${TOTAL} / ${TOTAL - 3} / 3 / ${TOTAL}`
     );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Runner 0: HEALTHY');
+    // Totals are absent from this fixture: the section says so rather than printing zeros.
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain('## Database cost');
+    expect(renderLoadEvidenceMarkdown(evidence)).toContain('Unavailable');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(
       'Backend-latency attribution from browser timings: VALID'
     );
@@ -176,5 +179,34 @@ describe('load evidence', () => {
       evaluation: { ...evaluation, gateEligible: false, informational: true },
     });
     expect(evidence.supportedCeiling).toBe('Not established');
+  });
+
+  it('divides database time by the sessions that started, falling back to configured', () => {
+    const withTotals = {
+      ...observation,
+      platform: {
+        ...observation.platform!,
+        statementTotals: {
+          statements: 1,
+          calls: 880,
+          totalExecTimeMs: 8_800,
+          incomparableStatements: 0,
+        },
+      },
+    };
+    const build = (startedWorkflows: number) =>
+      renderLoadEvidenceMarkdown(
+        buildLoadEvidence({
+          target: { mode: 'e2e', projectRef: 'approved', computeTier: 'Micro', gateEligible: true },
+          scenario: G9_NORMAL_SCENARIO,
+          observation: {
+            ...withTotals,
+            sessionLifecycle: { ...withTotals.sessionLifecycle, startedWorkflows },
+          },
+          evaluation,
+        })
+      );
+    expect(build(10)).toContain('Database time per session: 880 ms');
+    expect(build(0)).toContain(`Sessions: ${TOTAL}`);
   });
 });

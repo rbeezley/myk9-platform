@@ -85,6 +85,18 @@ function assertPlatformPayload(platform: PlatformObservation | undefined): void 
   // reader a PlatformObservation whose declared number is not one.
   if (typeof platform.connectionCap !== 'number') throw incomplete;
   if (!Array.isArray(platform.statementDeltas)) throw incomplete;
+  const totals = platform.statementTotals;
+  if (
+    totals !== undefined &&
+    (typeof totals !== 'object' ||
+      totals === null ||
+      !Number.isFinite(totals.statements) ||
+      !Number.isFinite(totals.calls) ||
+      !Number.isFinite(totals.totalExecTimeMs) ||
+      !Number.isFinite(totals.incomparableStatements))
+  ) {
+    throw incomplete;
+  }
   const capture = platform.scheduledWriteCapture;
   if (capture !== undefined) {
     if (

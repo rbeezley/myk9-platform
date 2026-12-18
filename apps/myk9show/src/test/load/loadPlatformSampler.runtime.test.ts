@@ -54,6 +54,61 @@ describe('runtime platform evidence', () => {
     );
   });
 
+  it('totals every statement and labels the top ones (MYK9-3200)', async () => {
+    const snapshots = ['1|10|10|100\n2|5|5|50', '1|14|14|140\n2|5|5|50\n3|2|2|7'];
+    psql.mockImplementation(async (_command, args: string[]) => {
+      const sql = args.at(-1) ?? '';
+      if (sql.includes('pg_class')) return { stdout: '1|SELECT dogs\n3|OTHER\n' };
+      if (sql.includes('pg_stat_statements')) return { stdout: snapshots.shift() ?? '' };
+      return { stdout: '10' };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => counters(100))
+    );
+    const result = await (await startLoadPlatformSampler(testEnv, 60)).stop();
+
+    expect(result.statementTotals).toEqual({
+      statements: 2,
+      calls: 6,
+      totalExecTimeMs: 47,
+      incomparableStatements: 0,
+    });
+    expect(result.statementWindowMs).toBeGreaterThanOrEqual(0);
+    expect(result.statementDeltas.map(delta => [delta.queryId, delta.label])).toEqual([
+      ['1', 'SELECT dogs'],
+      ['3', 'OTHER'],
+    ]);
+  });
+
+  it('keeps the deltas, without labels, when the label read fails', async () => {
+    const snapshots = ['1|10|10|100', '1|14|14|140'];
+    psql.mockImplementation(async (_command, args: string[]) => {
+      const sql = args.at(-1) ?? '';
+      if (sql.includes('pg_class')) throw new Error('statement timeout');
+      if (sql.includes('pg_stat_statements')) return { stdout: snapshots.shift() ?? '' };
+      return { stdout: '10' };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => counters(100))
+    );
+    const result = await (await startLoadPlatformSampler(testEnv, 60)).stop();
+
+    expect(result.statementDeltas).toHaveLength(1);
+    expect(result.statementDeltas[0]).not.toHaveProperty('label');
+    expect(result.statementTotals?.calls).toBe(4);
+  });
+
+  it('reads one grouped row per statement so roles and nesting are summed', async () => {
+    mockImmediateSamples();
+    await (await startLoadPlatformSampler(testEnv, 60)).stop();
+    const sqls = psql.mock.calls.map(call => String((call[1] as string[]).at(-1)));
+    expect(
+      sqls.some(sql => /GROUP BY queryid/.test(sql) && /sum\(total_exec_time\)/.test(sql))
+    ).toBe(true);
+  });
+
   it('captures bounded scheduled and health-snapshot write deltas when enabled', async () => {
     const snapshots = [
       'cron:continuous-health-check|12\nhealth:cron-health-check:continuous|4',

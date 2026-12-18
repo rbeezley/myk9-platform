@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertBaselineBeforeStart,
+  METRICS_ATTEMPT_TIMEOUT_MS,
   PLATFORM_BASELINE_LEAD_MS,
   PLATFORM_DRAIN_GRACE_MS,
   platformSamplingWindow,
@@ -11,6 +12,13 @@ const START = 1_800_000_000_000;
 const DURATION = 10 * 60 * 1_000;
 
 describe('platform sampling window', () => {
+  it('keeps a retried Metrics API sample inside the 60 s sample interval', () => {
+    // Two attempts that both time out must finish before the next tick, or the next sample is
+    // skipped and counted as a failure (MYK9-3200). 15 s lost 12 of 25 attempts under load.
+    expect(2 * METRICS_ATTEMPT_TIMEOUT_MS).toBeLessThan(60_000);
+    expect(METRICS_ATTEMPT_TIMEOUT_MS).toBeGreaterThan(15_000);
+  });
+
   it('samples at least as long as sessions may still be draining', () => {
     // Sessions flush for up to QUEUE_DRAIN_TIMEOUT_MS after the scenario. Stop
     // sooner and the closing snapshot misses those connections, which biases

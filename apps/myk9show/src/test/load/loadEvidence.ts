@@ -13,6 +13,7 @@ import { assessGeneratorShard } from './loadGeneratorSampler';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { verdictLabel } from './loadVerdict';
 import { renderResourceEvidence } from './loadPlatformResources';
+import { renderDatabaseCost } from './loadStatementCost';
 
 /** The earliest workflow start, so CPU/IO samples read as offsets into the load. */
 function loadStartMs(
@@ -99,6 +100,17 @@ export function buildLoadEvidence(input: {
     observation: input.observation,
     evaluation: input.evaluation,
   };
+}
+
+function renderEvidenceDatabaseCost(evidence: LoadRunEvidence): string {
+  const started = evidence.observation.sessionLifecycle.startedWorkflows;
+  return renderDatabaseCost({
+    platform: evidence.observation.platform,
+    // Sessions that actually ran, falling back to the configured count for an older record.
+    sessions: started > 0 ? started : evidence.scenario.configuredSessions,
+    // The span the totals actually cover (baseline lead and drain included), not the workload's.
+    windowMs: evidence.observation.platform?.statementWindowMs,
+  });
 }
 
 export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
@@ -191,6 +203,8 @@ ${generator || '- Missing'}
 ## Supabase CPU and IO
 
 ${renderResourceEvidence(platform?.resourceSeries, loadStartMs(lifecycle.activityIntervals))}
+
+${renderEvidenceDatabaseCost(evidence)}
 
 ## Workflow failure details
 

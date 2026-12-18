@@ -8,6 +8,13 @@ import type {
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
 import { platformCoverage } from './loadVerdict';
+import {
+  attachStatementLabels,
+  parseStatementLabels,
+  statementLabelSql,
+  statementTotals,
+  TOP_STATEMENTS_IN_EVIDENCE,
+} from './loadStatementCost';
 import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
 import {
   parseScheduledWriteSnapshot,
@@ -25,10 +32,13 @@ class ResourceSampleError extends Error {
 }
 
 const execFileAsync = promisify(execFile);
+// One row per statement: pg_stat_statements keys on (user, database, statement, top-level), so an
+// ungrouped read keeps only the last role's or nested call's row and understates the cost.
 const STATEMENT_SNAPSHOT_SQL = `
-SELECT queryid::text, calls, rows, total_exec_time
+SELECT queryid::text, sum(calls), sum(rows), sum(total_exec_time)
 FROM pg_stat_statements
-WHERE queryid IS NOT NULL;
+WHERE queryid IS NOT NULL
+GROUP BY queryid;
 `;
 const CONNECTION_COUNT_SQL = `
 SELECT count(*)
@@ -95,8 +105,13 @@ export async function startLoadPlatformSampler(
   // baseline, so a cron run in the idle lead is not attributed to the load.
   const scheduledWindowStart = new Date(options.loadStartAtMs ?? Date.now()).toISOString();
   let initialResourcesAt = Date.now();
+  // When each statement snapshot was actually read: the totals cover this span, not the workload's.
+  let baselineAtMs = Date.now();
   const [baseline, initialResources, initialScheduledWrites] = await Promise.all([
-    readStatementBaselineWithRetry(command, options.loadStartAtMs),
+    readStatementBaselineWithRetry(command, options.loadStartAtMs).then(snapshot => {
+      baselineAtMs = Date.now();
+      return snapshot;
+    }),
     // Retried like every other sample. Unprotected, a startup timeout rejects
     // the whole sampler and produces no artifact at all — losing everything in
     // precisely the transient case the retry exists to survive.
@@ -275,8 +290,14 @@ export async function startLoadPlatformSampler(
         }
         await Promise.all(pendingSamples);
 
+        let finalSnapshotAtMs = Date.now();
         const [finalSnapshot, finalScheduledWrites] = await Promise.all([
-          readStatementSnapshot(command).catch(() => undefined),
+          readStatementSnapshot(command)
+            .then(snapshot => {
+              finalSnapshotAtMs = Date.now();
+              return snapshot;
+            })
+            .catch(() => undefined),
           captureScheduledWrites
             ? readScheduledWriteSnapshot(command, scheduledWindowStart)
                 .then(snapshot => ({ snapshot, succeeded: true }))
@@ -314,7 +335,15 @@ export async function startLoadPlatformSampler(
             connectionSuccesses,
           }),
           connectionCap,
-          statementDeltas: finalSnapshot ? statementDeltas(baseline, finalSnapshot) : [],
+          statementDeltas: finalSnapshot
+            ? await withStatementLabels(command, statementDeltas(baseline, finalSnapshot))
+            : [],
+          ...(finalSnapshot
+            ? {
+                statementTotals: statementTotals(baseline, finalSnapshot),
+                statementWindowMs: Math.max(0, finalSnapshotAtMs - baselineAtMs),
+              }
+            : {}),
           scheduledWriteDeltas:
             initialScheduledWrites?.succeeded && finalScheduledWrites?.succeeded
               ? scheduledWriteDeltas(initialScheduledWrites.snapshot, finalScheduledWrites.snapshot)
@@ -344,6 +373,30 @@ async function readScheduledWriteSnapshot(
   return parseScheduledWriteSnapshot(
     await runPsql(command, scheduledWriteSnapshotSql(windowStart))
   );
+}
+
+/**
+ * Statement labels (command and public table or function names, never text) for the rows
+ * the evidence prints, read once after the run. Best effort: a failed read leaves the ids,
+ * which still identify the statements, and never costs the run its telemetry.
+ */
+async function withStatementLabels(
+  command: DatabaseCommand,
+  deltas: StatementDelta[]
+): Promise<StatementDelta[]> {
+  const top = [...deltas]
+    .sort((left, right) => right.totalExecTimeMs - left.totalExecTimeMs)
+    .slice(0, TOP_STATEMENTS_IN_EVIDENCE)
+    .map(delta => delta.queryId);
+  if (top.length === 0) return deltas;
+  try {
+    return attachStatementLabels(
+      deltas,
+      parseStatementLabels(await runPsql(command, statementLabelSql(top)))
+    );
+  } catch {
+    return deltas;
+  }
 }
 
 export function statementDeltas(

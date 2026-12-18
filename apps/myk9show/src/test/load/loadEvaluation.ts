@@ -29,6 +29,8 @@ export interface StatementDelta {
   rows: number;
   totalExecTimeMs: number;
   meanExecTimeMs: number;
+  /** Command plus the public tables or functions it mentions; never statement text. Absent when unavailable. */
+  label?: string;
 }
 
 export interface ScheduledWriteDelta {
@@ -55,6 +57,15 @@ export interface PlatformObservation {
   observedPeakConnections?: number;
   connectionCap: number;
   statementDeltas: readonly StatementDelta[];
+  /** Whole-window totals over every statement, not only the top ones (MYK9-3200). */
+  statementTotals?: {
+    statements: number;
+    calls: number;
+    totalExecTimeMs: number;
+    incomparableStatements: number;
+  };
+  /** Milliseconds between the baseline and closing statement snapshots; the span the totals cover. */
+  statementWindowMs?: number;
   /** Bounded before/after counts for scheduled and health-snapshot writers. */
   scheduledWriteDeltas?: readonly ScheduledWriteDelta[];
   scheduledWriteCapture?: {

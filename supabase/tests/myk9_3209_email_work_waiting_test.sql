@@ -41,7 +41,7 @@ update public.entries set confirmation_email_sent_at = now()
  where id <> '00000000-0000-0000-0000-000003209041' and confirmation_email_sent_at is null;
 update public.entries set reminder_email_status = 'sent'
  where id <> '00000000-0000-0000-0000-000003209041' and reminder_email_status in ('pending', 'failed');
-update public.show_lifecycle_email_jobs set status = 'skipped'
+update public.show_lifecycle_email_jobs set status = 'skipped', skipped_at = now()
  where status in ('ready', 'held');
 
 do $$
@@ -81,22 +81,27 @@ begin
   if private.entry_confirmation_work_waiting() then
     raise exception 'FAIL A.5 a draft show is not work';
   end if;
-  update public.shows set status = 'published', start_date = current_date - 10, end_date = current_date - 9 where id = v_show;
+  -- A trigger derives the show's dates from its trials, so move the trial.
+  update public.trials set date = current_date - 10 where id = '00000000-0000-0000-0000-000003209003';
+  update public.shows set status = 'published', start_date = current_date - 10, end_date = current_date - 10 where id = v_show;
   if private.entry_confirmation_work_waiting() then
     raise exception 'FAIL A.6 a long-over show is not work';
   end if;
   raise notice 'PASS A entry confirmation question';
 
   -- B. exhibitor reminders
-  update public.shows set status = 'published', start_date = current_date + 2, end_date = current_date + 3 where id = v_show;
+  update public.trials set date = current_date + 2 where id = '00000000-0000-0000-0000-000003209003';
+  update public.shows set status = 'published', start_date = current_date + 2, end_date = current_date + 2 where id = v_show;
   if not private.exhibitor_reminder_work_waiting() then
     raise exception 'FAIL B.1 a pending reminder two days out should be work';
   end if;
-  update public.shows set start_date = current_date + 9, end_date = current_date + 10 where id = v_show;
+  update public.trials set date = current_date + 9 where id = '00000000-0000-0000-0000-000003209003';
+  update public.shows set start_date = current_date + 9, end_date = current_date + 9 where id = v_show;
   if private.exhibitor_reminder_work_waiting() then
     raise exception 'FAIL B.2 a show nine days out is not reminder work';
   end if;
-  update public.shows set start_date = current_date + 2, end_date = current_date + 3 where id = v_show;
+  update public.trials set date = current_date + 2 where id = '00000000-0000-0000-0000-000003209003';
+  update public.shows set start_date = current_date + 2, end_date = current_date + 2 where id = v_show;
   update public.entries set reminder_email_status = 'sent' where id = v_entry;
   if private.exhibitor_reminder_work_waiting() then
     raise exception 'FAIL B.3 a sent reminder is not work';
@@ -118,7 +123,7 @@ declare
   v_job uuid;
 begin
   -- Earlier entry updates may have queued held or ready jobs; clear them so C starts empty.
-  update public.show_lifecycle_email_jobs set status = 'skipped' where status in ('ready', 'held');
+  update public.show_lifecycle_email_jobs set status = 'skipped', skipped_at = now() where status in ('ready', 'held');
   if private.lifecycle_drain_work_waiting() then
     raise exception 'FAIL C.0 no ready or held jobs should mean no work';
   end if;

@@ -1,9 +1,49 @@
 import { logger } from '@myk9/core';
-import { abortableWait, type ChangeProbeAnswer } from '@myk9/replication';
+import {
+  abortableWait,
+  configureChangeProbeReadStore,
+  getChangeProbeEpoch,
+  resetChangeProbeReads,
+  type ChangeProbeAnswer,
+} from '@myk9/replication';
+import { onAccountBoundary } from '@/lib/accountBoundary';
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
 
 export const REPLICATION_CHANGES_SINCE_RPC = 'replication_changes_since';
+
+/**
+ * MYK9-3198: completed reads survive a page load, so a returning phone's first pass skips the
+ * quiet tables instead of reading each once. Server clock values only, keyed by account inside
+ * the engine; a sign-out or account switch forgets them.
+ */
+export const CHANGE_PROBE_READS_STORAGE_KEY = 'myk9:changeProbeReads:v1';
+
+configureChangeProbeReadStore({
+  read: () => {
+    try {
+      const raw = globalThis.localStorage?.getItem(CHANGE_PROBE_READS_STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  write: entries => {
+    try {
+      if (Object.keys(entries).length === 0) {
+        globalThis.localStorage?.removeItem(CHANGE_PROBE_READS_STORAGE_KEY);
+        return;
+      }
+      globalThis.localStorage?.setItem(CHANGE_PROBE_READS_STORAGE_KEY, JSON.stringify(entries));
+    } catch {
+      // Storage full or blocked: the next page load reads once, as before.
+    }
+  },
+});
+onAccountBoundary(() => resetChangeProbeReads());
 
 /**
  * MYK9-3017: the tables an untargeted pass may skip, and which metadata slot holds each one's
@@ -44,6 +84,8 @@ export async function probeTableChanges(
 ): Promise<Map<string, ChangeProbeAnswer>> {
   const answers = new Map<string, ChangeProbeAnswer>();
   if (!features.replicationChangeProbe) return answers;
+  // Before anything binds the account: a sign-out after this point drops every answer below.
+  const epoch = getChangeProbeEpoch();
   try {
     const watermarks = await abortableWait(readWatermarks(tables, syncScopeId), signal);
     if (watermarks.size === 0) return answers;
@@ -65,7 +107,7 @@ export async function probeTableChanges(
       const changed = parsed.changed[name];
       // A table the server left out, or answered with a non-boolean, reads.
       if (typeof changed !== 'boolean') continue;
-      answers.set(name, { watermark, changed, serverNow: parsed.serverNow, account });
+      answers.set(name, { watermark, changed, serverNow: parsed.serverNow, account, epoch });
     }
     return answers;
   } catch (error) {

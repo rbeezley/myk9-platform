@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3198",
+  "kb": 2,
+  "reason": "The saved record of completed reads lets a returning phone skip quiet tables on its first sync pass; it is app logic that cannot shrink."
+}

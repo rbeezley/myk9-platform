@@ -34,21 +34,18 @@ const client = createClient(`https://${projectRef}.supabase.co`, serviceRoleKey,
   },
 });
 
-async function clearAll(): Promise<void> {
-  for (const [label, scope] of [
-    ['canonical', CANONICAL_SHOW_ID],
-    ['load show', LOAD_SHOW_RANGE],
-  ] as const) {
-    const { objectsRemoved, rowsRemoved } = await clearLoadTrialPacketSnapshots(client, scope);
+clearLoadTrialPacketSnapshots(client, {
+  showIds: [CANONICAL_SHOW_ID],
+  ranges: [LOAD_SHOW_RANGE],
+})
+  .then(({ objectsRemoved, rowsRemoved }) => {
     console.log(
-      `Removed ${objectsRemoved} ${label} trial packet objects and ${rowsRemoved} audit rows.`
+      `Removed ${objectsRemoved} canonical and load-show trial packet objects and ${rowsRemoved} audit rows.`
     );
-  }
-}
-
-clearAll().catch(error => {
-  console.error(
-    error instanceof Error ? error.message : `Trial packet cleanup failed: ${String(error)}`
-  );
-  process.exitCode = 1;
-});
+  })
+  .catch(error => {
+    console.error(
+      error instanceof Error ? error.message : `Trial packet cleanup failed: ${String(error)}`
+    );
+    process.exitCode = 1;
+  });

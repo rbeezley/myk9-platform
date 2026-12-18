@@ -429,20 +429,21 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       loadSnapshot(before);
       renderHook(() => useNotificationMonitor());
 
-      await setVisibility('hidden');
       let resolveHidden: (snapshot: NotificationSnapshot) => void = () => {};
       mockRefetch.mockImplementationOnce(() => {
-        // The request starts NOW, while hidden, and carries that start.
+        // The request starts NOW and carries that start; the app hides while it is in flight.
         const startedAt = Date.now();
         return new Promise(resolve => {
           resolveHidden = snapshot =>
             resolve({ data: { ...snapshot, startedAt }, dataUpdatedAt: Date.now() });
         });
       });
-      // A show-change signal while hidden starts a refresh that is still in
-      // flight when the user comes back.
+      // A show-change signal starts a refresh that is still in flight when the app
+      // hides and the user comes back. (A signal arriving while already hidden starts
+      // none: MYK9-3205, the resume refresh is the baseline.)
       await emitShowChange();
       expect(mockRefetch).toHaveBeenCalledOnce();
+      await setVisibility('hidden');
 
       const whileAway: NotificationSnapshot = {
         classes: [

@@ -7,15 +7,25 @@ import { supabase } from '@/lib/supabase';
 // PostgREST regardless, since the replica spells status `in_progress` where the
 // processor compares `'In Progress'`.
 
+const CLASS_SNAPSHOT_COLUMNS = `id, name, status, is_scoring_finalized, results_released_at, scores_on_paper,
+         trial:trials!inner(show_id, date, timezone, show:shows(uses_device_scoring))`;
+
 /** Every class of the shows, with the id of each class's trial's show. */
 export async function fetchClassRows(showIds: string[]): Promise<unknown[]> {
   const { data, error } = await supabase
     .from('classes')
-    .select(
-      `id, name, status, is_scoring_finalized, results_released_at, scores_on_paper,
-         trial:trials!inner(show_id, date, timezone, show:shows(uses_device_scoring))`
-    )
+    .select(CLASS_SNAPSHOT_COLUMNS)
     .in('trial.show_id', showIds);
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** MYK9-3205: just these classes, for a live signal that names them. */
+export async function fetchClassRowsById(classIds: string[]): Promise<unknown[]> {
+  const { data, error } = await supabase
+    .from('classes')
+    .select(CLASS_SNAPSHOT_COLUMNS)
+    .in('id', classIds);
   if (error) throw error;
   return data ?? [];
 }
@@ -57,4 +67,14 @@ export async function fetchNotificationSnapshot(
   if (classes.length === 0) return { entries: [], classes };
   const classIds = classes.map(row => (row as { id: string }).id);
   return { entries: await fetchEntryRowsByClass(classIds), classes };
+}
+
+/** MYK9-3205: the snapshot of only the named classes (their rows and every entry in them). */
+export async function fetchClassSnapshot(
+  classIds: string[]
+): Promise<{ entries: unknown[]; classes: unknown[] }> {
+  const classes = await fetchClassRowsById(classIds);
+  if (classes.length === 0) return { entries: [], classes };
+  const found = classes.map(row => (row as { id: string }).id);
+  return { entries: await fetchEntryRowsByClass(found), classes };
 }

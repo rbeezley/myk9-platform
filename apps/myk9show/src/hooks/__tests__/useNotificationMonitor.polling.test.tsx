@@ -255,4 +255,76 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     await advance(30_000);
     expect(deliveredTypes()).toContain('results_posted');
   });
+
+  describe('narrow reads on a live signal (MYK9-3205)', () => {
+    const inCalls = (table: string) => {
+      const out: Array<[string, unknown]> = [];
+      mocks.from.mock.results.forEach((r, i) => {
+        if (mocks.from.mock.calls[i][0] === table) out.push(...(r.value.inArgs ?? []));
+      });
+      return out;
+    };
+
+    beforeEach(() => {
+      mocks.from.mockImplementation((table: keyof typeof mocks.tables) => {
+        const inArgs: Array<[string, unknown]> = [];
+        const chain = {
+          inArgs,
+          select: () => chain,
+          in: (col: string, vals: unknown) => {
+            inArgs.push([col, vals]);
+            return Promise.resolve({ data: mocks.tables[table], error: null });
+          },
+        };
+        return chain;
+      });
+      currentStatus = 'SUBSCRIBED';
+    });
+
+    it('rereads only the named class, not every class of the show', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      expect(inCalls('classes')).toEqual([['trial.show_id', ['show-1']]]);
+
+      setServer({ status: 'In Progress' });
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(inCalls('classes')[1]).toEqual(['id', ['class-1']]);
+      expect(inCalls('view_authenticated_entry_results')[1]).toEqual(['class_id', ['class-1']]);
+      expect(deliveredTypes()).toContain('class_starting');
+    });
+
+    it('ignores paperwork changes', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'paperwork_prints' });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(fromCalls('classes')).toBe(1);
+    });
+
+    it('rereads the whole show for a class that moved or was deleted', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'classes', id: 'class-1' });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(inCalls('classes')[1]).toEqual(['trial.show_id', ['show-1']]);
+    });
+
+    it('coalesces a burst of scoped signals into one read of the union', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(fromCalls('classes')).toBe(2);
+    });
+  });
 });

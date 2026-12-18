@@ -30,7 +30,7 @@ function memoryStore(): ChangeProbeReadStore & { saved: Record<string, unknown> 
   const store = {
     saved: null as Record<string, unknown> | null,
     read: () => store.saved,
-    write: (entries: Record<string, unknown>) => {
+    write: (entries: Parameters<ChangeProbeReadStore['write']>[0]) => {
       store.saved = JSON.parse(JSON.stringify(entries));
     },
   };
@@ -105,9 +105,9 @@ describe('change probe read record across page loads (MYK9-3198)', () => {
     let writes = 0;
     const counting = {
       read: store.read,
-      write: (e: Record<string, unknown>) => (writes++, store.write(e)),
+      write: (e: Parameters<ChangeProbeReadStore['write']>[0]) => (writes++, store.write(e)),
     };
-    configureChangeProbeReadStore(counting as ChangeProbeReadStore);
+    configureChangeProbeReadStore(counting);
     (await planDeltaReadFrom(input())).recordCompleted();
     (
       await planDeltaReadFrom(input({ probe: probe({ changed: true, serverNow: W + 2 * BUFFER }) }))

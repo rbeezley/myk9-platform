@@ -7,6 +7,7 @@ import { useOwnEntryClaims } from './useOwnEntryClaims';
 // holds as paper reads paper with no server at all.
 
 const mocks = vi.hoisted(() => ({
+  placesHook: vi.fn(),
   places: new Map<string, { place: number; claimState: 'live' | 'paper' | 'stale' }>(),
   data: undefined as
     | {
@@ -17,7 +18,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({
-  useMyEntryQueuePlaces: () => mocks.places,
+  useMyEntryQueuePlaces: (...args: unknown[]) => {
+    mocks.placesHook(...args);
+    return mocks.places;
+  },
 }));
 vi.mock('./useShowRingRows', () => ({
   useShowRingRows: () => ({ data: mocks.data }),
@@ -39,6 +43,11 @@ describe('useOwnEntryClaims', () => {
       ],
       usesDeviceScoring: true,
     };
+  });
+
+  it('passes the show so the place poll can slow down while the live channel is connected (MYK9-3193)', () => {
+    renderHook(() => useOwnEntryClaims('show-1', new Set(['a']), entries));
+    expect(mocks.placesHook).toHaveBeenCalledWith(['a'], 'show-1');
   });
 
   it('reads paper from the class this device holds when the server has not answered', async () => {

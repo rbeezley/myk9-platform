@@ -8,10 +8,11 @@ import { useMyEntryQueuePlaces } from '@/hooks/queries/useMyEntryQueuePlaces';
  * a failed read: no entry then has a place to show. The same query `useOwnEntryClaims` reads.
  */
 export function useOwnEntryServerPlaces(
-  ownEntryIds: ReadonlySet<string>
+  ownEntryIds: ReadonlySet<string>,
+  showId?: string
 ): ReadonlyMap<string, number> {
   const ids = useMemo(() => [...ownEntryIds], [ownEntryIds]);
-  const places = useMyEntryQueuePlaces(ids);
+  const places = useMyEntryQueuePlaces(ids, showId);
   return useMemo(() => {
     const byEntryId = new Map<string, number>();
     for (const [entryId, answer] of places) byEntryId.set(entryId, answer.place);

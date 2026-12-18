@@ -414,7 +414,7 @@ lanes. Additions specific to the run:
   action through the shared table. Never push a migration from an unmerged branch.
   The tripwire enforces it: `pnpm qa:prelaunch-tripwire --merge --pr <n>` exits 4 when the PR
   adds a migration (every pre-approved deploy would wait on `supabase db push`). Exit 4 means
-  hold with `needs:operator`; `--accept-migration-hold` is for an attended session only.
+  hold with `needs:operator`; `--accept-migration-hold` is allowed once required checks and the review gate are green (owner, 2026-12-18), but an orchestrate run still holds migration issues.
 - **agy unavailable on an `independent` floor:** leave the PR open and route the unavailable
   reviewer through the shared table. No same-harness substitute, no owner override from an agent
   (the docs-only budget above is the one exception, and only when the run-start approval named it).

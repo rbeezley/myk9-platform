@@ -99,8 +99,109 @@ describe('wording', () => {
       entry('a2', { registrationId: 'reg-a', dogName: 'Maple' })
     );
     const model = buildReviewCardModel([group!]);
-    expect(reviewHeading(group!)).toBe("Review Owner a's entry: Dog a and Maple");
-    expect(reviewDetail(group!, model)).toBe('2 classes · not paid yet');
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Dog a (Novice A) and Maple (Novice A)"
+    );
+    // MYK9-3189 (S1): the balance in the words the Entry Forms list and the open form use.
+    expect(reviewDetail(group!, model)).toBe('2 classes · $0 paid, $45 still due');
+  });
+
+  it('states a part-paid balance, never just "payment received" (MYK9-3189)', () => {
+    const [group] = groupsOf(
+      entry('a', { enrollmentTotalAmount: 27000, enrollmentPaidAmount: 180 })
+    );
+    const model = buildReviewCardModel([group!]);
+    expect(reviewDetail(group!, model)).toBe('1 class · $180 paid, $90 still due');
+  });
+
+  it('says amount not available when the form money did not load', () => {
+    const [group] = groupsOf(entry('a', { enrollmentTotalAmount: undefined }));
+    const model = buildReviewCardModel([group!]);
+    expect(reviewDetail(group!, model)).toBe('1 class · amount not available');
+  });
+
+  it('names only the entries the buttons decide, each with its classes (MYK9-3189)', () => {
+    const [group] = groupsOf(
+      entry('w', { dogId: 'dog-willow', dogName: 'Willow', entryStatus: EntryStatus.ACCEPTED }),
+      entry('r1', { registrationId: 'reg-w', dogId: 'dog-ranger', dogName: 'Ranger' }),
+      entry('r2', {
+        registrationId: 'reg-w',
+        dogId: 'dog-ranger',
+        dogName: 'Ranger',
+        classes: [
+          { id: 'r2-c', classId: 'c2', name: 'Advanced', number: '2', fee: 45, status: 'entered' },
+        ],
+      }),
+      entry('j', { registrationId: 'reg-w', dogId: 'dog-juni', dogName: 'Juni' }),
+      entry('m', { registrationId: 'reg-w', dogId: 'dog-maple', dogName: 'Maple' })
+    );
+    expect(pendingEntryIds(group!)).toEqual(['r1', 'r2', 'j', 'm']);
+    const heading = reviewHeading(group!);
+    expect(heading).toBe(
+      "Review Owner w's entry: Ranger (Novice A, Advanced), Juni (Novice A) and Maple (Novice A)"
+    );
+    expect(heading).not.toContain('Willow');
+    // The count is of the classes the buttons decide, not the whole form's five.
+    expect(reviewDetail(group!, buildReviewCardModel([group!]))).toMatch(/^4 classes · /);
+  });
+
+  it('names a class entered on two days once per day (Codex, PR 5395)', () => {
+    const day = (id: string, trialDate: string, trialNumber: string) =>
+      entry(id, {
+        registrationId: 'reg-a',
+        dogId: 'dog-maple',
+        dogName: 'Maple',
+        classes: [
+          {
+            id: `${id}-c`,
+            classId: `c-${id}`,
+            name: 'Novice A',
+            number: '1',
+            fee: 45,
+            status: 'entered',
+            trialId: `t-${id}`,
+            trialDate,
+            trialNumber,
+          },
+        ],
+      });
+    const [group] = groupsOf(day('a', '2026-11-09', '1'), day('b', '2026-11-10', '2'));
+    expect(pendingEntryIds(group!)).toEqual(['a', 'b']);
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Maple (Novice A on Mon, Nov 9 · Trial 1; Novice A on Tue, Nov 10 · Trial 2)"
+    );
+  });
+
+  it('names the day of the one still pending when the other day is decided (Codex, PR 5395)', () => {
+    const day = (id: string, trialDate: string, overrides: Partial<EntryManagementEntry> = {}) =>
+      entry(id, {
+        registrationId: 'reg-a',
+        dogId: 'dog-maple',
+        dogName: 'Maple',
+        classes: [
+          {
+            id: `${id}-c`,
+            classId: `c-${id}`,
+            name: 'Novice A',
+            number: '1',
+            fee: 45,
+            status: 'entered',
+            trialId: `t-${id}`,
+            trialDate,
+            trialNumber: '1',
+          },
+        ],
+        ...overrides,
+      });
+    const [group] = groupsOf(
+      day('a', '2026-11-09', { entryStatus: EntryStatus.ACCEPTED }),
+      day('b', '2026-11-10')
+    );
+    expect(pendingEntryIds(group!)).toEqual(['b']);
+    expect(reviewHeading(group!)).toBe(
+      "Review Owner a's entry: Maple (Novice A on Tue, Nov 10 · Trial 1)"
+    );
+    expect(reviewDetail(group!, buildReviewCardModel([group!]))).toMatch(/^1 class · /);
   });
 
   it('only decides the entries still pending', () => {

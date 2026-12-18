@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +13,8 @@ import { LedgerNotSavedNote } from './LedgerNotSavedNote';
 import type { LedgerSaveStatus } from './useLedgerDialogSave';
 import { AMOUNT_NOT_AVAILABLE, balanceAfterPayment, type PartialDialog } from './enrollmentPayment';
 import { ReceivedOnField } from './EnrollmentFullPaymentDialog';
+import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
+import type { LedgerMethod } from '@/features/payments/showPaymentLedger';
 
 interface EnrollmentPartialPaymentDialogProps {
   state: PartialDialog;
@@ -27,13 +30,16 @@ interface EnrollmentPartialPaymentDialogProps {
   onConfirm: () => void;
 }
 
+const METHOD_WORD: Record<LedgerMethod, string> = { cash: 'cash', check: 'check' };
+
 /**
- * Controlled dialog for recording a partial (or method-specific) payment.
- * State and the payment write live in the parent EnrollmentCard; this shell
- * owns only the presentation, including the live "covers full balance"
- * vs "remaining after payment" hint.
+ * Controlled dialog for recording part of a form's payment. State and the payment write live in
+ * the parent; this shell owns only the presentation.
  *
  * MYK9-677: the amount is THIS payment, added to what was previously paid.
+ * MYK9-3189 (S3): it leads with what is still due (not the form's original total), asks how the
+ * money arrived with no method chosen in advance, says when the amount is more than is due, and
+ * the button repeats the amount and method so the secretary confirms exactly what is recorded.
  */
 export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDialogProps> = ({
   state,
@@ -45,115 +51,128 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
   saveStatus = 'idle',
   onClose,
   onConfirm,
-}) => (
-  <Dialog open={state.open} onOpenChange={next => !next && onClose()}>
-    <DialogContent className="sm:max-w-sm">
-      <DialogHeader>
-        <DialogTitle>Record Partial Payment</DialogTitle>
-      </DialogHeader>
-      <div className="space-y-3 py-2">
-        <div className="text-sm text-muted-foreground">
-          Total due:{' '}
-          <span className="font-medium text-foreground">
-            {amountUnknown ? AMOUNT_NOT_AVAILABLE : `$${totalDollars.toFixed(2)}`}
-          </span>
-          {!amountUnknown && paidDollars > 0 && (
-            <>
-              {' '}
-              · Previously paid:{' '}
-              <span className="font-medium text-foreground">${paidDollars.toFixed(2)}</span>
-            </>
-          )}
-        </div>
+}) => {
+  const dueDollars = Math.max(0, totalDollars - paidDollars);
+  const amount = parseFloat(state.amountPaid);
+  const amountValid = Boolean(state.amountPaid) && !isNaN(amount) && amount > 0;
+  const overBy =
+    amountValid && !amountUnknown && Math.round(amount * 100) > Math.round(dueDollars * 100)
+      ? amount - dueDollars
+      : 0;
+  const confirmLabel =
+    amountValid && state.method
+      ? `Record ${formatFeeDollars(amount)} ${METHOD_WORD[state.method]} payment`
+      : 'Record payment';
 
-        <Input
-          type="number"
-          min="0.01"
-          step="0.01"
-          placeholder="Amount of this payment ($)"
-          value={state.amountPaid}
-          onChange={e => onChange({ ...state, amountPaid: e.target.value })}
-          autoFocus
-        />
-
-        <div className="flex gap-2">
-          <Button
-            variant={state.method === 'cash' ? 'default' : 'outline'}
-            size="sm"
-            className="flex-1"
-            onClick={() => onChange({ ...state, method: 'cash' })}
-          >
-            Cash
-          </Button>
-          <Button
-            variant={state.method === 'check' ? 'default' : 'outline'}
-            size="sm"
-            className="flex-1"
-            onClick={() => onChange({ ...state, method: 'check' })}
-          >
-            Check
-          </Button>
-        </div>
-
-        {state.method === 'check' && (
-          <Input
-            placeholder="Check number (optional)"
-            value={state.checkNumber}
-            onChange={e => onChange({ ...state, checkNumber: e.target.value })}
-          />
-        )}
-
-        <ReceivedOnField
-          id="partial-payment-received-on"
-          value={state.receivedOn}
-          max={todayInShowZone}
-          onChange={receivedOn => onChange({ ...state, receivedOn })}
-        />
-
-        {(() => {
-          const amt = parseFloat(state.amountPaid);
-          if (!state.amountPaid || isNaN(amt)) {
-            return (
-              <p className="text-xs text-muted-foreground">
-                Enter a payment amount greater than $0 to record this payment.
-              </p>
-            );
-          }
-          if (amountUnknown) {
-            return (
-              <p className="text-xs text-muted-foreground">
-                The payment record has not loaded, so the balance after this payment is not known.
-              </p>
-            );
-          }
-          return (
-            <p className="text-xs text-muted-foreground">
-              {paidDollars + amt >= totalDollars
-                ? 'Covers the full balance. This will mark the entry form paid.'
-                : `Remaining after payment: $${balanceAfterPayment(totalDollars, paidDollars, amt).toFixed(2)}`}
+  return (
+    <Dialog open={state.open} onOpenChange={next => !next && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Record part payment</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          {amountUnknown ? (
+            <p className="text-sm text-muted-foreground">
+              Still due: <span className="font-medium text-foreground">{AMOUNT_NOT_AVAILABLE}</span>
             </p>
-          );
-        })()}
-        <LedgerNotSavedNote status={saveStatus} />
-      </div>
-      <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          onClick={onConfirm}
-          disabled={
-            !state.amountPaid ||
-            !(parseFloat(state.amountPaid) > 0) ||
-            !state.receivedOn ||
-            saveStatus === 'saving'
-          }
-        >
-          Record Payment
-        </Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
-);
+          ) : (
+            <div data-testid="partial-payment-balance">
+              <p className="text-base font-semibold">Still due {formatFeeDollars(dueDollars)}</p>
+              <p className="text-sm text-muted-foreground">
+                Total {formatFeeDollars(totalDollars)} · Paid so far {formatFeeDollars(paidDollars)}
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="partial-payment-amount">Amount received now ($)</Label>
+            <Input
+              id="partial-payment-amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="Amount of this payment ($)"
+              value={state.amountPaid}
+              onChange={e => onChange({ ...state, amountPaid: e.target.value })}
+              autoFocus
+            />
+          </div>
+
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">How did the payment arrive?</legend>
+            <div className="flex gap-2">
+              {(['cash', 'check'] as const).map(method => (
+                <Button
+                  key={method}
+                  type="button"
+                  variant={state.method === method ? 'default' : 'outline'}
+                  size="sm"
+                  className="min-h-11 flex-1"
+                  aria-pressed={state.method === method}
+                  onClick={() => onChange({ ...state, method })}
+                >
+                  {method === 'cash' ? 'Cash' : 'Check'}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+
+          {state.method === 'check' && (
+            <Input
+              aria-label="Check number (optional)"
+              placeholder="Check number (optional)"
+              value={state.checkNumber}
+              onChange={e => onChange({ ...state, checkNumber: e.target.value })}
+            />
+          )}
+
+          <ReceivedOnField
+            id="partial-payment-received-on"
+            value={state.receivedOn}
+            max={todayInShowZone}
+            onChange={receivedOn => onChange({ ...state, receivedOn })}
+          />
+
+          {!amountValid ? (
+            <p className="text-xs text-muted-foreground">
+              Enter a payment amount greater than $0 to record this payment.
+            </p>
+          ) : amountUnknown ? (
+            <p className="text-xs text-muted-foreground">
+              The payment record has not loaded, so the balance after this payment is not known.
+            </p>
+          ) : overBy > 0 ? (
+            <p className="text-sm font-medium text-warning" data-testid="partial-payment-excess">
+              This is {formatFeeDollars(overBy)} more than the {formatFeeDollars(dueDollars)} still
+              due. Check the amount before you record it.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {Math.round(amount * 100) === Math.round(dueDollars * 100)
+                ? 'Covers the full balance. This will mark the entry form paid.'
+                : `Still due after this payment: ${formatFeeDollars(balanceAfterPayment(totalDollars, paidDollars, amount))}`}
+            </p>
+          )}
+          {amountValid && !state.method && (
+            <p className="text-xs text-muted-foreground">Choose cash or check to continue.</p>
+          )}
+          <LedgerNotSavedNote status={saveStatus} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            onClick={onConfirm}
+            disabled={!amountValid || !state.method || !state.receivedOn || saveStatus === 'saving'}
+          >
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
 
 export default EnrollmentPartialPaymentDialog;

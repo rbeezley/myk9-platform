@@ -106,7 +106,7 @@ function renderCard(record: LedgerRecord, paidAmount = 0) {
 
 function openCheckPayment(record: LedgerRecord) {
   renderCard(record);
-  fireEvent.click(screen.getByText('Paid in Full: Check…'));
+  fireEvent.click(screen.getByText('Record check payment in full'));
   fireEvent.change(screen.getByPlaceholderText('Check number (optional)'), {
     target: { value: '1042' },
   });
@@ -115,7 +115,7 @@ function openCheckPayment(record: LedgerRecord) {
 
 function openPartialPayment(record: LedgerRecord) {
   renderCard(record);
-  fireEvent.click(screen.getByText('Partial Payment…'));
+  fireEvent.click(screen.getByText('Record part payment'));
   fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
     target: { value: '35' },
   });
@@ -127,8 +127,8 @@ function openPartialPayment(record: LedgerRecord) {
 
 function openPartialRefund(record: LedgerRecord) {
   renderCard(record, 50);
-  fireEvent.click(screen.getByText('Partial Refund…'));
-  fireEvent.change(screen.getByLabelText(/Refund Amount/i), { target: { value: '20' } });
+  fireEvent.click(screen.getByText('Record part of the money returned'));
+  fireEvent.change(screen.getByLabelText(/Amount returned/i), { target: { value: '20' } });
   fireEvent.change(screen.getByLabelText(/Notes/i), { target: { value: 'handed back at desk' } });
 }
 
@@ -167,23 +167,33 @@ describe('payment and refund dialogs keep what was typed when the save fails (MY
     it('stays open with the amount, method and check number, and says it was not saved', async () => {
       const { record, settle } = deferredRecord();
       openPartialPayment(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      );
 
-      expect(screen.getByRole('button', { name: 'Record Payment' })).toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+      expect(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      ).toBeDisabled();
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      );
       expect(record).toHaveBeenCalledTimes(1);
 
       settle('failed');
       expect(await screen.findByText(/^Not saved\./)).toBeInTheDocument();
       expect(screen.getByPlaceholderText('Amount of this payment ($)')).toHaveValue(35);
       expect(screen.getByPlaceholderText('Check number (optional)')).toHaveValue('2001');
-      expect(screen.getByRole('button', { name: 'Record Payment' })).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      ).toBeEnabled();
     });
 
     it('closes once the write succeeds', async () => {
       const { record, settle } = deferredRecord();
       openPartialPayment(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      );
 
       settle('saved');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -194,23 +204,23 @@ describe('payment and refund dialogs keep what was typed when the save fails (MY
     it('stays open with the amount and notes, and says it was not saved', async () => {
       const { record, settle } = deferredRecord();
       openPartialRefund(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
 
-      expect(screen.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
-      fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+      expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
       expect(record).toHaveBeenCalledTimes(1);
 
       settle('failed');
       expect(await screen.findByText(/^Not saved\./)).toBeInTheDocument();
-      expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(20);
+      expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(20);
       expect(screen.getByLabelText(/Notes/i)).toHaveValue('handed back at desk');
-      expect(screen.getByRole('button', { name: 'Record Refund' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled();
     });
 
     it('closes once the write succeeds', async () => {
       const { record, settle } = deferredRecord();
       openPartialRefund(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
 
       settle('saved');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -238,7 +248,9 @@ describe('payment and refund dialogs keep what was typed when the save fails (MY
     it('Partial Payment keeps the amount and check number and asks to check first', async () => {
       const { record, settle } = deferredRecord();
       openPartialPayment(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      );
 
       settle('unconfirmed');
       expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
@@ -250,12 +262,12 @@ describe('payment and refund dialogs keep what was typed when the save fails (MY
     it('Partial Refund keeps the amount and notes and asks to check first', async () => {
       const { record, settle } = deferredRecord();
       openPartialRefund(record);
-      fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
 
       settle('unconfirmed');
       expect(await screen.findByText(UNCONFIRMED)).toBeInTheDocument();
       expect(screen.queryByText(/^Not saved\./)).not.toBeInTheDocument();
-      expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(20);
+      expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(20);
       expect(screen.getByLabelText(/Notes/i)).toHaveValue('handed back at desk');
     });
   });
@@ -312,11 +324,13 @@ describe('every payment carries its own id, kept for a retry (MYK9-1936)', () =>
       .mockResolvedValueOnce('unconfirmed')
       .mockResolvedValueOnce('saved');
     openPartialPayment(record);
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Record Payment' })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      ).toBeEnabled()
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
 
     expect(sentPaymentId(record, 0)).toBeDefined();
@@ -329,14 +343,16 @@ describe('every payment carries its own id, kept for a retry (MYK9-1936)', () =>
       .mockResolvedValueOnce('unconfirmed')
       .mockResolvedValueOnce('saved');
     openPartialPayment(record);
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Record Payment' })).toBeEnabled()
+      expect(
+        screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ })
+      ).toBeEnabled()
     );
     fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
       target: { value: '20' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
 
     expect(sentPaymentId(record, 0)).toBeDefined();
@@ -347,17 +363,17 @@ describe('every payment carries its own id, kept for a retry (MYK9-1936)', () =>
   it('the next payment after a confirmed save gets a new id', async () => {
     const record = vi.fn<LedgerRecord>().mockResolvedValue('saved');
     openPartialPayment(record);
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     // The same amount and method again is a second payment, not a retry.
     fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
-    fireEvent.click(screen.getByText('Partial Payment…'));
+    fireEvent.click(screen.getByText('Record part payment'));
     fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
       target: { value: '35' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Record \$[\d.]+ (cash|check) payment$/ }));
     await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
 
     expect(sentPaymentId(record, 0)).toBeDefined();

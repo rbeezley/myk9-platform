@@ -99,6 +99,11 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
   },
   'components/announcements/CreateAnnouncementDialog.tsx': { count: 1, reason: 'form toggle' },
   'components/admin/users/BulkRoleEditPanel.tsx': { count: 1, reason: 'role chip in a form' },
+  'components/entries/management/EnrollmentPartialPaymentDialog.tsx': {
+    count: 1,
+    reason:
+      'how a part payment arrived, cash or check, with no default (MYK9-3189); a two-button choice, not a list',
+  },
   'components/shows/RegistrationWorkflow/PaymentStep/ReceivedAsToggle.tsx': {
     count: 1,
     reason:

@@ -16,13 +16,51 @@ const baseProps = {
 };
 
 describe('EnrollmentRefundDialog', () => {
-  it('explains why Record Refund is disabled until a positive amount is entered', () => {
+  it('explains why the record button is disabled until a positive amount is entered', () => {
     render(<EnrollmentRefundDialog {...baseProps} state={makeState()} />);
 
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
+    expect(screen.getByText('Enter an amount greater than $0 to record it.')).toBeInTheDocument();
+  });
+
+  it('says it only records money already returned and sends none (MYK9-3189)', () => {
+    render(<EnrollmentRefundDialog {...baseProps} state={makeState()} />);
+
     expect(
-      screen.getByText('Enter a refund amount greater than $0 to record this refund.')
+      screen.getByRole('heading', { name: 'Record money already returned' })
     ).toBeInTheDocument();
+    const note = screen.getByTestId('refund-moves-no-money');
+    expect(note).toHaveTextContent('It does not send money.');
+    expect(note).toHaveTextContent('use Refund payment on the dog’s entry');
+  });
+
+  it('above the desk money, shows the limit and keeps the amount typed (MYK9-3189)', () => {
+    render(
+      <EnrollmentRefundDialog
+        {...baseProps}
+        refundableDollars={30}
+        state={makeState({ amount: '45', isPartial: true })}
+      />
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'You can record up to $30 returned at the desk.'
+    );
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(45);
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
+  });
+
+  it('allows exactly the desk money', () => {
+    render(
+      <EnrollmentRefundDialog
+        {...baseProps}
+        refundableDollars={30}
+        state={makeState({ amount: '30.00', isPartial: true })}
+      />
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled();
   });
 });
 
@@ -36,23 +74,23 @@ describe('EnrollmentRefundDialog when the amount is not available', () => {
       <EnrollmentRefundDialog {...baseProps} amountUnknown state={makeState({ amount: '50.00' })} />
     );
 
-    expect(screen.queryByText(/\$50\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$50(\.00)?\b/)).not.toBeInTheDocument();
     expect(screen.getByText('Amount not available')).toBeInTheDocument();
     expect(screen.getByTestId('refund-amount-unknown-note')).toHaveTextContent(
       'Record this refund once the form’s payment record loads.'
     );
     expect(screen.queryByText('(pre-filled from paid)')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(null);
-    expect(screen.getByLabelText(/Refund Amount/i)).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(null);
+    expect(screen.getByLabelText(/Amount returned/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
   });
 
   it('quotes the desk money and allows the refund when the amount is known', () => {
     render(<EnrollmentRefundDialog {...baseProps} state={makeState({ amount: '50.00' })} />);
 
-    expect(screen.getByText('$50.00')).toBeInTheDocument();
+    expect(screen.getByText('$50')).toBeInTheDocument();
     expect(screen.queryByText('Amount not available')).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(50);
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeEnabled();
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(50);
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled();
   });
 });

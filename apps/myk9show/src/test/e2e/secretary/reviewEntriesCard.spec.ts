@@ -18,7 +18,7 @@ import {
  *
  * MYK9-2843: the Needs attention "Review entries" card answered in place (MYK9-2833), at a laptop
  * and a phone width. On the Heartland seed's two forms:
- *  - a PAID form (payment received) offers Accept (the one filled button), Waitlist and Open
+ *  - a PAID form (money received, MYK9-3189's balance line) offers Accept (the one filled button), Waitlist and Open
  *    entry, and no Decline, because a paid form is declined on the review screen where its
  *    refund is decided;
  *  - an UNPAID form also offers Decline;
@@ -85,7 +85,8 @@ test.describe('Needs attention: Review entries card', () => {
       await stageWaiting(admin, PAID_FORM_ENTRIES);
       const card = await openDashboard(page, viewport);
 
-      await expect(card.getByText('payment received')).toBeVisible();
+      // MYK9-3189: the balance line, "paid in full" or "$180 paid, $90 still due".
+      await expect(card.getByText(/paid in full|\$[1-9][\d,.]* paid, /)).toBeVisible();
       const accept = card.getByRole('button', { name: /^Accept \d+ entr/ });
       await expect(accept).toBeEnabled();
       await expect(card.getByRole('button', { name: /^Waitlist \d+ entr/ })).toBeEnabled();
@@ -115,7 +116,7 @@ test.describe('Needs attention: Review entries card', () => {
       await stageWaiting(admin, UNPAID_FORM_ENTRIES);
       const card = await openDashboard(page, viewport);
 
-      await expect(card.getByText('not paid yet')).toBeVisible();
+      await expect(card.getByText(/\$0 paid, \$[\d,.]+ still due/)).toBeVisible();
       for (const name of [/^Accept \d+ entr/, /^Waitlist \d+ entr/, /^Decline \d+ entr/]) {
         await expect(card.getByRole('button', { name })).toBeEnabled();
       }

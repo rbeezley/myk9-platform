@@ -86,7 +86,9 @@ function cardFor(loaded: boolean, record: EnrollmentLedgerControls['record']) {
   );
 }
 
-function openRefund(menuItem: 'Refunded…' | 'Partial Refund…') {
+function openRefund(
+  menuItem: 'Record money already returned' | 'Record part of the money returned'
+) {
   fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
   fireEvent.click(screen.getByText(menuItem));
 }
@@ -95,38 +97,38 @@ describe('desk refund when the payment record has not loaded (MYK9-2152)', () =>
   it('pre-fills nothing, quotes no figure, and records nothing', () => {
     const record = vi.fn<EnrollmentLedgerControls['record']>();
     render(cardFor(false, record));
-    openRefund('Refunded…');
+    openRefund('Record money already returned');
 
     const dialog = screen.getByRole('dialog');
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(null);
-    expect(dialog).not.toHaveTextContent('$50.00');
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(null);
+    expect(dialog).not.toHaveTextContent('$50');
     expect(dialog).toHaveTextContent('Amount not available');
-    fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
     expect(record).not.toHaveBeenCalled();
   });
 
   it('a partial refund waits for the record too', () => {
     const record = vi.fn<EnrollmentLedgerControls['record']>();
     render(cardFor(false, record));
-    openRefund('Partial Refund…');
+    openRefund('Record part of the money returned');
 
-    expect(screen.getByLabelText(/Refund Amount/i)).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
+    expect(screen.getByLabelText(/Amount returned/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeDisabled();
   });
 
   it('pre-fills the real desk money once the record loads, and records it', () => {
     const record = vi.fn<EnrollmentLedgerControls['record']>().mockResolvedValue('saved');
     const { rerender } = render(cardFor(false, record));
-    openRefund('Refunded…');
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(null);
+    openRefund('Record money already returned');
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(null);
 
     rerender(cardFor(true, record));
 
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(40);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Paid at the desk: $40.00');
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(40);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Paid at the desk: $40');
     expect(screen.queryByText('Amount not available')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
     expect(record).toHaveBeenCalledWith(
       'enroll-1',
       expect.objectContaining({ kind: 'refund', amount: 40, method: 'check' })
@@ -136,10 +138,10 @@ describe('desk refund when the payment record has not loaded (MYK9-2152)', () =>
   it('pre-fills the desk money when the record is loaded (unchanged)', () => {
     const record = vi.fn<EnrollmentLedgerControls['record']>();
     render(cardFor(true, record));
-    openRefund('Refunded…');
+    openRefund('Record money already returned');
 
-    expect(screen.getByLabelText(/Refund Amount/i)).toHaveValue(40);
+    expect(screen.getByLabelText(/Amount returned/i)).toHaveValue(40);
     expect(screen.getByText('(pre-filled from paid)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Record Refund' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled();
   });
 });

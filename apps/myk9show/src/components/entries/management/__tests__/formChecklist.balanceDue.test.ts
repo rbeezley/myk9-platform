@@ -35,7 +35,7 @@ describe('buildFormChecklist balance from the loaded payment record (MYK9-2155)'
     });
     const payment = items.filter(item => item.kind === 'payment');
     expect(payment).toHaveLength(1);
-    expect(payment[0]).toMatchObject({ title: '$30.00 due' });
+    expect(payment[0]).toMatchObject({ title: '$20 paid, $30 still due' });
     expect(done.some(line => line.includes('paid'))).toBe(false);
   });
 
@@ -47,8 +47,8 @@ describe('buildFormChecklist balance from the loaded payment record (MYK9-2155)'
     const { items } = buildFormChecklist(registration, { paidDollars: 25, remainingDollars: 30 });
     const payment = items.find(item => item.kind === 'payment');
     expect(payment).toMatchObject({
-      title: '$30.00 due',
-      detail: 'The payment record shows a balance.',
+      title: '$25 paid, $30 still due',
+      detail: 'Record the payment below when it arrives.',
     });
     expect(payment?.detail).not.toMatch(/unpaid/);
   });
@@ -59,5 +59,22 @@ describe('buildFormChecklist balance from the loaded payment record (MYK9-2155)'
       remainingDollars: 0,
     });
     expect(items.filter(item => item.kind === 'payment')).toEqual([]);
+  });
+});
+
+describe('the balance card says what to do only when the viewer can do it (Codex, PR 5395)', () => {
+  it('asks the secretary when this person may not record money', () => {
+    const { items } = buildFormChecklist(
+      form(PaymentStatus.PENDING),
+      { paidDollars: 20, remainingDollars: 30 },
+      new Set(),
+      new Set(),
+      false
+    );
+    expect(items.find(item => item.kind === 'payment')).toMatchObject({
+      title: '$20 paid, $30 still due',
+      detail: "Ask the show's secretary to record the payment.",
+      canRecord: false,
+    });
   });
 });

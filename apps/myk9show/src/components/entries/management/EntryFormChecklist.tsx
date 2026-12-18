@@ -174,7 +174,7 @@ export function EntryFormChecklist({
                           className="min-h-11"
                           onClick={() => payment.openFullPayment('cash')}
                         >
-                          Cash…
+                          Record cash payment
                         </Button>
                         <Button
                           size="sm"
@@ -182,7 +182,7 @@ export function EntryFormChecklist({
                           className="min-h-11"
                           onClick={() => payment.openFullPayment('check')}
                         >
-                          Check…
+                          Record check payment
                         </Button>
                         <EntryFormPaymentMoreOptions
                           openPartialPayment={payment.openPartialPayment}

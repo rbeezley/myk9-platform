@@ -127,7 +127,7 @@ describe('EnrollmentCard', () => {
     );
 
     expect(screen.getByText('Payment Due')).toBeInTheDocument();
-    expect(screen.getByText('($90.00 paid · $30.00 due)')).toBeInTheDocument();
+    expect(screen.getByText('($90 paid, $30 still due)')).toBeInTheDocument();
   });
 
   it('shows the partial-payment split even while the headline status reads paid', () => {
@@ -145,7 +145,7 @@ describe('EnrollmentCard', () => {
       />
     );
 
-    expect(screen.getByText('($90.00 paid · $30.00 due)')).toBeInTheDocument();
+    expect(screen.getByText('($90 paid, $30 still due)')).toBeInTheDocument();
   });
 
   it('leaves the confirmation number to the form header', () => {
@@ -196,7 +196,7 @@ describe('EnrollmentCard', () => {
   it('payment badge is a manual-edit dropdown for enrollment (mail-in) groups', () => {
     render(<EnrollmentCard {...defaultProps} group={makeGroup({ enrollmentId: 'enroll-1' })} />);
     fireEvent.click(screen.getByText('Paid'));
-    expect(screen.getByText('Paid in Full: Cash…')).toBeTruthy();
+    expect(screen.getByText('Record cash payment in full')).toBeTruthy();
   });
 
   it('payment badge is NOT editable for online-checkout groups (no enrollment record)', () => {
@@ -211,7 +211,7 @@ describe('EnrollmentCard', () => {
     );
     const badge = screen.getByText('Paid');
     fireEvent.click(badge);
-    expect(screen.queryByText('Paid in Full: Cash…')).toBeNull();
+    expect(screen.queryByText('Record cash payment in full')).toBeNull();
     expect(badge.closest('button')).toBeNull();
   });
 
@@ -335,7 +335,7 @@ describe('EnrollmentCard', () => {
 
     it('Paid in Full: Cash records the balance, received today on the show calendar', () => {
       const { record, markPaidOnline } = renderPending();
-      fireEvent.click(screen.getByText('Paid in Full: Cash…'));
+      fireEvent.click(screen.getByText('Record cash payment in full'));
       expect((screen.getByLabelText('Received on') as HTMLInputElement).value).toBe('2026-09-17');
       fireEvent.click(screen.getByText('Confirm'));
 
@@ -352,7 +352,7 @@ describe('EnrollmentCard', () => {
 
     it('Paid in Full: Check keeps the day a check was actually received', () => {
       const { record } = renderPending();
-      fireEvent.click(screen.getByText('Paid in Full: Check…'));
+      fireEvent.click(screen.getByText('Record check payment in full'));
       fireEvent.change(screen.getByPlaceholderText('Check number (optional)'), {
         target: { value: '1042' },
       });
@@ -371,12 +371,12 @@ describe('EnrollmentCard', () => {
 
     it('a partial payment records its own method and amount', () => {
       const { record } = renderPending();
-      fireEvent.click(screen.getByText('Partial Payment…'));
+      fireEvent.click(screen.getByText('Record part payment'));
       fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
         target: { value: '35' },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-      fireEvent.click(screen.getByText('Record Payment'));
+      fireEvent.click(screen.getByRole('button', { name: 'Record $35 check payment' }));
 
       expect(record).toHaveBeenCalledWith('enroll-1', {
         kind: 'payment',
@@ -403,9 +403,9 @@ describe('EnrollmentCard', () => {
         />
       );
       fireEvent.click(screen.getByText('Partial Refund'));
-      fireEvent.click(screen.getByText('Refunded…'));
+      fireEvent.click(screen.getByText('Record money already returned'));
 
-      expect((screen.getByLabelText(/Refund Amount/i) as HTMLInputElement).value).toBe('20.00');
+      expect((screen.getByLabelText(/Amount returned/i) as HTMLInputElement).value).toBe('20.00');
     });
 
     it('Payment Due records a reversal, not a blind zero', () => {
@@ -432,7 +432,7 @@ describe('EnrollmentCard', () => {
         />
       );
 
-      expect(screen.getByText('($50.00 paid · $25.00 due)')).toBeInTheDocument();
+      expect(screen.getByText('($50 paid, $25 still due)')).toBeInTheDocument();
     });
 
     it('offers to refund only the desk money, never the card money', () => {
@@ -453,9 +453,9 @@ describe('EnrollmentCard', () => {
         />
       );
       fireEvent.click(screen.getByText('Partial Refund'));
-      fireEvent.click(screen.getByText('Refunded…'));
+      fireEvent.click(screen.getByText('Record money already returned'));
 
-      expect((screen.getByLabelText(/Refund Amount/i) as HTMLInputElement).value).toBe('25.00');
+      expect((screen.getByLabelText(/Amount returned/i) as HTMLInputElement).value).toBe('25.00');
     });
 
     it('a decision email asks only for the unpaid add-on', async () => {
@@ -499,7 +499,7 @@ describe('EnrollmentCard', () => {
         />
       );
 
-      expect(screen.getByText('($30.00 paid · $45.00 due)')).toBeInTheDocument();
+      expect(screen.getByText('($30 paid, $45 still due)')).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Email Exhibitor'));
       fireEvent.click(screen.getByText('Send Email'));

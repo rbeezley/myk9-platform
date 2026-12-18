@@ -5,6 +5,7 @@ import type {
   LedgerPaymentDetails,
 } from '@/features/payments/showPaymentLedger';
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
+import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 
 /**
  * Shared types, constants, and pure resolution helpers for the manual
@@ -24,14 +25,15 @@ export type FullPaymentDialog = {
 export type PartialDialog = {
   open: boolean;
   amountPaid: string;
-  method: LedgerMethod;
+  /** MYK9-3189: null until the secretary says how the money arrived; there is no default. */
+  method: LedgerMethod | null;
   checkNumber: string;
   receivedOn: string;
 };
 export type RefundDialog = {
   open: boolean;
   amount: string;
-  method: 'check_mailed' | 'cash_returned' | 'stripe' | 'other';
+  method: 'check_mailed' | 'cash_returned' | 'other';
   notes: string;
   isPartial: boolean;
 };
@@ -45,7 +47,7 @@ export const EMPTY_FULL_PAYMENT_DIALOG: FullPaymentDialog = {
 export const EMPTY_PARTIAL_DIALOG: PartialDialog = {
   open: false,
   amountPaid: '',
-  method: 'cash',
+  method: null,
   checkNumber: '',
   receivedOn: '',
 };
@@ -68,12 +70,20 @@ export type LedgerConfirmState = {
 
 export const EMPTY_LEDGER_CONFIRM: LedgerConfirmState = { open: false, kind: 'paid-online' };
 
-export const REFUND_METHODS: { value: RefundDialog['method']; label: string }[] = [
-  { value: 'check_mailed', label: 'Check Mailed' },
-  { value: 'cash_returned', label: 'Cash Returned' },
-  { value: 'stripe', label: 'Card (manual)' },
-  { value: 'other', label: 'Other' },
-];
+/**
+ * MYK9-3189 (S4): how desk money that ALREADY went back left the club. Recording one moves no
+ * money. There is no card option: this cap and this refund are the desk's money only, so card money
+ * goes back through the entry's own "Refund payment" action (Codex, PR 5395: a card refund recorded
+ * here lowered the desk money while the card money still counted). `noteLabel` is what the refund's notes start with: it
+ * keeps the original wording, because stored notes are read by that prefix (the MYK9-677 ledger
+ * backfill matched 'Cash Returned%' / 'Check Mailed%').
+ */
+export const REFUND_METHODS: { value: RefundDialog['method']; label: string; noteLabel: string }[] =
+  [
+    { value: 'check_mailed', label: 'Check mailed', noteLabel: 'Check Mailed' },
+    { value: 'cash_returned', label: 'Cash handed back', noteLabel: 'Cash Returned' },
+    { value: 'other', label: 'Other', noteLabel: 'Other' },
+  ];
 
 export const PAID_STATUSES = new Set([
   PaymentStatus.PAID_BY_CASH,
@@ -92,12 +102,12 @@ export const PAID_STATUSES = new Set([
  */
 export function resolvePartialPayment(
   amountPaid: string,
-  method: LedgerMethod,
+  method: LedgerMethod | null,
   checkNumber: string,
   receivedOn: string
 ): LedgerPaymentDetails | null {
   const amount = parseFloat(amountPaid);
-  if (isNaN(amount) || amount <= 0 || !receivedOn) return null;
+  if (isNaN(amount) || amount <= 0 || !receivedOn || method === null) return null;
   return {
     kind: 'payment',
     method,
@@ -116,11 +126,27 @@ export function balanceAfterPayment(
   return Math.max(0, totalDollars - paidDollars - paymentDollars);
 }
 
+/**
+ * MYK9-3189 (S8): why a typed refund cannot be recorded, or null when it can (or nothing usable
+ * is typed yet). A desk refund is capped at the desk money the form holds; above it the dialog
+ * says the limit and keeps the amount, instead of a button that silently does nothing.
+ */
+export function refundOverLimitMessage(
+  amountStr: string,
+  refundableDollars: number
+): string | null {
+  const amount = parseFloat(amountStr);
+  if (isNaN(amount) || amount <= 0) return null;
+  if (Math.round(amount * 100) <= Math.round(refundableDollars * 100)) return null;
+  return refundableDollars > 0
+    ? `You can record up to ${formatFeeDollars(refundableDollars)} returned at the desk.`
+    : 'This form holds no money paid at the desk, so there is nothing to record as returned.';
+}
+
 /** The refund method a desk refund leaves the cash box by, or `null` for none. */
 const REFUND_LEDGER_METHOD: Record<RefundDialog['method'], LedgerMethod | null> = {
   cash_returned: 'cash',
   check_mailed: 'check',
-  stripe: null,
   other: null,
 };
 
@@ -140,9 +166,9 @@ export function resolveRefund(
 ): Extract<EnrollmentLedgerAction, { kind: 'refund' }> | null {
   const amount = parseFloat(amountStr);
   if (isNaN(amount) || amount <= 0) return null;
-  if (amount > paidDollars) return null;
+  if (Math.round(amount * 100) > Math.round(paidDollars * 100)) return null;
 
-  const methodLabel = REFUND_METHODS.find(m => m.value === method)?.label ?? method;
+  const methodLabel = REFUND_METHODS.find(m => m.value === method)?.noteLabel ?? method;
   const combined = [methodLabel, notes.trim()].filter(Boolean).join(': ');
   return {
     kind: 'refund',
@@ -263,4 +289,23 @@ export function paidInFullDollars(group: FormMoneyGroup): number {
 export function formMoneyCovered(group: FormMoneyGroup): boolean {
   if (group.enrollmentId == null || group.totalAmountUnit !== 'cents') return false;
   return Math.round(enrollmentRemainingDollars(group) * 100) <= 0;
+}
+
+/**
+ * MYK9-3189 (S1): the one way every secretary surface states a form's balance, so the dashboard
+ * card, the Entry Forms list and the open form never disagree: "$180 paid, $90 still due".
+ */
+export function balanceLine(paidDollars: number, dueDollars: number): string {
+  return `${formatFeeDollars(paidDollars)} paid, ${formatFeeDollars(dueDollars)} still due`;
+}
+
+/**
+ * The form's balance line, `AMOUNT_NOT_AVAILABLE` when its money record has not loaded, or null
+ * when nothing is still due (each surface then says paid or covered in its own words).
+ */
+export function formBalanceLine(group: FormMoneyGroup): string | null {
+  if (formMoneyUnknown(group)) return AMOUNT_NOT_AVAILABLE;
+  const due = enrollmentRemainingDollars(group);
+  if (Math.round(due * 100) <= 0) return null;
+  return balanceLine(receivedDollars(group), due);
 }

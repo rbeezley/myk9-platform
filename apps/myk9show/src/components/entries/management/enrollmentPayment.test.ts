@@ -121,7 +121,7 @@ describe('resolveRefund', () => {
     name: string;
     amountStr: string;
     paidDollars: number;
-    method: 'check_mailed' | 'cash_returned' | 'stripe' | 'other';
+    method: 'check_mailed' | 'cash_returned' | 'other';
     notes: string;
     expected: ReturnType<typeof resolveRefund>;
   };
@@ -155,7 +155,7 @@ describe('resolveRefund', () => {
       name: 'above paid -> null',
       amountStr: '75',
       paidDollars: 50,
-      method: 'stripe',
+      method: 'other',
       notes: '',
       expected: null,
     },
@@ -185,20 +185,6 @@ describe('resolveRefund', () => {
         amount: 10,
         receivedOn: DAY,
         notes: 'Cash Returned',
-      },
-    },
-    {
-      name: 'Stripe is not desk money: no ledger method',
-      amountStr: '50',
-      paidDollars: 50,
-      method: 'stripe',
-      notes: '',
-      expected: {
-        kind: 'refund',
-        method: null,
-        amount: 50,
-        receivedOn: DAY,
-        notes: 'Card (manual)',
       },
     },
     {

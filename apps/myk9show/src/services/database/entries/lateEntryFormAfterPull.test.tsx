@@ -177,7 +177,7 @@ describe('a desk late entry after the show’s entries pull (MYK9-1930)', () => 
     renderCard(group);
     expect(screen.queryByText(SAVED_ON_DEVICE_PAYMENT_NOTE)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
-    expect(screen.getByText('Paid in Full: Cash…')).toBeInTheDocument();
-    expect(screen.getByText('Paid in Full: Check…')).toBeInTheDocument();
+    expect(screen.getByText('Record cash payment in full')).toBeInTheDocument();
+    expect(screen.getByText('Record check payment in full')).toBeInTheDocument();
   });
 });

@@ -28,7 +28,7 @@ export function EntryFormPaymentMoreOptions({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem onClick={openPartialPayment}>Partial Payment…</DropdownMenuItem>
+        <DropdownMenuItem onClick={openPartialPayment}>Record part payment</DropdownMenuItem>
         <DropdownMenuItem onClick={askMarkPaidOnline}>Paid in Full: Online…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -257,6 +257,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
   });
 
   describe('narrow reads on a live signal (MYK9-3205)', () => {
+    let failReads = false;
     const inCalls = (table: string) => {
       const out: Array<[string, unknown]> = [];
       mocks.from.mock.results.forEach((r, i) => {
@@ -273,12 +274,14 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
           select: () => chain,
           in: (col: string, vals: unknown) => {
             inArgs.push([col, vals]);
+            if (failReads) return Promise.resolve({ data: null, error: { message: 'offline' } });
             return Promise.resolve({ data: mocks.tables[table], error: null });
           },
         };
         return chain;
       });
       currentStatus = 'SUBSCRIBED';
+      failReads = false;
     });
 
     it('rereads only the named class, not every class of the show', async () => {
@@ -377,6 +380,105 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         'id',
         'trial.show_id',
       ]);
+    });
+    it('keeps reading in full after a failed resume until a full read succeeds', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      let visibility: DocumentVisibilityState = 'hidden';
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+      });
+      try {
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await vi.advanceTimersByTimeAsync(10);
+        });
+        failReads = true;
+        visibility = 'visible';
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await vi.advanceTimersByTimeAsync(10);
+        });
+        failReads = false;
+        const before = inCalls('classes').length;
+        await act(async () => {
+          changeListener?.({ table: 'entries', classIds: ['class-1'] });
+          await vi.advanceTimersByTimeAsync(400);
+        });
+        expect(inCalls('classes')[before]).toEqual(['trial.show_id', ['show-1']]);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
+    });
+
+    it('reads in full after a failed full read that resolves with cached data', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      failReads = true;
+      await act(async () => {
+        changeListener?.({ table: 'entries' });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      failReads = false;
+      const before = inCalls('classes').length;
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(inCalls('classes')[before]).toEqual(['trial.show_id', ['show-1']]);
+    });
+
+    it('reads in full after a failed narrow read', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      failReads = true;
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      failReads = false;
+      const before = inCalls('classes').length;
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(inCalls('classes')[before]).toEqual(['trial.show_id', ['show-1']]);
+    });
+
+    it('keeps the query cache as new as the narrow read', async () => {
+      renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      setServer({ status: 'In Progress' });
+      await act(async () => {
+        changeListener?.({ table: 'entries', classIds: ['class-1'] });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      const cached = client.getQueryData<{ classes: Array<{ status: string }> }>([
+        'notification-monitor',
+        'entries',
+        ['show-1'],
+      ]);
+      expect(cached?.classes[0].status).toBe('In Progress');
+    });
+
+    it('stays silent about what happened while notifications were off, even if the re-enable read fails', async () => {
+      const { rerender } = renderHook(() => useNotificationMonitor(), { wrapper });
+      await flush();
+      mocks.dogs = [];
+      rerender();
+      await flush();
+      setServer({ status: 'In Progress' });
+      failReads = true;
+      mocks.dogs = [{ id: 'dog-1' }];
+      rerender();
+      await flush();
+      failReads = false;
+      await act(async () => {
+        changeListener?.({ table: 'entries' });
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(deliveredTypes()).toEqual([]);
     });
   });
 });

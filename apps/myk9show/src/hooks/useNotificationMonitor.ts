@@ -542,7 +542,7 @@ export function useNotificationMonitor(): void {
           // A failed refetch resolves with the cache's older data: it must not rewind the
           // observed state, and the next read is a full one.
           if (result.isError) fullPending = true;
-          if (!disposed && result.data && !(result.isError && base)) processSnapshot(result.data);
+          if (!disposed && result.data && !result.isError) processSnapshot(result.data);
         } else if (shows.size > 0 || classes.size > 0) {
           const next = await readNarrow(base, shows, classes);
           if (!disposed) {

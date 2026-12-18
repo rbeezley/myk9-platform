@@ -360,6 +360,22 @@ describe('useAtShowRealtimeRefresh', () => {
       expect(synchronize).toHaveBeenCalledWith(SHOW, [{ table: 'classes', id: CLASS }]);
     });
 
+    it('syncs armbands only when the entries wait is answered, not for an earlier classes pass', async () => {
+      const refresh = vi.fn(() => Promise.resolve());
+      renderHook(() => useAtShowRealtimeRefresh(SHOW, [CLASS], refresh, vi.fn(), true));
+      act(() => emitChange());
+      act(() => changeHandler?.({ table: 'classes', classIds: [CLASS] }));
+      await flush(0);
+      passDone([{ name: 'classes', scope: 'trial-1' }]);
+      await flush();
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(armbandSync).not.toHaveBeenCalled();
+      passDone([{ name: 'entries', scope: SHOW }]);
+      await flush();
+      expect(armbandSync).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledTimes(2);
+    });
+
     it('a foreground return drops the pending wait so no second download follows', async () => {
       const refresh = vi.fn(() => Promise.resolve());
       const synchronize = vi.fn(() => Promise.resolve());

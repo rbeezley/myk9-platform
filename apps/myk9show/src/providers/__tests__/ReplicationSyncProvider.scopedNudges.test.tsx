@@ -215,6 +215,31 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
       if (name !== 'entries') expect(spy).not.toHaveBeenCalled();
   });
 
+  it('announces only the tables a scoped pass downloaded, and nothing for a failed one (MYK9-3204)', async () => {
+    const heard: Array<Array<{ name: string; scope?: string }>> = [];
+    const listener = (event: Event) =>
+      heard.push(
+        (event as CustomEvent<{ tables: Array<{ name: string; scope?: string }> }>).detail.tables
+      );
+    window.addEventListener('replication:scoped-sync-complete', listener);
+    try {
+      await act(async () => {
+        nudge([{ name: 'entries', scopeId: 'show-1' }]);
+      });
+      await settle();
+      expect(heard).toEqual([[{ name: 'entries', scope: 'show-1' }]]);
+
+      syncSpies.entries.mockResolvedValueOnce({ success: false, rowsAffected: 0 });
+      await act(async () => {
+        nudge([{ name: 'entries', scopeId: 'show-1' }]);
+      });
+      await settle();
+      expect(heard).toHaveLength(1);
+    } finally {
+      window.removeEventListener('replication:scoped-sync-complete', listener);
+    }
+  });
+
   it('a paperwork_prints nudge syncs that table scoped by show id', async () => {
     await act(async () => {
       nudge([{ name: 'paperwork_prints', scopeId: 'show-1' }]);

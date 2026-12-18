@@ -160,7 +160,6 @@ export function useAtShowRealtimeRefresh(
       if (!wait) return;
       pendingSignals.push(...wait.signals);
       dropWait(key);
-      if (key === 'entries') needArmbands = false;
       void runRefresh();
     };
 
@@ -189,6 +188,7 @@ export function useAtShowRealtimeRefresh(
               : null;
         if (key && waits.has(key)) {
           dropWait(key);
+          if (key === 'entries') needArmbands = true;
           answered = true;
         }
       }
@@ -218,7 +218,6 @@ export function useAtShowRealtimeRefresh(
     const nudgeViaProvider = async (signal: ShowChangeSignal) => {
       const mine = generation;
       if (signal.table === 'entries') {
-        needArmbands = true;
         addWait('entries', signal);
         return;
       }
